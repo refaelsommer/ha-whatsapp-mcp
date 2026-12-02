@@ -1,0 +1,13 @@
+# WhatsApp MCP for Home Assistant OS
+
+Experimental HAOS wrapper for [Stephan Meijer's whatsapp-mcp](https://github.com/StephanMeijer/whatsapp-mcp), pinned to 0.6.1. For authorized personal accounts only. Unofficial companion protocol may cause WhatsApp account restriction. No affiliation with WhatsApp or upstream.
+
+Two separate app slugs run independent archives, sessions and random credentials. The initial release is read-only, with group administration disabled and disappearing-message expiration enabled. Each account holder must authorize linking. Do not use on another person's account without their consent.
+
+## Installation and status
+
+This repository is a local prototype until an HAOS ARM64 runtime build and pairing test has passed. It can be added to the HA app store if the repository is accessible to Supervisor. Install Personal A first, start it, open its HA ingress panel, then scan its QR. Personal B is independent. Neither app publishes an MCP port by default. Do not open the port to the internet or disable protection. The QR is shown through authenticated Home Assistant ingress.
+
+The upstream MCP endpoint is /mcp with a per-install Bearer token kept in /data/mcp-token. A secure private transport and explicit authorized token provisioning are required before connecting a client; no direct public endpoint is configured here. The HA ingress panel intentionally never displays the secret or proxies arbitrary MCP requests. Pairing and runtime behavior must be tested on HAOS before enabling a client route. Do not copy credentials or databases to Git.
+
+Historical messages depend on the history returned by WhatsApp; historical attachments may no longer be downloadable. Image/audio behavior needs verification using harmless test files. The upstream archive persists messages in SQLite, and will require a bounded retention policy before production use. No automatic sending or monitoring is enabled in this prototype.

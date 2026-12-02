@@ -1,0 +1,8 @@
+.env
+*.db
+*.db-*
+*.sqlite*
+*.png
+__pycache__/
+data/
+options.json

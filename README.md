@@ -35,3 +35,11 @@ at most one per minute. Slack receives only `DOT-HA-TEST` or
 pilot; keep existing polling until the receiver proves reliable. No
 Slack secret belongs in Git, logs, or chat. Clear the optional fields
 and restart to disable. Restarting does not replay old messages.
+
+### Optional Slack activity signals (0.1.9)
+
+The linked WhatsApp client's **live message event** supplies a canonical chat ID to a private local socket after the message is archived. History sync does not generate notifications. The add-on uses a constant-time lookup against the configured watch map (up to 200 chat IDs per account). It does not scan chat histories to detect activity. Only a configured label goes to Slack; neither chat IDs, phone numbers, message content nor media are sent to Slack. Outgoing assistant-signed messages are suppressed to avoid feedback loops; human messages from linked devices are eligible. Activity is coalesced at most once per minute, so a burst can produce a single signal containing several labels. Slack/Dot may apply additional delivery or automation rate limits.
+
+Set `slack_watch_chats` to a JSON object of opaque labels and exact, authorized chat IDs in the add-on Configuration. For example (fictional IDs): `{"PROJECT":"12345@g.us","CONTACT":"123456789@s.whatsapp.net"}`. Keep the configured `slack_watch_chat` for a legacy `ORTAL` label if desired. Configure a private Slack channel using the authorized `slack_bot_token` and `slack_channel` fields. Keep the map and downstream automation scopes aligned when adding or removing chats; update the configuration and restart, not the software version. A watch entry does not grant permission to send a message. The separate send allowlist is unchanged. The emitted format is `DOT-WA-ACTIVITY PROJECT,CONTACT` (labels sorted; no payload). Only trusted bot/channel events should be consumed, and the receiving automation must resolve each label against its own authorized job scope before reading anything.
+
+Tests: `python3 -m unittest discover -s tests -v` checks the watch map and local socket routing without contacting WhatsApp or Slack.

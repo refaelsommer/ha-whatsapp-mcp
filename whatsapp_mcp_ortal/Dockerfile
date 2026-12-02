@@ -8,9 +8,11 @@ RUN curl -fsSL https://codeload.github.com/StephanMeijer/whatsapp-mcp/tar.gz/cae
  && rm /tmp/source.tar.gz
 # Keep normal MCP responses bounded and stream large downloads separately.
 COPY media-stream.patch /tmp/media-stream.patch
+COPY activity-events.patch /tmp/activity-events.patch
 RUN patch -p1 < /tmp/media-stream.patch \
- && rm /tmp/media-stream.patch \
- && gofmt -w internal/wa/media.go cmd/whatsapp-mcp/main.go \
+ && patch -p1 < /tmp/activity-events.patch \
+ && rm /tmp/media-stream.patch /tmp/activity-events.patch \
+ && gofmt -w internal/wa/events.go internal/wa/media.go cmd/whatsapp-mcp/main.go \
  && CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags '-s -w -X main.version=0.6.1-ha-media800' -o /whatsapp-mcp ./cmd/whatsapp-mcp
 FROM python:3.13-alpine
 COPY --from=upstream /whatsapp-mcp /usr/local/bin/whatsapp-mcp

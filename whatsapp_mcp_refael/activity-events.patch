@@ -1,0 +1,46 @@
+--- a/internal/wa/events.go
++++ b/internal/wa/events.go
+@@ -5,6 +5,9 @@
+ import (
+ 	"cmp"
+ 	"context"
++	"net"
++	"os"
++	"strings"
+ 	"time"
+ 
+ 	"go.mau.fi/whatsmeow/proto/waE2E"
+@@ -82,6 +85,10 @@
+ 		c.log.Error("archive message", "err", err, "chat", m.ChatJID, "id", m.MessageID)
+ 		return
+ 	}
++	// Signal only live, successfully archived messages, never history sync.
++	if !m.FromMe || !assistantMessage(m.Text) {
++		signalChatActivity(m.ChatJID)
++	}
+ 	// After saving, so a brand-new group's chat exists to be named.
+ 	if e.Info.IsGroup {
+ 		c.nameGroupIfNeeded(e.Info.Chat)
+@@ -244,3 +251,22 @@
+ 	}
+ 	return "", ""
+ }
++
++// Only the canonical chat identifier is sent to a private local datagram socket.
++// No message content, credentials or external URL is available to this hook.
++func signalChatActivity(jid string) {
++    path := os.Getenv("HA_DOT_EVENT_SOCKET")
++    if path == "" || !(strings.HasSuffix(jid, "@s.whatsapp.net") || strings.HasSuffix(jid, "@g.us")) { return }
++    conn, err := net.DialTimeout("unixgram", path, 50*time.Millisecond)
++    if err != nil { return }
++    defer conn.Close()
++    _ = conn.SetWriteDeadline(time.Now().Add(50*time.Millisecond))
++    _, _ = conn.Write([]byte(jid))
++}
++
++func assistantMessage(text string) bool {
++    for _, prefix := range []string{"העוזר שלכם:", "העוזר של רפאל:", "העוזר AI של רפאל:", "היועץ הזוגי שלכם:", "🤖"} {
++        if strings.HasPrefix(strings.TrimSpace(text), prefix) { return true }
++    }
++    return false
++}

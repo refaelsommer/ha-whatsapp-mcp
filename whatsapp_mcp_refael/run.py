@@ -6,6 +6,7 @@ import os
 import pathlib
 import secrets
 import signal
+import socket
 import subprocess
 import threading
 import urllib.error
@@ -65,6 +66,24 @@ def main():
         WHATSAPP_MCP_ALLOW_INVITE_LINKS="false",
         WHATSAPP_MCP_ALLOW_STATUS="false",
     )
+    # Local event datagrams carry only the canonical chat identifier. The
+    # socket is in the private store, inaccessible outside the add-on.
+    event_socket = None
+    webhook = cfg.get("slack_webhook", "").strip()
+    bot_token = cfg.get("slack_bot_token", "").strip()
+    watch_jid = cfg.get("slack_watch_chat", "").strip()
+    watch_map = cfg.get("slack_watch_chats", "").strip()
+    if (webhook or bot_token) and (watch_jid or watch_map):
+        event_path = store / "dot-events.sock"
+        if event_path.exists():
+            if not event_path.is_socket():
+                raise SystemExit("Unexpected activity socket path")
+            event_path.unlink()
+        event_socket = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        event_socket.bind(str(event_path))
+        os.chown(event_path, UID, GID)
+        os.chmod(event_path, 0o600)
+        env["HA_DOT_EVENT_SOCKET"] = str(event_path)
     proc = subprocess.Popen(
         ["su-exec", f"{UID}:{GID}", "/usr/local/bin/whatsapp-mcp"], env=env
     )
@@ -178,7 +197,7 @@ http {
     slack_channel = cfg.get("slack_channel", "").strip()
     watch_map = cfg.get("slack_watch_chats", "").strip()
     if (webhook or bot_token) and (watch_jid or watch_map):
-        threading.Thread(target=run_slack_signal, args=(token, webhook, watch_jid, signal_stop, bot_token, slack_channel, watch_map), daemon=True).start()
+        threading.Thread(target=run_slack_signal, args=(token, webhook, watch_jid, signal_stop, bot_token, slack_channel, watch_map, event_socket), daemon=True).start()
     def stop(*_):
         signal_stop.set()
         proc.terminate()

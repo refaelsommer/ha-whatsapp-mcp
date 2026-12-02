@@ -1,5 +1,6 @@
 """HAOS adapter: private authenticated MCP, isolated persistent SQLite, QR in HA ingress."""
 import http.server
+import ipaddress
 import json
 import os
 import pathlib
@@ -40,7 +41,7 @@ def main():
     env = dict(os.environ)
     env.update(
         WHATSAPP_MCP_TOKEN=token,
-        WHATSAPP_MCP_ADDR="0.0.0.0:8080",
+        WHATSAPP_MCP_ADDR="127.0.0.1:8080",
         DATABASE_URL="sqlite:///data/store/whatsapp.db",
         WHATSAPP_MCP_LOG_LEVEL="warn",
         WHATSAPP_MCP_READ_ONLY="true",
@@ -52,6 +53,47 @@ def main():
     proc = subprocess.Popen(
         ["su-exec", f"{UID}:{GID}", "/usr/local/bin/whatsapp-mcp"], env=env
     )
+
+    tls = None
+    tls_host = cfg.get("tls_host", "").strip()
+    cert = DATA / "tls-cert.pem"
+    key = DATA / "tls-key.pem"
+    if tls_host:
+        ipaddress.ip_address(tls_host)  # only explicitly configured IPs
+        if not cert.exists() or not key.exists() or not (DATA / "tls-host").exists() or (DATA / "tls-host").read_text() != tls_host:
+            subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:3072", "-sha256", "-nodes", "-days", "365",
+                "-keyout", str(key), "-out", str(cert), "-subj", "/CN=" + tls_host,
+                "-addext", "subjectAltName=IP:" + tls_host], check=True,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            os.chmod(key, 0o600)
+            (DATA / "tls-host").write_text(tls_host)
+        # Expose exactly /mcp over TLS; upstream enforces bearer authentication.
+        conf = pathlib.Path("/tmp/mcp-nginx.conf")
+        conf.write_text("""pid /tmp/mcp-nginx.pid;
+events { worker_connections 32; }
+http {
+    access_log off;
+    error_log stderr warn;
+    server {
+        listen 8443 ssl;
+        ssl_certificate /data/tls-cert.pem;
+        ssl_certificate_key /data/tls-key.pem;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        client_max_body_size 1m;
+        location = /mcp {
+            proxy_pass http://127.0.0.1:8080;
+            proxy_http_version 1.1;
+            proxy_set_header Host 127.0.0.1:8080;
+            proxy_set_header Connection "";
+            proxy_buffering off;
+            proxy_read_timeout 90s;
+        }
+        location / { return 404; }
+    }
+}
+""")
+        subprocess.run(["nginx", "-t", "-c", str(conf)], check=True)
+        tls = subprocess.Popen(["nginx", "-g", "daemon off;", "-c", str(conf)])
 
     class Ingress(http.server.BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -73,6 +115,13 @@ def main():
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
                 self.wfile.write(body)
+                return
+            if self.path == "/certificate" and tls_host and cert.exists():
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(cert.read_bytes())
                 return
             if self.path not in ("/pair", "/health"):
                 self.send_error(404)
@@ -100,10 +149,14 @@ def main():
     threading.Thread(target=ingress_server.serve_forever, daemon=True).start()
     def stop(*_):
         proc.terminate()
+        if tls is not None:
+            tls.terminate()
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     code = proc.wait()
     ingress_server.shutdown()
+    if tls is not None and tls.poll() is None:
+        tls.terminate()
     return code
 
 if __name__ == "__main__":

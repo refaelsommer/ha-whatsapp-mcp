@@ -1,5 +1,5 @@
 name: WhatsApp MCP (Personal B)
-version: "0.1.1"
+version: "0.1.2"
 slug: whatsapp_mcp_ortal
 description: Private read-only WhatsApp MCP test gateway using Stephan Meijer upstream.
 url: https://github.com/refaelsommer/ha-whatsapp-mcp
@@ -13,10 +13,12 @@ ingress: true
 ingress_port: 8099
 panel_icon: mdi:whatsapp
 ports:
-  8080/tcp: null
+  8443/tcp: null
 ports_description:
-  8080/tcp: Authenticated MCP; disabled by default. Use only with a private TLS connection.
+  8443/tcp: TLS-only authenticated MCP; disabled by default.
 options:
   mcp_token: ""
+  tls_host: ""
 schema:
   mcp_token: password?
+  tls_host: str?

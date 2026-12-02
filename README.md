@@ -13,3 +13,5 @@ The upstream MCP endpoint is /mcp with a per-install Bearer token kept in /data/
 Historical messages depend on the history returned by WhatsApp; historical attachments may no longer be downloadable. Image/audio behavior needs verification using harmless test files. The upstream archive persists messages in SQLite, and will require a bounded retention policy before production use. No automatic sending or monitoring is enabled in this prototype.
 
 Version 0.1.3 adds opt-in write access restricted to an explicit recipient allowlist (JIDs or phone numbers). Leave sending disabled unless the account holder authorizes it. Group administration stays disabled. The upstream send-enabled mode includes other message actions such as read receipts and deletion; clients must restrict use to approved actions.
+
+Version 0.1.4 builds the pinned upstream MPL-2.0 source with a download-only cap of 64 MiB. Sending remains limited to 16 MiB; size checks remain enforced. The source and exact patch are documented in the Dockerfile. Build may take longer on ARM64; runtime verification is pending.

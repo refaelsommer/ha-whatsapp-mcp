@@ -38,13 +38,18 @@ def main():
     store.mkdir(mode=0o700, exist_ok=True)
     os.chown(store, UID, GID)
     os.chmod(store, 0o700)
+    allow_send = cfg.get("allow_send", False) is True
+    recipients = cfg.get("allowed_recipients", "").strip()
+    if allow_send and not recipients:
+        raise SystemExit("Sending requires an explicit recipient allowlist")
     env = dict(os.environ)
     env.update(
         WHATSAPP_MCP_TOKEN=token,
         WHATSAPP_MCP_ADDR="127.0.0.1:8080",
         DATABASE_URL="sqlite:///data/store/whatsapp.db",
         WHATSAPP_MCP_LOG_LEVEL="warn",
-        WHATSAPP_MCP_READ_ONLY="true",
+        WHATSAPP_MCP_READ_ONLY="false" if allow_send else "true",
+        WHATSAPP_MCP_ALLOW_RECIPIENTS=recipients,
         WHATSAPP_MCP_EXPIRE_DISAPPEARING="true",
         WHATSAPP_MCP_ENABLE_GROUP_ADMIN="false",
         WHATSAPP_MCP_ALLOW_INVITE_LINKS="false",

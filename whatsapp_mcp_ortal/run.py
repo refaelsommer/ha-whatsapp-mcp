@@ -96,14 +96,14 @@ def main():
             except OSError:
                 self.send_error(503, "Starting, retry in a moment")
 
-    http = http.server.ThreadingHTTPServer(("0.0.0.0", 8099), Ingress)
-    threading.Thread(target=http.serve_forever, daemon=True).start()
+    ingress_server = http.server.ThreadingHTTPServer(("0.0.0.0", 8099), Ingress)
+    threading.Thread(target=ingress_server.serve_forever, daemon=True).start()
     def stop(*_):
         proc.terminate()
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     code = proc.wait()
-    http.shutdown()
+    ingress_server.shutdown()
     return code
 
 if __name__ == "__main__":

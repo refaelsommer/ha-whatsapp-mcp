@@ -38,12 +38,21 @@ def main():
     store.mkdir(mode=0o700, exist_ok=True)
     os.chown(store, UID, GID)
     os.chmod(store, 0o700)
+    media_tmp = store / "media-tmp"
+    media_tmp.mkdir(mode=0o700, exist_ok=True)
+    os.chown(media_tmp, UID, GID)
+    os.chmod(media_tmp, 0o700)
+    # Clean only our prior temporary downloads after a restart.
+    for stale in media_tmp.glob("wa-media-*"):
+        if stale.is_file() and not stale.is_symlink():
+            stale.unlink()
     allow_send = cfg.get("allow_send", False) is True
     recipients = cfg.get("allowed_recipients", "").strip()
     if allow_send and not recipients:
         raise SystemExit("Sending requires an explicit recipient allowlist")
     env = dict(os.environ)
     env.update(
+        TMPDIR=str(media_tmp),
         WHATSAPP_MCP_TOKEN=token,
         WHATSAPP_MCP_ADDR="127.0.0.1:8080",
         DATABASE_URL="sqlite:///data/store/whatsapp.db",
@@ -92,6 +101,15 @@ http {
             proxy_set_header Connection "";
             proxy_buffering off;
             proxy_read_timeout 90s;
+        }
+        location = /media-download {
+            proxy_pass http://127.0.0.1:8080;
+            proxy_http_version 1.1;
+            proxy_set_header Host 127.0.0.1:8080;
+            proxy_set_header Connection "";
+            proxy_buffering off;
+            proxy_read_timeout 1200s;
+            send_timeout 1200s;
         }
         location / { return 404; }
     }

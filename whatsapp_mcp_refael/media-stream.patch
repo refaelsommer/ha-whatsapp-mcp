@@ -1,0 +1,217 @@
+diff --git a/cmd/whatsapp-mcp/main.go b/cmd/whatsapp-mcp/main.go
+index 6a9934e..cf06bdc 100644
+--- a/cmd/whatsapp-mcp/main.go
++++ b/cmd/whatsapp-mcp/main.go
+@@ -6,6 +6,9 @@ package main
+ 
+ import (
+ 	"context"
++	"encoding/json"
++	"io"
++	"strconv"
+ 	"errors"
+ 	"flag"
+ 	"fmt"
+@@ -20,6 +23,7 @@ import (
+ 
+ 	"github.com/modelcontextprotocol/go-sdk/mcp"
+ 	"github.com/skip2/go-qrcode"
++	"go.mau.fi/whatsmeow/types"
+ 
+ 	"github.com/StephanMeijer/whatsapp-mcp/internal/config"
+ 	"github.com/StephanMeijer/whatsapp-mcp/internal/db"
+@@ -104,6 +108,10 @@ func run() error {
+ 	if err != nil {
+ 		return err
+ 	}
++	mediaMux := http.NewServeMux()
++	mediaMux.Handle("POST /media-download", httpx.RequireBearer(cfg.AuthToken, streamMediaHandler(client, st)))
++	mediaMux.Handle("/", handler)
++	handler = mediaMux
+ 	mcpURL := "http://" + cfg.Addr + "/mcp"
+ 	if cfg.PublicURL != "" {
+ 		mcpURL = cfg.PublicURL + "/mcp"
+@@ -203,3 +211,59 @@ func pairHandler(client interface{ QRCode() string }) http.Handler {
+ 		_, _ = w.Write(png)
+ 	})
+ }
++
++
++// streamMediaHandler writes a single verified archived attachment to the
++// authenticated client without encoding the entire file in a JSON response.
++func streamMediaHandler(client *wa.Client, st *store.Store) http.Handler {
++    busy := make(chan struct{}, 1)
++    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++        w.Header().Set("Cache-Control", "no-store")
++        w.Header().Set("X-Content-Type-Options", "nosniff")
++        select {
++        case busy <- struct{}{}:
++            defer func(){ <-busy }()
++        default:
++            http.Error(w, "another media download is running", http.StatusTooManyRequests)
++            return
++        }
++        var in struct { ChatJID string `json:"chat_jid"`; MessageID string `json:"message_id"` }
++        if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&in); err != nil || in.ChatJID == "" || in.MessageID == "" {
++            http.Error(w, "chat_jid and message_id required", http.StatusBadRequest)
++            return
++        }
++        jid, err := types.ParseJID(in.ChatJID)
++        if err != nil {
++            http.Error(w, "invalid chat", http.StatusBadRequest)
++            return
++        }
++        ctx, cancel := context.WithTimeout(r.Context(), 20*time.Minute)
++        defer cancel()
++        m, err := st.MessageByID(ctx, client.Canonical(ctx, jid).String(), in.MessageID)
++        if err != nil {
++            http.Error(w, "message unavailable", http.StatusNotFound)
++            return
++        }
++        media, f, err := client.OpenMedia(ctx, m, wa.MaxStreamMediaBytes)
++        if err != nil {
++            http.Error(w, "media unavailable or exceeds download limit", http.StatusUnprocessableEntity)
++            return
++        }
++        defer os.Remove(f.Name())
++        defer f.Close()
++        info, err := f.Stat()
++        if err != nil {
++            http.Error(w, "media unavailable", http.StatusInternalServerError)
++            return
++        }
++        w.Header().Set("Content-Type", "application/octet-stream")
++        w.Header().Set("Content-Disposition", "attachment")
++        // MIME is metadata only; never render an untrusted file inline.
++        if media.MIMEType != "" {
++            w.Header().Set("X-Media-Type", media.MIMEType)
++        }
++        w.Header().Set("Content-Length", strconv.FormatInt(info.Size(), 10))
++        _ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(20*time.Minute))
++        _, _ = io.CopyN(w, f, info.Size())
++    })
++}
+diff --git a/internal/wa/media.go b/internal/wa/media.go
+index 9ccd076..de34c1f 100644
+--- a/internal/wa/media.go
++++ b/internal/wa/media.go
+@@ -19,6 +19,8 @@ import (
+ 
+ // MaxMediaBytes is the largest file Media downloads.
+ const MaxMediaBytes = 16 << 20
++const MaxInlineMediaBytes = 64 << 20
++const MaxStreamMediaBytes = 800 << 20
+ 
+ // mediaEncOverhead is the most bytes an encrypted upload adds to its
+ // plaintext: AES-CBC padding plus whatsmeow's 10-byte MAC.
+@@ -30,6 +32,7 @@ var errTooLarge = fmt.Errorf("file is over the %d MB limit", MaxMediaBytes>>20)
+ // FileLength cannot make a download fill memory or disk.
+ type cappedFile struct {
+ 	whatsmeow.File
++	limit int64
+ }
+ 
+ func (f *cappedFile) Write(p []byte) (int, error) {
+@@ -37,8 +40,8 @@ func (f *cappedFile) Write(p []byte) (int, error) {
+ 	if err != nil {
+ 		return 0, err
+ 	}
+-	if pos+int64(len(p)) > MaxMediaBytes+mediaEncOverhead {
+-		return 0, errTooLarge
++	if pos+int64(len(p)) > f.limit+mediaEncOverhead {
++		return 0, fmt.Errorf("file exceeds download size limit")
+ 	}
+ 	return f.File.Write(p)
+ }
+@@ -64,57 +67,67 @@ type downloadable interface {
+ }
+ 
+ // Media downloads and decrypts an archived media message's file.
+-func (c *Client) Media(ctx context.Context, m store.Message) (Media, error) {
++func (c *Client) OpenMedia(ctx context.Context, m store.Message, limit int64) (Media, *os.File, error) {
++	if limit <= 0 || limit > MaxStreamMediaBytes { return Media{}, nil, errors.New("invalid download limit") }
+ 	if m.MediaType == "" {
+-		return Media{}, errors.New("this message has no media")
++		return Media{}, nil, errors.New("this message has no media")
+ 	}
+ 	switch m.MediaType {
+ 	case store.MediaPoll:
+-		return Media{}, errors.New("this message is a poll, which has no file; its question and options are the message text")
++		return Media{}, nil, errors.New("this message is a poll, which has no file; its question and options are the message text")
+ 	case store.MediaLocation:
+-		return Media{}, errors.New("this message is a location, which has no file; its place and coordinates are the message text")
++		return Media{}, nil, errors.New("this message is a location, which has no file; its place and coordinates are the message text")
+ 	case store.MediaContact:
+-		return Media{}, errors.New("this message is a contact card, which has no file; its names and numbers are the message text")
++		return Media{}, nil, errors.New("this message is a contact card, which has no file; its names and numbers are the message text")
+ 	}
+ 	if len(m.MediaRef) == 0 {
+-		return Media{}, ErrNoMediaRef
++		return Media{}, nil, ErrNoMediaRef
+ 	}
+ 	sub, fileName, err := decodeMediaRef(m.MediaType, m.MediaRef)
+ 	if err != nil {
+-		return Media{}, err
++		return Media{}, nil, err
+ 	}
+-	if size := sub.GetFileLength(); size > MaxMediaBytes {
+-		return Media{}, fmt.Errorf("file is %d MB, over the %d MB limit", size>>20, MaxMediaBytes>>20)
++	if size := sub.GetFileLength(); size > uint64(limit) {
++		return Media{}, nil, fmt.Errorf("file is %d MB, over the %d MB limit", size>>20, limit>>20)
+ 	}
+ 	f, err := os.CreateTemp("", "wa-media-*")
+ 	if err != nil {
+-		return Media{}, fmt.Errorf("download media: %w", err)
++		return Media{}, nil, fmt.Errorf("download media: %w", err)
+ 	}
+-	defer os.Remove(f.Name())
+-	defer f.Close()
+-	err = c.cli.DownloadToFile(ctx, sub, &cappedFile{File: f})
++	keep := false
++	defer func() { if !keep { f.Close(); os.Remove(f.Name()) } }()
++	err = c.cli.DownloadToFile(ctx, sub, &cappedFile{File: f, limit: limit})
+ 	if mediaGone(err) {
+-		return Media{}, errors.New("this media is no longer on WhatsApp's servers (they keep files for a limited time)")
++		return Media{}, nil, errors.New("this media is no longer on WhatsApp's servers (they keep files for a limited time)")
+ 	}
+ 	if errors.Is(err, errTooLarge) {
+-		return Media{}, errTooLarge
++		return Media{}, nil, fmt.Errorf("file exceeds %d MiB limit", limit>>20)
+ 	}
+ 	if err != nil {
+-		return Media{}, fmt.Errorf("download media: %w", err)
++		return Media{}, nil, fmt.Errorf("download media: %w", err)
+ 	}
+ 	// FileLength above is the sender's claim; this is the file's own size.
+ 	info, err := f.Stat()
+ 	if err != nil {
+-		return Media{}, fmt.Errorf("download media: %w", err)
++		return Media{}, nil, fmt.Errorf("download media: %w", err)
+ 	}
+-	if info.Size() > MaxMediaBytes {
+-		return Media{}, errTooLarge
+-	}
+-	data, err := os.ReadFile(f.Name())
+-	if err != nil {
+-		return Media{}, fmt.Errorf("download media: %w", err)
++	if info.Size() > limit {
++		return Media{}, nil, fmt.Errorf("file exceeds %d MiB limit", limit>>20)
+ 	}
+-	return Media{Kind: m.MediaType, MIMEType: sub.GetMimetype(), FileName: fileName, Data: data}, nil
++	if _, err := f.Seek(0, io.SeekStart); err != nil { return Media{}, nil, err }
++	keep = true
++	return Media{Kind: m.MediaType, MIMEType: sub.GetMimetype(), FileName: fileName}, f, nil
++}
++
++func (c *Client) Media(ctx context.Context, m store.Message) (Media, error) {
++	media, f, err := c.OpenMedia(ctx, m, MaxInlineMediaBytes)
++	if err != nil { return Media{}, err }
++	defer os.Remove(f.Name())
++	defer f.Close()
++	media.Data, err = io.ReadAll(io.LimitReader(f, MaxInlineMediaBytes+1))
++	if err != nil { return Media{}, err }
++	if len(media.Data) > MaxInlineMediaBytes { return Media{}, errTooLarge }
++	return media, nil
+ }
+ 
+ // mediaGone reports whether a download failed because WhatsApp no longer

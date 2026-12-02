@@ -30,7 +30,7 @@ def load_token():
 
 def main():
     cfg = options()
-    token = load_token()
+    token = cfg.get("mcp_token", "").strip() or load_token()
     if len(token) < 32:
         raise SystemExit("Invalid stored MCP token")
     store = DATA / "store"
@@ -60,6 +60,9 @@ def main():
         def do_GET(self):
             # Supervisor ingress is the only mapped route to this server;
             # never forward MCP, storage, tokens or arbitrary paths here.
+            if self.client_address[0] != "172.30.32.2":
+                self.send_error(403)
+                return
             if self.path == "/" or self.path.startswith("/?"):
                 body = b"""<!doctype html><meta charset="utf-8"><title>WhatsApp MCP</title>
 <h1>WhatsApp MCP</h1><p>Scan using WhatsApp Linked Devices only if pairing is required.</p>

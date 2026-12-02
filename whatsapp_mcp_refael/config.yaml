@@ -16,5 +16,7 @@ ports:
   8080/tcp: null
 ports_description:
   8080/tcp: Authenticated MCP; disabled by default. Use only with a private TLS connection.
-options: {}
-schema: {}
+options:
+  mcp_token: ""
+schema:
+  mcp_token: password?

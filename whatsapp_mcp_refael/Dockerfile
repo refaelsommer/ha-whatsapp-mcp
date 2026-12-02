@@ -16,4 +16,5 @@ FROM python:3.13-alpine
 COPY --from=upstream /whatsapp-mcp /usr/local/bin/whatsapp-mcp
 RUN apk add --no-cache ca-certificates su-exec openssl nginx
 COPY run.py /run.py
+COPY slack_signal.py /slack_signal.py
 ENTRYPOINT ["python3", "/run.py"]

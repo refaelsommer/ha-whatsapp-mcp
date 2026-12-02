@@ -10,6 +10,7 @@ import subprocess
 import threading
 import urllib.error
 import urllib.request
+from slack_signal import run as run_slack_signal
 
 DATA = pathlib.Path("/data")
 UID = 65532
@@ -170,7 +171,13 @@ http {
 
     ingress_server = http.server.ThreadingHTTPServer(("0.0.0.0", 8099), Ingress)
     threading.Thread(target=ingress_server.serve_forever, daemon=True).start()
+    signal_stop = threading.Event()
+    webhook = cfg.get("slack_webhook", "").strip()
+    watch_jid = cfg.get("slack_watch_chat", "").strip()
+    if webhook and watch_jid:
+        threading.Thread(target=run_slack_signal, args=(token, webhook, watch_jid, signal_stop), daemon=True).start()
     def stop(*_):
+        signal_stop.set()
         proc.terminate()
         if tls is not None:
             tls.terminate()

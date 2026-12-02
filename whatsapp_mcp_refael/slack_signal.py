@@ -19,7 +19,7 @@ def valid_webhook(url):
             and not u.query and not u.fragment)
 
 def post_signal(url, text, bot_token="", channel=""):
-    if text not in ("DOT-HA-TEST", "DOT-WA-ACTIVITY"):
+    if text not in ("DOT-HA-TEST", "DOT-WA-ACTIVITY") and not re.fullmatch(r"DOT-WA-ACTIVITY [A-Z][A-Z0-9_-]{0,31}(?:,[A-Z][A-Z0-9_-]{0,31}){0,19}", text):
         raise ValueError("Signal text not permitted")
     if bot_token:
         if not bot_token.startswith("xoxb-") or not re.fullmatch(r"[CG][A-Z0-9]+", channel):
@@ -76,17 +76,38 @@ def recent(token, jid, since, session):
                 for m in c.get("messages", []) if m.get("chat_jid") == jid and m.get("from_me") is False]
     return {(m.get("id"), m.get("timestamp")) for m in messages if m.get("id") and m.get("timestamp")}
 
-def run(token, url, jid, stop, bot_token="", channel=""):
-    # Pilot intentionally fixed to a single explicitly approved spouse conversation.
-    if not (url or bot_token) or not jid:
+def parse_watches(jid, extra):
+    watches = {"ORTAL": jid} if jid else {}
+    if extra:
+        parsed = json.loads(extra)
+        if not isinstance(parsed, dict) or len(parsed) > 19:
+            raise ValueError("Invalid watch map")
+        for alias, chat in parsed.items():
+            if alias in watches or not re.fullmatch(r"[A-Z][A-Z0-9_-]{0,31}", alias):
+                raise ValueError("Invalid watch alias")
+            watches[alias] = chat
+    if any(not isinstance(chat, str) or not re.fullmatch(r"[0-9]+(?:-[0-9]+)?@(?:s\.whatsapp\.net|g\.us)", chat) for chat in watches.values()):
+        raise ValueError("Invalid watch chat")
+    if len(set(watches.values())) != len(watches):
+        raise ValueError("Duplicate watch chat")
+    return watches
+
+
+def run(token, url, jid, stop, bot_token="", channel="", extra=""):
+    if not (url or bot_token):
         return
-    if (not bot_token and not valid_webhook(url)) or not re.fullmatch(r"[0-9]+@s\.whatsapp\.net", jid):
+    try:
+        watches = parse_watches(jid, extra)
+        if not watches or (not bot_token and not valid_webhook(url)):
+            return
+    except (ValueError, TypeError):
         print("Slack signal disabled: invalid configuration", flush=True)
         return
-    since = dt.datetime.now(dt.timezone.utc)
-    pending = False
+    start = dt.datetime.now(dt.timezone.utc)
+    since = {alias: start for alias in watches}
+    pending = set()
     last_sent = 0.0
-    seen = set()
+    seen = {alias: set() for alias in watches}
     session = None
     initialized = False
     try:
@@ -99,21 +120,21 @@ def run(token, url, jid, stop, bot_token="", channel=""):
             if not initialized:
                 session = begin_session(token)
                 initialized = True
-            ids = recent(token, jid, since, session)
-            if ids - seen:
-                pending = True
-                seen.update(ids)
-            # Send generic marker only, no names, JIDs, identifiers, timestamps or text.
-            # Coalesce activity and avoid flooding the private channel.
+            for alias, jid in watches.items():
+                if stop.is_set():
+                    break
+                ids = recent(token, jid, since[alias], session)
+                if ids - seen[alias]:
+                    pending.add(alias)
+                    seen[alias].update(ids)
+                since[alias] = max(since[alias], dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=60))
+                seen[alias] = {(i,t) for i,t in seen[alias] if t >= since[alias].isoformat().replace("+00:00","Z")}
             if pending and time.monotonic() - last_sent >= 60:
-                post_signal(url, "DOT-WA-ACTIVITY", bot_token, channel)
+                # Only labels chosen in local configuration leave Home Assistant.
+                post_signal(url, "DOT-WA-ACTIVITY " + ",".join(sorted(pending)), bot_token, channel)
                 last_sent = time.monotonic()
-                pending = False
-            # Overlap the scan window; prune old dedup entries.
-            since = max(since, dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=60))
-            seen = {(i,t) for i,t in seen if t >= since.isoformat().replace("+00:00","Z")}
+                pending.clear()
         except Exception:
-            # Never print URLs, tokens or message content; keep periodic fallback active.
             initialized = False
             session = None
             stop.wait(15)

@@ -18,7 +18,19 @@ def valid_webhook(url):
             and re.fullmatch(r"/services/[A-Za-z0-9]+/[A-Za-z0-9]+/[A-Za-z0-9_-]+", u.path)
             and not u.query and not u.fragment)
 
-def post_signal(url, text):
+def post_signal(url, text, bot_token="", channel=""):
+    if text not in ("DOT-HA-TEST", "DOT-WA-ACTIVITY"):
+        raise ValueError("Signal text not permitted")
+    if bot_token:
+        if not bot_token.startswith("xoxb-") or not re.fullmatch(r"[CG][A-Z0-9]+", channel):
+            raise ValueError("Invalid bot configuration")
+        req = urllib.request.Request("https://slack.com/api/chat.postMessage",
+            data=json.dumps({"channel": channel, "text": text}).encode(),
+            headers={"Content-Type":"application/json", "Authorization":"Bearer "+bot_token})
+        with OPENER.open(req, timeout=8) as response:
+            if response.status != 200 or not json.loads(response.read(8192)).get("ok"):
+                raise RuntimeError("Slack bot rejected signal")
+        return
     if not valid_webhook(url):
         raise ValueError("Invalid Slack webhook")
     req = urllib.request.Request(url, data=json.dumps({"text": text}).encode(),
@@ -64,11 +76,11 @@ def recent(token, jid, since, session):
                 for m in c.get("messages", []) if m.get("chat_jid") == jid and m.get("from_me") is False]
     return {(m.get("id"), m.get("timestamp")) for m in messages if m.get("id") and m.get("timestamp")}
 
-def run(token, url, jid, stop):
+def run(token, url, jid, stop, bot_token="", channel=""):
     # Pilot intentionally fixed to a single explicitly approved spouse conversation.
-    if not url or not jid:
+    if not (url or bot_token) or not jid:
         return
-    if not valid_webhook(url) or not re.fullmatch(r"[0-9]+@s\.whatsapp\.net", jid):
+    if (not bot_token and not valid_webhook(url)) or not re.fullmatch(r"[0-9]+@s\.whatsapp\.net", jid):
         print("Slack signal disabled: invalid configuration", flush=True)
         return
     since = dt.datetime.now(dt.timezone.utc)
@@ -78,7 +90,7 @@ def run(token, url, jid, stop):
     session = None
     initialized = False
     try:
-        post_signal(url, "DOT-HA-TEST")
+        post_signal(url, "DOT-HA-TEST", bot_token, channel)
         print("Slack signal test accepted", flush=True)
     except Exception:
         print("Slack signal test failed; check webhook configuration", flush=True)
@@ -94,7 +106,7 @@ def run(token, url, jid, stop):
             # Send generic marker only, no names, JIDs, identifiers, timestamps or text.
             # Coalesce activity and avoid flooding the private channel.
             if pending and time.monotonic() - last_sent >= 60:
-                post_signal(url, "DOT-WA-ACTIVITY")
+                post_signal(url, "DOT-WA-ACTIVITY", bot_token, channel)
                 last_sent = time.monotonic()
                 pending = False
             # Overlap the scan window; prune old dedup entries.

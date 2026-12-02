@@ -174,8 +174,10 @@ http {
     signal_stop = threading.Event()
     webhook = cfg.get("slack_webhook", "").strip()
     watch_jid = cfg.get("slack_watch_chat", "").strip()
-    if webhook and watch_jid:
-        threading.Thread(target=run_slack_signal, args=(token, webhook, watch_jid, signal_stop), daemon=True).start()
+    bot_token = cfg.get("slack_bot_token", "").strip()
+    slack_channel = cfg.get("slack_channel", "").strip()
+    if (webhook or bot_token) and watch_jid:
+        threading.Thread(target=run_slack_signal, args=(token, webhook, watch_jid, signal_stop, bot_token, slack_channel), daemon=True).start()
     def stop(*_):
         signal_stop.set()
         proc.terminate()

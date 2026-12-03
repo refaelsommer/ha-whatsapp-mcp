@@ -215,9 +215,20 @@ class ActivityTests(unittest.TestCase):
 
     def test_account_signal_implementations_match(self):
         root = Path(__file__).resolve().parents[1]
-        for name in ("slack_signal.py", "chat-aliases.patch", "Dockerfile"):
-            self.assertEqual((root / "whatsapp_mcp_refael" / name).read_text(),
-                             (root / "whatsapp_mcp_ortal" / name).read_text())
+        for name in ("slack_signal.py", "chat-aliases.patch", "typing.patch", "media-limit-fix.patch", "Dockerfile"):
+            a = (root / "whatsapp_mcp_refael" / name).read_text()
+            b = (root / "whatsapp_mcp_ortal" / name).read_text()
+            if name == "Dockerfile":
+                import re
+                a = re.sub(r"main.version=0\.6\.1-ha-0\.1\.\d+", "main.version=APP_VERSION", a)
+                b = re.sub(r"main.version=0\.6\.1-ha-0\.1\.\d+", "main.version=APP_VERSION", b)
+            self.assertEqual(a, b)
+
+    def test_personal_b_requires_explicit_write_allowlist(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "whatsapp_mcp_ortal" / "run.py").read_text()
+        self.assertIn('allow_send = cfg.get("allow_send", False) is True and bool(recipients)', source)
+        self.assertIn('HA_DOT_INVOCATION_SEND="false"', source)
 
     def test_configured_account_label(self):
         a, b = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)

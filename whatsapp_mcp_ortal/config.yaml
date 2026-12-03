@@ -1,5 +1,5 @@
 name: WhatsApp MCP (Personal B)
-version: "0.1.20"
+version: "0.1.21"
 slug: whatsapp_mcp_ortal
 description: Private read-only WhatsApp MCP test gateway using Stephan Meijer upstream.
 url: https://github.com/refaelsommer/ha-whatsapp-mcp

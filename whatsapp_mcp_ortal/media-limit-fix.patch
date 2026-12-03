@@ -1,0 +1,152 @@
+--- a/internal/wa/media.go
++++ b/internal/wa/media.go
+@@ -17,7 +17,7 @@
+ 	"github.com/StephanMeijer/whatsapp-mcp/internal/store"
+ )
+ 
+-// MaxMediaBytes is the largest file Media downloads.
++// MaxMediaBytes is the outgoing media limit. Download paths have separate caps.
+ const MaxMediaBytes = 16 << 20
+ const MaxInlineMediaBytes = 64 << 20
+ const MaxStreamMediaBytes = 800 << 20
+@@ -26,7 +26,7 @@
+ // plaintext: AES-CBC padding plus whatsmeow's 10-byte MAC.
+ const mediaEncOverhead = aes.BlockSize + 10
+ 
+-var errTooLarge = fmt.Errorf("file is over the %d MB limit", MaxMediaBytes>>20)
++var errTooLarge = errors.New("file exceeds download size limit")
+ 
+ // cappedFile refuses a write past the limit, so a sender lying about
+ // FileLength cannot make a download fill memory or disk.
+@@ -41,7 +41,7 @@
+ 		return 0, err
+ 	}
+ 	if pos+int64(len(p)) > f.limit+mediaEncOverhead {
+-		return 0, fmt.Errorf("file exceeds download size limit")
++		return 0, errTooLarge
+ 	}
+ 	return f.File.Write(p)
+ }
+@@ -68,7 +68,9 @@
+ 
+ // Media downloads and decrypts an archived media message's file.
+ func (c *Client) OpenMedia(ctx context.Context, m store.Message, limit int64) (Media, *os.File, error) {
+-	if limit <= 0 || limit > MaxStreamMediaBytes { return Media{}, nil, errors.New("invalid download limit") }
++	if limit <= 0 || limit > MaxStreamMediaBytes {
++		return Media{}, nil, errors.New("invalid download limit")
++	}
+ 	if m.MediaType == "" {
+ 		return Media{}, nil, errors.New("this message has no media")
+ 	}
+@@ -88,20 +90,25 @@
+ 		return Media{}, nil, err
+ 	}
+ 	if size := sub.GetFileLength(); size > uint64(limit) {
+-		return Media{}, nil, fmt.Errorf("file is %d MB, over the %d MB limit", size>>20, limit>>20)
++		return Media{}, nil, fmt.Errorf("%w: declared size %d bytes, limit %d bytes", errTooLarge, size, limit)
+ 	}
+ 	f, err := os.CreateTemp("", "wa-media-*")
+ 	if err != nil {
+ 		return Media{}, nil, fmt.Errorf("download media: %w", err)
+ 	}
+ 	keep := false
+-	defer func() { if !keep { f.Close(); os.Remove(f.Name()) } }()
++	defer func() {
++		if !keep {
++			f.Close()
++			os.Remove(f.Name())
++		}
++	}()
+ 	err = c.cli.DownloadToFile(ctx, sub, &cappedFile{File: f, limit: limit})
+ 	if mediaGone(err) {
+ 		return Media{}, nil, errors.New("this media is no longer on WhatsApp's servers (they keep files for a limited time)")
+ 	}
+ 	if errors.Is(err, errTooLarge) {
+-		return Media{}, nil, fmt.Errorf("file exceeds %d MiB limit", limit>>20)
++		return Media{}, nil, fmt.Errorf("%w: limit %d bytes", errTooLarge, limit)
+ 	}
+ 	if err != nil {
+ 		return Media{}, nil, fmt.Errorf("download media: %w", err)
+@@ -112,21 +119,29 @@
+ 		return Media{}, nil, fmt.Errorf("download media: %w", err)
+ 	}
+ 	if info.Size() > limit {
+-		return Media{}, nil, fmt.Errorf("file exceeds %d MiB limit", limit>>20)
++		return Media{}, nil, fmt.Errorf("%w: limit %d bytes", errTooLarge, limit)
+ 	}
+-	if _, err := f.Seek(0, io.SeekStart); err != nil { return Media{}, nil, err }
++	if _, err := f.Seek(0, io.SeekStart); err != nil {
++		return Media{}, nil, err
++	}
+ 	keep = true
+ 	return Media{Kind: m.MediaType, MIMEType: sub.GetMimetype(), FileName: fileName}, f, nil
+ }
+ 
+ func (c *Client) Media(ctx context.Context, m store.Message) (Media, error) {
+ 	media, f, err := c.OpenMedia(ctx, m, MaxInlineMediaBytes)
+-	if err != nil { return Media{}, err }
++	if err != nil {
++		return Media{}, err
++	}
+ 	defer os.Remove(f.Name())
+ 	defer f.Close()
+ 	media.Data, err = io.ReadAll(io.LimitReader(f, MaxInlineMediaBytes+1))
+-	if err != nil { return Media{}, err }
+-	if len(media.Data) > MaxInlineMediaBytes { return Media{}, errTooLarge }
++	if err != nil {
++		return Media{}, err
++	}
++	if len(media.Data) > MaxInlineMediaBytes {
++		return Media{}, fmt.Errorf("%w: inline limit %d bytes", errTooLarge, MaxInlineMediaBytes)
++	}
+ 	return media, nil
+ }
+ 
+--- a/internal/wa/actions_client_test.go
++++ b/internal/wa/actions_client_test.go
+@@ -6,6 +6,7 @@
+ 	"bytes"
+ 	"context"
+ 	"errors"
++	"os"
+ 	"reflect"
+ 	"strings"
+ 	"testing"
+@@ -192,14 +193,35 @@
+ 		t.Errorf("Media = %+v", got)
+ 	}
+ 	// The ref's FileLength is the sender's claim; the real file decides.
+-	fake.download = make([]byte, MaxMediaBytes+1)
++	fake.download = make([]byte, MaxInlineMediaBytes+1)
+ 	if _, err := c.Media(ctx, m); !errors.Is(err, errTooLarge) {
+ 		t.Errorf("lying FileLength: err = %v", err)
+ 	}
+-	fake.download = make([]byte, MaxMediaBytes+mediaEncOverhead+1)
++	fake.download = make([]byte, MaxInlineMediaBytes+mediaEncOverhead+1)
+ 	if _, err := c.Media(ctx, m); !errors.Is(err, errTooLarge) {
+ 		t.Errorf("capped write: err = %v", err)
++	}
++	// The streaming path uses its own bound; a small limit exercises the
++	// same enforcement without allocating hundreds of megabytes in tests.
++	fake.download = []byte("data")
++	if _, f, err := c.OpenMedia(ctx, m, 4); err != nil {
++		t.Fatal(err)
++	} else {
++		name := f.Name()
++		f.Close()
++		os.Remove(name)
++	}
++	if _, _, err := c.OpenMedia(ctx, m, 3); !errors.Is(err, errTooLarge) {
++		t.Errorf("declared streaming limit: err = %v", err)
++	}
++	fake.download = make([]byte, 5)
++	if _, _, err := c.OpenMedia(ctx, m, 4); !errors.Is(err, errTooLarge) {
++		t.Errorf("actual streaming limit: err = %v", err)
+ 	}
++	fake.download = make([]byte, 4+mediaEncOverhead+1)
++	if _, _, err := c.OpenMedia(ctx, m, 4); !errors.Is(err, errTooLarge) {
++		t.Errorf("streaming write cap: err = %v", err)
++	}
+ 	fake.downloadErr = whatsmeow.ErrMediaDownloadFailedWith404
+ 	if _, err := c.Media(ctx, m); err == nil || !strings.Contains(err.Error(), "no longer on WhatsApp's servers") {
+ 		t.Errorf("gone: err = %v", err)

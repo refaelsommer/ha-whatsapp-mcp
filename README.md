@@ -195,3 +195,9 @@ messages read. The same recipient checks apply, and the chat must be explicitly
 configured in the recipient allowlist (or self). Read-only accounts do not
 expose the tool. The caller must only use it for an actual response being
 prepared with the owner's authorization.
+
+### Media limit correction (0.1.21)
+Preserves the 16 MiB upload, 64 MiB inline download, and 800 MiB streamed download
+limits. Oversize downloads consistently report a limit error whether detected
+from metadata, actual file size, or the bounded file writer. The media tests now
+exercise the correct inline and stream limits and are included in the build.

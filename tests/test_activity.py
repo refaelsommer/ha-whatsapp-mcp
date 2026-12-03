@@ -55,7 +55,7 @@ class ActivityTests(unittest.TestCase):
         stop = threading.Event()
         sent = []
         with patch.object(slack_signal, "post_signal", side_effect=lambda _, text, *args: sent.append(text)):
-            thread = threading.Thread(target=slack_signal.run, args=("", "", "", stop, "xoxb-test", "C123", '{"B_Y1":"123@g.us"}', a, "ORTAL"), daemon=True)
+            thread = threading.Thread(target=slack_signal.run, args=("", "", "", stop, "xoxb-test", "C123", '{"B_Y1":"123@g.us"}', a, "PERSONAL_B"), daemon=True)
             thread.start()
             try:
                 time.sleep(.1)
@@ -63,7 +63,7 @@ class ActivityTests(unittest.TestCase):
                 deadline = time.monotonic() + 2
                 while len(sent) < 2 and time.monotonic() < deadline:
                     time.sleep(.02)
-                self.assertEqual(sent, ["DOT-HA-TEST", "DOT-WA-INVOKE ORTAL B_Y1"])
+                self.assertEqual(sent, ["DOT-HA-TEST", "DOT-WA-INVOKE PERSONAL_B B_Y1"])
             finally:
                 stop.set(); thread.join(2); b.close()
 

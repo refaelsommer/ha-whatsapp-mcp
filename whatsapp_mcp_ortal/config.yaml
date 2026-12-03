@@ -1,5 +1,5 @@
 name: WhatsApp MCP (Personal B)
-version: "0.1.13"
+version: "0.1.14"
 slug: whatsapp_mcp_ortal
 description: Private read-only WhatsApp MCP test gateway using Stephan Meijer upstream.
 url: https://github.com/refaelsommer/ha-whatsapp-mcp
@@ -27,7 +27,7 @@ options:
   slack_bot_token: ""
   slack_channel: ""
   invocation_names: "העוזר האישי שלי,דוט שלי"
-  account_label: "ORTAL"
+  account_label: "PERSONAL_B"
 schema:
   mcp_token: password?
   tls_host: str?

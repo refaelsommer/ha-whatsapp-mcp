@@ -201,3 +201,18 @@ Preserves the 16 MiB upload, 64 MiB inline download, and 800 MiB streamed downlo
 limits. Oversize downloads consistently report a limit error whether detected
 from metadata, actual file size, or the bounded file writer. The media tests now
 exercise the correct inline and stream limits and are included in the build.
+
+### Personal B permission parity (0.1.23)
+
+Personal B now uses the same recipient policy as Personal A 0.1.21.
+This supersedes Personal B 0.1.22's explicit-list-only restriction:
+owner-invoked chats extend the effective recipient allowlist live, and an empty
+manual list no longer forces the account into read-only mode when
+`allow_send: true`. An empty manual list still does not authorize arbitrary
+chats: only invoked recipients and the existing self-chat exception qualify.
+
+The account-wide `allow_send` switch remains required, and Dot still obtains
+and remembers one-time chat-name and writing approval. Typing retains its
+shared explicit-recipient requirement. Personal B keeps its own account label,
+credentials, archive and registry. This release changes shipped code only;
+it does not change live HA settings. Update Personal B to 0.1.23 to use it.

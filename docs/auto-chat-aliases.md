@@ -1,4 +1,4 @@
-# Automatic chat aliases — Personal A and B, version 0.1.19
+# Automatic chat aliases — Personal A and B
 
 ## Contract
 
@@ -217,3 +217,16 @@ No registration, alias resolution or technical sending-policy behavior changes.
 Clean patch application, Python parity tests and the affected Go suites verify
 the updated instruction patch. Dot approval-state persistence is the receiving
 agent's responsibility, not an implemented MCP endpoint.
+
+### Personal B permission parity (0.1.23)
+
+Personal B 0.1.23 restores the same invocation-based recipient policy as
+Personal A 0.1.21. It supersedes B 0.1.22's restriction to a nonempty static
+recipient list. Both adapters set `HA_DOT_INVOCATION_SEND=true` and derive
+read-only mode from `allow_send` alone. The effective allowlist still restricts
+writes when the manual list is empty; invocation is not permission to write
+to unrelated chats. Typing retains the shared explicit-list-only check.
+
+The Dot prompt and one-time confirmation workflow above apply identically to
+both accounts. Saved approvals and mappings remain separate per account.
+Installing this update does not enable `allow_send` in live HA configuration.

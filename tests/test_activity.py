@@ -224,11 +224,11 @@ class ActivityTests(unittest.TestCase):
                 b = re.sub(r"main.version=0\.6\.1-ha-0\.1\.\d+", "main.version=APP_VERSION", b)
             self.assertEqual(a, b)
 
-    def test_personal_b_requires_explicit_write_allowlist(self):
+    def test_account_adapters_have_same_permission_policy(self):
         root = Path(__file__).resolve().parents[1]
-        source = (root / "whatsapp_mcp_ortal" / "run.py").read_text()
-        self.assertIn('allow_send = cfg.get("allow_send", False) is True and bool(recipients)', source)
-        self.assertIn('HA_DOT_INVOCATION_SEND="false"', source)
+        a = (root / "whatsapp_mcp_refael/run.py").read_text()
+        b = (root / "whatsapp_mcp_ortal/run.py").read_text()
+        self.assertEqual(a.replace('"PERSONAL_A"', '"PERSONAL_B"'), b)
 
     def test_configured_account_label(self):
         a, b = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)

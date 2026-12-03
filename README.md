@@ -216,3 +216,24 @@ and remembers one-time chat-name and writing approval. Typing retains its
 shared explicit-recipient requirement. Personal B keeps its own account label,
 credentials, archive and registry. This release changes shipped code only;
 it does not change live HA settings. Update Personal B to 0.1.23 to use it.
+
+### Same-chat reply context (0.1.24, Personal A and B)
+
+Both apps return an optional `reply_to` field on archived messages. It is the
+opaque WhatsApp message ID of the message quoted by a same-chat reply, not the
+quoted text. It works for text and media replies, including history messages
+when supplied by WhatsApp. An edit keeps the original reply reference.
+
+After verifying the invoking chat and owner-authored request, read the
+original using the existing tool (with the same chat ID/alias):
+
+```json
+{"chat_jid":"<same chat ID or alias>","message_id":"<reply_to>","before":0,"after":0}
+```
+
+Call `message_context` with that input. Use `get_media` with the same chat
+and original message ID only when relevant and authorized. If the original
+is missing or deleted, report that it is unavailable; do not guess IDs or
+search different chats. Older records may have no reply metadata until a
+history replay supplies it. No new tool, authorization, or Slack payload
+is introduced. The Slack marker still contains only routing labels.

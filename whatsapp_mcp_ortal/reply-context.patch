@@ -1,0 +1,225 @@
+--- a/internal/mcpserver/context_test.go
++++ b/internal/mcpserver/context_test.go
+@@ -105,3 +105,28 @@
+ 		}
+ 	}
+ }
++
++func TestReplyIDInListAndContext(t *testing.T) {
++	st := contextStore(t)
++	if err := st.Save(context.Background(), nil, []store.Message{{ChatJID: ctxChat, MessageID: "reply", SenderJID: ctxSender, Timestamp: 21, Text: "reply", ReplyTo: "m10"}}); err != nil {
++		t.Fatal(err)
++	}
++	cs := connect(t, &fakeWA{}, st, Options{})
++	var list MessagesOut
++	call(t, cs, "list_messages", map[string]any{"chat_jid": ctxChat, "limit": 1}, &list)
++	if len(list.Messages) != 1 || list.Messages[0].ReplyTo != "m10" {
++		t.Fatalf("reply id omitted: %+v", list)
++	}
++	var out MessageContextOut
++	call(t, cs, "message_context", map[string]any{"chat_jid": ctxChat, "message_id": list.Messages[0].ReplyTo, "before": 0, "after": 0}, &out)
++	if len(out.Messages) != 1 || out.Messages[0].ID != "m10" {
++		t.Fatalf("wrong quote: %+v", out)
++	}
++	if _, err := st.MarkDeleted(context.Background(), ctxChat, "m10"); err != nil {
++		t.Fatal(err)
++	}
++	if res := call(t, cs, "message_context", map[string]any{"chat_jid": ctxChat, "message_id": "m10", "before": 0, "after": 0}, nil); !res.IsError {
++		t.Fatal("deleted quoted message was returned")
++	}
++
++}
+--- a/internal/mcpserver/tools.go
++++ b/internal/mcpserver/tools.go
+@@ -250,6 +250,7 @@
+ 	FromMe     bool   `json:"from_me"`
+ 	Text       string `json:"text,omitempty"`
+ 	MediaType  string `json:"media_type,omitempty" jsonschema:"image, video, audio, document, sticker, poll, location or contact; empty for text. A poll's text is its question followed by one '- option' line per option; a location's is its name and address, then its coordinates and a map link; a contact's is one 'Name: +number' line per card"`
++	ReplyTo    string `json:"reply_to,omitempty" jsonschema:"quoted message ID in this same chat; use message_context on this chat and ID to retrieve it if archived"`
+ 	EditedAt   string `json:"edited_at,omitempty" jsonschema:"RFC 3339; set if the message was edited"`
+ 	Status     string `json:"status,omitempty" jsonschema:"your own messages only: sent, delivered, read or played, the furthest any recipient got; see message_receipts"`
+ 	Forwarded  bool   `json:"forwarded,omitempty" jsonschema:"true if the message was forwarded from another chat"`
+@@ -280,6 +281,7 @@
+ 			FromMe:     m.FromMe,
+ 			Text:       m.Text,
+ 			MediaType:  string(m.MediaType),
++			ReplyTo:    m.ReplyTo,
+ 			Forwarded:  m.Forwarded,
+ 			// The phone shows the label only on forwarded messages.
+ 			ForwardedManyTimes: m.Forwarded && m.ForwardingScore >= manyTimesScore,
+--- a/internal/store/models.go
++++ b/internal/store/models.go
+@@ -52,6 +52,8 @@
+ 	MediaType MediaKind `gorm:"not null;default:''"`
+ 	// EditedAt is the Unix time of the last applied edit; 0 if never edited.
+ 	EditedAt int64 `gorm:"not null;default:0"`
++	// ReplyTo is the quoted message ID in this same chat. No quoted content is copied.
++	ReplyTo string `gorm:"not null;default:''"`
+ 	// Status is how far one of the account's own messages got: sent,
+ 	// delivered, read or played, the furthest any recipient reached. It only
+ 	// moves forward (see RecordReceipt). Incoming messages stay at sent.
+--- a/internal/store/store.go
++++ b/internal/store/store.go
+@@ -139,6 +139,7 @@
+ 				Columns: []clause.Column{{Name: "chat_jid"}, {Name: "message_id"}},
+ 				DoUpdates: clause.Assignments(map[string]any{
+ 					// An absent ref may be stored as NULL or as an empty blob.
++					"reply_to": gorm.Expr("CASE WHEN messages.deleted OR messages.reply_to <> '' THEN messages.reply_to ELSE excluded.reply_to END"),
+ 					"media_ref": gorm.Expr("CASE WHEN messages.deleted THEN messages.media_ref " +
+ 						"WHEN messages.media_type = '' AND messages.edited_at > 0 THEN messages.media_ref " +
+ 						"WHEN messages.media_ref IS NULL OR length(messages.media_ref) = 0 THEN excluded.media_ref " +
+@@ -479,7 +480,7 @@
+ 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+ 		res := tx.Model(&Message{}).
+ 			Where("chat_jid = ? AND message_id = ? AND deleted = ?", chatJID, messageID, false).
+-			Updates(map[string]any{"deleted": true, "text": "", "media_ref": nil})
++			Updates(map[string]any{"deleted": true, "text": "", "media_ref": nil, "reply_to": ""})
+ 		if res.Error != nil || res.RowsAffected == 0 {
+ 			return res.Error
+ 		}
+@@ -521,7 +522,7 @@
+ 		}
+ 		res := tx.Model(&Message{}).
+ 			Where("expires_at > 0 AND expires_at <= ? AND deleted = ?", now, false).
+-			Updates(map[string]any{"deleted": true, "text": "", "media_ref": nil})
++			Updates(map[string]any{"deleted": true, "text": "", "media_ref": nil, "reply_to": ""})
+ 		expired = res.RowsAffected
+ 		return res.Error
+ 	})
+--- a/internal/wa/client.go
++++ b/internal/wa/client.go
+@@ -243,6 +243,7 @@
+ 		MediaType: kind,
+ 		MediaRef:  mediaRef(msg, true),
+ 	}
++	m.ReplyTo = sameChatReplyID(msg, to, types.JID.ToNonAD)
+ 	m.Forwarded, m.ForwardingScore = forwarding(msg)
+ 	m.ExpiresAt = expiresAt(msg, m.Timestamp)
+ 	if err := c.store.Save(ctx, nil, []store.Message{m}); err != nil {
+--- a/internal/wa/contextinfo.go
++++ b/internal/wa/contextinfo.go
+@@ -4,6 +4,7 @@
+ 
+ import (
+ 	"go.mau.fi/whatsmeow/proto/waE2E"
++	"go.mau.fi/whatsmeow/types"
+ 	"google.golang.org/protobuf/proto"
+ 	"google.golang.org/protobuf/reflect/protoreflect"
+ )
+@@ -55,6 +56,23 @@
+ 	return set
+ }
+ 
++// sameChatReplyID returns only the stanza ID of a quote in this chat.
++// An explicit remote chat must match after canonicalization; cross-chat
++// references are deliberately omitted. Never extract or copy quoted content.
++func sameChatReplyID(m *waE2E.Message, chat types.JID, canon func(types.JID) types.JID) string {
++	ci := contextInfo(m)
++	if ci.GetStanzaID() == "" || ci.GetQuotedMessage() == nil {
++		return ""
++	}
++	if remote := ci.GetRemoteJID(); remote != "" {
++		jid, err := types.ParseJID(remote)
++		if err != nil || canon(jid) != canon(chat) {
++			return ""
++		}
++	}
++	return ci.GetStanzaID()
++}
++
+ // forwarding reports whether m was forwarded, and how often (WhatsApp's
+ // forwarding score; the phone says "Forwarded many times" from 5).
+ func forwarding(m *waE2E.Message) (bool, int) {
+--- a/internal/wa/contextinfo_test.go
++++ b/internal/wa/contextinfo_test.go
+@@ -56,3 +56,21 @@
+ 		t.Errorf("toMessage = %+v, %v; want forwarded with score 5", m, ok)
+ 	}
+ }
++
++func TestSameChatReplyID(t *testing.T) {
++	for _, tc := range []struct{ remote, want string }{
++		{"", "original"}, {alicePN.String(), "original"}, {testGroup.String(), ""},
++	} {
++		ci := &waE2E.ContextInfo{StanzaID: proto.String("original"), RemoteJID: proto.String(tc.remote), QuotedMessage: &waE2E.Message{Conversation: proto.String("private quote")}}
++		for _, m := range []*waE2E.Message{
++			{ExtendedTextMessage: &waE2E.ExtendedTextMessage{Text: proto.String("reply"), ContextInfo: ci}},
++			{ImageMessage: &waE2E.ImageMessage{ContextInfo: ci}},
++		} {
++			e := &events.Message{Info: types.MessageInfo{MessageSource: types.MessageSource{Chat: alicePN, Sender: alicePN}, ID: "reply", Timestamp: time.Unix(100, 0)}, Message: m}
++			got, ok := toMessage(e, types.JID.ToNonAD)
++			if !ok || got.ReplyTo != tc.want {
++				t.Fatalf("remote %q: reply_to %q want %q", tc.remote, got.ReplyTo, tc.want)
++			}
++		}
++	}
++}
+--- a/internal/wa/events.go
++++ b/internal/wa/events.go
+@@ -222,6 +222,7 @@
+ 		MediaType: media,
+ 		MediaRef:  mediaRef(e.Message, e.Info.IsFromMe),
+ 	}
++	m.ReplyTo = sameChatReplyID(e.Message, e.Info.Chat, canon)
+ 	m.Forwarded, m.ForwardingScore = forwarding(e.Message)
+ 	// History sync marks a message kept in the chat on its WebMessageInfo.
+ 	if e.SourceWebMsg.GetKeepInChat().GetKeepType() != waE2E.KeepType_KEEP_FOR_ALL {
+@@ -263,31 +264,36 @@
+ // Only the canonical chat identifier is sent to a private local datagram socket.
+ // No message content, credentials or external URL is available to this hook.
+ func signalChatActivity(jid string) {
+-    path := os.Getenv("HA_DOT_EVENT_SOCKET")
+-    if path == "" || !(strings.HasSuffix(jid, "@s.whatsapp.net") || strings.HasSuffix(jid, "@g.us")) { return }
+-    conn, err := net.DialTimeout("unixgram", path, 50*time.Millisecond)
+-    if err != nil { return }
+-    defer conn.Close()
+-    _ = conn.SetWriteDeadline(time.Now().Add(50*time.Millisecond))
+-    _, _ = conn.Write([]byte(jid))
++	path := os.Getenv("HA_DOT_EVENT_SOCKET")
++	if path == "" || !(strings.HasSuffix(jid, "@s.whatsapp.net") || strings.HasSuffix(jid, "@g.us")) {
++		return
++	}
++	conn, err := net.DialTimeout("unixgram", path, 50*time.Millisecond)
++	if err != nil {
++		return
++	}
++	defer conn.Close()
++	_ = conn.SetWriteDeadline(time.Now().Add(50 * time.Millisecond))
++	_, _ = conn.Write([]byte(jid))
+ }
+ 
+ func assistantMessage(text string) bool {
+-    for _, prefix := range []string{"העוזר שלכם:", "העוזר של רפאל:", "העוזר AI של רפאל:", "היועץ הזוגי שלכם:", "🤖"} {
+-        if strings.HasPrefix(strings.TrimSpace(text), prefix) { return true }
+-    }
+-    return false
+-}
+-
++	for _, prefix := range []string{"העוזר שלכם:", "העוזר של רפאל:", "העוזר AI של רפאל:", "היועץ הזוגי שלכם:", "🤖"} {
++		if strings.HasPrefix(strings.TrimSpace(text), prefix) {
++			return true
++		}
++	}
++	return false
++}
+ 
+ // Invocation names are user-configurable comma-separated literals, not regex.
+ func isAssistantInvocation(text string) bool {
+-    lower := strings.ToLower(text)
+-    for _, name := range strings.Split(os.Getenv("HA_DOT_INVOCATION_NAMES"), ",") {
+-        name = strings.TrimSpace(name)
+-        if name != "" && strings.Contains(lower, strings.ToLower(name)) {
+-            return true
+-        }
+-    }
+-    return false
+-}
++	lower := strings.ToLower(text)
++	for _, name := range strings.Split(os.Getenv("HA_DOT_INVOCATION_NAMES"), ",") {
++		name = strings.TrimSpace(name)
++		if name != "" && strings.Contains(lower, strings.ToLower(name)) {
++			return true
++		}
++	}
++	return false
++}

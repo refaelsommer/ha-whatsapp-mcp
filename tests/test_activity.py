@@ -215,7 +215,7 @@ class ActivityTests(unittest.TestCase):
 
     def test_account_signal_implementations_match(self):
         root = Path(__file__).resolve().parents[1]
-        for name in ("slack_signal.py", "chat-aliases.patch", "typing.patch", "media-limit-fix.patch", "Dockerfile"):
+        for name in ("slack_signal.py", "chat-aliases.patch", "typing.patch", "media-limit-fix.patch", "reply-context.patch", "Dockerfile"):
             a = (root / "whatsapp_mcp_refael" / name).read_text()
             b = (root / "whatsapp_mcp_ortal" / name).read_text()
             if name == "Dockerfile":

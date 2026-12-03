@@ -24,6 +24,32 @@ class ActivityTests(unittest.TestCase):
         self.assertIsNone(slack_signal.route_activity(b"EDIT:999@g.us", lookup))
         self.assertEqual(slack_signal.route_activity(b"456@g.us", lookup), "SIMPLY")
 
+    def test_invocation_scope(self):
+        lookup = {"123@s.whatsapp.net":"SELF", "456@g.us":"SIMPLY", "789@g.us":"PARLIAMENT"}
+        self.assertEqual(slack_signal.route_invocation(b"INVOKE:123@s.whatsapp.net", lookup), "SELF")
+        self.assertEqual(slack_signal.route_invocation(b"INVOKE:789@g.us", lookup), "PARLIAMENT")
+        self.assertIsNone(slack_signal.route_invocation(b"INVOKE:456@g.us", lookup))
+        self.assertIsNone(slack_signal.route_invocation(b"INVOKE:999@g.us", lookup))
+        self.assertIsNone(slack_signal.route_invocation(b"123@s.whatsapp.net", lookup))
+
+    def test_invocation_dispatch(self):
+        a, b = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        stop = threading.Event()
+        sent = []
+        with patch.object(slack_signal, "post_signal", side_effect=lambda _, text, *args: sent.append(text)):
+            thread = threading.Thread(target=slack_signal.run, args=("", "", "", stop, "xoxb-test", "C123", '{"SELF":"123@s.whatsapp.net","SIMPLY":"456@g.us"}', a), daemon=True)
+            thread.start()
+            try:
+                time.sleep(.1)
+                b.send(b"INVOKE:456@g.us")
+                b.send(b"INVOKE:123@s.whatsapp.net")
+                deadline = time.monotonic() + 2
+                while len(sent) < 2 and time.monotonic() < deadline:
+                    time.sleep(.02)
+                self.assertEqual(sent, ["DOT-HA-TEST", "DOT-WA-INVOKE SELF"])
+            finally:
+                stop.set(); thread.join(2); b.close()
+
     def test_routing_and_no_disclosure(self):
         a, b = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
         stop = threading.Event()

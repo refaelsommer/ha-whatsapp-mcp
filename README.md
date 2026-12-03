@@ -52,3 +52,13 @@ personal and family watch routes only. It ignores unknown routes, work routes,
 history synchronization, failed/stale edits and assistant-prefixed outgoing
 edits. The 60-second aggregation remains in effect. Message IDs, text and edit
 timestamps remain in the private archive instead of being sent to Slack.
+
+### Explicit personal assistant invocation (Personal A 0.1.11)
+
+In explicitly configured personal/family routes, a live owner-authored message
+or a successfully applied edit containing the phrase "העוזר האישי שלי"
+emits an additional content-free `DOT-WA-INVOKE LABEL` notification.
+It is independently coalesced for five seconds; the existing 60-second
+activity notification behavior and recipient permissions are unchanged.
+Unknown and work routes are not included, and Personal B is unchanged.
+A notification is a wake-up hint, not authority to send or change permissions.

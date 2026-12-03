@@ -19,7 +19,7 @@ def valid_webhook(url):
             and not u.query and not u.fragment)
 
 def post_signal(url, text, bot_token="", channel=""):
-    if text not in ("DOT-HA-TEST", "DOT-WA-ACTIVITY") and not re.fullmatch(r"DOT-WA-ACTIVITY [A-Z][A-Z0-9_-]{0,31}(?:,[A-Z][A-Z0-9_-]{0,31}){0,199}", text):
+    if text not in ("DOT-HA-TEST", "DOT-WA-ACTIVITY") and not re.fullmatch(r"DOT-WA-(?:ACTIVITY|INVOKE) [A-Z][A-Z0-9_-]{0,31}(?:,[A-Z][A-Z0-9_-]{0,31}){0,199}", text):
         raise ValueError("Signal text not permitted")
     if bot_token:
         if not bot_token.startswith("xoxb-") or not re.fullmatch(r"[CG][A-Z0-9]+", channel):
@@ -66,6 +66,20 @@ EDIT_LABELS = frozenset({
     "B_MINI_NOAR", "B_NOAR_Y", "B_NOAR_UPDATES", "B_TALMUD_TORAH",
 })
 
+# Only explicitly configured, personal account A routes are eligible.
+INVOKE_LABELS = frozenset({
+    "SELF", "SELF_GROUP", "ORTAL", "FAMILY", "COUPLE", "SHOPPING",
+    "SCHEDULE", "INSURANCE", "HALLEL", "REUVEN_ZOMER", "ZOMER_FAMILY",
+    "EXTENDED_FAMILY", "MCKAYS_PARENTS", "ZOMER_PARENTS", "VOUCHERS", "PARLIAMENT",
+})
+
+def route_invocation(data, lookup):
+    value = data.decode("ascii")
+    if not value.startswith("INVOKE:"):
+        return None
+    alias = lookup.get(value[7:])
+    return alias if alias in INVOKE_LABELS else None
+
 def route_activity(data, lookup):
     value = data.decode("ascii")
     if value.startswith("EDIT:"):
@@ -85,6 +99,8 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
         return
     lookup = {chat: alias for alias, chat in watches.items()}
     pending = set()
+    invocations = set()
+    last_invocation = -float("inf")
     last_sent = -float("inf")
     event_socket.settimeout(0.5)
     try:
@@ -95,6 +111,9 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
     while not stop.is_set():
         try:
             data = event_socket.recv(256)
+            invocation = route_invocation(data, lookup)
+            if invocation:
+                invocations.add(invocation)
             alias = route_activity(data, lookup)
             if alias:
                 pending.add(alias)
@@ -102,6 +121,13 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
             pass
         except OSError:
             break
+        if invocations and time.monotonic() - last_invocation >= 5:
+            try:
+                post_signal(url, "DOT-WA-INVOKE " + ",".join(sorted(invocations)), bot_token, channel)
+                invocations.clear()
+                last_invocation = time.monotonic()
+            except Exception:
+                last_invocation = time.monotonic()
         if pending and time.monotonic() - last_sent >= 60:
             try:
                 post_signal(url, "DOT-WA-ACTIVITY " + ",".join(sorted(pending)), bot_token, channel)

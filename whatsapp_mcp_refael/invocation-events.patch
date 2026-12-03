@@ -1,0 +1,22 @@
+--- a/internal/wa/events.go
++++ b/internal/wa/events.go
+@@ -69,6 +69,9 @@
+ 	if ch, ok := c.changeFor(ctx, e, canon); ok {
+ 		if c.applyChange(ctx, ch) && ch.kind == changeEdit && (!e.Info.IsFromMe || !assistantMessage(ch.text)) {
+ 			signalChatActivity("EDIT:" + ch.chat)
++			if e.Info.IsFromMe && strings.Contains(ch.text, "העוזר האישי שלי") {
++				signalChatActivity("INVOKE:" + ch.chat)
++			}
+ 		}
+ 		return
+ 	}
+@@ -90,6 +93,9 @@
+ 	// Signal only live, successfully archived messages, never history sync.
+ 	if !m.FromMe || !assistantMessage(m.Text) {
+ 		signalChatActivity(m.ChatJID)
++		if m.FromMe && strings.Contains(m.Text, "העוזר האישי שלי") {
++			signalChatActivity("INVOKE:" + m.ChatJID)
++		}
+ 	}
+ 	// After saving, so a brand-new group's chat exists to be named.
+ 	if e.Info.IsGroup {

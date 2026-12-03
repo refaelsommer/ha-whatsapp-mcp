@@ -56,6 +56,7 @@ def main():
     env.update(
         TMPDIR=str(media_tmp),
         WHATSAPP_MCP_TOKEN=token,
+        HA_DOT_INVOCATION_NAMES=cfg.get("invocation_names", "העוזר האישי שלי,דוט שלי"),
         WHATSAPP_MCP_ADDR="127.0.0.1:8080",
         DATABASE_URL="sqlite:///data/store/whatsapp.db",
         WHATSAPP_MCP_LOG_LEVEL="warn",
@@ -197,7 +198,7 @@ http {
     slack_channel = cfg.get("slack_channel", "").strip()
     watch_map = cfg.get("slack_watch_chats", "").strip()
     if (webhook or bot_token) and (watch_jid or watch_map):
-        threading.Thread(target=run_slack_signal, args=(token, webhook, watch_jid, signal_stop, bot_token, slack_channel, watch_map, event_socket), daemon=True).start()
+        threading.Thread(target=run_slack_signal, args=(token, webhook, watch_jid, signal_stop, bot_token, slack_channel, watch_map, event_socket, cfg.get("account_label", "ORTAL")), daemon=True).start()
     def stop(*_):
         signal_stop.set()
         proc.terminate()

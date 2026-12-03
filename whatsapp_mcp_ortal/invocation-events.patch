@@ -1,0 +1,39 @@
+--- a/internal/wa/events.go
++++ b/internal/wa/events.go
+@@ -69,6 +69,9 @@
+ 	if ch, ok := c.changeFor(ctx, e, canon); ok {
+ 		if c.applyChange(ctx, ch) && ch.kind == changeEdit && (!e.Info.IsFromMe || !assistantMessage(ch.text)) {
+ 			signalChatActivity("EDIT:" + ch.chat)
++			if e.Info.IsFromMe && isAssistantInvocation(ch.text) {
++				signalChatActivity("INVOKE:" + ch.chat)
++			}
+ 		}
+ 		return
+ 	}
+@@ -90,6 +93,9 @@
+ 	// Signal only live, successfully archived messages, never history sync.
+ 	if !m.FromMe || !assistantMessage(m.Text) {
+ 		signalChatActivity(m.ChatJID)
++		if m.FromMe && isAssistantInvocation(m.Text) {
++			signalChatActivity("INVOKE:" + m.ChatJID)
++		}
+ 	}
+ 	// After saving, so a brand-new group's chat exists to be named.
+ 	if e.Info.IsGroup {
+@@ -272,3 +278,16 @@
+     }
+     return false
+ }
++
++
++// Invocation names are user-configurable comma-separated literals, not regex.
++func isAssistantInvocation(text string) bool {
++    lower := strings.ToLower(text)
++    for _, name := range strings.Split(os.Getenv("HA_DOT_INVOCATION_NAMES"), ",") {
++        name = strings.TrimSpace(name)
++        if name != "" && strings.Contains(lower, strings.ToLower(name)) {
++            return true
++        }
++    }
++    return false
++}

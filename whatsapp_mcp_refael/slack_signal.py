@@ -19,7 +19,7 @@ def valid_webhook(url):
             and not u.query and not u.fragment)
 
 def post_signal(url, text, bot_token="", channel=""):
-    if text not in ("DOT-HA-TEST", "DOT-WA-ACTIVITY") and not re.fullmatch(r"DOT-WA-(?:ACTIVITY|INVOKE) [A-Z][A-Z0-9_-]{0,31}(?:,[A-Z][A-Z0-9_-]{0,31}){0,199}", text):
+    if text not in ("DOT-HA-TEST", "DOT-WA-ACTIVITY") and not re.fullmatch(r"DOT-WA-(?:ACTIVITY |INVOKE (?:[A-Z][A-Z0-9_-]{0,31} )?)[A-Z][A-Z0-9_-]{0,31}(?:,[A-Z][A-Z0-9_-]{0,31}){0,199}", text):
         raise ValueError("Signal text not permitted")
     if bot_token:
         if not bot_token.startswith("xoxb-") or not re.fullmatch(r"[CG][A-Z0-9]+", channel):
@@ -71,6 +71,9 @@ INVOKE_LABELS = frozenset({
     "SELF", "SELF_GROUP", "ORTAL", "FAMILY", "COUPLE", "SHOPPING",
     "SCHEDULE", "INSURANCE", "HALLEL", "REUVEN_ZOMER", "ZOMER_FAMILY",
     "EXTENDED_FAMILY", "MCKAYS_PARENTS", "ZOMER_PARENTS", "VOUCHERS", "PARLIAMENT",
+    "B_Y1", "B_YA1", "B_D2", "B_D1", "B_Z4", "B_Z_GRADE",
+    "B_GAN_PARENTS", "B_GAN_STAFF", "B_TZAHARON", "B_LAVI", "B_OROT",
+    "B_MINI_NOAR", "B_NOAR_Y", "B_NOAR_UPDATES", "B_TALMUD_TORAH",
 })
 
 def route_invocation(data, lookup):
@@ -87,7 +90,7 @@ def route_activity(data, lookup):
         return alias if alias in EDIT_LABELS else None
     return lookup.get(value)
 
-def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=None):
+def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=None, account_label=""):
     if not (url or bot_token) or event_socket is None:
         return
     try:
@@ -97,6 +100,10 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
     except (ValueError, TypeError):
         print("Slack signal disabled: invalid configuration", flush=True)
         return
+    account_label = account_label.strip().upper()
+    if account_label and not re.fullmatch(r"[A-Z][A-Z0-9_-]{0,31}", account_label):
+        print("Invocation signals disabled: invalid account label", flush=True)
+        account_label = None
     lookup = {chat: alias for alias, chat in watches.items()}
     pending = set()
     invocations = set()
@@ -112,7 +119,7 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
         try:
             data = event_socket.recv(256)
             invocation = route_invocation(data, lookup)
-            if invocation:
+            if invocation and account_label is not None:
                 invocations.add(invocation)
             alias = route_activity(data, lookup)
             if alias:
@@ -123,7 +130,7 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
             break
         if invocations and time.monotonic() - last_invocation >= 5:
             try:
-                post_signal(url, "DOT-WA-INVOKE " + ",".join(sorted(invocations)), bot_token, channel)
+                post_signal(url, "DOT-WA-INVOKE " + ((account_label + " ") if account_label else "") + ",".join(sorted(invocations)), bot_token, channel)
                 invocations.clear()
                 last_invocation = time.monotonic()
             except Exception:

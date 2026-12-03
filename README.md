@@ -69,3 +69,11 @@ Whitespace around each name is ignored, matching is case-insensitive, and
 empty entries do not match anything. An empty field disables only invocation
 signals; the existing activity triggers and permissions are unchanged.
 Restart Personal A after saving the configuration.
+
+Both Personal A and B 0.1.13 support `invocation_names` and `account_label`.
+The defaults are REFAEL and ORTAL respectively; the labels are editable
+uppercase ASCII aliases. Invocation signals now carry both the account and
+the configured chat alias, for example `DOT-WA-INVOKE REFAEL SELF` or
+`DOT-WA-INVOKE ORTAL B_Y1`. Ordinary activity markers remain compatible with
+existing subscriptions. Account B remains read-only in its configuration.
+No message text, phone numbers or credentials are sent to Slack.

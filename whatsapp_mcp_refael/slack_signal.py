@@ -71,6 +71,7 @@ class WatchRegistry:
         except FileNotFoundError:
             self.automatic = {}
         # A manually configured alias for the same chat takes precedence.
+        self.invoked_chats = set(self.automatic.values())
         manual_chats = set(watches.values())
         merged = {alias: chat for alias, chat in self.automatic.items()
                   if chat not in manual_chats}
@@ -80,14 +81,16 @@ class WatchRegistry:
         self.lookup = {chat: alias for alias, chat in merged.items()}
 
     def register(self, chat):
-        if chat in self.lookup:
+        if chat in self.invoked_chats:
             return self.lookup[chat]
         if not re.fullmatch(r"[0-9]+(?:-[0-9]+)?@(?:s\.whatsapp\.net|g\.us)", chat):
             raise ValueError("Invalid watch chat")
         used = set(self.lookup.values()) | set(self.automatic)
-        alias = "AUTO_" + secrets.token_hex(12).upper()
-        while alias in used:
+        alias = self.lookup.get(chat)
+        if alias is None:
             alias = "AUTO_" + secrets.token_hex(12).upper()
+            while alias in used:
+                alias = "AUTO_" + secrets.token_hex(12).upper()
         updated = {**self.automatic, alias: chat}
         # Commit to persistent /data before publishing or activating the new tag.
         fd, temporary = tempfile.mkstemp(prefix=".slack-watches-", dir=self.path.parent)
@@ -103,6 +106,7 @@ class WatchRegistry:
             if os.path.exists(temporary):
                 os.unlink(temporary)
         self.automatic = updated
+        self.invoked_chats.add(chat)
         self.lookup[chat] = alias
         return alias
 
@@ -178,7 +182,7 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
         if invocations and time.monotonic() - last_invocation >= 5:
             try:
                 batch = sorted(invocations)[:200]
-                labels = sorted({route_invocation(event, lookup, registry.register) for event in batch})
+                labels = sorted({registry.register(event.decode("ascii")[7:]) for event in batch})
                 post_signal(url, "DOT-WA-INVOKE " + ((account_label + " ") if account_label else "") + ",".join(labels), bot_token, channel)
                 invocations.difference_update(batch)
                 last_invocation = time.monotonic()

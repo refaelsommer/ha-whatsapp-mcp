@@ -148,3 +148,23 @@ read it, and new registrations preserve that ownership.
 See [the complete alias contract and ready-to-paste Dot prompt](docs/auto-chat-aliases.md)
 for supported parameters, examples, errors, permissions and testing details.
 Update both HA apps to 0.1.17 before using the new MCP behavior.
+
+### Invocation authorizes its recipient (0.1.18)
+
+Owner-authored invocation messages and edits now automatically add that chat to
+the **effective recipient allowlist** on both accounts before Slack delivery.
+This supersedes the earlier watch-only registration behavior. The manual
+`allowed_recipients` field remains intact; persisted invoked chats extend it
+live. Existing automatic registrations also qualify after upgrading.
+Manually watched chats keep their tag and are persisted on their first
+invocation; already authorized chats require no additional write.
+
+The global `allow_send` setting still controls whether sending tools exist.
+An empty manual recipient list is now supported without permitting arbitrary
+recipients. Status/group-admin restrictions and message-ownership checks remain.
+No per-chat restart is needed.
+
+MCP server instructions and the [updated Dot prompt](docs/auto-chat-aliases.md)
+tell Dot to use the account/tag directly, read the owner request, and avoid
+asking for the contact/group name or repeating recipient approval. Install
+0.1.18 for both apps and replace Dot's old instructions with this prompt.

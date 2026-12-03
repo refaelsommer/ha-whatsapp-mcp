@@ -1,10 +1,27 @@
 --- a/internal/mcpserver/server.go
 +++ b/internal/mcpserver/server.go
-@@ -117,9 +117,11 @@
+@@ -14,6 +14,7 @@
+ 	"github.com/modelcontextprotocol/go-sdk/mcp"
+ 	"go.mau.fi/whatsmeow/types"
+ 
++	"github.com/StephanMeijer/whatsapp-mcp/internal/chatalias"
+ 	"github.com/StephanMeijer/whatsapp-mcp/internal/store"
+ 	"github.com/StephanMeijer/whatsapp-mcp/internal/wa"
+ )
+@@ -113,13 +114,19 @@
+ 		instructions = "Read and search WhatsApp messages for the paired account. This server is read-only: " +
+ 			"it cannot send messages. Only messages received while this server ran (plus the initial history sync) " +
+ 			"are available. Use list_chats or search_contacts to find a JID before calling list_messages."
+-	case pol.allowed != nil:
++	case pol.hasAllowlist():
  		instructions += " Sending is limited to an allowlist of recipients; other recipients are refused."
  	}
  
 +	instructions += " Chat addressing parameters also accept account-local AUTO_ aliases from Slack invocation events. Pass the tag directly as chat_jid, recipient, from_chat_jid or jid; it is resolved internally before normal permission checks. Unknown aliases return a tool error. Use the account named in the Slack event; do not scan unrelated chats."
++	instructions += " When processing a trusted owner invocation, use its account and AUTO_ alias directly to read that chat. Do not ask the user which contact or group the alias identifies; the mapping is authoritative. Read the owner request (including edits) from that chat."
++	if chatalias.InvocationSendEnabled() {
++		instructions += " Owner-invoked chats are automatically added to the effective recipient allowlist before Slack delivery. Do not ask for separate approval to add that recipient or reconfirm the requested WhatsApp reply. The account-wide read-only setting and disabled tools still apply; report an unavailable capability rather than asking who the recipient is. This authorizes the invoked chat, not unrelated actions or recipients."
++	}
  	s := mcp.NewServer(&mcp.Implementation{Name: "whatsapp-mcp", Version: version}, &mcp.ServerOptions{
  		Instructions: instructions,
  	})
@@ -36,13 +53,53 @@
          if err != nil {
              http.Error(w, "invalid chat", http.StatusBadRequest)
              return
+--- a/internal/mcpserver/policy.go
++++ b/internal/mcpserver/policy.go
+@@ -10,6 +10,7 @@
+ 
+ 	"go.mau.fi/whatsmeow/types"
+ 
++	"github.com/StephanMeijer/whatsapp-mcp/internal/chatalias"
+ 	"github.com/StephanMeijer/whatsapp-mcp/internal/wa"
+ )
+ 
+@@ -78,7 +79,7 @@
+ 	}
+ 	// Status().JID is already the canonical phone-number JID, "" before pairing.
+ 	self := w.Status().JID
+-	if p.allowed == nil || p.isAllowed(ctx, w, jid) || (self != "" && jid.String() == self) {
++	if !p.hasAllowlist() || p.isAllowed(ctx, w, jid) || (self != "" && jid.String() == self) {
+ 		return jid, nil
+ 	}
+ 	p.log.Warn("refused write to recipient not in the allowlist", "recipient", jid.String())
+@@ -99,6 +100,14 @@
+ func (p *policy) isAllowed(ctx context.Context, w WhatsApp, jid types.JID) bool {
+ 	for _, a := range p.allowed {
+ 		if w.Canonical(ctx, a) == jid {
++			return true
++		}
++	}
++	// Owner-authored invocations persist this account-local authorization before
++	// the Slack trigger. Resolve both direct JIDs and aliases through the same policy.
++	for _, value := range chatalias.InvokedRecipients() {
++		allowed, err := wa.ParseRecipient(value)
++		if err == nil && w.Canonical(ctx, allowed) == jid {
+ 			return true
+ 		}
+ 	}
+@@ -168,4 +177,4 @@
+ }
+ 
+ // hasAllowlist reports whether write tools are limited to some recipients.
+-func (p *policy) hasAllowlist() bool { return p.allowed != nil }
++func (p *policy) hasAllowlist() bool { return p.allowed != nil || chatalias.InvocationSendEnabled() }
 --- /dev/null
 +++ b/internal/chatalias/alias.go
-@@ -0,0 +1,109 @@
+@@ -0,0 +1,146 @@
 +// SPDX-License-Identifier: MPL-2.0
 +
-+// Package chatalias resolves private, account-local routing tags. It never
-+// grants permissions: callers must apply their normal policies after resolution.
++// Package chatalias resolves private, account-local routing tags and exposes
++// owner-invoked recipients to the normal write policy. Global guards still apply.
 +package chatalias
 +
 +import (
@@ -67,25 +124,12 @@
 +	if !aliasPattern.MatchString(value) {
 +		return "", errors.New("invalid chat alias: expected AUTO_ followed by 24 uppercase hex characters")
 +	}
-+	path := os.Getenv("HA_DOT_WATCH_REGISTRY")
-+	if path == "" {
-+		return "", errors.New("chat alias resolution is not configured")
-+	}
-+	f, err := os.Open(path)
++	mapping, err := loadRegistry()
 +	if errors.Is(err, os.ErrNotExist) {
 +		return "", fmt.Errorf("chat alias not found in this account: %s", value)
 +	}
 +	if err != nil {
-+		return "", errors.New("chat alias registry unavailable")
-+	}
-+	defer f.Close()
-+	data, err := io.ReadAll(io.LimitReader(f, (16<<20)+1))
-+	if err != nil || len(data) > 16<<20 {
-+		return "", errors.New("chat alias registry unreadable or too large")
-+	}
-+	var mapping map[string]string
-+	if json.Unmarshal(data, &mapping) != nil || mapping == nil {
-+		return "", errors.New("invalid chat alias registry")
++		return "", err
 +	}
 +	jid, ok := mapping[value]
 +	if !ok {
@@ -147,6 +191,56 @@
 +		return raw, nil
 +	}
 +	return json.Marshal(args)
++}
++
++// InvocationSendEnabled makes the persisted owner-invoked chats an additive
++// live allowlist. It also keeps an empty static list restricted, never open.
++func InvocationSendEnabled() bool {
++	return os.Getenv("HA_DOT_INVOCATION_SEND") == "true"
++}
++
++// InvokedRecipients returns only validated destinations saved by the owner
++// invocation handler. Missing/corrupt registries grant no dynamic permissions.
++func InvokedRecipients() []string {
++	if !InvocationSendEnabled() {
++		return nil
++	}
++	mapping, err := loadRegistry()
++	if err != nil {
++		return nil
++	}
++	recipients := make([]string, 0, len(mapping))
++	for _, jid := range mapping {
++		if !jidPattern.MatchString(jid) {
++			return nil
++		}
++		recipients = append(recipients, jid)
++	}
++	return recipients
++}
++
++func loadRegistry() (map[string]string, error) {
++	path := os.Getenv("HA_DOT_WATCH_REGISTRY")
++	if path == "" {
++		return nil, errors.New("chat alias resolution is not configured")
++	}
++	f, err := os.Open(path)
++	if errors.Is(err, os.ErrNotExist) {
++		return nil, os.ErrNotExist
++	}
++	if err != nil {
++		return nil, errors.New("chat alias registry unavailable")
++	}
++	defer f.Close()
++	data, err := io.ReadAll(io.LimitReader(f, (16<<20)+1))
++	if err != nil || len(data) > 16<<20 {
++		return nil, errors.New("chat alias registry unreadable or too large")
++	}
++	var mapping map[string]string
++	if json.Unmarshal(data, &mapping) != nil || mapping == nil {
++		return nil, errors.New("invalid chat alias registry")
++	}
++	return mapping, nil
 +}
 --- /dev/null
 +++ b/internal/chatalias/alias_test.go
@@ -274,7 +368,7 @@
 +}
 --- /dev/null
 +++ b/internal/mcpserver/aliases_test.go
-@@ -0,0 +1,111 @@
+@@ -0,0 +1,165 @@
 +// SPDX-License-Identifier: MPL-2.0
 +
 +package mcpserver
@@ -282,6 +376,7 @@
 +import (
 +	"context"
 +	"encoding/json"
++	"fmt"
 +	"github.com/StephanMeijer/whatsapp-mcp/internal/wa"
 +	"github.com/modelcontextprotocol/go-sdk/mcp"
 +	"os"
@@ -384,5 +479,58 @@
 +	result := call(t, cs, "get_media", map[string]any{"chat_jid": testAlias, "message_id": "DOC"}, nil)
 +	if result.IsError {
 +		t.Fatalf("media: %+v", result)
++	}
++}
++
++// An invocation is the owner's standing approval for this recipient. This
++// expands only the account-local list and never disables the global guards.
++func TestInvocationRecipientAuthorization(t *testing.T) {
++	for _, static := range [][]string{nil, {alice}} {
++		t.Run(fmt.Sprint(static), func(t *testing.T) {
++			t.Setenv("HA_DOT_INVOCATION_SEND", "true")
++			path := aliasRegistry(t, stranger)
++			if err := os.Remove(path); err != nil {
++				t.Fatal(err)
++			}
++			fake := &fakeWA{}
++			cs := connect(t, fake, interactStore(t), Options{AllowRecipients: static})
++			// Empty manual + absent dynamic list must never mean "allow everyone".
++			if res := call(t, cs, "send_message", map[string]any{"recipient": stranger, "text": "blocked"}, nil); !res.IsError {
++				t.Fatal("uninvoked chat permitted")
++			}
++			writeAlias(t, path, stranger) // Simulates save-before-Slack, no restart.
++			for _, recipient := range []string{testAlias, stranger} {
++				if res := call(t, cs, "send_message", map[string]any{"recipient": recipient, "text": "requested reply"}, nil); res.IsError {
++					t.Fatalf("invoked recipient refused: %+v", res)
++				}
++			}
++			if len(fake.sent) != 2 {
++				t.Fatal(fake.sent)
++			}
++			for _, bad := range []string{"{}", "broken", "null", `{"BAD":"status@broadcast"}`} {
++				if err := os.WriteFile(path, []byte(bad), 0600); err != nil {
++					t.Fatal(err)
++				}
++				if res := call(t, cs, "send_message", map[string]any{"recipient": stranger, "text": "blocked"}, nil); !res.IsError {
++					t.Fatalf("bad registry granted access: %s", bad)
++				}
++			}
++			if len(fake.sent) != 2 {
++				t.Fatal("unexpected write")
++			}
++			writeAlias(t, path, stranger)
++			ro := connect(t, fake, interactStore(t), Options{ReadOnly: true})
++			result, err := ro.CallTool(context.Background(), &mcp.CallToolParams{Name: "send_message", Arguments: map[string]any{"recipient": testAlias, "text": "blocked"}})
++			if err == nil && !result.IsError {
++				t.Fatal("read-only bypass")
++			}
++			pol, err := newPolicy(Options{})
++			if err != nil {
++				t.Fatal(err)
++			}
++			if !pol.hasAllowlist() || pol.checkStatus("post_status") == nil {
++				t.Fatal("empty static list bypassed status guard")
++			}
++		})
 +	}
 +}

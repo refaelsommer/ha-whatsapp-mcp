@@ -44,7 +44,7 @@ class ActivityTests(unittest.TestCase):
         stop = threading.Event()
         sent = []
         with patch.object(slack_signal, "post_signal", side_effect=lambda _, text, *args: sent.append(text)):
-            thread = threading.Thread(target=slack_signal.run, args=("", "", "", stop, "xoxb-test", "C123", '{"SELF":"123@s.whatsapp.net","SIMPLY":"456@g.us"}', a), daemon=True)
+            thread = threading.Thread(target=slack_signal.run, args=("", "", "", stop, "xoxb-test", "C123", '{"SELF":"123@s.whatsapp.net","SIMPLY":"456@g.us"}', a), kwargs={"registry_path": self.registry_path}, daemon=True)
             thread.start()
             try:
                 time.sleep(.1)
@@ -109,6 +109,7 @@ class ActivityTests(unittest.TestCase):
         self.assertEqual(slack_signal.route_activity(b"999@g.us", registry.lookup), alias)
         self.assertEqual(self.registry_path.stat().st_mode & 0o777, 0o600)
         restored = slack_signal.WatchRegistry({"SELF": "123@s.whatsapp.net"}, self.registry_path)
+        restored.register("123@s.whatsapp.net")  # First invocation authorizes a manual watch too.
         with patch.object(slack_signal.os, "replace", side_effect=AssertionError("Unnecessary write")):
             self.assertEqual(restored.register("999@g.us"), alias)
             self.assertEqual(restored.register("123@s.whatsapp.net"), "SELF")
@@ -191,6 +192,17 @@ class ActivityTests(unittest.TestCase):
         self.assertEqual(len(writes), 1)
         self.assertTrue(attempts[0].startswith("DOT-WA-INVOKE PERSONAL_B AUTO_"))
 
+    def test_manual_watch_is_authorized_only_when_invoked(self):
+        registry = slack_signal.WatchRegistry({"FAMILY": "999@g.us"}, self.registry_path)
+        self.assertFalse(self.registry_path.exists())
+        self.assertEqual(slack_signal.route_activity(b"999@g.us", registry.lookup), "FAMILY")
+        self.assertNotIn("999@g.us", registry.invoked_chats)
+        with patch.object(slack_signal.os, "replace", wraps=os.replace) as replace:
+            self.assertEqual(registry.register("999@g.us"), "FAMILY")
+            self.assertEqual(registry.register("999@g.us"), "FAMILY")
+            self.assertEqual(replace.call_count, 1)
+        self.assertEqual(json.loads(self.registry_path.read_text()), {"FAMILY": "999@g.us"})
+
     def test_registry_is_readable_by_mcp_owner(self):
         registry = slack_signal.WatchRegistry({}, self.registry_path, (os.getuid(), os.getgid()))
         with patch.object(slack_signal.os, "fchown", wraps=os.fchown) as chown:
@@ -212,7 +224,7 @@ class ActivityTests(unittest.TestCase):
         stop = threading.Event()
         sent = []
         with patch.object(slack_signal, "post_signal", side_effect=lambda _, text, *args: sent.append(text)):
-            thread = threading.Thread(target=slack_signal.run, args=("", "", "", stop, "xoxb-test", "C123", '{"B_Y1":"123@g.us"}', a, "PERSONAL_B"), daemon=True)
+            thread = threading.Thread(target=slack_signal.run, args=("", "", "", stop, "xoxb-test", "C123", '{"B_Y1":"123@g.us"}', a, "PERSONAL_B"), kwargs={"registry_path": self.registry_path}, daemon=True)
             thread.start()
             try:
                 time.sleep(.1)
@@ -229,7 +241,7 @@ class ActivityTests(unittest.TestCase):
         stop = threading.Event()
         sent = []
         with patch.object(slack_signal, 'post_signal', side_effect=lambda _, text, *args: sent.append(text)):
-            thread = threading.Thread(target=slack_signal.run, args=('', '', '123@s.whatsapp.net', stop, 'xoxb-test', 'C123', '{"SIMPLY":"456@g.us"}', a), daemon=True)
+            thread = threading.Thread(target=slack_signal.run, args=('', '', '123@s.whatsapp.net', stop, 'xoxb-test', 'C123', '{"SIMPLY":"456@g.us"}', a), kwargs={"registry_path": self.registry_path}, daemon=True)
             thread.start()
             try:
                 time.sleep(.1)

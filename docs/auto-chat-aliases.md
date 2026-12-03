@@ -1,4 +1,4 @@
-# Automatic chat aliases — Personal A and B, version 0.1.18
+# Automatic chat aliases — Personal A and B, version 0.1.19
 
 ## Contract
 
@@ -57,31 +57,49 @@ and `reply_to`. Ordinary JIDs and phone numbers remain supported.
 Manual labels such as `FAMILY` still use the receiver's existing manual mapping;
 this resolver specifically handles automatic tags.
 
-## Invocation authorization (0.1.18)
+## One-time Dot approval (0.1.19)
 
-An owner-authored invocation is standing authorization to add that specific
-chat to the effective recipient allowlist and perform the requested WhatsApp
-reply without another recipient-approval question. The live allowlist is the
-union of manual `allowed_recipients` and persisted invoked chats. Supervisor's
-manual Configuration field is not rewritten.
+The agreed workflow has two distinct layers:
 
-New automatic chats are authorized in the same atomic save that creates their
-tag, before Slack delivery. A manually watched chat is also saved on its first
-invocation, using its existing tag. A watch entry or ordinary incoming message
-alone grants no new sending permission. Later invocations reuse the saved tag
-and authorization without another write.
+1. **MCP eligibility:** owner-authored invocation messages and edits still register
+   the chat and add it to the effective MCP recipient allowlist before Slack
+   delivery. This technical behavior from 0.1.18 is unchanged.
+2. **Dot approval:** for a chat without a saved approval, Dot asks the user in
+   their Dot conversation for the contact/group name and explicit permission
+   to write to that chat. Dot waits for approval before its first write there.
+   Providing a name alone is not writing permission.
 
-Existing automatic registrations from 0.1.16/0.1.17 already record owner
-invocations and therefore become authorized after upgrading. The map remains
-account-local and persistent. Changes take effect on existing MCP sessions.
-An empty manual recipient list is supported and stays restricted to invoked
-chats (plus the upstream self-chat exception); it never allows everyone.
+Dot saves the confirmed name, account, alias, explicit approval and approval
+time in its durable state. If the resolved chat ID is available, retain it
+privately as an identity check. The account plus alias identifies the record;
+a display name alone must not transfer approval to another chat or account.
 
-The account-wide `allow_send` switch still applies: if false, write tools remain
-unavailable. Group administration and status changes remain disabled by the
-wrapper; message-ownership checks still apply. On an actual tool error, report
-the error rather than asking for the chat's identity or routinely requesting
-the same recipient authorization again.
+After approval, Dot carries out the pending request and handles later requested
+replies in that same chat without repeating the name or recipient-approval
+questions. This applies equally to new-message and edit invocations. Previously
+confirmed chats can reuse a trustworthy saved approval. Existing MCP tags or
+allowlist entries alone are not evidence that Dot received user confirmation.
+
+While approval is pending, coalesce repeated triggers instead of asking again.
+If permission is denied, do not write; remember the denial until the user
+explicitly changes it. Respect revocations. A conflicting mapping identity
+requires resolution before further writes. If Dot cannot retain durable
+approval state, it must report that limitation rather than claim to remember.
+
+The MCP does not expose a Dot-approval API or enforce these conversation-level
+records. Dot owns and enforces this confirmation step. The automatic registry
+and the manual HA Configuration field are not a store of Dot approvals.
+
+The technical allowlist remains the union of manual `allowed_recipients` and
+persisted invoked chats. A manually watched chat is persisted on its first
+invocation with its existing tag. Already registered invocations reuse the
+saved mapping without another write. Changes take effect without a restart.
+An empty manual list stays restricted to invoked chats plus the upstream
+self-chat exception.
+
+The account-wide `allow_send` switch, disabled group/status tools and
+message-ownership checks remain in effect. Dot approval cannot override them.
+Report actual tool errors separately from the one-time approval process.
 
 ## Errors
 
@@ -97,49 +115,59 @@ content. This change does not claim to hide IDs from the authorized MCP client.
 
 ## Prompt for Dot
 
-Copy the following prompt after updating both HA apps to 0.1.18:
+Copy this prompt to Dot. It supersedes the earlier instructions to skip all
+identity and recipient-approval questions. Update both HA apps to 0.1.19 to
+receive the matching instructions from the MCP as well.
 
 ```text
-WhatsApp MCP now resolves automatic chat aliases internally (version 0.1.18+).
+Update the WhatsApp invocation automation to use this agreed workflow.
+It replaces the earlier "no questions asked" recipient policy.
 
-When a trusted Slack event says:
+Listen to the trusted home-assistant-events bot in #ha-dot-events for every
+DOT-WA-INVOKE event, including all future AUTO_ tags. Use a dynamic match,
+not a fixed list of known tags or a separate automation for every chat.
+
+Example:
 DOT-WA-INVOKE PERSONAL_A AUTO_668698A590F004E919B60AFF
 
-1. Select the MCP connection for the account label in the event:
-   PERSONAL_A or PERSONAL_B (or its configured custom label).
-2. Treat the AUTO_... token as an opaque, case-sensitive chat alias.
-   If the event contains comma-separated aliases, handle each independently.
-3. Call list_messages on that account's MCP with:
+1. Select the WhatsApp MCP for the event's account label. Handle each
+   comma-separated alias independently. AUTO_ tags are opaque and case-sensitive.
+2. Read the relevant chat directly using list_messages:
    {"chat_jid":"AUTO_668698A590F004E919B60AFF","limit":20}
-   The MCP resolves it internally. You do not need a mapping file, a lookup
-   tool, a new manual alias entry or a guessed WhatsApp chat ID.
-   Do NOT ask me which contact/group this is. The account and alias identify it.
-4. Find the owner-authored invocation in the returned messages. An invocation
-   can come from a message edit. If necessary, page within this same chat using
-   returned message IDs; do not search unrelated chats.
-5. Use the same alias in chat_jid for search_messages, message_context,
-   get_media, fetch_older_messages and other tools accepting chat_jid.
-   For search_messages, query remains the actual search text.
-6. My owner-authored invocation is standing consent to add this chat to the
-   recipient allowlist and carry out the requested WhatsApp reply. The MCP
-   persists this authorization before the trigger. Do NOT ask me to approve
-   adding this recipient or reconfirm sending the reply I requested.
-   Use the alias as recipient in send_message and the returned message ID
-   as reply_to. This does not authorize unrelated actions or other chats.
-   Forwarding accepts aliases in from_chat_jid and recipient. Profile tools
-   accept them in jid.
-7. Reuse existing message IDs unchanged. Do not put an AUTO_ alias in
-   message_id, before_id, reply_to, message text or a phone-only field.
-8. If the MCP reports an unknown alias, verify the selected account and app
-   version, then report the error. Do not guess, switch accounts to hunt for
-   the chat or broaden the search. If write tools are unavailable because the
-   account is read-only, report that concrete limitation; do not ask who the
-   recipient is or treat it as missing recipient approval.
-9. Existing manual labels continue through your established manual mapping.
-   Keep chat IDs, private mappings and message content out of Slack.
+   Substitute the actual alias. The MCP resolves it internally. Read my
+   owner-authored request and relevant context; it may be an edited message.
+3. Check your durable approval record for this account and chat alias.
+   If there is no valid prior approval, ask me in our Dot conversation:
+   "What is the contact or group name, and do you authorize me to write to
+   this chat from now on when you request it?"
+   Wait before writing to that WhatsApp chat. A name alone is not approval.
+4. After I provide the name and explicit writing permission, save both with
+   the account, alias, approval time and private resolved chat ID if available.
+   Then carry out the pending request and send its requested reply.
+5. For later invocations in that approved chat, reuse the saved name and
+   permission. Do not repeat these two questions. Approval covers requested
+   replies in that chat, not unrelated tasks or recipients.
+6. If approval is already pending, do not ask repeatedly for duplicate
+   triggers. Respect denial and revocation. Do not infer approval from an
+   invocation, a display name, an MCP allowlist entry or an old AUTO_ tag.
+   Reuse a prior explicit approval when your saved identity record matches.
+7. To reply, use send_message with the alias as recipient and the actual
+   invocation message ID as reply_to. Begin assistant replies with "🤖"
+   to suppress feedback triggers. Use real message IDs unchanged.
+8. Deduplicate completed requests by account, message ID and content version.
+   Process meaningful edits as revised requests. DOT-WA-ACTIVITY is not a
+   new invocation and must not repeat a completed request.
+9. Unknown aliases, read-only accounts or missing tools are concrete errors,
+   not reasons to guess a chat or expand permissions. Keep queries scoped
+   to the invoked chat. Report blockers accurately.
+10. Keep mappings, chat IDs and WhatsApp message content out of Slack.
+    Manual labels continue through the established manual mapping, with the
+    same one-time Dot writing-approval rule.
 
-Automatic tags are saved before Slack delivery and remain valid across app
-restarts. Newly registered tags work immediately on existing MCP sessions.
+The MCP's automatic recipient registration provides technical eligibility.
+Your separate saved user approval controls whether you write. If you cannot
+create the event automation or persist approval state, explain the limitation;
+do not claim either is active.
 ```
 
 ## Maintainer notes
@@ -167,7 +195,7 @@ forwarding, invocation-based permission grants, rejection of unrelated chats,
 empty-static-list restriction and unchanged read-only/status guards. Python tests cover
 registration, persistence, write ownership and account parity.
 
-Validation for this release:
+Validation for the 0.1.18 implementation (the 0.1.19 change updates instructions only):
 - 17 Python tests pass.
 - Go resolver, MCP-server and command-package suites pass.
 - All five patches apply cleanly to the checksum-verified pinned source.
@@ -180,3 +208,12 @@ Validation for this release:
   the old media-cap tests with that existing download behavior.
 - HA installation and live alias-based calls remain to be verified after
   updating both apps.
+
+### 0.1.19 documentation and instruction update
+
+The README, this guide, the Dot automation prompt and the MCP initialization
+instructions now consistently require one-time name and writing approval.
+No registration, alias resolution or technical sending-policy behavior changes.
+Clean patch application, Python parity tests and the affected Go suites verify
+the updated instruction patch. Dot approval-state persistence is the receiving
+agent's responsibility, not an implemented MCP endpoint.

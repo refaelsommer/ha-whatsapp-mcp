@@ -18,9 +18,9 @@
  	}
  
 +	instructions += " Chat addressing parameters also accept account-local AUTO_ aliases from Slack invocation events. Pass the tag directly as chat_jid, recipient, from_chat_jid or jid; it is resolved internally before normal permission checks. Unknown aliases return a tool error. Use the account named in the Slack event; do not scan unrelated chats."
-+	instructions += " When processing a trusted owner invocation, use its account and AUTO_ alias directly to read that chat. Do not ask the user which contact or group the alias identifies; the mapping is authoritative. Read the owner request (including edits) from that chat."
++	instructions += " When processing a trusted owner invocation, use its account and AUTO_ alias directly to read that chat and the owner request, including edits. For a chat without saved Dot approval, ask the user in the Dot conversation for the contact or group name and explicit permission to write there, then wait before writing. Persist approval keyed by account and alias; a name alone is not approval. Reuse a valid prior approval without asking again, unless revoked or the mapping identity conflicts."
 +	if chatalias.InvocationSendEnabled() {
-+		instructions += " Owner-invoked chats are automatically added to the effective recipient allowlist before Slack delivery. Do not ask for separate approval to add that recipient or reconfirm the requested WhatsApp reply. The account-wide read-only setting and disabled tools still apply; report an unavailable capability rather than asking who the recipient is. This authorizes the invoked chat, not unrelated actions or recipients."
++		instructions += " Owner-invoked chats are automatically added to the effective MCP recipient allowlist before Slack delivery. This is technical eligibility, not the user confirmation required by Dot. Dot must obtain and remember the one-time chat-name and writing approval before the first write; later requested replies in that approved chat need no repeated recipient approval. Read-only settings, disabled tools and task scope still apply. Dot stores and enforces its own approval records; the MCP does not store them."
 +	}
  	s := mcp.NewServer(&mcp.Implementation{Name: "whatsapp-mcp", Version: version}, &mcp.ServerOptions{
  		Instructions: instructions,
@@ -482,7 +482,7 @@
 +	}
 +}
 +
-+// An invocation is the owner's standing approval for this recipient. This
++// An invocation adds technical MCP eligibility for this recipient. This
 +// expands only the account-local list and never disables the global guards.
 +func TestInvocationRecipientAuthorization(t *testing.T) {
 +	for _, static := range [][]string{nil, {alice}} {

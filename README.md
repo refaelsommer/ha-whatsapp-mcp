@@ -164,7 +164,25 @@ An empty manual recipient list is now supported without permitting arbitrary
 recipients. Status/group-admin restrictions and message-ownership checks remain.
 No per-chat restart is needed.
 
-MCP server instructions and the [updated Dot prompt](docs/auto-chat-aliases.md)
-tell Dot to use the account/tag directly, read the owner request, and avoid
-asking for the contact/group name or repeating recipient approval. Install
-0.1.18 for both apps and replace Dot's old instructions with this prompt.
+The technical behavior above remains available. The original 0.1.18 Dot
+instructions to skip all recipient questions are superseded by the 0.1.19
+agreement below.
+
+### One-time chat confirmation in Dot (0.1.19)
+
+For a newly invoked chat without a saved approval, Dot asks the user for the
+contact/group name and explicit permission to write there. It waits before
+writing, saves the confirmation by account and chat alias, and then carries
+out the request. Later requests in that approved chat do not repeat those
+questions. Message and edit invocations follow the same flow; repeated events
+while approval is pending should not produce repeated questions.
+
+Automatic MCP registration still supplies technical recipient eligibility.
+It is not proof of Dot approval. Dot owns the durable approval records and
+respects denials and revocations; the MCP has no separate approval-state API.
+Existing explicitly approved chats may reuse their saved approval.
+
+The [Dot prompt and complete guide](docs/auto-chat-aliases.md#prompt-for-dot)
+and embedded MCP instructions reflect this agreement. Update both apps to
+0.1.19 for matching server instructions and give Dot the updated prompt.
+Registration, alias resolution and backend sending permissions are unchanged.

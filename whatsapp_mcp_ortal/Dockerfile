@@ -24,7 +24,7 @@ RUN patch -p1 < /tmp/media-stream.patch \
  && rm /tmp/media-limit-fix.patch /tmp/typing.patch /tmp/chat-aliases.patch /tmp/media-stream.patch /tmp/activity-events.patch /tmp/edit-events.patch /tmp/invocation-events.patch \
  && gofmt -w internal/wa/changes.go internal/wa/events.go internal/wa/media.go cmd/whatsapp-mcp/main.go \
  && CGO_ENABLED=0 go test ./internal/wa ./internal/chatalias ./internal/mcpserver ./cmd/whatsapp-mcp \
- && CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags '-s -w -X main.version=0.6.1-ha-0.1.21' -o /whatsapp-mcp ./cmd/whatsapp-mcp
+ && CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags '-s -w -X main.version=0.6.1-ha-0.1.22' -o /whatsapp-mcp ./cmd/whatsapp-mcp
 FROM python:3.13-alpine
 COPY --from=upstream /whatsapp-mcp /usr/local/bin/whatsapp-mcp
 RUN apk add --no-cache ca-certificates su-exec openssl nginx

@@ -48,8 +48,9 @@ def main():
     for stale in media_tmp.glob("wa-media-*"):
         if stale.is_file() and not stale.is_symlink():
             stale.unlink()
-    allow_send = cfg.get("allow_send", False) is True
     recipients = cfg.get("allowed_recipients", "").strip()
+    # Fail closed: Personal B may send only with a nonempty explicit allowlist.
+    allow_send = cfg.get("allow_send", False) is True and bool(recipients)
     registry_path = DATA / "slack-watch-chats.json"
     # The Go MCP runs unprivileged and must read existing and future mappings.
     if registry_path.exists():
@@ -59,7 +60,7 @@ def main():
     env.update(
         TMPDIR=str(media_tmp),
         HA_DOT_WATCH_REGISTRY=str(registry_path),
-        HA_DOT_INVOCATION_SEND="true",
+        HA_DOT_INVOCATION_SEND="false",
         WHATSAPP_MCP_TOKEN=token,
         HA_DOT_INVOCATION_NAMES=cfg.get("invocation_names", "העוזר האישי שלי,דוט שלי"),
         WHATSAPP_MCP_ADDR="127.0.0.1:8080",

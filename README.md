@@ -119,9 +119,8 @@ invocation signals and automatic registration.
 **Receiver integration:** the Slack payload format is unchanged. A receiver
 with a static alias map must also resolve the new `AUTO_...` tags from the
 account's private automatic map, merged with its manual map. Slack does not
-receive or resolve this mapping. This release does not add an MCP mapping tool
-or modify an external Slack automation; automatic tag resolution there remains
-an integration step. Do not infer permission to send from a watch entry.
+receive or resolve this mapping. Version 0.1.16 did not provide MCP alias resolution. Version 0.1.17 resolves
+automatic tags directly in existing MCP tools; see the guide below. Do not infer permission to send from a watch entry.
 
 **Update:** install version 0.1.16 for Personal A and Personal B in HA. Installing
 the software requires the normal app restart; registering subsequent chats
@@ -132,3 +131,20 @@ empty manual maps, tag reuse, persistence, ordinary activity routing, independen
 accounts, malformed events, failed writes, corrupt files, retries and manual
 alias precedence. The existing owner-authored edit hook feeds the same invocation
 path. Live HAOS/WhatsApp/Slack delivery remains to be verified after installation.
+
+### Direct MCP use of automatic tags (0.1.17)
+
+Both accounts now accept registered `AUTO_...` tags directly in existing MCP
+chat/recipient parameters. For example, Dot can call `list_messages` with
+`{"chat_jid":"AUTO_668698A590F004E919B60AFF","limit":20}` on Personal A.
+The MCP resolves the tag privately, reads that chat, and returns the normal
+result. Live registrations require no restart or reconnect. Unknown tags fail
+explicitly; sending permissions and read-only configuration are unchanged.
+
+The authenticated binary media route supports the same aliases. Existing
+registry file ownership is migrated on startup so the unprivileged MCP can
+read it, and new registrations preserve that ownership.
+
+See [the complete alias contract and ready-to-paste Dot prompt](docs/auto-chat-aliases.md)
+for supported parameters, examples, errors, permissions and testing details.
+Update both HA apps to 0.1.17 before using the new MCP behavior.

@@ -62,8 +62,9 @@ def parse_watches(jid, extra, limit=200):
 
 class WatchRegistry:
     """Manual watches plus durable automatic watches, private to this account."""
-    def __init__(self, watches, path):
+    def __init__(self, watches, path, owner=None):
         self.path = Path(path)
+        self.owner = owner
         try:
             stored = json.loads(self.path.read_text())
             self.automatic = parse_watches("", json.dumps(stored), limit=None)
@@ -92,6 +93,8 @@ class WatchRegistry:
         fd, temporary = tempfile.mkstemp(prefix=".slack-watches-", dir=self.path.parent)
         try:
             with os.fdopen(fd, "w") as stream:
+                if self.owner is not None:
+                    os.fchown(stream.fileno(), *self.owner)
                 json.dump(updated, stream, sort_keys=True)
                 stream.flush()
                 os.fsync(stream.fileno())
@@ -132,12 +135,12 @@ def route_activity(data, lookup):
         return alias if alias in EDIT_LABELS else None
     return lookup.get(value)
 
-def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=None, account_label="", registry_path="/data/slack-watch-chats.json"):
+def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=None, account_label="", registry_path="/data/slack-watch-chats.json", registry_owner=None):
     if not (url or bot_token) or event_socket is None:
         return
     try:
         watches = parse_watches(jid, extra)
-        registry = WatchRegistry(watches, registry_path)
+        registry = WatchRegistry(watches, registry_path, registry_owner)
         if not bot_token and not valid_webhook(url):
             return
     except (ValueError, TypeError, OSError):

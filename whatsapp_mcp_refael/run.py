@@ -52,9 +52,15 @@ def main():
     recipients = cfg.get("allowed_recipients", "").strip()
     if allow_send and not recipients:
         raise SystemExit("Sending requires an explicit recipient allowlist")
+    registry_path = DATA / "slack-watch-chats.json"
+    # The Go MCP runs unprivileged and must read existing and future mappings.
+    if registry_path.exists():
+        os.chown(registry_path, UID, GID)
+        os.chmod(registry_path, 0o600)
     env = dict(os.environ)
     env.update(
         TMPDIR=str(media_tmp),
+        HA_DOT_WATCH_REGISTRY=str(registry_path),
         WHATSAPP_MCP_TOKEN=token,
         HA_DOT_INVOCATION_NAMES=cfg.get("invocation_names", "העוזר האישי שלי,דוט שלי"),
         WHATSAPP_MCP_ADDR="127.0.0.1:8080",
@@ -198,7 +204,7 @@ http {
     slack_channel = cfg.get("slack_channel", "").strip()
     watch_map = cfg.get("slack_watch_chats", "").strip()
     if webhook or bot_token:
-        threading.Thread(target=run_slack_signal, args=(token, webhook, watch_jid, signal_stop, bot_token, slack_channel, watch_map, event_socket, cfg.get("account_label", "PERSONAL_A")), daemon=True).start()
+        threading.Thread(target=run_slack_signal, args=(token, webhook, watch_jid, signal_stop, bot_token, slack_channel, watch_map, event_socket, cfg.get("account_label", "PERSONAL_A"), registry_path, (UID, GID)), daemon=True).start()
     def stop(*_):
         signal_stop.set()
         proc.terminate()

@@ -1,0 +1,388 @@
+--- a/internal/mcpserver/server.go
++++ b/internal/mcpserver/server.go
+@@ -117,9 +117,11 @@
+ 		instructions += " Sending is limited to an allowlist of recipients; other recipients are refused."
+ 	}
+ 
++	instructions += " Chat addressing parameters also accept account-local AUTO_ aliases from Slack invocation events. Pass the tag directly as chat_jid, recipient, from_chat_jid or jid; it is resolved internally before normal permission checks. Unknown aliases return a tool error. Use the account named in the Slack event; do not scan unrelated chats."
+ 	s := mcp.NewServer(&mcp.Implementation{Name: "whatsapp-mcp", Version: version}, &mcp.ServerOptions{
+ 		Instructions: instructions,
+ 	})
++	s.AddReceivingMiddleware(resolveChatAliases)
+ 	registerTools(s, &tools{wa: whatsapp, store: st, policy: pol, mediaRoot: mediaRoot})
+ 	return s, nil
+ }
+--- a/cmd/whatsapp-mcp/main.go
++++ b/cmd/whatsapp-mcp/main.go
+@@ -26,6 +26,7 @@
+ 	"go.mau.fi/whatsmeow/types"
+ 
+ 	"github.com/StephanMeijer/whatsapp-mcp/internal/config"
++    "github.com/StephanMeijer/whatsapp-mcp/internal/chatalias"
+ 	"github.com/StephanMeijer/whatsapp-mcp/internal/db"
+ 	"github.com/StephanMeijer/whatsapp-mcp/internal/httpx"
+ 	"github.com/StephanMeijer/whatsapp-mcp/internal/mcpserver"
+@@ -232,7 +233,12 @@
+             http.Error(w, "chat_jid and message_id required", http.StatusBadRequest)
+             return
+         }
+-        jid, err := types.ParseJID(in.ChatJID)
++        resolved, err := chatalias.Resolve(in.ChatJID)
++        if err != nil {
++            http.Error(w, err.Error(), http.StatusBadRequest)
++            return
++        }
++        jid, err := types.ParseJID(resolved)
+         if err != nil {
+             http.Error(w, "invalid chat", http.StatusBadRequest)
+             return
+--- /dev/null
++++ b/internal/chatalias/alias.go
+@@ -0,0 +1,109 @@
++// SPDX-License-Identifier: MPL-2.0
++
++// Package chatalias resolves private, account-local routing tags. It never
++// grants permissions: callers must apply their normal policies after resolution.
++package chatalias
++
++import (
++	"encoding/json"
++	"errors"
++	"fmt"
++	"io"
++	"os"
++	"regexp"
++	"strings"
++)
++
++var aliasPattern = regexp.MustCompile(`^AUTO_[A-F0-9]{24}$`)
++var jidPattern = regexp.MustCompile(`^[0-9]+(-[0-9]+)?@(s\.whatsapp\.net|g\.us)$`)
++
++// Resolve reads the atomically published mapping on every alias lookup, so new
++// registrations work immediately. Raw JIDs and phone numbers pass through.
++func Resolve(value string) (string, error) {
++	if !strings.HasPrefix(value, "AUTO_") {
++		return value, nil
++	}
++	if !aliasPattern.MatchString(value) {
++		return "", errors.New("invalid chat alias: expected AUTO_ followed by 24 uppercase hex characters")
++	}
++	path := os.Getenv("HA_DOT_WATCH_REGISTRY")
++	if path == "" {
++		return "", errors.New("chat alias resolution is not configured")
++	}
++	f, err := os.Open(path)
++	if errors.Is(err, os.ErrNotExist) {
++		return "", fmt.Errorf("chat alias not found in this account: %s", value)
++	}
++	if err != nil {
++		return "", errors.New("chat alias registry unavailable")
++	}
++	defer f.Close()
++	data, err := io.ReadAll(io.LimitReader(f, (16<<20)+1))
++	if err != nil || len(data) > 16<<20 {
++		return "", errors.New("chat alias registry unreadable or too large")
++	}
++	var mapping map[string]string
++	if json.Unmarshal(data, &mapping) != nil || mapping == nil {
++		return "", errors.New("invalid chat alias registry")
++	}
++	jid, ok := mapping[value]
++	if !ok {
++		return "", fmt.Errorf("chat alias not found in this account: %s", value)
++	}
++	if !jidPattern.MatchString(jid) {
++		return "", errors.New("invalid chat ID in alias registry")
++	}
++	return jid, nil
++}
++
++// Arguments changes only addressing fields, never text, queries, message IDs,
++// phone-only fields, media payloads or credentials. Invalid input types are left
++// to the original tool schema validator.
++func Arguments(tool string, raw json.RawMessage) (json.RawMessage, error) {
++	var args map[string]json.RawMessage
++	if len(raw) == 0 || json.Unmarshal(raw, &args) != nil || args == nil {
++		return raw, nil
++	}
++	fields := []string{"chat_jid", "from_chat_jid", "recipient", "jid"}
++	if tool == "list_status_updates" {
++		fields = append(fields, "from")
++	}
++	if tool == "list_chats" {
++		fields = append(fields, "query")
++	}
++	changed := false
++	for _, field := range fields {
++		var value string
++		if json.Unmarshal(args[field], &value) != nil || !strings.HasPrefix(value, "AUTO_") {
++			continue
++		}
++		resolved, err := Resolve(value)
++		if err != nil {
++			return nil, fmt.Errorf("%s: %w", field, err)
++		}
++		args[field], _ = json.Marshal(resolved)
++		changed = true
++	}
++	for _, field := range []string{"members", "participants"} {
++		var values []string
++		if json.Unmarshal(args[field], &values) != nil {
++			continue
++		}
++		for i, value := range values {
++			if !strings.HasPrefix(value, "AUTO_") {
++				continue
++			}
++			resolved, err := Resolve(value)
++			if err != nil {
++				return nil, fmt.Errorf("%s: %w", field, err)
++			}
++			values[i] = resolved
++			changed = true
++		}
++		args[field], _ = json.Marshal(values)
++	}
++	if !changed {
++		return raw, nil
++	}
++	return json.Marshal(args)
++}
+--- /dev/null
++++ b/internal/chatalias/alias_test.go
+@@ -0,0 +1,88 @@
++// SPDX-License-Identifier: MPL-2.0
++
++package chatalias
++
++import (
++	"encoding/json"
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++)
++
++const tag = "AUTO_0123456789ABCDEF01234567"
++
++func TestResolveLiveRegistry(t *testing.T) {
++	path := filepath.Join(t.TempDir(), "map.json")
++	t.Setenv("HA_DOT_WATCH_REGISTRY", path)
++	if _, err := Resolve(tag); err == nil {
++		t.Fatal("missing mapping accepted")
++	}
++	for _, jid := range []string{"123@g.us", "456@s.whatsapp.net"} {
++		data, _ := json.Marshal(map[string]string{tag: jid})
++		if err := os.WriteFile(path, data, 0600); err != nil {
++			t.Fatal(err)
++		}
++		got, err := Resolve(tag)
++		if err != nil || got != jid {
++			t.Fatalf("%q, %v", got, err)
++		}
++	}
++	for _, bad := range []string{"{}", "null", "[]", "broken", `{"` + tag + `":"status@broadcast"}`} {
++		if err := os.WriteFile(path, []byte(bad), 0600); err != nil {
++			t.Fatal(err)
++		}
++		if _, err := Resolve(tag); err == nil {
++			t.Fatalf("accepted %s", bad)
++		}
++	}
++	if _, err := Resolve("AUTO_wrong"); err == nil {
++		t.Fatal("bad tag accepted")
++	}
++	if got, err := Resolve("123@g.us"); got != "123@g.us" || err != nil {
++		t.Fatal(got, err)
++	}
++	t.Setenv("HA_DOT_WATCH_REGISTRY", filepath.Join(t.TempDir(), "other-account.json"))
++	if _, err := Resolve(tag); err == nil {
++		t.Fatal("cross-account lookup accepted")
++	}
++}
++
++func TestAddressFieldsOnly(t *testing.T) {
++	path := filepath.Join(t.TempDir(), "map.json")
++	t.Setenv("HA_DOT_WATCH_REGISTRY", path)
++	if err := os.WriteFile(path, []byte(`{"`+tag+`":"123@g.us"}`), 0600); err != nil {
++		t.Fatal(err)
++	}
++	for _, field := range []string{"chat_jid", "from_chat_jid", "recipient", "jid", "members", "participants"} {
++		value := any(tag)
++		if field == "members" || field == "participants" {
++			value = []string{tag}
++		}
++		raw, _ := json.Marshal(map[string]any{field: value, "text": tag, "message_id": tag, "query": tag})
++		out, err := Arguments("test_tool", raw)
++		if err != nil {
++			t.Fatal(err)
++		}
++		var args map[string]any
++		if err := json.Unmarshal(out, &args); err != nil {
++			t.Fatal(err)
++		}
++		for _, unchanged := range []string{"text", "message_id", "query"} {
++			if args[unchanged] != tag {
++				t.Fatalf("rewrote %s", unchanged)
++			}
++		}
++		encoded, _ := json.Marshal(args[field])
++		if !strings.Contains(string(encoded), "123@g.us") {
++			t.Fatalf("not resolved: %s", out)
++		}
++	}
++	for tool, field := range map[string]string{"list_chats": "query", "list_status_updates": "from"} {
++		raw, _ := json.Marshal(map[string]string{field: tag})
++		out, err := Arguments(tool, raw)
++		if err != nil || !strings.Contains(string(out), "123@g.us") {
++			t.Fatal(string(out), err)
++		}
++	}
++}
+--- /dev/null
++++ b/internal/mcpserver/aliases.go
+@@ -0,0 +1,30 @@
++// SPDX-License-Identifier: MPL-2.0
++
++package mcpserver
++
++import (
++	"context"
++	"github.com/StephanMeijer/whatsapp-mcp/internal/chatalias"
++	"github.com/modelcontextprotocol/go-sdk/mcp"
++)
++
++func resolveChatAliases(next mcp.MethodHandler) mcp.MethodHandler {
++	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
++		call, ok := req.(*mcp.CallToolRequest)
++		if !ok || method != "tools/call" || call.Params == nil {
++			return next(ctx, method, req)
++		}
++		args, err := chatalias.Arguments(call.Params.Name, call.Params.Arguments)
++		if err != nil {
++			return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{
++				&mcp.TextContent{Text: err.Error()},
++			}}, nil
++		}
++		// Copy rather than mutating a request shared with other middleware.
++		copied := *call
++		params := *call.Params
++		params.Arguments = args
++		copied.Params = &params
++		return next(ctx, method, &copied)
++	}
++}
+--- /dev/null
++++ b/internal/mcpserver/aliases_test.go
+@@ -0,0 +1,111 @@
++// SPDX-License-Identifier: MPL-2.0
++
++package mcpserver
++
++import (
++	"context"
++	"encoding/json"
++	"github.com/StephanMeijer/whatsapp-mcp/internal/wa"
++	"github.com/modelcontextprotocol/go-sdk/mcp"
++	"os"
++	"path/filepath"
++	"reflect"
++	"testing"
++)
++
++const testAlias = "AUTO_0123456789ABCDEF01234567"
++
++func aliasRegistry(t *testing.T, jid string) string {
++	t.Helper()
++	path := filepath.Join(t.TempDir(), "map.json")
++	t.Setenv("HA_DOT_WATCH_REGISTRY", path)
++	writeAlias(t, path, jid)
++	return path
++}
++
++func writeAlias(t *testing.T, path, jid string) {
++	t.Helper()
++	data, _ := json.Marshal(map[string]string{testAlias: jid})
++	if err := os.WriteFile(path, data, 0600); err != nil {
++		t.Fatal(err)
++	}
++}
++
++func TestAliasReadToolsMatchJID(t *testing.T) {
++	path := aliasRegistry(t, alice)
++	cs := connect(t, &fakeWA{}, interactStore(t), Options{ReadOnly: true})
++	for _, test := range []struct {
++		name string
++		args map[string]any
++	}{
++		{"list_messages", map[string]any{"chat_jid": alice}},
++		{"search_messages", map[string]any{"chat_jid": alice, "query": "dinner"}},
++		{"recent_messages", map[string]any{"chat_jid": alice, "since": "1970-01-01T00:00:00Z", "include_from_me": true}},
++		{"message_context", map[string]any{"chat_jid": alice, "message_id": "A1"}},
++		{"message_receipts", map[string]any{"chat_jid": alice, "message_id": "MINE"}},
++	} {
++		t.Run(test.name, func(t *testing.T) {
++			direct := call(t, cs, test.name, test.args, nil)
++			test.args["chat_jid"] = testAlias
++			aliased := call(t, cs, test.name, test.args, nil)
++			if direct.IsError || aliased.IsError || !reflect.DeepEqual(direct.StructuredContent, aliased.StructuredContent) {
++				t.Fatalf("direct=%+v aliased=%+v", direct, aliased)
++			}
++		})
++	}
++	// Lookup remains live even after an MCP session is established.
++	writeAlias(t, path, stranger)
++	direct := call(t, cs, "list_messages", map[string]any{"chat_jid": stranger}, nil)
++	aliased := call(t, cs, "list_messages", map[string]any{"chat_jid": testAlias}, nil)
++	if !reflect.DeepEqual(direct.StructuredContent, aliased.StructuredContent) {
++		t.Fatal("stale map")
++	}
++	if err := os.WriteFile(path, []byte("{}"), 0600); err != nil {
++		t.Fatal(err)
++	}
++	if res := call(t, cs, "search_messages", map[string]any{"chat_jid": testAlias, "query": "hi"}, nil); !res.IsError {
++		t.Fatal("unknown alias broadened search")
++	}
++}
++
++func TestAliasWritesPreservePolicy(t *testing.T) {
++	path := aliasRegistry(t, alice)
++	fake := &fakeWA{}
++	cs := connect(t, fake, interactStore(t), Options{AllowRecipients: []string{alice}})
++	for _, test := range []struct {
++		name string
++		args map[string]any
++	}{
++		{"send_message", map[string]any{"recipient": testAlias, "text": "hi"}},
++		{"react", map[string]any{"chat_jid": testAlias, "message_id": "A1", "emoji": "👍"}},
++		{"edit_message", map[string]any{"chat_jid": testAlias, "message_id": "MINE", "text": "updated"}},
++		{"mark_read", map[string]any{"chat_jid": testAlias}},
++		{"forward_message", map[string]any{"from_chat_jid": testAlias, "message_id": "A1", "recipient": testAlias}},
++	} {
++		if res := call(t, cs, test.name, test.args, nil); res.IsError {
++			t.Fatalf("%s: %+v", test.name, res)
++		}
++	}
++	count := len(fake.sent)
++	writeAlias(t, path, stranger)
++	if res := call(t, cs, "send_message", map[string]any{"recipient": testAlias, "text": "blocked"}, nil); !res.IsError {
++		t.Fatal("alias bypassed allowlist")
++	}
++	ro := connect(t, fake, interactStore(t), Options{ReadOnly: true})
++	result, err := ro.CallTool(context.Background(), &mcp.CallToolParams{Name: "send_message", Arguments: map[string]any{"recipient": testAlias, "text": "blocked"}})
++	if err == nil && !result.IsError {
++		t.Fatal("alias bypassed read-only")
++	}
++	if len(fake.sent) != count {
++		t.Fatal("unauthorized send")
++	}
++}
++
++func TestAliasMedia(t *testing.T) {
++	aliasRegistry(t, alice)
++	cs := connect(t, &fakeWA{media: wa.Media{MIMEType: "application/pdf", Data: []byte("%PDF-1.7")}}, mediaStore(t), Options{ReadOnly: true})
++	result := call(t, cs, "get_media", map[string]any{"chat_jid": testAlias, "message_id": "DOC"}, nil)
++	if result.IsError {
++		t.Fatalf("media: %+v", result)
++	}
++}

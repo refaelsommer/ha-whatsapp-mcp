@@ -1,4 +1,5 @@
 import json
+import os
 import socket
 import sys
 import threading
@@ -190,10 +191,21 @@ class ActivityTests(unittest.TestCase):
         self.assertEqual(len(writes), 1)
         self.assertTrue(attempts[0].startswith("DOT-WA-INVOKE PERSONAL_B AUTO_"))
 
+    def test_registry_is_readable_by_mcp_owner(self):
+        registry = slack_signal.WatchRegistry({}, self.registry_path, (os.getuid(), os.getgid()))
+        with patch.object(slack_signal.os, "fchown", wraps=os.fchown) as chown:
+            registry.register("999@g.us")
+            self.assertEqual(chown.call_count, 1)
+            self.assertEqual(chown.call_args.args[1:], (os.getuid(), os.getgid()))
+            registry.register("999@g.us")
+            self.assertEqual(chown.call_count, 1)
+        self.assertEqual(self.registry_path.stat().st_mode & 0o777, 0o600)
+
     def test_account_signal_implementations_match(self):
         root = Path(__file__).resolve().parents[1]
-        self.assertEqual((root / "whatsapp_mcp_refael/slack_signal.py").read_text(),
-                         (root / "whatsapp_mcp_ortal/slack_signal.py").read_text())
+        for name in ("slack_signal.py", "chat-aliases.patch", "Dockerfile"):
+            self.assertEqual((root / "whatsapp_mcp_refael" / name).read_text(),
+                             (root / "whatsapp_mcp_ortal" / name).read_text())
 
     def test_configured_account_label(self):
         a, b = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)

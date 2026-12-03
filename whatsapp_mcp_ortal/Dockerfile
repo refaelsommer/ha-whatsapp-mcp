@@ -12,15 +12,17 @@ COPY activity-events.patch /tmp/activity-events.patch
 COPY edit-events.patch /tmp/edit-events.patch
 COPY invocation-events.patch /tmp/invocation-events.patch
 COPY chat-aliases.patch /tmp/chat-aliases.patch
+COPY typing.patch /tmp/typing.patch
 RUN patch -p1 < /tmp/media-stream.patch \
  && patch -p1 < /tmp/activity-events.patch \
  && patch -p1 < /tmp/edit-events.patch \
  && patch -p1 < /tmp/invocation-events.patch \
  && patch -p1 < /tmp/chat-aliases.patch \
- && rm /tmp/chat-aliases.patch /tmp/media-stream.patch /tmp/activity-events.patch /tmp/edit-events.patch /tmp/invocation-events.patch \
+ && patch -p1 < /tmp/typing.patch \
+ && rm /tmp/typing.patch /tmp/chat-aliases.patch /tmp/media-stream.patch /tmp/activity-events.patch /tmp/edit-events.patch /tmp/invocation-events.patch \
  && gofmt -w internal/wa/changes.go internal/wa/events.go internal/wa/media.go cmd/whatsapp-mcp/main.go \
  && CGO_ENABLED=0 go test ./internal/chatalias ./internal/mcpserver ./cmd/whatsapp-mcp \
- && CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags '-s -w -X main.version=0.6.1-ha-0.1.19' -o /whatsapp-mcp ./cmd/whatsapp-mcp
+ && CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags '-s -w -X main.version=0.6.1-ha-0.1.20' -o /whatsapp-mcp ./cmd/whatsapp-mcp
 FROM python:3.13-alpine
 COPY --from=upstream /whatsapp-mcp /usr/local/bin/whatsapp-mcp
 RUN apk add --no-cache ca-certificates su-exec openssl nginx

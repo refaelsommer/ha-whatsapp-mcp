@@ -186,3 +186,12 @@ The [Dot prompt and complete guide](docs/auto-chat-aliases.md#prompt-for-dot)
 and embedded MCP instructions reflect this agreement. Update both apps to
 0.1.19 for matching server instructions and give Dot the updated prompt.
 Registration, alias resolution and backend sending permissions are unchanged.
+
+### Typing indicator (0.1.20)
+The write-enabled MCP exposes `typing`: `{"chat_jid":"<explicitly allowlisted chat JID>","on":true}`.
+Call with `"on":false` when the response is sent or abandoned. This sends
+WhatsApp's temporary typing presence only; it does not send a message or mark
+messages read. The same recipient checks apply, and the chat must be explicitly
+configured in the recipient allowlist (or self). Read-only accounts do not
+expose the tool. The caller must only use it for an actual response being
+prepared with the owner's authorization.

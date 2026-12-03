@@ -1,0 +1,157 @@
+diff --git a/internal/mcpserver/tools.go b/internal/mcpserver/tools.go
+index 32f8c4f..a11727f 100644
+--- a/internal/mcpserver/tools.go
++++ b/internal/mcpserver/tools.go
+@@ -144,6 +144,11 @@ func registerTools(s *mcp.Server, t *tools) {
+ 	if t.policy.readOnly {
+ 		return
+ 	}
++	mcp.AddTool(s, &mcp.Tool{
++		Name:        "typing",
++		Description: "Set the temporary typing indicator for an explicitly allowed chat. Set on=false when the reply is ready or abandoned. Does not send a message or mark it read.",
++		Annotations: &mcp.ToolAnnotations{OpenWorldHint: new(true), IdempotentHint: true},
++	}, t.typing)
+ 	mcp.AddTool(s, &mcp.Tool{
+ 		Name: "send_message",
+ 		Description: "Send a text message. This is delivered immediately and cannot be undone. " +
+diff --git a/internal/mcpserver/tools_test.go b/internal/mcpserver/tools_test.go
+index a02e9e9..c7fb1dd 100644
+--- a/internal/mcpserver/tools_test.go
++++ b/internal/mcpserver/tools_test.go
+@@ -410,7 +410,7 @@ func TestToolsAreListed(t *testing.T) {
+ 		names = append(names, tool.Name)
+ 	}
+ 	slices.Sort(names)
+-	want := []string{"check_number", "connection_status", "contact_info", "delete_message", "edit_message", "fetch_older_messages", "forward_message", "get_media", "get_profile_picture", "group_info", "list_calls", "list_chats", "list_messages", "list_status_updates", "mark_read", "message_context", "message_receipts", "poll_results", "post_status", "react", "recent_messages", "reject_call", "search_contacts", "search_messages", "send_contact", "send_location", "send_media", "send_message", "send_poll", "set_chat_state", "set_disappearing_timer"}
++	want := []string{"check_number", "connection_status", "contact_info", "delete_message", "edit_message", "fetch_older_messages", "forward_message", "get_media", "get_profile_picture", "group_info", "list_calls", "list_chats", "list_messages", "list_status_updates", "mark_read", "message_context", "message_receipts", "poll_results", "post_status", "react", "recent_messages", "reject_call", "search_contacts", "search_messages", "send_contact", "send_location", "send_media", "send_message", "send_poll", "set_chat_state", "set_disappearing_timer", "typing"}
+ 	if !slices.Equal(names, want) {
+ 		t.Errorf("tools = %v, want %v", names, want)
+ 	}
+diff --git a/internal/mcpserver/typing.go b/internal/mcpserver/typing.go
+new file mode 100644
+index 0000000..71f80c5
+--- /dev/null
++++ b/internal/mcpserver/typing.go
+@@ -0,0 +1,50 @@
++// SPDX-License-Identifier: MPL-2.0
++package mcpserver
++
++import (
++	"context"
++	"errors"
++	"github.com/modelcontextprotocol/go-sdk/mcp"
++	"go.mau.fi/whatsmeow/types"
++)
++
++type TypingIn struct {
++	ChatJID string `json:"chat_jid" jsonschema:"the explicitly authorized chat JID"`
++	On      bool   `json:"on" jsonschema:"true to show typing, false to stop"`
++}
++type TypingOut struct {
++	ChatJID string `json:"chat_jid"`
++	On      bool   `json:"on"`
++}
++type typingSender interface {
++	SetTyping(context.Context, types.JID, bool) error
++}
++
++func (t *tools) typing(ctx context.Context, _ *mcp.CallToolRequest, in TypingIn) (*mcp.CallToolResult, TypingOut, error) {
++	if t.policy.readOnly {
++		return nil, TypingOut{}, errors.New("read-only account")
++	}
++	jid, err := t.policy.checkRecipient(ctx, t.wa, in.ChatJID)
++	if err != nil {
++		return nil, TypingOut{}, err
++	}
++	// Require a configured allowlist entry (not a dynamically registered invocation).
++	allowed := t.wa.Status().JID == jid.String()
++	for _, a := range t.policy.allowed {
++		if t.wa.Canonical(ctx, a) == jid {
++			allowed = true
++			break
++		}
++	}
++	if !allowed {
++		return nil, TypingOut{}, errors.New("typing requires an explicitly configured recipient")
++	}
++	client, ok := t.wa.(typingSender)
++	if !ok {
++		return nil, TypingOut{}, errors.New("typing unavailable")
++	}
++	if err := client.SetTyping(ctx, jid, in.On); err != nil {
++		return nil, TypingOut{}, err
++	}
++	return nil, TypingOut{ChatJID: jid.String(), On: in.On}, nil
++}
+diff --git a/internal/mcpserver/typing_test.go b/internal/mcpserver/typing_test.go
+new file mode 100644
+index 0000000..b01cbfa
+--- /dev/null
++++ b/internal/mcpserver/typing_test.go
+@@ -0,0 +1,35 @@
++// SPDX-License-Identifier: MPL-2.0
++package mcpserver
++
++import (
++	"context"
++	"github.com/StephanMeijer/whatsapp-mcp/internal/storetest"
++	"go.mau.fi/whatsmeow/types"
++	"testing"
++)
++
++type fakeTyping struct {
++	fakeWA
++	calls []bool
++}
++
++func (f *fakeTyping) SetTyping(_ context.Context, _ types.JID, on bool) error {
++	f.calls = append(f.calls, on)
++	return nil
++}
++func TestTyping(t *testing.T) {
++	fake := &fakeTyping{}
++	cs := connect(t, fake, storetest.New(t), Options{AllowRecipients: []string{alice}})
++	for _, on := range []bool{true, false} {
++		var out TypingOut
++		if res := call(t, cs, "typing", map[string]any{"chat_jid": alice, "on": on}, &out); res.IsError || out.On != on || out.ChatJID != alice {
++			t.Fatalf("typing error: %+v %+v", res, out)
++		}
++	}
++	if res := call(t, cs, "typing", map[string]any{"chat_jid": bob, "on": true}, nil); !res.IsError {
++		t.Fatal("unauthorized typing succeeded")
++	}
++	if len(fake.calls) != 2 || !fake.calls[0] || fake.calls[1] {
++		t.Fatalf("calls: %v", fake.calls)
++	}
++}
+diff --git a/internal/wa/typing.go b/internal/wa/typing.go
+new file mode 100644
+index 0000000..d146d4a
+--- /dev/null
++++ b/internal/wa/typing.go
+@@ -0,0 +1,25 @@
++// SPDX-License-Identifier: MPL-2.0
++package wa
++
++import (
++	"context"
++	"errors"
++	"go.mau.fi/whatsmeow/types"
++)
++
++func (c *Client) SetTyping(ctx context.Context, chat types.JID, on bool) error {
++	if !c.cli.IsLoggedIn() {
++		return errNotLoggedIn
++	}
++	cli, ok := c.cli.(interface {
++		SendChatPresence(context.Context, types.JID, types.ChatPresence, types.ChatPresenceMedia) error
++	})
++	if !ok {
++		return errors.New("typing unavailable")
++	}
++	state := types.ChatPresencePaused
++	if on {
++		state = types.ChatPresenceComposing
++	}
++	return cli.SendChatPresence(ctx, chat.ToNonAD(), state, types.ChatPresenceMediaText)
++}

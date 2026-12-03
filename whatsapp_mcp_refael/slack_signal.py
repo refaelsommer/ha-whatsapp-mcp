@@ -56,6 +56,23 @@ def parse_watches(jid, extra):
     return watches
 
 
+# Edits are intentionally limited to personal/family routes. No work routes.
+EDIT_LABELS = frozenset({
+    "SELF", "SELF_GROUP", "ORTAL", "COUPLE", "SHOPPING", "SCHEDULE",
+    "INSURANCE", "HALLEL", "REUVEN_ZOMER", "ZOMER_FAMILY",
+    "EXTENDED_FAMILY", "FAMILY", "MCKAYS_PARENTS", "ZOMER_PARENTS",
+    "VOUCHERS", "B_Y1", "B_YA1", "B_D2", "B_D1", "B_Z4", "B_Z_GRADE",
+    "B_GAN_PARENTS", "B_GAN_STAFF", "B_TZAHARON", "B_LAVI", "B_OROT",
+    "B_MINI_NOAR", "B_NOAR_Y", "B_NOAR_UPDATES", "B_TALMUD_TORAH",
+})
+
+def route_activity(data, lookup):
+    value = data.decode("ascii")
+    if value.startswith("EDIT:"):
+        alias = lookup.get(value[5:])
+        return alias if alias in EDIT_LABELS else None
+    return lookup.get(value)
+
 def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=None):
     if not (url or bot_token) or event_socket is None:
         return
@@ -78,7 +95,7 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
     while not stop.is_set():
         try:
             data = event_socket.recv(256)
-            alias = lookup.get(data.decode("ascii"))
+            alias = route_activity(data, lookup)
             if alias:
                 pending.add(alias)
         except (socket.timeout, UnicodeDecodeError):

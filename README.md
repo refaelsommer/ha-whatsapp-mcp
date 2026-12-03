@@ -43,3 +43,12 @@ The linked WhatsApp client's **live message event** supplies a canonical chat ID
 Set `slack_watch_chats` to a JSON object of opaque labels and exact, authorized chat IDs in the add-on Configuration. For example (fictional IDs): `{"PROJECT":"12345@g.us","CONTACT":"123456789@s.whatsapp.net"}`. Keep the configured `slack_watch_chat` for a legacy `ORTAL` label if desired. Configure a private Slack channel using the authorized `slack_bot_token` and `slack_channel` fields. Keep the map and downstream automation scopes aligned when adding or removing chats; update the configuration and restart, not the software version. A watch entry does not grant permission to send a message. The separate send allowlist is unchanged. The emitted format is `DOT-WA-ACTIVITY PROJECT,CONTACT` (labels sorted; no payload). Only trusted bot/channel events should be consumed, and the receiving automation must resolve each label against its own authorized job scope before reading anything.
 
 Tests: `python3 -m unittest discover -s tests -v` checks the watch map and local socket routing without contacting WhatsApp or Slack.
+
+### Personal and family message edits
+
+Version 0.1.10 emits the existing content-free activity signal after a live
+edit is successfully applied to the archive, for the explicitly configured
+personal and family watch routes only. It ignores unknown routes, work routes,
+history synchronization, failed/stale edits and assistant-prefixed outgoing
+edits. The 60-second aggregation remains in effect. Message IDs, text and edit
+timestamps remain in the private archive instead of being sent to Slack.

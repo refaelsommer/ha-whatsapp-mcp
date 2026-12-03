@@ -16,6 +16,14 @@ class ActivityTests(unittest.TestCase):
         self.assertEqual(len(slack_signal.parse_watches('123@s.whatsapp.net', json.dumps(watches))), 200)
         with self.assertRaises(ValueError):
             slack_signal.parse_watches('123@s.whatsapp.net', json.dumps({**watches, 'EXTRA':'999@g.us'}))
+    def test_personal_edits_only(self):
+        lookup = {"123@s.whatsapp.net":"SELF", "456@g.us":"SIMPLY", "789@g.us":"SCHEDULE"}
+        self.assertEqual(slack_signal.route_activity(b"EDIT:123@s.whatsapp.net", lookup), "SELF")
+        self.assertEqual(slack_signal.route_activity(b"EDIT:789@g.us", lookup), "SCHEDULE")
+        self.assertIsNone(slack_signal.route_activity(b"EDIT:456@g.us", lookup))
+        self.assertIsNone(slack_signal.route_activity(b"EDIT:999@g.us", lookup))
+        self.assertEqual(slack_signal.route_activity(b"456@g.us", lookup), "SIMPLY")
+
     def test_routing_and_no_disclosure(self):
         a, b = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
         stop = threading.Event()

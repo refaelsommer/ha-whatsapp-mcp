@@ -74,7 +74,7 @@ def main():
     bot_token = cfg.get("slack_bot_token", "").strip()
     watch_jid = cfg.get("slack_watch_chat", "").strip()
     watch_map = cfg.get("slack_watch_chats", "").strip()
-    if (webhook or bot_token) and (watch_jid or watch_map):
+    if webhook or bot_token:
         event_path = store / "dot-events.sock"
         if event_path.exists():
             if not event_path.is_socket():
@@ -197,7 +197,7 @@ http {
     bot_token = cfg.get("slack_bot_token", "").strip()
     slack_channel = cfg.get("slack_channel", "").strip()
     watch_map = cfg.get("slack_watch_chats", "").strip()
-    if (webhook or bot_token) and (watch_jid or watch_map):
+    if webhook or bot_token:
         threading.Thread(target=run_slack_signal, args=(token, webhook, watch_jid, signal_stop, bot_token, slack_channel, watch_map, event_socket, cfg.get("account_label", "PERSONAL_B")), daemon=True).start()
     def stop(*_):
         signal_stop.set()

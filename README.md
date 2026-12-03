@@ -77,3 +77,58 @@ the configured chat alias, for example `DOT-WA-INVOKE PERSONAL_A SELF` or
 `DOT-WA-INVOKE PERSONAL_B B_Y1`. Ordinary activity markers remain compatible with
 existing subscriptions. Account B remains read-only in its configuration.
 No message text, phone numbers or credentials are sent to Slack.
+
+### Automatic invocation registration (0.1.16, Personal A and B)
+
+When you write a configured `invocation_names` literal in an unregistered direct
+or group chat, the container creates a random, stable `AUTO_<24 hex characters>`
+tag, saves the tag-to-chat mapping, adds it to the live watch map, and only then
+sends `DOT-WA-INVOKE PERSONAL_A AUTO_...` (or the configured account label).
+Slack receives tags only: no chat IDs, names, message text or media.
+This replaces the unreleased `ANY_CHAT` fallback.
+
+The same flow handles a successfully applied **owner-authored message edit**
+containing an invocation name. Incoming messages, history synchronization,
+failed/stale edits and assistant-signed outgoing messages do not register chats
+or invoke the assistant. Matching remains case-insensitive and literal;
+comma-separated empty names do not match. Empty `invocation_names` disables
+invocation signals and automatic registration.
+
+- Existing manual or automatic entries reuse their tag without registration or
+  a disk write. Manual aliases take precedence for the same chat after restart.
+- Automatic entries are stored privately in `/data/slack-watch-chats.json`
+  (mode 0600), separately inside each account's persistent container volume.
+  They use the same alias-to-JID shape as `slack_watch_chats` and are merged into
+  the same active lookup. The HA Configuration field remains the manual list;
+  the container does not rewrite Supervisor options.
+- New entries take effect immediately, without a restart. Future ordinary
+  messages use the existing `DOT-WA-ACTIVITY AUTO_...` mechanism. Ordinary edit
+  activity retains the existing personal/family alias restriction, while
+  invocation edits work for all registered or newly discovered chats.
+- Registration is atomic and happens before Slack delivery. On registration or
+  Slack failure, the pending invocation retries on the five-second dispatch
+  interval; an already saved tag is reused. Pending delivery is in memory and
+  is not replayed after a restart. A corrupt or conflicting registry disables
+  the publisher with a configuration error rather than overwriting mappings.
+- Invocation batches contain at most 200 tags every five seconds; activity
+  batches contain at most 200 tags every minute. Automatic registration can
+  extend a full manual watch map. A webhook or bot works with no manual watches.
+  When both transports are configured, the existing bot preference remains.
+- `allowed_recipients` and `allow_send` still control sending and are not changed.
+
+**Receiver integration:** the Slack payload format is unchanged. A receiver
+with a static alias map must also resolve the new `AUTO_...` tags from the
+account's private automatic map, merged with its manual map. Slack does not
+receive or resolve this mapping. This release does not add an MCP mapping tool
+or modify an external Slack automation; automatic tag resolution there remains
+an integration step. Do not infer permission to send from a watch entry.
+
+**Update:** install version 0.1.16 for Personal A and Personal B in HA. Installing
+the software requires the normal app restart; registering subsequent chats
+does not. Keep each app's persistent data to preserve its automatic tags.
+
+**Validation:** local socket/webhook and registry tests cover save-before-send,
+empty manual maps, tag reuse, persistence, ordinary activity routing, independent
+accounts, malformed events, failed writes, corrupt files, retries and manual
+alias precedence. The existing owner-authored edit hook feeds the same invocation
+path. Live HAOS/WhatsApp/Slack delivery remains to be verified after installation.

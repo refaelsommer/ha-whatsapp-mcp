@@ -237,3 +237,24 @@ is missing or deleted, report that it is unavailable; do not guess IDs or
 search different chats. Older records may have no reply metadata until a
 history replay supplies it. No new tool, authorization, or Slack payload
 is introduced. The Slack marker still contains only routing labels.
+
+### Pre-built images (release pipeline)
+
+The **Build release images** GitHub Actions workflow builds Personal A and
+Personal B on native ARM64/AMD64 runners, executes the existing Go tests
+during each build, and publishes versioned multi-architecture images to
+GitHub Container Registry. It takes a candidate version as input; the
+distributed images contain source-built binaries, not WhatsApp session
+data or local Home Assistant configuration.
+
+Release order:
+1. Update source and documentation on main; dispatch the build with the
+   intended next version.
+2. Confirm all four build jobs and both manifests succeeded. On first
+   publication, make the two packages public using their GitHub package
+   settings; verify anonymous pulls for both architectures.
+3. Only then point each app config at its corresponding image name and bump
+   both versions to the verified tag. Keep slugs and live options unchanged.
+   Never reuse an existing image tag for different code.
+
+Official reference: https://contributors.home-assistant.io/apps/guides/publishing/

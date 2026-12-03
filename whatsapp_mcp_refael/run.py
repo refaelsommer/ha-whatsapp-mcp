@@ -56,6 +56,7 @@ def main():
     env.update(
         TMPDIR=str(media_tmp),
         WHATSAPP_MCP_TOKEN=token,
+        HA_DOT_INVOCATION_NAMES=cfg.get("invocation_names", "העוזר האישי שלי,דוט שלי"),
         WHATSAPP_MCP_ADDR="127.0.0.1:8080",
         DATABASE_URL="sqlite:///data/store/whatsapp.db",
         WHATSAPP_MCP_LOG_LEVEL="warn",

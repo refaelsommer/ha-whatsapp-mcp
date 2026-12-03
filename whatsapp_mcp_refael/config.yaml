@@ -1,5 +1,5 @@
 name: WhatsApp MCP (Personal A)
-version: "0.1.11"
+version: "0.1.12"
 slug: whatsapp_mcp_refael
 description: Private read-only WhatsApp MCP test gateway using Stephan Meijer upstream.
 url: https://github.com/refaelsommer/ha-whatsapp-mcp
@@ -26,6 +26,7 @@ options:
   slack_watch_chats: ""
   slack_bot_token: ""
   slack_channel: ""
+  invocation_names: "העוזר האישי שלי,דוט שלי"
 schema:
   mcp_token: password?
   tls_host: str?
@@ -36,3 +37,4 @@ schema:
   slack_watch_chats: str?
   slack_bot_token: password?
   slack_channel: str?
+  invocation_names: str?

@@ -62,3 +62,10 @@ It is independently coalesced for five seconds; the existing 60-second
 activity notification behavior and recipient permissions are unchanged.
 Unknown and work routes are not included, and Personal B is unchanged.
 A notification is a wake-up hint, not authority to send or change permissions.
+
+Personal A 0.1.12 adds the optional `invocation_names` configuration field.
+Set it to comma-separated literal names, such as `העוזר האישי שלי,דוט שלי`.
+Whitespace around each name is ignored, matching is case-insensitive, and
+empty entries do not match anything. An empty field disables only invocation
+signals; the existing activity triggers and permissions are unchanged.
+Restart Personal A after saving the configuration.

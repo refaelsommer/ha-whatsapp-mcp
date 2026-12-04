@@ -2967,3 +2967,8 @@ All six Go maintenance tests pass locally, including this real cross-language
 case. This establishes protocol interoperability, not download lifecycle wiring,
 production deployment or a complete maintenance barrier. Native architecture
 validation is pending for this source. No notifications or live changes occurred.
+
+Native validation run `47402412449` is queued for exact source
+`ca26939a58fa794e995cdedbfcefc12d521152d1`, covering the Go/Python interoperability
+fixture alongside both architecture suites and PostgreSQL. Result pending;
+no candidate publication or deployment was requested.

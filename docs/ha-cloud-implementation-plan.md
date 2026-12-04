@@ -3247,3 +3247,19 @@ was still running at the prior check; its final result must be verified.
 Native run `47409397184` is queued for
 `4290147c030fba21cad7850bd6a2acb267272de2`, covering both durable publisher loops
 and candidate packaging. Result pending; no publication or live configuration.
+
+### Invocation uncertainty inventory and reviewed resolution — December 4
+
+Added bounded identifier-free review inventory and account/batch/generation-bound
+snapshot checks. Trusted reviewed resolution records evidence and decision
+atomically, preserves later arrivals, permits only a new batch for confirmed
+non-dispatch, and rejects stale/conflicting review or ordinary finish overrides.
+The additive audit table preserves older journal state. No public tool, CLI,
+automatic reviewer, live operation or maintenance-ticket clearing was added.
+Evidence digests are audit references, not proof or authorization by themselves.
+
+All 424 Python tests passed, followed by all nine focused review tests after the
+same-batch-ID cross-account case was added. Native dispatcher run `47408741770`
+passed all jobs. Publisher-loop run `47409397184` remains running at this check.
+Coordinated review with the maintenance ledger, operator UI and live evidence
+remain pending. HA notifications remain muted.

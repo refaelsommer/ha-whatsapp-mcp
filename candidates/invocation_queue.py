@@ -5,6 +5,8 @@ until claim; signals arriving during delivery remain pending after that snapshot
 """
 from dataclasses import dataclass
 import fcntl
+import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -67,6 +69,9 @@ class InvocationQueue:
                     self.db.execute('CREATE TABLE items (batch TEXT NOT NULL, chat TEXT NOT NULL, generation INTEGER NOT NULL, PRIMARY KEY(batch,chat))')
                 rows=self.db.execute('SELECT account FROM binding').fetchall()
                 if len(rows)!=1 or rows[0]['account']!=account:raise ValueError()
+                # Additive audit-table migration after account validation. Never
+                # clears existing pending, claimed or unknown work.
+                self.db.execute('CREATE TABLE IF NOT EXISTS reviews (batch TEXT PRIMARY KEY, outcome TEXT NOT NULL, evidence TEXT NOT NULL, snapshot TEXT NOT NULL)')
                 self.db.execute("UPDATE chats SET state='unknown' WHERE state='claimed'")
                 self.db.execute("UPDATE batches SET state='unknown' WHERE state='claimed'")
         except Exception:
@@ -136,3 +141,57 @@ class InvocationQueue:
     def counts(self):
         with self.lock:
             return dict(self.db.execute('SELECT state,COUNT(*) FROM chats GROUP BY state').fetchall())
+
+    def _unknown_snapshot(self,batch):
+        row=self.db.execute('SELECT state FROM batches WHERE id=?',(batch,)).fetchone()
+        if row is None or row['state']!='unknown':raise InvocationQueueError('Unknown invocation batch required')
+        rows=self.db.execute('SELECT i.chat,i.generation AS claimed,c.generation AS current,c.batch,c.state FROM items i LEFT JOIN chats c ON c.chat=i.chat WHERE i.batch=? ORDER BY i.chat',(batch,)).fetchall()
+        if not 1<=len(rows)<=200:raise InvocationQueueError('Invocation review binding changed')
+        for row in rows:
+            if (row['batch']!=batch or row['state']!='unknown' or type(row['claimed']) is not int
+                    or type(row['current']) is not int or not 1<=row['claimed']<=row['current']<=2**63-1):
+                raise InvocationQueueError('Invocation review binding changed')
+        private=dict(account=self.account,batch=batch,items=[dict(row) for row in rows])
+        digest=hashlib.sha256(json.dumps(private,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+        return rows,digest
+
+    def review_snapshot(self,batch):
+        """Internal read-only review metadata; no chat identifiers or contents."""
+        _id(batch)
+        with self.lock:
+            rows,digest=self._unknown_snapshot(batch)
+            return dict(account=self.account,batch=batch,state='unknown',chats=len(rows),
+                chats_with_new_arrivals=sum(row['current']>row['claimed'] for row in rows),snapshot=digest)
+
+    def resolve_unknown(self,batch,outcome,*,evidence_digest,expected_snapshot):
+        """Trusted operator review only; hashes record review, not proof of Slack.
+
+        No public tool/automatic caller is provided. Never replays a batch here.
+        """
+        _id(batch)
+        if (outcome not in ('delivered','not_sent') or any(type(value) is not str
+                or re.fullmatch(r'[a-f0-9]{64}',value) is None for value in (evidence_digest,expected_snapshot))):
+            raise InvocationQueueError('Explicit invocation review evidence required')
+        with self.lock,self.db:
+            previous=self.db.execute('SELECT outcome,evidence,snapshot FROM reviews WHERE batch=?',(batch,)).fetchone()
+            if previous is not None:
+                if tuple(previous)!=(outcome,evidence_digest,expected_snapshot):
+                    raise InvocationQueueError('Invocation review conflicts with recorded outcome')
+                return
+            rows,digest=self._unknown_snapshot(batch)
+            if digest!=expected_snapshot:raise InvocationQueueError('Invocation review snapshot changed')
+            for row in rows:
+                state='pending' if outcome=='not_sent' or row['current']>row['claimed'] else 'delivered'
+                self.db.execute('UPDATE chats SET state=? WHERE chat=?',(state,row['chat']))
+            self.db.execute('INSERT INTO reviews VALUES (?,?,?,?)',(batch,outcome,evidence_digest,expected_snapshot))
+            self.db.execute('UPDATE batches SET state=? WHERE id=?',('reviewed_'+outcome,batch))
+
+    def unknown_batches(self,*,limit=20,after=None):
+        """Bounded private operator inventory; exposes no JIDs, text or tokens."""
+        if type(limit) is not int or not 1<=limit<=100:raise InvocationQueueError('Invalid review page limit')
+        if after is not None:_id(after)
+        with self.lock:
+            rows=self.db.execute("SELECT id FROM batches WHERE state='unknown' AND id>? ORDER BY id LIMIT ?",(after or '',limit+1)).fetchall()
+            page=rows[:limit]
+            return dict(batches=[self.review_snapshot(row['id']) for row in page],
+                next_cursor=page[-1]['id'] if len(rows)>limit else None)

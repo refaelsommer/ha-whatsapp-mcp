@@ -304,3 +304,8 @@ signals. Candidate modules are packaged; default/live startup still supplies no
 factory. Remaining integration includes queue ownership, orderly drain, unknown
 review and upstream events lost before durable receipt. Do not equate queue
 persistence with guaranteed delivery of every WhatsApp edit.
+
+Invocation uncertainty now has bounded private inventory and reviewed resolution
+primitives with snapshot-bound audit receipts. These neither inspect evidence nor
+authorize themselves; operator review/UI and coordinated maintenance reconciliation
+remain open. No live batch or permission was changed.

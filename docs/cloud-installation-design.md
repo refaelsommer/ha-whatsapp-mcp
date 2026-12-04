@@ -907,3 +907,29 @@ work, closed maintenance, account-qualified aliases and no fallback. Startup sti
 does not supply a factory, so no installed publisher has switched modes. Queue
 ownership/provisioning, unknown review, orderly publisher drain and events lost
 before UDP reception remain open; durability begins only after queue acceptance.
+
+### Invocation uncertainty review primitives
+
+The private journal now offers bounded `unknown_batches` pages and exact
+`review_snapshot` metadata without exposing chat identifiers, messages or tokens.
+Snapshot hashes bind account, batch and current per-chat generations. A trusted
+operator can call `resolve_unknown` only with an exact snapshot, decision
+`delivered` or `not_sent`, and an evidence digest. These are internal methods,
+not MCP tools, a CLI, an automated policy decision or a grant of permission.
+The digest is an audit reference: its syntax does not prove Slack delivery or
+owner approval. A future operator integration must supply verified evidence and
+explicit authorization before invoking this operation.
+
+Resolution and its audit receipt commit together. Verified delivery retires only
+the claimed generations; later arrivals remain pending. Verified non-dispatch
+returns work to pending under a new batch. No send occurs during resolution.
+Identical review retries are harmless, even after later work completes; conflicting
+reviews, stale snapshots, foreign-account snapshots and old normal finish calls
+cannot rewrite history. Existing journals receive only an additive reviews table
+after account validation, preserving all queued state.
+
+Nine fixtures cover inventory bounds, reopen/migration, both accounts, same-ID
+cross-account snapshot rejection, new arrivals and conflicting/stale evidence.
+The maintenance ledger remains separate: resolving an invocation does not clear
+an uncertain maintenance ticket. Coordinated recovery, evidence inspection and
+owner-facing review UI remain unfinished; no live uncertainty was resolved.

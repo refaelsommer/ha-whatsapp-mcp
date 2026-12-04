@@ -2588,3 +2588,24 @@ recipients and documents the lack of caller/upper-window filters in `list_calls`
 Text-only tests do not prove media-status or real audience behavior. All five
 local Go package suites passed with cloud scope and reactions enabled. Native
 validation of these newest cases is pending; no real status/call was changed.
+
+
+### Location/contact and chat-action coverage — December 4
+
+Added 42 synthetic A/B subcases for five original/project tools: location and
+contact sends, chat state, disappearing timers and typing. Tests retain exact
+argument/recipient/write gates, verify one fake dispatch after a lost confirmation,
+and check result identities, Unicode/coordinates, archive-induced unpinning and
+configured-recipient typing. No real settings/messages were changed. Dot guidance
+now explains implicit unpinning, timer meanings, result field differences and
+typing permission for both states. All five local Go package suites passed with
+cloud scope and reactions enabled; these synthetic checks do not establish
+general provider/cloud acceptance.
+
+
+Native run `47392303367` passed all four jobs for `91691a9`: ARM64/AMD64 tests
+and builds plus PostgreSQL on both architectures. This includes archive paging/
+search and group-operation coverage, but predates status/call and chat-action
+cases. The contact fixture now compares captured name/phone provider arguments
+rather than quoted fake-log text, whose escaping changes the representation of
+a Unicode joiner; no runtime Unicode behavior was changed.

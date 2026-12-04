@@ -89,6 +89,8 @@ no questions or blocked status while independent work remains.
   capability/recipient/member gates, invite links and partial-change outcomes.
   Sixteen status/call cases cover broadcast permission, archived caller binding,
   read-only mode, exact arguments and lost confirmations without resend.
+  Forty-two chat-action cases cover location/contact payloads, flags/timers and
+  typing, including implicit unpinning and explicit typing-recipient rules.
   Dot guidance now distinguishes search relevance and unbounded historical
   scope from approved time-window reads; live acceptance remains open.
 - [ ] Complete one setup experience, compatibility checks and partial-upgrade

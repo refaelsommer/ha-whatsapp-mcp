@@ -188,6 +188,11 @@ is intentionally not marked complete on storage-only evidence.
       content/call IDs, blocked listing fallback, expiry and lost confirmations
       without retries. Status coverage here is text-only, not media-status or
       actual WhatsApp audience verification.
+- [x] Add 42 synthetic A/B subcases for location/contact sends, chat flags,
+      disappearing timers and typing: exact arguments, write/recipient gates,
+      expiry, one dispatch on lost confirmation, archive/unpin behavior and
+      explicitly configured typing recipients. All five local Go suites passed.
+      This is local integration coverage; live acceptance and real provider behavior remain open.
 - [ ] Account selection cannot be supplied to override a plugin’s bound identity.
 - [ ] Feature parity is distinguished from measured media/transport limits.
 - [ ] Document supported constraints and upstream limitations rather than promising

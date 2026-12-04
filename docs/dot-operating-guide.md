@@ -597,3 +597,36 @@ cannot serve as a caller-specific or closed-window read without broader explicit
 approval. `list_status_updates` has `from`, `since` and `limit`; omitting `from`
 can return other authors. Do not use broad listings to discover a target when
 only an exact call/status action was approved.
+
+
+### Other sends and chat settings
+
+`send_location` requires the approved `recipient`, `latitude` and `longitude`,
+with optional `name` and `address`. It sends the supplied location; it does not
+look up or track the user's current position. `send_contact` takes `recipient`,
+`name` and `phone`: the destination and the contact being shared are different
+fields. Obtain permission for the actual shared content, not only its recipient.
+Both return the normal message object with `id` and `chat_jid`. Preserve precise
+coordinates and Unicode names; do not substitute guessed locations or contacts.
+
+`set_chat_state` takes `chat_jid` and at least one of `archived`, `pinned`, `mute`.
+Booleans must be JSON booleans. Mute accepts `off`, `forever` or a positive duration
+such as `8h`. **Archiving also unpins the chat**, even when `pinned:true` was
+supplied. Include that consequence in the owner's intended action. The result is
+a chat object (`jid`); false/disabled optional fields can be omitted.
+
+`set_disappearing_timer` accepts only `off`, `24h`, `7d` or `90d` for the exact
+approved `chat_jid`. It changes the chat setting; do not describe it as erasing
+all existing history or as an MCP payload-cleanup mechanism. It also returns a
+chat object; a disabled disappearing timer is omitted.
+
+`typing` requires `chat_jid` and boolean `on`, write permission and an explicitly
+configured recipient (or verified self-chat). Dynamic invocation registration by
+itself is insufficient. Plan permission for both true and false if a complete
+indicator cycle is desired; an exact true-only grant does not authorize false.
+Stop typing when the reply is ready/abandoned only while that operation remains
+authorized. It does not send text or mark messages read.
+
+These tools do not use the media job retry protocol. A provider effect may have
+occurred before an error or archive update failure; reconcile through separately
+approved evidence rather than assuming nothing happened and repeating it.

@@ -1162,3 +1162,9 @@ The owner clarified that Dot's latest stale-metadata check used the existing
 conversation, not a new one. The documented fresh-conversation diagnostic remains
 unperformed; no evidence establishes that it succeeds or fails yet. No WhatsApp
 tool was called and no server/grant change is justified by this clarification.
+
+Correction to the preceding fresh-conversation diagnostic: the owner has no such
+control in Dot. Generic ChatGPT guidance does not prove a Dot new-conversation
+workflow exists. Do not ask for that step again without verified product support.
+The remaining blocker is refreshing Dot's own runtime metadata through a supported
+path; permission changes and tunnel recreation are not solutions.

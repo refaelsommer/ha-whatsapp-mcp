@@ -118,3 +118,17 @@ plugins remains the next diagnostic; the supplied report does not establish that
 this step occurred. Do not claim conversation caching as a proven root cause or
 that a new conversation is guaranteed to fix it. Do not recreate tunnel identities,
 weaken scope, or extend expiry as a metadata workaround. No live calls were made.
+
+### Correction: fresh-chat guidance is not verified for Dot
+
+The owner reports no way to start a new Dot conversation. The prior instruction
+applied the general custom-MCP ChatGPT new-conversation workflow to Dot without
+verifying that Dot exposes that control. Do not repeat it as a required user step.
+[Dot documentation](https://learn.chatgpt.com/docs/dots) describes the same persistent
+dot across contact methods; [app guidance](https://learn.chatgpt.com/docs/dots/computers-and-apps)
+describes installed/connected plugins but does not establish a runtime-metadata
+reset command. Available plugin-management tools here have permission inspection,
+permission updates and uninstall, but no targeted metadata-refresh operation.
+Permission changes, uninstall/reinstall and deleting the dot are not justified
+workarounds. Dot runtime metadata remains unresolved despite matching Codex metadata;
+no downloads or approval extensions are implied.

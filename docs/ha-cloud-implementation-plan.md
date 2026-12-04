@@ -1186,3 +1186,21 @@ account images, gateway images and four Nginx transfer/cleanup checks. No images
 were published and no live apps/grants changed. Git-push notification sent.
 These disposable native tests do not establish host power-loss durability, large
 file usability, live download acceptance or physical cleanup on the HA host.
+
+### Authorization-status contract candidate — not wired or deployed
+
+Added `RegisterCloudAuthorizationStatus` and synthetic MCP tests for both account
+identities. The proposed `cloud_authorization_status` reports immutable account,
+policy digest, observation time, tool names, grant start/expiry/state and constraint
+field names, never private constraint values. It explicitly reports that upstream
+permissions were not checked and WhatsApp was not accessed. It is not registered
+by any production constructor and is absent by default. Tests verify privacy,
+snapshot immutability, exact expiry reporting and enforcement of the status tool's
+own grant expiry. This does not establish operator approval, backend readiness or
+permission to ignore conflicting client controls.
+
+Before deployment: wire registration before catalog binding using the exact same
+validated policy as enforcement; add explicit operator configuration and grants;
+review stable plugin wording and per-phase policy-fingerprint handoffs; test native
+images and independent Dot discovery. Current metadata recovery remains the observed
+pause/resume-plus-propagation event, not this undeployed candidate.

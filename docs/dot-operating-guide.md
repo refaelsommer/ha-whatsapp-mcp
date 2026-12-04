@@ -306,3 +306,18 @@ existing jobs within the authorized window; never create replacement keys merely
 because Dot was paused. If metadata still conflicts, report the exact paragraph
 and stop the affected operation. Do not uninstall the plugin or delete the dot as
 an automatic recovery step.
+
+### Future authorization-status contract (unavailable in installed apps)
+
+An unregistered candidate `cloud_authorization_status` accepts `{}` and returns
+`account`, `policy_sha256`, `observed_at`, `upstream_permissions_checked:false`,
+`whatsapp_access_attempted:false`, and `tools`. Each tool record contains `tool`,
+`state` (active/not_yet_active/expired), `starts_at`, `expires_at`, `argument_scope`
+and `constrained_fields`. Constraint **values** are deliberately omitted.
+
+This is a proposed way to compare the effective cloud policy with an operator's
+approved fingerprint without editing descriptive plugin prose each phase. It does
+not verify provider permissions, grant new access, disclose allowed private sources
+or override client approval controls. Its own read grant is required and expires
+normally. No installed plugin exposes it yet; do not attempt to call it or use this
+section as evidence that any current grant changed.

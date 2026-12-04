@@ -378,3 +378,33 @@ Go package suites pass. The synthetic test removes its grant file explicitly;
 its payload/socket cleanup assertion does not imply automatic configuration
 removal. Production grant provisioning/retirement and supervisor wiring remain
 pending. No private grant file is committed or installed by this change.
+
+## HA provisioning and daemon candidates
+
+`candidates/media_provision.py` implements the opt-in supervisor preparation step.
+It requires cloud readiness and the existing `allow_send=true`, validates the
+exact-account configuration, writes it atomically with private ownership/mode,
+and resets inherited media activation to false on every disabled/failed path.
+It does not alter recipient lists, aliases, tunnels or legacy credentials. The
+returned supervisor lock must remain held until both children exit.
+
+Restart recovery probes only `provider.sock` and `rpc.sock`: a live connection,
+wrong owner/mode/type or uncertain error prevents recovery. Only an owned 0600
+socket returning connection-refused is removed, after confirming its inode did
+not change. Regular files/symlinks are preserved. An exclusive supervisor lock
+prevents two compliant supervisors from provisioning the same service at once.
+Tests cover both accounts, duplicate supervision, disabled/cross-account/no-cloud
+configuration, symlink directories and live versus stale socket recovery.
+
+`candidates/media_daemon.py` is the unprivileged coordinator process. It loads the
+protected grant, waits up to 15 seconds for the private Go provider socket, starts
+the service and monitors worker/listener health. SIGTERM/SIGINT stop admission and
+drain; an undrained send keeps its durable dispatch record for restart recovery.
+Errors are generic and never echo file content or private provider exceptions.
+The both-account complete-flow tests now run through this daemon lifecycle.
+
+All 31 Python media tests and five pinned Go package suites pass. These modules
+are still not called by either HA entrypoint. Remaining assembly work is to start
+the Go provider, start/drain the unprivileged daemon in the right order, pass its
+ready RPC socket into cloud catalog binding, and supervise child failure without
+interrupting legacy integrations. No new container is required.

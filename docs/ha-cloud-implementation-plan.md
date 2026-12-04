@@ -682,3 +682,12 @@ This is unshipped work; the approved original-tool read scope is unchanged.
   configuration tests pass. 27 Python media tests and five Go package suites pass.
 - [ ] Provision/retire private media grants through HA, wire supervisor startup and
   drain, and implement stale-socket recovery without replacing a live listener.
+
+- [x] Candidate HA media provisioning validates account/config, atomically writes
+  private state, holds an exclusive supervisor lock and recovers only verified
+  stale sockets. Live listeners/unexpected files are preserved.
+- [x] Unprivileged coordinator daemon waits for provider startup, monitors service
+  health and drains on stop; both-account combined tests use that lifecycle.
+  31 Python media tests and five Go package suites pass.
+- [ ] Assemble Go-provider/daemon startup and shutdown into both HA account
+  entrypoints, retaining default-disabled behavior and existing integrations.

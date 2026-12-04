@@ -111,3 +111,15 @@ class MaintenanceRPCTests(unittest.TestCase):
         finally:self.path=original_path
         self.assertEqual(self.gate.status()['active'],1)
         self.assertEqual(other_gate.status()['active'],0)
+
+    def test_rpc_origin_comes_from_authenticated_actor_not_client_fields(self):
+        for token,kind in (('o'*32,'original_call'),('w'*32,'provider')):
+            self.assertEqual(self.call({'operation':'admit','work_id':'same','kind':kind},token=token)[0],200)
+            self.assertEqual(self.call({'operation':'finish','work_id':'same','outcome':'unknown'},token=token)[0],200)
+        result=self.gate.unknown_work()
+        self.assertEqual({item['participant'] for item in result['items']},{'original','worker'})
+        self.assertEqual({item['local_work_id'] for item in result['items']},{'same'})
+        self.assertEqual(len({item['work_id'] for item in result['items']}),2)
+        self.assertNotIn('o'*32,json.dumps(result));self.assertNotIn('w'*32,json.dumps(result))
+        self.assertEqual(self.call({'operation':'admit','work_id':'spoof','kind':'original_call','participant':'worker'})[0],400)
+        self.assertEqual(self.gate.status()['unknown'],2)

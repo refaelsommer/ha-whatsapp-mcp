@@ -1,6 +1,9 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import sys
+import hashlib
+import json
+import sqlite3
 import subprocess
 import tempfile
 import threading
@@ -128,7 +131,7 @@ class MaintenanceGateTests(unittest.TestCase):
         self.assertEqual(self.gate.status(),before)
         self.assertFalse(first['execution_authorized'])
         self.assertEqual(first['account'],'person-a')
-        self.assertEqual(set(first['items'][0]),{'work_id','kind','snapshot'})
+        self.assertEqual(set(first['items'][0]),{'work_id','kind','snapshot','participant','local_work_id'})
         self.assertEqual(first['items'][0]['kind'],'invocation')
         self.assertEqual(len(first['items'][0]['snapshot']),64)
 
@@ -166,3 +169,43 @@ class MaintenanceGateTests(unittest.TestCase):
             with self.assertRaises(MaintenanceError):self.gate.unknown_work(after=value)
         self.assertEqual(self.gate.status(),before)
         self.assertEqual(self.gate.unknown_work()['items'],[])
+
+    def test_origin_is_bound_to_ticket_and_survives_restart(self):
+        self.start()
+        participant,local='publisher_invocation','invoke_fixture'
+        ticket=hashlib.sha256((participant+'\0'+local).encode()).hexdigest()
+        self.gate.admit(ticket,'invocation',participant=participant,local_id=local)
+        self.gate.finish(ticket,unknown=True)
+        before=self.gate.unknown_work()['items'][0]
+        self.assertEqual((before['participant'],before['local_work_id']),(participant,local))
+        self.gate.close();self.gate=MaintenanceGate(self.path,'person-a')
+        self.assertEqual(self.gate.unknown_work()['items'][0],before)
+        with self.assertRaises(MaintenanceError):self.gate.admit('wrong','invocation',participant=participant,local_id=local)
+        with self.assertRaises(MaintenanceError):self.gate.admit('partial','invocation',participant=participant)
+        self.assertEqual(self.gate.status()['unknown'],1)
+
+    def test_old_schema_is_extended_only_after_account_validation_without_guessing_origin(self):
+        self.start();self.gate.admit('legacy_work','upload');self.gate.close()
+        database=self.path/'maintenance.sqlite3'
+        with sqlite3.connect(database) as db:
+            db.executescript("ALTER TABLE work RENAME TO new_work; CREATE TABLE work (id TEXT PRIMARY KEY,kind TEXT NOT NULL,state TEXT NOT NULL,evidence TEXT); INSERT INTO work SELECT id,kind,state,evidence FROM new_work; DROP TABLE new_work;")
+        with self.assertRaises(MaintenanceError):MaintenanceGate(self.path,'person-b')
+        with sqlite3.connect(database) as db:
+            self.assertEqual([row[1] for row in db.execute('PRAGMA table_info(work)')],['id','kind','state','evidence'])
+            self.assertEqual(db.execute('SELECT state FROM work').fetchone()[0],'active')
+        self.gate=MaintenanceGate(self.path,'person-a')
+        result=self.gate.unknown_work();item=result['items'][0]
+        self.assertIsNone(item['participant']);self.assertIsNone(item['local_work_id'])
+        self.assertEqual((item['work_id'],item['kind']),('legacy_work','upload'))
+        expected={'account':'person-a','work_id':'legacy_work','kind':'upload','state':'unknown'}
+        self.assertEqual(item['snapshot'],hashlib.sha256(json.dumps(expected,sort_keys=True,separators=(',',':')).encode()).hexdigest())
+        self.assertEqual(result['phase'],'draining')
+
+    def test_corrupted_origin_cannot_be_presented_as_verified_metadata(self):
+        self.start()
+        ticket=hashlib.sha256(b'original\0local').hexdigest()
+        self.gate.admit(ticket,'original_call',participant='original',local_id='local')
+        self.gate.finish(ticket,unknown=True)
+        with self.gate.db:self.gate.db.execute("UPDATE work SET participant='different'")
+        with self.assertRaises(MaintenanceError):self.gate.unknown_work()
+        self.assertEqual(self.gate.status()['unknown'],1)

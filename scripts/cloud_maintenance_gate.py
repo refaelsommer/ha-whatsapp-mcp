@@ -1,7 +1,7 @@
 """Durable admission/drain core for a future trusted maintenance controller.
 
-Not wired to MCP, media workers or Supervisor. One owner process serves all
-participants; a file lock excludes competing owners. Evidence digests record
+Used by optional candidate process integration, never as execution approval.
+One owner process serves participants; a file lock excludes competing owners. Evidence digests record
 trusted caller review, not proof that an external action or approval occurred.
 """
 import fcntl
@@ -29,6 +29,13 @@ def _evidence(value):
     if type(value) is not str or re.fullmatch(r'[a-f0-9]{64}',value) is None:
         raise MaintenanceError('Maintenance review evidence required')
     return value
+
+
+def _origin(work_id,participant,local_id):
+    if participant is None and local_id is None:return
+    _id(participant);_id(local_id)
+    if hashlib.sha256((participant+'\0'+local_id).encode()).hexdigest()!=work_id:
+        raise MaintenanceError('Maintenance ticket origin does not match')
 
 
 class MaintenanceGate:
@@ -64,13 +71,18 @@ class MaintenanceGate:
             with self.db:
                 if initialize:
                     self.db.execute('CREATE TABLE gate (id INTEGER PRIMARY KEY CHECK(id=1), account TEXT NOT NULL, phase TEXT NOT NULL, owner TEXT, release_evidence TEXT)')
-                    self.db.execute('CREATE TABLE work (id TEXT PRIMARY KEY, kind TEXT NOT NULL, state TEXT NOT NULL, evidence TEXT)')
+                    self.db.execute('CREATE TABLE work (id TEXT PRIMARY KEY, kind TEXT NOT NULL, state TEXT NOT NULL, evidence TEXT, participant TEXT, local_id TEXT)')
                     self.db.execute('CREATE TABLE cycles (id TEXT PRIMARY KEY, released INTEGER NOT NULL, evidence TEXT)')
                     self.db.execute("INSERT INTO cycles VALUES ('initial_setup',0,NULL)")
                     self.db.execute("INSERT INTO gate VALUES (1,?,'held','initial_setup',NULL)",(account,))
                 gate=self.db.execute('SELECT * FROM gate WHERE id=1').fetchone()
                 if gate is None or gate['account']!=account or gate['phase'] not in ('open','draining','held'):raise ValueError()
                 self.account=account
+                # Add only nullable origin metadata after verifying account
+                # ownership. Historical opaque tickets must never be guessed.
+                columns={row['name'] for row in self.db.execute('PRAGMA table_info(work)')}
+                for name in ('participant','local_id'):
+                    if name not in columns:self.db.execute('ALTER TABLE work ADD COLUMN '+name+' TEXT')
                 # A lost controller cannot know whether admitted work completed.
                 self.db.execute("UPDATE work SET state='unknown' WHERE state='active'")
                 if self.db.execute("SELECT 1 FROM work WHERE state='unknown' LIMIT 1").fetchone() and gate['phase']=='open':
@@ -96,14 +108,16 @@ class MaintenanceGate:
                 unknown=counts.get('unknown',0),completed=counts.get('done',0),
                 live_barrier_verified=False,execution_authorized=False)
 
-    def admit(self,work_id,kind):
+    def admit(self,work_id,kind,*,participant=None,local_id=None):
         _id(work_id)
+        _origin(work_id,participant,local_id)
         if type(kind) is not str or kind not in self.KINDS:raise MaintenanceError('Invalid maintenance work kind')
         with self.lock,self.db:
             if self.status()['phase']!='open':raise MaintenanceError('Maintenance admission closed')
             if self.db.execute('SELECT 1 FROM work WHERE id=?',(work_id,)).fetchone():raise MaintenanceError('Work identity already recorded; do not redispatch')
             if self.db.execute('SELECT count(*) FROM work').fetchone()[0]>=self.capacity:raise MaintenanceError('Maintenance record capacity reached')
-            self.db.execute("INSERT INTO work VALUES (?,?,'active',NULL)",(work_id,kind))
+            self.db.execute("INSERT INTO work (id,kind,state,evidence,participant,local_id) VALUES (?,?,'active',NULL,?,?)",
+                (work_id,kind,participant,local_id))
         # Commit precedes permission for the participant to start real work.
         return work_id
 
@@ -112,21 +126,26 @@ class MaintenanceGate:
 
         Cursor order is stable by retained work ID. Concurrent new unknown work
         can sort before a cursor; refresh from the start before final review.
-        No actor/job association is inferred from an opaque participant ticket.
+        Origin is present only when recorded at admission; historical tickets
+        remain unattributed. A local ID is not proof of a remote write outcome.
         """
         if type(limit) is not int or not 1<=limit<=100:
             raise MaintenanceError('Invalid maintenance inventory limit')
         if after is not None:_id(after)
         with self.lock:
-            rows=self.db.execute("SELECT id,kind FROM work WHERE state='unknown' AND id>? ORDER BY id LIMIT ?",
+            rows=self.db.execute("SELECT id,kind,participant,local_id FROM work WHERE state='unknown' AND id>? ORDER BY id LIMIT ?",
                 (after or '',limit+1)).fetchall()
             items=[]
             for row in rows[:limit]:
                 _id(row['id'])
+                _origin(row['id'],row['participant'],row['local_id'])
                 if row['kind'] not in self.KINDS:raise MaintenanceError('Invalid maintenance inventory state')
                 value={'account':self.account,'work_id':row['id'],'kind':row['kind'],'state':'unknown'}
+                if row['participant'] is not None:
+                    value.update(participant=row['participant'],local_work_id=row['local_id'])
                 snapshot=hashlib.sha256(json.dumps(value,sort_keys=True,separators=(',',':')).encode()).hexdigest()
-                items.append({'work_id':row['id'],'kind':row['kind'],'snapshot':snapshot})
+                items.append({'work_id':row['id'],'kind':row['kind'],'snapshot':snapshot,
+                    'participant':row['participant'],'local_work_id':row['local_id']})
             state=self.status()
             return {'account':self.account,'phase':state['phase'],'maintenance_id':state['maintenance_id'],
                 'unknown':state['unknown'],'items':items,

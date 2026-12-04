@@ -33,7 +33,7 @@ Historical entries below retain their original dates and do not renew grants.
 | Runtime candidate | 0.1.33 / 0.0.11 images published and registry-verified, source `df97487`; scoped original tools, candidate reactions and v2 media/recovery code. | Installation and account-specific production acceptance. Publishing operator code does not rebuild these images. |
 | Tool transport/permissions | Original catalog/schema preservation plus A/B synthetic TLS coverage for messages, mutations, groups, metadata, listings and original media. Native run `47396246193` passed all four jobs. | Every production parity-matrix row still requires appropriately scoped independent Dot evidence. |
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; journal, transport, coordinator and explicit outcome reconciliation. Inventory native run `47396794368` passed all four jobs; combined planning has 329 local Python passes and native run `47397259608` passed all four jobs. | Installed setup/consent UI, trusted credential/collector wiring, immutable images, complete preserved-state snapshots, usable recovery verification and a held maintenance barrier. |
-| Maintenance candidate | Generated A/B parents compose controller, publisher, media and backend lifecycle; migrated registry selection and synthetic failure/stop coverage. 499 local Python tests pass; assembled parent run `47417926995` and corrected real-UID container run `47419576903` passed. | Latest explicit-recovery native validation, approved state cutover, actual Pi UID/filesystem/recovery acceptance and all background/pairing paths before claiming a held live barrier. |
+| Maintenance candidate | Generated A/B parents compose controller, publisher, media and backend lifecycle; migrated registry selection and synthetic failure/stop coverage. 499 local Python tests pass; assembled parent run `47417926995` and corrected real-UID container run `47419576903` passed. | Latest ticket-origin native validation, approved state cutover, actual Pi UID/filesystem/recovery acceptance and all background/pairing paths before claiming a held live barrier. |
 | Media/storage | Synthetic round trips, local/native storage and recovery fixtures; historical 35-byte live round trips. | Progressive actual cloud transfer measurements, Pi physical cleanup/resource inspection and approved fault/restart recovery. No two-way 2 GB claim. |
 | Invocation/reply | Owner/new-message/edit routing and account-local alias implementation; prepared direct probe. | Owner-context invocation → Slack wake → Dot authorized read/reply with physical Mac-off proof. Direct probes do not substitute. |
 
@@ -3681,3 +3681,28 @@ The new explicit-recovery source passed **499 local Python tests** and git diff
 Native run `47420624134` is queued for
 `a1f671ae15b7c037ead5cf465ef1353c618aede7`, including explicit closed-gate
 socket recovery and the corrected real-UID fixture. Result pending; no publication or deployment.
+
+
+### Durable authenticated ticket origin — December 4
+
+Explicit recovery native run `47420624134` passed all four jobs, including the
+corrected real-UID fixture. New origin metadata below is later source and requires
+its own validation.
+
+Participant RPC admission now stores its server-selected component/local work ID
+atomically with the namespaced ticket. The gate verifies the hash binding; extra
+client actor fields remain rejected. The local unknown inventory exposes recorded
+origin, never infers historical values, and includes it in observation fingerprints.
+Older unattributed fingerprints retain their prior format. No credential or message
+content is stored, and attribution cannot establish a remote write outcome.
+
+An additive nullable-column migration runs only after account validation. Four new
+fixtures passed for old-schema/account mismatch, unknown classification, unchanged
+historical identities, restart persistence, corrupted-origin rejection and real
+RPC actor attribution/spoof denial. Older internal maintenance writers with
+positional four-column INSERTs are not schema-compatible; reviewed rollback must
+preserve full state rather than erase metadata. No HA schema, permission, live
+send, credential or notification changed.
+
+Full Python suite: **503 passed**. All five local Go package suites passed,
+including real Go/Python maintenance IPC. `git diff --check` passed.

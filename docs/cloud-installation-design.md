@@ -1255,8 +1255,8 @@ syntax checks pass; execution results must come from the new native CI run.
 A trusted local controller owner can call `MaintenanceGate.unknown_work(limit=20,
 after=None)` to inspect unresolved tickets without raw SQL. Limits are 1–100;
 results contain the account, gate phase/cycle, total unknown count, a bounded
-work-ID/kind list with account-bound snapshot fingerprints, and a continuation
-cursor. Active/completed work is excluded. The method does not change outcomes,
+work-ID/kind list with account-bound snapshot fingerprints, recorded component/local
+IDs when available, and a continuation cursor. Active/completed work is excluded. The method does not change outcomes,
 release admission, validate evidence or authorize execution. It is not exposed
 through participant sockets, cloud MCP, Slack or a new admin endpoint.
 
@@ -1309,3 +1309,29 @@ accounts logged the real-UID/held-queue/migrated-registry/shutdown PASS on both
 architectures, and all four jobs passed. Earlier EXDEV runs remain failed. This
 result covers the disposable container identity fixture; it does not extend to
 Pi acceptance or the newer explicit stale-socket recovery changes.
+
+
+### Durable ticket origin for recovery review
+
+Participant admission now records the authenticated component name and its local
+work ID alongside the namespaced ticket in the same durable ledger transaction.
+The RPC server derives this identity from its configured credential mapping; clients
+cannot submit or override a participant field. The gate verifies that the ticket
+hash matches the component/local-ID pair. No token, message, recipient, file bytes
+or Slack payload is stored as origin metadata.
+
+`unknown_work` returns `participant` and `local_work_id` for tickets admitted with
+that metadata. Historical/direct tickets return null for both; no origin is guessed.
+Observation fingerprints include recorded origin when present, while historical
+unattributed fingerprints retain their prior format. This identifies the local
+request source, not whether any external action succeeded. A local ID may itself
+be opaque; cross-journal lookup must use the relevant protocol's verified mapping.
+No unknown outcome, permission or release changes as a consequence of attribution.
+
+Opening an existing ledger adds nullable origin columns only after validating the
+account binding. Existing records, evidence and retry identities are preserved;
+ordinary restart still classifies interrupted active work as unknown. Older internal
+maintenance implementations that use positional four-column INSERTs cannot write
+this expanded schema. Do not remove columns/tickets to force a downgrade: use a
+compatible implementation or a separately reviewed full-state recovery procedure.
+This schema has not been installed on HA or included in a new published release.

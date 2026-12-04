@@ -425,3 +425,11 @@ runtime identity, held durable receipt, migrated-registry writes and shutdown on
 both ARM64 and AMD64. Earlier EXDEV runs remain failed. This completes the fresh
 container identity fixture, not Pi storage/production setup acceptance. New explicit
 socket-recovery changes have 499 local Python passes; native validation is pending.
+
+
+New maintenance admissions now durably record their authenticated component and
+local work ID. Historical records remain unattributed. Migration is account-checked
+and preserves old records/fingerprints; older internal positional-INSERT writers
+need a compatible rollback plan. Four new tests cover migration, restart, integrity
+and RPC spoof rejection. Attribution is not remote-outcome proof or permission.
+Explicit socket recovery native run `47420624134` passed all four jobs.

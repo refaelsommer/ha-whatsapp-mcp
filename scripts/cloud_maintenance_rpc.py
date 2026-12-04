@@ -51,7 +51,7 @@ class ParticipantRPC:
         ticket=hashlib.sha256((actor+'\0'+local).encode()).hexdigest()
         if operation=='admit':
             if type(value['kind']) is not str or value['kind'] not in kinds:raise MaintenanceError('Maintenance request denied')
-            self.gate.admit(ticket,value['kind'])
+            self.gate.admit(ticket,value['kind'],participant=actor,local_id=local)
             return {'admitted':True}
         if value['outcome'] not in ('known','unknown'):raise MaintenanceError('Maintenance request denied')
         self.gate.finish(ticket,unknown=value['outcome']=='unknown')

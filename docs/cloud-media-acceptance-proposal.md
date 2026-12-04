@@ -74,3 +74,40 @@ This 35-byte test does not prove 2 GB throughput, shared-disk budgeting, host
 power-loss behavior, durable download-job recovery, reactions, polls, full tool
 parity or Mac-off invocation/Slack wake. Incoming downloads remain capped at
 800 MiB. These stay on the overall implementation plan even if this pilot passes.
+
+## Prepared activation sequence — awaiting owner approval
+
+Verified artifact versions: accounts 0.1.30, gateway 0.0.8, source b2d9f03.
+Full registry/layer checks passed; exact digests/catalog hashes are in
+[the artifact record](cloud-media-artifacts.md). A fresh HA read confirms A/B
+0.1.29 and gateway 0.0.7 are started. A/B automatic updates are currently enabled;
+gateway automatic updates are disabled. Therefore publishing changed account
+release metadata is part of deployment and must wait for approval.
+
+After explicit approval:
+
+1. Create a protected HA backup for the three apps and preserve current options.
+   The session already holds read-only option snapshots; do not dump credentials
+   or private identifiers into logs or public artifacts. Confirm snapshot success
+   before changing installed versions.
+2. Update release metadata/schema only to the verified candidate images and
+   install through supported HA app/update actions. Brief restarts are expected.
+   No cloud media/download grant is active during this installation. Unmatched
+   build/catalog policies fail closed; preserve legacy integrations/tunnels.
+3. Verify all three app versions and health. Set a common activation start and
+   one-hour end; bind each outgoing policy to the upload catalog hash and exact
+   protected file grant. Keep current cloud credentials and recipient lists.
+4. Refresh existing private plugin catalogs, verify only approved tools are
+   exposed, and run provider authorization preflight without sending. Stop on
+   an unexpected canonical destination or denied existing permission; do not
+   widen the allowlist. Give Dot the exact fixture/tool prompt.
+5. After both independently verified send receipts, disable outgoing activation
+   and bind each download phase to only that account's receipt attachment.
+   Use the download catalog hash and preserve the original absolute expiry.
+   Refresh plugins after the brief configuration restarts.
+6. Verify Dot's download evidence, local payload cleanup, expiry enforcement and
+   legacy health. Keep the broad production goal open for remaining gates.
+
+If the common expiry arrives before either phase is complete, stop. Any new
+window requires renewed owner approval. If installation fails, stop activation
+and use the recorded rollback versions/digests; never activate an expired policy.

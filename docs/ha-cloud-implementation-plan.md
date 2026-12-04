@@ -962,3 +962,19 @@ Registry checks do not claim a new runtime measurement or HA deployment.
   explicit approval before any HA release update or media grant activation.
 
 No HA versions, recipient lists or tunnel identities changed.
+
+### Bounded media approval preparation complete
+
+- [x] Re-read current A/B/gateway versions/state and automatic-update settings.
+  Both accounts are started at 0.1.29, gateway at 0.0.7; no live changes made.
+- [x] Confirm original identity/preflight flags, sending enabled and the proposed
+  Person A destination explicitly permitted for both accounts. Runtime provider
+  preflight remains a required no-send check after approved installation.
+- [x] Document concrete backup/install/activation/phase transition/rollback order.
+  Account release metadata must not be published before approval because their
+  automatic updates are enabled.
+- [ ] Obtain explicit owner approval for installation and exactly two 35-byte
+  test documents plus downloads of their resulting attachment IDs, one-hour
+  common expiry, brief restarts and existing plugin refreshes.
+
+No media test, permission change or installation has occurred.

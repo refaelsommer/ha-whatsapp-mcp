@@ -39,8 +39,9 @@ ledger evidence to prevent duplicate sends; do not retain payload copies.
 
 - [x] Candidate workflow success and full registry/layer verification.
 - [x] Exact candidate platform digests and catalog hashes for upload/download phases.
-- [ ] Private option snapshots and effective recipient-policy preflight.
-- [ ] Review deployment/restart and rollback commands against current HA state.
+- [x] Current options captured in session; configured recipient/flags reviewed.
+- [ ] Create durable protected HA backup before installation; verify runtime provider preflight before any send.
+- [x] Review deployment order against current HA state; see proposal activation sequence.
 - [ ] Present the exact [media pilot](cloud-media-acceptance-proposal.md) for approval.
 
 ## Published candidate manifests

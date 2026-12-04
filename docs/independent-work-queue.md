@@ -172,6 +172,10 @@ no questions or blocked status while independent work remains.
   calls with distinct fixed credentials and allowed kinds; eight real-socket
   fixtures cover account/worker separation, no admin access and deadlines.
   Runtime callers, provisioning and trusted administrative review remain unwired.
+  A worker-side private-socket client now waits for exact admission confirmation
+  with bounded I/O and no retries; nine fixtures cover lost/malformed responses
+  and private-path checks. It intentionally has no auto-finish execution wrapper.
+  Original Go callers and full async ticket lifetimes still require integration.
   Installer UI, coordinated upgrade execution and live partial-upgrade recovery
   remain unfinished.
 - [x] Prepare automated direct-test tooling with exact marker/source binding,

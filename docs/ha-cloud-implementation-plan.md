@@ -2863,3 +2863,21 @@ IPC implementation and does not establish its native validation.
 Native run `47399596365` is queued for
 `3c89ac9798f21ca5f73d7b588b27a92590be9247`, including maintenance participant
 IPC and account/worker isolation fixtures. Result pending; no publication or deployment.
+
+
+### Maintenance participant client — December 4
+
+Added an explicit private Unix-socket worker client with no automatic credential
+loading, TCP fallback, retries or execution wrapper. Admission requires an exact
+successful confirmation; outcome recording remains explicit for full async job
+lifetimes. Private socket/path checks, whole-request deadlines and bounded strict
+response parsing prevent fallback or acceptance of malformed/ambiguous results.
+Nine real-socket tests pass, including committed admissions and completions with
+lost replies. These failures never trigger an automatic redispatch or new work ID.
+All 354 local Python tests passed. No live workers, original MCP tools, controller
+startup or credentials are wired by this change; the full migration remains open.
+
+Native run `47399026450` passed all four jobs for `ab73a2e`, covering the gate
+core including abrupt controller exit. Participant-IPC run `47399596365` has
+passed both PostgreSQL jobs; architecture test/build jobs remain running. Neither
+run includes this newer worker-client implementation.

@@ -505,3 +505,34 @@ duplicate work, retained unknown outcomes, private socket ownership and slow
 headers. Caller wiring, credential provisioning, controller lifecycle/admin
 review, invocation deferral and actual job coverage remain unfinished. This socket
 is not installed or exposed by the current account/gateway images.
+
+
+## Maintenance participant client candidate
+
+`cloud_maintenance_client.py` supplies the worker-side `MaintenanceClient` for an
+explicit absolute Unix-socket path and participant credential. It checks private
+owned parent/socket permissions, refuses symlinks at those entries, checks socket
+identity across connection and never falls back to TCP, DNS, proxies or redirects.
+The caller must provision trusted parent paths and distinct account/participant
+credentials; the client does not discover or load them automatically.
+
+`admit(work_id, kind)` returns normally only after the exact successful admission
+response. `finish(work_id, unknown=...)` records a terminal known/uncertain outcome.
+There is no execution decorator that might mistakenly finish a queued async job
+when its initial HTTP request returns. Future callers must retain the ticket for
+the complete operation and perform their ordinary WhatsApp authorization checks
+separately. Neither admission nor this client grants recipient/tool permission.
+
+The client performs one request per explicit call, with no internal retry. A
+whole-request deadline (default 1.5 seconds, maximum 2) and bounded strict response
+parsing reject duplicate/ambiguous headers and JSON, oversized/truncated bodies,
+redirects, non-boolean confirmations and unexpected fields. Errors disclose no
+socket paths, credentials or backend bodies. A timeout/parser error can follow a
+committed ticket; do not start work, create a replacement ID or infer absence.
+Lost finish confirmation likewise must not cause the underlying action to repeat.
+
+Nine real-socket fixtures cover success/unknown outcomes, closed admission,
+wrong credentials/kinds, lost admission/finish replies, malformed and ambiguous
+responses, private-path checks and delayed confirmation. No live caller uses this
+client yet. Original Go MCP participation, async worker ticket lifetimes,
+controller provisioning/recovery and invocation deferral remain unfinished.

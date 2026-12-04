@@ -3811,3 +3811,7 @@ passed. Live setup remains unchanged.
 
 Native terminal-receipt run `47423183056` passed on both architectures and both
 PostgreSQL jobs. Recovery-inspection run `47423671633` also completed successfully.
+
+Native retained-review-request run `47424367938` dispatched for source
+`8836406d7ff1af1c9bdcce8af788fc76aca1a387`. Result pending; no image
+publication, HA deployment, live permission change or notification.

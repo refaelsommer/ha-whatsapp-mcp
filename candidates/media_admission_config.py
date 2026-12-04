@@ -13,6 +13,12 @@ class MediaAdmissionConfiguration:
     quota: int
     reserve: int
 
+    @property
+    def scope(self): return self.policy
+
+    @property
+    def protocol(self): return 'v2'
+
 
 def parse_media_admission_config(raw, account):
     try:

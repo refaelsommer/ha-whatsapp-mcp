@@ -37,7 +37,7 @@ func TestCloudMediaCatalogBindingAndLegacyIsolation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := RegisterMediaJobTools(server, media); err != nil {
+		if err := RegisterConfiguredMediaJobTools(server, media, "person-a"); err != nil {
 			t.Fatal(err)
 		}
 		a, b := mcp.NewInMemoryTransports()
@@ -94,6 +94,30 @@ func TestCloudMediaCatalogBindingAndLegacyIsolation(t *testing.T) {
 	}
 	if construct(withMedia, true) == nil {
 		t.Fatal("read-only backend accepted media jobs")
+	}
+	policy := MediaAdmissionPolicy{Account: "person-a", Approval: "multi", Recipients: []string{alice}, Starts: now.Unix() - 1,
+		Expires: now.Unix() + 3600, MaxFileBytes: 1000, MaxActiveJobs: 2, JobSeconds: 300}
+	raw, _ := json.Marshal(map[string]any{"version": 2, "policy": policy, "quota": 1000, "reserve": 64 * 1024 * 1024})
+	if err := os.WriteFile(filepath.Join(root, "media.json"), raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HA_DOT_MEDIA_PROTOCOL", "v2")
+	withAdmission := digest(socket)
+	if withAdmission == withMedia {
+		t.Fatal("v2 did not change catalog binding")
+	}
+	if construct(withMedia, false) == nil {
+		t.Fatal("v1 catalog approved v2 schema")
+	}
+	if err := construct(withAdmission, false); err != nil {
+		t.Fatal(err)
+	}
+	if construct(withAdmission, true) == nil {
+		t.Fatal("read-only backend accepted v2")
+	}
+	foreign := mcp.NewServer(&mcp.Implementation{Name: "foreign", Version: "fixture"}, nil)
+	if RegisterConfiguredMediaJobTools(foreign, socket, "person-b") == nil {
+		t.Fatal("foreign account policy accepted")
 	}
 	if digest("") != baseline {
 		t.Fatal("legacy/default catalog changed")

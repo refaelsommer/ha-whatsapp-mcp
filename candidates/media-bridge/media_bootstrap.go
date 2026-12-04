@@ -12,11 +12,24 @@ import (
 // StartConfiguredMedia starts only the private provider and waits for the
 // separately supervised coordinator. Failure leaves legacy MCP untouched.
 func StartConfiguredMedia(ctx context.Context, directory, account string, backend WhatsApp, opts Options) (*MediaProviderListener, string, error) {
-	config, err := LoadMediaConfiguration(directory, account)
-	if err != nil {
-		return nil, "", err
+	var provider *MediaProviderListener
+	var err error
+	switch os.Getenv("HA_DOT_MEDIA_PROTOCOL") {
+	case "", "v1":
+		config, loadErr := LoadMediaConfiguration(directory, account)
+		if loadErr != nil {
+			return nil, "", loadErr
+		}
+		provider, err = StartMediaProvider(filepath.Join(directory, "provider.sock"), backend, opts, config.Grant, nil)
+	case "v2":
+		config, loadErr := LoadMediaAdmissionConfiguration(directory, account)
+		if loadErr != nil {
+			return nil, "", loadErr
+		}
+		provider, err = StartMediaAdmissionProvider(filepath.Join(directory, "provider.sock"), backend, opts, config.Policy, nil)
+	default:
+		return nil, "", errors.New("invalid media protocol")
 	}
-	provider, err := StartMediaProvider(filepath.Join(directory, "provider.sock"), backend, opts, config.Grant, nil)
 	if err != nil {
 		return nil, "", err
 	}

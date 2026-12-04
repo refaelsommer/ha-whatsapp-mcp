@@ -6,13 +6,13 @@ import sys
 import threading
 import time
 
-from media_config import load_media_config
+from media_config import load_configured_media
 from media_provider import LocalWhatsAppProvider
 from media_service import MediaService
 
 
 def run(directory, account, stop, ready=lambda: None, startup_timeout=15):
-    configuration=load_media_config(directory,account)
+    configuration=load_configured_media(directory,account)
     deadline=time.monotonic()+startup_timeout
     while not stop.is_set():
         try:
@@ -23,7 +23,7 @@ def run(directory, account, stop, ready=lambda: None, startup_timeout=15):
                 raise RuntimeError('Media provider startup timed out') from None
             stop.wait(0.05)
     if stop.is_set():return 0
-    service=MediaService(directory,configuration.grant,configuration.quota,reserve=configuration.reserve)
+    service=MediaService(directory,configuration.scope,configuration.quota,reserve=configuration.reserve,protocol=configuration.protocol)
     try:
         service.start();ready()
         while not stop.wait(0.25):

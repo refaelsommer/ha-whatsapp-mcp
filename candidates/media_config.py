@@ -16,6 +16,12 @@ class MediaConfiguration:
     quota: int
     reserve: int
 
+    @property
+    def scope(self): return self.grant
+
+    @property
+    def protocol(self): return 'v1'
+
 
 def parse_media_config(raw, account):
     try:
@@ -39,6 +45,27 @@ def parse_media_config(raw, account):
 
 
 def load_media_config(directory, account):
+    return _load_media_config(directory, account, parse_media_config)
+
+
+def parse_configured_media(raw, account):
+    from media_admission_config import parse_media_admission_config
+    try:
+        if not isinstance(raw, bytes) or not 0 < len(raw) <= 16384: raise ValueError()
+        value = json.loads(raw.decode('utf-8'), object_pairs_hook=unique_object)
+        if type(value) is not dict or type(value.get('version')) is not int: raise ValueError()
+        parser = {1: parse_media_config, 2: parse_media_admission_config}.get(value['version'])
+        if parser is None: raise ValueError()
+        return parser(raw, account)
+    except (ValueError, TypeError, RecursionError):
+        raise TransferError('Invalid configured media protocol') from None
+
+
+def load_configured_media(directory, account):
+    return _load_media_config(directory, account, parse_configured_media)
+
+
+def _load_media_config(directory, account, parser):
     """Read only media.json through an owner-only directory descriptor."""
     root = fd = None
     try:
@@ -52,7 +79,7 @@ def load_media_config(directory, account):
                 or stat.S_IMODE(info.st_mode) != 0o600 or not 0 < info.st_size <= 16384):
             raise ValueError()
         raw = os.read(fd, 16385)
-        return parse_media_config(raw, account)
+        return parser(raw, account)
     except (OSError, ValueError, TypeError):
         raise TransferError('Media configuration unavailable') from None
     finally:

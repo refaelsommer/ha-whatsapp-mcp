@@ -1605,3 +1605,25 @@ body before returning a route rejection; no invalid-route operation executes.
 The full 183-test suite then passed, and an additional delayed-body regression
 passed in the targeted three-test socket suite. Native validation of these
 latest changes remains pending.
+
+### Candidate v2 provisioning, daemon and MCP wiring
+
+Connected explicit configuration-version selection to atomic HA provisioning,
+the Python daemon, configured Go provider startup and cloud MCP registration.
+The media protocol is derived from validated configuration; disabled/failed
+provisioning clears inherited protocol activation. V1 remains the default and
+retains its exact-file contract. V2 exposes seven required declaration fields
+and an account-policy recipient enum. Existing backend allowlists and cloud
+manifest authorization remain independent gates.
+
+Expanded the real configured coordinator/MCP integration to eight cases:
+Person A/B × v1/v2 × success/lost receipt. All passed locally, including retry
+deduplication, unknown-outcome preservation, a separately admitted/cancelled v2
+intent, recipient rejection, daemon shutdown and absence of payload/socket files
+after shutdown. Provisioning tests verify account binding, private configuration,
+protocol reset and no recipient-option mutations. All 185 Python tests and all
+five patched Go package suites passed before the additional catalog-binding test.
+The latter verifies v2 changes the digest, an old v1 manifest cannot approve it,
+read-only configuration is denied and legacy/default catalogs remain unchanged.
+This is candidate-only work: no HA installation, scope renewal or live send.
+The targeted catalog-binding test also passed after its addition.

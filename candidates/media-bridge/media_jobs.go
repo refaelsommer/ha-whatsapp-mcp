@@ -21,6 +21,28 @@ import (
 // binding; never on the legacy server. Empty path leaves its catalog unchanged.
 // Socket selection is supervisor configuration, never a tool argument.
 func RegisterMediaJobTools(s *mcp.Server, socket string) error {
+	return registerMediaJobTools(s, socket, nil)
+}
+
+func RegisterConfiguredMediaJobTools(s *mcp.Server, socket, account string) error {
+	if socket == "" {
+		return nil
+	}
+	switch os.Getenv("HA_DOT_MEDIA_PROTOCOL") {
+	case "", "v1":
+		return RegisterMediaJobTools(s, socket)
+	case "v2":
+		config, err := LoadMediaAdmissionConfiguration(filepath.Dir(socket), account)
+		if err != nil {
+			return err
+		}
+		return registerMediaJobTools(s, socket, &config.Policy)
+	default:
+		return errors.New("invalid media protocol")
+	}
+}
+
+func registerMediaJobTools(s *mcp.Server, socket string, policy *MediaAdmissionPolicy) error {
 	if socket == "" {
 		return nil
 	}
@@ -52,6 +74,13 @@ func RegisterMediaJobTools(s *mcp.Server, socket string) error {
 	str := func(max int) map[string]any {
 		return map[string]any{"type": "string", "minLength": 1, "maxLength": max}
 	}
+	route := "/call"
+	if policy != nil {
+		if _, err := policy.fingerprint(); err != nil {
+			return err
+		}
+		route = "/v2/call"
+	}
 	for _, name := range []string{"media_begin", "media_upload_chunk", "media_commit", "media_status", "media_cancel"} {
 		name := name
 		properties := map[string]any{"job": str(128)}
@@ -60,6 +89,16 @@ func RegisterMediaJobTools(s *mcp.Server, socket string) error {
 		if name == "media_begin" {
 			properties = map[string]any{"request_key": str(128)}
 			required = []string{"request_key"}
+			if policy != nil {
+				properties["recipient"] = map[string]any{"type": "string", "enum": append([]string(nil), policy.Recipients...)}
+				properties["filename"] = map[string]any{"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,128}$"}
+				properties["mime_type"] = map[string]any{"type": "string", "pattern": "^[a-z0-9.+-]+/[a-z0-9.+-]+$"}
+				properties["caption"] = map[string]any{"type": "string", "maxLength": 2048}
+				properties["size"] = map[string]any{"type": "integer", "minimum": 1, "maximum": policy.MaxFileBytes}
+				properties["sha256"] = map[string]any{"type": "string", "pattern": "^[a-f0-9]{64}$"}
+				required = append(required, "recipient", "filename", "mime_type", "caption", "size", "sha256")
+				description = "Begin a file transfer under this account's configured recipient policy. Reuse the same request_key and identical metadata for retries. A different key is a new send intent; never replace a key after an uncertain outcome. No recipient permissions are changed. Caption and policy deadlines are additionally enforced by the server."
+			}
 		}
 		if name == "media_upload_chunk" {
 			properties["offset"] = map[string]any{"type": "integer", "minimum": 0, "maximum": 2000000000}
@@ -85,7 +124,7 @@ func RegisterMediaJobTools(s *mcp.Server, socket string) error {
 				if err != nil || len(body) > 384*1024 {
 					return denied()
 				}
-				request, err := http.NewRequestWithContext(ctx, "POST", "http://media.local/call", bytes.NewReader(body))
+				request, err := http.NewRequestWithContext(ctx, "POST", "http://media.local"+route, bytes.NewReader(body))
 				if err != nil {
 					return denied()
 				}

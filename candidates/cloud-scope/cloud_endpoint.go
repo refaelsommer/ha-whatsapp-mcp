@@ -80,7 +80,7 @@ func newApprovedCloudEndpointJobs(version string, whatsapp WhatsApp, st *store.S
 	if err != nil {
 		return nil, errors.New("cloud backend configuration is invalid")
 	}
-	if err := RegisterMediaJobTools(server, mediaSocket); err != nil {
+	if err := RegisterConfiguredMediaJobTools(server, mediaSocket, account); err != nil {
 		return nil, err
 	}
 	RegisterDownloadJobTools(server, downloads)

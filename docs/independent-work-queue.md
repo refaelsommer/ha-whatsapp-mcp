@@ -23,11 +23,12 @@ no questions or blocked status while independent work remains.
   now shares a process-local payload quota across A/B and has tested retry,
   terminal cleanup, expiry and restart behavior. Separate-process disk budgeting
   remains open. The versioned Python/Go provider and explicit v2 service lifecycle
-  now pass fake-backend integration; trusted provisioning, daemon selection and
-  matching MCP schemas remain open.
+  now pass fake-backend integration. Trusted provisioning, daemon selection and
+  matching MCP schemas are wired in the candidate, with eight A/B protocol/outcome
+  acceptance cases. Native validation and approved rollout remain open.
   Strict v2 configuration parsers now agree across Python/Go, and the v2 provider
-  uses its real bounded private listener in integration tests. Activation wiring
-  remains pending; v1 provisioning rejects v2 until that wiring is complete.
+  uses its real bounded private listener in integration tests. The candidate
+  explicitly selects versioned configuration; installed images remain unchanged.
 - [ ] Complete durable uncertain-write reconciliation without automatic resends;
   distinguish upstream writes from dedicated job-based writes.
 - [ ] Define and implement safe metadata retention/compaction without erasing

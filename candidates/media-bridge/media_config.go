@@ -126,7 +126,15 @@ func uniqueMediaJSON(d *json.Decoder, depth int) error {
 }
 
 func LoadMediaConfiguration(directory, account string) (MediaConfiguration, error) {
-	var empty MediaConfiguration
+	raw, err := readProtectedMediaConfiguration(directory)
+	if err != nil {
+		return MediaConfiguration{}, err
+	}
+	return ParseMediaConfiguration(raw, account)
+}
+
+func readProtectedMediaConfiguration(directory string) ([]byte, error) {
+	var empty []byte
 	denied := errors.New("media configuration unavailable")
 	private := func(info os.FileInfo, mode os.FileMode) bool {
 		owner, ok := info.Sys().(*syscall.Stat_t)
@@ -154,5 +162,5 @@ func LoadMediaConfiguration(directory, account string) (MediaConfiguration, erro
 	if err != nil {
 		return empty, denied
 	}
-	return ParseMediaConfiguration(raw, account)
+	return raw, nil
 }

@@ -15,6 +15,14 @@ type MediaAdmissionConfiguration struct {
 	Reserve int64
 }
 
+func LoadMediaAdmissionConfiguration(directory, account string) (MediaAdmissionConfiguration, error) {
+	raw, err := readProtectedMediaConfiguration(directory)
+	if err != nil {
+		return MediaAdmissionConfiguration{}, err
+	}
+	return ParseMediaAdmissionConfiguration(raw, account)
+}
+
 // Explicit v2 parser. Legacy ParseMediaConfiguration still rejects version 2.
 func ParseMediaAdmissionConfiguration(raw []byte, account string) (MediaAdmissionConfiguration, error) {
 	var empty MediaAdmissionConfiguration

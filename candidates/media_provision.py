@@ -7,7 +7,7 @@ import secrets
 import socket
 import stat
 
-from media_config import parse_media_config
+from media_config import parse_configured_media
 from media_ledger import TransferError
 
 
@@ -57,6 +57,7 @@ def configure_media(options,data_dir,account,cloud_ready,uid,gid,env):
     must retain the returned owner until all account/media children have stopped.
     """
     env['HA_DOT_MEDIA_ENABLED']='false'
+    env['HA_DOT_MEDIA_PROTOCOL']='v1'
     env['HA_DOT_MEDIA_ACCOUNT']=account
     if options.get('cloud_media_enabled',False) is not True:return None
     owner=None
@@ -65,7 +66,7 @@ def configure_media(options,data_dir,account,cloud_ready,uid,gid,env):
         value=options.get('cloud_media_config','')
         if not isinstance(value,str):raise ValueError()
         raw=value.encode('utf-8')
-        parse_media_config(raw,account)
+        configuration=parse_configured_media(raw,account)
         directory=Path(data_dir)/'cloud-media'
         directory.mkdir(mode=0o700,exist_ok=True)
         root=os.open(directory,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
@@ -91,4 +92,5 @@ def configure_media(options,data_dir,account,cloud_ready,uid,gid,env):
         print('Media jobs disabled: protected configuration unavailable.',flush=True)
         return None
     env['HA_DOT_MEDIA_ENABLED']='true'
+    env['HA_DOT_MEDIA_PROTOCOL']=configuration.protocol
     return owner

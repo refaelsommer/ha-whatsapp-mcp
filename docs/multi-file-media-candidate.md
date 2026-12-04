@@ -16,7 +16,11 @@ Quota must cover one maximum-size file and be at most 2,000,000,000 bytes;
 reserve must be 64 MiB–2,000,000,000 bytes. Policy timestamps are nonnegative
 integer Unix seconds through year 9999; the policy window is at most seven days,
 and each job lasts at most one hour. Existing v1 parsers reject v2 input.
-These parsers are not yet selected by production provisioning or the daemon.
+Candidate provisioning now selects the parser from the explicit version, writes
+the protected configuration atomically, and sets `HA_DOT_MEDIA_PROTOCOL` from
+the validated result. Disabled/failed provisioning resets protocol to v1 and
+disables media. The coordinator loads the same protected file. Existing strict
+v1 APIs still reject v2; there is no fallback after a v2 validation failure.
 
 `MediaAdmissionPolicy` comes from trusted configuration. It fixes the account,
 approved canonical recipients, policy interval, maximum file bytes, active-job
@@ -90,8 +94,25 @@ listener with a maximum UTF-8 caption whose JSON escapes exceed the old limit.
 `MediaService(..., protocol='v2')` now explicitly binds an admission policy,
 manager, v2 socket, background worker and v2 provider client. Protocol/scope
 mismatches are rejected; the default is still v1. This lifecycle is tested with
-a fake Go WhatsApp backend, but HA provisioning and the production daemon do not
-select it yet.
+a fake Go WhatsApp backend through the candidate provisioning, configured Go
+provider startup and Python daemon. The installed HA images do not contain this
+activation path yet.
+
+The cloud endpoint registers the matching MCP `media_begin` schema. V1 accepts
+only `request_key`; v2 requires the seven declaration fields shown above and
+enumerates the policy's recipient set. Other job tool arguments stay the same.
+Dot must inspect the discovered schema instead of guessing a protocol or
+calling Unix endpoints itself. A caption is limited to 2048 UTF-8 bytes, even
+though JSON Schema's character limit is only a preliminary check. The coordinator
+enforces all final constraints. AUTO aliases must first be resolved through an
+authorized identity tool; begin accepts the resulting canonical recipient only
+when it appears in the configured scope.
+
+Changing v1 to v2 changes the catalog digest. The approved cloud manifest must
+bind the new catalog and explicitly grant the requested tools; an old v1 catalog
+digest fails before endpoint exposure. Read-only backend configuration cannot
+activate either write-job protocol. The legacy/default server catalog remains
+unchanged. Configuration selection does not grant tools or change recipients.
 
 Local tests exercise A/B socket requests, same-key/chunk retries, simultaneous
 file admission caps, shared pool limits, foreign-job rejection, policy changes,
@@ -105,8 +126,12 @@ Go tests also deny malformed declarations, policy mismatch, wrong protocol,
 foreign account, unauthorized recipient, excessive size/deadline, wrong caption
 prefix and simultaneous dispatch across different grants.
 
-Still required: trusted v2 configuration/provisioning, matching MCP schemas,
-production daemon selection, cross-process storage
-budgeting, uncertainty reconciliation, native validation of this revision, and
+The eight configured-flow cases (A/B × v1/v2 × successful/lost receipt) exercise
+the real Python daemon and MCP SDK. Same-key/chunk/commit retries preserve one
+send; lost receipt remains `unknown_outcome`. V2 can admit a separate new intent,
+which the fixture cancels without sending. Shutdown leaves only the ledger.
+
+Still required: cross-process storage budgeting, uncertainty reconciliation,
+native validation of this revision, and
 owner-approved rollout followed by independent Dot acceptance. Do not configure
-the installed v1 service to use this contract until those components are ready.
+the installed older images to use this contract.

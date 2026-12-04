@@ -605,3 +605,8 @@ on `d1c305a`; history native run `47432935191` is still active.
 Cleanup audit now covers nested deleted payload handles consistently with named
 file recursion and rejects symlinked audit directory entries. Local fixtures
 passed; actual Pi storage/process inspection remains an external acceptance gate.
+
+
+Added real Linux `/proc` acceptance coverage for unlinked payloads and duplicate
+handles. This new test is explicitly skipped on macOS; wait for native CI evidence
+before treating it as passed. Actual HA namespace/storage acceptance remains open.

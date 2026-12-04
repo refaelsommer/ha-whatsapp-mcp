@@ -1,6 +1,8 @@
 import importlib.util
 from pathlib import Path
 import tempfile
+import os
+import sys
 import unittest
 from unittest.mock import patch
 
@@ -108,3 +110,41 @@ class PayloadAuditTests(unittest.TestCase):
                 report=audit_module.audit(root,root/'proc',['/proxy'])
                 self.assertEqual(report['result'],'inconclusive')
                 self.assertGreater(report['inspection_errors'],0)
+
+
+    @unittest.skipUnless(sys.platform == 'linux' and Path('/proc/self/fd').is_dir(),
+                         'Requires real Linux proc descriptor semantics')
+    def test_linux_unlinked_payload_lifecycle_and_duplicate_handles(self):
+        for account in ('person-a','person-b'):
+            with tempfile.TemporaryDirectory(prefix=account+'-audit-') as directory:
+                root=Path(directory).resolve()
+                for relative in ('data/cloud-media','tmp','data/store/media-tmp','proxy','proc/123'):
+                    (root/relative).mkdir(parents=True)
+                # Restrict this fixture's process inventory to the current real
+                # process. readlink/stat still operate on actual kernel handles.
+                (root/'proc/123/fd').symlink_to('/proc/self/fd',target_is_directory=True)
+                self.assertEqual(audit_module.audit(root,root/'proc',['/proxy'])['result'],'clean')
+                for relative in ('data/cloud-media','data/cloud-media/nested',
+                                 'tmp/wa-media-job','data/store/media-tmp/wa-upload-job'):
+                    storage=root/relative;storage.mkdir(exist_ok=True)
+                    with tempfile.TemporaryFile(mode='w+b',dir=storage) as payload:
+                        payload.write(b'fixture-bytes');payload.flush()
+                        self.assertTrue(os.readlink('/proc/self/fd/'+str(payload.fileno())).endswith(' (deleted)'))
+                        self.assertEqual(list(storage.iterdir()),[])
+                        duplicate=os.dup(payload.fileno())
+                        try:
+                            report=audit_module.audit(root,root/'proc',['/proxy'])
+                            self.assertEqual(report['result'],'payload_present')
+                            self.assertEqual(report['named_payloads'],0)
+                            self.assertEqual(report['open_payload_descriptors'],2)
+                            self.assertEqual(report['unique_payload_files'],1)
+                            self.assertEqual(report['payload_bytes'],13)
+                            self.assertNotIn(str(root),str(report))
+                        finally:os.close(duplicate)
+                        report=audit_module.audit(root,root/'proc',['/proxy'])
+                        self.assertEqual(report['open_payload_descriptors'],1)
+                    report=audit_module.audit(root,root/'proc',['/proxy'])
+                    self.assertEqual(report['result'],'clean')
+                    self.assertEqual(report['payload_bytes'],0)
+                    self.assertEqual(report['open_payload_descriptors'],0)
+                    if relative!='data/cloud-media':storage.rmdir()

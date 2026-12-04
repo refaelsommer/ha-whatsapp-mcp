@@ -600,3 +600,16 @@ coverage; they do not prove no future writes, absence outside declared paths,
 complete process visibility or physical erasure. Actual Pi inspection with the
 correct runtime/proxy directories remains required. No payload bytes are read or
 removed by this audit.
+
+
+### Real Linux descriptor acceptance fixture
+
+A Linux-only fixture now creates actual unlinked temporary payloads in each
+account's isolated test tree, duplicates the real file descriptor, and inspects
+kernel `/proc/self/fd` links/stats through the audit. It checks top-level and
+nested payload storage, zero named files, two handles counted as one inode/byte
+allocation, one remaining handle after closing the duplicate, and zero bytes
+and handles after the final close. Payload contents are never inspected by the
+audit. The fixture restricts process inventory to itself, so it is not proof of
+complete HA namespace visibility or Pi cleanup. On macOS it is explicitly skipped;
+ARM64/AMD64 native CI must execute it before claiming Linux acceptance.

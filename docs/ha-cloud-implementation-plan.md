@@ -4189,3 +4189,14 @@ active. No publication, deployment, permission change or notification.
 Cleanup audit native run `47433767396` queued for exact source
 `5be346200fe117b625d3f3e435d61d04d154dbe8`. Result pending; this does not run
 the audit on the actual HA/Pi installation.
+
+
+### Real Linux unlinked-payload audit fixture
+
+Added a native Linux test for actual temporary-file `/proc` links, duplicated
+handles, inode/byte deduplication and final-close cleanup, using separate Person
+A/B fixture trees and both media/temporary-directory layouts. Local focused audit
+run: six passed, one explicitly skipped because this host is macOS. The earlier
+full 578-test result does not cover this new Linux test. Native execution is
+required; no Linux result or actual Pi cleanup is inferred from the local skip.
+No HA files, live grants, services or notifications were touched.

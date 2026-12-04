@@ -4513,3 +4513,8 @@ The final isolated reader additions (mode/UID/GID output and path-bound HMAC)
 were then verified by rerunning all six focused reader tests; no other production
 module changed after the full run started. Diff whitespace checks passed.
 Exact-source native verification is pending; no publication/deployment occurred.
+
+Protected-file native run `47440705257` is active on exact source
+`5e70c933409458573f62e5eb75b15f36a1795f0e`; Supervisor provider native
+run `47440202688` remains active. Neither pending result is claimed complete.
+No live HA settings, WhatsApp access or notifications were changed.

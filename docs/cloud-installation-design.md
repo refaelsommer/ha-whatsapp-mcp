@@ -1920,3 +1920,33 @@ those two observations, not atomicity: authenticated source, complete snapshot,
 maintenance barrier and execution authorization remain explicitly false. The
 actual provider must account for protected files, verified absence and mutable
 state exclusions before these observations can support a reviewed rollout.
+
+
+### Supervisor preservation snapshot provider
+
+`scripts/supervisor_preservation.py` connects exact bound app-info GET responses
+to the two-pass collector. It uses an explicitly supplied authenticated request
+function and a separate trusted protected-state provider. The constructor copies
+all three role/slug/repository bindings. An unexpected identity, empty options,
+missing persistent field or wrong value type fails before protected-state access.
+No raw private snapshot is printed, logged or returned from the outer collector.
+
+The reviewed field contract comes from Supervisor revision
+`0097bc7b2f85e953202f4274b3e033706cc08f64`,
+[app-info and options source](https://github.com/home-assistant/supervisor/blob/0097bc7b2f85e953202f4274b3e033706cc08f64/supervisor/api/apps.py).
+That implementation can redact app options for callers outside the permitted
+trust boundary. Persistent settings selected here are boot, network, automatic
+updates, ingress panel, watchdog, protection, audio input/output, system-management
+settings and log format. Volatile state/version/IP fields are not configuration
+fingerprint inputs; artifact and health checks remain separate. Unknown future
+persistent fields need an explicit contract review; this is not automatic API
+compatibility or proof of the installed Supervisor revision.
+
+Missing protected state is not defaulted to an empty object. The separate provider
+must cover effective runtime files/secrets, verified absence and appropriate
+exclusion of changing databases/queues. App-info alone does not prove those
+facts or resolve external secret changes. The combined collector therefore still
+reports source authentication, snapshot completeness, maintenance and execution
+as unverified. No real Supervisor connection or permission expansion is wired by
+this module. Tests join the provider to the real fingerprint collector and verify
+account-bound requests, no raw output, drift rejection and redaction failures.

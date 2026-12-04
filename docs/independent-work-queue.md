@@ -14,7 +14,7 @@ completion handshake. Invocation recovery has correlated inspection, exact saved
 review requests and an offline resume command. These changes are not included in
 the published 0.1.33 / 0.0.11 images or the last verified installed 0.1.30 / 0.0.8.
 
-The latest full Python suite ran 612 tests: 611 passed and 1 Linux-only skip. Integrated lifecycle native run
+The latest full Python suite ran 616 tests: 615 passed and 1 Linux-only skip. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
 on ARM64 and AMD64. Offline runtime-review run `47429463688` also passed. Container-exit observation run `47430139661` passed on `1308e06`. Keep the active
 [source/deployment status table](ha-cloud-implementation-plan.md#current-engineering-and-remaining-gates)
@@ -699,3 +699,10 @@ integration work: complete authenticated preservation providers and trusted
 rollout observations. A new two-pass bound preservation collector rejects drift
 and returns only role-keyed HMACs; it does not assert provider completeness or
 make a maintenance grant. Actual HA acceptance remains separate.
+
+
+Supervisor app-info preservation now has a bound provider joined to the two-pass
+collector in tests. It rejects redacted options, missing persistent fields and
+account mismatches. Next: actual protected runtime-file/secret inventory and
+verified-absence provider, then trusted coordinator observations. No live token
+loading or management access has been enabled.

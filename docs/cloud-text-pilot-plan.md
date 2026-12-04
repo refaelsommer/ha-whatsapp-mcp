@@ -1,7 +1,8 @@
 # Next candidate: one approved self-chat text per account
 
-Status: durable ledger implemented and tested offline; policy, transport, worker,
-startup wiring and activation remain pending. Scoped read
+Status: durable ledger and bounded write policy implemented and tested offline;
+real backend preflight/transport, worker scheduling, startup wiring and activation
+remain pending. Scoped read
 acceptance passed for both accounts. It grants no permission to send messages.
 
 ## Scope and proposed contract
@@ -92,3 +93,26 @@ The full Python suite passes 63 tests. This is local filesystem evidence, not
 container-restart, provider-delivery or power-loss acceptance. The module is not
 packaged into the deployed gateway and cannot contact WhatsApp. No deployment,
 permission, credential or runtime tool changes were made.
+
+## Offline policy evidence — 2026-12-04
+
+`write_policy.py` adds immutable one-message grants, maximum one-hour validity,
+account-bound approval fingerprints and exact server-held recipient/text/quote.
+Both test accounts use the conservative robot-prefix and quoted-reply constraints.
+The caller supplies only approval ID and idempotency key. Status remains readable
+for a configured account after grant expiry so uncertain sends can be inspected.
+An empty registry exposes nothing; disabled grants expose no send operation.
+
+The internal execution path checks current grant validity, backend permission and
+recipient evidence, resolved identity and reply ownership, then checks expiry
+again before its durable dispatch claim. A changed grant cannot consume an old
+queued job. Backend exceptions before dispatch fail without sending; exceptions
+or malformed receipts after dispatch become unknown outcomes and are not retried.
+Ten policy tests pass for both accounts; the full Python suite passes 73 tests.
+
+The backend contract is **not implemented against WhatsApp yet**. Fixture evidence
+must not be mistaken for a live permission check. Real preflight must derive
+allow_send, recipient eligibility and quoted-message identity from authenticated
+upstream state, and the actual send must retain its own authorization checks.
+This still needs integration tests against the real Go handler, scheduling,
+configuration, builds and owner-approved activation. No live tools were added.

@@ -370,3 +370,13 @@ Ten new tests pass, including real subprocess death; the full Python suite passe
 63 tests. See [text candidate evidence](cloud-text-pilot-plan.md). Policy, transport,
 worker/startup integration, native builds and owner-approved live acceptance remain
 pending. No live write capability or access expansion has been deployed.
+
+
+## Offline bounded write policy — 2026-12-04
+
+Implemented immutable, expiring one-message approvals for both accounts and an
+internal ledger-backed dispatch path. Caller-selected message text/recipient is
+absent. Mock-backed tests cover permission/identity/quote rejection, revocation,
+expiry during preflight, account isolation, concurrent dispatch and uncertain
+outcomes. Full Python suite: 73 passing tests. The real backend preflight/transport,
+worker scheduling and deployment remain pending; this does not enable live writes.

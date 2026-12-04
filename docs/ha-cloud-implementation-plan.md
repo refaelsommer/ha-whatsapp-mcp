@@ -2715,3 +2715,7 @@ Native run `47395387144` passed all four jobs for `5459b20`: ARM64/AMD64
 tests/builds and both PostgreSQL jobs, including the directory/activity flows.
 It predates the rollout-completion fix and inline-media cases. Run `47395822077`
 has passed both PostgreSQL jobs; its architecture test/build jobs remain running.
+
+Native run `47396246193` is queued for
+`e3704ef89529b160904fe0cc3f2155f85bfd39c8`, including the original inline-media
+cases and prior rollout changes. Result pending; no publication or deployment.

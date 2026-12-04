@@ -6,7 +6,8 @@ Dot execution remains pending. The following prerequisites were completed:
 successful native candidate builds/artifact verification, explicit
 owner approval, installation of both account candidates and the gateway candidate,
 secure scope entry, then refresh of both existing private plugin catalogs.
-Do not use this draft as authorization or invent an activation time.
+This records the specific owner-approved activation, not permission for future
+tests or a new validity window.
 
 ## Exact approval proposal
 
@@ -24,8 +25,8 @@ Do not use this draft as authorization or invent an activation time.
   refreshes. Retain tunnel identities, credentials and existing integrations.
 - No typing, media, edits, deletes, forwarding or unrelated reads.
 
-After approval and activation, replace `2026-12-04T10:10:14Z` and `2026-12-04T11:10:14Z` below with
-actual whole-second UTC timestamps and verify discovered schemas before handoff.
+The timestamps below are the actual activation window. Do not replace them or
+extend the grant without a new explicit owner approval. Verify discovered schemas.
 No bearer keys, private JIDs or private quote IDs belong in this prompt.
 
 ## Prompt to give Dot after activation

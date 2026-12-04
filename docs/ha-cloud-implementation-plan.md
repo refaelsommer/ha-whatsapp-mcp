@@ -515,3 +515,11 @@ with exactly one backend dispatch. Targeted direct-transport tests pass. Local
 control-plane readiness alone is not proof of backend connectivity, and the
 single lost-response case is not a blanket exactly-once guarantee. Preserve
 unknown-outcome reconciliation requirements and the live pilot's send ledger.
+
+Native ARM64/AMD64 CI run `47315803082` passed at `cdc423e75009430a386cab167e862b66cc262e44`,
+including direct-tunnel integration using the binary extracted from each newly
+built gateway image. Python tests, all five patched Go packages, container health
+and clean shutdown passed on both. Changes are pushed to Git; the requested
+critical push notification was sent once. This was a test workflow, not an HA
+deployment. Updated the operator docs to reflect the actual 0.0.6/0.1.28 bounded
+text activation rather than the superseded read-only release.

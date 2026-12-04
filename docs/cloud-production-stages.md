@@ -1,12 +1,19 @@
 # Production cloud migration: scope, approval and recovery
 
-Status: **owner-approved scoped cloud reads passed for Person A and Person B**.
-Gateway 0.0.5 and both account apps 0.1.27 are deployed. See
+Status: **scoped cloud reads passed; bounded text pilot activated, awaiting Dot evidence**.
+Gateway 0.0.6 and both account apps 0.1.28 were deployed after explicit approval. See
 [read evidence](cloud-read-results-2026-12-04.md) and
 [synthetic evidence](cloud-synthetic-results-2026-12-04.md).
-The read grant expires at 2026-12-04T10:32:57Z without automatic extension.
-Next is offline preparation of the [text pilot](cloud-text-pilot-plan.md);
-no live writes or media are authorized.
+The newer exact-text and self-chat verification grants run from
+2026-12-04T10:10:14Z to 2026-12-04T11:10:14Z without automatic extension.
+Only the two exact approved self-chat sends are authorized; media and general
+WhatsApp access remain excluded. See the [activated handoff](dot-text-acceptance.md).
+
+The production direction is a [direct tunnel or thin policy relay](cloud-relay-plan.md)
+that reuses upstream tools. The bounded wrappers below describe pilot safeguards,
+not a requirement to rebuild each WhatsApp operation. Direct transport has local
+synthetic evidence; it is not enabled in either live plugin. Read-source scope
+must be explicit because the upstream recipient allowlist restricts only writes.
 ## Implemented read stage: one approved source per account
 
 Prepare and locally test a gateway with live access disabled by default. Keep the

@@ -47,7 +47,7 @@ The source's 2 GB document bound is not an end-to-end throughput guarantee.
 
 ## Implementation and acceptance
 
-- [ ] Confirm the simplest supported tunnel-to-upstream transport configuration,
+- [x] Confirm the simplest supported tunnel-to-upstream transport configuration,
       including protected authorization headers and certificate trust. Prefer
       existing proxy components if they preserve all required MCP semantics.
 - [ ] Implement/test the generic account routing and policy boundary offline.
@@ -191,3 +191,15 @@ runtime restart, every HTTP failure or caller retries. Treat such real write
 outcomes as unknown and reconcile before resending. The existing bounded text
 pilot's durable ledger is still needed for its one-send grant. Further interrupted
 write/restart scenarios remain acceptance requirements.
+
+## Native architecture acceptance
+
+[GitHub Actions run 47315803082](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47315803082)
+passed on native Linux ARM64 and AMD64 at source
+`cdc423e75009430a386cab167e862b66cc262e44`. Each runner passed the Python suite,
+gateway image build, pinned executable check, all five patched Go packages
+including the direct-tunnel TLS/failure tests, default container health and clean
+shutdown. The direct test uses the actual checksum-pinned binary extracted from
+the just-built container. No images were published or HA apps restarted by this
+test-only workflow. This adds native-platform evidence, not independent Dot
+acceptance or permission to expose general live WhatsApp tools.

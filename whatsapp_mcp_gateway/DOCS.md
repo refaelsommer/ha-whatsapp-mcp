@@ -1,13 +1,18 @@
 # Cloud connectivity pilot — Person A and Person B
 
 This experimental HA app tests a private connection from Dot cloud to the Pi.
-Version 0.0.5 exposes `connection_health` plus six bounded synthetic transfer
+Version 0.0.6 exposes `connection_health` plus six bounded synthetic transfer
 tools. Explicitly enabled, time-limited account scopes add two WhatsApp read tools
-using protected upstream credentials. Live WhatsApp writes and media are absent.
+using protected upstream credentials. A separate explicit, expiring grant can add
+`approved_text_send` and `approved_text_status` for one exact self-chat send per
+account. Media and general upstream tool forwarding are not exposed by this release.
 Synthetic writes touch only test memory. Existing recipient/send permissions
 are unchanged. Both accounts passed independent scoped cloud read acceptance;
 see [results](../docs/cloud-read-results-2026-12-04.md) and
 [scope configuration and rollback](../docs/cloud-read-activation.md).
+The approved text activation and remaining independent Dot acceptance are recorded
+in [the text handoff](../docs/dot-text-acceptance.md); see also
+[text configuration](../docs/cloud-text-configuration.md).
 
 ## Required setup
 
@@ -40,8 +45,10 @@ workspace just to bypass a restriction.
 1. Discover `connection_health` in each plugin.
 2. Call with `{"nonce":"person-a-cloud-check"}` on Person A and an independent
    nonce on Person B.
-3. Check `account`, the exact nonce, `status: ok`, `mode: pilot_read_only` and
-   `whatsapp_access: false` in the result.
+3. Check `account`, the exact nonce and `status: ok`. With no active live grants,
+   expect `mode: pilot_read_only` and `whatsapp_access: false`. Active approved read
+   or text grants report `approved_read_only` or `approved_text_write` respectively,
+   with `whatsapp_access: true`; this indicates capability, not a successful read/send.
 4. Disconnect the Mac and repeat; then repeat from a Slack-triggered wake.
 5. Restart this HA app and verify that both connections recover.
 
@@ -57,8 +64,9 @@ one account silently disconnected. HA watchdog/restart behavior needs live testi
 For missing tools, verify tunnel readiness, workspace association and plugin
 connection; do not change WhatsApp recipient permissions.
 
-Rollback: stop this app and disable the two pilot plugin connections. Revoke
-unused tunnel keys if desired. Existing WhatsApp apps and Mac clients continue
+Rollback: stop this app or disable its live grants and refresh plugin catalogs.
+Preserve existing tunnel identities/keys and any uncertain-send ledger evidence;
+do not rotate keys as an incidental rollback step. Existing WhatsApp apps and Mac clients continue
 to operate independently. No account session or message database is migrated.
 
 The tunnel implementation is pinned to v0.0.22 with build-time SHA-256 checks.

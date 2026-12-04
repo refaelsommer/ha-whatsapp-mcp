@@ -1,15 +1,17 @@
-# Text pilot configuration — unreleased candidate
+# Text pilot configuration — gateway 0.0.6 / account apps 0.1.28
 
 Do not enable these settings until the owner approves the exact recipient, quote,
-text, account, validity window and deployment. Current live versions do not expose
-these cloud write tools. Preserve both tunnels and existing recipient permissions.
+text, account, validity window and deployment. These versions support the bounded
+cloud write tools. The owner-approved A/B activation and its fixed validity window
+are recorded in [the Dot handoff](dot-text-acceptance.md); expiration is not
+authorization to renew it. Preserve both tunnels and existing recipient permissions.
 
 ## Account app
 
 `cloud_write_preflight` defaults to false. True exposes only `check_text_send`, a
 read-only permission/identity/quote check on the existing authenticated endpoint.
 It does not enable allow_send or add recipients. The actual send handler retains
-its normal authorization. Both account images need the candidate patch.
+its normal authorization. Both account images include the preflight patch in 0.1.28.
 
 ## Gateway
 

@@ -4102,3 +4102,8 @@ mutation. No new Docker access, HA deployment or notifications.
 
 Operator collection command: full Python suite **569 passed**, including the
 previously focused Unix integration test; `git diff --check` passed.
+
+Operator command native run `47432295384` is active on exact source
+`d1c305aac1b31e66824588099b669888f6f00275`; it includes the Unix integration
+fixture. Earlier collector run `47431706953` remains active. No image publication
+or deployment occurred.

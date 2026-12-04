@@ -2212,3 +2212,8 @@ one provider dispatch. Real Go MCP/TLS/preflight/query handlers are used; WhatsA
 delivery is simulated into a separate fixture archive. No live routes or private
 files are involved. Published candidate images are unchanged. Native architecture
 validation of the new operator command is next; live acceptance remains separate.
+
+Native direct-probe validation is running in
+[47378579817](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47378579817),
+source `4d49980`, reactions enabled. No success is claimed before the run completes;
+this workflow tests candidate builds but does not publish or deploy images.

@@ -3062,3 +3062,23 @@ are still running. That source does not include this coordinator integration.
 Native run `47404652973` is running for
 `dc62fee2c76b08e36b3e4ca37493d4f3b802155a`, covering both coordinator protocols'
 optional maintenance integration. Result pending; no publication or deployment.
+
+### Interrupted-upload fixture synchronization — December 4
+
+Native upload-wrapper run `47404058648` completed with an ARM64 failure in the
+candidate Nginx interrupted-upload fixture: `Interrupted body did not reach
+streaming backend`. The test closed the client immediately after writing partial
+bytes, which did not establish that Nginx had forwarded the request before the
+connection disappeared. This failure is not evidence of a live payload leak.
+
+The fixture now sends a synthetic-only interruption header. Its backend reads
+and acknowledges the first 65,536 bytes via a local event before the test closes
+the TLS client. It still requires partial streaming before disconnect, backend
+EOF afterwards, and empty proxy temp directories. Buffered request handling would
+fail the new pre-disconnect wait. This changes only test synchronization, not
+production Nginx configuration or transfer limits. Python syntax validation
+passed; actual container verification requires the next native run because local
+Docker/Nginx executables are unavailable. No deployment or notifications occurred.
+
+Protected maintenance configuration loading remains the next implementation task;
+it was deferred to investigate this observed native failure first.

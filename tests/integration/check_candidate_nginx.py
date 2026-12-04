@@ -21,6 +21,7 @@ from cloud_provision import cloud_nginx_location
 
 class Fixture(http.server.BaseHTTPRequestHandler):
     aborted = threading.Event()
+    partial_received = threading.Event()
     def do_POST(self):
         expected = {'/mcp': 'legacy-fixture-' + 'l' * 32,
                     '/cloud/mcp': 'cloud-fixture-' + 'c' * 32}.get(self.path)
@@ -28,7 +29,15 @@ class Fixture(http.server.BaseHTTPRequestHandler):
             self.send_error(401)
             return
         assert self.headers.get('Host') == '127.0.0.1:8080'
-        body = self.rfile.read(int(self.headers.get('Content-Length', 0)))
+        length = int(self.headers.get('Content-Length', 0))
+        if self.headers.get('X-Fixture-Interrupt') == 'yes':
+            # Establish actual streaming before the client disconnects. Closing
+            # immediately after send races Nginx accepting/forwarding the request.
+            prefix = self.rfile.read(min(65536, length))
+            if len(prefix) == 65536: self.partial_received.set()
+            body = prefix + self.rfile.read(length - len(prefix))
+        else:
+            body = self.rfile.read(length)
         if len(body) != int(self.headers.get('Content-Length', 0)):
             self.aborted.set()
             return
@@ -130,14 +139,19 @@ try:
                         # Reject an oversized declaration before accepting its body.
                         assert request('/cloud/mcp', 'cloud-fixture-' + 'c' * 32, b'', 1048577)[0] == 413
                         Fixture.aborted.clear()
+                        Fixture.partial_received.clear()
                         interrupted = http.client.HTTPSConnection('127.0.0.1',8443,context=context,timeout=5)
                         interrupted.putrequest('POST','/cloud/mcp')
                         interrupted.putheader('Authorization','Bearer cloud-fixture-' + 'c' * 32)
                         interrupted.putheader('Content-Type','application/json')
+                        interrupted.putheader('X-Fixture-Interrupt','yes')
                         interrupted.putheader('Content-Length',str(len(chunk_request)))
-                        interrupted.endheaders()
-                        interrupted.send(chunk_request[:131072])
-                        interrupted.close()
+                        try:
+                            interrupted.endheaders()
+                            interrupted.send(chunk_request[:131072])
+                            assert Fixture.partial_received.wait(5), 'Partial body was not streamed before disconnect'
+                        finally:
+                            interrupted.close()
                         assert Fixture.aborted.wait(5), 'Interrupted body did not reach streaming backend'
                         no_payload_files()
                     assert request('/mcp', 'cloud-fixture-' + 'c' * 32)[0] == 401

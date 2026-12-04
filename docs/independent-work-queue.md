@@ -261,3 +261,8 @@ Optional upload/provider participants are now integrated into MediaService's v1
 and v2 construction paths. Existing worker polling settles idle uploads and
 post-drain shutdown cancels staging; actual daemon credential/provisioning wiring
 remains open. No HA configuration has activated these dependencies.
+
+Native run 47404058648 failed the ARM64 interrupted-upload fixture. The test now
+waits for confirmed partial backend receipt before disconnecting, retaining EOF
+and temp-file cleanup checks. Native verification of that fix remains pending;
+do not treat the earlier run as an all-architecture pass.

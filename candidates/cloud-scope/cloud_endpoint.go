@@ -20,12 +20,26 @@ import (
 func NewApprovedCloudEndpoint(version string, whatsapp WhatsApp, st *store.Store, opts Options,
 	cloudToken, legacyToken, account, revision string, manifest []byte, clock func() time.Time,
 ) (http.Handler, error) {
+	return NewApprovedCloudEndpointWithMedia(version, whatsapp, st, opts, cloudToken, legacyToken, account, revision, manifest, clock, "")
+}
+
+// NewApprovedCloudEndpointWithMedia adds optional account-local jobs before
+// catalog binding. This never adds tools to the independent legacy server.
+func NewApprovedCloudEndpointWithMedia(version string, whatsapp WhatsApp, st *store.Store, opts Options,
+	cloudToken, legacyToken, account, revision string, manifest []byte, clock func() time.Time, mediaSocket string,
+) (http.Handler, error) {
+	if mediaSocket != "" && opts.ReadOnly {
+		return nil, errors.New("media jobs require a write-capable backend")
+	}
 	if err := validateCloudCredentials(cloudToken, legacyToken); err != nil {
 		return nil, err
 	}
 	server, err := New(version, whatsapp, st, opts)
 	if err != nil {
 		return nil, errors.New("cloud backend configuration is invalid")
+	}
+	if err := RegisterMediaJobTools(server, mediaSocket); err != nil {
+		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

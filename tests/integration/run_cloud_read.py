@@ -59,7 +59,7 @@ def main():
                 shutil.copy(source,tree/'internal/wa'/source.name)
             for source in (repo/'candidates/reactions/mcpserver').glob('*.go'):
                 shutil.copy(source,tree/'internal/mcpserver'/source.name)
-        if args.media_bridge:
+        if args.media_bridge or args.cloud_scope:
             for source in (repo/'candidates/media-bridge').glob('*.go'):
                 shutil.copy(source,tree/'internal/mcpserver'/source.name)
         if args.cloud_scope:

@@ -652,3 +652,11 @@ This is unshipped work; the approved original-tool read scope is unchanged.
   control flow/negative requests and disabled/unsafe-path registration.
 - [ ] Register the bridge on the cloud-only server before catalog binding and
   package supervisor/provider wiring. Current deployed catalogs are unchanged.
+
+- [x] Cloud-only constructor/startup can explicitly register media job tools before
+  catalog approval validation; disabled/default and legacy catalogs stay unchanged.
+  Both candidate build contexts include identical bridge source. No runtime media
+  socket is configured and no coordinator is started by the current entrypoint.
+- [ ] Add coordinator supervision and actual WhatsApp provider, then prepare a new
+  exact media acceptance manifest and owner approval. Existing manifests cannot
+  authorize the extended catalog.

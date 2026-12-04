@@ -20,6 +20,7 @@ type CloudStartup struct {
 	Directory     string
 	Account       string
 	BuildRevision string
+	MediaSocket   string // Empty by default; supervisor-owned, never caller input.
 }
 
 // MountCloudEndpoint adds only /cloud/mcp, and only after all checks pass.
@@ -66,8 +67,8 @@ func MountCloudEndpoint(mux *http.ServeMux, cfg CloudStartup, version string,
 	if err != nil {
 		return unavailable
 	}
-	handler, err := NewApprovedCloudEndpoint(version, whatsapp, st, opts,
-		strings.TrimSuffix(string(token), "\n"), legacyToken, cfg.Account, cfg.BuildRevision, manifest, nil)
+	handler, err := NewApprovedCloudEndpointWithMedia(version, whatsapp, st, opts,
+		strings.TrimSuffix(string(token), "\n"), legacyToken, cfg.Account, cfg.BuildRevision, manifest, nil, cfg.MediaSocket)
 	if err != nil {
 		return unavailable
 	}

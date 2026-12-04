@@ -254,8 +254,31 @@ python3 tests/integration/run_cloud_read.py --media-bridge --go /path/to/go --te
 ```
 
 This tests the local MCP-to-coordinator path, not Secure MCP Tunnel or WhatsApp.
-The bridge is deliberately not registered by the deployed server constructor or
-packaged in an image yet. It must be attached only to the cloud server **before**
-full-catalog policy binding; the legacy catalog must stay unchanged. Supervisor
-wiring, provider transport, manifest support for bounded job arguments, download
-jobs, deployment and independent Dot acceptance remain open.
+The deployed server does not contain this bridge. The candidate startup
+integration below attaches it only to the cloud server **before** full-catalog
+policy binding; the legacy catalog stays unchanged. Supervisor wiring, provider
+transport, review of media job grants, download jobs, deployment and independent
+Dot acceptance remain open.
+
+### Cloud-only startup integration
+
+`CloudStartup.MediaSocket` now passes an explicit supervisor-owned socket into
+`NewApprovedCloudEndpointWithMedia`. Empty remains the default; the production
+entrypoint does not set it yet. The original constructor delegates with an empty
+socket. Media registration occurs before catalog hashing and manifest validation,
+so a previously approved original-tool catalog cannot silently gain media tools.
+A read-only backend rejects nonempty media configuration. The separate legacy
+server is never modified. Both account candidate assemblers copy the same Go
+bridge source; no Python coordinator or provider is started by those images yet.
+
+Pinned-source tests prove old-catalog rejection, acceptance of the matching media
+catalog, read-only rejection and unchanged legacy/default catalogs. Existing
+credential/session isolation and protected-startup tests also pass. All five
+Python provisioning/build-context tests pass for both accounts. This integrates
+startup plumbing only: an explicit media policy, supervisor lifecycle, provider
+transport and owner-approved deployment are still required. Do not set a socket
+or reuse an old manifest to activate an incomplete coordinator.
+
+Full fresh pinned-source validation with `--cloud-scope --media-bridge` passes
+all five Go package suites. This is local fake-provider evidence, not live media
+acceptance.

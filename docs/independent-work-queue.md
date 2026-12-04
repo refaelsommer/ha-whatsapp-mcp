@@ -411,3 +411,17 @@ Real-UID fixture run `47418596058` failed before worker checks on both architect
 /tmp → /data tmpfs rename returned EXDEV. Bootstrap staging now uses the destination
 filesystem, without changing /data permissions or production code. Syntax/diff
 checks pass; corrected native execution remains pending.
+
+
+Explicit closed-gate stale-socket recovery now restores private controller IPC
+without clearing unknown work or changing credentials. Ordinary/HA startup does
+not select it. Tests reject live/uncertain/changed/unsafe endpoints and verify A/B
+process recovery leaves admission closed. Operator evidence, old-worker quiescence,
+reviewed release and actual Pi recovery remain open.
+
+
+Corrected real-UID run `47419576903` passed all four jobs. Logs confirm A and B
+runtime identity, held durable receipt, migrated-registry writes and shutdown on
+both ARM64 and AMD64. Earlier EXDEV runs remain failed. This completes the fresh
+container identity fixture, not Pi storage/production setup acceptance. New explicit
+socket-recovery changes have 499 local Python passes; native validation is pending.

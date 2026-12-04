@@ -57,7 +57,8 @@ def _configuration(endpoints):
 
 
 class MaintenanceController:
-    def __init__(self, directory, account, endpoints):
+    def __init__(self, directory, account, endpoints, *, recover_stale=False):
+        if type(recover_stale) is not bool: raise MaintenanceError('Invalid socket recovery request')
         configured = _configuration(endpoints)
         self._lock = threading.RLock()
         self._sockets = []
@@ -67,7 +68,7 @@ class MaintenanceController:
         self.gate = MaintenanceGate(directory, account)
         try:
             for _, path, participants in configured:
-                self._sockets.append(MaintenanceSocket(path, self.gate, participants))
+                self._sockets.append(MaintenanceSocket(path, self.gate, participants, recover_stale=recover_stale))
             for listener in self._sockets: listener.start()
         except Exception:
             # If startup only partially succeeded, preserve closed admission and

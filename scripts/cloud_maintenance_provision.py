@@ -84,7 +84,7 @@ def initialize(directory, account, components):
         raise MaintenanceError('Maintenance initialization failed; existing state requires review') from None
 
 
-def open_controller(directory, account, components):
+def open_controller(directory, account, components, *, recover_stale=False):
     """Open exact pre-provisioned state; never initialize, repair or release."""
     expected = _manifest(account, components)
     try:
@@ -99,6 +99,6 @@ def open_controller(directory, account, components):
         finally: os.close(fd)
         endpoints = {name: {'directory': root/name,
             'participants': _load_tokens(root/name, account, roles)} for name, roles in components.items()}
-        return MaintenanceController(root/'gate', account, endpoints)
+        return MaintenanceController(root/'gate', account, endpoints, recover_stale=recover_stale)
     except Exception:
         raise MaintenanceError('Provisioned maintenance controller unavailable') from None

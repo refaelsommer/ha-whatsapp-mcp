@@ -33,7 +33,7 @@ Historical entries below retain their original dates and do not renew grants.
 | Runtime candidate | 0.1.33 / 0.0.11 images published and registry-verified, source `df97487`; scoped original tools, candidate reactions and v2 media/recovery code. | Installation and account-specific production acceptance. Publishing operator code does not rebuild these images. |
 | Tool transport/permissions | Original catalog/schema preservation plus A/B synthetic TLS coverage for messages, mutations, groups, metadata, listings and original media. Native run `47396246193` passed all four jobs. | Every production parity-matrix row still requires appropriately scoped independent Dot evidence. |
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; journal, transport, coordinator and explicit outcome reconciliation. Inventory native run `47396794368` passed all four jobs; combined planning has 329 local Python passes and native run `47397259608` passed all four jobs. | Installed setup/consent UI, trusted credential/collector wiring, immutable images, complete preserved-state snapshots, usable recovery verification and a held maintenance barrier. |
-| Maintenance candidate | Generated A/B parents compose controller, publisher, media and backend lifecycle; migrated registry selection and synthetic failure/stop coverage. 488 local Python tests pass; assembled parent native run `47417926995` passed. | New real-UID container fixture, approved state cutover, actual Pi UID/filesystem/recovery acceptance and all background/pairing paths before claiming a held live barrier. |
+| Maintenance candidate | Generated A/B parents compose controller, publisher, media and backend lifecycle; migrated registry selection and synthetic failure/stop coverage. 499 local Python tests pass; assembled parent run `47417926995` and corrected real-UID container run `47419576903` passed. | Latest explicit-recovery native validation, approved state cutover, actual Pi UID/filesystem/recovery acceptance and all background/pairing paths before claiming a held live barrier. |
 | Media/storage | Synthetic round trips, local/native storage and recovery fixtures; historical 35-byte live round trips. | Progressive actual cloud transfer measurements, Pi physical cleanup/resource inspection and approved fault/restart recovery. No two-way 2 GB claim. |
 | Invocation/reply | Owner/new-message/edit routing and account-local alias implementation; prepared direct probe. | Owner-context invocation → Slack wake → Dot authorized read/reply with physical Mac-off proof. Direct probes do not substitute. |
 
@@ -3645,3 +3645,35 @@ Corrected-fixture native run `47419576903` is running for
 `c6c04795ee0cdbcacc7ce7b04f9e0bee4fe736e3`. Result pending. Older-source
 run `47419259533` remains active; it does not contain this correction.
 No publication or deployment was requested.
+
+
+### Explicit closed-gate socket recovery — December 4
+
+Older-source run `47419259533` also failed at the confirmed EXDEV fixture setup
+on both architectures. Corrected run `47419576903` has passed the ARM64 test/build
+job and both PostgreSQL jobs; AMD64 test/build was still running at this check.
+Do not treat the whole run as passed yet.
+
+Added explicit stale controller-socket recovery behind a local constructor keyword
+and daemon --recover-stale flag. Default startup and generated HA parents still do
+not recover automatically. Recovery requires an owned closed ledger, private
+single-link socket, ECONNREFUSED liveness probe and unchanged inode; it rejects
+live listeners, uncertain probes, open gates, files/symlinks and changed paths.
+The gate lock covers recovery checks/removal. No credentials, queued work or
+unknown outcomes are cleared, and admission is never released.
+
+Six focused socket fixtures and an A/B actual daemon recovery fixture cover
+rebind, denials, preserved endpoints and unresolved work after uncertain process
+exit. Restored IPC is not evidence of stopped old workers or resolved remote
+effects. Trusted review, release and actual Pi recovery remain unfinished. No
+live socket, HA grant, runtime credential, message or notification was changed.
+
+
+Corrected native run **47419576903 passed all four jobs**. Its logs independently
+contain real runtime-UID/held-queue/migrated-registry/shutdown PASS for Person A and
+Person B on both ARM64 and AMD64. This proves the new fixture executed, not merely
+that images built. Earlier EXDEV runs remain failed. No Pi/live/production setup
+acceptance is inferred from disposable container tests.
+
+The new explicit-recovery source passed **499 local Python tests** and git diff
+--check; it still requires its own native validation before candidate acceptance.

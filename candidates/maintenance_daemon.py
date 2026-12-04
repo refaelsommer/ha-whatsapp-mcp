@@ -28,10 +28,10 @@ def component_roles(*, cloud=False, download=False, media=False, archive=False, 
     return roles
 
 
-def run(directory, account, components, stop, ready, *, drain_timeout=30):
+def run(directory, account, components, stop, ready, *, drain_timeout=30, recover_stale=False):
     if type(drain_timeout) not in (int, float) or not math.isfinite(drain_timeout) or not 0 <= drain_timeout <= 60:
         raise MaintenanceError('Invalid maintenance drain deadline')
-    controller = open_controller(directory, account, components)
+    controller = open_controller(directory, account, components, recover_stale=recover_stale)
     try:
         ready()
         stop.wait()
@@ -49,6 +49,7 @@ def main():
     for capability in ('cloud', 'download', 'media', 'archive', 'publisher'):
         parser.add_argument('--'+capability, action='store_true')
     parser.add_argument('--drain-timeout', type=float, default=30)
+    parser.add_argument('--recover-stale', action='store_true', help='Explicitly recover refused private sockets only while admission is closed')
     args = parser.parse_args()
     stop = threading.Event()
     for event in (signal.SIGTERM, signal.SIGINT):
@@ -57,7 +58,7 @@ def main():
         roles = component_roles(cloud=args.cloud, download=args.download,
             media=args.media, archive=args.archive, publisher=args.publisher)
         result = run(args.directory, args.account, roles, stop,
-            lambda: print(READY, flush=True), drain_timeout=args.drain_timeout)
+            lambda: print(READY, flush=True), drain_timeout=args.drain_timeout, recover_stale=args.recover_stale)
         if result:
             print('Maintenance controller stopped with unresolved work; review required.', file=sys.stderr, flush=True)
         return result

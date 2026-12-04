@@ -1276,3 +1276,36 @@ The fixture now stages its fresh private tree under `/data` itself and removes t
 bootstrap directory after the same-filesystem rename. This preserves /data's
 root-owned 0755 mode and the runtime-owned 0700 staged state. Production runtime
 code and permissions are unchanged; a new native run must verify the correction.
+
+
+### Explicit stale controller-socket recovery
+
+Ordinary startup still refuses existing socket paths. A trusted operator may
+explicitly select `--recover-stale` on the controller daemon (or the corresponding
+local constructor keyword) after reviewing stopped/failed controller state. This
+is not selected by the HA parent or exposed as an MCP operation. Recovery requires
+ownership of the existing account ledger and closed admission (held or draining),
+including when no socket exists. Open admission cannot use this recovery path.
+
+For each fixed private component endpoint, recovery requires an owned 0600,
+single-link Unix socket and a bounded connect probe that returns ECONNREFUSED.
+A live listener, timeout, other connection error, regular file, symlink, wrong
+mode/owner or changed inode is rejected without deletion. The gate lock covers
+checking and removing the refused socket; the existing ledger owner lock prevents
+another legitimate controller from starting concurrently. Stable trusted private
+directories and operator review are still required; this is not protection against
+a malicious process with the same UID or proof all previous workers are stopped.
+
+Only the stale endpoint is removed/rebound. Credentials, grants, queued invocations,
+unknown tickets and gate ownership/cycle remain intact. Restored IPC does not
+reconcile anything or resume admission: unknown work continues to prevent hold
+and release. Local A/B subprocess tests restore IPC after an uncertain exit and
+confirm new admission remains denied and the unresolved ticket survives. Actual
+Pi recovery and evidence-backed release remain separate acceptance requirements.
+
+
+Corrected fixture execution is now verified by native run `47419576903`: both
+accounts logged the real-UID/held-queue/migrated-registry/shutdown PASS on both
+architectures, and all four jobs passed. Earlier EXDEV runs remain failed. This
+result covers the disposable container identity fixture; it does not extend to
+Pi acceptance or the newer explicit stale-socket recovery changes.

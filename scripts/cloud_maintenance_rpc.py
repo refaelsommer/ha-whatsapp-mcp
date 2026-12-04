@@ -5,6 +5,7 @@ work kinds. Callers can only admit/finish their own tickets. No drain, release,
 reconcile, account selection, status inventory or execution-approval operation.
 """
 import hashlib
+import errno
 import hmac
 import http.server
 import json
@@ -105,13 +106,47 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers();self.wfile.write(data)
 
 
+def _recover_stale_socket_locked(path,gate):
+    # Only the trusted owner of an already closed account ledger may request
+    # recovery. A dead socket is not evidence that unknown work is resolved.
+    if gate.owner is None or gate.db is None or gate.status()['phase']=='open':
+        raise MaintenanceError('Socket recovery requires closed owned maintenance state')
+    try:entry=path.lstat()
+    except FileNotFoundError:return
+    if (not stat.S_ISSOCK(entry.st_mode) or entry.st_uid!=os.geteuid()
+            or stat.S_IMODE(entry.st_mode)!=0o600 or entry.st_nlink!=1):
+        raise MaintenanceError('Stale maintenance socket requires review')
+    probe=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
+    try:
+        probe.settimeout(.2)
+        try:probe.connect(str(path))
+        except OSError as exc:
+            if exc.errno!=errno.ECONNREFUSED:
+                raise MaintenanceError('Maintenance socket liveness is uncertain') from None
+        else:raise MaintenanceError('Maintenance socket still has a listener')
+    finally:probe.close()
+    current=path.lstat()
+    if (not stat.S_ISSOCK(current.st_mode) or current.st_uid!=entry.st_uid
+            or current.st_mode!=entry.st_mode or current.st_nlink!=1
+            or (current.st_dev,current.st_ino)!=(entry.st_dev,entry.st_ino)):
+        raise MaintenanceError('Maintenance socket changed during review')
+    path.unlink()
+
+
+def _recover_stale_socket(path,gate):
+    with gate.lock:
+        _recover_stale_socket_locked(path,gate)
+
+
 class MaintenanceSocket:
-    def __init__(self,path,gate,participants):
+    def __init__(self,path,gate,participants,*,recover_stale=False):
+        if type(recover_stale) is not bool:raise MaintenanceError('Invalid socket recovery request')
         rpc=ParticipantRPC(gate,participants)
         self.path=Path(path);self.thread=None;self.inode=None
         parent=self.path.parent.lstat()
         if not stat.S_ISDIR(parent.st_mode) or parent.st_uid!=os.geteuid() or stat.S_IMODE(parent.st_mode)!=0o700:
             raise MaintenanceError('Private maintenance socket directory required')
+        if recover_stale:_recover_stale_socket(self.path,gate)
         self.server=_Server(str(self.path),_Handler,bind_and_activate=False)
         try:
             self.server.server_bind();self.inode=self.path.lstat().st_ino

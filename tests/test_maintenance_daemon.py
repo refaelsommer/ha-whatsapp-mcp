@@ -92,6 +92,21 @@ class MaintenanceDaemonTests(unittest.TestCase):
         retry=self.spawn(directory,'person-a');out,err=retry.communicate(timeout=5)
         self.assertEqual(retry.returncode,1);self.assertNotIn(READY.encode(),out)
 
+    def test_explicit_recovery_restores_ipc_without_clearing_unknown_work(self):
+        for account in ('person-a','person-b'):
+            directory=self.provision(account,opened=True)
+            process=self.spawn(directory,account,timeout=.05);self.ready(process)
+            client=load_participants(directory/'legacy',account,('original',))['original']
+            client.admit('unfinished','original_call');process.send_signal(signal.SIGTERM)
+            process.communicate(timeout=5);self.assertEqual(process.returncode,1)
+            recovery=self.spawn(directory,account,timeout=.05,extra=('--recover-stale',));self.ready(recovery)
+            with self.assertRaises(MaintenanceError):client.admit('new','original_call')
+            recovery.send_signal(signal.SIGTERM);recovery.communicate(timeout=5)
+            self.assertEqual(recovery.returncode,1)
+            gate=MaintenanceGate(directory/'gate',account)
+            self.assertEqual((gate.status()['phase'],gate.status()['unknown']),('draining',1))
+            gate.close()
+
     def test_missing_or_wrong_account_never_announces_ready_or_initializes(self):
         directory=self.provision('person-a')
         for path,account in ((directory,'person-b'),(self.root/'missing','person-a')):

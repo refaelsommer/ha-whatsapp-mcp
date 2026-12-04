@@ -177,6 +177,12 @@ is intentionally not marked complete on storage-only evidence.
       These results do not establish live/cloud acceptance or safe automatic retry.
 - [ ] Group administration, status audience, edits/deletes, receipts and call rejection
       retain operation-specific authorization and live-test approval where needed.
+      Added 44 synthetic A/B group-admin subcases across all five original tools:
+      explicit capability/read-only gates, backend recipient/member restrictions,
+      exact cloud action/argument constraints, invite-links flag, expiry and
+      partial name/description failure without automatic repetition. All five
+      local Go package suites passed. This does not approve or prove any real
+      group administration.
 - [ ] Account selection cannot be supplied to override a plugin’s bound identity.
 - [ ] Feature parity is distinguished from measured media/transport limits.
 - [ ] Document supported constraints and upstream limitations rather than promising

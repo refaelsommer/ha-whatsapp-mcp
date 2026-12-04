@@ -540,3 +540,35 @@ or remapped alias does not carry a previous chat's read permission to a new
 identity. Preserve exact UTF-8 edits returned by the archive, keep search-only
 findings separate from contiguous reading checkpoints, and never infer access
 to deleted messages from a surviving pagination cursor.
+
+
+### Conditional group administration
+
+Group administration requires the original server capability, write access,
+applicable recipient/member rules, an active cloud grant and the owner's exact
+approved action. Discovery of another write tool does not enable group tools.
+
+- `create_group`: exact `name` and `participants` (at most 20). Inspect the new
+  `jid` and every member result. Creation may succeed while some participants are
+  refused. It does not automatically authorize future reads/writes to the new
+  group. Repeating creation can create another group.
+- `update_group_members`: exact `chat_jid`, `action` and `members` (at most 20).
+  Actions are add/remove/promote/demote. Upstream additionally checks participant
+  allowlists for add/promote; remove/demote act on existing members. Cloud and
+  owner approval must still constrain the exact action and members. Inspect each
+  returned `ok`/`error`; a successful call need not mean every member changed.
+- `set_group_info`: exact `chat_jid` and approved `name` and/or `description`.
+  An empty description removes it. A name change can succeed before a description
+  failure. Report that partial outcome and reconcile under approved reads rather
+  than assuming no change or automatically repeating the whole request.
+- `leave_group`: exact `chat_jid`. Leaving can require another admin/invitation to
+  regain membership; never use it for a routine connectivity test.
+- `group_invite_link`: exact `chat_jid` and `reset`. With recipient restrictions,
+  upstream also requires the invite-links option. `reset:true` invalidates the
+  previous link; it is not equivalent to retrieving the current link. Treat the
+  returned joining capability as private, and do not publish it in logs/reports.
+
+Cloud grants cannot bypass these backend restrictions. No retry key is invented
+for these original tools, and annotations do not authorize retries after a partial
+or uncertain result. Any live group acceptance uses separately approved fixture
+groups/actions; do not change ordinary family/work groups to demonstrate parity.

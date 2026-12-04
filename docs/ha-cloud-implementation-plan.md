@@ -2554,3 +2554,20 @@ list has no lower time bound; neither substitutes for a bounded recent read.
 All five local Go package suites passed with cloud scope and reactions enabled.
 Native validation of these new archive tests remains pending; general independent
 acceptance stays open.
+
+
+### Conditional group operation coverage — December 4
+
+Added 44 synthetic A/B subcases for the five original group-admin operations.
+Coverage includes absent/visible catalog behavior, read-only and capability gates,
+backend recipient/member allowlists despite cloud grants, exact argument/action
+constraints, the separate invite-link option, expiry and partial group-info
+updates. Dot guidance now explains partial member/info outcomes, private invite
+links, creation/leave consequences and no automatic retries after uncertainty.
+All five local Go package suites passed with cloud scope and reactions enabled.
+No live groups or feature flags changed.
+
+Native run `47391326115` passed all four jobs for source `904fa85`: ARM64/AMD64
+full tests/builds and both PostgreSQL jobs, including the 310-test Python suite,
+image inspection parser and baseline/candidate catalog. This predates the newer
+archive/group test additions; their native validation remains pending.

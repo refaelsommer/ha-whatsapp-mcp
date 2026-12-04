@@ -85,6 +85,8 @@ no questions or blocked status while independent work remains.
   PostgreSQL reaction subtests each; independent live coverage remains open.
   Added A/B TLS archive paging/search fixtures for foreign/deleted-content
   exclusion, same-second paging, edits, alias changes and exact read constraints.
+  Forty-four synthetic A/B group-admin subcases now cover all five tools,
+  capability/recipient/member gates, invite links and partial-change outcomes.
   Dot guidance now distinguishes search relevance and unbounded historical
   scope from approved time-window reads; live acceptance remains open.
 - [ ] Complete one setup experience, compatibility checks and partial-upgrade

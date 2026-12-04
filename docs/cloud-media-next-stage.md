@@ -1,8 +1,9 @@
 # Cloud media next stage — source audit and acceptance gates
 
-Status: design and source audit only. No live media access is approved or exposed
-in the cloud plugins. The text pilot activation decision remains pending; this
-work does not change its tested candidate or scope.
+Status: offline candidates only. No live media access is approved or exposed
+in the cloud plugins. The bounded text pilot passed and the original-tool read
+cutover is installed; independent Dot acceptance of that cutover is pending.
+This media work does not change the installed scope.
 
 ## What the current source actually supports
 
@@ -96,3 +97,31 @@ five Go package suites with this optional candidate applied. Reproduce using
 This patch is deliberately absent from both Dockerfiles and is not part of the
 approved text release. Native/deployed media validation remains pending; the
 currently installed download behavior has not changed.
+
+## Offline chunk storage candidate
+
+`candidates/media_payload.py` adds a bounded, account/job-keyed payload pool using
+unlinked temporary file descriptors. It has no network endpoint, permission
+grant, provider dispatch or persistent ledger and is not in a released image.
+
+The caller must authorize every operation and supply server-bound account/job
+identities. The pool checks SHA-256 per chunk and whole-file integrity, allows
+identical offset retries without duplicate bytes, rejects conflicts/overflow,
+and caps decoded chunks at 256 KiB. This chunk size is an offline candidate,
+not an independently verified Dot/tunnel ceiling. Begin retries do not extend
+TTL. One shared quota reserves declared bytes across both accounts, checks free
+disk space, and limits the number of concurrent descriptors. A supervisor must
+invoke periodic expiry sweeps; each operation also sweeps expired payloads.
+
+Tests cover a 512 KiB round trip, retries, cross-account denial, conflicts,
+overflow, global quota, expiry without renewal, hash-failure cleanup, release,
+and abrupt child-process exit leaving no payload pathname. This establishes
+descriptor lifecycle behavior locally, not secure disk-block erasure, native Pi
+cleanup, throughput, or live WhatsApp transfer acceptance.
+
+Before exposure, integrate durable metadata and dispatch reconciliation: payload
+loss on restart must become interrupted, while an in-flight send becomes unknown
+and cannot be blindly retried. The metadata ledger must prevent reusing a
+released/expired job ID as a fresh send attempt. Payload storage itself deliberately
+does not retain that ledger. Incoming transfer limits remain independently bound;
+the generic pool's 2,000,000,000-byte ceiling does not enlarge incoming permissions.

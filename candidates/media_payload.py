@@ -1,0 +1,142 @@
+"""Unshipped bounded, descriptor-only payload store. No network or permission API.
+
+Caller must authorize every operation and bind account/job IDs server-side.
+Payload loss on process exit is intentional; a durable metadata ledger must mark
+unfinished jobs interrupted and dispatched sends unknown rather than resend.
+"""
+import hashlib
+import hmac
+import re
+import shutil
+import tempfile
+import threading
+import time
+
+
+class PayloadError(ValueError):
+    pass
+
+
+class PayloadPool:
+    MAX_DOCUMENT = 2_000_000_000
+    MAX_CHUNK = 256 * 1024
+
+    def __init__(self, directory, quota, reserve=64 * 1024 * 1024, clock=time.monotonic):
+        if type(quota) is not int or not 0 < quota <= 2 * self.MAX_DOCUMENT:
+            raise PayloadError('Invalid payload quota')
+        if type(reserve) is not int or reserve < 0:
+            raise PayloadError('Invalid storage reserve')
+        self.directory, self.quota, self.reserve = directory, quota, reserve
+        self.clock, self.lock, self.jobs = clock, threading.RLock(), {}
+
+    def _sweep(self):
+        for key, job in list(self.jobs.items()):
+            if self.clock() >= job['expires']:
+                job['file'].close()
+                del self.jobs[key]
+
+    def _job(self, account, job_id):
+        self._sweep()
+        job = self.jobs.get((account, job_id))
+        if job is None:
+            raise PayloadError('Payload unavailable')
+        return job
+
+    def begin(self, account, job_id, size, sha256, ttl):
+        if any(not isinstance(v, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,128}', v)
+               for v in (account, job_id)):
+            raise PayloadError('Invalid payload binding')
+        if (type(size) is not int or not 0 <= size <= self.MAX_DOCUMENT
+                or not isinstance(sha256, str) or not re.fullmatch(r'[a-f0-9]{64}', sha256)
+                or type(ttl) is not int or not 1 <= ttl <= 3600):
+            raise PayloadError('Invalid payload declaration')
+        with self.lock:
+            self._sweep()
+            key = (account, job_id)
+            if key in self.jobs:
+                job = self.jobs[key]
+                if (job['size'], job['sha']) != (size, sha256):
+                    raise PayloadError('Conflicting payload declaration')
+                return self.status(account, job_id)  # Never extend expiry on retry.
+            if len(self.jobs) >= 64 or sum(j['size'] for j in self.jobs.values()) + size > self.quota:
+                raise PayloadError('Payload capacity unavailable')
+            if shutil.disk_usage(self.directory).free < self.reserve + size:
+                raise PayloadError('Payload capacity unavailable')
+            stream = tempfile.TemporaryFile(mode='w+b', dir=self.directory)
+            self.jobs[key] = dict(file=stream, size=size, sha=sha256, received=0,
+                                  digest=hashlib.sha256(), ready=False,
+                                  expires=self.clock() + ttl)
+            return self.status(account, job_id)
+
+    def upload(self, account, job_id, offset, data, sha256):
+        if (type(offset) is not int or offset < 0 or not isinstance(data, bytes)
+                or not 0 < len(data) <= self.MAX_CHUNK
+                or not isinstance(sha256, str)
+                or not hmac.compare_digest(hashlib.sha256(data).hexdigest(), sha256)):
+            raise PayloadError('Invalid payload chunk')
+        with self.lock:
+            job = self._job(account, job_id)
+            end = offset + len(data)
+            if end <= job['received']:
+                job['file'].seek(offset)
+                if job['file'].read(len(data)) != data:
+                    raise PayloadError('Conflicting payload retry')
+                return self.status(account, job_id)
+            if job['ready'] or offset != job['received'] or end > job['size']:
+                raise PayloadError('Invalid payload offset or size')
+            job['file'].seek(offset)
+            try:
+                written = job['file'].write(data)
+                job['file'].flush()
+                if written != len(data):
+                    raise OSError()
+            except OSError:
+                self.release(account, job_id)
+                raise PayloadError('Payload storage failed') from None
+            job['digest'].update(data)
+            job['received'] = end
+            return self.status(account, job_id)
+
+    def commit(self, account, job_id):
+        with self.lock:
+            job = self._job(account, job_id)
+            if job['received'] != job['size']:
+                raise PayloadError('Payload incomplete')
+            if not hmac.compare_digest(job['digest'].hexdigest(), job['sha']):
+                self.release(account, job_id)
+                raise PayloadError('Payload integrity failed')
+            job['ready'] = True
+            return self.status(account, job_id)
+
+    def download(self, account, job_id, offset, limit=MAX_CHUNK):
+        if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= self.MAX_CHUNK:
+            raise PayloadError('Invalid payload range')
+        with self.lock:
+            job = self._job(account, job_id)
+            if not job['ready'] or offset > job['size']:
+                raise PayloadError('Payload not ready or range unavailable')
+            job['file'].seek(offset)
+            data = job['file'].read(min(limit, job['size'] - offset))
+            return dict(data=data, sha256=hashlib.sha256(data).hexdigest(),
+                        next_offset=offset + len(data), eof=offset + len(data) == job['size'])
+
+    def status(self, account, job_id):
+        with self.lock:
+            job = self._job(account, job_id)
+            return dict(received=job['received'], size=job['size'], ready=job['ready'])
+
+    def release(self, account, job_id):
+        with self.lock:
+            job = self.jobs.pop((account, job_id), None)
+            if job:
+                job['file'].close()
+
+    def sweep(self):
+        with self.lock:
+            self._sweep()
+
+    def close(self):
+        with self.lock:
+            for job in self.jobs.values():
+                job['file'].close()
+            self.jobs.clear()

@@ -163,6 +163,12 @@ checks, configuration drift, missing recovery evidence and failed operations.
 This does not prove live Supervisor behavior, backup usability, atomic job
 quiescence, physical Pi restart recovery or owner-consent UI enforcement.
 
+The [Supervisor protocol adapter](supervisor-rollout-contract.md) now translates
+actual documented response shapes through injected I/O. It handles complete job
+trees and missing background receipts without repeating mutations. Authenticated
+transport and verified live observation/preflight providers remain unfinished;
+the ordinary app-info response is insufficient to prove an immutable image.
+
 ## Executor requirements still to implement and accept
 
 1. Bind all three observed app slugs to the intended repository/account roles.

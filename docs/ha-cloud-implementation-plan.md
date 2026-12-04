@@ -2361,3 +2361,24 @@ Native validation of the operator coordinator/journal and accumulated verifier
 tests is queued in [47385131138](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47385131138)
 on source `53ccefa`, reactions enabled. This test workflow does not publish or
 deploy images. Published runtime candidate source remains `df97487`.
+
+### Supervisor protocol and response evidence
+
+Reviewed official store, job, app-info and backup APIs plus their current source.
+Found that background install/update can return without a job ID if already
+finished; job responses also contain a child tree and nullable `done`. Added
+bounded response parsing and a request-injected adapter that submits only a
+claimed operation and polls its persisted UUID. Missing receipts stay unknown;
+unfinished children stay running; any completed child error prevents success.
+
+Six parser tests and three adapter/coordinator fixtures pass. The simulated HA
+may mutate an app then omit the receipt; the coordinator never repeats the
+submission. The researched contract and remaining evidence gaps are recorded in
+`supervisor-rollout-contract.md`. No authenticated live transport is connected,
+and no permission, backup, app, tunnel or WhatsApp operation was performed.
+
+Full local validation after these additions: 276 Python tests pass. Native run
+47385131138 completed successfully on source `53ccefa`: 267 Python tests on each
+architecture, the Go/TLS/build suites and both PostgreSQL jobs passed. The newer
+protocol parsing tests were validated locally, not by that earlier native run.
+Published runtime images and root HA version metadata remain unchanged.

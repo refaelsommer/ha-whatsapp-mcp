@@ -95,6 +95,10 @@ no questions or blocked status while independent work remains.
   exact-plan maintenance grant and fresh recovery/job/store checks. Ten fixture
   tests cover timeout/restart/expiry and drift. There is no connected Supervisor
   adapter or actual consent UI yet.
+  The Supervisor protocol layer now has six parser tests and three coordinator
+  fixtures, including child-job failure and a successful mutation with no
+  returned receipt. Live transport and independent image/configuration/recovery
+  evidence remain required; version strings cannot substitute for those checks.
   Installer UI, coordinated upgrade execution and live partial-upgrade recovery
   remain unfinished.
 - [x] Prepare automated direct-test tooling with exact marker/source binding,

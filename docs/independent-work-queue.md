@@ -277,3 +277,8 @@ construction, covering original calls and download jobs. A/B TLS fixtures verify
 scope-before-admission ordering. Main-process activation, legacy paths and
 controller provisioning remain open. Native proxy synchronization run 47404938026
 passed, resolving the earlier fixture failure without changing production Nginx.
+
+An optional legacy MCP constructor now loads protected account credentials and
+attaches ordinary-call maintenance tracking. Original catalog/recipient/read-only
+behavior passed A/B synthetic TLS cases. Main entrypoint activation, direct HTTP
+paths and background work remain unfinished; the working Mac route is intact.

@@ -3133,3 +3133,20 @@ startup run `47405548754` remains running at this check.
 Native run `47406273557` is running for exact source
 `ba50423b59a4409b5b69e0d84594b8b47ffad52a`, including protected Go loading and
 managed cloud dependencies. Result pending; no publication or deployment.
+
+### Optional legacy MCP maintenance constructor — December 4
+
+Added NewMaintainedLegacyServer, preserving the original constructor when no
+maintenance directory is supplied. Requested invalid account/participant files
+fail before server construction. Existing tools/options/provider checks remain
+unchanged; tracking is a middleware dependency rather than a separate tool API.
+
+Ten A/B TLS subcases passed for allowed, recipient-denied, read-only, maintenance
+closed and lost-finish behavior. Catalog digests match the original server;
+missing configuration and default behavior also pass. The complete five-package
+Go suite passed all packages. No main-entrypoint switch, live Mac changes or permissions
+were made. Direct HTTP media and background paths still need coverage before a
+complete maintenance barrier can be claimed. No notifications were sent.
+
+Protected Python startup native run `47405548754` passed all jobs. Go startup run
+`47406273557` remains running; it does not include this newer legacy constructor.

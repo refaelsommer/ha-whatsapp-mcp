@@ -782,3 +782,24 @@ and denial before fetching when its controller is unavailable. The main process
 still does not supply this field: HA options/provisioning, legacy-route hooks,
 controller supervision and invocation integration remain incomplete. These tests
 are not live cloud or WhatsApp acceptance.
+
+### Legacy MCP construction with maintenance accounting
+
+`NewMaintainedLegacyServer` is an optional trusted Go constructor. With an empty
+directory it delegates directly to the existing New constructor. When requested,
+it loads an exact account-bound `original` participant before constructing the
+server, then attaches the same handler-lifetime accounting used by cloud calls.
+Invalid configuration returns no server and never falls back to untracked legacy
+access. Existing options, catalog, aliases and provider authorization stay in New.
+
+A/B fixtures run the original mark_read tool through authenticated loopback TLS
+and the MCP SDK with a synthetic WhatsApp backend. They compare the complete tool
+catalog to ordinary construction and check permitted writes, recipient denial,
+read-only mode, maintenance denial and lost finish acknowledgements. Successful
+effects occur once; denied effects do not reach the provider. These fixtures do
+not cover a live Mac session or establish full protocol parity by themselves.
+
+The command entrypoint still uses the original constructor. Selecting the new
+constructor, private participant provisioning, direct HTTP media/pairing routes,
+background work, invocation buffering and controller supervision remain open.
+No HA flag or live legacy route has been changed by adding this dependency.

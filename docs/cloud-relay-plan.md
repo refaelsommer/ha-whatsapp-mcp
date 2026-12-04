@@ -203,3 +203,16 @@ shutdown. The direct test uses the actual checksum-pinned binary extracted from
 the just-built container. No images were published or HA apps restarted by this
 test-only workflow. This adds native-platform evidence, not independent Dot
 acceptance or permission to expose general live WhatsApp tools.
+
+## Generic backend scope candidate
+
+`candidates/cloud-scope` now contains an offline Go receiving middleware that
+filters discovery and checks explicit expiring tool/argument grants before the
+existing handlers run. It is intended for a separately authenticated cloud MCP
+server instance, leaving the existing integration unchanged. Its first actual
+patched-server acceptance test passes source/global-search restrictions, original
+schema preservation, alias/remapping behavior, expiry and existing catalog
+isolation. See the candidate README for reproduction and remaining deployment
+work. It is not copied by any release Dockerfile and does not yet provision a
+cloud endpoint or credentials. This is a generic policy boundary, not a rewritten
+set of WhatsApp tools.

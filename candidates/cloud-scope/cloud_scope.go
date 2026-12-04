@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: MPL-2.0
+// Offline candidate, copied into the patched upstream only by the test runner.
+package mcpserver
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"reflect"
+	"regexp"
+	"time"
+
+	"github.com/StephanMeijer/whatsapp-mcp/internal/chatalias"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// CloudGrant authorizes one existing tool for a bounded time. Every constrained
+// argument is required and must equal one of its permitted JSON values. An empty
+// constraint map explicitly grants all arguments accepted by that upstream tool;
+// it must never be inferred from a write-recipient list or a client annotation.
+// This is an additional restriction: upstream validation/authorization still run.
+type CloudGrant struct {
+	Tool                string
+	StartsAt, ExpiresAt time.Time
+	Arguments           map[string][]json.RawMessage
+}
+
+type compiledCloudGrant struct {
+	start, end time.Time
+	arguments  map[string][]any
+}
+
+// CloudScope returns middleware for a SEPARATE cloud MCP server instance.
+// Do not attach it to the existing Mac server. The endpoint, credential and
+// account binding belong to the server supervisor, never to tool arguments.
+// Grants are deep-copied; changing the caller's maps cannot change authorization.
+// No WhatsApp tool is reimplemented here, and no write retry is performed.
+func CloudScope(grants []CloudGrant, clock func() time.Time) (mcp.Middleware, error) {
+	if clock == nil {
+		clock = time.Now
+	}
+	rules := map[string]compiledCloudGrant{}
+	identifier := regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+	for _, grant := range grants {
+		if !identifier.MatchString(grant.Tool) || grant.StartsAt.IsZero() ||
+			!grant.ExpiresAt.After(grant.StartsAt) {
+			return nil, errors.New("invalid cloud grant")
+		}
+		if _, exists := rules[grant.Tool]; exists {
+			return nil, errors.New("duplicate cloud grant")
+		}
+		rule := compiledCloudGrant{grant.StartsAt, grant.ExpiresAt, map[string][]any{}}
+		for field, values := range grant.Arguments {
+			if !identifier.MatchString(field) || len(values) == 0 {
+				return nil, errors.New("invalid cloud constraint")
+			}
+			for _, raw := range values {
+				var value any
+				if json.Unmarshal(raw, &value) != nil {
+					return nil, errors.New("invalid cloud constraint")
+				}
+				rule.arguments[field] = append(rule.arguments[field], value)
+			}
+		}
+		rules[grant.Tool] = rule
+	}
+	active := func(name string) (compiledCloudGrant, bool) {
+		grant, ok := rules[name]
+		now := clock()
+		return grant, ok && !now.Before(grant.start) && now.Before(grant.end)
+	}
+	denied := func() (mcp.Result, error) {
+		return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{
+			&mcp.TextContent{Text: "Operation is outside the approved cloud scope"},
+		}}, nil
+	}
+	return func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			switch method {
+			case "initialize", "ping", "notifications/initialized", "notifications/cancelled":
+				return next(ctx, method, req)
+			case "tools/list":
+				result, err := next(ctx, method, req)
+				if err != nil {
+					return nil, err
+				}
+				list, ok := result.(*mcp.ListToolsResult)
+				if !ok {
+					return nil, errors.New("invalid upstream tool catalog")
+				}
+				copied := *list
+				copied.Tools = make([]*mcp.Tool, 0, len(list.Tools))
+				for _, tool := range list.Tools {
+					if _, ok := active(tool.Name); ok {
+						copied.Tools = append(copied.Tools, tool)
+					}
+				}
+				// Keep upstream cursors, metadata and tool schemas untouched.
+				return &copied, nil
+			case "tools/call":
+				call, ok := req.(*mcp.CallToolRequest)
+				if !ok || call.Params == nil {
+					return denied()
+				}
+				grant, ok := active(call.Params.Name)
+				if !ok {
+					return denied()
+				}
+				raw, err := chatalias.Arguments(call.Params.Name, call.Params.Arguments)
+				if err != nil {
+					return denied()
+				}
+				var args map[string]any
+				if len(raw) == 0 {
+					raw = json.RawMessage(`{}`)
+				}
+				if json.Unmarshal(raw, &args) != nil || args == nil {
+					return denied()
+				}
+				for field, values := range grant.arguments {
+					value, present := args[field]
+					matched := false
+					if present {
+						for _, allowed := range values {
+							if reflect.DeepEqual(value, allowed) {
+								matched = true
+								break
+							}
+						}
+					}
+					if !matched {
+						return denied()
+					}
+				}
+				// Expiry is checked again at dispatch, after alias resolution.
+				if _, ok := active(call.Params.Name); !ok {
+					return denied()
+				}
+				copied, params := *call, *call.Params
+				params.Arguments = raw
+				copied.Params = &params
+				return next(ctx, method, &copied)
+			default:
+				// Future resources/prompts/custom methods need an explicit audit.
+				return nil, errors.New("MCP method is outside the approved cloud scope")
+			}
+		}
+	}, nil
+}

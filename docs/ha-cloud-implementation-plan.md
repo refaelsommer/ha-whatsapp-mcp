@@ -523,3 +523,11 @@ and clean shutdown passed on both. Changes are pushed to Git; the requested
 critical push notification was sent once. This was a test workflow, not an HA
 deployment. Updated the operator docs to reflect the actual 0.0.6/0.1.28 bounded
 text activation rather than the superseded read-only release.
+
+Implemented an offline generic Go cloud-scope middleware candidate, using the
+existing upstream tool handlers and schemas. Its real patched-server test passes
+scoped reads/searches, original sends, unknown/unapproved tool refusal, expired
+grant denial and remapped alias rejection while the original integration catalog
+is unchanged. It remains outside release builds. Separate endpoint credentials,
+policy manifests/upgrade validation, revocation and tunnel/Dot acceptance must
+precede any live use; existing pilot approval has not been widened.

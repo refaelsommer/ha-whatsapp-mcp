@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: MPL-2.0
+package mcpserver
+
+import (
+	"context"
+	"encoding/json"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+func TestCloudScopeReusesToolsAndRestrictsSources(t *testing.T) {
+	ctx := context.Background()
+	fake := &fakeWA{}
+	st := interactStore(t)
+	aliasPath := aliasRegistry(t, alice)
+	normal := connect(t, fake, st, Options{AllowRecipients: []string{alice}})
+	baseline, err := normal.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
+	constraint := func(value string) []json.RawMessage { raw, _ := json.Marshal(value); return []json.RawMessage{raw} }
+	grants := []CloudGrant{
+		{Tool: "list_messages", StartsAt: now.Add(-time.Minute), ExpiresAt: now.Add(time.Hour), Arguments: map[string][]json.RawMessage{"chat_jid": constraint(alice)}},
+		{Tool: "search_messages", StartsAt: now.Add(-time.Minute), ExpiresAt: now.Add(time.Hour), Arguments: map[string][]json.RawMessage{"chat_jid": constraint(alice)}},
+		{Tool: "send_message", StartsAt: now.Add(-time.Minute), ExpiresAt: now.Add(time.Hour), Arguments: map[string][]json.RawMessage{"recipient": constraint(alice)}},
+	}
+	// Even a cloud grant must not override the backend recipient policy.
+	grants[2].Arguments["recipient"] = append(grants[2].Arguments["recipient"], constraint("31600000099@s.whatsapp.net")...)
+	middleware, err := CloudScope(grants, func() time.Time { return now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Caller mutation must not widen the compiled scope.
+	grants[0].Arguments["chat_jid"] = constraint("31600000099@s.whatsapp.net")
+	srv, err := New("cloud-scope-fixture", fake, st, Options{AllowRecipients: []string{alice}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.AddReceivingMiddleware(middleware)
+	serverT, clientT := mcp.NewInMemoryTransports()
+	ss, err := srv.Connect(ctx, serverT, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ss.Close() })
+	cloud, err := mcp.NewClient(&mcp.Implementation{Name: "scope-test"}, nil).Connect(ctx, clientT, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cloud.Close() })
+	catalog, err := cloud.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(catalog.Tools) != 3 {
+		t.Fatal("wrong filtered catalog")
+	}
+	for _, tool := range catalog.Tools {
+		matched := false
+		for _, original := range baseline.Tools {
+			if tool.Name == original.Name {
+				matched = reflect.DeepEqual(tool, original)
+			}
+		}
+		if !matched {
+			t.Fatal("changed upstream tool schema")
+		}
+	}
+	if call(t, cloud, "list_messages", map[string]any{"chat_jid": testAlias}, nil).IsError {
+		t.Fatal("approved alias rejected")
+	}
+	for _, test := range []struct {
+		name string
+		args map[string]any
+	}{
+		{"list_messages", map[string]any{"chat_jid": "31600000099@s.whatsapp.net"}},
+		{"search_messages", map[string]any{"query": "dinner"}},
+		{"send_message", map[string]any{"recipient": "31600000099@s.whatsapp.net", "text": "blocked"}},
+		{"list_chats", map[string]any{}},
+		{"send_poll", map[string]any{}},
+	} {
+		if !call(t, cloud, test.name, test.args, nil).IsError {
+			t.Fatalf("scope bypass: %s", test.name)
+		}
+	}
+	if call(t, cloud, "send_message", map[string]any{"recipient": testAlias, "text": "synthetic scoped send"}, nil).IsError {
+		t.Fatal("approved existing send rejected")
+	}
+	writeAlias(t, aliasPath, "31600000099@s.whatsapp.net")
+	if !call(t, cloud, "list_messages", map[string]any{"chat_jid": testAlias}, nil).IsError {
+		t.Fatal("remapped alias escaped source scope")
+	}
+	now = now.Add(time.Hour)
+	catalog, err = cloud.ListTools(ctx, nil)
+	if err != nil || len(catalog.Tools) != 0 {
+		t.Fatal("expired discovery exposed tools")
+	}
+	if !call(t, cloud, "send_message", map[string]any{"recipient": alice, "text": "expired"}, nil).IsError {
+		t.Fatal("expired call accepted")
+	}
+	if len(fake.sent) != 1 {
+		t.Fatal("unexpected write dispatch")
+	}
+	unchanged, err := normal.ListTools(ctx, nil)
+	if err != nil || !reflect.DeepEqual(baseline, unchanged) {
+		t.Fatal("existing integration catalog changed")
+	}
+}

@@ -7,16 +7,17 @@ account's token, aliases or approvals.
 
 ## Current implementation and status
 
-- Installed migration release: **0.1.29** for both accounts, gateway **0.0.7**.
-  Credentials, sessions, archives and registries remain separate. The renewed approved
-  original-tool cloud read window ends **2026-12-04T13:18:18Z**; do not renew it or
-  assume it authorizes writes/media. See [the exact read scope](dot-original-read-acceptance.md).
+- Installed migration release: **0.1.30** for both accounts, gateway **0.0.8**.
+  Credentials, sessions, archives and registries remain separate. The bounded
+  media pilot expires **2026-12-04T14:02:47Z**. Exactly one 35-byte fixture per
+  account is authorized; follow [the exact media handoff](dot-media-acceptance.md).
+  Earlier original-tool read grants have been replaced, not broadened.
 - Prefer the account's private cloud plugin when its runtime tools and current
   authorization cover the task. Discover actual tools; never fall back silently
   to Mac clients or another account when scope/discovery fails.
-- Cloud media is an **unshipped, default-disabled candidate**. Its
-  [current job contract and acceptance gates](cloud-media-next-stage.md) describe
-  future approved use, not present permission. Legacy media was added in 0.1.26.
+- Cloud media is installed but default-disabled for other installations. Only
+  the explicit bounded grant above is active here. Production use, large files
+  and download acceptance remain unverified; see [the job contract](cloud-media-next-stage.md).
 - The existing installation's local Python clients now accept `send_media`,
   `--file` and `--dry-run`. The fix is on the client host, not an HA update.
 - Authenticated discovery on both servers and local PDF dry-runs passed. No PDF

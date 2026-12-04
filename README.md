@@ -15,8 +15,10 @@ Experimental HAOS wrapper for [Stephan Meijer's whatsapp-mcp](https://github.com
 It documents Person A / Person B selection, exact local commands, discovery,
 permissions, invocation aliases, text, media, cleanup and troubleshooting.
 
-Installed cloud-read migration release: **0.1.29** for both accounts, with gateway
-**0.0.7**. Legacy media support was introduced in **0.1.26**. Local client media support
+Installed migration release: **0.1.30** for both accounts, with gateway
+**0.0.8**. The owner-approved 35-byte cloud media pilot is active until
+2026-12-04T14:02:47Z; [Dot test instructions](docs/dot-media-acceptance.md).
+Independent media send/download acceptance is pending. Legacy media support was introduced in **0.1.26**. Local client media support
 also requires the updated Python bridge and `clients/media_args.py`; updating HA
 alone does not update a client-side command list. Local PDF validation and
 server discovery passed for both accounts; no media was sent during that check.

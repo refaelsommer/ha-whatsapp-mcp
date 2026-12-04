@@ -79,3 +79,11 @@ The profile test is a later test-only addition, not a runtime-source change.
 expected source/version/architecture labels, and every streamed image layer's
 SHA-256 and byte count. No credentials or image payload files were persisted.
 This verifies registry artifacts; no HA installation or live media test occurred.
+
+## Approved deployment
+
+Owner approval received. Protected HA backup `5be6a617` completed before update.
+Supervisor installed accounts 0.1.30 and gateway 0.0.8 successfully. Both legacy
+connection health checks passed; previous options are preserved. The six-tool
+upload catalogs and cloud health pass directly. Window: 2026-12-04T13:02:47Z
+to 14:02:47Z. Independent Dot acceptance is pending; see the media handoff.

@@ -24,7 +24,11 @@ Implementation and independent cloud acceptance remain pending; see the
 
 ## Status
 
-Gateway **0.0.7** and both account apps **0.1.29** are installed and started.
+Gateway **0.0.8** and both account apps **0.1.30** are installed and started.
+The bounded media upload pilot is active **13:02:47Z–14:02:47Z** on Dec 4.
+Direct six-tool discovery and connection health pass; independent Dot media
+acceptance and the receipt-bound download phase are pending.
+The following original-read window is historical and has been replaced:
 The renewed owner-approved original-tool read window is
 **2026-12-04T12:18:18Z through 13:18:18Z** (exclusive; 14:18:18–15:18:18 local).
 The prior window expired correctly; Dot confirmed it was not run. This renewal
@@ -986,3 +990,12 @@ per account to the already allowed Person A address, then exact-receipt download
 within one common hour. Protected three-app backup `5be6a617` completed at
 12:59:32 UTC. Installation in progress; the media grant clock has not started.
 No recipient, credential or tunnel changes are authorized or needed.
+
+### Media installation and activation
+
+All three approved updates succeeded; legacy connection health remains connected
+and logged in for both accounts. Existing options/allowlists/tunnels are preserved.
+Upload grants activated 13:02:47Z, expire 14:02:47Z, with default-off downloads.
+Each route exposes connection_status and five bounded media tools. No send made
+by Codex. All 145 Python tests passed. Dot must run [the upload handoff](dot-media-acceptance.md)
+and return receipts before the separately configured download phase.

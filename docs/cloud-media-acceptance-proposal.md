@@ -2,7 +2,7 @@
 
 This proposal follows independent original-tool read acceptance for both accounts.
 Owner approved this exact deployment and two-phase media scope on 2026-12-04.
-Activation has not started. Protected HA backup `5be6a617` completed at
+Activation began at 13:02:47Z and expires at 14:02:47Z. Protected HA backup `5be6a617` completed at
 12:59:32 UTC, covering both 0.1.29 account apps and gateway 0.0.7.
 
 ## Exact proposed scope

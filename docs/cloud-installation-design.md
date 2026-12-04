@@ -2220,3 +2220,34 @@ ownership and restart behavior. Do not add host mounts, Docker access or manager
 permissions automatically to make a test pass. Until these dependencies are real,
 the frontend remains read-only and the coordinator must report unavailable rather
 than accepting uploaded snapshots as trusted live readiness.
+
+### Durable maintenance consent implementation
+
+`cloud_rollout_consent.RolloutConsent` stores exact-plan consent in the existing
+private rollout SQLite journal, using the same lock and durable database settings.
+Only trusted operator code that has already authenticated an administrator and
+received explicit consent may call `record`. Actor identity must come from that
+server-side authentication, never a client-supplied actor field. This module does
+not authenticate users, infer owner consent or expose a new endpoint.
+
+The record includes the complete validated `MaintenanceApproval`, actor ID and
+record time. Recording an identical retry does not add another row; changes to
+scope/actor under the same ID fail. A revoked ID is never reactivated. Revocation
+is durable and repeatable, preserves the first revocation record and does not
+cancel an already accepted Supervisor operation or reset journal outcomes.
+
+The executor accepts an explicit `consent` store tied to that exact journal.
+Every existing active-approval check also consults the persisted record, including
+the check after durable claim and before submission. Missing/expired/revoked
+records, storage errors and mismatched scope deny execution. A revoked claimed
+operation remains unknown rather than being made eligible for automatic retry.
+The journal lock serializes consent changes with operations: revocation takes
+place when committed, not when another thread first requests it, and cannot
+retroactively stop an in-flight dispatch.
+
+Legacy trusted internal callers can still provide their existing in-memory
+approval without a store; this preserves the earlier operator-library contract.
+The future HA admin integration **must** construct and pass the durable store and
+must not fall back to memory-only approval on storage errors. No HA integration,
+public consent API, automatic resume or live consent has been enabled. Journal
+recovery, exact trusted collectors and actual owner approval remain separate.

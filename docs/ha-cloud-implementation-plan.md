@@ -4758,3 +4758,21 @@ builds (both PostgreSQL jobs passed); `47446856063` is still running, with no
 terminal failure observed. Continue polling these same runs; do not restart them
 because observation ended. No native pass is claimed for the expanded joined
 operator fixture until its actual step completes successfully.
+
+### Durable consent connected to rollout checks
+
+Added private journal-backed `RolloutConsent` and explicit executor integration.
+Records bind exact plan/scope/actor/window, survive reopen, reject conflicting
+retries and retain irreversible revocation per approval ID. Active checks consult
+the persisted record before dispatch when the store is supplied. No public API
+or live consent was created. The future authenticated HA integration must use this
+store; existing trusted internal memory-only callers retain their prior contract.
+
+Six consent cases and all 50 rollout-family tests passed, covering absent consent,
+restart, retries, revocation, scope/actor conflict, expiry, storage/clock failure
+and revocation after claim with no dispatch. Supervisor adapter regression checks
+also passed. Consent authenticating/recording UI remains unimplemented.
+
+Joined review source `8d59713` passed native run `47446621129` on ARM64/AMD64,
+including both PostgreSQL jobs. Expanded fixture source `ac29f77` remains tracked
+separately by `47446856063`; its pass is not inferred from the earlier run.

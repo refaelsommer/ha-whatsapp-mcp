@@ -33,9 +33,14 @@ class MaintenanceApproval:
 
 
 class RolloutExecutor:
-    def __init__(self, journal, approval, adapter, clock=time.time):
+    def __init__(self, journal, approval, adapter, clock=time.time, *, consent=None):
         if type(approval) is not MaintenanceApproval or approval.plan_fingerprint != journal.fingerprint:
             raise ValueError('Maintenance approval does not match rollout')
+        if consent is not None:
+            from cloud_rollout_consent import RolloutConsent
+            if type(consent) is not RolloutConsent or consent.journal is not journal:
+                raise ValueError('Consent store does not match rollout')
+        self.consent = consent
         self.journal, self.approval, self.adapter, self.clock = journal, approval, adapter, clock
 
     def _now(self):
@@ -45,7 +50,8 @@ class RolloutExecutor:
         return value
 
     def _active(self):
-        return self.approval.enabled and self.approval.starts <= self._now() < self.approval.expires
+        return (self.approval.enabled and self.approval.starts <= self._now() < self.approval.expires
+                and (self.consent is None or self.consent.is_active(self.approval)))
 
     def _fresh(self, observed_at):
         return type(observed_at) is int and 0 <= self._now()-observed_at <= 30

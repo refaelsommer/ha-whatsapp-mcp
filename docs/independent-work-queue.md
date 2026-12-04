@@ -800,3 +800,8 @@ or cloud-visible management method exists.
   HA version after defining its authenticated collector channel. Core admin access
   alone does not supply other apps' private roots, Docker provenance or recovery
   verification. Do not replace those dependencies with browser assertions.
+- [x] Add durable exact-plan maintenance consent to the existing rollout journal
+  and executor checks. Six consent cases and all 50 rollout-family tests pass.
+  Missing/revoked/expired consent prevents dispatch; revoked claims remain
+  uncertain without automatic retry. Authenticated HA endpoint/UI integration
+  must still supply this store and actual owner/admin consent.

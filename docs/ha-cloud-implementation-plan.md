@@ -328,3 +328,21 @@ installation of tested candidates and brief app restarts. Authorized scope is
 each account's self-chat, one hour before activation, expiring one hour after
 activation; no writes or media access. Release manifests now advertise account
 0.1.27 and gateway 0.0.5. Installation/configuration verification is in progress.
+
+## Approved rollout status — 2026-12-04
+
+- [x] Installed Person A/B 0.1.27 and gateway 0.0.5 on HA; all started.
+- [x] Compared existing options before/after update: preserved for all three apps.
+- [x] Enabled the approved identity-only tools in both account apps; existing
+  recipient/send settings remain unchanged.
+- [x] Verified both paired accounts are connected/logged in using their existing
+  TLS trust and credentials without publishing identifiers.
+- [x] Verified Person A's archived self-chat identity matches its paired account.
+- [ ] Person B archived self-chat identity currently returns unavailable. Owner
+  asked to send harmless self-chat markers in both accounts before retrying.
+- [ ] Configure/activate gateway read scopes only after both identities verify.
+
+No gateway live read scope has been enabled, no message content read, and no
+WhatsApp writes performed. The one-hour grant countdown has not started.
+A critical attention notification requested the markers; do not repeat it while
+the same request is pending.

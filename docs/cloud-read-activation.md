@@ -1,10 +1,12 @@
-# Owner-approved read activation — candidate, not deployed
+# Owner-approved read activation
 
 This runbook describes the next stage for the existing two tunnels and plugins.
 Do not apply it until the candidate builds pass and the owner explicitly approves
 the exact source and interval for each account. No text/media writes are included.
-The current deployed pilot remains synthetic-only at 0.0.4; production apps
-remain 0.1.26. Source changes do not update installed images automatically.
+Owner approved self-chat-only acceptance on 2026-12-04. Gateway 0.0.5 and
+account apps 0.1.27 are installed. The gateway remains synthetic-only until
+self-chat identity verification and explicit scope configuration are complete.
+Person B identity verification is pending; no message content has been read.
 
 ## Candidate configuration
 

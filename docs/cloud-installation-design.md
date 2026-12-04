@@ -77,11 +77,38 @@ obtain current observations before using it. Its returned
 `execution_authorized` field is always false: recording an intent is not approval.
 
 The journal binds one reviewed rollout, platform and three distinct app slugs.
-Each role also binds a SHA-256 digest of the preserved configuration, including
-account-specific options and tunnel identity. A future adapter must define and
-implement that canonical digest consistently; the library does not read or hash
-live secrets. It stores only supplied digests, not options or credentials.
+Each role also binds an HMAC-SHA256 fingerprint of the preserved configuration,
+including account-specific options and tunnel identity. The canonical format is
+implemented in `scripts/cloud_configuration_digest.py`; a future authenticated
+collector must obtain the complete private snapshot. The journal stores only
+supplied fingerprints, not options, credentials or the fingerprint key.
 Never include the mutable message database in this configuration digest.
+
+The snapshot has exactly six fields: `component`, `slug`, `repository`, `options`,
+`system_options` and `protected_state`. The first three are stable identifiers.
+The last three are nonempty JSON objects containing the complete observed app
+options, system settings and relevant protected state respectively. The collector
+must include recipient rules, account routing, tunnel identities and protected
+runtime configuration, including secrets only in its private in-memory snapshot.
+It must explicitly represent verified absence rather than silently omit a
+managed file or setting. Empty maps are rejected because they can reflect a
+permission-redacted response. A nonempty map alone does not prove completeness.
+
+Object key order and whitespace do not affect the fingerprint. Array order and
+JSON value types are preserved; the helper never sorts an allowlist or guesses
+that changed values are equivalent. Duplicate keys, invalid UTF-8, non-finite
+numbers and oversized/deep snapshots fail. The canonical bytes are prefixed
+with a versioned domain and authenticated with a dedicated 32–64-byte random
+key supplied by trusted operator code. There is no default key, CLI, file write,
+network call or automatic credential loading.
+
+Use the same protected key across pre/post observations and journal restart.
+Keep it outside source control, reports and the journal; do not reuse a tunnel
+or Supervisor token. Key provisioning/storage and verified snapshot collection
+remain to integrate. Loss/rotation changes the fingerprint and requires explicit
+reconciliation and a newly approved baseline, never silent regeneration or
+rewriting an existing journal binding. Snapshot fingerprints do not attest the
+installed image, backup usability or current authorization.
 
 The adapter must supply observations with exactly `slug`,
 `configuration_digest`, `artifact`, `healthy`, `store_version` and `available`.

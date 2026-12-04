@@ -2382,3 +2382,21 @@ Full local validation after these additions: 276 Python tests pass. Native run
 architecture, the Go/TLS/build suites and both PostgreSQL jobs passed. The newer
 protocol parsing tests were validated locally, not by that earlier native run.
 Published runtime images and root HA version metadata remain unchanged.
+
+### Configuration preservation fingerprints
+
+Implemented `cloud_configuration_digest.py`, a bounded canonical snapshot helper
+using domain-separated HMAC-SHA256 and an explicitly supplied operator-owned key.
+It binds component, slug, repository, complete options, system settings and
+protected state. Empty/redacted maps, duplicates, invalid Unicode, non-finite
+numbers and oversized/deep input fail. Object ordering is normalized; array
+order and JSON types remain significant. No raw settings or key are returned,
+logged or written to disk by the helper.
+
+Six tests pass, including a real journal claim denied after an added recipient,
+plus checks that the journal contains neither fixture credentials nor the key.
+This proves comparison of supplied snapshots, not authenticated collection or
+completeness of live HA settings. Protected key provisioning and live collection
+remain unfinished. No live data, permissions, app versions or notifications changed.
+
+Full local validation after this operator-side addition: 282 Python tests pass.

@@ -69,7 +69,11 @@ useful inventory, not a restore/integrity test or proof that a decryption secret
 is available. A real recovery verifier and maintenance barrier for active media
 jobs remain necessary. [Backup API](https://contributors.home-assistant.io/apps/supervisor-api/backups/)
 
-Remaining: authorized immutable-image inspection, actual configuration/tunnel
-preservation hashing, backup verification, job quiescence, authenticated bounded
+Canonical keyed configuration/tunnel preservation hashing is now implemented
+in `cloud_configuration_digest.py`. Authenticated snapshot collection and secure
+key provisioning remain missing; no live settings were inspected or persisted.
+
+Remaining: authorized immutable-image inspection, complete live preservation
+snapshots, backup verification, job quiescence, authenticated bounded
 transport, owner-consent UI and approved HA restart/failure acceptance. None is
 silently replaced with a successful version check or a fixture boolean.

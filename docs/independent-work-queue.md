@@ -99,6 +99,10 @@ no questions or blocked status while independent work remains.
   fixtures, including child-job failure and a successful mutation with no
   returned receipt. Live transport and independent image/configuration/recovery
   evidence remain required; version strings cannot substitute for those checks.
+  Canonical HMAC-SHA256 preservation fingerprints now cover complete supplied
+  options/system/protected-state snapshots without retaining raw values. Six
+  tests include recipient drift reaching the journal's refusal path. Trusted
+  live collection and key provisioning remain to integrate.
   Installer UI, coordinated upgrade execution and live partial-upgrade recovery
   remain unfinished.
 - [x] Prepare automated direct-test tooling with exact marker/source binding,

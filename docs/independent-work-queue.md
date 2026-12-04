@@ -679,3 +679,9 @@ keeps the panel off while routes launch. Local regression passed. Packaging nati
 run `47437836684` passed; identity/storage native evidence is tracked separately.
 Actual HA provisioning, other credential locations, trusted setup snapshots and
 external coordinator integration remain unfinished.
+
+
+Native panel identity run `47438218861` passed on both architectures. The next
+native fixture also tests real private synthetic storage denial under that UID;
+its result must be recorded before claiming that additional boundary verified.
+This does not replace actual HA provisioning/permission inspection.

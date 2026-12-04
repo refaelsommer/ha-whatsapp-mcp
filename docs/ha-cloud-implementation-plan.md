@@ -4413,3 +4413,22 @@ storage prerequisite changes need their own exact-source native evidence.
 Storage prerequisite native run `47438620216` is queued on exact source
 `e9e22ba4d9180e0b2142cacc0949180dbd3d4d96`. Identity run `47438218861`
 remains active. No images published, live HA mutations or notifications.
+
+
+### Native presentation identity verified; private-storage probe added
+
+Native run `47438218861` completed successfully on exact source
+`66da6ad54969e521f9b7b2402c02267ca8f58eb6`. Both architecture jobs passed
+the optional panel step checking actual UID/GID 65531, empty supplementary groups,
+zero effective capabilities, readiness and graceful shutdown; both PostgreSQL
+jobs also passed. This is candidate-image evidence, not installed HA acceptance.
+
+Replaced the long inline smoke command with
+`tests/fixtures/setup_panel_container_check.py`, mounted read-only into the
+network-disabled disposable container. It additionally exercises rejection of
+public options/directory modes and confirms an actual process with the panel's
+identity cannot read the private synthetic options or create a file in its tree.
+The real panel remains healthy through that probe and is reaped in `finally`.
+No real credentials or HA storage are used. Local syntax/diff checks passed;
+this new Linux-root fixture requires its own native run. Production Python code
+is unchanged, so the prior 606-test local result remains the relevant regression.

@@ -285,3 +285,11 @@ coordinator/consent wiring and actual HA ingress acceptance remain unfinished.
 Local visual checks passed at 1280px and 390px; native profile build/runtime
 verification is tracked in the implementation plan. Do not install this profile
 or broaden permissions without the reviewed deployment step.
+
+
+Developer verification: native CI builds this optional profile for ARM64 and
+AMD64 and mounts `tests/fixtures/setup_panel_container_check.py` read-only into a
+disposable container with networking disabled. The fixture uses synthetic data
+only, tests actual presentation identity/capabilities and private-storage denial,
+and confirms clean shutdown. Consult the implementation plan for exact-source
+results; this fixture does not inspect or modify your installed HA storage.

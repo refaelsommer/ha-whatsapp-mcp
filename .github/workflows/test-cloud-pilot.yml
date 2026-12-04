@@ -86,7 +86,7 @@ jobs:
           context="$RUNNER_TEMP/cloud-gateway-setup-candidate"
           python3 scripts/prepare_cloud_gateway_candidate.py --setup-panel --output "$context"
           docker build --build-arg TARGETARCH=${{ matrix.arch }} --tag wa-cloud-gateway-setup:test "$context"
-          docker run --rm --network none --entrypoint python3 wa-cloud-gateway-setup:test -c 'from pathlib import Path; from setup_view import gateway_page; from setup_supervisor import SetupChild; page=gateway_page({"person-a":"pilot","person-b":"direct"}); child=SetupChild(page,host="127.0.0.1",port=0,drop_privileges=True); child.check(); status=dict(line.split(":",1) for line in Path("/proc/"+str(child.process.pid)+"/status").read_text().splitlines()); assert status["Uid"].split()==["65531"]*4; assert status["Gid"].split()==["65531"]*4; assert not status["Groups"].strip(); assert int(status["CapEff"].strip(),16)==0; assert child.stop(timeout=5); print("Gateway setup UID/GID, groups, capabilities, readiness and shutdown PASS")'
+          docker run --rm --network none --mount "type=bind,source=$PWD/tests/fixtures/setup_panel_container_check.py,target=/verify.py,readonly" --entrypoint python3 wa-cloud-gateway-setup:test /verify.py
   reaction_postgres:
     if: ${{ inputs.reactions }}
     strategy:

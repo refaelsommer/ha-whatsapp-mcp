@@ -1,7 +1,8 @@
 # Direct A/B delivery probe
 
-Status: operator CLI and bounded orchestration implemented; six local tests pass
-with synthetic adapters. Real paired TLS/WhatsApp acceptance is not yet complete.
+Status: operator CLI and bounded orchestration implemented. Six Python tests and
+six paired TLS/MCP cases pass locally, using synthetic WhatsApp delivery. Native
+architecture validation and approved live WhatsApp acceptance remain pending.
 No live probe has been run. Existing expired pilot grants cannot be reused.
 
 This addresses direct MCP testing without requiring a Dot relay for the transport
@@ -80,3 +81,23 @@ They require independent evidence: an owner-authored new or edited message,
 the corresponding Slack signal, Dot's actual private-plugin tool execution and
 the exact reply in the correct account/chat. A direct probe cannot turn any of
 those flags true. The independent handoff remains separate from this command.
+
+## Paired TLS fixture evidence
+
+`TestDirectDeliveryProbeCLIOverPairedTLS` starts separate authenticated Go MCP
+servers over verified TLS, with distinct credentials and archives. The actual
+operator CLI runs twice in separate processes against the same persistent ledger.
+Both A-to-B and B-to-A pass these cases:
+
+- Successful send and incoming archive observation: same job/receipt on retry,
+  exactly one synthetic provider send.
+- Provider archives the message but loses confirmation: unknown outcome persists
+  across process restart; no observation claim and no resend.
+- Receiver credential is rejected after a successful send: observation fails.
+  Correcting the fixture connection and retrying observes the existing receipt
+  without another send or any change to server permissions.
+
+All four independent invocation/Slack/Dot/reply flags stay false. The fixture
+exercises the real TLS, MCP, preflight, identity, archive-query and CLI layers;
+only the WhatsApp delivery implementation is synthetic. This is not live Pi,
+network-fault, recipient-device or Dot cloud acceptance.

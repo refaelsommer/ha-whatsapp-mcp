@@ -72,7 +72,8 @@ def main():
                 subprocess.run(['patch','-p1','-i',str(repo/'candidates/reactions/cloud.patch')],cwd=tree,check=True,stdout=subprocess.DEVNULL)
                 for source in (repo/'candidates/reactions/cloud-tests').glob('*.go'):
                     shutil.copy(source,tree/'internal/mcpserver'/source.name)
-        shutil.copy(repo/'tests/integration/cloud_read_test.go',tree/'internal/mcpserver/cloud_read_test.go')
+        for name in ('cloud_read_test.go', 'direct_delivery_probe_test.go'):
+            shutil.copy(repo/'tests/integration'/name,tree/'internal/mcpserver'/name)
         subprocess.run([args.go,'test','./internal/mcpserver','./internal/chatalias',
             './internal/store','./internal/wa','./cmd/whatsapp-mcp','-count=1'] +
             (['-run',args.test_pattern,'-v'] if args.test_pattern else []),cwd=tree,

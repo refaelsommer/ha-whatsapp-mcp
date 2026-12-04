@@ -2201,3 +2201,14 @@ remain pending; no connections, messages or permissions were changed.
 
 Complete local validation after this operator-tool addition: 234 Python tests pass.
 Published images and HA version metadata remain unchanged.
+
+### Direct probe paired TLS/MCP acceptance
+
+Added `TestDirectDeliveryProbeCLIOverPairedTLS` to the pinned-source integration
+runner. Six local cases pass: A/B directions each cover successful delivery,
+provider confirmation loss and receiver authentication failure. The actual CLI
+runs twice in separate processes per case, retaining the job/receipt and exactly
+one provider dispatch. Real Go MCP/TLS/preflight/query handlers are used; WhatsApp
+delivery is simulated into a separate fixture archive. No live routes or private
+files are involved. Published candidate images are unchanged. Native architecture
+validation of the new operator command is next; live acceptance remains separate.

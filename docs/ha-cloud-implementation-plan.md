@@ -4008,3 +4008,7 @@ redaction and malformed inputs. Full Python suite: **553 passed**;
 remains unauthenticated observation-only, not a live barrier or permission; trusted
 collector, restart exclusion and HA evidence wiring remain unfinished. No Docker
 socket, HA service, live message or permission change was used.
+
+Container-exit observation native run `47430139661` dispatched for source
+`1308e068a60915c27db19f70d88abc2edba63ab5`. Result pending; no Docker access,
+HA deployment, permission change or notification.

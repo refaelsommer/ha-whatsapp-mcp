@@ -30,11 +30,11 @@ Historical entries below retain their original dates and do not renew grants.
 | Area | Current evidence | Still required |
 | --- | --- | --- |
 | Installed services | Read-only HA inventory/details refreshed Dec 4, 2026, 22:04 UTC: A/B 0.1.30 and gateway 0.0.8 all started. Protected; Docker/Supervisor/Core API access disabled. Historical expired pilots passed independently through Dot. | Immutable image/run provenance, current account health, approved maintenance and new live scopes. Started state is not WhatsApp/cloud acceptance. |
-| Runtime candidate | 0.1.33 / 0.0.11 images published and registry-verified, source `df97487`; scoped original tools, candidate reactions and v2 media/recovery code. | Installation and account-specific production acceptance. Publishing operator code does not rebuild these images. |
+| Runtime candidate | 0.1.34 / 0.0.12 images published and registry-verified, source `3b016bf`; scoped original tools, reactions, v2 media/recovery and default-off managed runtime. Native `47447304416` and publication `47448013448` passed. | Installation and account-specific production acceptance. Publishing operator code does not rebuild these images. |
 | Tool transport/permissions | Original catalog/schema preservation plus A/B synthetic TLS coverage for messages, mutations, groups, metadata, listings and original media. Native run `47396246193` passed all four jobs. | Every production parity-matrix row still requires appropriately scoped independent Dot evidence. |
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
 | Operator preservation source | Explicit source inventories, private-file HMAC reader, bound Supervisor snapshots, two-pass drift checks and private-stdin operator command. Full synthetic file-to-journal pipeline passed both architectures in `47441785459`; command implementation run `47442373200` passed; expanded private-stdin/key entry-point run `47442672862` passed both architectures. | Exact deployed source/profile/root bindings, actual private state and source authenticity, maintenance/recovery/health evidence and trusted rollout integration. No operator command has run against live HA. |
-| Unpublished managed-runtime source | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest local Python suite: 628 passed, 1 Linux-only skip; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Latest native result, complete lifecycle fault acceptance, reviewed publication/cutover and actual Pi/runtime coverage before claiming a held live barrier. These changes are not in published 0.1.33 images. |
+| Managed-runtime candidate | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest local Python suite: 651 passed, 1 Linux-only skip; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Approved cutover, managed activation and actual Pi/runtime coverage before claiming a held live barrier. Included in published 0.1.34 candidates; activation remains default-off. |
 | HA admin review candidate | Explicit-refresh custom element, bounded Supervisor read adapter and reproducible offline admin-only registration bundle; 3 bundle tests and 8 Node tests and synthetic desktop/mobile browser checks passed. Adapter native run `47444226640` passed both architectures. | Actual HA registration/compatibility, durable consent/coordinator integration and approved deployment. No install/update controls or live reads. |
 | Optional setup panel source | Explicit candidate-only ingress profile; fixed generic route view; supervised UID/GID 65531 with no supplementary groups/effective capabilities; private data/options prerequisite. Native identity run `47438218861`, storage-prerequisite run `47438620216` and actual private-file denial probe `47438969624` passed both architectures. | Trusted full setup observations, external coordinator/consent wiring and actual HA provisioning/ingress acceptance. No panel image published or installed. |
 | Unpublished recovery source | Authenticated ticket origin, bounded correlated inspection, explicit unknown/terminal invocation review, saved exact requests and offline resume command. The preceding native runs through `47427562450` passed; no automatic replay or admission release. | Trusted supervisor/runtime-outcome review, orphan/unattributed ticket procedures, operational recovery UI and actual Pi failure/recovery evidence. |
@@ -47,8 +47,8 @@ for unavoidable owner/Dot steps. The full goal remains active; preparation and
 native tests alone do not complete it. No HA notifications while the mute remains.
 
 The latest source integrates managed runtime responsibility, but the integration
-is **default-off, unpublished and uninstalled**. The 0.1.33 / 0.0.11 bundle row
-refers only to its immutable published source. An implementation note or Git push
+is **default-off and uninstalled**, now included in published 0.1.34 / 0.0.12
+images at exact source `3b016bf`. Operator/admin UI source remains separate. An implementation note or Git push
 must never be read as a new image, deployed feature or renewed live grant.
 
 Immediate independent engineering priorities:
@@ -4806,3 +4806,18 @@ jobs passing. Publication run `47448013448` was dispatched for accounts 0.1.34,
 gateway 0.0.12 and reactions=true. Track that same run to completion, then verify
 all index/platform/config/layer hashes independently before adding catalog entries.
 HA versions remain 0.1.30/0.0.8. No deployment or live scope is authorized by this.
+
+### Candidate publication and independent verification complete
+
+Publication `47448013448` succeeded for all six platform images and all three
+indexes, using source `3b016bf2bab915deb852dadf254bbf7aa8ff9073`. Independent anonymous
+verification streamed every unique layer and checked all manifest/config/layer
+sizes and hashes, labels, architecture membership and index response digests.
+Accounts 0.1.34 / gateway 0.0.12 are now in the reviewed artifact catalog, with
+all index, platform and configuration digests in the release note.
+
+After adding the fifth reviewed bundle, full local regression ran 652 tests:
+651 passed, one Linux-only skip. README, current-status table, independent queue
+and acceptance handoff now identify the new published candidate. No HA version
+metadata, deployment, permissions or live grants changed. Managed activation
+remains default-off; optional UI and operator integrations are not installed.

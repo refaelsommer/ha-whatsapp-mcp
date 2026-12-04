@@ -7,7 +7,7 @@ the invocation/reply flow with the Mac off still need acceptance. See the
 [current engineering status and remaining gates](docs/ha-cloud-implementation-plan.md#current-engineering-and-remaining-gates)
 and [recorded media results](docs/cloud-media-results-2026-12-04.md).
 
-The newer [0.1.33 account / 0.0.11 gateway candidate bundle](docs/cloud-candidate-0.1.33.md)
+The newer [0.1.34 account / 0.0.12 gateway candidate bundle](docs/cloud-candidate-0.1.34.md)
 is published and fully registry-verified, but is **not installed**. Repository HA
 version fields remain unchanged. Historical acceptance windows do not authorize
 new live calls, and 2 GB synthetic storage tests do not prove 2 GB cloud transfers.
@@ -15,10 +15,10 @@ This candidate additionally supports explicitly configured v2 upload jobs
 up to 24 hours; existing v1 limits and live policies are unchanged. See the
 [large-file timing gate](docs/media-transfer-budget.md) before selecting limits.
 
-Newer **unpublished source** adds optional managed shutdown, durable supervision
-records and offline invocation recovery. It is default-off and has not been
-installed on HA or included in that published bundle. Git updates alone do not
-update HA images or Dot's approved tool inventory. The
+The published candidate includes optional managed shutdown and durable
+supervision. Activation remains default-off and uninstalled. The separate offline
+invocation recovery/operator tools are not cloud tools or an automatic installer.
+Git updates alone do not update HA images or Dot's approved tool inventory. The
 [operator-only recovery guide](docs/cloud-invocation-recovery.md) is an offline
 maintenance reference, not a set of cloud tools or permission for Dot to run them.
 

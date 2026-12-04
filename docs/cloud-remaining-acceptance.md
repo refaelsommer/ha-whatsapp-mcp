@@ -12,7 +12,7 @@ one consolidated owner/Dot handoff.
 | --- | --- |
 | Last verified installation | Both account apps 0.1.30; gateway 0.0.8. Reinspect before maintenance; this is not a current health assertion. |
 | Independent Dot passes | A/B cloud health, synthetic bytes, bounded reads/text, original-tool reads with emoji, and 35-byte upload/download. [Recorded results](cloud-media-results-2026-12-04.md). |
-| Latest reviewed runtime candidate | Accounts 0.1.33 and gateway 0.0.11, source `df97487f6b3beddd8416926a8246e0a794a107b8`. [Exact immutable artifacts and rollback limits](cloud-candidate-0.1.33.md). Published and verified, not installed. |
+| Latest reviewed runtime candidate | Accounts 0.1.34 and gateway 0.0.12, source `3b016bf2bab915deb852dadf254bbf7aa8ff9073`. [Exact immutable artifacts and rollback limits](cloud-candidate-0.1.34.md). Published and verified, not installed. |
 | New operator code | Installer planning, journaling, bounded transport, explicit outcome reconciliation and preservation-key storage. Not a connected installer or owner-consent UI; newer source is not automatically included in published runtime images. |
 | Remaining end-to-end evidence | Physical Pi cleanup, actual failure recovery, general capability acceptance, large cloud transfers, and owner-authored invocation/edited-invocation → Slack → Dot → permitted WhatsApp reply with Mac off. |
 

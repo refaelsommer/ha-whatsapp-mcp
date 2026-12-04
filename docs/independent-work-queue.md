@@ -7,14 +7,15 @@ no questions or blocked status while independent work remains.
 
 ## Engineering that can proceed without Dot
 
-Current unpublished source: both generated parents supervise controller,
+Current candidate runtime: both generated parents supervise controller,
 publisher, media and backend behind the default-off maintenance switch. Shutdown
 uses acknowledged admission closure, clean-exit checks and a durable runtime
 completion handshake. Invocation recovery has correlated inspection, exact saved
-review requests and an offline resume command. These changes are not included in
-the published 0.1.33 / 0.0.11 images or the last verified installed 0.1.30 / 0.0.8.
+review requests and an offline resume command. These changes are now included in
+the published, registry-verified 0.1.34 / 0.0.12 candidate, with managed activation
+default-off. The last verified installation remains 0.1.30 / 0.0.8.
 
-The latest full Python suite ran 632 tests: 631 passed and 1 Linux-only skip. Integrated lifecycle native run
+The latest full Python suite ran 652 tests: 651 passed and 1 Linux-only skip. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
 on ARM64 and AMD64. Offline runtime-review run `47429463688` also passed. Container-exit observation run `47430139661` passed on `1308e06`. Keep the active
 [source/deployment status table](ha-cloud-implementation-plan.md#current-engineering-and-remaining-gates)
@@ -807,8 +808,9 @@ or cloud-visible management method exists.
   must still supply this store and actual owner/admin consent.
 - [x] Prepare the next runtime candidate release record with exact source/profile,
   publication verification steps and managed-runtime activation/rollback limits.
-- [ ] Publish and independently registry-verify candidate 0.1.34 / 0.0.12 only after
-  exact-source native run `47447304416` passes; preserve current HA version fields.
+- [x] Publish and independently registry-verify candidate 0.1.34 / 0.0.12: native
+  run `47447304416` and publication `47448013448` passed; all six images and three
+  indexes independently verified. HA version fields remain unchanged.
 - [x] Verify the expanded joined-review/private-file fixture natively: run
   `47446856063` passed both architecture pipeline steps and all four jobs on
   `ac29f77`. Publication source `3b016bf` still requires its separate run result.

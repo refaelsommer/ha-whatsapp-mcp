@@ -165,6 +165,12 @@ is intentionally not marked complete on storage-only evidence.
       case-variant/missing constraints and blocked broad-lookup fallback.
       Contact/profile/number recipient gates and group-info's distinct read
       policy are tested separately; synthetic fixtures grant no live access.
+      Additional A/B TLS flows exercise original `get_media`, `message_receipts`
+      and `fetch_older_messages`: exact document bytes, same-ID foreign chat
+      rejection, own-message receipts/timestamps, distinct history states, bounded
+      request arguments, alias changes and expiry. Read grants are independent
+      of the send-recipient list. Small synthetic attachments do not prove
+      production media limits, delivery or history completeness.
 - [ ] Forwarding checks both source-read and destination-send permissions.
       Synthetic SDK acceptance now passes for both accounts: exact source chat,
       message ID and destination constraints; omitted/changed fields denied before

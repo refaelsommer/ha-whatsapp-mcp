@@ -655,3 +655,41 @@ contacts for one query. `list_chats` is likewise not a substitute for an exact
 identity grant. Do not broaden to either tool when an approved identity lookup
 fails. Provider identity metadata, profile bytes and group membership remain
 private even though these tools do not send messages.
+
+
+### Attachment, receipt and older-history reads
+
+`get_media` requires an explicitly approved `chat_jid` and `message_id`. It returns
+MCP content rather than a structured file job: image/sticker content as an image,
+audio as audio, and documents/other files as an embedded resource. Save/decode the
+actual binary content and verify expected size/hash; a `whatsapp://media/...`
+resource identifier is not a public download URL. Message-text permission does
+not imply attachment permission. Do not infer large-file viability from a small
+inline response; use the separately approved job-based download path for tested
+bounded transfers and follow its release/expiry rules.
+
+`message_receipts` requires `chat_jid` and the exact `message_id` of a message
+sent by this account. It returns overall `status` and observed per-recipient
+`delivered_at`, `read_at`, `played_at` values when available. The overall status
+is the furthest reported state of any recipient, not proof all recipients reached
+it. Missing receipts/timestamps are absence of observed evidence; do not fabricate
+read/delivery times or infer non-delivery. Receipt access is separate from sending
+or reading message text.
+
+`fetch_older_messages` requests older history from the paired phone for an exact
+`chat_jid`. Its `count` is 1–50 (default 50); `wait_seconds` is 1–60 (default 30).
+Use the values granted in the current packet and within the measured transport
+budget. It can change the local archive even in read-only mode. It is not merely
+a query of already stored messages, and it has no closed date-window input.
+
+The returned status is `pending`, `no_older_messages` or `fetched`, with `fetched`
+and `oldest_timestamp` metadata. A pending response does not prove success or
+no older history. These fields are not a transcript or contiguous reading proof:
+only advance a reading checkpoint after separately authorized reads of actual
+messages. Repeating this original tool is a new request, not polling a durable
+media job. Do not expand the count/wait or re-request history automatically after
+uncertainty. Existing archive access does not itself authorize fetching older data.
+
+These three reads need server-side cloud source constraints independently of the
+write-recipient list. Alias remapping, scope expiry or an unavailable message must
+not trigger a broader chat search, attachment download or historical fetch.

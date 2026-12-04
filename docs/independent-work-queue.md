@@ -93,6 +93,8 @@ no questions or blocked status while independent work remains.
   typing, including implicit unpinning and explicit typing-recipient rules.
   Sixteen A/B TLS identity/profile cases cover aliases, exact image bytes,
   backend read-policy differences and denial before unrelated lookups.
+  Additional A/B TLS attachment/receipt/history flows verify bytes, observed
+  receipt data and pending/fetched/empty history status without broadening reads.
   Dot guidance now distinguishes search relevance and unbounded historical
   scope from approved time-window reads; live acceptance remains open.
 - [ ] Complete one setup experience, compatibility checks and partial-upgrade

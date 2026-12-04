@@ -2629,3 +2629,21 @@ live invocation behavior. Dot guidance documents phone-versus-AUTO fields and
 which metadata tools also apply recipient policy. All five local Go package
 suites passed after those final fixture changes. Native validation of these
 new metadata cases remains pending; no real identities were looked up.
+
+
+### Attachment, receipt and history reads — December 4
+
+Added A/B synthetic TLS flows for original `get_media`, `message_receipts` and
+`fetch_older_messages`. Fixtures verify exact embedded document bytes, no private
+media reference leakage, source/message identity, own-message receipt times,
+distinct history statuses, exact count/wait bounds, alias changes and expiry.
+The send-recipient allowlist intentionally differs from the approved read source,
+exercising independent cloud read authorization. Dot guidance now explains binary
+MCP resource content, observed receipt limitations, history side effects and
+checkpoint rules. All five local Go package suites passed; no actual files or
+history were read, and synthetic results do not prove production transfer limits.
+Native validation of the newer identity and attachment/history cases is pending.
+
+Native run `47393244147` passed all four jobs for `68263bd`: ARM64/AMD64 tests and
+builds, plus PostgreSQL on both architectures. This includes status/call and
+chat-action coverage, but predates the newer identity and attachment/history tests.

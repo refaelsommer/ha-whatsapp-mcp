@@ -94,6 +94,23 @@ This stage supersedes any earlier ordering that put live reads before synthetic 
 - [ ] Update HA Documentation tabs, generic Dot guide and release notes.
 - [ ] Retire Mac scripts as the default only after both accounts pass.
 
+## Unified installation experience
+
+Owner requirement (2026-12-04): keep three isolated containers, but present one
+end-to-end product/setup experience. One Git repository owns the full system.
+
+- [ ] Provide one setup entry point covering Person A, Person B and the cloud gateway.
+- [ ] Detect/report missing components, versions and configuration without displaying secrets.
+- [ ] Present a single readiness checklist with separate account results and actionable next steps.
+- [ ] Coordinate compatible updates and rollback; distinguish required updates from optional ones.
+- [ ] Test fresh installation and upgrade instructions on HA, including partial failure and retry.
+- [ ] Document which steps HA or ChatGPT requires the owner to approve manually.
+
+This is a UX requirement, not evidence that HA supports an atomic three-app
+installation. Validate supported orchestration before promising one-click install.
+Do not give the gateway HA administration access merely to hide installation steps.
+Keep the gateway's runtime independent of a Mac and preserve separate account data.
+
 ## Deployment boundaries
 
 A tunnel health response proves connectivity, not WhatsApp authorization or file

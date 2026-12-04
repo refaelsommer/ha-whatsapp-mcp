@@ -162,3 +162,14 @@ release without deleting journal evidence. Refresh catalogs to remove live tools
 and verify both synthetic health routes. Existing production WhatsApp apps and
 Mac integrations remain unchanged. Rollback cannot unsend a delivered message.
 Do not revoke or recreate working tunnel identities as incidental rollback.
+
+## One product, three containers
+
+The owner selected separate Person A, Person B and gateway containers with one
+user-facing installation experience. Keep all source, tests and documentation in
+this repository. Design one setup entry point, combined readiness reporting and
+coordinated version/update guidance; avoid making users assemble unrelated guides.
+Supported HA installation orchestration and manual approval requirements must be
+verified before implementing or advertising one-click installation. Setup must
+not require granting the runtime gateway HA administration permissions.
+This UX requirement does not authorize live WhatsApp access or permission changes.

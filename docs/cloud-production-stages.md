@@ -1,6 +1,6 @@
 # Production cloud migration: scope, approval and recovery
 
-Status: **offline read policy implemented; HTTPS transport implemented offline; identity endpoint and live wiring pending**. Applies separately
+Status: **offline read policy implemented; HTTPS transport implemented offline; identity patch added; live wiring pending**. Applies separately
 to Person A and Person B. Synthetic cloud acceptance passed on 2026-12-04; see
 [the evidence](cloud-synthetic-results-2026-12-04.md). No approval to read or write
 WhatsApp is inferred from those tests or from permission-free synthetic writes.
@@ -250,7 +250,25 @@ JSON/SSE, invalid credentials, untrusted certificates, disallowed tools/URLs,
 redirects, size limits, response IDs, upstream tool errors and timeout. No live
 upstream was called. The transport is not yet startup-wired or packaged.
 
-`resolve_chat_reference` is the proposed upstream single-reference identity tool;
-it does not yet exist in the deployed WhatsApp servers. Implement and test it
-without broad chat searches before using this adapter. Verify against the real
+`resolve_chat_reference` is the new upstream single-reference identity tool;
+it does not yet exist in the deployed WhatsApp servers. The source patch now
+implements it without broad chat searches. Verify against the real
 pinned Go MCP server in an isolated fixture before preparing a release.
+
+## Upstream identity implementation checkpoint
+
+Both account build contexts now apply the identical `cloud-read-identity.patch`.
+It registers `resolve_chat_reference` only when the process environment explicitly
+sets `HA_DOT_CLOUD_READ_IDENTITY=true`. Existing run/config files do not set that
+flag, so existing catalogs remain unchanged even in an otherwise rebuilt image.
+The method validates one AUTO alias/JID, resolves the current account-local map,
+canonicalizes the identity and queries only that one archived chat. Unknown
+references fail; it neither fetches history nor sends messages nor grants access.
+
+Tests prove direct/alias equivalence, changed-map resolution, unknown/invalid
+reference rejection and default-hidden discovery. The checksum-verified pinned
+source accepts both identical complete patch sequences, and all Go suites in
+internal/mcpserver, internal/chatalias, internal/store, internal/wa and
+cmd/whatsapp-mcp passed locally using Go 1.27.3. Native container builds and
+HTTP adapter integration against this real server are still pending.
+No image was released, app updated, flag enabled or live account contacted.

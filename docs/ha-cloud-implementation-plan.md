@@ -287,3 +287,8 @@ HTTPS adapter progress: bounded verified-TLS MCP transport is implemented offlin
 with five TLS fixture tests; all 49 local tests pass. The authoritative identity
 endpoint, real pinned-server compatibility tests, packaging and live wiring are
 still pending. No deployment or credential/configuration changes occurred.
+
+Identity resolver: identical opt-in source patches are included in both account
+build contexts; default catalogs are unchanged. Fresh pinned-source patch
+application and five Go package suites passed. Real-server adapter compatibility,
+container builds, configuration wiring and owner-approved activation remain pending.

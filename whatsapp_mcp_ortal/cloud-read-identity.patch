@@ -1,0 +1,120 @@
+--- a/internal/mcpserver/tools.go
++++ b/internal/mcpserver/tools.go
+@@ -23,6 +23,13 @@
+ 
+ func registerTools(s *mcp.Server, t *tools) {
+ 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true}
++
++	// Only an explicitly configured future cloud-read deployment exposes this tool.
++	if os.Getenv("HA_DOT_CLOUD_READ_IDENTITY") == "true" {
++		mcp.AddTool(s, &mcp.Tool{Name: "resolve_chat_reference",
++			Description: "Resolve exactly one account-local chat reference to its archived identity. Does not grant read or write permission.",
++			Annotations: readOnly}, t.resolveChatReference)
++	}
+ 
+ 	mcp.AddTool(s, &mcp.Tool{
+ 		Name:        "connection_status",
+--- /dev/null
++++ b/internal/mcpserver/identity.go
+@@ -0,0 +1,46 @@
++// SPDX-License-Identifier: MPL-2.0
++package mcpserver
++
++import (
++	"context"
++	"errors"
++	"regexp"
++
++	"github.com/StephanMeijer/whatsapp-mcp/internal/chatalias"
++	"github.com/modelcontextprotocol/go-sdk/mcp"
++)
++
++type ResolveChatReferenceIn struct {
++	ChatRef string `json:"chat_ref" jsonschema:"one explicit account-local AUTO alias or chat JID"`
++}
++type ResolveChatReferenceOut struct {
++	JID  string `json:"jid"`
++	Name string `json:"name"`
++}
++
++var identityJID = regexp.MustCompile(`^[0-9]+(-[0-9]+)?@(s\.whatsapp\.net|g\.us|lid)$`)
++
++// Resolve exactly one reference; never list chats or fetch WhatsApp history.
++func (t *tools) resolveChatReference(ctx context.Context, _ *mcp.CallToolRequest, in ResolveChatReferenceIn) (*mcp.CallToolResult, ResolveChatReferenceOut, error) {
++	var empty ResolveChatReferenceOut
++	if len(in.ChatRef) == 0 || len(in.ChatRef) > 128 {
++		return nil, empty, errors.New("invalid chat reference")
++	}
++	resolved, err := chatalias.Resolve(in.ChatRef)
++	if err != nil || !identityJID.MatchString(resolved) {
++		return nil, empty, errors.New("chat reference unavailable")
++	}
++	canonical := t.canonicalChat(ctx, resolved)
++	if !identityJID.MatchString(canonical) {
++		return nil, empty, errors.New("chat identity unavailable")
++	}
++	chats, err := t.store.ChatsByJID(ctx, []string{canonical})
++	if err != nil {
++		return nil, empty, errors.New("chat identity unavailable")
++	}
++	chat, ok := chats[canonical]
++	if !ok {
++		return nil, empty, errors.New("chat identity unavailable")
++	}
++	return nil, ResolveChatReferenceOut{JID: canonical, Name: chat.Name}, nil
++}
+--- /dev/null
++++ b/internal/mcpserver/identity_test.go
+@@ -0,0 +1,52 @@
++// SPDX-License-Identifier: MPL-2.0
++package mcpserver
++
++import (
++	"context"
++	"github.com/StephanMeijer/whatsapp-mcp/internal/store"
++	"github.com/StephanMeijer/whatsapp-mcp/internal/storetest"
++	"testing"
++)
++
++func TestResolveChatReferenceScopedAndLiveMapping(t *testing.T) {
++	t.Setenv("HA_DOT_CLOUD_READ_IDENTITY", "true")
++	st := storetest.New(t)
++	const other = "31600000099@s.whatsapp.net"
++	if err := st.Save(context.Background(), []store.Chat{{JID: alice, Name: "Approved fixture"}, {JID: other, Name: "Other fixture"}}, nil); err != nil {
++		t.Fatal(err)
++	}
++	path := aliasRegistry(t, alice)
++	cs := connect(t, &fakeWA{}, st, Options{ReadOnly: true})
++	for _, ref := range []string{alice, testAlias} {
++		var out ResolveChatReferenceOut
++		result := call(t, cs, "resolve_chat_reference", map[string]any{"chat_ref": ref}, &out)
++		if result.IsError || out.JID != alice || out.Name != "Approved fixture" {
++			t.Fatalf("unexpected identity: %+v", out)
++		}
++	}
++	writeAlias(t, path, other)
++	var changed ResolveChatReferenceOut
++	call(t, cs, "resolve_chat_reference", map[string]any{"chat_ref": testAlias}, &changed)
++	if changed.JID != other {
++		t.Fatal("stale alias resolution")
++	}
++	for _, ref := range []string{"", "AUTO_UNKNOWN", "AUTO_FFFFFFFFFFFFFFFFFFFFFFFF", "31600000088@s.whatsapp.net", "fixture", "@g.us", "status@broadcast"} {
++		if !call(t, cs, "resolve_chat_reference", map[string]any{"chat_ref": ref}, nil).IsError {
++			t.Fatalf("accepted invalid reference %q", ref)
++		}
++	}
++}
++
++func TestResolveChatReferenceHiddenByDefault(t *testing.T) {
++	t.Setenv("HA_DOT_CLOUD_READ_IDENTITY", "false")
++	cs := connect(t, &fakeWA{}, storetest.New(t), Options{})
++	catalog, err := cs.ListTools(context.Background(), nil)
++	if err != nil {
++		t.Fatal(err)
++	}
++	for _, tool := range catalog.Tools {
++		if tool.Name == "resolve_chat_reference" {
++			t.Fatal("identity tool enabled without configuration")
++		}
++	}
++}

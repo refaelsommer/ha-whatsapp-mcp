@@ -242,3 +242,10 @@ invalid configuration leaves legacy routing available without registering cloud
 access. Startup tests pass, and the candidate main patch compiles in the patched
 source. Release Dockerfiles and HA/TLS configuration still exclude this route;
 protected provisioning and build revision injection remain to be integrated.
+
+An isolated build-context assembler now wires the candidate code, startup patch,
+compiled checkout revision, account-bound private-file provisioning and exact
+Nginx TLS route for both accounts. It does not modify release contexts. Five local
+tests pass for private modes, disabled/failure behavior, account separation and
+source assembly. Native CI has new A/B image build steps; their first result is
+pending. No version manifests, live settings or tunnel targets have changed.

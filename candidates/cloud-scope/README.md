@@ -133,3 +133,29 @@ disabled mode and legacy route preservation. The direct-tunnel process candidate
 accepts the dedicated `/cloud/mcp` URL. The HA entrypoint, protected file
 provisioning, image revision injection and exact Nginx TLS route still need wiring;
 the current released proxy does not expose `/cloud/mcp`. No live access has changed.
+
+## Isolated HA build contexts
+
+`scripts/prepare_cloud_account_candidate.py` now assembles temporary Person A/B
+build contexts without editing either release directory. It copies the shared
+candidate Go code and startup patch, embeds the CI checkout revision, adds private
+configuration provisioning to the entrypoint, and adds an exact `/cloud/mcp`
+Nginx route only when provisioning succeeds. Both candidates default to disabled.
+The account binding is fixed in each generated entrypoint and cannot be supplied
+by a caller, display label or policy file. Existing recipient/send settings and
+legacy TLS routes are unchanged.
+
+Candidate options are `cloud_endpoint_enabled`, `cloud_endpoint_token` (HA
+password field) and `cloud_endpoint_policy` (manifest JSON string). Credentials
+must be entered through protected HA configuration, never prompts or source.
+The helper rejects legacy-token reuse, wrong-account/ambiguous input and symlinked
+storage, writes private files atomically, and disables cloud activation on any
+failure. Go then independently checks the actual catalog/build and full manifest.
+HA options remain on disk and may be included in backups; protect those backups.
+
+Five local provisioning/assembly tests pass for both accounts. Native CI now
+builds both generated images on ARM64 and AMD64 without publishing or installing
+them; results for this new step are pending. These directories are **build-only
+candidates**, not installable release packages: copied release metadata/image
+references are not a new version announcement. Do not install them in HA or point
+working tunnels at them before concrete scope approval and release verification.

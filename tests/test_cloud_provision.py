@@ -1,0 +1,101 @@
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+REPO = Path(__file__).parents[1]
+sys.path.insert(0, str(REPO / 'candidates/cloud-scope'))
+sys.path.insert(0, str(REPO / 'scripts'))
+from cloud_provision import configure_cloud, cloud_nginx_location
+from prepare_cloud_account_candidate import prepare
+
+
+class CloudProvisionTests(unittest.TestCase):
+    def options(self, account='a'):
+        return dict(cloud_endpoint_enabled=True, cloud_endpoint_token=account * 32,
+                    cloud_endpoint_policy=json.dumps({'account': 'person-' + account}))
+
+    def configure(self, options, directory, account='a', env=None):
+        return configure_cloud(options, directory, 'person-' + account,
+                               'legacy' * 8, os.getuid(), os.getgid(), env if env is not None else {})
+
+    def test_disabled_does_not_write_or_inherit_activation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = {'HA_DOT_CLOUD_ENABLED': 'true', 'HA_DOT_CLOUD_ACCOUNT': 'person-other'}
+            self.assertFalse(self.configure({}, root, env=env))
+            self.assertEqual(list(root.iterdir()), [])
+            self.assertEqual(env, {'HA_DOT_CLOUD_ENABLED': 'false', 'HA_DOT_CLOUD_ACCOUNT': 'person-a'})
+
+    def test_both_accounts_write_private_files_and_exact_route(self):
+        for account in ('a', 'b'):
+            with tempfile.TemporaryDirectory() as tmp:
+                root, env = Path(tmp), {}
+                opts = self.options(account)
+                self.assertTrue(self.configure(opts, root, account, env))
+                self.assertEqual(env['HA_DOT_CLOUD_ENABLED'], 'true')
+                self.assertEqual((root / 'cloud/token').read_text(), account * 32)
+                self.assertEqual((root / 'cloud/policy.json').read_text(), opts['cloud_endpoint_policy'])
+                self.assertEqual((root / 'cloud').stat().st_mode & 0o777, 0o700)
+                for file in (root / 'cloud').iterdir():
+                    self.assertEqual(file.stat().st_mode & 0o777, 0o600)
+                    self.assertFalse(file.name.startswith('.provision-'))
+                self.assertEqual(cloud_nginx_location(False), '')
+                self.assertIn('location = /cloud/mcp', cloud_nginx_location(True))
+                self.assertNotIn('media-download', cloud_nginx_location(True))
+
+    def test_invalid_or_cross_account_config_is_generic_and_disabled(self):
+        bad_options = [self.options('b'), dict(self.options(), cloud_endpoint_token='legacy' * 8),
+                       dict(self.options(), cloud_endpoint_policy='{"account":"person-a","account":"person-b"}'),
+                       dict(self.options(), cloud_endpoint_policy='PRIVATE_INVALID_JSON')]
+        for options in bad_options:
+            with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()) as log:
+                env = {}
+                self.assertFalse(self.configure(options, Path(tmp), env=env))
+                self.assertEqual(env['HA_DOT_CLOUD_ENABLED'], 'false')
+                self.assertNotIn('PRIVATE_INVALID_JSON', log.getvalue())
+                self.assertFalse((Path(tmp) / 'cloud').exists())
+
+    def test_symlink_and_partial_write_fail_without_activation(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(tmp)
+            outside = root / 'outside'
+            outside.mkdir()
+            (root / 'cloud').symlink_to(outside, target_is_directory=True)
+            self.assertFalse(self.configure(self.options(), root))
+            self.assertEqual(list(outside.iterdir()), [])
+            (root / 'cloud').unlink()
+            with patch('cloud_provision.os.replace', side_effect=OSError('private failure')):
+                env = {}
+                self.assertFalse(self.configure(self.options(), root, env=env))
+                self.assertEqual(env['HA_DOT_CLOUD_ENABLED'], 'false')
+                self.assertEqual(list((root / 'cloud').iterdir()), [])
+
+    def test_isolated_build_contexts_include_same_code_and_account_binding(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            contexts = []
+            for account in ('a', 'b'):
+                output = Path(tmp) / account
+                prepare(REPO, output, account, 'a' * 40)
+                contexts.append(output)
+                entrypoint = (output / 'run.py').read_text()
+                self.assertIn("'person-" + account + "'", entrypoint)
+                compile(entrypoint, 'candidate-run.py', 'exec')
+                dockerfile = (output / 'Dockerfile').read_text()
+                self.assertIn('mcpserver.CloudBuildRevision=${CLOUD_BUILD_REVISION}', dockerfile)
+                self.assertIn('patch -p1 < /tmp/cloud-main.patch', dockerfile)
+                self.assertNotIn('_test.go', ' '.join(p.name for p in (output / 'cloud_scope').iterdir()))
+                self.assertIn('cloud_endpoint_enabled: false', (output / 'config.yaml').read_text())
+                with self.assertRaises(ValueError):
+                    prepare(REPO, output, account, 'a' * 40)
+            self.assertEqual((contexts[0] / 'cloud_provision.py').read_bytes(),
+                             (contexts[1] / 'cloud_provision.py').read_bytes())
+
+
+if __name__ == '__main__':
+    unittest.main()

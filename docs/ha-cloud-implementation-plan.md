@@ -555,3 +555,10 @@ configuration mounts only `/cloud/mcp`; the direct tunnel candidate accepts that
 path. The candidate hook compiles but is not applied by release Dockerfiles.
 HA provisioning, Nginx TLS routing and trusted image revision injection remain
 pending, along with native CI for these newer changes and live approval gates.
+
+Added isolated A/B candidate context assembly with shared protected provisioning,
+fixed account binding, compiled build revision and the exact `/cloud/mcp` TLS
+route. Five local tests pass, including symlink/partial-write failure cases and
+disabled defaults. Native CI now builds both complete candidate images on each
+architecture; the new run remains pending. Release source contexts and version
+metadata are unchanged, and these build-only candidates are not HA install plans.

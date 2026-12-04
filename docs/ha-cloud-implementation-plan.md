@@ -2308,3 +2308,26 @@ using exact validated runtime source `df97487f6b3beddd8416926a8246e0a794a107b8`.
 The [candidate record](cloud-candidate-0.1.33.md) separates this pending build
 from the earlier verified bundle. Registry verification and catalog admission
 remain pending; root HA version metadata is unchanged.
+
+### Extended-staging candidate publication and verification PASS
+
+Publication run 47383492521 completed successfully. Anonymous checks verified
+all six account/gateway platform images and all three index response digests
+for source `df97487f6b3beddd8416926a8246e0a794a107b8`. Accounts 0.1.33 and gateway
+0.0.11 are now in the reviewed artifact catalog; exact hashes and rollback
+boundaries are recorded in `cloud-candidate-0.1.33.md`. Nothing was installed.
+HA version metadata remains accounts 0.1.30 / gateway 0.0.8.
+
+The verifier now checks the index response against its registry digest header,
+rejects conflicting declared sizes for reused layers, and optionally writes a
+public-digests-only JSON report after all requested components pass. Four
+regression tests cover successful output, index mismatch, reused-layer size
+conflict, corrupted bytes, wrong provenance and incomplete architectures.
+
+An additional rollout-journal subprocess test exits abruptly after committing
+a claim. Reopening releases the dead process lock, retains the unknown operation
+and rejects another submission. This is process-crash evidence, not a physical
+Pi power-loss or live Supervisor test. No HA calls or notifications occurred.
+
+Full local validation after the new catalog entry and verifier tests: 257 Python
+tests passed. Operator-only changes do not alter the published runtime source.

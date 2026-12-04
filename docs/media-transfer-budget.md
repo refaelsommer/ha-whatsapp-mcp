@@ -1,7 +1,7 @@
 # Large-file transfer timing gate
 
-Both published account implementations currently allow 256 KiB raw upload
-chunks and a maximum one-hour upload job. The unpublished v2 source now permits
+Both account implementations allow 256 KiB raw upload chunks. Published
+candidates through 0.1.32 / 0.0.10 cap jobs at one hour; candidate 0.1.33 / 0.0.11 permits
 an explicitly configured `job_seconds` up to 86400 (24 hours); v1 remains capped
 at one hour. The trusted admission policy can expire earlier;
 retries retain the original acceptance time and never renew the deadline.
@@ -43,8 +43,9 @@ The calculator still defaults to 3600 seconds. Neither example creates a grant.
 - Validate the implemented longer v2 ceiling against those results. Coordinated
   Python/Go admission, grant, ledger, payload and archive configuration support
   is in source, with retry/restart and expiry tests. No existing policy is
-  extended, and active-job/storage quota accounting remains enforced. A new
-  reviewed build and explicit rollout/scope approval are still required.
+  extended, and active-job/storage quota accounting remains enforced. The new
+  build is reviewed and registry-verified; explicit rollout/scope approval and
+  live acceptance are still required.
 - Evaluate a separately authenticated bulk path if sequential MCP calls cannot
   meet the target. Do not assume private Library links are Pi-downloadable or
   that a new public upload service is approved.

@@ -99,6 +99,39 @@
           }
         }
       }
+    },
+    {
+      "id": "accounts-0.1.33_gateway-0.0.11",
+      "evidence_document": "cloud-candidate-0.1.33.md",
+      "components": {
+        "person-a": {
+          "index_digest": "sha256:c1f3941813b06346d83b61cc9ff7db393a62670cf6398f940b0be1f75a12629d",
+          "platforms": {
+            "amd64": "sha256:01c9815c569245c404c84fbf2b8371a1f352c969831498a54a14f06bc680522a",
+            "arm64": "sha256:232241979a9ccd089711426b7b6f5c2ad72d28a5cc71dc043c3253a013351e1e"
+          },
+          "revision": "df97487f6b3beddd8416926a8246e0a794a107b8",
+          "version": "0.1.33"
+        },
+        "person-b": {
+          "index_digest": "sha256:42934978e062a37c02ddc51b5de86982f7943a1564d5c7f58f5c9751f9928714",
+          "platforms": {
+            "amd64": "sha256:5d1454ed1fc93ee5962c9903869f0507882f779284d5e9b311ae271a7a606554",
+            "arm64": "sha256:aba482e7cf6ed7a40905dd906cce421f19d59ee794b41da4d5ce8383031b552d"
+          },
+          "revision": "df97487f6b3beddd8416926a8246e0a794a107b8",
+          "version": "0.1.33"
+        },
+        "gateway": {
+          "index_digest": "sha256:5af015fa05bb7dcdb354d63aef956c22ae47d62c2d29992200cf3933ae061ed1",
+          "platforms": {
+            "amd64": "sha256:4b60cd4fe1001c880d1a4fbc8a8ec0c5e80eb774fba4d935baafde6b8af96959",
+            "arm64": "sha256:9cfd734a082be72fe37845eb729df05b18ec43496b78a5a723e2ac79254ea604"
+          },
+          "revision": "df97487f6b3beddd8416926a8246e0a794a107b8",
+          "version": "0.0.11"
+        }
+      }
     }
   ]
 }

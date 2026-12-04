@@ -206,7 +206,7 @@ Do not advertise symmetric 2 GB support. At 256 KiB, a 2 GB file needs roughly
 7,630 upload calls, excluding retries/control calls. Tool overhead, model/runtime
 handling and a one-hour approval window may make this impractical. Measure the
 actual cloud path; do not assume passing 512 KiB locally establishes usability.
-Unpublished v2 source now supports an explicitly configured maximum 24-hour job,
+Published candidate 0.1.33 / 0.0.11 supports an explicitly configured maximum 24-hour v2 job,
 with the same fixed retry deadline, earlier policy expiry and one-hour provider
 request bound. This does not change the installed pilots or prove throughput;
 see [the timing gate](media-transfer-budget.md).

@@ -22,9 +22,19 @@ After publication, anonymously verify registry manifests, platform sets, labels
 and every unique layer's size/hash without retaining image payload files:
 
 ```sh
-python3 scripts/verify_release_images.py ACCOUNT_VERSION --revision SOURCE_SHA
-python3 scripts/verify_release_images.py GATEWAY_VERSION --revision SOURCE_SHA --components gateway
+python3 scripts/verify_release_images.py ACCOUNT_VERSION --revision SOURCE_SHA --reactions true --report-json /private/path/account-digests.json
+python3 scripts/verify_release_images.py GATEWAY_VERSION --revision SOURCE_SHA --reactions true --components gateway --report-json /private/path/gateway-digests.json
 ```
+
+Use the reaction profile actually validated for that source. The optional JSON
+reports contain public version/source/index/platform digests only and are written
+after all requested components pass. Always check the command exit status; an
+older report at a reused path is not evidence of a later failed invocation.
+The verifier hashes the index response and requires its `Docker-Content-Digest`
+header to match. Reused layers must retain the same declared byte count and
+remain anonymously accessible in each repository. Reports do not prove installed
+HA provenance or authorize rollout; add reviewed catalog entries only after all
+three component checks pass.
 
 An unavailable/private package is a failed HA pull gate, not permission to bypass
 verification or put registry credentials into a Dot prompt. Fix package

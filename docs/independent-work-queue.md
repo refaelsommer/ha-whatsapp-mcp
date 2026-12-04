@@ -15,7 +15,8 @@ no questions or blocked status while independent work remains.
   has been extended. An offline calculator and [acceptance gates](media-transfer-budget.md)
   separate assumptions from actual cloud throughput. Native run 47382569621
   passed both architectures and PostgreSQL jobs on source `df97487`.
-  Publication and production maximum-size acceptance remain open.
+  Publication and registry verification passed for 0.1.33 / 0.0.11.
+  Production maximum-size acceptance remains open.
 
 - [x] Complete native validation of schema-export/spool-failure changes and
   publication-profile checks: runs 47353493062 (`36c8e9c`) and 47354379682
@@ -27,8 +28,9 @@ no questions or blocked status while independent work remains.
   and fully registry-verified; exact source, digests and rollback boundaries are
   recorded in [the earlier bundle record](cloud-candidate-0.1.31.md). The updated
   [0.1.32 / 0.0.10 bundle](cloud-candidate-0.1.32.md) is also published and fully
-  registry-verified, including recovery, retention and parser fixes. Neither
-  candidate is installed.
+  registry-verified, including recovery, retention and parser fixes. The latest
+  [0.1.33 / 0.0.11 bundle](cloud-candidate-0.1.33.md) adds opt-in longer v2 staging
+  and is also fully verified. These candidates are not installed.
 - [ ] Complete production media authorization beyond single-file pilot grants,
   including scoped admission, bounded concurrency and cross-account disk admission.
   The candidate now wires account-bound policy, atomic admission, per-account
@@ -87,7 +89,7 @@ no questions or blocked status while independent work remains.
   Supported Supervisor behavior is now documented; the offline rollout planner
   rejects store-version mismatches and unsafe downgrade assumptions.
   A durable rollout journal now records intent before an operation, preserves
-  known job IDs, and makes lost receipts/restarts non-retryable. Seven local
+  known job IDs, and makes lost receipts/restarts non-retryable. Eight local
   fixture tests cover sequential verification, partial failure and immutable
   bindings. There is no connected Supervisor executor yet.
   Installer UI, coordinated upgrade execution and live partial-upgrade recovery

@@ -1,8 +1,8 @@
 # Candidate bundle: accounts 0.1.33 and gateway 0.0.11
 
-Status: publication queued; not yet registry-verified, installed or approved for
-live access. HA version fields remain accounts 0.1.30 / gateway 0.0.8.
-The previous fully verified candidate remains 0.1.32 / 0.0.10.
+Status: published and independently registry-verified; not installed or approved
+for live access. HA version fields remain accounts 0.1.30 / gateway 0.0.8.
+The previous verified 0.1.32 / 0.0.10 bundle remains available as a separate record.
 
 ## Exact runtime source and evidence
 
@@ -13,10 +13,12 @@ passed both architecture jobs, including 245 Python tests per architecture,
 Go/TLS acceptance and image builds, and both PostgreSQL jobs.
 
 Publication [run 47383492521](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47383492521)
-uses that exact source. Its workflow revision is a later operator-only commit;
-the explicit `source_revision` selects the runtime source above. No success or
-digest verification is claimed yet. Add the bundle to the reviewed artifact
-catalog only after independently verifying every platform and index digest.
+completed successfully using that exact source. Its workflow revision is a later operator-only commit;
+the explicit `source_revision` selects the runtime source above. Anonymous
+verification passed for all six platform images: manifest/config/layer sizes and
+hashes, source/version/reaction labels and both platform entries. All three index
+response hashes matched their registry digest headers. No image payloads or
+credentials were persisted. The reviewed artifact catalog now includes this bundle.
 
 ## Changes since 0.1.32 / 0.0.10
 
@@ -50,6 +52,14 @@ it or erase the ledger to force startup. The earlier candidate's schema and
 reaction rollback boundaries also apply. Supervisor does not support pinning
 an arbitrary old image by adding a version to an install/update URL.
 
-Pending: publication success, six platform artifact checks, three index digest
-checks, artifact catalog update, approved HA acceptance and independent Dot
-large-file tests. None can be inferred from native success alone.
+Pending: approved HA deployment/acceptance, physical storage/resource checks and
+independent Dot large-file tests. Publication and registry integrity do not prove
+installed health, delivery, cleanup or cloud performance.
+
+## Verified immutable digests
+
+| Component | Index | ARM64 | AMD64 |
+| --- | --- | --- | --- |
+| Person A | `sha256:c1f3941813b06346d83b61cc9ff7db393a62670cf6398f940b0be1f75a12629d` | `sha256:232241979a9ccd089711426b7b6f5c2ad72d28a5cc71dc043c3253a013351e1e` | `sha256:01c9815c569245c404c84fbf2b8371a1f352c969831498a54a14f06bc680522a` |
+| Person B | `sha256:42934978e062a37c02ddc51b5de86982f7943a1564d5c7f58f5c9751f9928714` | `sha256:aba482e7cf6ed7a40905dd906cce421f19d59ee794b41da4d5ce8383031b552d` | `sha256:5d1454ed1fc93ee5962c9903869f0507882f779284d5e9b311ae271a7a606554` |
+| Gateway | `sha256:5af015fa05bb7dcdb354d63aef956c22ae47d62c2d29992200cf3933ae061ed1` | `sha256:9cfd734a082be72fe37845eb729df05b18ec43496b78a5a723e2ac79254ea604` | `sha256:4b60cd4fe1001c880d1a4fbc8a8ec0c5e80eb774fba4d935baafde6b8af96959` |

@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 import sys
+import subprocess
 import tempfile
 import unittest
 
@@ -79,6 +80,26 @@ class RolloutJournalTests(unittest.TestCase):
         self.journal.verify('person-a', self.observe('person-a', True))
         self.journal.claim('person-b', self.observe('person-b'))
         with self.assertRaises(RolloutError): self.journal.record_job('person-b', 'operation_a')
+
+    def test_abrupt_process_exit_retains_claim_and_releases_owner_lock(self):
+        self.journal.close()
+        script = '''import json,os,sys
+sys.path.insert(0,sys.argv[1])
+from cloud_rollout_journal import RolloutJournal
+value=json.load(sys.stdin)
+journal=RolloutJournal(sys.argv[2],value['snapshot'],value['bindings'],'arm64')
+journal.claim('person-a',value['observation'])
+os._exit(23)
+'''
+        result = subprocess.run([sys.executable, '-c', script,
+            str(Path(__file__).parents[1]/'scripts'), str(self.path)],
+            input=json.dumps(dict(snapshot=self.snapshot,bindings=self.bindings,
+                                  observation=self.observe('person-a'))),
+            text=True,capture_output=True,timeout=10)
+        self.assertEqual(result.returncode,23,result.stderr)
+        self.journal = self.open()
+        self.assertEqual(self.journal.status()['components'][0]['state'],'unknown')
+        with self.assertRaises(RolloutError): self.journal.claim('person-a',self.observe('person-a'))
 
     def test_changed_store_or_baseline_and_out_of_order_calls_do_not_claim(self):
         with self.assertRaises(RolloutError): self.journal.claim('person-b', self.observe('person-b'))

@@ -110,9 +110,9 @@ receipt require an independently reviewed reconciliation procedure; no unsafe
 receipt is insufficient to prove the old operation is no longer running.
 No automatic restore, uninstall, tunnel recreation or WhatsApp retry exists.
 
-Seven local tests cover ordered completion, receipt loss/restart, known-job
+Eight local tests cover ordered completion, receipt loss/restart, known-job
 recovery, observation mismatch, failure, no-op verification, immutable binding,
-exclusive ownership and fresh installation. They use supplied fixture
+exclusive ownership, abrupt process exit without closing the journal and fresh installation. They use supplied fixture
 observations only. A live Supervisor adapter, permission/maintenance enforcement,
 recovery-point verification, supported job-state translation and HA acceptance
 remain to implement and verify.

@@ -16,8 +16,9 @@ Quota must cover one maximum-size file and be at most 2,000,000,000 bytes;
 reserve must be 64 MiB–2,000,000,000 bytes. Policy timestamps are nonnegative
 integer Unix seconds through year 9999; the policy window is at most seven days,
 and each job lasts at most 24 hours when explicitly configured with
-`job_seconds` (1–86400). This extended limit is an unpublished source change,
-newer than the 0.1.32 / 0.0.10 candidate; those images retain the one-hour limit.
+`job_seconds` (1–86400). This extended limit is published and registry-verified
+in candidate 0.1.33 / 0.0.11, not installed. Earlier 0.1.32 / 0.0.10 images retain
+the one-hour limit.
 Existing v1 parsers reject v2 input and exact-file v1 grants remain capped at
 one hour. No installed policy is changed by this implementation.
 Candidate provisioning now selects the parser from the explicit version, writes

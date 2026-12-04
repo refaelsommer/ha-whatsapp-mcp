@@ -50,6 +50,9 @@ no questions or blocked status while independent work remains.
   needs durable replacement tombstones; native validation of this change remains.
 - [ ] Complete optional capability/recipient/source authorization cases and
   message-fidelity coverage for text, captions, quotes, edits and reactions.
+  Cloud argument checks now reject duplicate keys and alternate case spellings
+  of constrained fields before backend dispatch; all five local Go suites pass.
+  Native validation of this parser correction remains pending.
   Identical reaction event identities with conflicting payloads now converge to
   hidden conflict state until a newer event arrives. Local SQLite tests cover
   restart, identity merge, cloud Unicode output and concurrent target deletion.

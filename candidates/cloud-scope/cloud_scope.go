@@ -10,6 +10,7 @@ import (
 	"io"
 	"reflect"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/StephanMeijer/whatsapp-mcp/internal/chatalias"
@@ -17,6 +18,14 @@ import (
 )
 
 func decodeCloudJSON(raw []byte, target any) error {
+	check := json.NewDecoder(bytes.NewReader(raw))
+	check.UseNumber()
+	if err := checkCloudJSON(check, 0); err != nil {
+		return err
+	}
+	if _, err := check.Token(); err != io.EOF {
+		return errors.New("invalid cloud JSON value")
+	}
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	if err := decoder.Decode(target); err != nil {
@@ -120,7 +129,26 @@ func CloudScope(grants []CloudGrant, clock func() time.Time) (mcp.Middleware, er
 				if !ok {
 					return denied()
 				}
-				raw, err := chatalias.Arguments(call.Params.Name, call.Params.Arguments)
+				// Validate before alias rewriting, which otherwise discards duplicate
+				// object keys. Scope and upstream decoding must see one meaning.
+				original := call.Params.Arguments
+				if len(original) == 0 {
+					original = json.RawMessage(`{}`)
+				}
+				var originalArgs map[string]any
+				if decodeCloudJSON(original, &originalArgs) != nil || originalArgs == nil {
+					return denied()
+				}
+				// encoding/json matches struct fields case-insensitively. A second
+				// spelling must not override an exact constrained field downstream.
+				for field := range grant.arguments {
+					for supplied := range originalArgs {
+						if supplied != field && strings.EqualFold(supplied, field) {
+							return denied()
+						}
+					}
+				}
+				raw, err := chatalias.Arguments(call.Params.Name, original)
 				if err != nil {
 					return denied()
 				}

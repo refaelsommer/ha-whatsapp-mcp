@@ -2089,3 +2089,14 @@ Corrected current production/media summary text that still described the
 completed 35-byte download pilot as pending; physical HA cleanup and newer
 candidate acceptance remain pending. Historical checkpoint sections retain their
 revision-specific scope.
+
+### Scope parser consistency correction
+
+Found and reproduced a Go struct-decoding mismatch: exact cloud constraints
+could check `recipient` while a second `Recipient` key overrode it downstream.
+The candidate rejects alternate case spellings of constrained fields and
+validates duplicate keys/depth before alias normalization. Local regression tests
+cover both ordering variants, uppercase, duplicate exact keys, nested duplicates
+and an unambiguous control. All five patched Go package suites pass with reaction
+support enabled. No live calls or grants changed. Published 0.1.31 does not include
+this correction; native validation of source `79d1bce` predates it.

@@ -159,3 +159,54 @@ func TestCloudCutoverOriginalReadSchemasAndExactWindow(t *testing.T) {
 		t.Fatal("read alias remapping bypassed scope")
 	}
 }
+
+// The real Go JSON decoder accepts case-insensitive struct-field spellings.
+// Prove the policy prevents an argument accepted here from changing downstream.
+func TestCloudScopeRejectsAmbiguousArgumentSpellings(t *testing.T) {
+	var control struct {
+		Recipient string `json:"recipient"`
+	}
+	if err := json.Unmarshal([]byte(`{"recipient":"approved","Recipient":"other"}`), &control); err != nil || control.Recipient != "other" {
+		t.Fatal("fixture no longer reproduces the downstream case-insensitive override")
+	}
+	now := time.Now()
+	scope, err := CloudScope([]CloudGrant{{Tool: "fixture_operation", StartsAt: now.Add(-time.Minute), ExpiresAt: now.Add(time.Hour),
+		Arguments: map[string][]json.RawMessage{"recipient": {json.RawMessage(`"approved"`)}}}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	handler := scope(func(_ context.Context, _ string, req mcp.Request) (mcp.Result, error) {
+		var decoded struct {
+			Recipient string `json:"recipient"`
+		}
+		if err := json.Unmarshal(req.(*mcp.CallToolRequest).Params.Arguments, &decoded); err != nil {
+			t.Fatal(err)
+		}
+		if decoded.Recipient != "approved" {
+			t.Fatal("scope changed during downstream decoding")
+		}
+		calls++
+		return &mcp.CallToolResult{}, nil
+	})
+	for _, raw := range []string{
+		`{"recipient":"approved","Recipient":"other"}`,
+		`{"Recipient":"other","recipient":"approved"}`,
+		`{"recipient":"approved","RECIPIENT":"other"}`,
+		`{"recipient":"other","recipient":"approved"}`,
+		`{"recipient":"approved","recipient":"other"}`,
+		`{"recipient":"approved","metadata":{"key":1,"key":2}}`,
+	} {
+		result, err := handler(context.Background(), "tools/call", &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "fixture_operation", Arguments: json.RawMessage(raw)}})
+		if err != nil || !result.(*mcp.CallToolResult).IsError {
+			t.Fatal("ambiguous arguments not denied")
+		}
+	}
+	if calls != 0 {
+		t.Fatal("ambiguous request reached backend")
+	}
+	result, err := handler(context.Background(), "tools/call", &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "fixture_operation", Arguments: json.RawMessage(`{"recipient":"approved","metadata":{"Upper":"kept","lower":"kept"}}`)}})
+	if err != nil || result.(*mcp.CallToolResult).IsError || calls != 1 {
+		t.Fatal("unambiguous request rejected")
+	}
+}

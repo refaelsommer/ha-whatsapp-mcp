@@ -159,3 +159,16 @@ them; results for this new step are pending. These directories are **build-only
 candidates**, not installable release packages: copied release metadata/image
 references are not a new version announcement. Do not install them in HA or point
 working tunnels at them before concrete scope approval and release verification.
+
+## Unambiguous scoped arguments
+
+The source candidate rejects duplicate JSON object keys before alias rewriting,
+limits nesting to 32 levels and rejects alternate case spellings of constrained
+argument names. Go's struct decoder accepts case-insensitive field names; allowing
+both `recipient` and `Recipient` could make a handler interpret a different target
+from the exact policy comparison. The policy now rejects that shape before
+backend dispatch. Nested arbitrary metadata retains its case-sensitive keys;
+exact duplicate keys are rejected at every depth. Valid original arguments and
+upstream tool schemas remain unchanged. Local tests reproduce the decoder
+mismatch and verify denial plus a valid control; all five Go suites pass.
+This change is newer than published account candidate 0.1.31 and is not deployed.

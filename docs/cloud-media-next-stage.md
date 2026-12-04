@@ -461,3 +461,21 @@ this change. It is newer than native run `47330612157`, which tests pushed commi
 `b3f2425`: ARM64 completed successfully while AMD64 was still building account
 images at the last check. That run cannot prove native validation of this newer
 single-use change; a new exact-revision run is required before release.
+
+## Native candidate and proxy evidence
+
+Native CI [47330612157](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47330612157)
+completed successfully on **ARM64 and AMD64** for source `b3f2425`. It built both
+account images and the gateway candidate, ran Python/Go tests, checked real tunnel
+integration and exercised the candidate TLS routes. It did not deploy those images.
+The later single-use approval fix still requires native validation at its own SHA.
+
+The Nginx container fixture has now been extended to forward a full 256 KiB raw
+media chunk encoded as a realistic MCP JSON request, verify decoded size/SHA-256,
+reject a body declaration above 1 MiB, interrupt a partial upload, and inspect
+explicit writable client/proxy temp directories for retained payload files.
+It uses the actual generated account entrypoint template, with temp paths isolated
+inside the disposable test container. This new check is **pending native execution**;
+Python syntax validation alone does not prove Nginx behavior. Existing cloud proxy
+configuration already disables request/response buffering; no production proxy
+settings or limits were changed for this fixture.

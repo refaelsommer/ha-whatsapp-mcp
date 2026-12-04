@@ -4,6 +4,8 @@ Uses the generated entrypoint's actual Nginx template, not a second approximatio
 No HA options, WhatsApp process or external network connection is used.
 """
 import ast
+import base64
+import hashlib
 import http.client
 import http.server
 import json
@@ -18,6 +20,7 @@ from cloud_provision import cloud_nginx_location
 
 
 class Fixture(http.server.BaseHTTPRequestHandler):
+    aborted = threading.Event()
     def do_POST(self):
         expected = {'/mcp': 'legacy-fixture-' + 'l' * 32,
                     '/cloud/mcp': 'cloud-fixture-' + 'c' * 32}.get(self.path)
@@ -26,8 +29,16 @@ class Fixture(http.server.BaseHTTPRequestHandler):
             return
         assert self.headers.get('Host') == '127.0.0.1:8080'
         body = self.rfile.read(int(self.headers.get('Content-Length', 0)))
-        assert body == b'{"fixture":"cloud-proxy"}'
-        result = json.dumps({'path': self.path, 'fixture': 'ok'}).encode()
+        if len(body) != int(self.headers.get('Content-Length', 0)):
+            self.aborted.set()
+            return
+        if body == b'{"fixture":"cloud-proxy"}':
+            result = json.dumps({'path': self.path, 'fixture': 'ok'}).encode()
+        else:
+            args = json.loads(body)['params']['arguments']
+            payload = base64.b64decode(args['data_base64'], validate=True)
+            assert len(payload) == 262144 and hashlib.sha256(payload).hexdigest() == args['sha256']
+            result = json.dumps({'received': len(payload), 'sha256': args['sha256']}).encode()
         self.send_response(200)
         self.send_header('Content-Type', 'application/json')
         self.send_header('Content-Length', str(len(result)))
@@ -57,11 +68,28 @@ try:
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         context = ssl.create_default_context(cafile=str(cert))
 
-        def request(path, token):
+        chunk = bytes(range(256)) * 1024
+        chunk_hash = hashlib.sha256(chunk).hexdigest()
+        chunk_request = json.dumps({'jsonrpc':'2.0', 'id':1, 'method':'tools/call',
+            'params':{'name':'media_upload_chunk','arguments':{'job':'synthetic_proxy_fixture',
+            'offset':0,'data_base64':base64.b64encode(chunk).decode(),'sha256':chunk_hash}}}).encode()
+        root.chmod(0o755)
+        temporary_paths = [root/'client-body', root/'proxy-body']
+        for temporary in temporary_paths:
+            temporary.mkdir(); temporary.chmod(0o777)
+
+        def no_payload_files():
+            deadline = time.monotonic() + 5
+            while any(p.is_file() for d in temporary_paths for p in d.rglob('*')):
+                assert time.monotonic() < deadline, 'Proxy retained a temporary payload file'
+                time.sleep(0.01)
+
+        def request(path, token, payload=b'{"fixture":"cloud-proxy"}', length=None):
             conn = http.client.HTTPSConnection('127.0.0.1', 8443, context=context, timeout=5)
             try:
-                conn.request('POST', path, b'{"fixture":"cloud-proxy"}',
-                             {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token})
+                headers = {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token}
+                if length is not None: headers['Content-Length'] = str(length)
+                conn.request('POST', path, payload, headers)
                 response = conn.getresponse()
                 return response.status, response.read()
             finally:
@@ -72,6 +100,7 @@ try:
                           {'__builtins__': {}, 'cloud_nginx_location': cloud_nginx_location, 'cloud_ready': enabled})
             config = config.replace('/data/tls-cert.pem', str(cert)).replace('/data/tls-key.pem', str(key))
             config = config.replace('/tmp/mcp-nginx.pid', str(root / 'nginx.pid'))
+            config = config.replace('http {', 'http {\n    client_body_temp_path ' + str(temporary_paths[0]) + ';\n    proxy_temp_path ' + str(temporary_paths[1]) + ';')
             path = root / 'nginx.conf'
             path.write_text(config)
             subprocess.run(['nginx', '-t', '-c', str(path)], check=True,
@@ -95,6 +124,22 @@ try:
                         assert json.loads(body) == {'path': '/cloud/mcp', 'fixture': 'ok'}
                         assert request('/cloud/mcp', 'legacy-fixture-' + 'l' * 32)[0] == 401
                         assert request('/cloud/mcp', '')[0] == 401
+                        status, transferred = request('/cloud/mcp', 'cloud-fixture-' + 'c' * 32, chunk_request)
+                        assert status == 200 and json.loads(transferred) == {'received':262144,'sha256':chunk_hash}
+                        no_payload_files()
+                        # Reject an oversized declaration before accepting its body.
+                        assert request('/cloud/mcp', 'cloud-fixture-' + 'c' * 32, b'', 1048577)[0] == 413
+                        Fixture.aborted.clear()
+                        interrupted = http.client.HTTPSConnection('127.0.0.1',8443,context=context,timeout=5)
+                        interrupted.putrequest('POST','/cloud/mcp')
+                        interrupted.putheader('Authorization','Bearer cloud-fixture-' + 'c' * 32)
+                        interrupted.putheader('Content-Type','application/json')
+                        interrupted.putheader('Content-Length',str(len(chunk_request)))
+                        interrupted.endheaders()
+                        interrupted.send(chunk_request[:131072])
+                        interrupted.close()
+                        assert Fixture.aborted.wait(5), 'Interrupted body did not reach streaming backend'
+                        no_payload_files()
                     assert request('/mcp', 'cloud-fixture-' + 'c' * 32)[0] == 401
                     assert request('/unknown', 'cloud-fixture-' + 'c' * 32)[0] == 404
                 finally:
@@ -108,4 +153,4 @@ finally:
     backend.shutdown()
     backend.server_close()
     thread.join(timeout=5)
-print('Candidate Nginx TLS: disabled/enabled cloud routing, legacy preservation and credential forwarding passed.')
+print('Candidate Nginx TLS: routing, credentials, 256 KiB media chunk integrity, oversized-body rejection and interrupted-upload temp cleanup passed.')

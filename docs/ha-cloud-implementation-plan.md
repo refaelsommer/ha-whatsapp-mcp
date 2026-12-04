@@ -704,3 +704,8 @@ This is unshipped work; the approved original-tool read scope is unchanged.
   allow one job even if the caller changes request key. Local tests pass.
 - [ ] Re-run native CI at the single-use-fix revision before selecting release
   artifacts. Run 47330612157 is for earlier source b3f2425, not this later change.
+
+- [x] Native ARM64 and AMD64 CI run 47330612157 passed at b3f2425, including both
+  generated account images. No deployment occurred.
+- [ ] Validate newer single-use fix and extended Nginx 256 KiB/interrupted-upload
+  cleanup fixture in a fresh native run before selecting release artifacts.

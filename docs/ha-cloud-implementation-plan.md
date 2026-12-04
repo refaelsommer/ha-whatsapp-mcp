@@ -729,3 +729,14 @@ This is unshipped work; the approved original-tool read scope is unchanged.
   owner approval before deploying media or sending any new WhatsApp file.
 
 Current media scope and all remaining gates: [cloud media contract](cloud-media-next-stage.md).
+
+### Incoming media fetcher — offline candidate
+
+- [x] Implement exact-source, account-bound download fetcher with bounded size,
+  SHA-256, expiry and source revalidation, and unlinked descriptor enforcement.
+- [x] Pass targeted synthetic Go tests for both account configurations, including
+  independent failure scenarios and descriptor/path cleanup.
+- [ ] Connect authenticated download jobs/chunks/release, package cleanup patch,
+  validate native images and obtain approval before live download acceptance.
+
+The renewed original-tool read test remains pending independent Dot evidence.

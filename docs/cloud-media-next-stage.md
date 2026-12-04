@@ -197,3 +197,24 @@ python3 -m unittest discover -s tests -q
 
 None of these offline/native checks authorizes a live send or marks the overall
 migration complete. Earlier implementation history remains in Git.
+
+## Incoming attachment fetcher candidate
+
+`candidates/media-bridge/media_download.go` now provides an offline-tested
+background fetcher bound to an account, exact archived chat/message, expiry and
+size ceiling (at most the existing 800 MiB incoming limit). It validates the
+source before and after fetching, computes SHA-256, and accepts only an unlinked
+regular temporary file. Failures close the descriptor and clean an owned legacy
+temporary pathname. Successful callers must close the descriptor on release or
+expiry. This is not yet an exposed MCP download job API.
+
+Targeted pinned-upstream Go tests passed for both account configurations: fixture
+bytes/hash, wrong-account rejection, missing/disappeared source, corrupt hash,
+oversize payload, named-file rejection, deletion and grant expiry during fetch.
+Each failure scenario uses its own store and verifies that it exercised the
+backend and left neither an open descriptor nor a named payload. These are
+synthetic tests, not live WhatsApp downloads or production disk-cleanup evidence.
+
+Pending: authenticated download job/chunk/release lifecycle, restart and expiry
+handling, packaging the incoming cleanup patch, native validation, and explicitly
+approved independent Dot acceptance. No live download access was enabled.

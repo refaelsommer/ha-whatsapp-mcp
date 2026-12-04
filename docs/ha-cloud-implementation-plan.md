@@ -33,7 +33,7 @@ Historical entries below retain their original dates and do not renew grants.
 | Runtime candidate | 0.1.33 / 0.0.11 images published and registry-verified, source `df97487`; scoped original tools, candidate reactions and v2 media/recovery code. | Installation and account-specific production acceptance. Publishing operator code does not rebuild these images. |
 | Tool transport/permissions | Original catalog/schema preservation plus A/B synthetic TLS coverage for messages, mutations, groups, metadata, listings and original media. Native run `47396246193` passed all four jobs. | Every production parity-matrix row still requires appropriately scoped independent Dot evidence. |
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
-| Unpublished managed-runtime source | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest local Python suite: 564 passed; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Latest native result, complete lifecycle fault acceptance, reviewed publication/cutover and actual Pi/runtime coverage before claiming a held live barrier. These changes are not in published 0.1.33 images. |
+| Unpublished managed-runtime source | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest local Python suite: 569 passed; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Latest native result, complete lifecycle fault acceptance, reviewed publication/cutover and actual Pi/runtime coverage before claiming a held live barrier. These changes are not in published 0.1.33 images. |
 | Unpublished recovery source | Authenticated ticket origin, bounded correlated inspection, explicit unknown/terminal invocation review, saved exact requests and offline resume command. The preceding native runs through `47427562450` passed; no automatic replay or admission release. | Trusted supervisor/runtime-outcome review, orphan/unattributed ticket procedures, operational recovery UI and actual Pi failure/recovery evidence. |
 | Media/storage | Synthetic round trips, local/native storage and recovery fixtures; historical 35-byte live round trips. | Progressive actual cloud transfer measurements, Pi physical cleanup/resource inspection and approved fault/restart recovery. No two-way 2 GB claim. |
 | Invocation/reply | Owner/new-message/edit routing and account-local alias implementation; prepared direct probe. | Owner-context invocation → Slack wake → Dot authorized read/reply with physical Mac-off proof. Direct probes do not substitute. |
@@ -4088,3 +4088,17 @@ Transport native run `47431315413` subsequently completed successfully on exact
 source `a4da5a452de795b4a4718b046f5202a75bcd6d65`. Combined collector run
 `47431706953` remains active. The later Unix integration fixture in `17a2c19`
 is not covered by these earlier-source runs.
+
+
+### Operator collection command and guide
+
+Added `cloud_container_collection_cli.py` and `cloud-container-inspection.md` with
+explicit socket/owner/API configuration, exact bounded stdin schema and redacted
+JSON success/error handling. Four focused tests pass, including real subprocess
+failure output, malformed/duplicate/oversized input before transport construction,
+configuration forwarding and generic backend/argument errors. The command wires
+transport and collector but does not authenticate HA identity or perform any live
+mutation. No new Docker access, HA deployment or notifications.
+
+Operator collection command: full Python suite **569 passed**, including the
+previously focused Unix integration test; `git diff --check` passed.

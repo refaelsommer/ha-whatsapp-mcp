@@ -1737,3 +1737,14 @@ using fixture inspections matching the reviewed catalog. The combined path makes
 nine GETs on success and fails after the changed second-pass container without
 retrying. This supplements separate transport and collector tests; it does not
 establish provenance of the installed HA app or test a real Docker daemon.
+
+
+### Operator command
+
+`cloud_container_collection_cli.py` now provides the explicit local command for
+this collection path. It consumes bounded strict JSON bindings on stdin and
+requires the socket path, owner UID and API version as arguments. It does not
+discover identity, stop services, initialize state, authorize work or run rollout.
+Argument/input/backend failures return generic JSON with exit code 2; successful
+redacted observation returns 0 while authority flags remain false. See the full
+[input schema and operator instructions](cloud-container-inspection.md).

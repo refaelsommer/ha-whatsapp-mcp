@@ -63,6 +63,32 @@ class MediaLedgerTests(unittest.TestCase):
         self.assertEqual(self.ledger.db.execute('SELECT count(*) FROM retired_transfers').fetchone()[0], 0)
         self.assertEqual(self.begin()['state'], 'unknown_outcome')
 
+    def test_retirement_transaction_and_terminal_state_eligibility(self):
+        jobs = {}
+        for key in ('cancelled', 'expired', 'interrupted', 'dispatching'):
+            jobs[key] = self.begin(key)['job']
+        self.ledger.cancel('a', jobs['cancelled'])
+        # Restart converts pending jobs to interrupted, never retryable sends.
+        self.ledger.close()
+        self.ledger = MediaLedger(self.temp.name, clock=lambda:self.now)
+        jobs['expired'] = self.begin('expire_after_restart')['job']
+        jobs['dispatching'] = self.begin('dispatch_after_restart')['job']
+        self.verify(jobs['dispatching'])
+        self.ledger.claim('a', jobs['dispatching'], 'a'*64)
+        self.now = 1100 + 30 * 86400
+        self.ledger.capacity = 1
+        with self.assertRaises(TransferError):
+            self.ledger.begin('b', 'new', 'c'*64, 31, 'b'*64, self.now + 100)
+        # A denied admission rolls back its accounting changes.
+        self.assertEqual(self.ledger.db.execute('SELECT count(*) FROM retired_transfers').fetchone()[0], 0)
+        self.ledger.capacity = 2
+        self.ledger.begin('b', 'new', 'c'*64, 31, 'b'*64, self.now + 100)
+        retired = {row['job'] for row in self.ledger.db.execute('SELECT job FROM retired_transfers')}
+        for key in ('cancelled', 'expired', 'interrupted'):
+            self.assertIn(jobs[key], retired)
+        self.assertNotIn(jobs['dispatching'], retired)
+        self.assertEqual(self.ledger.status('a', jobs['dispatching'])['state'], 'dispatching')
+
     def test_compaction_preserves_outcomes_and_retry_keys(self):
         jobs = {}
         for key in ('success', 'unknown', 'cancelled', 'expired'):

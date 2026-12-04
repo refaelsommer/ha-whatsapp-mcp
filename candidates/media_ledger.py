@@ -300,8 +300,8 @@ class MediaLedger:
         """Trusted internal result from a separately authorized archive verifier.
 
         Never accept this dictionary from MCP/tool callers or operator guesses.
-        The provider wiring is not implemented yet. This records an archived
-        outgoing attempt, not recipient delivery, and cannot authorize a resend.
+        The default-off private archive verifier supplies this result. It records
+        an archived outgoing attempt, not delivery, and cannot authorize a resend.
         """
         fields = {'account', 'approval', 'grant_fingerprint', 'message_id', 'sent_at', 'observed_at'}
         if type(evidence) is not dict or set(evidence) != fields:

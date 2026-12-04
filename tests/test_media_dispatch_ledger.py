@@ -99,9 +99,24 @@ class DispatchLedgerTests(unittest.TestCase):
         record = self.ledger.db.execute('SELECT * FROM archive_reconciliations WHERE job=?', (job,)).fetchone()
         self.assertEqual(record['previous_state'], 'unknown_outcome')
         self.assertEqual(record['recorded_at'], 1100)
+        # Retirement must preserve every companion record, not just the receipt.
+        tables = ('transfers', 'admissions', 'media_intents', 'dispatch_identities',
+                  'archive_reconciliations')
+        before = {table: tuple(self.ledger.db.execute(
+            f'SELECT * FROM {table} WHERE job=?', (job,)).fetchone()) for table in tables}
+        later = 1400 + 30 * 86400
+        self.ledger.clock = lambda: later
+        self.ledger.capacity = 1
+        other = self.ledger.begin('person-b', 'new', 'c'*64, 35, 'd'*64, later + 100)
+        self.ledger.cancel('person-b', other['job'])
+        self.assertIsNotNone(self.ledger.db.execute(
+            'SELECT job FROM retired_transfers WHERE job=?', (job,)).fetchone())
         self.ledger.compact()
         self.ledger.close()
-        self.ledger = MediaLedger(self.directory, clock=lambda: 5000)
+        self.ledger = MediaLedger(self.directory, clock=lambda: later)
+        for table in tables:
+            self.assertEqual(tuple(self.ledger.db.execute(
+                f'SELECT * FROM {table} WHERE job=?', (job,)).fetchone()), before[table])
         self.assertEqual(self.ledger.record_archive_send('person-a', job, fingerprint, evidence), result)
         self.assertFalse(self.ledger.claim('person-a', job, fingerprint, bind_dispatch_identity=True))
         with self.assertRaises(TransferError):

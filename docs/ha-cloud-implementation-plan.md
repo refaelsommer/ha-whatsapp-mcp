@@ -2072,3 +2072,9 @@ counted. Default admission capacity is 10,000 and total retained capacity is
 source-only, not deployed or included in the published candidate. Actual metadata
 deletion, native validation and production retention sizing remain open.
 No HA notifications, live calls, permissions or installations were performed.
+
+Retirement follow-up: 221 local Python tests pass, including complete companion
+record preservation across accounting retirement/restart/compaction, terminal
+state eligibility, in-flight exclusion and transactional rollback on denied
+admission. Native candidate validation will include these changes. No deployment
+or approval scope changed.

@@ -101,3 +101,61 @@ unsafe redirects. The Go suites passed in all four native ARM64/AMD64 image buil
 Python regression tests passed. Both published image manifests and every payload
 layer were fetched anonymously and hash-verified. A real 2 GB WhatsApp send and HAOS disk/restart observation remain release
 acceptance checks; unit tests do not prove live delivery or transfer speed.
+
+## Dot sees the server tool but cannot call it
+
+A successful raw `tools/list` request proves server discovery, not that Dot's
+active runtime exposes the tool. An assistant's statement about a "local approved
+actions list" is not itself evidence of a particular setting or policy denial.
+Do not repeatedly change HA versions or recipient settings when the server
+already advertises `send_media` and sending is enabled.
+
+Diagnose these layers separately for Personal A and Personal B:
+
+1. **Server:** `tools/list` includes `send_media` and its `source_url` input.
+2. **Client runtime:** the actual callable tool catalog includes this account's
+   namespaced `send_media`. Record its exact callable name, or the concrete
+   discovery/import error. A raw HTTP probe does not satisfy this check.
+3. **Client policy:** distinguish a tool absent from the catalog from a visible
+   tool whose invocation was denied. Capture the non-secret denial reason. Do
+   not change global approvals or bypass the client through direct HTTP calls.
+4. **File access:** identify the requested PDF's actual bytes and size. Small
+   files can use base64 `data` within client request limits and the server's
+   16 MiB limit. Larger files require a direct public HTTPS download URL.
+   A Dot/cloud artifact URI or local file path is not automatically such a URL.
+   `path` refers to a server-configured media folder; these HA apps do not
+   configure one. Do not copy files into HA to work around this.
+5. **Execution:** after discovery and approval are resolved, make only the
+   user-requested send, record its returned message ID, and reconcile unknown
+   delivery outcomes before retrying.
+
+For local Codex-host MCP connections, the supported configuration includes
+`enabled_tools`, `disabled_tools`, and `tool_timeout_sec`. If an allowlist is
+present, preserve it and explicitly include `send_media`; a denylist is applied
+after the allowlist. Approval modes are separate from tool visibility. Restart
+or refresh the appropriate connection after a configuration/schema change.
+For long URL uploads the client timeout must accommodate the one-hour server
+limit. These settings must be checked on the host Dot actually uses, not assumed
+from another Codex session.
+
+Workspace-managed custom MCP plugins have separate tool controls and a Refresh
+action. Newly discovered write tools may need administrator enablement. That is
+a different setup from a direct local MCP connection; identify the actual setup
+before giving UI instructions. A server cannot grant itself client permissions.
+
+Official client references:
+- [MCP connections and local configuration](https://learn.chatgpt.com/docs/extend/mcp)
+- [Workspace plugin discovery and tool controls](https://learn.chatgpt.com/docs/enterprise/apps-and-connectors)
+- [Dot computers and connected apps](https://learn.chatgpt.com/docs/dots?nav=overview)
+
+Diagnostic prompt for Dot:
+
+> Identify which computer/environment and connection provide Personal A and B.
+> For each, report whether `send_media` appears in your actual callable runtime
+> catalog, its exact namespaced tool name if present, and any concrete discovery
+> or policy error. Do not count a manually fetched `tools/list` as runtime access.
+> If a filter is involved, identify its real configuration location and the
+> relevant non-secret `enabled_tools`/`disabled_tools` entries or plugin tool
+> setting. Do not invent a setting or change global permissions. Separately,
+> confirm whether you can supply the requested PDF's bytes or a direct HTTPS URL.
+> Do not send a test document or retry the pending PDF during this diagnosis.

@@ -1,0 +1,76 @@
+"""Verify public A/B release manifests, provenance labels and streamed payload hashes.
+
+Uses only anonymous GHCR pull tokens. No image payloads are saved to disk.
+Run after build-images.yml completes, before changing HA version manifests.
+"""
+import argparse
+import hashlib
+import json
+import re
+from urllib.request import Request, urlopen
+
+ACCEPT=', '.join(('application/vnd.oci.image.index.v1+json',
+    'application/vnd.docker.distribution.manifest.list.v2+json',
+    'application/vnd.oci.image.manifest.v1+json',
+    'application/vnd.docker.distribution.manifest.v2+json'))
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('version')
+    parser.add_argument('--revision',required=True,help='Expected full Git commit SHA')
+    args=parser.parse_args()
+    if not re.fullmatch(r'\d+\.\d+\.\d+',args.version) or not re.fullmatch(r'[a-f0-9]{40}',args.revision):
+        parser.error('Invalid version or revision')
+    seen=set()
+    for account in ('refael','ortal'):
+        repo='refaelsommer/ha-whatsapp-mcp-'+account
+        with urlopen('https://ghcr.io/token?service=ghcr.io&scope=repository:'+repo+':pull',timeout=30) as response:
+            token=json.load(response)['token']
+        def request(path,method='GET'):
+            return urlopen(Request('https://ghcr.io/v2/'+repo+'/'+path,
+                headers={'Authorization':'Bearer '+token,'Accept':ACCEPT},method=method),timeout=60)
+        def document(path,digest=None,size=None):
+            with request(path) as response:data=response.read(4*1024*1024+1)
+            if len(data)>4*1024*1024:raise RuntimeError('Oversized registry document')
+            if digest and 'sha256:'+hashlib.sha256(data).hexdigest()!=digest:
+                raise RuntimeError('Registry document digest mismatch')
+            if size is not None and len(data)!=size:raise RuntimeError('Registry document size mismatch')
+            return json.loads(data)
+        index=document('manifests/'+args.version)
+        architectures=set()
+        for child in index['manifests']:
+            platform=child['platform'];arch=platform['architecture']
+            if platform['os']!='linux' or arch not in ('arm64','amd64') or arch in architectures:
+                raise RuntimeError('Unexpected/duplicate release platform')
+            architectures.add(arch)
+            manifest=document('manifests/'+child['digest'],child['digest'],child['size'])
+            config_ref=manifest['config']
+            config=document('blobs/'+config_ref['digest'],config_ref['digest'],config_ref['size'])
+            labels=config['config']['Labels']
+            if (labels.get('org.opencontainers.image.revision')!=args.revision
+                    or labels.get('org.opencontainers.image.version')!=args.version
+                    or config.get('architecture')!=arch):
+                raise RuntimeError('Image provenance/platform mismatch')
+            for blob in manifest['layers']:
+                digest=blob['digest']
+                if digest in seen:
+                    with request('blobs/'+digest,'HEAD') as response:
+                        if response.status!=200:raise RuntimeError('Layer unavailable anonymously')
+                    continue
+                sha=hashlib.sha256();total=0
+                with request('blobs/'+digest) as response:
+                    while True:
+                        chunk=response.read(1024*1024)
+                        if not chunk:break
+                        sha.update(chunk);total+=len(chunk)
+                if 'sha256:'+sha.hexdigest()!=digest or total!=blob['size']:
+                    raise RuntimeError('Layer size/hash mismatch')
+                seen.add(digest)
+            print(('Person A' if account=='refael' else 'Person B'),arch,
+                  'anonymous manifest/config/layer integrity and provenance PASS',flush=True)
+        if architectures!={'arm64','amd64'}:raise RuntimeError('Incomplete platform manifest')
+    print('Release verified; no credentials or image payload files were persisted.',flush=True)
+
+
+if __name__=='__main__':main()

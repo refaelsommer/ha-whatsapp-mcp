@@ -94,3 +94,18 @@ apps and restart only those apps to remove the identity tools. Keep allow_send,
 allowed_recipients, mappings, WhatsApp databases and existing tunnel identities
 unchanged. Do not revoke shared existing upstream credentials as incidental
 rollback. Preserve the minimal acceptance evidence without chat transcripts.
+
+## Reproducible release artifact verification
+
+After all account image builds and manifest jobs pass, run:
+
+```sh
+python3 scripts/verify_release_images.py 0.1.27 --revision 76406112f28d31821aaf69fbafea86dfb5574cdf
+```
+
+The verifier uses anonymous GHCR pull authorization, checks both Linux platforms,
+manifest/config hashes and sizes, expected source revision/version labels, and
+streams every unique layer through SHA-256 without saving it. A missing/private
+image or integrity/provenance mismatch fails verification. Only after it passes
+may the version manifests be advanced. A passed artifact check still does not
+authorize installation, enabling identity/read scopes or changing permissions.

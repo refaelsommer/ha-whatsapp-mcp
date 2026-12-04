@@ -188,7 +188,8 @@ no questions or blocked status while independent work remains.
   for future original-call/download coverage, with real Unix HTTP fixtures.
   Cross-language interoperability now passes against the actual Python controller;
   optional download lifecycle accounting is implemented; actual startup wiring
-  and original-call accounting remain pending.
+  remains pending; optional original-call middleware is now implemented and
+  passes authorization composition tests in the complete local Go suite.
   Installer UI, coordinated upgrade execution and live partial-upgrade recovery
   remain unfinished.
 - [x] Prepare automated direct-test tooling with exact marker/source binding,
@@ -246,3 +247,7 @@ lifecycle wiring remains unfinished; this test does not close those queue items.
 The optional download hook now tracks fetch plus ready-file lifetime and refuses
 to treat cancellation as a drained worker. Startup activation and durable unknown
 reconciliation remain pending, so the production maintenance barrier stays open.
+
+Optional ordinary MCP middleware now accounts for handler lifetime and preserves
+successful write receipts on accounting failures. Production wiring across cloud
+and legacy routes, detached work and invocation buffering remains unfinished.

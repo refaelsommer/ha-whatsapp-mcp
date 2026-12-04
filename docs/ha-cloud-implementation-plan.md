@@ -2994,3 +2994,23 @@ jobs remain running. That run covers interoperability, not this newer hook.
 Native run `47402901576` is queued for exact source
 `4d1f38dd2779ed9b7b038883de79b6c229f14d1a`, including download lifecycle accounting.
 Result pending; no images published or installed by this validation workflow.
+
+### Optional original MCP call maintenance accounting — December 4
+
+Implemented internal middleware for the full handler lifetime, with unique
+admission tickets, no dispatch after missing admission confirmation, conservative
+unknown outcomes, and an independent bounded finish context. A lost accounting
+reply never changes a successful write receipt or automatically repeats the call.
+Cancellation cannot clear a ticket while its handler still runs. Existing
+CloudScope remains outside the accounting layer in composition tests.
+
+The first five focused tests passed. Added a real Go MCP SDK in-memory A/B test
+for discovery, scope rejection before admission, exact Unicode success receipts,
+and maintenance denial without an additional synthetic effect. Full five-package
+Go validation passed all five packages. These tests use synthetic handlers only and do not
+prove live WhatsApp activity. Startup wiring and detached worker accounting remain
+unfinished. No deployment, permission changes or notifications were performed.
+
+Native interoperability run `47402412449` completed successfully. Download hook
+run `47402901576` is still running at this check; it does not include this newer
+ordinary-call middleware.

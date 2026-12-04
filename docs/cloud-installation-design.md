@@ -657,3 +657,26 @@ pathname checks. Existing callers still close files as before; maintenance uses
 the error to avoid claiming a safe stop. No physical Pi cleanup is proven by this
 hook. Controller provisioning, recovery reconciliation and full startup wiring
 remain required, alongside original MCP calls and other participants.
+
+### Optional ordinary MCP call accounting
+
+Internal `maintenanceCalls` middleware obtains a unique `original_call` ticket
+before invoking a tool handler. It does not alter schemas or arguments, grant
+permission, or register itself. A composition test places existing CloudScope
+outside it, so unauthorized requests never enter accounting or the provider.
+Legacy routes will still require the same hook plus their existing authorization.
+
+The ticket spans actual handler execution, not the caller's cancellation signal.
+Success records a known outcome. Handler errors, tool errors, panics, malformed
+results and cancellation after dispatch record unknown outcomes conservatively.
+Cancellation after admission but before dispatch is known to have no effect.
+Missing admission acknowledgement prevents dispatch; missing finish confirmation
+never changes the original successful receipt or triggers a repeat write. Neither
+credentials nor request content are recorded by this middleware.
+
+This tracks handler lifetime only. Detached/background work must enlist its own
+ticket before the handler returns. Discovery and protocol metadata are passed
+through; they are not WhatsApp operations. The middleware is not wired into either
+live or candidate startup yet. Full stop safety additionally needs all legacy
+routes, invocation events, direct HTTP media paths, asynchronous workers and
+controller provisioning/recovery. It must not be marketed as a complete barrier.

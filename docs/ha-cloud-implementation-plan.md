@@ -25,9 +25,10 @@ Implementation and independent cloud acceptance remain pending; see the
 ## Status
 
 Gateway **0.0.8** and both account apps **0.1.30** are installed and started.
-The bounded media upload pilot is active **13:02:47Z–14:02:47Z** on Dec 4.
-Direct six-tool discovery and connection health pass; independent Dot media
-acceptance and the receipt-bound download phase are pending.
+The bounded media download pilot is active until **14:02:47Z** on Dec 4.
+Independent Dot upload acceptance passed for both accounts; uploads are disabled.
+Direct five-tool download discovery and health pass; independent download and
+cleanup acceptance remain pending.
 The following original-read window is historical and has been replaced:
 The renewed owner-approved original-tool read window is
 **2026-12-04T12:18:18Z through 13:18:18Z** (exclusive; 14:18:18–15:18:18 local).
@@ -1040,3 +1041,17 @@ It applies the same reaction candidate to synthetic Go/TLS suites and both A/B
 container builds on ARM64 and AMD64; it publishes no images and changes no HA
 configuration. Default workflow behavior remains the media candidate. Results
 for this new option must be recorded after the CI run completes.
+
+### Independent media upload PASS; exact download phase active
+
+Dot independently completed both 35-byte sends, stable-key/chunk/commit retries
+and foreign-job rejection. Codex confirmed succeeded receipts directly.
+[Evidence](cloud-media-results-2026-12-04.md). Uploads now disabled; only the
+four exact-receipt download tools plus health are exposed. Original 14:02:47Z
+expiry retained. [Download handoff](dot-media-download-acceptance.md); independent
+download and cleanup evidence remain pending.
+
+Reaction candidate review additionally rejects an embedded snapshot whose parent
+message key names a different conversation, even if its child reaction key is
+local. Targeted synthetic history tests pass. This follow-up is newer than native
+CI run 47341387506 and is not covered by that run.

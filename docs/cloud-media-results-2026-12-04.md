@@ -1,0 +1,45 @@
+# Bounded cloud media acceptance — 2026-12-04
+
+Owner-approved window: 13:02:47Z–14:02:47Z, exclusive expiry. Accounts 0.1.30,
+gateway 0.0.8, source b2d9f03. Existing recipients/tunnels/credentials preserved.
+
+## Upload — independently reported PASS
+
+Dot used only both private cloud plugins and its cloud computer. It generated
+and independently hashed the 35-byte fixture; Base64 and SHA-256 matched the
+[approved contract](dot-media-acceptance.md). No Mac or legacy connections.
+
+| Account | Job | Receipt | Calls UTC |
+| --- | --- | --- | --- |
+| Person A | `media_3f94779e11af878f9a64ecb738e44df2` | `3EB031A2E351EBCD56C676` | 13:08:16–13:09:53 |
+| Person B | `media_37fef8bc1dfb4096f988e2103a5c18d7` | `3EB0985FF1225B6A7C2755` | 13:08:18–13:10:00 |
+
+Both health checks connected/logged_in true, pairing false. Identical begin
+returned the same job; identical chunk retries kept received bytes at 35.
+Commit returned verified, then status succeeded. Repeated commit preserved the
+same job/receipt. Codex independently queried each succeeded ledger receipt
+before switching phases and confirmed the exact IDs above.
+
+Cross-account status queries at 13:10:11Z and 13:10:13Z both rejected without
+foreign job/receipt data. Error was generic `UNKNOWN: McpServerError: media
+coordinator request failed; query status before retrying a committed job`, not
+an explicit account-mismatch code. Record rejection only, not a diagnostic
+classification the server did not provide. Improve safe error taxonomy later.
+
+Both actual namespaces were `mcp__codex_apps__person_a_connectivity_pilot_` and
+`mcp__codex_apps__person_b_connectivity_pilot_`. Used suffixes: connection_status,
+media_begin, media_upload_chunk, media_commit, media_status. media_cancel was
+only discovered. No alternative request keys, downloads or permission changes.
+
+## Download — active, independent acceptance pending
+
+Uploads disabled on both accounts. Exact receipt IDs above bound to separate
+account-specific download configurations, max_bytes=35 and exact fixture SHA-256.
+The original expiry remains 14:02:47Z; no extension. Brief approved A/B restarts
+completed. Direct authenticated discovery exposes only connection_status and
+media_download_begin/status/chunk/release, and both connections remain healthy.
+
+Dot must verify downloaded bytes/hash, retries, isolation, release and rejection
+of post-release reads. HA payload cleanup inspection and expiry remain pending.
+This pilot does not establish 2 GB performance, durable download recovery or
+full production acceptance.

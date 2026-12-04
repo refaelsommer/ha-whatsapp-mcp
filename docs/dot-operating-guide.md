@@ -10,7 +10,8 @@ account's token, aliases or approvals.
 - Installed migration release: **0.1.30** for both accounts, gateway **0.0.8**.
   Credentials, sessions, archives and registries remain separate. The bounded
   media pilot expires **2026-12-04T14:02:47Z**. Exactly one 35-byte fixture per
-  account is authorized; follow [the exact media handoff](dot-media-acceptance.md).
+  account was authorized and both uploads passed. Uploads are now disabled;
+  follow [the exact-receipt download handoff](dot-media-download-acceptance.md).
   Earlier original-tool read grants have been replaced, not broadened.
 - Prefer the account's private cloud plugin when its runtime tools and current
   authorization cover the task. Discover actual tools; never fall back silently

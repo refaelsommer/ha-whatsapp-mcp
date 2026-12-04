@@ -91,11 +91,11 @@ def prepare(repo, output, account, revision, *, reactions=False):
     (output / 'Dockerfile').write_text(dockerfile)
     entrypoint = (output / 'run.py').read_text()
     entrypoint = replace_once(entrypoint, 'from slack_signal import run as run_slack_signal',
-        'from slack_signal import run as run_slack_signal\nfrom cloud_provision import configure_cloud, cloud_nginx_location\nfrom media_provision import configure_media\nfrom media_download_provision import configure_download\nfrom media_supervisor import MediaChild, finish_media_children')
+        'from slack_signal import run as run_slack_signal\nfrom cloud_provision import configure_cloud, cloud_nginx_location\nfrom media_provision import configure_media\nfrom media_reconciliation_provision import configure_archive\nfrom media_download_provision import configure_download\nfrom media_supervisor import MediaChild, finish_media_children')
     entrypoint = replace_once(entrypoint, '    # Local event datagrams',
-        f"    cloud_ready = configure_cloud(cfg, DATA, 'person-{account}', token, UID, GID, env)\n    cloud_ready = configure_download(cfg, DATA, 'person-{account}', cloud_ready, UID, GID, env)\n    media_owner = configure_media(cfg, DATA, 'person-{account}', cloud_ready, UID, GID, env)\n    # Local event datagrams")
+        f"    cloud_ready = configure_cloud(cfg, DATA, 'person-{account}', token, UID, GID, env)\n    cloud_ready = configure_download(cfg, DATA, 'person-{account}', cloud_ready, UID, GID, env)\n    media_owner = configure_media(cfg, DATA, 'person-{account}', cloud_ready, UID, GID, env)\n    configure_archive(cfg, DATA, 'person-{account}', media_owner, UID, GID, env)\n    # Local event datagrams")
     entrypoint = replace_once(entrypoint, '    proc = subprocess.Popen(',
-        f"    media_child = MediaChild(media_owner, 'person-{account}', UID, GID)\n    proc = subprocess.Popen(")
+        f"    media_child = MediaChild(media_owner, 'person-{account}', UID, GID, archive_enabled=env.get('HA_DOT_ARCHIVE_ENABLED') == 'true')\n    proc = subprocess.Popen(")
     entrypoint = replace_once(entrypoint, '        proc.terminate()', '        media_child.stop()\n        proc.terminate()')
     entrypoint = replace_once(entrypoint, '    code = proc.wait()',
         '    code = proc.wait()\n    media_child.stop()')
@@ -122,6 +122,8 @@ def prepare(repo, output, account, revision, *, reactions=False):
     config = ensure_config_fields(config, 'schema', '  cloud_endpoint_enabled: bool?\n  cloud_endpoint_token: password?\n  cloud_endpoint_policy: str?\n')
     config = ensure_config_fields(config, 'options', '  cloud_media_enabled: false\n  cloud_media_config: ""\n')
     config = ensure_config_fields(config, 'schema', '  cloud_media_enabled: bool?\n  cloud_media_config: str?\n')
+    config = ensure_config_fields(config, 'options', '  cloud_archive_enabled: false\n  cloud_archive_config: ""\n')
+    config = ensure_config_fields(config, 'schema', '  cloud_archive_enabled: bool?\n  cloud_archive_config: str?\n')
     config = ensure_config_fields(config, 'options', '  cloud_download_enabled: false\n  cloud_download_config: ""\n')
     config = ensure_config_fields(config, 'schema', '  cloud_download_enabled: bool?\n  cloud_download_config: str?\n')
     config = ensure_config_fields(config, 'options', '  cloud_authorization_status_enabled: false\n')

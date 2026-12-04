@@ -1907,3 +1907,31 @@ Native run [47368600724](https://github.com/refaelsommer/ha-whatsapp-mcp/actions
 was dispatched for exact source `e7a6fc991a4df9f778a1f2b777bc60e221f630fd`,
 reactions enabled, large payload disabled. Last observed queued; no success
 claim yet. This workflow tests/builds candidates without publishing or deploying.
+
+### Candidate HA archive recovery wiring (default off)
+
+Wired archive provisioning into generated A/B entrypoints with default-off
+`cloud_archive_enabled` and empty `cloud_archive_config`. Provisioning requires
+the existing media owner lock, validates fresh exact account/job read scope,
+atomically writes private configuration and recovers only a verified stale
+archive socket. It clears inherited activation on every disabled/error path.
+It never changes recipient lists or send permissions.
+
+Go starts/shuts down the private verifier independently of the public MCP route.
+The Python media child gets an explicit CLI flag with no configuration or secret
+environment added. Its bounded worker waits for local unknown outcome, makes
+at most three reads at least five seconds apart, and stops on success/expiry/
+final failure. In-flight sends are never reconciled and no send is retried.
+Invalid archive configuration retains existing media/WhatsApp behavior.
+
+Local results: 211 Python tests passed, including generated A/B option/default
+checks, provisioning owner/account/expiry constraints, clean environment and
+bounded retry behavior. The full five-package Go suite passed; the subsequent
+A/B match/missing worker round-trip tests passed after routing fixtures through
+the worker. Source is not installed or published. Native verification of this
+new wiring remains pending; no live grant or notification changed.
+
+Native run 47368600724 completed successfully on ARM64 and AMD64 for
+`e7a6fc991a4df9f778a1f2b777bc60e221f630fd`, including the protected archive
+configuration, private round trips and no-follow loader fix. It predates the
+new HA provisioning/worker wiring; those changes need their own native run.

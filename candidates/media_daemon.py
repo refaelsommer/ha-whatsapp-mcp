@@ -11,7 +11,7 @@ from media_provider import LocalWhatsAppProvider
 from media_service import MediaService
 
 
-def run(directory, account, stop, ready=lambda: None, startup_timeout=15):
+def run(directory, account, stop, ready=lambda: None, startup_timeout=15, archive_enabled=False):
     configuration=load_configured_media(directory,account)
     deadline=time.monotonic()+startup_timeout
     while not stop.is_set():
@@ -26,9 +26,18 @@ def run(directory, account, stop, ready=lambda: None, startup_timeout=15):
     service=MediaService(directory,configuration.scope,configuration.quota,reserve=configuration.reserve,protocol=configuration.protocol)
     try:
         service.start();ready()
+        archive = None
+        if archive_enabled:
+            try:
+                from media_reconciliation_worker import ArchiveReconciliationAttempts
+                archive = ArchiveReconciliationAttempts(directory, account, service.ledger)
+            except (ValueError, OSError):
+                print('Archive reconciliation unavailable; existing media service retained.', flush=True)
         while not stop.wait(0.25):
             if not service.healthy:
                 raise RuntimeError('Media coordinator unhealthy')
+            if archive is not None:
+                archive.tick()
         return 0
     finally:
         if not service.close(timeout=30):
@@ -41,12 +50,13 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--account',required=True)
     parser.add_argument('--directory',default='/data/cloud-media')
+    parser.add_argument('--archive-reconcile', action='store_true')
     args=parser.parse_args()
     stop=threading.Event()
     for event in (signal.SIGTERM,signal.SIGINT):
         signal.signal(event,lambda *_:stop.set())
     try:
-        return run(args.directory,args.account,stop)
+        return run(args.directory,args.account,stop,archive_enabled=args.archive_reconcile)
     except Exception:
         print('Media coordinator stopped; inspect job status before retrying.',file=sys.stderr,flush=True)
         return 1

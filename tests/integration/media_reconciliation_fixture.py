@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]/'candidates'))
 from media_admission import MediaAdmissionPolicy
 from media_ledger import MediaLedger, TransferError
 from media_reconciliation import ArchiveSendVerifier, reconcile_configured_archive
+from media_reconciliation_worker import ArchiveReconciliationAttempts
 
 config = json.load(sys.stdin)
 config['policy']['recipients'] = tuple(config['policy']['recipients'])
@@ -36,13 +37,18 @@ with tempfile.TemporaryDirectory() as root:
         protected.write_text(json.dumps(dict(version=1,job=job,approval='fresh_read',grant=asdict(grant),
                                               read_starts=config['read_starts'],read_expires=config['read_expires'])))
         protected.chmod(0o600)
+        worker = ArchiveReconciliationAttempts(protected.parent, policy.account, ledger)
+        worker.tick()
+        assert worker.attempts == 1
         if config['missing']:
+            assert not worker.done
             try: reconcile_configured_archive(protected.parent, policy.account, ledger)
             except TransferError: pass
             else: raise AssertionError('missing archive became success')
             assert ledger.status(policy.account, job)['state'] == 'unknown_outcome'
             assert ledger.db.execute('SELECT count(*) FROM archive_reconciliations').fetchone()[0] == 0
         else:
+            assert worker.done
             result = reconcile_configured_archive(protected.parent, policy.account, ledger)
             assert result['state'] == 'succeeded'
             assert result['receipt'] == ledger.dispatch_identity(policy.account, job, grant.fingerprint())

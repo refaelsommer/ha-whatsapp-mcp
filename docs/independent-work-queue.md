@@ -32,16 +32,14 @@ no questions or blocked status while independent work remains.
   prevents matching simultaneous claims. Verified reconciliation remains open.
   An account-filtered, read-only offline review command and evidence runbook are
   implemented; they cannot change outcomes or clear resend guards.
-  A shared Python/Go planned-message-ID primitive passes local parity tests.
-  An opt-in atomic ledger claim/ID reservation now passes concurrency, restart,
-  collision and rollback tests. V2 now wires provider preflight, actual send-ID
-  use and receipt checks; 203 Python tests and five local Go suites pass. Native
-  validation and independently authorized archive reconciliation remain.
-  Send-ID native validation passed run 47366353148. New unexposed archive-verifier
-  and audited ledger mutation primitives pass local tests. Their private connection now passes A/B round trips; protected
-  configuration and explicit lifecycle helpers now pass configured A/B tests. HA
-  entrypoint provisioning/activation and native validation of this work remain. This work is not
-  included in the already-published 0.1.31 images.
+  V2 binds the persisted send ID through provider preflight, actual send and
+  receipt checks. Native runs 47366353148 (send-ID wiring) and 47368600724
+  (archive configuration/private round trips) passed on both architectures.
+  The newest generated HA entrypoint provisioning and bounded recovery worker
+  pass 211 local Python tests and A/B worker round trips. Default-off options
+  preserve existing permissions. Native validation of the newest wiring and
+  approved live recovery acceptance remain. This work is newer than the
+  already-published 0.1.31 images.
 - [ ] Define and implement safe metadata retention/compaction without erasing
   retry tombstones while replay remains possible.
 - [ ] Complete optional capability/recipient/source authorization cases and

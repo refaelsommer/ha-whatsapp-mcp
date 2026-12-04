@@ -54,10 +54,9 @@ or an expired/disappearing message cannot establish non-delivery.
 
 Keep inconclusive cases unknown. Do not infer that a restart, lost HTTP response
 or storage cleanup means it is safe to send again. A trusted outcome-recording
-primitive, private provider and protected configuration now exist; HA entrypoint
-activation remains unfinished. This inspection command cannot substitute for
-that flow. Any proposed
-replacement needs an explicit owner decision and appropriate current permissions,
+primitive, private provider and protected configuration now exist. The candidate
+HA entrypoint wires them behind default-off options. This inspection command
+cannot substitute for that flow. Any proposed replacement needs an explicit owner decision and appropriate current permissions,
 without silently erasing the original uncertainty or its deduplication history.
 
 Ordinary upstream write tools do not inherit the media job ledger. For a timed-out
@@ -127,8 +126,8 @@ First recording requires evidence observed within the preceding 60 seconds.
 
 These primitives are not exposed through MCP or RPC. Never accept their evidence
 dictionary from Dot, pasted reports or tool arguments. The private provider
-connection and protected read-scope configuration are locally tested; HA
-entrypoint activation is still pending. The earlier
+connection and protected read-scope configuration are locally tested; the candidate HA
+entrypoint is wired behind default-off options. The earlier
 read-only review command cannot perform this mutation; neither primitive is
 enabled by a live listener.
 
@@ -175,11 +174,45 @@ configuration and inactive windows cannot start a listener. Its returned
 listener must be shut down through the existing bounded lifecycle helper.
 `reconcile_configured_archive(directory, account, ledger)` uses the coordinator's
 already-open ledger and exact configured job; it never opens a second ledger
-or bypasses its ownership lock. No existing HA entrypoint or public RPC invokes
-these helpers automatically. Production activation/provisioning remains pending.
+or bypasses its ownership lock. The generated candidate HA entrypoint can invoke these helpers only with the
+explicit options below. No public RPC accepts archive evidence. Installed apps
+and published 0.1.31 images do not include this newer source.
 
 Configured A/B synthetic round trips and Go/Python parser parity pass locally.
 The shared Go loader now uses direct directory-relative no-follow opens rather
 than a root wrapper that accepted a symlink in the new test. The existing media
 configuration symlink test now uses a valid private target, so a permissions
 failure cannot mask unintended symlink following.
+
+## Candidate HA options and bounded recovery
+
+The generated account candidate adds `cloud_archive_enabled` (default `false`)
+and `cloud_archive_config` (default empty). The second option contains the exact
+six-field configuration above. Enabling it requires a fresh owner-approved read
+scope and the existing media coordinator's supervisor ownership. It does not
+enable media sending, expand `allowed_recipients` or expose a new public tool.
+Existing `cloud_media_enabled` provisioning must already succeed. The archive
+flow cannot independently bypass that coordinator or open a competing ledger.
+
+At startup the supervisor clears inherited archive activation, validates the
+account and active read window, atomically writes private `archive.json`, and
+recovers only a verified stale private socket while holding its existing owner
+lock. The Go backend starts the private reader; the Python child receives only
+an explicit `--archive-reconcile` switch, not the configuration or credentials
+in environment variables. Disabled or invalid archive options retain existing
+WhatsApp and media services.
+
+The daemon polls local job state and never reads the archive while a send is
+receiving, verified or dispatching. For a bound unknown outcome it makes at most
+three archive attempts, at least five seconds apart. Success, expiry or final
+failure stops further attempts for that process. Missing records remain unknown;
+no payload is recreated and no send is issued. A process restart may repeat the
+bounded read checks within the same still-active approved window, but a resolved
+job needs no new archive read. Shutdown retains the existing bounded drain and
+ledger ownership order.
+
+Dot uses only currently authorized status tools to observe a resolved receipt;
+archive configuration does not itself authorize any MCP status query or extend
+a cloud grant. If evidence remains unavailable, keep the original job unknown
+and request a separately reviewed recovery scope when the owner is available.
+Do not clear audit records or use a new request key to bypass uncertainty.

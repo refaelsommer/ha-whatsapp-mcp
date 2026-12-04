@@ -8,6 +8,14 @@ from media_supervisor import MediaChild, finish_media_children
 
 
 class MediaSupervisorTests(unittest.TestCase):
+    def test_archive_cli_requires_explicit_boolean_and_no_config_in_environment(self):
+        with patch('media_supervisor.subprocess.Popen') as spawn,patch('media_supervisor.threading.Thread.start'):
+            for enabled in (False, True, 'true'):
+                MediaChild(object(),'person-a',65532,65532,archive_enabled=enabled)
+                args,kwargs=spawn.call_args
+                self.assertEqual('--archive-reconcile' in args[0], enabled is True)
+                self.assertEqual(set(kwargs['env']),{'PATH','PYTHONUNBUFFERED'})
+
     def test_disabled_spawns_nothing_and_enabled_child_gets_no_credentials(self):
         with patch('media_supervisor.subprocess.Popen') as spawn,patch('media_supervisor.threading.Thread.start'):
             MediaChild(None,'person-a',65532,65532).stop();spawn.assert_not_called()

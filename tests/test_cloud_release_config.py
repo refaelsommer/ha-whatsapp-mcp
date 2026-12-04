@@ -65,6 +65,10 @@ class CloudReleaseConfigTests(unittest.TestCase):
                         field = f'  cloud_{option}_enabled: {value}\n'
                         self.assertEqual(result.count(field), 1)
                         result = result.replace(field, '')
+                for field in ('  cloud_archive_enabled: false\n', '  cloud_archive_config: ""\n',
+                              '  cloud_archive_enabled: bool?\n', '  cloud_archive_config: str?\n'):
+                    self.assertEqual(result.count(field), 1)
+                    result = result.replace(field, '')
                 self.assertEqual(result, (REPO / folder / 'config.yaml').read_text())
             output = Path(directory) / 'gateway'
             prepare_gateway(REPO, output)

@@ -1,6 +1,6 @@
 --- a/cmd/whatsapp-mcp/main.go
 +++ b/cmd/whatsapp-mcp/main.go
-@@ -110,5 +110,50 @@
+@@ -110,5 +110,62 @@
  	mediaMux := http.NewServeMux()
  	mediaMux.Handle("POST /media-download", httpx.RequireBearer(cfg.AuthToken, streamMediaHandler(client, st)))
 +	cloudOptions := mcpserver.Options{
@@ -22,6 +22,18 @@
 +				deadline, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 +				defer cancel()
 +				provider.Shutdown(deadline)
++			}()
++		}
++	}
++	if os.Getenv("HA_DOT_ARCHIVE_ENABLED") == "true" && !mediaFailed && mediaRPC != "" {
++		archive, err := mcpserver.StartConfiguredArchiveRead("/data/cloud-media", os.Getenv("HA_DOT_MEDIA_ACCOUNT"), st, true)
++		if err != nil {
++			log.Warn("archive reconciliation disabled: invalid protected read scope")
++		} else {
++			defer func() {
++				deadline, cancel := context.WithTimeout(context.Background(), 5*time.Second)
++				defer cancel()
++				archive.Shutdown(deadline)
 +			}()
 +		}
 +	}

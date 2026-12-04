@@ -14,10 +14,15 @@ container MCP response were verified on both architectures. Local protocol and
 supervisor tests pass. Two tunnel identities and restricted runtime credentials
 were provisioned, and the separate HA pilot was installed. No WhatsApp route
 has been deployed. Initial live startup exposed a server-readiness race; 0.0.2
-waits for local health before starting either tunnel. Plugin registration and
-independent Dot cloud health calls remain unverified. Pilot runtime keys expire
+waits for local health before starting either tunnel. Version 0.0.3 also disables
+upstream OAuth discovery and polls only the MCP channel for this health-only
+server. Version 0.0.3 is deployed on HA; native ARM64/AMD64 CI passed (47298441249).
+Both private health-only plugins are registered and connected in ChatGPT.
+Independent Dot cloud health calls remain unverified. Pilot runtime keys expire
 on 2027-01-03; renew securely before that date if the pilot remains in use.
-Current checkpoint: Handoff 0 — tunnel/plugin provisioning and account eligibility.
+Current checkpoint: Handoff 1 — independent Dot cloud health evidence.
+The custom-plugin creation path is verified; eventual write-tool support is not
+yet proven and must be tested in its later authorized phase.
 The read-only pilot is a new HA app; it does not replace either existing app.
 Research and constraints: [architecture research](ha-always-on-research.md).
 
@@ -32,8 +37,8 @@ Research and constraints: [architecture research](ha-always-on-research.md).
 - [ ] Publish prebuilt release images if selected; pilot currently uses HA source builds.
 - [x] Provision two tunnel identities and restricted runtime credentials (Tunnels Read/Use only).
 - [x] Install the isolated HA pilot with boot/watchdog enabled.
-- [ ] Deploy and verify the 0.0.2 startup-readiness correction.
-- [ ] Connect two approved private plugins to the intended Dot account.
+- [x] Deploy 0.0.3 startup readiness and non-OAuth pilot configuration; both MCP sessions initialize.
+- [x] Register/connect two approved private health plugins in the owner-selected account; Dot inventory verification is next.
 - [ ] Dot calls each health tool from cloud with the Mac disconnected.
 - [ ] Slack wake independently calls both connections; nonce/account match.
 
@@ -168,3 +173,15 @@ absence of duplicate sends. Only after all required tests pass:
 
 The goal is complete only when both production accounts pass this acceptance
 sequence. A user-input wait or successful pilot is an intermediate checkpoint.
+
+## Provisioning evidence — 2026-12-04
+
+- Owner approved the two persistent health-only connections at action time.
+- Both tunnel identities use the selected organization and ChatGPT workspace.
+- Separate runtime keys have only Tunnels Read/Use; all model/file permissions are None.
+- HA pilot 0.0.3 is installed with boot and watchdog enabled; both MCP sessions initialized.
+- ChatGPT confirmed both Person A Connectivity Pilot and Person B Connectivity Pilot connected.
+- Registration discovery traversed the tunnel. This is not an independent Dot tool call.
+- Existing WhatsApp apps, sessions and recipient permissions were not modified.
+- No paid upgrade was accepted. Official tunnel documentation did not establish an explicit zero-cost transport guarantee; do not advertise one.
+- Any future server migration must preserve account isolation and repeat the cloud acceptance tests.

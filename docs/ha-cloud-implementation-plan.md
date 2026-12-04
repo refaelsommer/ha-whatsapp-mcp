@@ -2239,3 +2239,16 @@ This is an offline setup view, not the still-unimplemented HA installer/executor
 Full local Python validation after the HTML report addition: 235 tests pass.
 All isolated visual-QA browser processes exited and their temporary profiles
 were removed. No HA notifications, configuration changes or live calls occurred.
+
+### Large-file timing review
+
+Identified a production timing gap: the current 256 KiB sequential chunks need
+7,630 calls for 2 GB, while v2 job duration is capped at one hour. Added the
+offline `media_transfer_budget.py` calculator and independent Base64-padding,
+expiry-boundary and invalid-input tests. The design/acceptance requirements are
+in `media-transfer-budget.md`; no runtime limit or policy changed. Measured Dot
+throughput and full-size end-to-end delivery remain unverified. No HA notifications
+will be sent under the owner's current instruction.
+
+Validation: all 239 local Python tests passed after this addition. Installed
+versions, published candidate images and HA version metadata are unchanged.

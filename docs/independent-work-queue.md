@@ -7,6 +7,13 @@ no questions or blocked status while independent work remains.
 
 ## Engineering that can proceed without Dot
 
+- [ ] Resolve the large-file timing budget across admission, transport and
+  cleanup. Current 256 KiB chunks require 7,630 sequential calls for 2 GB under
+  a one-hour maximum job deadline. An offline calculator and boundary tests are
+  implemented; [timing design and acceptance gates](media-transfer-budget.md)
+  separate assumptions from actual cloud throughput. No deadline or live
+  permission has been extended. Production maximum-size acceptance remains open.
+
 - [x] Complete native validation of schema-export/spool-failure changes and
   publication-profile checks: runs 47353493062 (`36c8e9c`) and 47354379682
   (`1ec48f4`) passed. Later admission/manager work needs its own native validation.

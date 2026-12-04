@@ -45,7 +45,10 @@ jobs:
           chmod 700 "$RUNNER_TEMP/tunnel-client"
           candidate_args=()
           if [[ "$TEST_REACTIONS" == "true" ]]; then candidate_args+=(--reactions); fi
-          python3 tests/integration/run_cloud_read.py --cloud-scope "${candidate_args[@]}" --tunnel-binary "$RUNNER_TEMP/tunnel-client"
+          python3 tests/integration/run_cloud_read.py --cloud-scope "${candidate_args[@]}" --tunnel-binary "$RUNNER_TEMP/tunnel-client" --catalog-output "$RUNNER_TEMP/cloud-tool-catalog.json"
+          cmp docs/pinned-tool-catalog.json "$RUNNER_TEMP/cloud-tool-catalog.json"
+          python3 scripts/render_tool_reference.py "$RUNNER_TEMP/cloud-tool-catalog.json" "$RUNNER_TEMP/cloud-tool-reference.md"
+          cmp docs/pinned-tool-reference.md "$RUNNER_TEMP/cloud-tool-reference.md"
       - name: Verify container isolation and MCP health
         run: |
           docker run -d --name pilot-test --entrypoint python3 wa-cloud-pilot:test /app/pilot.py

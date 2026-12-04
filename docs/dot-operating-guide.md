@@ -225,6 +225,12 @@ restrictions, free disk requirements and automatic encrypted-spool cleanup.
 
 ## 8. Other server actions
 
+Use the [generated 39-tool reference](pinned-tool-reference.md) for exact pinned
+input fields and the linked JSON catalog for complete input/output schemas and
+annotations. It is exported from synthetic real-SDK catalogs and checked for
+A/B parity; native CI checks that the reference stays synchronized. It includes
+capabilities that may be disabled or unapproved in a particular live connection.
+
 The server also advertises number lookup, connection status, contact search,
 message context, profile pictures, call/status listing, polls, reactions, read
 receipts, chat state, disappearing timers, contact/location sends and other

@@ -1410,3 +1410,14 @@ invite-link requests return the explicit cloud-scope denial before schema or
 provider processing. Filtered discovery still exposes only the approved tools;
 legacy discovery remains unchanged. Targeted rerun passes. No live operations,
 permission changes or HA notifications were performed.
+
+### Complete pinned tool schema reference
+
+Exported all 39 full-profile real-SDK tools from synthetic backends; Person A/B
+catalogs match byte-for-byte. Added a generated input reference plus complete
+input/output JSON schemas and annotations, linked from the README and Dot guide.
+The reference explicitly distinguishes upstream optional fields, stricter cloud
+grants and live authorization. Export requires the actual inventory test, and
+native CI now compares the generated catalog/reference to the checked-in docs
+to catch drift. No live tools or credentials were accessed. The earlier native
+run `47352494646` does not cover this later documentation/export change.

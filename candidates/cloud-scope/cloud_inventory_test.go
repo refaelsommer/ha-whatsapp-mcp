@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -71,6 +72,23 @@ func TestPinnedFullCapabilityInventory(t *testing.T) {
 					}
 				}
 				t.Fatalf("review upstream capability changes: missing=%v added=%v", missing, added)
+			}
+			if output := os.Getenv("CLOUD_TEST_CATALOG_OUTPUT"); output != "" {
+				slices.SortFunc(result.Tools, func(a, b *mcp.Tool) int { return strings.Compare(a.Name, b.Name) })
+				raw, err := json.MarshalIndent(result.Tools, "", "  ")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if account == "person-a" {
+					if err := os.WriteFile(output, append(raw, '\n'), 0600); err != nil {
+						t.Fatal(err)
+					}
+				} else {
+					previous, err := os.ReadFile(output)
+					if err != nil || string(previous) != string(raw)+"\n" {
+						t.Fatal("account tool schemas differ")
+					}
+				}
 			}
 		})
 	}

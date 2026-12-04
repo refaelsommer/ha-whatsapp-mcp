@@ -26,6 +26,7 @@ server discovery passed for both accounts; no media was sent during that check.
 A real 2 GB transfer remains unverified.
 
 - [Complete Dot operating guide](docs/dot-operating-guide.md)
+- [Pinned tool inputs and complete schemas](docs/pinned-tool-reference.md)
 - [Unified cloud setup and offline readiness checks](docs/unified-cloud-setup.md)
 - [Always-on HA connection research](docs/ha-always-on-research.md)
 - [Active implementation plan and acceptance tests for both accounts](docs/ha-cloud-implementation-plan.md)

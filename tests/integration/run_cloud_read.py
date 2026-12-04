@@ -21,10 +21,13 @@ def main():
     parser.add_argument('--media-cleanup',action='store_true',help='Also apply the unshipped media cleanup candidate')
     parser.add_argument('--tunnel-binary',help='Optional verified tunnel-client v0.0.22 binary for local direct-transport acceptance')
     parser.add_argument('--test-pattern',help='Run only matching Go tests, with verbose evidence')
+    parser.add_argument('--catalog-output',help='Export synthetic full-capability tool schemas; requires --cloud-scope and the inventory test')
     parser.add_argument('--cloud-scope',action='store_true',help='Test the unshipped generic cloud permission middleware')
     parser.add_argument('--reactions',action='store_true',help='Test the unshipped reaction storage candidate')
     parser.add_argument('--media-bridge',action='store_true',help='Test the unshipped account-local media MCP bridge')
     args=parser.parse_args()
+    if args.catalog_output and (not args.cloud_scope or args.test_pattern not in (None, 'TestPinnedFullCapabilityInventory')):
+        parser.error('--catalog-output requires --cloud-scope and the full suite or exact inventory test')
     repo=Path(__file__).resolve().parents[2]
     patches=['media-stream','activity-events','edit-events','invocation-events',
              'chat-aliases','typing','media-limit-fix','reply-context','large-media-send','cloud-read-identity','cloud-write-preflight']
@@ -74,6 +77,7 @@ def main():
             './internal/store','./internal/wa','./cmd/whatsapp-mcp','-count=1'] +
             (['-run',args.test_pattern,'-v'] if args.test_pattern else []),cwd=tree,
             env=dict(os.environ,CLOUD_READ_TEST_REPO=str(repo),
+                     CLOUD_TEST_CATALOG_OUTPUT=str(Path(args.catalog_output).resolve()) if args.catalog_output else '',
                      CLOUD_TEST_TUNNEL_BINARY=str(Path(args.tunnel_binary).resolve()) if args.tunnel_binary else ''),check=True,timeout=600)
 
 

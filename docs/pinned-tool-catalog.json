@@ -1,0 +1,2920 @@
+[
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Find out whether phone numbers are on WhatsApp, and get the JID to pass to send_message. Give each number with its country code, as +31612345678 or 0031612345678; at most 10 per call. Only look up numbers you mean to message: WhatsApp treats bulk or speculative lookups as enumeration and may ban the account.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "phones": {
+          "description": "numbers with a country code, such as +31612345678 or 0031612345678 (at most 10)",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "phones"
+      ],
+      "type": "object"
+    },
+    "name": "check_number",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "numbers": {
+          "description": "one entry per distinct number, in the order given",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "business_name": {
+                "description": "the verified business name, if it is a business account",
+                "type": "string"
+              },
+              "jid": {
+                "description": "the JID to use with send_message; set only if on WhatsApp",
+                "type": "string"
+              },
+              "on_whatsapp": {
+                "type": "boolean"
+              },
+              "phone": {
+                "description": "the number as looked up, in international format with a leading +",
+                "type": "string"
+              }
+            },
+            "required": [
+              "phone",
+              "on_whatsapp"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "numbers"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Check one exact recipient and archived quote against current write policy without sending. Does not grant permission.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "canonical_jid": {
+          "type": "string"
+        },
+        "chat_ref": {
+          "type": "string"
+        },
+        "reply_to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "chat_ref",
+        "canonical_jid",
+        "reply_to"
+      ],
+      "type": "object"
+    },
+    "name": "check_text_send",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_send": {
+          "type": "boolean"
+        },
+        "jid": {
+          "type": "string"
+        },
+        "recipient_allowed": {
+          "type": "boolean"
+        },
+        "reply_chat_jid": {
+          "type": "string"
+        },
+        "reply_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "jid",
+        "reply_chat_jid",
+        "reply_id",
+        "allow_send",
+        "recipient_allowed"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Report whether the server is connected and paired to a WhatsApp account.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "name": "connection_status",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "connected": {
+          "type": "boolean"
+        },
+        "jid": {
+          "description": "the account's own JID once paired",
+          "type": "string"
+        },
+        "logged_in": {
+          "type": "boolean"
+        },
+        "pairing": {
+          "description": "true while a QR code is waiting to be scanned (see GET /pair)",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "connected",
+        "logged_in",
+        "pairing"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "readOnlyHint": true
+    },
+    "description": "A contact's about text, verified business name and whether they have a profile picture. jid is a JID or an international phone number. An about text hidden from you looks the same as none.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "jid": {
+          "description": "a JID (from list_chats or search_contacts) or an international phone number such as +31612345678",
+          "type": "string"
+        }
+      },
+      "required": [
+        "jid"
+      ],
+      "type": "object"
+    },
+    "name": "contact_info",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "contact": {
+          "additionalProperties": false,
+          "properties": {
+            "about": {
+              "description": "their about text; absent if empty or hidden from you",
+              "type": "string"
+            },
+            "business_name": {
+              "description": "the verified business name, if it is a business account",
+              "type": "string"
+            },
+            "has_picture": {
+              "type": "boolean"
+            },
+            "jid": {
+              "type": "string"
+            },
+            "name": {
+              "description": "the saved contact name, otherwise their WhatsApp push name",
+              "type": "string"
+            }
+          },
+          "required": [
+            "jid",
+            "has_picture"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "contact"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Create a group with you as its admin and add people to it. Calling this again creates another group, so check the result before retrying: people WhatsApp refused are listed per member.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "the group's name",
+          "type": "string"
+        },
+        "participants": {
+          "description": "JIDs or international phone numbers of the people to add, at most 20",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "participants"
+      ],
+      "type": "object"
+    },
+    "name": "create_group",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "jid": {
+          "description": "the new group's JID",
+          "type": "string"
+        },
+        "members": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "added": {
+                "type": "boolean"
+              },
+              "error": {
+                "description": "why WhatsApp refused this person",
+                "type": "string"
+              },
+              "jid": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "jid",
+              "added"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "jid",
+        "name",
+        "members"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Delete one of your own messages for everyone in the chat. This cannot be undone. Only messages you sent can be deleted, and WhatsApp only allows it for a limited time after sending. Delete your own status update with chat_jid status@broadcast.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "description": "the chat's JID",
+          "type": "string"
+        },
+        "message_id": {
+          "description": "id of your own message to delete",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chat_jid",
+        "message_id"
+      ],
+      "type": "object"
+    },
+    "name": "delete_message",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "type": "string"
+        },
+        "deleted": {
+          "type": "boolean"
+        },
+        "message_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "chat_jid",
+        "message_id",
+        "deleted"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Change the text, or the caption, of one of your own messages sent in the last 20 minutes. Everyone in the chat sees the new text, marked as edited. A reply keeps its quote, except for replies archived by an older version of this server, which lose it.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "description": "the chat's JID",
+          "type": "string"
+        },
+        "message_id": {
+          "description": "id of your own message to edit",
+          "type": "string"
+        },
+        "text": {
+          "description": "the new text, or the new caption of a photo, video or document",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chat_jid",
+        "message_id",
+        "text"
+      ],
+      "type": "object"
+    },
+    "name": "edit_message",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "type": "string"
+        },
+        "edited_at": {
+          "description": "RFC 3339; set if the message was edited",
+          "type": "string"
+        },
+        "forwarded": {
+          "description": "true if the message was forwarded from another chat",
+          "type": "boolean"
+        },
+        "forwarded_many_times": {
+          "description": "true if it has been forwarded at least 5 times along the way",
+          "type": "boolean"
+        },
+        "from_me": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "media_type": {
+          "description": "image, video, audio, document, sticker, poll, location or contact; empty for text. A poll's text is its question followed by one '- option' line per option; a location's is its name and address, then its coordinates and a map link; a contact's is one 'Name: +number' line per card",
+          "type": "string"
+        },
+        "reply_to": {
+          "description": "quoted message ID in this same chat; use message_context on this chat and ID to retrieve it if archived",
+          "type": "string"
+        },
+        "sender": {
+          "type": "string"
+        },
+        "sender_name": {
+          "description": "display name: the saved contact name, otherwise their WhatsApp push name",
+          "type": "string"
+        },
+        "status": {
+          "description": "your own messages only: sent, delivered, read or played, the furthest any recipient got; see message_receipts",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "timestamp": {
+          "description": "RFC 3339",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chat_jid",
+        "id",
+        "sender",
+        "timestamp",
+        "from_me"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Ask the phone for messages older than the oldest one archived in a chat, and archive them. Call it again to page further back. Needs the phone to be online. status is \"fetched\" (with the number of older messages now available via list_messages), \"no_older_messages\" (the archive reaches the start of the chat on the phone), or \"pending\" (no answer in time; a late answer is still archived, so check list_messages later).",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "description": "the chat's JID",
+          "type": "string"
+        },
+        "count": {
+          "description": "messages to request (default 50, max 50)",
+          "type": "integer"
+        },
+        "wait_seconds": {
+          "description": "how long to wait for the phone (default 30, max 60)",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "chat_jid"
+      ],
+      "type": "object"
+    },
+    "name": "fetch_older_messages",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "fetched": {
+          "description": "older messages now archived",
+          "type": "integer"
+        },
+        "oldest_timestamp": {
+          "description": "RFC 3339; the oldest archived message in the chat",
+          "type": "string"
+        },
+        "status": {
+          "description": "fetched, no_older_messages or pending",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "fetched",
+        "oldest_timestamp"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Forward an archived message to another chat, labelled \"Forwarded\" as on the phone. Text, images, videos, audio and documents can be forwarded; a file is downloaded and sent again, so one that has expired from WhatsApp's servers fails with an error.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "from_chat_jid": {
+          "description": "the chat the message is in",
+          "type": "string"
+        },
+        "message_id": {
+          "description": "id of the message to forward",
+          "type": "string"
+        },
+        "recipient": {
+          "description": "where to forward it: a JID or an international phone number",
+          "type": "string"
+        }
+      },
+      "required": [
+        "from_chat_jid",
+        "message_id",
+        "recipient"
+      ],
+      "type": "object"
+    },
+    "name": "forward_message",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "type": "string"
+        },
+        "edited_at": {
+          "description": "RFC 3339; set if the message was edited",
+          "type": "string"
+        },
+        "forwarded": {
+          "description": "true if the message was forwarded from another chat",
+          "type": "boolean"
+        },
+        "forwarded_many_times": {
+          "description": "true if it has been forwarded at least 5 times along the way",
+          "type": "boolean"
+        },
+        "from_me": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "media_type": {
+          "description": "image, video, audio, document, sticker, poll, location or contact; empty for text. A poll's text is its question followed by one '- option' line per option; a location's is its name and address, then its coordinates and a map link; a contact's is one 'Name: +number' line per card",
+          "type": "string"
+        },
+        "reply_to": {
+          "description": "quoted message ID in this same chat; use message_context on this chat and ID to retrieve it if archived",
+          "type": "string"
+        },
+        "sender": {
+          "type": "string"
+        },
+        "sender_name": {
+          "description": "display name: the saved contact name, otherwise their WhatsApp push name",
+          "type": "string"
+        },
+        "status": {
+          "description": "your own messages only: sent, delivered, read or played, the furthest any recipient got; see message_receipts",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "timestamp": {
+          "description": "RFC 3339",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chat_jid",
+        "id",
+        "sender",
+        "timestamp",
+        "from_me"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Download the photo, sticker, video, voice note or document attached to a message (a message whose media_type is set, other than poll, location or contact). Images are returned as images you can look at. Files up to 16 MB; media WhatsApp no longer stores cannot be retrieved.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "description": "the chat's JID",
+          "type": "string"
+        },
+        "message_id": {
+          "description": "id of a message with media_type set (not a poll, location or contact)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chat_jid",
+        "message_id"
+      ],
+      "type": "object"
+    },
+    "name": "get_media"
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "readOnlyHint": true
+    },
+    "description": "The profile picture of a contact or group, returned as an image you can look at. Set preview for the small thumbnail. Pictures hidden from you, or not set, give an error saying so.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "jid": {
+          "description": "a contact's or group's JID, or an international phone number",
+          "type": "string"
+        },
+        "preview": {
+          "description": "return the small thumbnail instead of the full picture",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "jid"
+      ],
+      "type": "object"
+    },
+    "name": "get_profile_picture"
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Show a group's description, settings and members with their names and admin roles. chat_jid must be a group JID (ending in @g.us), from list_chats.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "description": "the group's JID, ending in @g.us",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chat_jid"
+      ],
+      "type": "object"
+    },
+    "name": "group_info",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "group": {
+          "additionalProperties": false,
+          "properties": {
+            "community": {
+              "description": "JID of the community this group belongs to, if any",
+              "type": "string"
+            },
+            "created_at": {
+              "description": "RFC 3339",
+              "type": "string"
+            },
+            "created_by": {
+              "description": "JID of the creator",
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "jid": {
+              "type": "string"
+            },
+            "join_approval_required": {
+              "type": "boolean"
+            },
+            "members": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "jid": {
+                    "description": "phone-number JID where known",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "the saved contact name, otherwise their WhatsApp push name",
+                    "type": "string"
+                  },
+                  "role": {
+                    "description": "member, admin or super admin",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "jid",
+                  "role"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "only_admins_edit_info": {
+              "type": "boolean"
+            },
+            "only_admins_send": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "jid",
+            "only_admins_send",
+            "only_admins_edit_info",
+            "join_approval_required",
+            "members"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "group"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Get a group's invite link, which lets anyone who has it join. With reset, the old link stops working and a new one is returned.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "description": "the group's JID",
+          "type": "string"
+        },
+        "reset": {
+          "description": "revoke the current link and return a new one",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "chat_jid"
+      ],
+      "type": "object"
+    },
+    "name": "group_invite_link",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "jid": {
+          "type": "string"
+        },
+        "link": {
+          "description": "anyone with this link can join the group",
+          "type": "string"
+        },
+        "reset": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "jid",
+        "link",
+        "reset"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Leave a group. You can only get back in if an admin adds you or you have an invite link.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "description": "the group's JID",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chat_jid"
+      ],
+      "type": "object"
+    },
+    "name": "leave_group",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "jid": {
+          "type": "string"
+        },
+        "left": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "jid",
+        "left"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Incoming calls, newest first: who called, audio or video, when, and whether it is still ringing, was answered (on one of your devices), rejected, missed or ended (answered, then hung up). Use it to find a ringing call to reject. For calls still marked answered the end time is not known: WhatsApp only tells the device that took the call.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "description": "maximum results (default 20, max 500)",
+          "type": "integer"
+        },
+        "since": {
+          "description": "RFC 3339; only calls that started at or after this time",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "list_calls",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "calls": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "call_id": {
+                "type": "string"
+              },
+              "caller": {
+                "type": "string"
+              },
+              "caller_name": {
+                "type": "string"
+              },
+              "chat": {
+                "description": "the group, for group calls",
+                "type": "string"
+              },
+              "chat_name": {
+                "type": "string"
+              },
+              "ended_at": {
+                "description": "RFC 3339",
+                "type": "string"
+              },
+              "group": {
+                "type": "boolean"
+              },
+              "started_at": {
+                "description": "RFC 3339",
+                "type": "string"
+              },
+              "status": {
+                "description": "ringing, answered, rejected, missed or ended (answered, then hung up)",
+                "type": "string"
+              },
+              "video": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "call_id",
+              "caller",
+              "video",
+              "group",
+              "started_at",
+              "status"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "calls"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "readOnlyHint": true
+    },
+    "description": "List chats, pinned first, then most recently active, optionally filtered by name or JID. Archived chats are left out unless archived is include or only.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "archived": {
+          "description": "exclude (default), include or only",
+          "type": "string"
+        },
+        "limit": {
+          "description": "maximum results (default 50, max 500)",
+          "type": "integer"
+        },
+        "query": {
+          "description": "case-insensitive substring of the chat name or JID",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "list_chats",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chats": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "archived": {
+                "type": "boolean"
+              },
+              "disappearing_timer": {
+                "description": "how long messages in this chat last: 24h, 7d, 90d or another duration; absent when disappearing messages are off",
+                "type": "string"
+              },
+              "jid": {
+                "type": "string"
+              },
+              "last_message_at": {
+                "description": "RFC 3339",
+                "type": "string"
+              },
+              "muted_until": {
+                "description": "RFC 3339, or forever",
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "pinned": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "jid"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "chats"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "readOnlyHint": true
+    },
+    "description": "List a chat's messages, newest first. Page backwards by passing the id of the last message returned as before_id; before (a time) is only for jumping to a date and can skip messages.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "before": {
+          "description": "RFC 3339; only messages sent before this time (coarse: skips messages sharing that second, so prefer before_id for paging)",
+          "type": "string"
+        },
+        "before_id": {
+          "description": "id of the last message of the previous page; returns the messages before it (overrides before)",
+          "type": "string"
+        },
+        "chat_jid": {
+          "description": "the chat's JID, from list_chats",
+          "type": "string"
+        },
+        "limit": {
+          "description": "maximum results (default 50, max 500)",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "chat_jid"
+      ],
+      "type": "object"
+    },
+    "name": "list_messages",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "messages": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "chat_jid": {
+                "type": "string"
+              },
+              "edited_at": {
+                "description": "RFC 3339; set if the message was edited",
+                "type": "string"
+              },
+              "forwarded": {
+                "description": "true if the message was forwarded from another chat",
+                "type": "boolean"
+              },
+              "forwarded_many_times": {
+                "description": "true if it has been forwarded at least 5 times along the way",
+                "type": "boolean"
+              },
+              "from_me": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string"
+              },
+              "media_type": {
+                "description": "image, video, audio, document, sticker, poll, location or contact; empty for text. A poll's text is its question followed by one '- option' line per option; a location's is its name and address, then its coordinates and a map link; a contact's is one 'Name: +number' line per card",
+                "type": "string"
+              },
+              "reply_to": {
+                "description": "quoted message ID in this same chat; use message_context on this chat and ID to retrieve it if archived",
+                "type": "string"
+              },
+              "sender": {
+                "type": "string"
+              },
+              "sender_name": {
+                "description": "display name: the saved contact name, otherwise their WhatsApp push name",
+                "type": "string"
+              },
+              "status": {
+                "description": "your own messages only: sent, delivered, read or played, the furthest any recipient got; see message_receipts",
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "timestamp": {
+                "description": "RFC 3339",
+                "type": "string"
+              }
+            },
+            "required": [
+              "chat_jid",
+              "id",
+              "sender",
+              "timestamp",
+              "from_me"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "messages"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Status updates (stories) from your contacts, grouped by person, by default from the last 24 hours. They are not part of list_chats, recent_messages or search_messages. Fetch a photo or video with get_media using chat_jid status@broadcast and the update's id; WhatsApp may delete status media sooner than chat media.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "description": "only this person's updates: a JID or an international phone number",
+          "type": "string"
+        },
+        "limit": {
+          "description": "maximum updates in total (default 50, max 500)",
+          "type": "integer"
+        },
+        "since": {
+          "description": "RFC 3339; updates at or after this time (default: the last 24 hours, how long WhatsApp shows them)",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "list_status_updates",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "authors": {
+          "description": "whoever posted most recently first",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "jid": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "updates": {
+                "description": "newest first; media can be fetched with get_media",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "chat_jid": {
+                      "type": "string"
+                    },
+                    "edited_at": {
+                      "description": "RFC 3339; set if the message was edited",
+                      "type": "string"
+                    },
+                    "forwarded": {
+                      "description": "true if the message was forwarded from another chat",
+                      "type": "boolean"
+                    },
+                    "forwarded_many_times": {
+                      "description": "true if it has been forwarded at least 5 times along the way",
+                      "type": "boolean"
+                    },
+                    "from_me": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "media_type": {
+                      "description": "image, video, audio, document, sticker, poll, location or contact; empty for text. A poll's text is its question followed by one '- option' line per option; a location's is its name and address, then its coordinates and a map link; a contact's is one 'Name: +number' line per card",
+                      "type": "string"
+                    },
+                    "reply_to": {
+                      "description": "quoted message ID in this same chat; use message_context on this chat and ID to retrieve it if archived",
+                      "type": "string"
+                    },
+                    "sender": {
+                      "type": "string"
+                    },
+                    "sender_name": {
+                      "description": "display name: the saved contact name, otherwise their WhatsApp push name",
+                      "type": "string"
+                    },
+                    "status": {
+                      "description": "your own messages only: sent, delivered, read or played, the furthest any recipient got; see message_receipts",
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "description": "RFC 3339",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "chat_jid",
+                    "id",
+                    "sender",
+                    "timestamp",
+                    "from_me"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              }
+            },
+            "required": [
+              "jid",
+              "updates"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "authors"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Mark a chat as read: senders of its latest messages see blue ticks, and the unread badge clears on all your devices.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "description": "the chat's JID",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chat_jid"
+      ],
+      "type": "object"
+    },
+    "name": "mark_read",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "chat_jid"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "readOnlyHint": true
+    },
+    "description": "The conversation around one message: up to `before` messages before it and `after` after it in the same chat, oldest first. messages[target_index] is the requested message. Pass the chat_jid and id from a search_messages or list_messages result.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "description": "messages after it (default 5, max 50)",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "before": {
+          "description": "messages before it (default 5, max 50)",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "chat_jid": {
+          "description": "the chat's JID, from a search or list result",
+          "type": "string"
+        },
+        "message_id": {
+          "description": "the message id, from a search or list result",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chat_jid",
+        "message_id"
+      ],
+      "type": "object"
+    },
+    "name": "message_context",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "type": "string"
+        },
+        "chat_name": {
+          "type": "string"
+        },
+        "messages": {
+          "description": "oldest first",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "chat_jid": {
+                "type": "string"
+              },
+              "edited_at": {
+                "description": "RFC 3339; set if the message was edited",
+                "type": "string"
+              },
+              "forwarded": {
+                "description": "true if the message was forwarded from another chat",
+                "type": "boolean"
+              },
+              "forwarded_many_times": {
+                "description": "true if it has been forwarded at least 5 times along the way",
+                "type": "boolean"
+              },
+              "from_me": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string"
+              },
+              "media_type": {
+                "description": "image, video, audio, document, sticker, poll, location or contact; empty for text. A poll's text is its question followed by one '- option' line per option; a location's is its name and address, then its coordinates and a map link; a contact's is one 'Name: +number' line per card",
+                "type": "string"
+              },
+              "reply_to": {
+                "description": "quoted message ID in this same chat; use message_context on this chat and ID to retrieve it if archived",
+                "type": "string"
+              },
+              "sender": {
+                "type": "string"
+              },
+              "sender_name": {
+                "description": "display name: the saved contact name, otherwise their WhatsApp push name",
+                "type": "string"
+              },
+              "status": {
+                "description": "your own messages only: sent, delivered, read or played, the furthest any recipient got; see message_receipts",
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "timestamp": {
+                "description": "RFC 3339",
+                "type": "string"
+              }
+            },
+            "required": [
+              "chat_jid",
+              "id",
+              "sender",
+              "timestamp",
+              "from_me"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "target_index": {
+          "description": "index of the requested message in messages",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "chat_jid",
+        "messages",
+        "target_index"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Who has received, read or played one of your messages, with times; in a group, per member. People who turned off read receipts only ever show as delivered. Receipts are only known for messages sent while this server was running.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "description": "the chat's JID",
+          "type": "string"
+        },
+        "message_id": {
+          "description": "the id of a message you sent",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chat_jid",
+        "message_id"
+      ],
+      "type": "object"
+    },
+    "name": "message_receipts",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "receipts": {
+          "description": "one per recipient that reported anything",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "delivered_at": {
+                "description": "RFC 3339",
+                "type": "string"
+              },
+              "jid": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "played_at": {
+                "description": "RFC 3339",
+                "type": "string"
+              },
+              "read_at": {
+                "description": "RFC 3339",
+                "type": "string"
+              }
+            },
+            "required": [
+              "jid"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "status": {
+          "description": "sent, delivered, read or played: the furthest any recipient got",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "receipts"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "readOnlyHint": true
+    },
+    "description": "A poll's options with how many people chose each and who. A later vote replaces an earlier one. Votes are missing only on polls this server never received.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "description": "the chat's JID",
+          "type": "string"
+        },
+        "message_id": {
+          "description": "id of a message with media_type poll",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chat_jid",
+        "message_id"
+      ],
+      "type": "object"
+    },
+    "name": "poll_results",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "multiple_answers": {
+          "description": "true if people may choose more than one option",
+          "type": "boolean"
+        },
+        "options": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "voters": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "jid": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "jid"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "votes": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "name",
+              "votes"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "question": {
+          "type": "string"
+        },
+        "unknown_option_votes": {
+          "description": "choices of options not in the archived poll, such as ones added later",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "question",
+        "multiple_answers",
+        "options"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Post a status update (story): text, or a photo or video with an optional caption. It goes to everyone your phone's status privacy settings allow, and disappears after 24 hours.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "caption": {
+          "description": "text shown with a photo or video",
+          "type": "string"
+        },
+        "data": {
+          "description": "the file, base64-encoded; or use path",
+          "type": "string"
+        },
+        "kind": {
+          "description": "for a file: image or video",
+          "type": "string"
+        },
+        "mime_type": {
+          "description": "optional; detected from the content otherwise",
+          "type": "string"
+        },
+        "path": {
+          "description": "a file in the server's media folder, relative to it",
+          "type": "string"
+        },
+        "text": {
+          "description": "a text status; or post a photo or video with data or path",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "post_status",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "type": "string"
+        },
+        "edited_at": {
+          "description": "RFC 3339; set if the message was edited",
+          "type": "string"
+        },
+        "forwarded": {
+          "description": "true if the message was forwarded from another chat",
+          "type": "boolean"
+        },
+        "forwarded_many_times": {
+          "description": "true if it has been forwarded at least 5 times along the way",
+          "type": "boolean"
+        },
+        "from_me": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "media_type": {
+          "description": "image, video, audio, document, sticker, poll, location or contact; empty for text. A poll's text is its question followed by one '- option' line per option; a location's is its name and address, then its coordinates and a map link; a contact's is one 'Name: +number' line per card",
+          "type": "string"
+        },
+        "reply_to": {
+          "description": "quoted message ID in this same chat; use message_context on this chat and ID to retrieve it if archived",
+          "type": "string"
+        },
+        "sender": {
+          "type": "string"
+        },
+        "sender_name": {
+          "description": "display name: the saved contact name, otherwise their WhatsApp push name",
+          "type": "string"
+        },
+        "status": {
+          "description": "your own messages only: sent, delivered, read or played, the furthest any recipient got; see message_receipts",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "timestamp": {
+          "description": "RFC 3339",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chat_jid",
+        "id",
+        "sender",
+        "timestamp",
+        "from_me"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "React to a message with an emoji, visible to everyone in the chat. An empty emoji removes your reaction.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "description": "the chat's JID",
+          "type": "string"
+        },
+        "emoji": {
+          "description": "a single emoji, or empty to remove your reaction",
+          "type": "string"
+        },
+        "message_id": {
+          "description": "id of the message to react to",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chat_jid",
+        "message_id",
+        "emoji"
+      ],
+      "type": "object"
+    },
+    "name": "react",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "type": "string"
+        },
+        "message_id": {
+          "type": "string"
+        },
+        "removed": {
+          "description": "true if the reaction was removed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "chat_jid",
+        "message_id",
+        "removed"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Messages received since a point in time across all chats, for questions like \"what did I miss?\". Grouped per chat, most recently active chat first, messages oldest first within a chat. Excludes your own messages unless include_from_me is set. If truncated is true, only the newest messages were returned: narrow since, or use list_messages for a single chat.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "description": "restrict to this chat",
+          "type": "string"
+        },
+        "include_from_me": {
+          "description": "also return messages you sent (default false)",
+          "type": "boolean"
+        },
+        "limit": {
+          "description": "maximum messages in total (default 200, max 500)",
+          "type": "integer"
+        },
+        "since": {
+          "description": "RFC 3339; messages at or after this time",
+          "type": "string"
+        },
+        "until": {
+          "description": "RFC 3339; only messages before this time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "since"
+      ],
+      "type": "object"
+    },
+    "name": "recent_messages",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chats": {
+          "description": "most recently active chat first",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "jid": {
+                "type": "string"
+              },
+              "messages": {
+                "description": "oldest first",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "chat_jid": {
+                      "type": "string"
+                    },
+                    "edited_at": {
+                      "description": "RFC 3339; set if the message was edited",
+                      "type": "string"
+                    },
+                    "forwarded": {
+                      "description": "true if the message was forwarded from another chat",
+                      "type": "boolean"
+                    },
+                    "forwarded_many_times": {
+                      "description": "true if it has been forwarded at least 5 times along the way",
+                      "type": "boolean"
+                    },
+                    "from_me": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "media_type": {
+                      "description": "image, video, audio, document, sticker, poll, location or contact; empty for text. A poll's text is its question followed by one '- option' line per option; a location's is its name and address, then its coordinates and a map link; a contact's is one 'Name: +number' line per card",
+                      "type": "string"
+                    },
+                    "reply_to": {
+                      "description": "quoted message ID in this same chat; use message_context on this chat and ID to retrieve it if archived",
+                      "type": "string"
+                    },
+                    "sender": {
+                      "type": "string"
+                    },
+                    "sender_name": {
+                      "description": "display name: the saved contact name, otherwise their WhatsApp push name",
+                      "type": "string"
+                    },
+                    "status": {
+                      "description": "your own messages only: sent, delivered, read or played, the furthest any recipient got; see message_receipts",
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "description": "RFC 3339",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "chat_jid",
+                    "id",
+                    "sender",
+                    "timestamp",
+                    "from_me"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "jid",
+              "messages"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "total": {
+          "description": "number of messages returned",
+          "type": "integer"
+        },
+        "truncated": {
+          "description": "true if older messages in the window were left out",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "chats",
+        "total",
+        "truncated"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Decline an incoming call that is still ringing; the caller sees it as declined.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "call_id": {
+          "description": "from list_calls",
+          "type": "string"
+        }
+      },
+      "required": [
+        "call_id"
+      ],
+      "type": "object"
+    },
+    "name": "reject_call",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "call_id": {
+          "type": "string"
+        },
+        "caller": {
+          "type": "string"
+        },
+        "caller_name": {
+          "type": "string"
+        },
+        "chat": {
+          "description": "the group, for group calls",
+          "type": "string"
+        },
+        "chat_name": {
+          "type": "string"
+        },
+        "ended_at": {
+          "description": "RFC 3339",
+          "type": "string"
+        },
+        "group": {
+          "type": "boolean"
+        },
+        "started_at": {
+          "description": "RFC 3339",
+          "type": "string"
+        },
+        "status": {
+          "description": "ringing, answered, rejected, missed or ended (answered, then hung up)",
+          "type": "string"
+        },
+        "video": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "call_id",
+        "caller",
+        "video",
+        "group",
+        "started_at",
+        "status"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Resolve exactly one account-local chat reference to its archived identity. Does not grant read or write permission.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_ref": {
+          "description": "one explicit account-local AUTO alias or chat JID",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chat_ref"
+      ],
+      "type": "object"
+    },
+    "name": "resolve_chat_reference",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "jid": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "jid",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Search the address book by name, push name or phone number.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "description": "case-insensitive substring of name, push name or phone number",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "name": "search_contacts",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "contacts": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "jid": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "push_name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "jid"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "contacts"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Full-text search message text and captions, optionally within one chat. All words must match. Use message_context with a result's chat_jid and id to see the conversation around it.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "description": "restrict to this chat",
+          "type": "string"
+        },
+        "limit": {
+          "description": "maximum results (default 50, max 500)",
+          "type": "integer"
+        },
+        "query": {
+          "description": "words to search for",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "name": "search_messages",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "messages": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "chat_jid": {
+                "type": "string"
+              },
+              "edited_at": {
+                "description": "RFC 3339; set if the message was edited",
+                "type": "string"
+              },
+              "forwarded": {
+                "description": "true if the message was forwarded from another chat",
+                "type": "boolean"
+              },
+              "forwarded_many_times": {
+                "description": "true if it has been forwarded at least 5 times along the way",
+                "type": "boolean"
+              },
+              "from_me": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string"
+              },
+              "media_type": {
+                "description": "image, video, audio, document, sticker, poll, location or contact; empty for text. A poll's text is its question followed by one '- option' line per option; a location's is its name and address, then its coordinates and a map link; a contact's is one 'Name: +number' line per card",
+                "type": "string"
+              },
+              "reply_to": {
+                "description": "quoted message ID in this same chat; use message_context on this chat and ID to retrieve it if archived",
+                "type": "string"
+              },
+              "sender": {
+                "type": "string"
+              },
+              "sender_name": {
+                "description": "display name: the saved contact name, otherwise their WhatsApp push name",
+                "type": "string"
+              },
+              "status": {
+                "description": "your own messages only: sent, delivered, read or played, the furthest any recipient got; see message_receipts",
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "timestamp": {
+                "description": "RFC 3339",
+                "type": "string"
+              }
+            },
+            "required": [
+              "chat_jid",
+              "id",
+              "sender",
+              "timestamp",
+              "from_me"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "messages"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Send a contact card with a name and phone number, delivered immediately; the recipient can tap it to chat or save the contact.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "the contact's name, as shown on the card",
+          "type": "string"
+        },
+        "phone": {
+          "description": "the contact's number with country code, such as +31612345678",
+          "type": "string"
+        },
+        "recipient": {
+          "description": "a JID or an international phone number",
+          "type": "string"
+        }
+      },
+      "required": [
+        "recipient",
+        "name",
+        "phone"
+      ],
+      "type": "object"
+    },
+    "name": "send_contact",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "type": "string"
+        },
+        "edited_at": {
+          "description": "RFC 3339; set if the message was edited",
+          "type": "string"
+        },
+        "forwarded": {
+          "description": "true if the message was forwarded from another chat",
+          "type": "boolean"
+        },
+        "forwarded_many_times": {
+          "description": "true if it has been forwarded at least 5 times along the way",
+          "type": "boolean"
+        },
+        "from_me": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "media_type": {
+          "description": "image, video, audio, document, sticker, poll, location or contact; empty for text. A poll's text is its question followed by one '- option' line per option; a location's is its name and address, then its coordinates and a map link; a contact's is one 'Name: +number' line per card",
+          "type": "string"
+        },
+        "reply_to": {
+          "description": "quoted message ID in this same chat; use message_context on this chat and ID to retrieve it if archived",
+          "type": "string"
+        },
+        "sender": {
+          "type": "string"
+        },
+        "sender_name": {
+          "description": "display name: the saved contact name, otherwise their WhatsApp push name",
+          "type": "string"
+        },
+        "status": {
+          "description": "your own messages only: sent, delivered, read or played, the furthest any recipient got; see message_receipts",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "timestamp": {
+          "description": "RFC 3339",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chat_jid",
+        "id",
+        "sender",
+        "timestamp",
+        "from_me"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Send a location pin, with an optional place name and address, delivered immediately.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "address": {
+          "description": "the place's address, shown under the name",
+          "type": "string"
+        },
+        "latitude": {
+          "description": "degrees, -90 to 90",
+          "type": "number"
+        },
+        "longitude": {
+          "description": "degrees, -180 to 180",
+          "type": "number"
+        },
+        "name": {
+          "description": "the place's name, shown on the pin",
+          "type": "string"
+        },
+        "recipient": {
+          "description": "a JID or an international phone number",
+          "type": "string"
+        }
+      },
+      "required": [
+        "recipient",
+        "latitude",
+        "longitude"
+      ],
+      "type": "object"
+    },
+    "name": "send_location",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "type": "string"
+        },
+        "edited_at": {
+          "description": "RFC 3339; set if the message was edited",
+          "type": "string"
+        },
+        "forwarded": {
+          "description": "true if the message was forwarded from another chat",
+          "type": "boolean"
+        },
+        "forwarded_many_times": {
+          "description": "true if it has been forwarded at least 5 times along the way",
+          "type": "boolean"
+        },
+        "from_me": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "media_type": {
+          "description": "image, video, audio, document, sticker, poll, location or contact; empty for text. A poll's text is its question followed by one '- option' line per option; a location's is its name and address, then its coordinates and a map link; a contact's is one 'Name: +number' line per card",
+          "type": "string"
+        },
+        "reply_to": {
+          "description": "quoted message ID in this same chat; use message_context on this chat and ID to retrieve it if archived",
+          "type": "string"
+        },
+        "sender": {
+          "type": "string"
+        },
+        "sender_name": {
+          "description": "display name: the saved contact name, otherwise their WhatsApp push name",
+          "type": "string"
+        },
+        "status": {
+          "description": "your own messages only: sent, delivered, read or played, the furthest any recipient got; see message_receipts",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "timestamp": {
+          "description": "RFC 3339",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chat_jid",
+        "id",
+        "sender",
+        "timestamp",
+        "from_me"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Send a photo, video, audio file or document, delivered immediately. Pass the file as base64 in data, or as path to a file in the server's media folder if one is configured. data/path remain limited to 16 MiB. For large files use source_url (public HTTPS) and kind=document, up to 2000000000 bytes (2 GB), with file_name. Photos/videos can be sent as documents to preserve original bytes. Only one streamed send per account; allow up to 60 minutes. No retained local payload; encrypted temporary storage is unlinked immediately. Message metadata remains archived. On timeout/unknown send outcome inspect this chat before any retry to avoid duplicates; never retry blindly. Images must be JPEG/PNG, video MP4, audio OGG/MP3/M4A/AAC.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "caption": {
+          "description": "text shown with an image, video or document",
+          "type": "string"
+        },
+        "data": {
+          "description": "the file, base64-encoded; or use path",
+          "type": "string"
+        },
+        "file_name": {
+          "description": "for documents; defaults to the name of path",
+          "type": "string"
+        },
+        "kind": {
+          "description": "image, video, audio or document",
+          "type": "string"
+        },
+        "mime_type": {
+          "description": "optional; detected from the content otherwise",
+          "type": "string"
+        },
+        "path": {
+          "description": "a file in the server's media folder, relative to it",
+          "type": "string"
+        },
+        "recipient": {
+          "description": "a JID or an international phone number",
+          "type": "string"
+        },
+        "source_url": {
+          "description": "Public HTTPS download URL (including signed URLs). Use instead of data/path for streamed files. Documents up to 2000000000 bytes; other kinds 16 MiB. Never send local paths or multi-GB base64.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "recipient",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "name": "send_media",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "type": "string"
+        },
+        "edited_at": {
+          "description": "RFC 3339; set if the message was edited",
+          "type": "string"
+        },
+        "forwarded": {
+          "description": "true if the message was forwarded from another chat",
+          "type": "boolean"
+        },
+        "forwarded_many_times": {
+          "description": "true if it has been forwarded at least 5 times along the way",
+          "type": "boolean"
+        },
+        "from_me": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "media_type": {
+          "description": "image, video, audio, document, sticker, poll, location or contact; empty for text. A poll's text is its question followed by one '- option' line per option; a location's is its name and address, then its coordinates and a map link; a contact's is one 'Name: +number' line per card",
+          "type": "string"
+        },
+        "reply_to": {
+          "description": "quoted message ID in this same chat; use message_context on this chat and ID to retrieve it if archived",
+          "type": "string"
+        },
+        "sender": {
+          "type": "string"
+        },
+        "sender_name": {
+          "description": "display name: the saved contact name, otherwise their WhatsApp push name",
+          "type": "string"
+        },
+        "status": {
+          "description": "your own messages only: sent, delivered, read or played, the furthest any recipient got; see message_receipts",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "timestamp": {
+          "description": "RFC 3339",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chat_jid",
+        "id",
+        "sender",
+        "timestamp",
+        "from_me"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Send a text message. This is delivered immediately and cannot be undone. Set reply_to to a message id in the same chat to send it as a reply quoting that message.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "recipient": {
+          "description": "a JID (from list_chats or search_contacts) or an international phone number such as +31612345678",
+          "type": "string"
+        },
+        "reply_to": {
+          "description": "id of a message in the same chat to reply to (quoted)",
+          "type": "string"
+        },
+        "text": {
+          "description": "the message text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "recipient",
+        "text"
+      ],
+      "type": "object"
+    },
+    "name": "send_message",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "type": "string"
+        },
+        "edited_at": {
+          "description": "RFC 3339; set if the message was edited",
+          "type": "string"
+        },
+        "forwarded": {
+          "description": "true if the message was forwarded from another chat",
+          "type": "boolean"
+        },
+        "forwarded_many_times": {
+          "description": "true if it has been forwarded at least 5 times along the way",
+          "type": "boolean"
+        },
+        "from_me": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "media_type": {
+          "description": "image, video, audio, document, sticker, poll, location or contact; empty for text. A poll's text is its question followed by one '- option' line per option; a location's is its name and address, then its coordinates and a map link; a contact's is one 'Name: +number' line per card",
+          "type": "string"
+        },
+        "reply_to": {
+          "description": "quoted message ID in this same chat; use message_context on this chat and ID to retrieve it if archived",
+          "type": "string"
+        },
+        "sender": {
+          "type": "string"
+        },
+        "sender_name": {
+          "description": "display name: the saved contact name, otherwise their WhatsApp push name",
+          "type": "string"
+        },
+        "status": {
+          "description": "your own messages only: sent, delivered, read or played, the furthest any recipient got; see message_receipts",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "timestamp": {
+          "description": "RFC 3339",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chat_jid",
+        "id",
+        "sender",
+        "timestamp",
+        "from_me"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Send a poll with 2 to 12 options, delivered immediately. People choose one option, or any number with multiple set. See the answers with poll_results.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "multiple": {
+          "description": "let people choose more than one option",
+          "type": "boolean"
+        },
+        "options": {
+          "description": "2 to 12 different options",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "question": {
+          "type": "string"
+        },
+        "recipient": {
+          "description": "a JID or an international phone number",
+          "type": "string"
+        }
+      },
+      "required": [
+        "recipient",
+        "question",
+        "options"
+      ],
+      "type": "object"
+    },
+    "name": "send_poll",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "type": "string"
+        },
+        "edited_at": {
+          "description": "RFC 3339; set if the message was edited",
+          "type": "string"
+        },
+        "forwarded": {
+          "description": "true if the message was forwarded from another chat",
+          "type": "boolean"
+        },
+        "forwarded_many_times": {
+          "description": "true if it has been forwarded at least 5 times along the way",
+          "type": "boolean"
+        },
+        "from_me": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "media_type": {
+          "description": "image, video, audio, document, sticker, poll, location or contact; empty for text. A poll's text is its question followed by one '- option' line per option; a location's is its name and address, then its coordinates and a map link; a contact's is one 'Name: +number' line per card",
+          "type": "string"
+        },
+        "reply_to": {
+          "description": "quoted message ID in this same chat; use message_context on this chat and ID to retrieve it if archived",
+          "type": "string"
+        },
+        "sender": {
+          "type": "string"
+        },
+        "sender_name": {
+          "description": "display name: the saved contact name, otherwise their WhatsApp push name",
+          "type": "string"
+        },
+        "status": {
+          "description": "your own messages only: sent, delivered, read or played, the furthest any recipient got; see message_receipts",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "timestamp": {
+          "description": "RFC 3339",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chat_jid",
+        "id",
+        "sender",
+        "timestamp",
+        "from_me"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Archive or unarchive, pin or unpin, and mute or unmute a chat, synced to your phone. Archiving also unpins. mute is off, forever, or a duration such as 8h or 168h.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "archived": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "chat_jid": {
+          "description": "the chat's JID",
+          "type": "string"
+        },
+        "mute": {
+          "description": "off, forever, or a duration such as 8h or 168h",
+          "type": "string"
+        },
+        "pinned": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        }
+      },
+      "required": [
+        "chat_jid"
+      ],
+      "type": "object"
+    },
+    "name": "set_chat_state",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "archived": {
+          "type": "boolean"
+        },
+        "disappearing_timer": {
+          "description": "how long messages in this chat last: 24h, 7d, 90d or another duration; absent when disappearing messages are off",
+          "type": "string"
+        },
+        "jid": {
+          "type": "string"
+        },
+        "last_message_at": {
+          "description": "RFC 3339",
+          "type": "string"
+        },
+        "muted_until": {
+          "description": "RFC 3339, or forever",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "pinned": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "jid"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Turn disappearing messages on or off for a chat, as on the phone: new messages then vanish after the timer. timer is off, 24h, 7d or 90d. In a direct chat WhatsApp announces the change in the chat.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "description": "the chat's JID",
+          "type": "string"
+        },
+        "timer": {
+          "description": "off, 24h, 7d or 90d",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chat_jid",
+        "timer"
+      ],
+      "type": "object"
+    },
+    "name": "set_disappearing_timer",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "archived": {
+          "type": "boolean"
+        },
+        "disappearing_timer": {
+          "description": "how long messages in this chat last: 24h, 7d, 90d or another duration; absent when disappearing messages are off",
+          "type": "string"
+        },
+        "jid": {
+          "type": "string"
+        },
+        "last_message_at": {
+          "description": "RFC 3339",
+          "type": "string"
+        },
+        "muted_until": {
+          "description": "RFC 3339, or forever",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "pinned": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "jid"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Rename a group and/or change its description; an empty description removes it.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "description": "the group's JID",
+          "type": "string"
+        },
+        "description": {
+          "description": "the new description; empty removes it",
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "name": {
+          "description": "the new name",
+          "type": [
+            "null",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "chat_jid"
+      ],
+      "type": "object"
+    },
+    "name": "set_group_info",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "description_changed": {
+          "type": "boolean"
+        },
+        "jid": {
+          "type": "string"
+        },
+        "name_changed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "jid",
+        "name_changed",
+        "description_changed"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Set the temporary typing indicator for an explicitly allowed chat. Set on=false when the reply is ready or abandoned. Does not send a message or mark it read.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "description": "the explicitly authorized chat JID",
+          "type": "string"
+        },
+        "on": {
+          "description": "true to show typing, false to stop",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "chat_jid",
+        "on"
+      ],
+      "type": "object"
+    },
+    "name": "typing",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "chat_jid": {
+          "type": "string"
+        },
+        "on": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "chat_jid",
+        "on"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Add, remove, promote to admin or demote people in a group you admin, up to 20 per call. Each person's outcome is listed; the call fails only when nobody could be changed.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "description": "add, remove, promote or demote",
+          "type": "string"
+        },
+        "chat_jid": {
+          "description": "the group's JID",
+          "type": "string"
+        },
+        "members": {
+          "description": "JIDs or international phone numbers, at most 20",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "chat_jid",
+        "action",
+        "members"
+      ],
+      "type": "object"
+    },
+    "name": "update_group_members",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "jid": {
+          "type": "string"
+        },
+        "members": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "error": {
+                "description": "why WhatsApp refused this person",
+                "type": "string"
+              },
+              "jid": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "ok": {
+                "description": "true when this person's change went through",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "jid",
+              "ok"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "jid",
+        "action",
+        "members"
+      ],
+      "type": "object"
+    }
+  }
+]

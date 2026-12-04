@@ -1,5 +1,11 @@
 # Dot handoff — original MCP route acceptance
 
+**Expired:** the approved window ended at 2026-12-04T12:12:53Z. Do not run
+the historical prompt below now or renew it without new owner approval. Codex
+subsequently called each cloud `connection_status`; both returned `isError=true`,
+“Operation is outside the approved cloud scope”. This confirms expiry denial,
+not independent Dot acceptance of the earlier read window. Dot results remain pending.
+
 Owner-approved activation: **2026-12-04T11:12:53Z–12:12:53Z**, end exclusive
 (13:12:53–14:12:53 local). No automatic renewal. A/B 0.1.29 and gateway 0.0.7
 are installed. Existing private plugins were refreshed and each visibly exposes

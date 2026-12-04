@@ -25,8 +25,10 @@ Implementation and independent cloud acceptance remain pending; see the
 ## Status
 
 Gateway **0.0.7** and both account apps **0.1.29** are installed and started.
-The owner-approved original-tool read cutover is active from
-**2026-12-04T11:12:53Z through 2026-12-04T12:12:53Z** (exclusive).
+The owner-approved original-tool read cutover window **expired** at
+**2026-12-04T12:12:53Z** (it began at 11:12:53Z; end exclusive).
+Post-expiry cloud `connection_status` calls made by Codex were denied for both
+accounts with “Operation is outside the approved cloud scope”. No renewal occurred.
 Both existing tunnels now route to separate authenticated `/cloud/mcp` endpoints.
 Each refreshed private plugin exposes exactly `connection_status`,
 `resolve_chat_reference`, and `recent_messages`. Reads are restricted to the

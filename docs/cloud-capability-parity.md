@@ -152,6 +152,11 @@ is intentionally not marked complete on storage-only evidence.
       not live dispatch/permission acceptance.
 - [ ] Broad read tools are restricted to approved sources; no accidental global history disclosure.
 - [ ] Forwarding checks both source-read and destination-send permissions.
+      Synthetic SDK acceptance now passes for both accounts: exact source chat,
+      message ID and destination constraints; omitted/changed fields denied before
+      fake provider dispatch; backend recipient denial retained despite a cloud
+      grant; expiry enforced. This proves exact bounded grants, not general
+      multi-source production authorization or independent live forwarding.
 - [ ] Group administration, status audience, edits/deletes, receipts and call rejection
       retain operation-specific authorization and live-test approval where needed.
 - [ ] Account selection cannot be supplied to override a plugin’s bound identity.

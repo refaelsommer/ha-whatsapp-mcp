@@ -1339,3 +1339,15 @@ The expired pilot's historical Dot download report was requested from the owner
 with a no-new-calls prompt and a single attention notification. Until received,
 download execution remains unverified. Existing integrations and grants were not
 changed; no new live scope is authorized by these tests.
+
+### Exact forwarding scope — synthetic acceptance
+
+Added `TestCloudForwardSourceAndDestinationScope` against the original upstream
+tool and cloud middleware. All four Person A/B × backend-allowed/denied cases pass.
+Fixtures include the same message ID in an unapproved chat and another message
+in the approved chat, proving each source component is independently constrained.
+Changed/omitted source, message and destination fields fail before fake provider
+dispatch. Cloud approval cannot bypass the backend recipient allowlist; expiry
+blocks dispatch and an approved RTL/emoji fixture preserves its text. No live
+messages were forwarded. Broader production source scopes, uncertain write
+outcomes and independent owner-approved Dot acceptance remain open.

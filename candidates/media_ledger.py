@@ -50,6 +50,9 @@ class MediaLedger:
                 fingerprint TEXT NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL,
                 expires REAL NOT NULL, state TEXT NOT NULL, receipt TEXT,
                 UNIQUE(account,request_key))''')
+            self.db.execute('''CREATE TABLE IF NOT EXISTS admissions (
+                job TEXT PRIMARY KEY, policy_fingerprint TEXT NOT NULL,
+                accepted_at INTEGER NOT NULL)''')
             with self.db:
                 self.db.execute("UPDATE transfers SET state='interrupted' WHERE state IN ('receiving','verified')")
                 self.db.execute("UPDATE transfers SET state='unknown_outcome' WHERE state='dispatching'")
@@ -106,29 +109,71 @@ class MediaLedger:
                 or type(expires) not in (int, float) or not math.isfinite(expires)):
             raise TransferError('Invalid transfer declaration')
         with self.lock, self.db:
-            self._expire()
-            old = self.db.execute('SELECT * FROM transfers WHERE account=? AND request_key=?', (account, request_key)).fetchone()
-            if old is not None:
-                if any(old[k] != v for k, v in [('fingerprint', fingerprint), ('size', size), ('sha256', sha256), ('expires', expires)]):
-                    raise TransferError('Conflicting transfer retry')
-                return self._view(old)
-            if single_use and self.db.execute(
-                    'SELECT 1 FROM transfers WHERE account=? AND fingerprint=? LIMIT 1',
-                    (account, fingerprint)).fetchone() is not None:
-                raise TransferError('Exact-file approval already has a job; reuse its request key')
-            if not 0 < expires - self.clock() <= 3600:
-                raise TransferError('Transfer grant expired or invalid')
-            if self.db.execute('SELECT count(*) FROM transfers').fetchone()[0] >= self.capacity:
-                raise TransferError('Media ledger capacity unavailable')
-            job = 'media_' + secrets.token_hex(16)
-            self.db.execute('INSERT INTO transfers VALUES (?,?,?,?,?,?,?,?,NULL)',
-                            (job, account, request_key, fingerprint, size, sha256, expires, 'receiving'))
-            return self._view(self._row(account, job))
+            return self._begin_locked(account, request_key, fingerprint, size, sha256, expires, single_use)
+
+    def _begin_locked(self, account, request_key, fingerprint, size, sha256, expires, single_use):
+        self._expire()
+        old = self.db.execute('SELECT * FROM transfers WHERE account=? AND request_key=?', (account, request_key)).fetchone()
+        if old is not None:
+            if any(old[k] != v for k, v in [('fingerprint', fingerprint), ('size', size), ('sha256', sha256), ('expires', expires)]):
+                raise TransferError('Conflicting transfer retry')
+            return self._view(old)
+        if single_use and self.db.execute(
+                'SELECT 1 FROM transfers WHERE account=? AND fingerprint=? LIMIT 1',
+                (account, fingerprint)).fetchone() is not None:
+            raise TransferError('Exact-file approval already has a job; reuse its request key')
+        if not 0 < expires - self.clock() <= 3600:
+            raise TransferError('Transfer grant expired or invalid')
+        if self.db.execute('SELECT count(*) FROM transfers').fetchone()[0] >= self.capacity:
+            raise TransferError('Media ledger capacity unavailable')
+        job = 'media_' + secrets.token_hex(16)
+        self.db.execute('INSERT INTO transfers VALUES (?,?,?,?,?,?,?,?,NULL)',
+                        (job, account, request_key, fingerprint, size, sha256, expires, 'receiving'))
+        return self._view(self._row(account, job))
 
     def status(self, account, job):
         with self.lock, self.db:
             self._expire()
             return self._view(self._row(account, job))
+
+    def begin_admitted(self, policy, declaration):
+        """Atomically persist first admission and transfer metadata, no payload.
+
+        Trusted coordinator API. Caller-provided account/clock values are rejected
+        by the policy. The companion table preserves the v1 transfer table layout.
+        """
+        if type(declaration) is not dict:
+            raise TransferError('Invalid media declaration')
+        key = identifier(declaration.get('request_key'))
+        account, policy_hash = policy.account, policy.fingerprint()
+        with self.lock, self.db:
+            self._expire()
+            old = self.db.execute('SELECT * FROM transfers WHERE account=? AND request_key=?', (account, key)).fetchone()
+            now = int(self.clock())
+            accepted = now
+            if old is not None:
+                admission = self.db.execute('SELECT * FROM admissions WHERE job=?', (old['job'],)).fetchone()
+                if admission is None or admission['policy_fingerprint'] != policy_hash:
+                    raise TransferError('Transfer policy changed')
+                accepted = admission['accepted_at']
+            grant = policy.admit(declaration, accepted_at=accepted, now=now)
+            if old is None:
+                active = self.db.execute("SELECT count(*) FROM transfers WHERE account=? AND state IN ('receiving','verified','dispatching')", (account,)).fetchone()[0]
+                if active >= policy.max_active_jobs:
+                    raise TransferError('Active media job capacity unavailable')
+            status = self._begin_locked(account, key, grant.fingerprint(), grant.size, grant.sha256, grant.expires, False)
+            if old is None:
+                self.db.execute('INSERT INTO admissions VALUES (?,?,?)', (status['job'], policy_hash, accepted))
+            return status, grant
+
+    def admitted_status(self, account, job, policy_fingerprint):
+        with self.lock, self.db:
+            self._expire()
+            row = self._row(account, job)
+            admission = self.db.execute('SELECT policy_fingerprint FROM admissions WHERE job=?', (job,)).fetchone()
+            if admission is None or admission['policy_fingerprint'] != policy_fingerprint:
+                raise TransferError('Transfer policy changed')
+            return self._view(row)
 
     def bound_status(self, account, job, fingerprint):
         with self.lock, self.db:

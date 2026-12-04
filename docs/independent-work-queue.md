@@ -16,7 +16,9 @@ no questions or blocked status while independent work remains.
 - [ ] Complete production media authorization beyond single-file pilot grants,
   including scoped admission, bounded concurrency and cross-account disk admission.
   A pure, unwired admission-policy candidate now validates account-bound recipients,
-  metadata and deadlines; coordinator/provider integration and enforcement remain open.
+  metadata and deadlines. Atomic ledger admission persists first acceptance and
+  enforces per-account active-job caps under concurrency. Coordinator/provider
+  integration, cross-account disk admission and live enforcement remain open.
 - [ ] Complete durable uncertain-write reconciliation without automatic resends;
   distinguish upstream writes from dedicated job-based writes.
 - [ ] Define and implement safe metadata retention/compaction without erasing

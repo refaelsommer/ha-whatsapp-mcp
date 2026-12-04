@@ -1501,3 +1501,18 @@ cap is not yet enforced by a runtime manager. Remaining integration must persist
 first-admission time, preserve/reconcile retry outcomes, enforce concurrency and
 disk admission, and independently validate scope at the Go provider. The installed
 single-file pilot behavior and all live permissions remain unchanged.
+
+### Atomic admission ledger — unwired runtime candidate
+
+Added `begin_admitted` and policy-bound status to the existing durable ledger.
+A companion table stores only job ID, policy fingerprint and first server
+acceptance time; the v1 transfer table layout is preserved. Transfer/admission
+inserts share one transaction. Retries re-derive the original immutable grant,
+reject metadata/policy conflicts and cannot extend the deadline. Active-job
+admission is serialized and counted per account, including existing active jobs.
+Four integration tests pass: restart preserves first admission and marks lost
+payload interrupted; concurrent requests cannot exceed the configured cap;
+foreign account/policy status is denied; an injected companion-insert failure
+rolls back the transfer too. Database inspection finds no filenames, captions or
+recipient values. Coordinator, provider and MCP integration are still pending;
+these APIs are not exposed or enabled in live HA.

@@ -4409,3 +4409,7 @@ check passed. Optional packaging native run `47437836684` completed successfully
 on source `b1ffb61ea679efa2236e70dc6fa97be494811387` on both architectures and
 both PostgreSQL jobs. Identity run `47438218861` is still active; the subsequent
 storage prerequisite changes need their own exact-source native evidence.
+
+Storage prerequisite native run `47438620216` is queued on exact source
+`e9e22ba4d9180e0b2142cacc0949180dbd3d4d96`. Identity run `47438218861`
+remains active. No images published, live HA mutations or notifications.

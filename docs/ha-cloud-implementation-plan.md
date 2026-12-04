@@ -4432,3 +4432,8 @@ The real panel remains healthy through that probe and is reaped in `finally`.
 No real credentials or HA storage are used. Local syntax/diff checks passed;
 this new Linux-root fixture requires its own native run. Production Python code
 is unchanged, so the prior 606-test local result remains the relevant regression.
+
+Private-storage container probe native run `47438969624` is active on exact
+source `36f506d7e7b6723f820da4827e8274319c7bc3c5`. Storage prerequisite
+run `47438620216` remains active. Neither result is assumed from earlier passes.
+No image publication, HA mutation, live WhatsApp calls or notifications occurred.

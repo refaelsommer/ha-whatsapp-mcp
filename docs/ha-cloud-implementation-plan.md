@@ -2908,3 +2908,20 @@ provider-worker hook; those need their own native evidence.
 Native run `47400589138` is queued for
 `5170da2ed0fcb0ceb6616f4b011a6d1afae416f0`, including optional provider-worker
 maintenance participation. Result pending; no publication, configuration or live deployment.
+
+
+### Optional archive-reconciliation maintenance participation — December 4
+
+ArchiveReconciliationAttempts now optionally acquires a stable account/job/read-
+approval ticket only for an eligible unknown send. The ticket spans the archive
+verifier and durable reconciliation. Guarded uncertainty or missing confirmation
+stops further reads and retains unresolved work; the default unguarded bounded
+retry policy remains unchanged. Six socket/gate fixtures and three existing
+lifecycle tests pass, without any real archive read. All 368 local Python tests
+passed. Startup credentials and live controller/caller wiring remain absent;
+this does not establish complete maintenance coverage or grant new access.
+
+Native run `47400020997` passed all four jobs for `615e892`, including the worker
+client's lost-confirmation cases. Provider-worker run `47400589138` has passed
+both PostgreSQL jobs; architecture test/build jobs remain running. Neither run
+includes this newer archive-worker hook.

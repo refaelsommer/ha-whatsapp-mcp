@@ -181,6 +181,9 @@ no questions or blocked status while independent work remains.
   real worker/socket/ledger lifetimes and unknown outcomes. Default behavior
   and installed daemon wiring are unchanged. Upload/download/original-call and
   other background coverage remain required before claiming live quiescence.
+  Archive reconciliation also has optional ticket accounting through its full
+  read/reconcile call; six fixtures cover A/B, closed admission and uncertainty.
+  Guarded failures stop retries; default unguarded behavior remains unchanged.
   Installer UI, coordinated upgrade execution and live partial-upgrade recovery
   remain unfinished.
 - [x] Prepare automated direct-test tooling with exact marker/source binding,

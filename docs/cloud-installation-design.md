@@ -574,3 +574,32 @@ jobs, original/legacy Go MCP calls, reconciliation workers, invocation deferral
 and Supervisor operations are not all covered. It cannot support a true live
 quiescence claim yet. No daemon option, credential provisioning or startup wiring
 activates the hook; published 0.1.33 images predate this optional source change.
+
+
+## Optional archive-reconciliation participation
+
+`ArchiveReconciliationAttempts(..., maintenance=participant_client)` now supports
+an explicit reconciliation participant. The existing validated account/read grant
+and ledger-state checks still run first. Receiving, verified or dispatching jobs
+are not read; already-resolved jobs and expired scopes do not acquire tickets.
+
+For an eligible unknown send, the worker admits a stable ticket bound to account,
+job and read-approval identity before constructing/calling the archive verifier.
+The ticket remains active through the verifier's archive query and durable ledger
+reconciliation. Normal completion records known. A verifier exception records
+unknown where possible; unavailable admission or finish confirmation leaves the
+committed ticket unresolved. In guarded mode all such failures stop further tick
+attempts rather than use a new ticket or blindly repeat an archive read.
+
+The default `maintenance=None` retains the prior bounded three-attempt policy;
+installed daemon configuration is unchanged. Guarded reconciliation needs trusted
+controller review before resuming after uncertainty. This ticket accounting does
+not prove that a read grant is valid or that a delivery occurred; those checks
+remain in the original archive verifier and approval configuration.
+
+Six fixture tests use the real maintenance socket/client/gate with a synthetic
+archive verifier, covering A/B completion, closed admission, in-flight drain,
+uncertain read, lost confirmations and skipped in-flight/completed/expired jobs.
+Existing unguarded lifecycle tests also pass. Live archive access was not used.
+Receiving uploads, download lifetimes, original MCP calls, invocation deferral,
+Supervisor work and controller provisioning/release remain integration gaps.

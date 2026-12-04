@@ -746,3 +746,16 @@ Operator implementation native run `47442373200` passed; expanded entry-point
 fixture run `47442672862` remains active. README and Dot guide now distinguish
 operator collection from discovered cloud tools, and the obsolete historical
 0.1.16 installation imperative has been removed. No code/deployment change.
+
+
+Official HA sources identify a separate admin custom-panel/`supervisor/api`
+frontend route for future setup controls. Prototype an exact-bound read adapter
+without exposing credentials or mutation, then connect durable consent and server
+coordination. Do not convert the current static ingress panel into an arbitrary
+management proxy or replace the journal with browser state.
+
+
+Expanded operator entry-point native run `47442672862` passed all four jobs.
+Synthetic preservation composition now includes the CLI/key/root failure cases
+on ARM64 and AMD64; live source/profile/authority and rollout integration remain
+unverified. No native run is currently pending from this preservation sequence.

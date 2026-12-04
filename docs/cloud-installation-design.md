@@ -2066,3 +2066,42 @@ transport. It loads a real pre-created private key, compares CLI fingerprints to
 the direct result, checks redacted output, rejects overlapping roots without API
 reads, and verifies missing-key failure does not regenerate a key. All key/root
 files are temporary fixtures; this adds no live credential or network access.
+
+
+### Authenticated setup controls: supported HA frontend route
+
+Additional official-source review identifies an administrator frontend route that
+can keep management credentials out of the cloud-facing gateway:
+
+- Core revision `a21fa3df3f2c79c743ff5fba928821166df9e068`
+  [Supervisor WebSocket bridge](https://github.com/home-assistant/core/blob/a21fa3df3f2c79c743ff5fba928821166df9e068/homeassistant/components/hassio/websocket_api.py)
+  applies `require_admin` to `supervisor/api`, accepts endpoint/method/data, and
+  returns the response data. This is an authenticated administrative capability,
+  not permission for arbitrary app or cloud callers.
+- Frontend revision `cf98d392408c0eb189bcdd7d33e90d4daf4d8dd6`
+  [existing helper](https://github.com/home-assistant/frontend/blob/cf98d392408c0eb189bcdd7d33e90d4daf4d8dd6/src/data/hassio/common.ts)
+  uses `callWS` with that bridge for Supervisor reads.
+- The official [custom-panel contract](https://contributors.home-assistant.io/frontend/custom-ui/panel/)
+  gives a registered custom element the `hass` object. The
+  [configuration reference](https://www.home-assistant.io/integrations/panel_custom/)
+  supports `require_admin` and local JavaScript modules; its YAML setup requires
+  a Core restart. This is a separately installed frontend component, not an
+  automatic capability of the existing gateway ingress HTML.
+
+Inference/design candidate: a reviewed local HA custom panel could provide the
+single administrator-facing setup/consent surface and use exact allowlisted
+Supervisor calls through the current admin session. It need not store a
+Supervisor token in browser code or give manager/Docker access to the gateway.
+Do not reach through an ingress iframe to scrape parent authentication or enable
+arbitrary scripts in the current presentation-only panel.
+
+This does not replace the durable operator coordinator. Browser disconnect,
+unknown submission receipts, gateway self-update, protected-file collection,
+verified recovery and actual maintenance still require server-owned evidence and
+reconciliation. A browser-only journal or successful app-info response cannot
+stand in for those controls. Keep installation controls disabled until that
+integration is implemented and tested; the existing static ingress review remains
+unchanged. Installed Core/frontend compatibility has not been inspected for this
+route, and no custom panel, Core change, restart or live administrative call has
+been made. Next: prototype only a bound read adapter, then design durable consent
+handoff before any write controls.

@@ -2078,3 +2078,14 @@ record preservation across accounting retirement/restart/compaction, terminal
 state eligibility, in-flight exclusion and transactional rollback on denied
 admission. Native candidate validation will include these changes. No deployment
 or approval scope changed.
+
+### Native retention validation in progress
+
+Run [47374174942](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47374174942)
+tests source `79d1bced3c7eef4daa79079a7912a71625c0f444` with reactions enabled
+on ARM64/AMD64, including separate PostgreSQL jobs. Started successfully; no
+result is claimed yet. The run performs no image publication or deployment.
+Corrected current production/media summary text that still described the
+completed 35-byte download pilot as pending; physical HA cleanup and newer
+candidate acceptance remain pending. Historical checkpoint sections retain their
+revision-specific scope.

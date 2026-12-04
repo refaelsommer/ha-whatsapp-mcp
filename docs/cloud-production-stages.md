@@ -1,9 +1,8 @@
 # Production cloud migration: scope, approval and recovery
 
 Status as of 2026-12-04: **scoped reads, bounded text sends, original-tool reads
-and both 35-byte media uploads passed independent Dot acceptance**. Last verified
-installation is gateway 0.0.8 and both account apps 0.1.30. Receipt-bound download
-results and physical HA cleanup remain unverified. The latest grant expired at
+and both 35-byte media uploads/downloads passed independent Dot acceptance**. Last verified
+installation is gateway 0.0.8 and both account apps 0.1.30. Physical HA cleanup remains unverified. The latest grant expired at
 14:02:47 UTC; no historical stage in this document authorizes new calls.
 See [the current implementation plan](ha-cloud-implementation-plan.md),
 [text evidence](cloud-text-results-2026-12-04.md) and

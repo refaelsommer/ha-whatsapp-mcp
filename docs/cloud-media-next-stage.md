@@ -26,12 +26,17 @@ The single-use fix also rejects a different request key for the same file grant.
 
 | Evidence | Proven scope |
 | --- | --- |
-| Latest local candidate tests | 187 Python tests; eight configured A/B × v1/v2 × success/unknown-outcome cases. Five pinned-source Go package suites passed before the latest reservation-only change; the eight configured cases passed again afterward. Fake WhatsApp only. See the main plan for revision-specific native evidence. |
+| Current source-only candidate | 221 local Python tests passed at `79d1bce`, including retirement and retained reconciliation evidence. Native validation run 47374174942 is pending. Earlier native source `e1313ec` passed ARM64/AMD64 and PostgreSQL reaction checks. See the main plan for revision-specific coverage; newer source is not in published 0.1.31. |
 | [Native run 47349198746](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47349198746), source `0e390cf` | ARM64 and AMD64 passed with reactions enabled: 151 Python tests each, patched Go suites, account/gateway candidate images and tunnel/TLS checks. Later account-TMPDIR inspector correction is covered only by four local audit tests. No publication or deployment. |
 | [Native run 47330612157](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47330612157), source `b3f2425` | ARM64 and AMD64 passed, including both account images, gateway, real tunnel integration and TLS route checks. Predates the single-use fix. |
 | [Native run 47331551494](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47331551494), source `19bd206` | ARM64 and AMD64 passed: single-use fix, both account images and media-sized/interrupted TLS upload checks. |
-| Independent Dot media acceptance | Both 35-byte uploads passed; exact receipts, retries and foreign-job rejection recorded. Download acceptance pending. |
+| Independent Dot media acceptance | Both 35-byte uploads and receipt-bound downloads passed, including independent SHA-256, retries, foreign-job rejection and double release. This does not establish physical HA cleanup. |
 | Live delivery / large files / HA-wide cleanup | Two bounded uploads succeeded. Large files and HA-wide payload cleanup remain unverified. |
+
+The following implementation checkpoints accumulate evidence from different
+revisions. Any historical “pending” download statements refer to that checkpoint,
+not the completed 35-byte pilot above. Newer candidate capabilities still need
+independent acceptance and fresh approval; old grants remain expired.
 
 ## Account-local coordinator connection
 
@@ -416,7 +421,8 @@ at the release revision recorded below.
 Dot independently passed the separately approved original-tool read acceptance
 at 12:43:53–12:44:22 UTC for both accounts, including emoji preservation and four
 server-side scope denials. Media was subsequently approved as a separate bounded
-stage and both uploads passed; download acceptance is still pending.
+stage; both uploads and receipt-bound downloads subsequently passed. Physical
+HA storage cleanup remains pending.
 
 ## Abrupt outgoing-worker exit evidence
 

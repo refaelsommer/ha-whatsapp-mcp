@@ -1440,3 +1440,9 @@ the retry case with zero provider calls. Once dispatch is claimed, a failed read
 records `unknown_outcome` with one provider attempt. Identical begin/execution
 retries preserve the job/state; replacement keys are denied and descriptors are
 closed. These are synthetic coordinator/ledger checks, not live delivery claims.
+
+[Native run 47352494646](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47352494646)
+completed successfully on ARM64 and AMD64 at `59afe6e`, covering the optional
+cloud capability wiring, forwarding scope checks and unified readiness checker.
+The later schema-export CI comparison and truncated-spool fixes are not covered
+by that revision and still need native validation. No images were deployed.

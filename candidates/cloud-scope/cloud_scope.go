@@ -3,9 +3,11 @@
 package mcpserver
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"reflect"
 	"regexp"
 	"time"
@@ -13,6 +15,18 @@ import (
 	"github.com/StephanMeijer/whatsapp-mcp/internal/chatalias"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
+
+func decodeCloudJSON(raw []byte, target any) error {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	if err := decoder.Decode(target); err != nil {
+		return err
+	}
+	if _, err := decoder.Token(); err != io.EOF {
+		return errors.New("invalid cloud JSON value")
+	}
+	return nil
+}
 
 // CloudGrant authorizes one existing tool for a bounded time. Every constrained
 // argument is required and must equal one of its permitted JSON values. An empty
@@ -56,7 +70,7 @@ func CloudScope(grants []CloudGrant, clock func() time.Time) (mcp.Middleware, er
 			}
 			for _, raw := range values {
 				var value any
-				if json.Unmarshal(raw, &value) != nil {
+				if decodeCloudJSON(raw, &value) != nil {
 					return nil, errors.New("invalid cloud constraint")
 				}
 				rule.arguments[field] = append(rule.arguments[field], value)
@@ -114,8 +128,22 @@ func CloudScope(grants []CloudGrant, clock func() time.Time) (mcp.Middleware, er
 				if len(raw) == 0 {
 					raw = json.RawMessage(`{}`)
 				}
-				if json.Unmarshal(raw, &args) != nil || args == nil {
+				if decodeCloudJSON(raw, &args) != nil || args == nil {
 					return denied()
+				}
+				// Identity tools use chat_ref rather than the usual addressing
+				// fields. Resolve it before policy checks so an alias grant cannot
+				// silently follow a later mapping change to a different chat.
+				if reference, ok := args["chat_ref"].(string); ok {
+					resolved, err := chatalias.Resolve(reference)
+					if err != nil {
+						return denied()
+					}
+					args["chat_ref"] = resolved
+					raw, err = json.Marshal(args)
+					if err != nil {
+						return denied()
+					}
 				}
 				for field, values := range grant.arguments {
 					value, present := args[field]

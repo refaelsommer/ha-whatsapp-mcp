@@ -595,3 +595,10 @@ now builds the complete gateway candidate. The next proposed scope is documented
 in `docs/cloud-direct-cutover-plan.md`: original tools restricted to the verified
 self-chat and the one-minute interval containing the completed text fixtures.
 Release/artifact and schema checks must finish before requesting deployment approval.
+
+Actual-schema acceptance for the next scope now passes: exactly three original
+tools, mandatory exact source/time/limit/own-message arguments, inclusive lower
+and exclusive upper time boundaries, and no unrelated source data. Fixed the
+candidate's identity alias handling so `chat_ref` is resolved before constraints;
+alias remapping loses access. Numeric constraints also retain exact JSON values.
+These newer changes still need native validation and verified release artifacts.

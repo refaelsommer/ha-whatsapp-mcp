@@ -64,9 +64,9 @@ credentials only as an explicit cleanup decision, not by rotating legacy keys.
 
 ## Remaining pre-approval gates
 
-- [ ] Native gateway candidate image/supervisor acceptance.
+- [x] Native gateway candidate image/supervisor acceptance (run 47320210157, ARM64/AMD64).
 - [ ] Complete candidate artifact version/provenance verification and release wiring.
-- [ ] Review the actual schemas and constraints for the three selected tools.
+- [x] Review actual schemas and test required source/time/limit constraints for the three selected tools.
 - [ ] Assemble exact per-account manifests without exposing private values.
 - [ ] Prepare a filled owner approval proposal with versions, scope and rollback.
 - [ ] Obtain approval before provisioning/installing/switching any live route.
@@ -75,3 +75,15 @@ Passing this stage will establish the production routing mechanism, not full
 capability parity or media delivery. Polls and remaining operations must then be
 enabled/tested under their reviewed scopes, and file jobs/cleanup/large-transfer
 acceptance must still be completed for both accounts.
+
+## Offline scope evidence
+
+The actual patched Go server test verifies all three discovery entries and the
+real `recent_messages` fields: `chat_jid`, `since`, `until`, `limit` and
+`include_from_me`. The proposed grant requires every one with its exact approved
+value. Missing or changed fields are rejected before dispatch. Synthetic messages
+prove `since` inclusive / `until` exclusive behavior and no cross-chat leakage.
+Both `chat_ref` identity lookup and message addressing resolve AUTO aliases before
+scope checks; remapping an alias to a different source loses access. Generic JSON
+number constraints preserve exact values instead of rounding through float64.
+The test does not itself authorize the equivalent live one-minute read.

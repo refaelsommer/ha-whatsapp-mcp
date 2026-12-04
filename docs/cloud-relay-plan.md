@@ -283,3 +283,16 @@ are removed after shutdown, and an active old write worker prevents any child
 launch during a direct cutover. A native gateway candidate image step is now
 configured. The concrete next bounded scope and rollback are proposed in
 `docs/cloud-direct-cutover-plan.md`; no new approval has been requested yet.
+
+The proposed original-tool read scope is now tested against actual schemas and
+synthetic archive boundaries. Identity `chat_ref` aliases are resolved before
+authorization, just like message-addressing aliases, and remapping is denied.
+Constraint decoding preserves JSON numbers exactly so nearby large integers
+cannot collapse into the same approval value. These changes postdate the latest
+native run and require its next validation before release.
+
+Native run `47320210157` passed on ARM64 and AMD64 at `76665de`, including the
+assembled gateway cutover image and its default pilot-route smoke test, alongside
+the A/B images and TLS fixtures. This validates the gateway selector packaging;
+the subsequent identity-alias/numeric-constraint fixes are not included in that
+run's evidence and remain pending native revalidation.

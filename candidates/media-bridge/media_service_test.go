@@ -49,16 +49,18 @@ func TestMediaFullCoordinatorFlow(t *testing.T) {
 			}
 			grant = loaded.Grant
 			fake := &streamProviderFake{}
-			provider, err := StartMediaProvider(filepath.Join(root, "provider.sock"), fake, Options{AllowRecipients: []string{alice}}, grant, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer provider.Shutdown(context.Background())
-			if _, err := StartMediaProvider(filepath.Join(root, "provider.sock"), fake, Options{}, grant, nil); err == nil {
-				t.Fatal("replaced live listener")
-			}
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
+			type startupResult struct {
+				provider *MediaProviderListener
+				socket   string
+				err      error
+			}
+			startup := make(chan startupResult, 1)
+			go func() {
+				p, s, e := StartConfiguredMedia(ctx, root, account, fake, Options{AllowRecipients: []string{alice}})
+				startup <- startupResult{p, s, e}
+			}()
 			cmd := exec.CommandContext(ctx, "python3", filepath.Join(os.Getenv("CLOUD_READ_TEST_REPO"), "tests/integration/media_service_fixture.py"), root)
 			input, _ := cmd.StdinPipe()
 			output, _ := cmd.StdoutPipe()
@@ -78,6 +80,18 @@ func TestMediaFullCoordinatorFlow(t *testing.T) {
 			ready := bufio.NewScanner(output)
 			if !ready.Scan() || ready.Text() != "ready" {
 				t.Fatal("coordinator not ready")
+			}
+			result := <-startup
+			if result.err != nil {
+				t.Fatal(result.err)
+			}
+			provider := result.provider
+			defer provider.Shutdown(context.Background())
+			if result.socket != filepath.Join(root, "rpc.sock") {
+				t.Fatal("wrong coordinator route")
+			}
+			if _, err := StartMediaProvider(filepath.Join(root, "provider.sock"), fake, Options{}, grant, nil); err == nil {
+				t.Fatal("replaced live listener")
 			}
 			server := mcp.NewServer(&mcp.Implementation{Name: "fixture", Version: "test"}, nil)
 			if err := RegisterMediaJobTools(server, filepath.Join(root, "rpc.sock")); err != nil {

@@ -3,6 +3,8 @@
 Cloud migration: the approved A/B original-tool read cutover is installed.
 See [current scope and Dot acceptance](docs/dot-original-read-acceptance.md).
 Full cloud tool parity, media and reaction-reading remain in progress.
+The [media candidate](docs/cloud-media-next-stage.md) now has default-disabled
+A/B image wiring and local combined-flow tests; it is not deployed or cloud-verified.
 
 Experimental HAOS wrapper for [Stephan Meijer's whatsapp-mcp](https://github.com/StephanMeijer/whatsapp-mcp), pinned to 0.6.1. For authorized personal accounts only. Unofficial companion protocol may cause WhatsApp account restriction. No affiliation with WhatsApp or upstream.
 
@@ -12,7 +14,8 @@ Experimental HAOS wrapper for [Stephan Meijer's whatsapp-mcp](https://github.com
 It documents Person A / Person B selection, exact local commands, discovery,
 permissions, invocation aliases, text, media, cleanup and troubleshooting.
 
-Current server release: **0.1.26** for both accounts. Local client media support
+Installed cloud-read migration release: **0.1.29** for both accounts, with gateway
+**0.0.7**. Legacy media support was introduced in **0.1.26**. Local client media support
 also requires the updated Python bridge and `clients/media_args.py`; updating HA
 alone does not update a client-side command list. Local PDF validation and
 server discovery passed for both accounts; no media was sent during that check.

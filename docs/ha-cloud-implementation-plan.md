@@ -691,3 +691,10 @@ This is unshipped work; the approved original-tool read scope is unchanged.
   31 Python media tests and five Go package suites pass.
 - [ ] Assemble Go-provider/daemon startup and shutdown into both HA account
   entrypoints, retaining default-disabled behavior and existing integrations.
+
+- [x] Both isolated account image assemblers include default-disabled media options,
+  protected provisioning, unprivileged child supervision, Go provider/bootstrap,
+  cloud catalog binding and ordered shutdown. Existing release source options
+  and gateway metadata are preserved. Child gets no MCP/tunnel credentials.
+- [ ] Run native ARM64/AMD64 candidate image checks, review rollback/grant proposal,
+  then request owner approval before any live media deployment or send.

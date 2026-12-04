@@ -408,3 +408,33 @@ are still not called by either HA entrypoint. Remaining assembly work is to star
 the Go provider, start/drain the unprivileged daemon in the right order, pass its
 ready RPC socket into cloud catalog binding, and supervise child failure without
 interrupting legacy integrations. No new container is required.
+
+## Candidate image wiring (not deployed)
+
+Both isolated account assemblers now include the same media Python modules and
+Go implementation. New HA candidate options are `cloud_media_enabled: false` and
+`cloud_media_config: ""`, with optional bool/string schemas. Existing published
+account metadata is unchanged apart from these default-disabled additions inside
+the generated build contexts; gateway metadata is unchanged.
+
+The parent provisions/locks configuration and starts an unprivileged media child
+with only PATH and unbuffered-output settings, **no MCP/tunnel credentials**. The
+Go process loads the same configuration, starts its private provider, waits up to
+20 seconds for the coordinator socket, and binds media tools into the cloud
+catalog. Failed media startup skips that cloud route rather than falling back to
+a legacy credential or unrestricted catalog. The ordinary WhatsApp handler and
+existing Slack signal path remain separate.
+
+On stop, the parent drains the media child before terminating WhatsApp. A stuck
+child is killed after its bounded grace period; durable dispatch claims then need
+reconciliation. Startup exceptions also clean up children before releasing the
+supervisor lock. Media-child failure is reported generically and is not blindly
+restarted. Native HA shutdown timing must still be tested: a Supervisor forced
+kill may interrupt this grace period, in which case the restart ledger applies.
+
+Both-account complete local tests now exercise `StartConfiguredMedia` and the
+real Python daemon startup sequence. Go package suites, Python media tests (34),
+provisioning/build-context tests and metadata-preservation tests pass. CI imports
+all packaged media startup modules in each native image to catch packaging gaps.
+Native image builds, deployment, scoped media approval and independent Dot tests
+remain pending. This is a source candidate, not a claim of live media availability.

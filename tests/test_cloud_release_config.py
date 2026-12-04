@@ -27,13 +27,17 @@ class CloudReleaseConfigTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ensure_config_fields(source, 'options', '  cloud_endpoint_enabled: false\n')
 
-    def test_all_current_release_configs_unchanged_by_assembly(self):
+    def test_only_default_disabled_media_fields_added_to_accounts(self):
         with tempfile.TemporaryDirectory() as directory:
             for account, folder in [('a', 'whatsapp_mcp_refael'), ('b', 'whatsapp_mcp_ortal')]:
                 output = Path(directory) / account
                 prepare(REPO, output, account, 'a' * 40)
-                self.assertEqual((output / 'config.yaml').read_bytes(),
-                                 (REPO / folder / 'config.yaml').read_bytes())
+                result = (output / 'config.yaml').read_text()
+                for field in ('  cloud_media_enabled: false\n', '  cloud_media_config: ""\n',
+                              '  cloud_media_enabled: bool?\n', '  cloud_media_config: str?\n'):
+                    self.assertEqual(result.count(field), 1)
+                    result = result.replace(field, '')
+                self.assertEqual(result, (REPO / folder / 'config.yaml').read_text())
             output = Path(directory) / 'gateway'
             prepare_gateway(REPO, output)
             self.assertEqual((output / 'config.yaml').read_bytes(),

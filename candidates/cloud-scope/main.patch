@@ -1,18 +1,37 @@
 --- a/cmd/whatsapp-mcp/main.go
 +++ b/cmd/whatsapp-mcp/main.go
-@@ -110,5 +110,16 @@
+@@ -110,5 +110,35 @@
  	mediaMux := http.NewServeMux()
  	mediaMux.Handle("POST /media-download", httpx.RequireBearer(cfg.AuthToken, streamMediaHandler(client, st)))
-+	if err := mcpserver.MountCloudEndpoint(mediaMux, mcpserver.CloudStartup{
-+		Enabled: os.Getenv("HA_DOT_CLOUD_ENABLED") == "true",
-+		Directory: "/data/cloud", Account: os.Getenv("HA_DOT_CLOUD_ACCOUNT"),
-+		BuildRevision: mcpserver.CloudBuildRevision,
-+	}, version, client, st, mcpserver.Options{
++	cloudOptions := mcpserver.Options{
 +		ReadOnly: cfg.ReadOnly, AllowRecipients: cfg.AllowRecipients, Logger: log,
 +		MediaDir: cfg.MediaDir, GroupAdmin: cfg.EnableGroupAdmin,
 +		InviteLinks: cfg.AllowInviteLinks, AllowStatus: cfg.AllowStatus,
-+	}, cfg.AuthToken); err != nil {
-+		log.Warn("cloud endpoint disabled: invalid protected configuration")
++	}
++	mediaRPC := ""
++	mediaFailed := false
++	if os.Getenv("HA_DOT_MEDIA_ENABLED") == "true" {
++		provider, rpc, err := mcpserver.StartConfiguredMedia(ctx, "/data/cloud-media", os.Getenv("HA_DOT_MEDIA_ACCOUNT"), client, cloudOptions)
++		if err != nil {
++			mediaFailed = true
++			log.Warn("cloud media disabled: invalid protected configuration or unavailable coordinator")
++		} else {
++			mediaRPC = rpc
++			defer func() {
++				deadline, cancel := context.WithTimeout(context.Background(), 5*time.Second)
++				defer cancel()
++				provider.Shutdown(deadline)
++			}()
++		}
++	}
++	if !mediaFailed {
++		if err := mcpserver.MountCloudEndpoint(mediaMux, mcpserver.CloudStartup{
++			Enabled: os.Getenv("HA_DOT_CLOUD_ENABLED") == "true",
++			Directory: "/data/cloud", Account: os.Getenv("HA_DOT_CLOUD_ACCOUNT"),
++			BuildRevision: mcpserver.CloudBuildRevision, MediaSocket: mediaRPC,
++		}, version, client, st, cloudOptions, cfg.AuthToken); err != nil {
++			log.Warn("cloud endpoint disabled: invalid protected configuration")
++		}
 +	}
  	mediaMux.Handle("/", handler)
  	handler = mediaMux

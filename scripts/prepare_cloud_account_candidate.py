@@ -56,6 +56,10 @@ def prepare(repo, output, account, revision):
     for path in (repo / 'candidates/media-bridge').glob('*.go'):
         if not path.name.endswith('_test.go'):
             shutil.copy(path, go_dir / path.name)
+    media_dir = output / 'cloud_media'
+    media_dir.mkdir()
+    for path in (repo / 'candidates').glob('media_*.py'):
+        shutil.copy(path, media_dir / path.name)
     shutil.copy(candidate / 'main.patch', output / 'cloud-main.patch')
     shutil.copy(candidate / 'cloud_provision.py', output / 'cloud_provision.py')
     dockerfile = (output / 'Dockerfile').read_text()
@@ -66,21 +70,36 @@ def prepare(repo, output, account, revision):
         ' && patch -p1 < /tmp/cloud-main.patch \\\n && rm /tmp/cloud-main.patch /tmp/cloud-write-preflight.patch')
     dockerfile = replace_once(dockerfile, '-X main.version=0.6.1-ha-${APP_VERSION}',
         '-X main.version=0.6.1-ha-${APP_VERSION} -X github.com/StephanMeijer/whatsapp-mcp/internal/mcpserver.CloudBuildRevision=${CLOUD_BUILD_REVISION}')
-    dockerfile = replace_once(dockerfile, 'COPY run.py /run.py', 'COPY cloud_provision.py /cloud_provision.py\nCOPY run.py /run.py')
+    dockerfile = replace_once(dockerfile, 'COPY run.py /run.py', 'COPY cloud_provision.py /cloud_provision.py\nCOPY cloud_media/ /\nCOPY run.py /run.py')
     (output / 'Dockerfile').write_text(dockerfile)
     entrypoint = (output / 'run.py').read_text()
     entrypoint = replace_once(entrypoint, 'from slack_signal import run as run_slack_signal',
-        'from slack_signal import run as run_slack_signal\nfrom cloud_provision import configure_cloud, cloud_nginx_location')
+        'from slack_signal import run as run_slack_signal\nfrom cloud_provision import configure_cloud, cloud_nginx_location\nfrom media_provision import configure_media\nfrom media_supervisor import MediaChild, finish_media_children')
     entrypoint = replace_once(entrypoint, '    # Local event datagrams',
-        f"    cloud_ready = configure_cloud(cfg, DATA, 'person-{account}', token, UID, GID, env)\n    # Local event datagrams")
+        f"    cloud_ready = configure_cloud(cfg, DATA, 'person-{account}', token, UID, GID, env)\n    media_owner = configure_media(cfg, DATA, 'person-{account}', cloud_ready, UID, GID, env)\n    # Local event datagrams")
+    entrypoint = replace_once(entrypoint, '    proc = subprocess.Popen(',
+        f"    media_child = MediaChild(media_owner, 'person-{account}', UID, GID)\n    proc = subprocess.Popen(")
+    entrypoint = replace_once(entrypoint, '        proc.terminate()', '        media_child.stop()\n        proc.terminate()')
+    entrypoint = replace_once(entrypoint, '    code = proc.wait()',
+        '    code = proc.wait()\n    media_child.stop()')
     entrypoint = replace_once(entrypoint, '""")\n        subprocess.run(["nginx", "-t"',
         '''""".replace("        location / { return 404; }", cloud_nginx_location(cloud_ready) + "        location / { return 404; }"))
         subprocess.run(["nginx", "-t"''')
+    # Guard startup exceptions as well as normal exit. The supervisor lock
+    # outlives both children, including an interrupted TLS/ingress setup.
+    start = entrypoint.index('    media_child = MediaChild(')
+    end = entrypoint.index('\nif __name__', start)
+    body = entrypoint[start:end].rstrip('\n')
+    entrypoint = (entrypoint[:start] + '    media_child = proc = None\n    try:\n' +
+                  '\n'.join('    ' + line if line else '' for line in body.splitlines()) +
+                  '\n    finally:\n        finish_media_children(media_child, proc, media_owner)\n' + entrypoint[end:])
     compile(entrypoint, str(output / 'run.py'), 'exec')
     (output / 'run.py').write_text(entrypoint)
     config = (output / 'config.yaml').read_text()
     config = ensure_config_fields(config, 'options', '  cloud_endpoint_enabled: false\n  cloud_endpoint_token: ""\n  cloud_endpoint_policy: ""\n')
     config = ensure_config_fields(config, 'schema', '  cloud_endpoint_enabled: bool?\n  cloud_endpoint_token: password?\n  cloud_endpoint_policy: str?\n')
+    config = ensure_config_fields(config, 'options', '  cloud_media_enabled: false\n  cloud_media_config: ""\n')
+    config = ensure_config_fields(config, 'schema', '  cloud_media_enabled: bool?\n  cloud_media_config: str?\n')
     (output / 'config.yaml').write_text(config)
 
 

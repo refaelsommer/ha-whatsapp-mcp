@@ -3310,3 +3310,7 @@ local code, with no HA activation, notification, credentials, live grants or sen
 Whole-runtime coverage, provisioning and supervisor/process integration remain open.
 
 Full Python regression suite: **438 passed**. `git diff --check` passed.
+
+Native run `47411727831` is queued for
+`80fa559fe253c83742114a69c513060b0982fad0`, including controller lifecycle tests.
+Result pending; this workflow does not publish or deploy images.

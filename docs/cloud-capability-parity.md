@@ -13,7 +13,7 @@ Upstream capability is distinct from cloud exposure and owner permission.
 
 ## Per-tool acceptance matrix
 
-Every unchecked row requires a scoped cloud implementation, server-side account
+Every unchecked row requires verified relay exposure (not a rewritten tool), server-side account
 and recipient/source authorization, negative/isolation tests, independent Dot
 acceptance for both accounts, and exact schemas/examples in the operator guide.
 Conditional tools must be discoverable when their corresponding capability is

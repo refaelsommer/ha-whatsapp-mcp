@@ -17,21 +17,29 @@ WhatsApp features or unrestricted access.
 
 ## Status
 
-Gateway **0.0.5** and both account apps **0.1.27** are deployed with the
-existing two tunnel identities and unchanged recipient/send permissions.
-Dot independently passed synthetic acceptance and owner-approved, time-limited
-self-chat reads for both accounts on 2026-12-04, using only its cloud runtime.
-See [synthetic evidence](cloud-synthetic-results-2026-12-04.md) and
-[scoped read evidence](cloud-read-results-2026-12-04.md).
+Gateway **0.0.6** and both account apps **0.1.28** are installed and running.
+Owner-approved text/read grants run from 2026-12-04T10:10:14Z through
+2026-12-04T11:10:14Z (exclusive), with no automatic extension. Both live preflight
+checks passed without sending. Existing tunnels and recipient settings are
+preserved. Both private catalogs show approved_text_send and approved_text_status
+alongside the bounded reads and synthetic tools (11 tools/account).
+Independent Dot text acceptance is pending: [handoff](dot-text-acceptance.md).
 
-The read grant expires at 2026-12-04T10:32:57Z; no extension is authorized.
-Next: prepare the [text pilot candidate](cloud-text-pilot-plan.md) offline and
-obtain explicit owner approval before deploying/enabling live writes. Production
-durable metadata, uncertain-send reconciliation and large-file transport remain
-unimplemented. Physical Mac-off/restart/Slack-wake tests remain separate gates.
+Synthetic transfers and scoped cloud reads previously passed; see
+[synthetic evidence](cloud-synthetic-results-2026-12-04.md) and
+[read evidence](cloud-read-results-2026-12-04.md). Text candidate validation passed
+86 Python tests, five Go package suites, both native architectures and anonymous
+release artifact integrity/provenance checks. Media and full capability parity
+remain incomplete; physical Mac-off/restart/Slack-wake acceptance remains pending.
+
+**Architecture correction:** ordinary upstream tools will use a thin authenticated
+MCP relay, preserving upstream discovery/schemas and existing implementations.
+Do not implement one bespoke business-logic wrapper per tool. Pilot wrappers are
+bounded acceptance scaffolding. Generic account/capability authorization remains
+required where existing server permissions do not capture the approved scope.
+Specialized jobs/transfer handling is for real needs such as cloud-local files,
+long-running transfers and uncertain outcomes. See [relay plan](cloud-relay-plan.md).
 Runtime keys expire on 2027-01-03; renew securely before then if still used.
-The read candidate passed 53 Python tests, Go integration checks and native
-ARM64/AMD64 builds. Existing WhatsApp apps and Mac clients remain intact.
 Research: [architecture research](ha-always-on-research.md).
 
 ## Phase 1 — cloud connectivity pilot

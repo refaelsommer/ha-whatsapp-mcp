@@ -1,6 +1,9 @@
-# Dot handoff — bounded cloud text acceptance (not yet activated)
+# Dot handoff — bounded cloud text acceptance
 
-Prerequisites: successful native candidate builds/artifact verification, explicit
+Activated 2026-12-04T10:10:14Z; expires 2026-12-04T11:10:14Z (13:10:14 EET).
+Both plugin catalogs verified with 11 tools, including send/status. Independent
+Dot execution remains pending. The following prerequisites were completed:
+successful native candidate builds/artifact verification, explicit
 owner approval, installation of both account candidates and the gateway candidate,
 secure scope entry, then refresh of both existing private plugin catalogs.
 Do not use this draft as authorization or invent an activation time.
@@ -21,7 +24,7 @@ Do not use this draft as authorization or invent an activation time.
   refreshes. Retain tunnel identities, credentials and existing integrations.
 - No typing, media, edits, deletes, forwarding or unrelated reads.
 
-After approval and activation, replace `<START_UTC>` and `<END_UTC>` below with
+After approval and activation, replace `2026-12-04T10:10:14Z` and `2026-12-04T11:10:14Z` below with
 actual whole-second UTC timestamps and verify discovered schemas before handoff.
 No bearer keys, private JIDs or private quote IDs belong in this prompt.
 
@@ -32,7 +35,7 @@ Run the owner-approved one-message cloud text test for Person A and Person B.
 Use only the two existing private cloud plugins from your cloud runtime. Do not
 use the Mac, local Python clients or older WhatsApp integrations.
 
-Validity: <START_UTC> inclusive to <END_UTC> exclusive. If expired, stop and report;
+Validity: 2026-12-04T10:10:14Z inclusive to 2026-12-04T11:10:14Z exclusive. If expired, stop and report;
 do not renew the scope, switch connections, alter permissions or send by another tool.
 
 Discover actual runtime tools beneath:
@@ -59,7 +62,7 @@ For each account independently:
 5. For succeeded, record message_id. Repeat the identical approved_text_send call
    once and verify the same job_id and receipt are returned without another send.
 6. Obtain chat_ref from this account's approved_chat_identity schema enum. Verify
-   identity, then read only this chat using since <START_UTC>, until <END_UTC>,
+   identity, then read only this chat using since 2026-12-04T10:10:14Z, until 2026-12-04T11:10:14Z,
    limit 20. Find the exact receipt ID and text: 🤖 Cloud write test A or B.
    Report count of matching fixture messages, marker timestamp, from_me,
    truncated and isError. If truncated or absent, report inconclusive; do not

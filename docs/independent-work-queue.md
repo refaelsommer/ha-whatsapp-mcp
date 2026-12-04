@@ -42,6 +42,10 @@ no questions or blocked status while independent work remains.
   already-published 0.1.31 images.
 - [ ] Define and implement safe metadata retention/compaction without erasing
   retry tombstones while replay remains possible.
+  Non-destructive compaction and bounded account-local audit review are tested,
+  including old schemas and retained reconciliation history. Safe retirement
+  still requires a durable retired-approval boundary; capacity currently fails
+  closed rather than deleting retry records.
 - [ ] Complete optional capability/recipient/source authorization cases and
   message-fidelity coverage for text, captions, quotes, edits and reactions.
 - [ ] Complete one setup experience, compatibility checks and partial-upgrade

@@ -36,7 +36,8 @@ The command requires owner-only directory/file permissions and a released
 coordinator ownership lock. It opens SQLite read-only, creates no missing files,
 does not perform restart reconciliation, and reports only the selected account.
 Output includes stored state counts and at most 100 unresolved job/request IDs,
-sizes, expiries and whether delivery binding exists. `truncated=true` means the
+sizes, expiries, whether delivery binding exists and any originally reserved
+`planned_message_id`. A planned ID is not a receipt. `truncated=true` means the
 review is incomplete. `recovery_required=true` identifies stored dispatch claims;
 it does not rewrite them. Errors use fixed text instead of dumping database data.
 
@@ -216,3 +217,30 @@ archive configuration does not itself authorize any MCP status query or extend
 a cloud grant. If evidence remains unavailable, keep the original job unknown
 and request a separately reviewed recovery scope when the owner is available.
 Do not clear audit records or use a new request key to bypass uncertainty.
+
+## Review of retained identities and reconciliation history
+
+The offline review now includes `reconciliations`, `reconciliation_count` and
+`reconciliations_truncated`. At most the requested limit (maximum 100) of the
+selected account's newest reconciliation records is returned, separately from
+the bounded unresolved list. Each entry contains job ID, original unknown state,
+current succeeded state, receipt and send/observation/recording timestamps. It
+does not return approval text, original declaration, recipient, filenames,
+captions, private media references or another account's records.
+
+These are stored audit records, not a fresh WhatsApp verification. The review
+uses a read-only transaction, checks stored identity consistency, never migrates
+older databases and does not perform restart recovery. Older schemas lacking
+identity/audit tables report no planned identity and an empty reconciliation
+list. Tests verify unchanged database bytes, account isolation, output limits
+and retained audit evidence after compaction.
+
+Payload release and metadata retention are separate. The ledger intentionally
+retains retry keys, scope fingerprints, reserved IDs, outcome receipts and audit
+evidence beyond grant expiry. Non-destructive compaction preserves every record
+and does not recover admission capacity. At the default 10,000-record capacity,
+new admissions fail closed rather than evicting old retry keys. Safe automatic
+retirement is still unfinished: it needs a durable retired-approval boundary
+that prevents old keys or declarations from becoming fresh sends after their
+full records are removed. Do not delete the ledger or its companion tables to
+clear capacity. This operational limit remains an open production requirement.

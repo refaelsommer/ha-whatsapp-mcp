@@ -13,6 +13,7 @@ import sqlite3
 import stat
 
 from media_ledger import TransferError, identifier
+from media_dispatch_identity import planned_message_id
 
 STATES = {'receiving', 'verified', 'dispatching', 'interrupted', 'cancelled',
           'expired', 'unknown_outcome', 'succeeded'}
@@ -46,6 +47,8 @@ def review_media_ledger(directory, account, limit=20):
         # Old databases may predate intent binding. Missing bindings are reported
         # conservatively, rather than creating/migrating a table during review.
         has_intents = database.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='media_intents'").fetchone()
+        has_dispatch = database.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='dispatch_identities'").fetchone()
+        has_audit = database.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='archive_reconciliations'").fetchone()
         rows = database.execute('''SELECT job,request_key,state,size,expires FROM transfers
             WHERE account=? AND state IN ('unknown_outcome','dispatching')
             ORDER BY rowid LIMIT ?''', (account, limit)).fetchall()
@@ -53,13 +56,44 @@ def review_media_ledger(directory, account, limit=20):
         for row in rows:
             identifier(row['job']); identifier(row['request_key'])
             bound = bool(has_intents and database.execute('SELECT 1 FROM media_intents WHERE job=?', (row['job'],)).fetchone())
-            pending.append(dict(row, delivery_binding_available=bound))
+            dispatch = (database.execute('''SELECT d.message_id,d.fingerprint,t.fingerprint AS expected_fingerprint
+                                         FROM dispatch_identities d JOIN transfers t ON t.job=d.job
+                                         WHERE d.job=? AND d.account=?''',
+                                         (row['job'], account)).fetchone() if has_dispatch else None)
+            if dispatch is not None and (dispatch['fingerprint'] != dispatch['expected_fingerprint']
+                                         or dispatch['message_id'] != planned_message_id(dispatch['fingerprint'])):
+                raise ValueError()
+            pending.append(dict(row, delivery_binding_available=bound,
+                                planned_message_id=dispatch['message_id'] if dispatch is not None else None))
+        reconciled, reconciliation_count = [], 0
+        if has_audit:
+            reconciliation_count = database.execute('''SELECT count(*) FROM archive_reconciliations a
+                JOIN transfers t ON t.job=a.job WHERE t.account=?''', (account,)).fetchone()[0]
+            audit_rows = database.execute('''SELECT a.job,a.previous_state,a.recorded_at,a.evidence,
+                t.fingerprint,t.state,t.receipt FROM archive_reconciliations a
+                JOIN transfers t ON t.job=a.job WHERE t.account=? ORDER BY a.rowid DESC LIMIT ?''',
+                (account, limit)).fetchall()
+            for row in audit_rows:
+                identifier(row['job'])
+                if len(row['evidence']) > 4096: raise ValueError()
+                evidence = json.loads(row['evidence'])
+                if (type(evidence) is not dict or row['previous_state'] != 'unknown_outcome' or row['state'] != 'succeeded'
+                        or evidence.get('account') != account or evidence.get('grant_fingerprint') != row['fingerprint']
+                        or evidence.get('message_id') != row['receipt'] or row['receipt'] != planned_message_id(row['fingerprint'])
+                        or type(evidence.get('observed_at')) is not int or type(evidence.get('sent_at')) is not int):
+                    raise ValueError()
+                reconciled.append(dict(job=row['job'], previous_state=row['previous_state'], state=row['state'],
+                                       receipt=row['receipt'], recorded_at=row['recorded_at'],
+                                       sent_at=evidence['sent_at'], observed_at=evidence['observed_at']))
         total = counts.get('unknown_outcome',0)+counts.get('dispatching',0)
         return dict(account=account, counts=counts, unresolved=pending, truncated=total>len(pending),
+                    reconciliations=reconciled, reconciliation_count=reconciliation_count,
+                    reconciliations_truncated=reconciliation_count>len(reconciled),
+                    retention='Retry identities and outcome evidence do not expire; compaction does not delete them.',
                     automatic_resend_allowed=False, permissions_changed=False,
                     recovery_required=bool(counts.get('dispatching',0)),
                     interpretation='Stored metadata only; this report does not prove delivery or non-delivery.')
-    except (OSError, ValueError, sqlite3.Error):
+    except (OSError, ValueError, TypeError, sqlite3.Error):
         raise TransferError('Read-only review unavailable; use a private, quiescent ledger') from None
     finally:
         if database is not None: database.close()

@@ -1940,3 +1940,24 @@ Native [run 47369548283](https://github.com/refaelsommer/ha-whatsapp-mcp/actions
 is confirmed in progress for exact wiring source
 `9fe8b490b81203510eb7f4078adb167c5a6924f0` with reactions enabled and the
 unchanged large-payload benchmark disabled. No native success claim yet.
+
+### Read-only review includes dispatch identities and reconciliation history
+
+Extended offline review with originally reserved message IDs for unknown jobs
+and a separate bounded newest-first reconciliation list/count/truncation marker.
+The report validates identity consistency and exposes no recipient, filename,
+caption, original declaration or media reference. It remains account-filtered,
+read-only and requires a quiescent private ledger. Old schemas are reported
+without migrations.
+
+Four targeted review tests pass, including unchanged database bytes, old-schema
+compatibility, account isolation, list bounds and retained audit evidence after
+compaction. The retention runbook explicitly distinguishes payload cleanup from
+persistent retry/evidence metadata. Safe automatic retirement and admission
+capacity recovery remain open; the current default cap fails closed at 10,000
+records rather than deleting replay protection. No live data or notifications
+were involved.
+
+The full local Python suite also passed: 213 tests. Native lifecycle run
+47369548283 remains confirmed in progress on both architectures; no terminal
+result or new publication is claimed.

@@ -756,3 +756,29 @@ socket or activate an HA option. Trusted provisioning must still create unique
 credentials across accounts/participants and corresponding server-side roles.
 Go startup needs its own matching protected loader, and the controller lifecycle,
 operator ownership and invocation integration remain outstanding.
+
+### Protected Go configuration and managed cloud construction
+
+Go now loads the same fixed `participants.json` schema with exact trusted account
+and role matching, unique tokens, private owned 0700 directory / 0600 single-link
+regular file, bounded nonblocking/no-follow reads and strict JSON. The socket
+remains `controller.sock` beside the configuration; no URL or socket path comes
+from JSON. Wrong account, missing/extra roles, duplicate keys, symlinks, hardlinks,
+FIFOs and unsafe modes fail with a generic error.
+
+Optional `CloudStartup.MaintenanceDirectory` loads `original`, plus `download`
+when downloads are configured, before cloud endpoint construction. The existing
+scope check wraps ordinary-call accounting, keeping authorization before admission.
+Downloads receive their separate participant before the handler is exposed or
+persistence enabled. Invalid requested configuration prevents mounting /cloud/mcp.
+Empty maintenance directory retains existing behavior; disabled cloud mode still
+performs no file I/O. Existing public constructors retain their prior signatures.
+
+Both account fixtures exercise managed construction through TLS with real MCP SDK
+calls and synthetic Unix maintenance responses: discovery does not enroll work,
+approved calls do, scope rejection precedes enrollment, and unavailable admission
+prevents the handler. Download construction also checks the separate dependency
+and denial before fetching when its controller is unavailable. The main process
+still does not supply this field: HA options/provisioning, legacy-route hooks,
+controller supervision and invocation integration remain incomplete. These tests
+are not live cloud or WhatsApp acceptance.

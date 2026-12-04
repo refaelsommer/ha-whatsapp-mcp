@@ -32,7 +32,7 @@ func NewApprovedCloudEndpoint(version string, whatsapp WhatsApp, st *store.Store
 func NewApprovedCloudEndpointWithMedia(version string, whatsapp WhatsApp, st *store.Store, opts Options,
 	cloudToken, legacyToken, account, revision string, manifest []byte, clock func() time.Time, mediaSocket string,
 ) (http.Handler, error) {
-	return newApprovedCloudEndpointJobs(version, whatsapp, st, opts, cloudToken, legacyToken, account, revision, manifest, clock, mediaSocket, nil)
+	return newApprovedCloudEndpointJobs(version, whatsapp, st, opts, cloudToken, legacyToken, account, revision, manifest, clock, mediaSocket, nil, nil)
 }
 
 // NewApprovedCloudEndpointWithDownloads binds the download source to this exact
@@ -42,6 +42,24 @@ func NewApprovedCloudEndpointWithDownloads(version string, whatsapp WhatsApp, st
 	cloudToken, legacyToken, account, revision string, manifest []byte, clock func() time.Time,
 	mediaSocket string, grant *DownloadGrant,
 ) (http.Handler, *DownloadJobs, error) {
+	return newApprovedCloudEndpointWithMaintenance(version, whatsapp, st, opts, cloudToken, legacyToken, account, revision, manifest, clock, mediaSocket, grant, nil)
+}
+
+func newApprovedCloudEndpointWithMaintenance(version string, whatsapp WhatsApp, st *store.Store, opts Options,
+	cloudToken, legacyToken, account, revision string, manifest []byte, clock func() time.Time,
+	mediaSocket string, grant *DownloadGrant, participants map[string]*maintenanceClient,
+) (http.Handler, *DownloadJobs, error) {
+	var calls maintenanceParticipant
+	if participants != nil {
+		expected := 1
+		if grant != nil {
+			expected = 2
+		}
+		if len(participants) != expected || participants["original"] == nil || (grant != nil && participants["download"] == nil) {
+			return nil, nil, maintenanceConfigDenied
+		}
+		calls = participants["original"]
+	}
 	var jobs *DownloadJobs
 	if grant != nil {
 		backend, ok := whatsapp.(DownloadBackend)
@@ -57,7 +75,12 @@ func NewApprovedCloudEndpointWithDownloads(version string, whatsapp WhatsApp, st
 			return nil, nil, err
 		}
 	}
-	handler, err := newApprovedCloudEndpointJobs(version, whatsapp, st, opts, cloudToken, legacyToken, account, revision, manifest, clock, mediaSocket, jobs)
+	if jobs != nil && participants != nil {
+		if err := jobs.enableMaintenance(participants["download"]); err != nil {
+			return nil, nil, err
+		}
+	}
+	handler, err := newApprovedCloudEndpointJobs(version, whatsapp, st, opts, cloudToken, legacyToken, account, revision, manifest, clock, mediaSocket, jobs, calls)
 	if err != nil {
 		if jobs != nil {
 			jobs.Shutdown(context.Background())
@@ -68,7 +91,7 @@ func NewApprovedCloudEndpointWithDownloads(version string, whatsapp WhatsApp, st
 }
 
 func newApprovedCloudEndpointJobs(version string, whatsapp WhatsApp, st *store.Store, opts Options,
-	cloudToken, legacyToken, account, revision string, manifest []byte, clock func() time.Time, mediaSocket string, downloads *DownloadJobs,
+	cloudToken, legacyToken, account, revision string, manifest []byte, clock func() time.Time, mediaSocket string, downloads *DownloadJobs, calls maintenanceParticipant,
 ) (http.Handler, error) {
 	if mediaSocket != "" && opts.ReadOnly {
 		return nil, errors.New("media jobs require a write-capable backend")
@@ -142,7 +165,15 @@ func newApprovedCloudEndpointJobs(version string, whatsapp WhatsApp, st *store.S
 	if err != nil {
 		return nil, err
 	}
-	server.AddReceivingMiddleware(scope)
+	if calls != nil {
+		tracking, err := maintenanceCalls(calls)
+		if err != nil {
+			return nil, err
+		}
+		server.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler { return scope(tracking(next)) })
+	} else {
+		server.AddReceivingMiddleware(scope)
+	}
 	return httpx.RequireBearer(cloudToken, Handler(server, HandlerOptions{})), nil
 }
 

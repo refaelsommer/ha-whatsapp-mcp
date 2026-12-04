@@ -271,3 +271,9 @@ Protected participant loading and optional media-daemon injection now exist,
 including candidate module packaging and isolated A/B import checks. Configuration
 is fail-closed when requested, but no HA activation/provisioning is present yet.
 Go loader, controller lifecycle and remaining integration work stay open.
+
+Protected Go participant loading is now integrated into optional managed cloud
+construction, covering original calls and download jobs. A/B TLS fixtures verify
+scope-before-admission ordering. Main-process activation, legacy paths and
+controller provisioning remain open. Native proxy synchronization run 47404938026
+passed, resolving the earlier fixture failure without changing production Nginx.

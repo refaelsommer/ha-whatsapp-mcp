@@ -3110,3 +3110,22 @@ architecture test/build jobs; no success is inferred for those unfinished jobs.
 Native run `47405548754` is queued for
 `3172a1598b0f80656a570b5a755b428d506bba81`, including protected participant loading
 and daemon dependency packaging. Result pending; no image publication/deployment.
+
+### Protected Go participants and managed endpoint integration — December 4
+
+Implemented the Go participant loader and optional CloudStartup dependency.
+Exact role/account schema and private bounded file reads match the Python
+configuration contract. Managed cloud construction checks scope before ordinary
+call accounting and attaches a separate download participant. Requested missing
+configuration cannot mount a cloud route; omission preserves existing behavior.
+No new main-process flag, HA option or live permission was added.
+
+All five local Go package suites passed, including strict loader cases and A/B
+managed TLS calls. The final added download-specific factory/denial test is
+also passed with the managed-startup fixtures. These use synthetic provider/controller
+responses only. Startup activation, legacy coverage, controller lifecycle and
+invocation integration remain unfinished; notifications remain off.
+
+Native synchronized-proxy run `47404938026` passed all jobs, including both
+architecture candidate builds and interrupted-upload checks. Protected Python
+startup run `47405548754` remains running at this check.

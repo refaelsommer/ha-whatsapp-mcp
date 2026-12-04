@@ -108,6 +108,26 @@ func TestCloudDownloadAuthorizationAndCatalog(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer owned.Shutdown(ctx)
+
+			// Configured factory attaches the separate download participant
+			// before exposing a handler. An unavailable controller must prevent
+			// a job from fetching, even though catalog construction succeeds.
+			originalParticipant, _ := newMaintenanceClient(filepath.Join(t.TempDir(), "controller.sock"), strings.Repeat("o", 32))
+			downloadParticipant, _ := newMaintenanceClient(filepath.Join(t.TempDir(), "controller.sock"), strings.Repeat("d", 32))
+			protectedRaw, _ := json.Marshal(manifest)
+			_, tracked, err := newApprovedCloudEndpointWithMaintenance("fixture", backend, st, opts, cloudToken, legacyToken,
+				account, manifest.BackendRevision, protectedRaw, nil, "", &grant,
+				map[string]*maintenanceClient{"original": originalParticipant, "download": downloadParticipant})
+			if err != nil || tracked == nil || tracked.maintenance != downloadParticipant {
+				t.Fatal("download participant not attached", err)
+			}
+			if _, err := tracked.Begin(account, "maintenance_fixture"); err == nil {
+				t.Fatal("download dispatched without controller")
+			}
+			if tracked.state != "interrupted" || backend.download.calls != 0 {
+				t.Fatal("unconfirmed download admission was not retained")
+			}
+			tracked.Shutdown(ctx)
 			server := httptest.NewTLSServer(handler)
 			defer server.Close()
 			post := func(token, session, method string, params any) (int, string, string) {

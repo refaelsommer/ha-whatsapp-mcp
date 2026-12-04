@@ -17,12 +17,13 @@ import (
 var CloudBuildRevision string
 
 type CloudStartup struct {
-	Enabled           bool
-	Directory         string
-	Account           string
-	BuildRevision     string
-	MediaSocket       string // Empty by default; supervisor-owned, never caller input.
-	DownloadDirectory string // Empty disables downloads; requires managed mounting.
+	Enabled              bool
+	Directory            string
+	Account              string
+	BuildRevision        string
+	MediaSocket          string // Empty by default; supervisor-owned, never caller input.
+	MaintenanceDirectory string // Empty preserves existing startup; trusted private participant root.
+	DownloadDirectory    string // Empty disables downloads; requires managed mounting.
 }
 
 // MountCloudEndpoint adds only /cloud/mcp, and only after all checks pass.
@@ -50,6 +51,18 @@ func MountManagedCloudEndpoint(mux *http.ServeMux, cfg CloudStartup, version str
 		return nil, nil
 	}
 	unavailable := errors.New("cloud endpoint configuration unavailable or invalid")
+	var participants map[string]*maintenanceClient
+	if cfg.MaintenanceDirectory != "" {
+		roles := []string{"original"}
+		if cfg.DownloadDirectory != "" {
+			roles = append(roles, "download")
+		}
+		var err error
+		participants, err = loadMaintenanceParticipants(cfg.MaintenanceDirectory, cfg.Account, roles)
+		if err != nil {
+			return nil, unavailable
+		}
+	}
 	root, err := os.OpenRoot(cfg.Directory)
 	if err != nil {
 		return nil, unavailable
@@ -91,8 +104,8 @@ func MountManagedCloudEndpoint(mux *http.ServeMux, cfg CloudStartup, version str
 		}
 		grant = &configured
 	}
-	handler, jobs, err := NewApprovedCloudEndpointWithDownloads(version, whatsapp, st, opts,
-		strings.TrimSuffix(string(token), "\n"), legacyToken, cfg.Account, cfg.BuildRevision, manifest, nil, cfg.MediaSocket, grant)
+	handler, jobs, err := newApprovedCloudEndpointWithMaintenance(version, whatsapp, st, opts,
+		strings.TrimSuffix(string(token), "\n"), legacyToken, cfg.Account, cfg.BuildRevision, manifest, nil, cfg.MediaSocket, grant, participants)
 	if err != nil {
 		return nil, unavailable
 	}

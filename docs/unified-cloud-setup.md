@@ -337,7 +337,8 @@ containing `slug` and `repository`. It imports the adjacent
 `supervisor-read.mjs`. Only explicit refresh invokes read-only Supervisor calls.
 It does not install apps, modify permissions or prove WhatsApp connectivity.
 
-For local synthetic preview, copy those two modules and
+For local synthetic preview, copy all four `.mjs` modules in
+`candidates/setup-admin/` and
 `tests/fixtures/setup-admin.html` (as `index.html`) to a temporary directory, then
 serve only that directory on loopback. Never serve the repository or private
 configuration directory. The fixture supplies synthetic `hass` data; it is not
@@ -353,7 +354,7 @@ fields). Each role maps to `{"slug":"…","repository":"…"}`. Use verified
 local bindings, not example identities. The builder makes no network calls.
 It refuses an existing output file or symlink and creates the ZIP with mode 0600.
 
-The ZIP contains both modules beneath a full-content-digest directory under
+The ZIP contains all four frontend modules beneath a full-content-digest directory under
 `www/whatsapp-cloud-review/`, `configuration-snippet.yaml` and `manifest.json`.
 The snippet uses JSON syntax, valid YAML, with `require_admin: true`; bindings
 remain in HA configuration, not the publicly served modules. The module URL
@@ -411,3 +412,29 @@ unverified. A trusted operator must establish those separately. The result is
 not accepted directly as `RolloutExecutor` health/preflight evidence. Initial
 installation with absent components uses a separate preparation path; this
 command intentionally checks existing running components for migration.
+
+### Optional maintenance controls (candidate, not installed)
+
+The panel now supports `panel.config.coordinator_enabled: true` **only** after a
+separately approved deployment has registered the trusted HA command bridge.
+The generated bundle's default configuration omits this flag and remains read-only.
+Including frontend modules does not register server commands or activate consent.
+
+The opt-in section shows an explicit server-plan review, UTC window, per-component
+versions/states and consent status. Owner approval requires checking the displayed
+plan confirmation and clicking Approve plan. Approval does not run a step. Each
+advance/status poll, revocation or uncertain-outcome recheck requires its own click;
+server evidence checks remain authoritative. It never changes WhatsApp permissions.
+
+Connection, identity and config changes clear the reviewed plan and confirmation.
+A write error or loss of connection during a write leaves the existing view read-only,
+even after reconnect/review. The client is not silently replaced to clear uncertainty.
+The operator must inspect the durable outcome before establishing a fresh view.
+No browser persistence, automatic polling, auto-approval or auto-advance is used.
+
+The synthetic fixture was exercised at 1280×1000 and 390×844, including explicit
+review/approval/advance, non-owner denial, write failure, reconnect and connection
+loss during a pending write. Both layouts were visually inspected; no horizontal
+overflow occurred. All 14 client tests and three bundle tests passed, including
+transitive module links and default-disabled controls. This does not prove live HA
+WebSocket behavior or trusted backend initialization. The browser/server were closed.

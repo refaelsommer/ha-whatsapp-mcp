@@ -2367,3 +2367,13 @@ Six synthetic client tests plus eight inventory-adapter tests passed locally.
 The client is not imported by the published images or the existing read-only
 panel yet. Visible consent/status controls, actual HA session acceptance and
 trusted backend initialization remain pending.
+
+The browser coordinator is now used by `maintenance-panel.mjs`, rendered only
+when the custom panel configuration explicitly enables `coordinator_enabled`.
+The default generated configuration leaves it disabled. The inventory panel now
+retains its DOM/listeners instead of replacing the full subtree on every HA update,
+so connection updates cannot silently recreate the coordinator and lose its
+uncertain-write latch. Auth/config loss clears plan/confirmation; a pending-write
+loss preserves read-only uncertainty. The bundle includes all four transitive
+frontend modules under the content-addressed directory. Local synthetic browser
+checks and responsive visual inspection passed; see the unified setup guide.

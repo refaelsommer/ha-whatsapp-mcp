@@ -1,6 +1,7 @@
 import hashlib
 import io
 import json
+import re
 from pathlib import Path
 import sys
 import subprocess
@@ -24,6 +25,7 @@ class AdminPanelBundleTests(unittest.TestCase):
             manifest = json.loads(archive.read('manifest.json'))
             config = json.loads(archive.read('configuration-snippet.yaml'))['panel_custom'][0]
             self.assertTrue(config['require_admin'])
+            self.assertNotIn('coordinator_enabled',config['config'])
             self.assertFalse(manifest['execution_authorized'])
             self.assertFalse(manifest['installed'])
             self.assertEqual(config['config']['bindings'], self.bindings)
@@ -37,6 +39,8 @@ class AdminPanelBundleTests(unittest.TestCase):
             for name in archive.namelist():
                 if name.endswith('.mjs'):
                     self.assertNotIn(b'fixture_repo', archive.read(name))
+                    for imported in re.findall(rb"['\"](\./[^'\"]+\.mjs)['\"]", archive.read(name)):
+                        self.assertIn(str(Path(name).parent / imported.decode()),archive.namelist())
 
     def test_rejects_ambiguous_or_extra_configuration(self):
         bad = [b'{}', b'x' * 4097, b'{"person-a":{},"person-a":{}}']

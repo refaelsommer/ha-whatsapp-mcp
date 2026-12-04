@@ -1,4 +1,5 @@
 import { createInventoryReader } from './supervisor-read.mjs';
+import './maintenance-panel.mjs';
 
 const ROLES = [['person-a', 'Person A'], ['person-b', 'Person B'], ['gateway', 'Cloud gateway']];
 const STATES = { started: 'Started', stopped: 'Stopped', error: 'Error', unknown: 'Unknown', not_installed: 'Not installed' };
@@ -14,6 +15,7 @@ main{max-width:1140px;margin:auto;padding:40px 28px}h1{font-size:clamp(28px,5vw,
 <div class="toolbar"><button id="refresh" type="button">Refresh inventory</button><p id="notice" role="status" aria-live="polite"></p></div>
 <div class="grid" id="cards"></div>
 <section class="limits"><h2>What this review establishes</h2><p>App versions, store availability and reported running state.</p><p>WhatsApp connectivity, image integrity, recipient permissions and cloud acceptance need their own verified checks. Installation and upgrades require a separately approved plan.</p></section>
+<div id="maintenance"></div>
 <footer>Read-only inventory. Private options, credentials and chat identities are not displayed.</footer></main>`;
 
 export class WhatsAppSetupReview extends HTMLElement {
@@ -33,7 +35,7 @@ export class WhatsAppSetupReview extends HTMLElement {
   connectedCallback() { this._render(); }
   disconnectedCallback() { this._reset(); }
   _context(hass) { return JSON.stringify([hass?.user?.id ?? null, hass?.user?.is_admin === true, hass?.connection?.connected !== false]); }
-  _reset() { this._generation++; this._report = null; this._notice = ''; this._busy = false; }
+  _reset() { this.shadowRoot.querySelector('wa-cloud-maintenance-review')?._reset(); this._generation++; this._report = null; this._notice = ''; this._busy = false; }
   _canRead() { return this.isConnected && this._hass?.user?.is_admin === true && this._hass?.connection?.connected !== false && typeof this._hass?.callWS === 'function'; }
   async _refresh() {
     if (!this._canRead() || this._busy) return;
@@ -57,15 +59,23 @@ export class WhatsAppSetupReview extends HTMLElement {
   }
   _render() {
     if (!this.isConnected) return;
-    this.shadowRoot.innerHTML = TEMPLATE;
+    if (!this.shadowRoot.firstChild) {
+      this.shadowRoot.innerHTML = TEMPLATE;
+      this.shadowRoot.getElementById('refresh').addEventListener('click', () => this._refresh());
+    }
     const button = this.shadowRoot.getElementById('refresh');
     button.disabled = !this._canRead() || this._busy;
     button.textContent = this._busy ? 'Reading…' : 'Refresh inventory';
-    button.addEventListener('click', () => this._refresh());
+    const host = this.shadowRoot.getElementById('maintenance');
+    if (this._panel?.config?.coordinator_enabled === true) {
+      if (!host.firstChild) host.append(document.createElement('wa-cloud-maintenance-review'));
+      host.firstChild.hass = this._hass;
+    } else host.replaceChildren();
     this.shadowRoot.getElementById('notice').textContent = !this._canRead()
       ? 'An active Home Assistant administrator connection is required.'
       : this._notice || 'Ready for an explicit read-only refresh.';
     const cards = this.shadowRoot.getElementById('cards');
+    cards.replaceChildren();
     for (const [role, label] of ROLES) {
       const card = document.createElement('section'); card.className = 'card';
       const title = document.createElement('h2'); title.textContent = label; card.append(title);

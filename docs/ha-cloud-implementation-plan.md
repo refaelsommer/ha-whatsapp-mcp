@@ -4866,3 +4866,18 @@ pending output without pretending to cancel accepted server work.
 
 All 14 JavaScript tests passed (six coordinator, eight inventory). The module is
 not yet wired to visible controls or deployed; it changes neither HA nor Dot tools.
+
+### Visible maintenance review/consent controls verified locally
+
+Added default-disabled maintenance controls to the custom panel: explicit plan
+review, UTC scope, owner checkbox approval, separate one-step execution, revoke
+and uncertain-outcome recheck. No automatic action follows approval. Stable DOM
+lifecycle preserves uncertainty across refresh/reconnect and suppresses late
+results. Bundle generation now includes all transitive frontend modules while
+leaving coordinator controls disabled in its default snippet.
+
+Local browser tests passed at desktop/mobile widths for explicit interaction,
+owner gating, failure and connection-loss behavior; screenshots were visually
+inspected with no horizontal overflow. Fourteen JS and three packaging tests pass.
+The only browser console error was the synthetic fixture's absent favicon.
+No HA server registration, deployment, permission or WhatsApp operation occurred.

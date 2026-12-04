@@ -828,5 +828,8 @@ or cloud-visible management method exists.
 - [x] Add fixed-command browser coordinator with explicit review binding, strict
   response validation, owner/window guards and read-only behavior after an
   uncertain write. All 14 JavaScript tests pass.
-- [ ] Connect visible review/consent/status controls with lifecycle invalidation;
-  never automatically recreate a failed client to bypass uncertain-outcome checks.
+- [x] Connect optional visible review/consent/status controls with lifecycle
+  invalidation. Synthetic desktop/mobile interaction and visual checks passed;
+  default bundle config keeps them disabled. Uncertainty survives reconnects.
+- [ ] Connect the trusted backend initializer and validate actual HA session/UI
+  behavior during separately approved installation. No live control is enabled.

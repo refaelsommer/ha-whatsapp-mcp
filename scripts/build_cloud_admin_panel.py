@@ -35,7 +35,7 @@ def build(raw):
     if len({b['slug'] for b in bindings.values()}) != 3:
         raise ValueError('Repeated slug')
     modules = {name: (ROOT / 'candidates/setup-admin' / name).read_bytes()
-               for name in ('panel.mjs', 'supervisor-read.mjs')}
+               for name in ('panel.mjs', 'supervisor-read.mjs', 'coordinator.mjs', 'maintenance-panel.mjs')}
     # Full module digest gives each reviewed build a separate URL, avoiding stale
     # imports after an approved deployment. Bindings stay in HA configuration.
     revision = hashlib.sha256(b''.join(name.encode() + b'\0' + data for name, data in sorted(modules.items()))).hexdigest()

@@ -69,7 +69,7 @@ credentials only as an explicit cleanup decision, not by rotating legacy keys.
 - [x] Publish and anonymously verify A/B 0.1.29 and gateway 0.0.7 on both architectures (run 47321298964; source `f9b4b267017ec545ae8ff40152c26eab9ea8d53e`). Release wiring remains pending.
 - [x] Review actual schemas and test required source/time/limit constraints for the three selected tools.
 - [x] Assemble and offline-validate inactive per-account draft manifests against actual catalogs; activation timestamps/approval IDs remain pending owner approval.
-- [ ] Prepare a filled owner approval proposal with versions, scope and rollback.
+- [x] Prepare a filled owner approval proposal with versions, scope and rollback.
 - [ ] Obtain approval before provisioning/installing/switching any live route.
 
 Passing this stage will establish the production routing mechanism, not full
@@ -114,3 +114,36 @@ from the exact tested source, with the published candidate versions/image names
 and new optional schema fields. YAML parsing passed. These drafts do not alter
 the HA store or installed configuration. Release integration review and the
 explicit owner approval remain required before installation or route changes.
+
+## Ready-for-review deployment proposal
+
+Install Person A and Person B **0.1.29** and gateway **0.0.7**, from the verified
+candidate artifacts above. Expect brief app restarts; no HA Core restart is
+required. Preserve existing tunnel/plugin identities, WhatsApp sessions, legacy
+MCP endpoints, recipient allowlists and backend operation flags. Add separate
+cloud credentials and only the three read tools listed above, with one-hour
+access from activation. The fixed readable history is **2026-12-04 10:46:00–10:47:00
+UTC** (12:46–12:47 local on that date), in each account's verified self-chat only.
+`connection_status` exposes that account's connection metadata; it grants no
+message access. There are no new sends or media operations in this stage.
+
+Disable the completed pilot write grants before selecting direct routes; keep
+their job/receipt ledger. Apply A then B and verify each endpoint/catalog before
+refreshing the corresponding existing plugin. Give Dot the exact discovered
+names and inputs to independently read the previously sent test messages.
+Expiry must deny further tool calls without relying on Dot to stop.
+
+Rollback is the gateway's existing `pilot` route with its existing tunnel identity,
+old write grants disabled, and refreshed private plugin discovery. Account cloud
+endpoints can be disabled separately while legacy endpoints remain available.
+Do not erase account databases or receipt ledgers and do not repeat test sends.
+
+Latest pre-deployment HA inventory: A/B **0.1.28** started with automatic updates
+enabled; gateway **0.0.6** started with automatic updates disabled. Consequently
+do not publish the staged HA version/configuration changes until owner approval.
+Candidate image publication alone does not update their installed apps. Existing
+pilot expiry is fixed at 2026-12-04T11:10:14Z; it is not extended by this proposal.
+
+Approval is required by the owner's staged-migration instruction before enabling
+any new live access. This proposal authorizes only this routing/read acceptance
+stage, not full tool exposure, media, polls, reaction writes or broader history.

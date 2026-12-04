@@ -3396,3 +3396,25 @@ Full Python suite: **452 passed**, including A/B isolated candidate imports.
 Native run `47413286386` is queued for
 `2e61d9c1e2664433455c661c5046e56bab478dea`, including controller process
 lifecycle and candidate packaging. Result pending; no publication or deployment.
+
+
+### Parent-side maintenance controller supervision — December 4
+
+Added packaged MaintenanceChild with explicit process identity/profile, minimal
+non-secret environment, bounded exact readiness, failed-start reaping, runtime
+exit checks and idempotent shutdown outcome. Forced termination is never reported
+as clean; no auto-restart, state initialization or admission release is performed.
+
+Six new fixtures passed using real local child processes (launcher adapter checks
+the production su-exec command but runs tests under the local test UID). A/B
+readiness leaves gates held; missing state, partial/wrong/no readiness, unexpected
+exit and forced exit all preserve fail-closed behavior. A persisted unfinished
+ticket becomes unknown on reopen after forced shutdown.
+
+The helper is packaged but not yet instantiated by the generated HA parent.
+Parent check/shutdown ordering, publisher privilege/ownership and complete runtime
+coverage remain pending. No live HA process, grant, credential or notification
+changed. Native runs `47412772766` and `47413286386` were still running when checked.
+
+Full Python suite: **458 passed**, including both candidate import checks.
+`git diff --check` passed.

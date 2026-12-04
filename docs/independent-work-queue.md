@@ -345,3 +345,10 @@ subprocess fixtures passed, including A/B held readiness/clean restart, completi
 IPC during shutdown and retained uncertainty after timeout. Parent readiness and
 exit monitoring, worker shutdown ordering and trusted stale-socket recovery remain
 open. No HA process or grant was changed.
+
+
+Parent-side controller ownership now waits for bounded exact readiness, reaps
+failed startups, detects unexpected exit and preserves an unclean forced-stop
+result. Six subprocess-backed fixtures passed, including both accounts and
+unfinished-ticket recovery. Both candidate builds package the helper; actual HA
+parent construction/check/shutdown calls and publisher ownership remain unwired.

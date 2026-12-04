@@ -1063,3 +1063,27 @@ finish. These parent integration and recovery steps remain incomplete; the daemo
 is packaged but is not launched by the current HA entrypoint. Local subprocess
 fixtures prove the lifecycle behavior, not live maintenance coverage or Pi storage
 cleanup.
+
+
+### Parent-side controller ownership
+
+`maintenance_supervisor.MaintenanceChild` starts the controller through `su-exec`
+with an explicit UID/GID, account and boolean profile flags. It passes only PATH
+and PYTHONUNBUFFERED in the environment, no credentials or participant JSON.
+Construction waits for the exact bounded readiness line using a monotonic deadline
+and partial-read handling. Missing, malformed, partial or late readiness fails
+construction and reaps the child; no backend fallback or automatic restart occurs.
+
+The trusted parent must call `check()` while running; an exited controller raises
+an error requiring dependent work to stop. `stop()` sends SIGTERM and waits for
+its drain, then kills/reaps only if the deadline expires. It returns false after
+forced termination or any nonzero exit, and repeated stop preserves that outcome.
+This is not permission to discard unknown ledger entries or unlink stale sockets.
+Readiness remains transport-only and does not release a held gate.
+
+Both candidate images package this helper. Local tests execute real controller
+children under the test runner identity, with the expected su-exec command shape
+checked by the launcher adapter; they do not prove deployed UID/GID changes.
+The generated HA parent has not yet instantiated this helper or connected its
+periodic check and ordered shutdown. Publisher privilege/ownership integration
+and remaining runtime coverage are still required before activation.

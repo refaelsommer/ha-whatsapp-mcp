@@ -3176,3 +3176,22 @@ run `47406876470` remains running at this check.
 Native run `47407398741` is queued for
 `d6925286a1adffff443f76e3aa992fec995cc442`, covering optional direct HTTP stream
 accounting. Result pending; no publication or installation requested.
+
+### Durable invocation queue foundation — December 4
+
+Inspection found that existing Slack invocation pending sets are in-memory; the
+watch registry is durable but does not preserve those pending signals. Added an
+unwired private account-bound invocation journal. Chat generations preserve
+arrivals during delivery, acknowledged batches retire only their snapshot, and
+restart/uncertain delivery prevent automatic replay. Known non-dispatch may retry.
+The queue never registers a chat, changes authorization or sends a Slack message.
+
+All ten focused tests passed, including a child process exiting with a claimed
+batch, private-file rejection and both accounts. All 403 Python tests passed.
+No runtime/publisher integration or live event was performed. Unknown recovery,
+maintenance deferral and publisher activation remain unfinished. Existing behavior
+still applies until a reviewed integration is built and installed. Notifications
+remain muted.
+
+Native legacy-constructor run `47406876470` passed all jobs. Direct HTTP run
+`47407398741` remains running at this check and does not include this queue.

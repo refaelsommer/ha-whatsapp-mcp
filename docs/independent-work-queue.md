@@ -287,3 +287,9 @@ An optional direct HTTP media wrapper now covers handler/stream lifetime and
 observable response failures. Real route activation, cleanup evidence, pairing,
 background and invocation paths still need integration before maintenance is
 complete. The existing working route remains unchanged.
+
+The existing invocation pending set is not durable. A new private account-bound
+queue now preserves chat-level generations and quarantines uncertain batches;
+ten focused fixtures pass. It is not yet packaged or connected to Slack. Publisher
+integration, maintenance deferral and review/reconciliation remain independent
+work, without requiring a new live send or notification now.

@@ -826,3 +826,29 @@ write/flush faults and authenticated configuration. This tracks handler lifetime
 and observable transport errors; it does not independently prove physical payload
 cleanup inside the existing handler or on the Pi. The real /media-download route
 still needs startup wiring, and pairing/background/invocation paths remain open.
+
+### Durable invocation deferral foundation
+
+The current Slack publisher still holds pending invocation datagrams in memory.
+New/edited invocation events use the same chat-level signal; neither includes a
+message/version ID. `candidates/invocation_queue.py` adds an account-bound private
+SQLite journal for future publisher integration, with no network, registration
+or permission-changing code. It stores chat identities privately, never message
+text or credentials, and returns batch objects without private representations.
+
+A per-chat generation coalesces arrivals before claim. A claimed batch captures
+the generation: successful acknowledgement retires only that snapshot, leaving
+new arrivals pending. Claims and outcomes commit synchronously. A verified
+not-dispatched batch can return to pending; uncertain delivery cannot automatically
+replay. On restart, pending entries survive and claimed entries become unknown.
+Additional signals cannot bypass an unknown batch for the same chat. This avoids
+claiming exactly-once Slack delivery or message-level edit deduplication.
+
+The directory/file are owner-only; explicit initialization cannot overwrite an
+existing queue, a process lock prevents competing owners, and ordinary loading
+never recreates missing state. Queued chats and retained batch receipts have
+bounded capacity and no automatic tombstone deletion. Ten fixtures cover A/B,
+arrival during delivery, process exit, uncertain outcomes, capacity and unsafe
+files. Publisher integration, maintenance admission/defer semantics, recovery
+review and provisioning are still required. The existing account scripts have
+not been changed, and this module is not yet packaged into their runtime.

@@ -129,10 +129,11 @@ class CloudProvisionTests(unittest.TestCase):
                 self.assertIn('cloud_download_config: str?', (output / 'config.yaml').read_text())
                 self.assertIn('cloud_ready = configure_download', entrypoint)
                 self.assertTrue((output / 'cloud_media' / 'media_download_provision.py').is_file())
-                for name in ('cloud_maintenance_gate.py','cloud_maintenance_client.py','cloud_maintenance_config.py'):
+                for name in ('cloud_maintenance_gate.py','cloud_maintenance_client.py','cloud_maintenance_config.py',
+                             'cloud_maintenance_rpc.py','cloud_maintenance_controller.py','cloud_maintenance_provision.py'):
                     self.assertEqual((output/'cloud_media'/name).read_bytes(), (REPO/'scripts'/name).read_bytes())
                 subprocess.run([sys.executable, '-I', '-c',
-                    "import sys; sys.path.insert(0, sys.argv[1]); import media_daemon, cloud_maintenance_config, invocation_queue, invocation_dispatch, invocation_lifecycle",
+                    "import sys; sys.path.insert(0, sys.argv[1]); import media_daemon, cloud_maintenance_config, cloud_maintenance_provision, invocation_queue, invocation_dispatch, invocation_lifecycle",
                     str(output/'cloud_media')], check=True, timeout=10, capture_output=True)
                 with self.assertRaises(ValueError):
                     prepare(REPO, output, account, 'a' * 40)

@@ -23,7 +23,7 @@ def _pairs(items):
     return result
 
 
-def load_participants(directory, account, roles):
+def _load_tokens(directory, account, roles):
     root = fd = None
     try:
         _id(account)
@@ -54,9 +54,14 @@ def load_participants(directory, account, roles):
         tokens = list(value['participants'].values())
         if (any(type(token) is not str or re.fullmatch(r'[\x21-\x7e]{32,256}', token) is None for token in tokens)
                 or len(set(tokens)) != len(tokens)): raise ValueError()
-        return {role: MaintenanceClient(Path(path)/'controller.sock', value['participants'][role]) for role in roles}
+        return value['participants']
     except (OSError, ValueError, TypeError, KeyError, RecursionError):
         raise MaintenanceError('Maintenance configuration unavailable') from None
     finally:
         if fd is not None: os.close(fd)
         if root is not None: os.close(root)
+
+
+def load_participants(directory, account, roles):
+    tokens = _load_tokens(directory, account, roles)
+    return {role: MaintenanceClient(Path(directory)/'controller.sock', tokens[role]) for role in roles}

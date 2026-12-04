@@ -321,3 +321,11 @@ admission before releasing sockets/storage. Timeout keeps finish IPC and the
 owner lock alive; unknown work still requires trusted review. Eight actual Unix
 socket/lifecycle tests passed. Provisioning, HA startup/process supervision and
 complete runtime coverage remain open. This has not been activated on HA.
+
+
+Explicit maintenance initialization/opening now provisions an account-bound held
+ledger, exact component credential files and optional invocation journal. Existing
+or incomplete roots are not regenerated. Six local A/B tests cover all eight roles,
+private files, persisted credentials, exact-roster checks and interrupted setup.
+Candidate packaging includes the controller and provisioning modules. Operator
+setup/approval and actual HA entrypoint/process integration remain open.

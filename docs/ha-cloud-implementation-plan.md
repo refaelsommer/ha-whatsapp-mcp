@@ -3314,3 +3314,24 @@ Full Python regression suite: **438 passed**. `git diff --check` passed.
 Native run `47411727831` is queued for
 `80fa559fe253c83742114a69c513060b0982fad0`, including controller lifecycle tests.
 Result pending; this workflow does not publish or deploy images.
+
+
+### Explicit maintenance provisioning — December 4
+
+Added internal fresh-only initialization and exact-state controller opening.
+All eight participant roles use separate credentials in private component files;
+the gate starts held, invocation state is initialized only when configured, and
+a completion manifest is written last. Existing/partial roots cannot be silently
+reinitialized. A protected token reader is shared with the existing client loader;
+ordinary loading still neither creates state nor releases admission.
+
+Six new A/B fixtures passed, including all-role real Unix admission/finish after
+synthetic trusted review, restart-held state, unchanged credentials on rejected
+reinitialization, interrupted setup, wrong account/roles and private-file checks.
+Modules are packaged in both candidate contexts. No HA initialization, runtime
+credential changes, notifications or live access occurred. Entry point activation,
+process supervision, operator consent and complete coverage remain pending.
+
+Full Python suite: **444 passed**, including isolated candidate import checks for
+both accounts. `git diff --check` passed. Controller native run `47411727831`
+is still running; both PostgreSQL jobs have passed.

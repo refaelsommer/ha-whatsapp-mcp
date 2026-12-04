@@ -982,3 +982,30 @@ remains false). HA entrypoint activation, credential provisioning, operator revi
 all background paths and process/thread supervision remain required. This is a
 local lifecycle building block, not an installed maintenance service or authority
 to deploy, restart or send WhatsApp messages.
+
+
+### Explicit maintenance state provisioning
+
+`cloud_maintenance_provision.initialize(directory, account, components)` is an
+internal trusted setup operation, not an MCP tool or automatic HA startup path.
+The parent must already be canonical, owned and 0700. Initialization exclusively
+creates a fresh root, an account-bound held gate, component directories and private
+0600 participant files with independently generated credentials. If a publisher is
+configured, it also initializes the account-bound invocation journal. It returns
+no credentials. Files and directory entries are synced; the exact account/role
+completion manifest is written last. Existing roots, including incomplete roots,
+are never replaced, repaired or deleted. Failed setup requires trusted inspection.
+
+`open_controller(directory, account, components)` requires that exact completion
+manifest and protected credential files; the trusted caller supplies the roster.
+It opens the existing gate and separate participant sockets without releasing
+admission. Missing state, changed roles, wrong accounts, public files and symlinked
+markers fail closed. Callers continue to load each component's clients through
+`load_participants`. These APIs use the calling OS identity; deployment must choose
+and consistently preserve the runtime UID/GID. They do not chown existing data or
+claim isolation against a process with the same UID or root access.
+
+The candidate packages these modules for both accounts. HA setup activation,
+owner consent, review-based release, process supervision and the remaining
+background-path coverage are still unfinished. Provisioning does not itself grant
+WhatsApp access or establish a verified whole-runtime maintenance barrier.

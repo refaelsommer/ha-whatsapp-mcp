@@ -897,3 +897,17 @@ The requested critical push notification was sent.
 
 Native run 47337364666 remains in progress; the new subprocess test is local and
 postdates its source snapshot. No live access or deployment was changed.
+
+### Concrete next media proposal (not approved)
+
+- [x] Inspect current A/B state read-only: both remain started on 0.1.29.
+- [x] Identify an already-listed destination common to both account policies:
+  Person A's verified address. Person B's own address was not explicitly listed
+  in B's recipient list; no list was changed. Effective policy still needs
+  selected-build verification.
+- [x] Specify exact 35-byte fixture, hash, captions, one send per account and
+  downloads bound only to the resulting receipt message IDs, common expiry,
+  cleanup evidence, rollback and remaining production limits. See
+  [the proposal](cloud-media-acceptance-proposal.md).
+- [ ] Finish native checks and immutable artifact preparation before requesting
+  owner approval. No live media access is enabled by this proposal.

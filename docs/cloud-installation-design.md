@@ -192,8 +192,10 @@ quiescence, physical Pi restart recovery or owner-consent UI enforcement.
 
 The [Supervisor protocol adapter](supervisor-rollout-contract.md) now translates
 actual documented response shapes through injected I/O. It handles complete job
-trees and missing background receipts without repeating mutations. Authenticated
-transport and verified live observation/preflight providers remain unfinished;
+trees and missing background receipts without repeating mutations. An optional
+explicitly credentialed, fixed-internal-origin transport now passes six loopback
+HTTP tests, including deadlines and no resend after a lost response. Its live
+wiring and verified observation/preflight providers remain unfinished;
 the ordinary app-info response is insufficient to prove an immutable image.
 
 ## Executor requirements still to implement and accept

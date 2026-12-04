@@ -2415,3 +2415,15 @@ No runtime implementation, deployment, live grants or WhatsApp data changed.
 Native ARM64/AMD64 revalidation is queued in run `47387869069` for source
 `23d651d23ad7abd64f4d3529daf87dffd8d51730`; no result is claimed yet.
 General independent cloud acceptance stays open.
+
+
+### Supervisor transport preparation — December 4
+
+Added an unwired `SupervisorTransport` for the rollout adapter: explicit app
+credential input, fixed HA-internal destination, exact route/body allowlist,
+bounded responses and whole-request deadline, no proxies, redirects or retries,
+and redacted failures. Six real loopback HTTP fixtures pass; no request reached
+Home Assistant. The full local Python suite passes all 288 tests.
+Live wiring still requires trusted artifact/configuration
+collection, verified recovery and quiescence, owner consent and maintenance
+acceptance. Current gateway/account permissions and deployments are unchanged.

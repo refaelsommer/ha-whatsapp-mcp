@@ -106,6 +106,9 @@ no questions or blocked status while independent work remains.
   options/system/protected-state snapshots without retaining raw values. Six
   tests include recipient drift reaching the journal's refusal path. Trusted
   live collection and key provisioning remain to integrate.
+  A fixed-internal-origin HTTP transport now has six loopback fixture tests,
+  including whole-request deadlines and lost confirmations with no retry.
+  Explicit credential injection remains unwired; no HA permissions were added.
   Installer UI, coordinated upgrade execution and live partial-upgrade recovery
   remain unfinished.
 - [x] Prepare automated direct-test tooling with exact marker/source binding,

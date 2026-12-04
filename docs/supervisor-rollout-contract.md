@@ -42,10 +42,22 @@ Update requests explicitly disable a new implicit backup because the coordinator
 requires a separately verified recovery point. The adapter has no restore,
 uninstall, job-delete, options-change or arbitrary-route method.
 
-Observation and preflight providers are injected separately. There is no default
-HTTP transport, token discovery, CLI or MCP registration. The future authenticated
-transport must bound time and response bytes, reject redirects, redact failures
-and never retry a mutating request internally. Only the approved coordinator may
+Observation and preflight providers are injected separately. There is no default transport selection, token discovery, CLI or MCP registration.
+An optional `SupervisorTransport` now provides explicitly credentialed HTTP on
+HA's fixed internal Supervisor address, `172.30.32.2:80`. This matches the documented
+[app network/API](https://contributors.home-assistant.io/apps/guides/communication/).
+It must receive the installer's own app token; never borrow Home Assistant Core's
+credentials or send these requests through an external/public endpoint. No app
+permissions or token loaders have been added.
+
+The transport allows only exact install/update and job-status routes/bodies.
+It ignores environment proxies, uses no DNS or redirects, bounds responses to
+1 MiB, rejects compressed/ambiguous responses and enforces a maximum 30-second
+whole-request deadline by shutting down the connected socket. It never retries,
+including when a POST loses its confirmation. Six loopback HTTP fixture tests
+cover authentication, path/body rejection, chunked responses, truncated/oversized
+bodies, redirects, redacted failures and delayed headers/dripping bodies. This is
+not a live Supervisor compatibility or permissions test. Only the approved coordinator may
 invoke submission; the protocol adapter is not an independent authorization layer.
 
 Six parser tests and three adapter/coordinator integration fixtures cover raw
@@ -74,6 +86,6 @@ in `cloud_configuration_digest.py`. Authenticated snapshot collection and secure
 key provisioning remain missing; no live settings were inspected or persisted.
 
 Remaining: authorized immutable-image inspection, complete live preservation
-snapshots, backup verification, job quiescence, authenticated bounded
-transport, owner-consent UI and approved HA restart/failure acceptance. None is
+snapshots, backup verification, job quiescence, wiring the explicitly credentialed
+transport behind the coordinator, owner-consent UI and approved HA restart/failure acceptance. None is
 silently replaced with a successful version check or a fixture boolean.

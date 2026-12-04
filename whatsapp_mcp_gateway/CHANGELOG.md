@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.3
+
+- Disable OAuth discovery for the health-only loopback server and poll only the MCP channel. Tunnel runtime authentication remains required.
+
 ## 0.0.2
 
 - Wait for local health readiness before launching either tunnel client.

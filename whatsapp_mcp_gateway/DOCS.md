@@ -70,3 +70,8 @@ If logs report `startup catalog failed; control-plane polling disabled`, check
 local server readiness and update the pilot before attempting plugin registration.
 Use separate restricted runtime keys with Tunnels Read/Use only, and record their
 expiration privately. Renew before expiration; never paste keys into Dot or docs.
+
+Version 0.0.3 explicitly disables upstream OAuth discovery for this health-only
+loopback server and polls only the MCP channel. This does not disable tunnel
+authentication or grant WhatsApp access. Select No authentication in the private
+plugin for this pilot only; production upstream authentication is a separate step.

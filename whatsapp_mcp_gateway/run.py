@@ -44,6 +44,7 @@ def main():
             env=dict(os.environ,CONTROL_PLANE_API_KEY=key)
             children.append(subprocess.Popen(['/usr/local/bin/tunnel-client','run',
                 '--control-plane.tunnel-id',tunnel,'--mcp.server-url','http://127.0.0.1:8090/person-'+account+'/mcp',
+                '--mcp.oauth-discovery=disabled','--control-plane.poll-channel=main',
                 '--health.listen-addr','127.0.0.1:0'],env=env))
         while all(child.poll() is None for child in children):time.sleep(1)
         return 1

@@ -15,7 +15,7 @@ def dispatch(account, request):
     if method=='initialize':
         version=params.get('protocolVersion') if isinstance(params,dict) else None
         result={'protocolVersion':version if version in ('2025-03-26','2025-06-18','2025-11-25') else '2025-03-26',
-                'capabilities':{'tools':{}},'serverInfo':{'name':'whatsapp-connectivity-pilot','version':'0.0.2'},
+                'capabilities':{'tools':{}},'serverInfo':{'name':'whatsapp-connectivity-pilot','version':'0.0.3'},
                 'instructions':'Connectivity pilot only. No WhatsApp access. Check the returned account and nonce.'}
     elif method=='ping':result={}
     elif method=='tools/list':

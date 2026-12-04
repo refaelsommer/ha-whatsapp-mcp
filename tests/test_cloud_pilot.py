@@ -44,6 +44,8 @@ class PilotTests(unittest.TestCase):
         for i,account in enumerate(('a','b'),1):
             call=spawn.call_args_list[i]
             self.assertIn('http://127.0.0.1:8090/person-'+account+'/mcp',call.args[0])
+            self.assertIn('--mcp.oauth-discovery=disabled',call.args[0])
+            self.assertIn('--control-plane.poll-channel=main',call.args[0])
             self.assertNotIn('test-key-'+account,' '.join(call.args[0]))
             self.assertEqual(call.kwargs['env']['CONTROL_PLANE_API_KEY'],'test-key-'+account)
             children[i].terminate.assert_called_once()

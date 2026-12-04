@@ -112,3 +112,11 @@ func TestEmbeddedHistoryReactionIdentityValidation(t *testing.T) {
 		t.Fatal("invented snapshot removal")
 	}
 }
+
+func TestEmbeddedHistoryRejectsForeignParent(t *testing.T) {
+	c, _, _, _ := newTestClient(t)
+	message := &waWeb.WebMessageInfo{Key: &waCommon.MessageKey{ID: proto.String("collision"), RemoteJID: proto.String(alicePN.String())}, Reactions: []*waWeb.Reaction{{Key: &waCommon.MessageKey{ID: proto.String("event"), Participant: proto.String(alicePN.String()), RemoteJID: proto.String(testGroup.String())}, Text: proto.String("👍"), SenderTimestampMS: proto.Int64(1000)}}}
+	if len(c.historyReactions(testGroup, testGroup.String(), message, types.JID.ToNonAD)) != 0 {
+		t.Fatal("reaction attached from another parent conversation")
+	}
+}

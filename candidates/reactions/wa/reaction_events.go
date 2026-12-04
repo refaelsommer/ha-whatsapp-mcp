@@ -48,6 +48,12 @@ func (c *Client) historyReactions(chat types.JID, archiveChat string, message *w
 	if message.GetKey().GetID() == "" {
 		return out
 	}
+	if remote := message.GetKey().GetRemoteJID(); remote != "" {
+		jid, err := types.ParseJID(remote)
+		if err != nil || canon(jid) != canon(chat) {
+			return out
+		}
+	}
 	for _, r := range message.GetReactions() {
 		key := r.GetKey()
 		if key.GetID() == "" || r.GetSenderTimestampMS() <= 0 {

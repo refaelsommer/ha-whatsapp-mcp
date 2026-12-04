@@ -1335,3 +1335,31 @@ maintenance implementations that use positional four-column INSERTs cannot write
 this expanded schema. Do not remove columns/tickets to force a downgrade: use a
 compatible implementation or a separately reviewed full-state recovery procedure.
 This schema has not been installed on HA or included in a new published release.
+
+
+### Coordinated invocation review, internal only
+
+`cloud_invocation_recovery.reconcile_invocation` is an offline operator library,
+not a cloud tool, HA action, startup hook or exposed permission bypass. Before
+using it, stop the publisher, own both existing journals and review actual Slack
+outcome evidence. The maintenance gate must be closed with no active tickets.
+The helper requires matching accounts, authenticated `publisher_invocation`
+origin, exact batch ID, current queue/maintenance snapshots, an explicit
+`delivered` or `not_sent` outcome and an evidence digest. Unattributed historical
+records and other components are rejected rather than guessed.
+
+The queue review is durably committed before the maintenance ticket is reconciled.
+If the second commit fails, leave admission closed and repeat the exact same
+request: the retained queue review makes this safe after process restart. Changed
+arguments are rejected. A changed queue snapshot before review requires fresh
+review, preserving events that arrived during uncertainty. The helper neither
+posts to Slack nor releases maintenance; a reviewed `not_sent` batch remains
+pending until a separately approved admission release and normal dispatch.
+`MaintenanceGate.review_work` provides the bounded single-ticket binding needed
+for retries; its fingerprint remains stable after review, while state/evidence
+identify the recorded result. Local locks serialize these journal operations;
+they do not establish external-worker quiescence or prove remote delivery.
+
+This module is not packaged as a production recovery interface. Operator UI,
+trusted evidence acquisition, known-terminal queue/orphan-ticket reconciliation,
+reviewed release and physical Pi fault acceptance remain unfinished.

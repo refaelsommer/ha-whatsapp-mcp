@@ -3710,3 +3710,26 @@ including real Go/Python maintenance IPC. `git diff --check` passed.
 Native run `47421597300` is queued for
 `d1adeed2816d6f17ded23a88222924c7734e698e`, including authenticated ticket
 origin persistence/migration and existing container acceptance. Result pending; no publication or deployment.
+
+
+### Invocation recovery across both journals (offline candidate)
+
+Native origin-metadata run `47421597300` completed successfully: all four
+ARM64/AMD64 account/container and PostgreSQL jobs passed on `d1adeed`.
+
+The trusted local `scripts/cloud_invocation_recovery.py` now correlates an unknown
+queue batch with its authenticated `publisher_invocation` maintenance origin.
+Account, batch, both observation snapshots, explicit outcome and evidence digest
+are bound into one retained review digest. Queue resolution commits first; only
+then may the matching maintenance uncertainty clear. An interruption between
+commits is recoverable using identical inputs, without another Slack dispatch.
+Admission stays closed, including when the reviewed outcome makes a batch pending.
+
+Six new tests cover both accounts/outcomes, retry, restart between commits, stale
+queue observations/new arrivals, conflicting reviews and scope/origin rejection.
+This helper is internal/offline and has no remote route or automatic caller. It
+requires a stopped publisher and independently reviewed outcome evidence; hashes
+are audit references, not proof. Known-terminal queue batches, orphan admissions,
+legacy unattributed records and non-invocation signals still need other recovery
+paths. Full Python suite: **509 passed**; `git diff --check` passed.
+Native validation of this change remains pending. Nothing deployed.

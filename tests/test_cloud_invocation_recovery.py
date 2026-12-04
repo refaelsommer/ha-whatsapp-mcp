@@ -1,0 +1,103 @@
+from pathlib import Path
+import hashlib
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT=Path(__file__).parents[1]
+sys.path.insert(0,str(ROOT/'scripts'));sys.path.insert(0,str(ROOT/'candidates'))
+from cloud_maintenance_gate import MaintenanceGate,MaintenanceError
+from cloud_invocation_recovery import reconcile_invocation
+from invocation_queue import InvocationQueue,InvocationQueueError
+
+
+class InvocationRecoveryTests(unittest.TestCase):
+    def fixture(self,account='person-a',participant='publisher_invocation'):
+        temp=tempfile.TemporaryDirectory();self.addCleanup(temp.cleanup)
+        root=Path(temp.name)
+        gate=MaintenanceGate(root/'gate',account,initialize=True)
+        queue=InvocationQueue(root/'queue',account,initialize=True)
+        self.addCleanup(gate.close);self.addCleanup(queue.close)
+        batch='invoke_fixture'
+        ticket=hashlib.sha256((participant+'\0'+batch).encode()).hexdigest()
+        gate.release_after_review('initial_setup','a'*64)
+        gate.admit(ticket,'invocation',participant=participant,local_id=batch)
+        queue.accept('1@s.whatsapp.net');queue.claim(batch_id=batch)
+        queue.finish(batch,'unknown');gate.finish(ticket,unknown=True)
+        gate.drain('recovery')
+        args=dict(work_id=ticket,batch_id=batch,outcome='delivered',
+            maintenance_snapshot=gate.unknown_work()['items'][0]['snapshot'],
+            queue_snapshot=queue.review_snapshot(batch)['snapshot'],evidence_digest='b'*64)
+        return gate,queue,args,root
+
+    def test_both_accounts_outcomes_and_retry_stay_closed(self):
+        for account in ('person-a','person-b'):
+            for outcome in ('delivered','not_sent'):
+                with self.subTest(account=account,outcome=outcome):
+                    gate,queue,args,_=self.fixture(account);args['outcome']=outcome
+                    first=reconcile_invocation(gate,queue,**args)
+                    self.assertEqual(first,reconcile_invocation(gate,queue,**args))
+                    self.assertFalse(first['execution_authorized'])
+                    self.assertEqual(gate.status()['unknown'],0)
+                    self.assertEqual(gate.status()['phase'],'draining')
+                    self.assertEqual(queue.counts(),{'delivered' if outcome=='delivered' else 'pending':1})
+                    with self.assertRaises(MaintenanceError):gate.admit('new','invocation')
+
+    def test_crash_between_commits_reopens_and_finishes_without_replay(self):
+        gate,queue,args,root=self.fixture()
+        with patch.object(gate,'reconcile',side_effect=OSError('fixture disk failure')):
+            with self.assertRaises(OSError):reconcile_invocation(gate,queue,**args)
+        self.assertEqual(gate.status()['unknown'],1)
+        self.assertEqual(queue.counts(),{'delivered':1})
+        gate.close();queue.close()
+        gate=MaintenanceGate(root/'gate','person-a');queue=InvocationQueue(root/'queue','person-a')
+        self.addCleanup(gate.close);self.addCleanup(queue.close)
+        reconcile_invocation(gate,queue,**args)
+        self.assertIsNone(queue.claim())
+        self.assertEqual(gate.status()['phase'],'draining')
+
+    def test_changed_queue_observation_retains_both_unknowns(self):
+        gate,queue,args,_=self.fixture()
+        queue.accept('1@s.whatsapp.net')
+        with self.assertRaises(InvocationQueueError):reconcile_invocation(gate,queue,**args)
+        self.assertEqual(gate.status()['unknown'],1)
+        self.assertEqual(queue.counts(),{'unknown':1})
+        args['queue_snapshot']=queue.review_snapshot(args['batch_id'])['snapshot']
+        reconcile_invocation(gate,queue,**args)
+        self.assertEqual(queue.counts(),{'pending':1})
+
+    def test_conflicting_retry_never_rewrites_review_or_later_arrival(self):
+        gate,queue,args,_=self.fixture()
+        reconcile_invocation(gate,queue,**args)
+        queue.accept('1@s.whatsapp.net')
+        for change in ({'outcome':'not_sent'},{'evidence_digest':'c'*64},{'queue_snapshot':'c'*64}):
+            with self.assertRaises(MaintenanceError):reconcile_invocation(gate,queue,**(args|change))
+        reconcile_invocation(gate,queue,**args)
+        self.assertEqual(queue.counts(),{'pending':1})
+
+    def test_origin_scope_and_snapshot_mismatches_are_nonmutating(self):
+        for participant in ('publisher_invocation','cloud_original'):
+            gate,queue,args,_=self.fixture(participant=participant)
+            bad=[{'batch_id':'different'},{'maintenance_snapshot':'c'*64}]
+            if participant!='publisher_invocation':bad.append({})
+            for change in bad:
+                with self.assertRaises(MaintenanceError):reconcile_invocation(gate,queue,**(args|change))
+                self.assertEqual(gate.status()['unknown'],1)
+                self.assertEqual(queue.counts(),{'unknown':1})
+        other,_,_,_=self.fixture('person-b')
+        with self.assertRaises(MaintenanceError):reconcile_invocation(other,queue,**args)
+
+    def test_open_active_unattributed_and_already_completed_tickets_reject(self):
+        for variant in ('open','active','unattributed','done'):
+            gate,queue,args,_=self.fixture()
+            with gate.db:
+                if variant=='open':gate.db.execute("UPDATE gate SET phase='open'")
+                elif variant=='active':gate.db.execute("UPDATE work SET state='active'")
+                elif variant=='unattributed':gate.db.execute('UPDATE work SET participant=NULL,local_id=NULL')
+                else:gate.db.execute("UPDATE work SET state='done'")
+            with self.assertRaises(MaintenanceError):reconcile_invocation(gate,queue,**args)
+            self.assertEqual(queue.counts(),{'unknown':1})
+
+
+if __name__=='__main__':unittest.main()

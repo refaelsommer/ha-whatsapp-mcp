@@ -152,6 +152,25 @@ class MaintenanceGate:
                 'next_after':rows[limit-1]['id'] if len(rows)>limit else None,
                 'execution_authorized':False}
 
+    def review_work(self,work_id):
+        """Trusted-local recovery view; a completed review retains its binding.
+
+        The snapshot describes the original unknown ticket, even after review,
+        so interrupted cross-journal reconciliation can retry without guessing.
+        """
+        _id(work_id)
+        with self.lock:
+            row=self.db.execute('SELECT * FROM work WHERE id=?',(work_id,)).fetchone()
+            if row is None or row['state'] not in ('unknown','done'):
+                raise MaintenanceError('Maintenance review unavailable')
+            _origin(work_id,row['participant'],row['local_id'])
+            if row['kind'] not in self.KINDS:raise MaintenanceError('Invalid maintenance inventory state')
+            value=dict(account=self.account,work_id=work_id,kind=row['kind'],state='unknown')
+            if row['participant'] is not None:
+                value.update(participant=row['participant'],local_work_id=row['local_id'])
+            digest=hashlib.sha256(json.dumps(value,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+            return dict(value,state=row['state'],snapshot=digest,evidence=row['evidence'])
+
     def finish(self,work_id,*,unknown=False):
         _id(work_id)
         if type(unknown) is not bool:raise MaintenanceError('Invalid work outcome')

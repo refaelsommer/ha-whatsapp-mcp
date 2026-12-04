@@ -2761,3 +2761,7 @@ Native run `47396246193` passed all four jobs for `e3704ef`, including original
 inline-media coverage and earlier rollout checks. It predates the inventory
 collector and combined preparation helper. Run `47396794368` passed PostgreSQL
 on both architectures; its architecture test/build jobs remain running.
+
+Native run `47397259608` is queued for
+`9746e5b0a69d3aef13ce56a1b15fff4e4aeb87d8`, covering combined inventory/plan
+preparation. Result pending; no publication or live deployment.

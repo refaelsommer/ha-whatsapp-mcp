@@ -3366,3 +3366,7 @@ Full Python suite: **447 passed**, including A/B candidate generation/imports
 and new media CLI/supervisor cases. Non-patch `git diff --check` passed; unified
 patch context contains required leading space/tab markers and was verified by
 actual patch application plus all five Go suites.
+
+Native run `47412772766` is queued for
+`274b4fefa52f9dc911af4af6938bf6b76f38f7f4`, including backend/media entrypoint
+wiring. Result pending; no candidate publication or live activation requested.

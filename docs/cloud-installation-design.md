@@ -1686,3 +1686,26 @@ Sources: [HA protection and API roles](https://contributors.home-assistant.io/ap
 [socket mount definition](https://github.com/home-assistant/supervisor/blob/0097bc7b2f85e953202f4274b3e033706cc08f64/supervisor/docker/const.py),
 [Supervisor Docker endpoints](https://github.com/home-assistant/supervisor/blob/0097bc7b2f85e953202f4274b3e033706cc08f64/supervisor/api/docker.py),
 [Docker daemon authority](https://docs.docker.com/engine/security/#docker-daemon-attack-surface).
+
+
+### Restricted operator inspection transport
+
+`scripts/cloud_docker_inspection.py` now implements real Unix-socket HTTP reads
+for exactly three prebound container IDs and image IDs. The caller explicitly
+supplies an existing canonical socket path, expected owner UID, Engine API version
+and exact component bindings. Construction copies bindings; no environment token,
+network host, DNS, proxy, generic method/path, automatic version negotiation or
+retry is available. Only container/image inspection GETs are emitted.
+
+The transport checks socket type/owner/permissions/inode, enforces a total deadline
+and a 1 MiB JSON limit, rejects ambiguous framing/redirects/encoding and duplicate
+JSON keys, and verifies the returned object's exact ID. Errors omit raw bodies,
+paths and private fields. Returned bytes remain private collector inputs and must
+pass the image/exit validators before any redacted report is produced.
+
+This is operator-side code, not packaged into the WhatsApp services or an MCP
+tool. Socket metadata checks do not authenticate the HA app mapping, establish a
+held restart barrier, or narrow the engine credential's actual authority. An
+owner-selected execution boundary, installed Engine version verification,
+trusted app/run binding and collector orchestration are still required. Local
+Unix HTTP fixtures prove transport behavior, not access to a real HA Docker API.

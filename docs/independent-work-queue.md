@@ -820,5 +820,8 @@ or cloud-visible management method exists.
   and trusted collectors remain to wire; this library is not an exposed endpoint.
 - [x] Implement candidate HA command registration using actual 2026.12 admin/owner
   decorators, exact payloads and executor-thread dispatch. Nothing installed.
-- [ ] Run the pinned official-Core bridge fixture on AMD64 and ARM64; then finish
-  trusted integration initialization/collector access and approved packaging.
+- [x] Run the pinned official-Core bridge fixture on AMD64 and ARM64: run
+  `47449425387` passed both jobs on `fac76b4`, including the explicit fixture
+  PASS markers. Connections and Supervisor operations were synthetic.
+- [ ] Finish trusted integration initialization/collector access, browser consent
+  wiring, actual WebSocket/session acceptance and approved packaging.

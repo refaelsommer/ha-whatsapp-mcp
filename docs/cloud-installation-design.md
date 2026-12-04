@@ -2328,3 +2328,13 @@ used; the Supervisor adapter is synthetic. Fixture coverage includes admin,
 owner, active/system-user gates, argument rejection, server-derived actor identity,
 no dispatch on approval, unknown-receipt retry and revocation. Local compilation
 passed; real-container execution must pass before claiming HA API compatibility.
+
+Validation update: [run 47449425387](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47449425387)
+passed both AMD64 and ARM64 jobs on source `fac76b4296524b2e86f0602696d2a077dfd4b566`.
+Both logs contain the fixture PASS marker covering real Core schemas/decorators,
+owner/admin gates, executor-thread dispatch, persisted consent, uncertain retry
+and revocation. This establishes compatibility of those APIs inside the pinned
+Core container. It does not establish a live WebSocket authentication handshake:
+the fixture supplies synthetic connection/user objects and an in-memory Supervisor
+adapter. Actual integration loading, session/browser acceptance, trusted collector
+initialization and approved deployment remain separate gates.

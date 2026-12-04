@@ -4844,3 +4844,13 @@ bound to the existing durable controller. No startup hook or live endpoint exist
 A dedicated two-architecture workflow will exercise the bridge in the official
 Core 2026.12.0 image with no network and synthetic Supervisor operations. Local
 syntax checks passed; native HA fixture results remain required.
+
+### Pinned Core bridge acceptance passed
+
+`47449425387` completed successfully on AMD64 and ARM64, source `fac76b4`.
+Both official Core 2026.12.0 containers emitted the explicit admin bridge PASS
+marker. Real HA decorators/schema registration/thread execution were exercised
+with real journal/controller consent and synthetic connection/backend objects.
+No live HA command was registered and no actual WebSocket session was tested.
+Next integration work remains the trusted collector/bootstrap connection and
+frontend consent/status interaction, followed by approved live acceptance.

@@ -2252,3 +2252,25 @@ will be sent under the owner's current instruction.
 
 Validation: all 239 local Python tests passed after this addition. Installed
 versions, published candidate images and HA version metadata are unchanged.
+
+### Opt-in longer v2 staging jobs
+
+Implemented a 24-hour maximum for explicitly configured v2 `job_seconds` in
+Python and Go, with immutable per-job deadlines capped by policy expiry. Exact
+v1 grants remain limited to one hour; the wire grant still has exactly ten fields
+and existing fingerprints remain unchanged. Ledger/payload lifetime extension
+is internal, never a caller-provided MCP field. Archive configuration can verify
+an extended original grant while its separate read window remains one hour.
+Both provider implementations retain a one-hour per-send bound.
+
+Added A/B tests for successful staging beyond the old hour, unchanged retries,
+expiry cleanup, lost payloads on restart, v1 rejection, policy clamping and
+Python/Go configuration parity. Full local Go suites passed after updating an
+old test expectation that classified every v2 job over one hour as invalid.
+The longer policy still needs native architecture validation and a reviewed
+new build; no images were republished or installed and no policies changed.
+Actual large-file cloud throughput and physical cleanup remain external gates.
+
+Final local Python validation: 245 tests pass, including absolute provider
+deadline tests and unchanged default ledger/payload one-hour limits. HA version
+fields remain accounts 0.1.30 and gateway 0.0.8. No notifications were sent.

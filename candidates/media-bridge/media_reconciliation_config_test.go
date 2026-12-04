@@ -13,7 +13,7 @@ import (
 func TestArchiveConfigurationPythonParityAndProtectedFile(t *testing.T) {
 	for _, account := range []string{"person-a", "person-b"} {
 		raw := `{"version":1,"job":"media_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","approval":"fresh_read","grant":{"account":"` + account + `","approval":"original","recipient":"31600000001@s.whatsapp.net","filename":"fixture.txt","mime_type":"text/plain","caption":"🤖","size":7,"sha256":"` + strings.Repeat("a", 64) + `","starts":1000,"expires":1300},"read_starts":2000,"read_expires":2300}`
-		cases := []string{raw, strings.Replace(raw, `"version":1`, `"version":true`, 1), strings.Replace(raw, `"version":1`, `"version":1,"version":1`, 1),
+		cases := []string{raw, strings.Replace(raw, `"expires":1300`, `"expires":87400`, 1), strings.Replace(raw, `"expires":1300`, `"expires":87401`, 1), strings.Replace(raw, `"version":1`, `"version":true`, 1), strings.Replace(raw, `"version":1`, `"version":1,"version":1`, 1),
 			strings.Replace(raw, `"read_expires":2300`, `"read_expires":null`, 1), strings.Replace(raw, `"read_expires":2300`, `"read_expires":6000`, 1),
 			strings.Replace(raw, `"read_starts":2000`, `"read_starts":-1`, 1), strings.Replace(raw, `"account":"`+account+`"`, `"account":"foreign"`, 1),
 			strings.Replace(raw, `"caption":"🤖"`, `"caption":"\ud800"`, 1), raw + "{}", "null", strings.Replace(raw, `"version":1`, `"version":1,"extra":1`, 1)}

@@ -35,6 +35,7 @@ class ArchiveConfigTests(unittest.TestCase):
             directory=Path(root);directory.chmod(0o700)
             path=directory/'archive.json'
             with self.assertRaises(TransferError):load_archive_config(directory,'person-a')
+
             path.write_text(json.dumps(self.value()));path.chmod(0o600)
             self.assertEqual(load_archive_config(directory,'person-a').approval,'fresh_read')
             with self.assertRaises(TransferError):load_archive_config(directory,'person-b')
@@ -42,6 +43,17 @@ class ArchiveConfigTests(unittest.TestCase):
             with self.assertRaises(TransferError):load_archive_config(directory,'person-a')
             path.chmod(0o600);path.rename(directory/'original.json');path.symlink_to(directory/'original.json')
             with self.assertRaises(TransferError):load_archive_config(directory,'person-a')
+
+    def test_extended_original_does_not_extend_separate_read_window(self):
+        for account in ('person-a', 'person-b'):
+            value = self.value(account)
+            value['grant']['expires'] = 87400
+            self.assertEqual(parse_archive_config(json.dumps(value).encode(), account).grant.expires, 87400)
+            value['grant']['expires'] += 1
+            with self.assertRaises(TransferError): parse_archive_config(json.dumps(value).encode(), account)
+            value['grant']['expires'] -= 1
+            value['read_expires'] = value['read_starts'] + 3601
+            with self.assertRaises(TransferError): parse_archive_config(json.dumps(value).encode(), account)
 
 
 if __name__=='__main__':unittest.main()

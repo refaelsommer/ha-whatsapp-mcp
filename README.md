@@ -11,6 +11,9 @@ The newer [0.1.32 account / 0.0.10 gateway candidate bundle](docs/cloud-candidat
 is published and fully registry-verified, but is **not installed**. Repository HA
 version fields remain unchanged. Historical acceptance windows do not authorize
 new live calls, and 2 GB synthetic storage tests do not prove 2 GB cloud transfers.
+Unpublished source additionally supports explicitly configured v2 upload jobs
+up to 24 hours; existing v1 limits and live policies are unchanged. See the
+[large-file timing gate](docs/media-transfer-budget.md) before selecting limits.
 
 Experimental HAOS wrapper for [Stephan Meijer's whatsapp-mcp](https://github.com/StephanMeijer/whatsapp-mcp), pinned to 0.6.1. For authorized personal accounts only. Unofficial companion protocol may cause WhatsApp account restriction. No affiliation with WhatsApp or upstream.
 

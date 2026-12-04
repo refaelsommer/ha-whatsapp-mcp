@@ -15,7 +15,11 @@ duplicate/unknown/null fields. Account must match the supervisor's account.
 Quota must cover one maximum-size file and be at most 2,000,000,000 bytes;
 reserve must be 64 MiB–2,000,000,000 bytes. Policy timestamps are nonnegative
 integer Unix seconds through year 9999; the policy window is at most seven days,
-and each job lasts at most one hour. Existing v1 parsers reject v2 input.
+and each job lasts at most 24 hours when explicitly configured with
+`job_seconds` (1–86400). This extended limit is an unpublished source change,
+newer than the 0.1.32 / 0.0.10 candidate; those images retain the one-hour limit.
+Existing v1 parsers reject v2 input and exact-file v1 grants remain capped at
+one hour. No installed policy is changed by this implementation.
 Candidate provisioning now selects the parser from the explicit version, writes
 the protected configuration atomically, and sets `HA_DOT_MEDIA_PROTOCOL` from
 the validated result. Disabled/failed provisioning resets protocol to v1 and
@@ -26,8 +30,25 @@ v1 APIs still reject v2; there is no fallback after a v2 validation failure.
 approved canonical recipients, policy interval, maximum file bytes, active-job
 cap, per-job lifetime and optional caption prefix. The atomic ledger records the
 first accepted time and policy fingerprint; retries cannot renew a deadline.
+Each job expires at the earlier of that first acceptance plus `job_seconds`
+and policy expiry. Longer staging does not extend a provider send request: each
+provider operation remains bounded by the earlier of job expiry and one hour
+from dispatch. The separate archive verification read window remains at most
+one hour, even when the original job lasted longer.
 `MediaManager` retains private file metadata only in memory and reuses the
 existing exact-file controller for each admitted job.
+
+Longer jobs reserve disk and active-job capacity for longer. Retain small
+account-specific concurrency and measured free-space reserves; cancellation,
+expiry, success and process exit still release payloads. Restart marks lost
+staging interrupted and dispatched uncertain jobs unknown; it does not resume
+bytes, extend the deadline or resend. Before downgrading to images limited to
+one hour, drain/cancel jobs, retain uncertain-send evidence and restore an
+explicitly reviewed compatible policy. Old parsers reject a longer policy;
+never silently shorten or reinterpret it to make a rollback start.
+
+See [transfer timing](media-transfer-budget.md) before selecting a job duration.
+The 24-hour maximum is not proof of cloud throughput or 2 GB delivery.
 
 The explicitly selected v2 Unix socket accepts `POST /v2/call`, with JSON:
 

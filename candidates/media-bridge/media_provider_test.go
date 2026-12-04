@@ -24,6 +24,7 @@ import (
 
 type streamProviderFake struct {
 	fakeWA
+	deadline     time.Time
 	uploaded     []byte
 	delivered    int
 	wrongReceipt bool
@@ -32,6 +33,7 @@ type streamProviderFake struct {
 }
 
 func (f *streamProviderFake) SendMedia(ctx context.Context, recipient string, media wa.OutgoingMedia) (store.Message, error) {
+	f.deadline, _ = ctx.Deadline()
 	data, err := io.ReadAll(media.Reader)
 	if err != nil {
 		return store.Message{}, err

@@ -41,20 +41,20 @@ type MediaProviderGrant struct {
 }
 
 func NewMediaProviderHandler(backend WhatsApp, opts Options, grant MediaProviderGrant, clock func() time.Time) (http.Handler, error) {
-	return newMediaProviderHandler(backend, opts, grant, clock, "")
+	return newMediaProviderHandler(backend, opts, grant, clock, "", time.Hour)
 }
 
-func newMediaProviderHandler(backend WhatsApp, opts Options, grant MediaProviderGrant, clock func() time.Time, dispatchID string) (http.Handler, error) {
+func newMediaProviderHandler(backend WhatsApp, opts Options, grant MediaProviderGrant, clock func() time.Time, dispatchID string, maxDuration time.Duration) (http.Handler, error) {
 	pol, err := newPolicy(opts)
 	validHash := regexp.MustCompile(`^[a-f0-9]{64}$`)
 	computed, fingerprintErr := mediaGrantFingerprint(grant)
-	if err != nil || fingerprintErr != nil || computed != grant.Fingerprint || opts.ReadOnly || !validHash.MatchString(grant.Fingerprint) || !validHash.MatchString(grant.SHA256) ||
+	if (maxDuration != time.Hour && maxDuration != 24*time.Hour) || err != nil || fingerprintErr != nil || computed != grant.Fingerprint || opts.ReadOnly || !validHash.MatchString(grant.Fingerprint) || !validHash.MatchString(grant.SHA256) ||
 		!regexp.MustCompile(`^[0-9]+(?:-[0-9]+)?@(s\.whatsapp\.net|g\.us)$`).MatchString(grant.Recipient) ||
 		!regexp.MustCompile(`^[A-Za-z0-9_.-]{1,128}$`).MatchString(grant.Filename) || grant.Filename == "." || grant.Filename == ".." ||
 		grant.Size <= 0 || grant.Size > wa.MaxDocumentBytes || grant.Filename == "" || path.Base(grant.Filename) != grant.Filename ||
 		len(grant.Filename) > 128 || strings.ContainsAny(grant.Filename, "\\\r\n") || len(grant.Caption) > 2048 ||
 		!regexp.MustCompile(`^[a-z0-9.+-]+/[a-z0-9.+-]+$`).MatchString(grant.MIMEType) ||
-		grant.ExpiresAt.Sub(grant.StartsAt) <= 0 || grant.ExpiresAt.Sub(grant.StartsAt) > time.Hour {
+		grant.ExpiresAt.Sub(grant.StartsAt) <= 0 || grant.ExpiresAt.Sub(grant.StartsAt) > maxDuration {
 		return nil, errors.New("invalid media provider configuration")
 	}
 	if clock == nil {
@@ -103,14 +103,18 @@ func newMediaProviderHandler(backend WhatsApp, opts Options, grant MediaProvider
 		}
 		// Enforce the upload deadline on a blocked request-body read as well as
 		// on WhatsApp operations. Production uses the standard HTTP server.
+		deadline := grant.ExpiresAt
+		if requestLimit := clock().Add(time.Hour); requestLimit.Before(deadline) {
+			deadline = requestLimit
+		}
 		controller := http.NewResponseController(w)
-		if err := controller.SetReadDeadline(grant.ExpiresAt); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		if err := controller.SetReadDeadline(deadline); err != nil && !errors.Is(err, http.ErrNotSupported) {
 			fail(503)
 			return
 		}
 		// No new dispatch may start after expiry. An already started upload has a
 		// bounded deadline; interrupted/ambiguous outcomes are reconciled by ledger.
-		ctx, cancel := context.WithDeadline(r.Context(), grant.ExpiresAt)
+		ctx, cancel := context.WithDeadline(r.Context(), deadline)
 		defer cancel()
 		checked := &verifiedMediaReader{source: r.Body, remaining: grant.Size, digest: sha256.New(), expected: grant.SHA256}
 		message, err := backend.SendMedia(ctx, grant.Recipient, wa.OutgoingMedia{Kind: store.MediaDocument, Reader: checked, Size: grant.Size, MIMEType: grant.MIMEType, Caption: grant.Caption, FileName: grant.Filename, DispatchID: dispatchID})

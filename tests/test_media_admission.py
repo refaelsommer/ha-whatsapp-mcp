@@ -1,4 +1,4 @@
-from dataclasses import replace
+from dataclasses import replace, asdict
 from pathlib import Path
 import sys
 import unittest
@@ -6,6 +6,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).parents[1]/'candidates'))
 from media_admission import MediaAdmissionPolicy
 from media_ledger import TransferError
+from media_controller import MediaGrant, AdmittedMediaGrant
 
 
 class MediaAdmissionTests(unittest.TestCase):
@@ -50,7 +51,20 @@ class MediaAdmissionTests(unittest.TestCase):
 
     def test_invalid_or_mutable_policy_and_clock_inputs_rejected(self):
         for changes in ({'recipients':[]}, {'recipients':('bad',)}, {'max_active_jobs':True},
-                        {'job_seconds':3601}, {'expires':1000}):
+                        {'job_seconds':86401}, {'expires':1000}):
             with self.assertRaises(TransferError): replace(self.policy(), **changes)
         for accepted, now in ((999,1100), (1200,1100), (1100,5000), (True,1100)):
             with self.assertRaises(TransferError): self.policy().admit(self.declaration(), accepted_at=accepted, now=now)
+
+    def test_extended_grants_are_v2_only_and_keep_wire_identity(self):
+        policy = replace(self.policy(), expires=100000, job_seconds=86400)
+        grant = policy.admit(self.declaration(), accepted_at=1100, now=1100)
+        self.assertEqual(grant.expires, 87500)
+        with self.assertRaises(TransferError): MediaGrant(**asdict(grant))
+        self.assertEqual(len(asdict(grant)), 10)
+        short = replace(grant, expires=1400)
+        self.assertEqual(short.fingerprint(), MediaGrant(**asdict(short)).fingerprint())
+        with self.assertRaises(TransferError): replace(grant, expires=87501)
+        with self.assertRaises(TypeError): AdmittedMediaGrant(**dict(asdict(grant), MAX_SECONDS=999999))
+        capped = replace(policy, expires=5000).admit(self.declaration(), accepted_at=1100, now=1100)
+        self.assertEqual(capped.expires, 5000)

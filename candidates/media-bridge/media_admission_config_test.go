@@ -23,6 +23,8 @@ func TestMediaAdmissionConfigPythonParity(t *testing.T) {
 		expected = append(expected, valid)
 	}
 	add(base, "person-a", true)
+	add(strings.Replace(base, `"job_seconds":300`, `"job_seconds":86400`, 1), "person-a", true)
+	add(strings.Replace(strings.ReplaceAll(base, "person-a", "person-b"), `"job_seconds":300`, `"job_seconds":86400`, 1), "person-b", true)
 	add(strings.ReplaceAll(base, "person-a", "person-b"), "person-b", true)
 	add(base, "person-b", false)
 	add(strings.Replace(base, `"caption_prefix":"🤖 שלום"`, `"caption_prefix":"\ud83e\udd16"`, 1), "person-a", true)
@@ -32,7 +34,7 @@ func TestMediaAdmissionConfigPythonParity(t *testing.T) {
 		{`"version":2`, `"Version":2`}, {`"version":2`, `"extra":0,"version":2`}, {`"quota":2000`, `"quota":999`},
 		{`"reserve":67108864`, `"reserve":0`}, {`"max_active_jobs":2`, `"max_active_jobs":true`},
 		{`"max_active_jobs":2`, `"max_active_jobs":2.0`}, {`"max_active_jobs":2`, `"max_active_jobs":65`},
-		{`"job_seconds":300`, `"job_seconds":3601`}, {`"expires":2000`, `"expires":1000`},
+		{`"job_seconds":300`, `"job_seconds":86401`}, {`"expires":2000`, `"expires":1000`},
 		{`"caption_prefix":"🤖 שלום"`, `"caption_prefix":null`}, {`,"caption_prefix":"🤖 שלום"`, ``},
 		{`"caption_prefix":"🤖 שלום"`, `"caption_prefix":"\ud800"`},
 		{`"caption_prefix":"🤖 שלום"`, `"caption_prefix":"\udc00"`},

@@ -58,7 +58,7 @@ func ParseArchiveConfiguration(raw []byte, account string) (ArchiveConfiguration
 	if err != nil || grant.Account != account || grant.StartsAt.Unix() < 0 || grant.ExpiresAt.Unix() > 253402300799 {
 		return empty, denied
 	}
-	if _, err := NewMediaProviderHandler(nil, Options{}, grant, nil); err != nil {
+	if _, err := newMediaProviderHandler(nil, Options{}, grant, nil, "", 24*time.Hour); err != nil {
 		return empty, denied
 	}
 	return ArchiveConfiguration{input.Job, ArchiveSendGrant{account, input.Approval, grant, time.Unix(input.ReadStarts, 0), time.Unix(input.ReadExpires, 0)}}, nil

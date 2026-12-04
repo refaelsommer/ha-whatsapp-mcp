@@ -75,6 +75,44 @@ class ManagerTests(unittest.TestCase):
             self.assertFalse(manager.controllers)
         self.assertEqual(len(self.provider.calls), 4)
 
+    def test_extended_admission_fixed_deadline_and_cleanup_both_accounts(self):
+        for account in ('person-a', 'person-b'):
+            self.now = 1100
+            policy = replace(self.policy, account=account, expires=100000, job_seconds=86400)
+            manager = self.manager(policy)
+            declaration = self.declaration('extended')
+            first = manager.begin(declaration)
+            self.assertEqual(first['expires'], 87500)
+            self.now = 5000  # Beyond the old one-hour job ceiling.
+            self.assertEqual(manager.begin(declaration), first)
+            manager.upload(first['job'], 0, b'fixture', declaration['sha256'])
+            manager.commit(first['job'])
+            self.assertEqual(manager.execute(first['job'])['state'], 'succeeded')
+            with self.assertRaises(PayloadError): self.pool.status(account, first['job'])
+            final = manager.begin(self.declaration('expires'))
+            self.now = final['expires']
+            self.assertEqual(manager.status(final['job'])['state'], 'expired')
+            with self.assertRaises(PayloadError): self.pool.status(account, final['job'])
+            with self.assertRaises(TransferError): manager.begin(self.declaration('expires'))
+        self.assertEqual(len(self.provider.calls), 2)
+
+    def test_extended_restart_cannot_reconstruct_payload_or_extend_deadline(self):
+        policy = replace(self.policy, expires=100000, job_seconds=86400)
+        manager = self.manager(policy)
+        declaration = self.declaration('restart_extended')
+        first = manager.begin(declaration)
+        self.now = 5000
+        self.pool.close()
+        self.ledger.close()
+        self.ledger = MediaLedger(self.root / 'ledger', clock=lambda: self.now)
+        manager = self.manager(policy)
+        retry = manager.begin(declaration)
+        self.assertEqual(retry['job'], first['job'])
+        self.assertEqual(retry['expires'], first['expires'])
+        self.assertEqual(retry['state'], 'interrupted')
+        self.assertEqual(manager.execute(first['job'])['state'], 'interrupted')
+        self.assertFalse(self.provider.calls)
+
     def test_bound_provider_receipt_checks_committed_identity_before_send(self):
         self.provider.requires_dispatch_identity = True
         for manager, receipt_matches in ((self.a, True), (self.b, False)):

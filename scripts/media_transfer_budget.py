@@ -8,7 +8,7 @@ def estimate(size, seconds_per_chunk, remaining_seconds=3600, overhead_seconds=3
     if (type(size) is not int or not 1 <= size <= 2_000_000_000
             or type(seconds_per_chunk) not in (int, float)
             or not math.isfinite(seconds_per_chunk) or seconds_per_chunk <= 0
-            or type(remaining_seconds) is not int or not 1 <= remaining_seconds <= 3600
+            or type(remaining_seconds) is not int or not 1 <= remaining_seconds <= 86400
             or type(overhead_seconds) is not int or not 0 <= overhead_seconds < remaining_seconds):
         raise ValueError('Invalid transfer budget')
     chunk_size = 256 * 1024

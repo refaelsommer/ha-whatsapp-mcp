@@ -119,17 +119,18 @@ class MediaLedger:
         # Never erase or rewrite evidence of a dispatched/uncertain send.
         self.db.execute("UPDATE transfers SET state='expired' WHERE expires<=? AND state IN ('receiving','verified')", (self.clock(),))
 
-    def begin(self, account, request_key, fingerprint, size, sha256, expires, *, single_use=False):
+    def begin(self, account, request_key, fingerprint, size, sha256, expires, *, single_use=False, max_seconds=3600):
         identifier(account); identifier(request_key)
-        if type(single_use) is not bool: raise TransferError('Invalid transfer scope')
+        if type(single_use) is not bool or type(max_seconds) is not int or max_seconds not in (3600, 86400):
+            raise TransferError('Invalid transfer scope')
         if (any(not isinstance(v, str) or not re.fullmatch(r'[a-f0-9]{64}', v) for v in (fingerprint, sha256))
                 or type(size) is not int or not 0 <= size <= 2_000_000_000
                 or type(expires) not in (int, float) or not math.isfinite(expires)):
             raise TransferError('Invalid transfer declaration')
         with self.lock, self.db:
-            return self._begin_locked(account, request_key, fingerprint, size, sha256, expires, single_use)
+            return self._begin_locked(account, request_key, fingerprint, size, sha256, expires, single_use, max_seconds)
 
-    def _begin_locked(self, account, request_key, fingerprint, size, sha256, expires, single_use):
+    def _begin_locked(self, account, request_key, fingerprint, size, sha256, expires, single_use, max_seconds=3600):
         self._expire()
         old = self.db.execute('SELECT * FROM transfers WHERE account=? AND request_key=?', (account, request_key)).fetchone()
         if old is not None:
@@ -140,7 +141,7 @@ class MediaLedger:
                 'SELECT 1 FROM transfers WHERE account=? AND fingerprint=? LIMIT 1',
                 (account, fingerprint)).fetchone() is not None:
             raise TransferError('Exact-file approval already has a job; reuse its request key')
-        if not 0 < expires - self.clock() <= 3600:
+        if not 0 < expires - self.clock() <= max_seconds:
             raise TransferError('Transfer grant expired or invalid')
         total = self.db.execute('SELECT count(*) FROM transfers').fetchone()[0]
         if total >= self.retained_capacity:
@@ -193,7 +194,7 @@ class MediaLedger:
                 active = self.db.execute("SELECT count(*) FROM transfers WHERE account=? AND state IN ('receiving','verified','dispatching')", (account,)).fetchone()[0]
                 if active >= policy.max_active_jobs:
                     raise TransferError('Active media job capacity unavailable')
-            status = self._begin_locked(account, key, grant.fingerprint(), grant.size, grant.sha256, grant.expires, False)
+            status = self._begin_locked(account, key, grant.fingerprint(), grant.size, grant.sha256, grant.expires, False, grant.MAX_SECONDS)
             if old is None:
                 self.db.execute('INSERT INTO admissions VALUES (?,?,?)', (status['job'], policy_hash, accepted))
                 self.db.execute('INSERT INTO media_intents VALUES (?,?)', (status['job'], intent))

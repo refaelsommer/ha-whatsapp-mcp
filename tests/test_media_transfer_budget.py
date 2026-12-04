@@ -16,6 +16,7 @@ class TransferBudgetTests(unittest.TestCase):
         self.assertLess(result['maximum_average_seconds_per_chunk'], .433)
         self.assertFalse(result['live_transfer_verified'])
         self.assertFalse(result['execution_authorized'])
+        self.assertTrue(estimate(2_000_000_000, 10, 86400, 3600)['fits_assumed_budget'])
 
     def test_padding_matches_independently_encoded_chunks(self):
         for size in (1, 35, 262143, 262144, 262145, 524288):
@@ -30,6 +31,6 @@ class TransferBudgetTests(unittest.TestCase):
     def test_invalid_and_nonfinite_inputs(self):
         for args in ((True, 1), (0, 1), (2_000_000_001, 1), (1, True),
                      (1, float('nan')), (1, float('inf')), (1, 0),
-                     (1, 1, 3601), (1, 1, 10, 10), (1, 1, 10, -1)):
+                     (1, 1, 86401), (1, 1, 10, 10), (1, 1, 10, -1)):
             with self.assertRaises(ValueError):
                 estimate(*args)

@@ -10,6 +10,7 @@ import json
 import math
 import re
 import time
+from typing import ClassVar
 
 from media_ledger import TransferError, identifier
 from media_payload import PayloadLost
@@ -17,6 +18,7 @@ from media_payload import PayloadLost
 
 @dataclass(frozen=True, repr=False)
 class MediaGrant:
+    MAX_SECONDS: ClassVar[int] = 3600
     account: str
     approval: str
     recipient: str
@@ -38,11 +40,17 @@ class MediaGrant:
                 or type(self.size) is not int or not 0 <= self.size <= 2_000_000_000
                 or not isinstance(self.sha256, str) or not re.fullmatch(r'[a-f0-9]{64}', self.sha256)
                 or type(self.starts) is not int or type(self.expires) is not int
-                or not 0 < self.expires - self.starts <= 3600):
+                or not 0 < self.expires - self.starts <= self.MAX_SECONDS):
             raise TransferError('Invalid media grant')
 
     def fingerprint(self):
         return hashlib.sha256(json.dumps(asdict(self), sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+@dataclass(frozen=True, repr=False)
+class AdmittedMediaGrant(MediaGrant):
+    """Trusted v2 admission only; not a caller-selectable grant field."""
+    MAX_SECONDS: ClassVar[int] = 86400
 
 
 class MediaController:
@@ -70,11 +78,11 @@ class MediaController:
 
     def begin(self, request_key):
         self._active(); g = self.grant
-        status = self.ledger.begin(g.account, request_key, self.fingerprint, g.size, g.sha256, g.expires, single_use=True)
+        status = self.ledger.begin(g.account, request_key, self.fingerprint, g.size, g.sha256, g.expires, single_use=True, max_seconds=g.MAX_SECONDS)
         if status['state'] == 'receiving':
             try:
                 self.payloads.begin(g.account, status['job'], g.size, g.sha256,
-                                    max(1, math.floor(g.expires - self.clock())))
+                                    max(1, math.floor(g.expires - self.clock())), max_seconds=g.MAX_SECONDS)
             except Exception:
                 self.ledger.cancel(g.account, status['job'])
                 raise TransferError('Payload allocation unavailable') from None

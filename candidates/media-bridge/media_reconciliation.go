@@ -54,7 +54,7 @@ func newApprovedArchiveSend(account string, grant ArchiveSendGrant, st *store.St
 		return nil, denied
 	}
 	// Reuse the exact-file validator without enabling any writes or invoking it.
-	if _, err := NewMediaProviderHandler(nil, Options{}, grant.Original, clock); err != nil {
+	if _, err := newMediaProviderHandler(nil, Options{}, grant.Original, clock, "", 24*time.Hour); err != nil {
 		return nil, denied
 	}
 	messageID, err := mediaPlannedMessageID(fingerprint)

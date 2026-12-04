@@ -4,7 +4,7 @@ import json
 import re
 
 from media_config import _load_media_config
-from media_controller import MediaGrant
+from media_controller import MediaGrant, AdmittedMediaGrant
 from media_ledger import TransferError, identifier
 from media_rpc import unique_object
 
@@ -31,7 +31,7 @@ def parse_archive_config(raw, account):
         if type(value['job']) is not str or not re.fullmatch(r'media_[a-f0-9]{32}', value['job']):
             raise ValueError()
         identifier(value['approval'])
-        grant = MediaGrant(**value['grant'])
+        grant = AdmittedMediaGrant(**value['grant'])
         starts, expires = value['read_starts'], value['read_expires']
         if (grant.account != account or grant.size <= 0
                 or not 0 <= grant.starts < grant.expires <= 253402300799

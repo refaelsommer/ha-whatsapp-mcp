@@ -114,6 +114,67 @@ func TestMediaAdmissionProviderScope(t *testing.T) {
 	}
 }
 
+func TestMediaAdmissionExtendedDeadline(t *testing.T) {
+	for _, account := range []string{"person-a", "person-b"} {
+		t.Run(account, func(t *testing.T) {
+			start := time.Now().Truncate(time.Second)
+			now := start.Add(2 * time.Hour)
+			policy := MediaAdmissionPolicy{Account: account, Approval: "extended", Recipients: []string{alice},
+				Starts: start.Unix(), Expires: start.Add(48 * time.Hour).Unix(), MaxFileBytes: 1000, MaxActiveJobs: 1, JobSeconds: 86400}
+			fingerprint, err := policy.fingerprint()
+			if err != nil {
+				t.Fatal(err)
+			}
+			fake := &streamProviderFake{}
+			handler, err := NewMediaAdmissionProviderHandler(fake, Options{AllowRecipients: []string{alice}}, policy, func() time.Time { return now })
+			if err != nil {
+				t.Fatal(err)
+			}
+			fields := map[string]any{"account": account, "approval": "intent", "recipient": alice, "filename": "fixture.txt", "mime_type": "text/plain",
+				"caption": "", "size": 7, "sha256": fmt.Sprintf("%x", sha256.Sum256([]byte("fixture"))), "starts": start.Unix(), "expires": start.Add(24 * time.Hour).Unix()}
+			request := func(path string, body string) int {
+				raw, _ := json.Marshal(fields)
+				grant, err := parseAdmissionGrant(raw)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := NewMediaProviderHandler(fake, Options{AllowRecipients: []string{alice}}, grant, func() time.Time { return now }); err == nil {
+					t.Fatal("v1 accepted extended grant")
+				}
+				req := httptest.NewRequest("POST", path, strings.NewReader(body))
+				req.Header.Set("Content-Type", "application/octet-stream")
+				req.Header.Set("X-Media-Declaration", base64.StdEncoding.EncodeToString(raw))
+				req.Header.Set("X-Media-Policy", fingerprint)
+				req.Header.Set("X-Media-Grant", grant.Fingerprint)
+				dispatchID, _ := mediaPlannedMessageID(grant.Fingerprint)
+				req.Header.Set("X-Media-Dispatch-ID", dispatchID)
+				result := httptest.NewRecorder()
+				handler.ServeHTTP(result, req)
+				return result.Code
+			}
+			if request("/v2/preflight", "") != 200 || request("/v2/send", "fixture") != 200 || fake.delivered != 1 {
+				t.Fatal("extended v2 failed")
+			}
+			if !fake.deadline.Equal(now.Add(time.Hour)) {
+				t.Fatal("provider request exceeds one hour")
+			}
+			fields["expires"] = start.Add(24*time.Hour).Unix() + 1
+			if request("/v2/send", "fixture") != 403 {
+				t.Fatal("deadline extension accepted")
+			}
+			fields["expires"] = start.Add(24 * time.Hour).Unix()
+			now = start.Add(24 * time.Hour)
+			if request("/v2/send", "fixture") != 403 || fake.delivered != 1 {
+				t.Fatal("expired dispatch accepted")
+			}
+			policy.JobSeconds = 86401
+			if _, err := policy.fingerprint(); err == nil {
+				t.Fatal("unbounded policy accepted")
+			}
+		})
+	}
+}
+
 type blockingAdmissionProvider struct {
 	streamProviderFake
 	entered chan struct{}

@@ -9,10 +9,12 @@ no questions or blocked status while independent work remains.
 
 - [ ] Resolve the large-file timing budget across admission, transport and
   cleanup. Current 256 KiB chunks require 7,630 sequential calls for 2 GB under
-  a one-hour maximum job deadline. An offline calculator and boundary tests are
-  implemented; [timing design and acceptance gates](media-transfer-budget.md)
-  separate assumptions from actual cloud throughput. No deadline or live
-  permission has been extended. Production maximum-size acceptance remains open.
+  a one-hour maximum job deadline in published images. Source now permits an
+  explicitly configured v2 maximum of 24 hours, preserves v1 one-hour bounds,
+  and retains fixed retries and policy expiry. No live deadline or permission
+  has been extended. An offline calculator and [acceptance gates](media-transfer-budget.md)
+  separate assumptions from actual cloud throughput. Native validation,
+  publication and production maximum-size acceptance remain open.
 
 - [x] Complete native validation of schema-export/spool-failure changes and
   publication-profile checks: runs 47353493062 (`36c8e9c`) and 47354379682

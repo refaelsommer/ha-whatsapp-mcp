@@ -222,6 +222,14 @@ The [v2 contract](multi-file-media-candidate.md) describes server limits and
 remaining gates. A 2 GB local storage benchmark is not proof of a 2 GB cloud
 transfer: 256 KiB chunks require roughly 7630 upload calls, and job deadlines are
 not automatically extended. Measure the actual route progressively under approval.
+The unpublished source permits trusted v2 policies to select up to 24 hours of
+job lifetime; published 0.1.32 / 0.0.10 images still cap jobs at one hour. Neither
+setting is a tool argument. Use the server-returned expiry and the current cloud
+authorization window, whichever ends first. Do not assume a new version grants
+longer access, replace a request key to gain time, or change server policy yourself.
+Provider dispatch remains bounded to one hour and temporary bytes are released
+when the job terminates; the larger ceiling is staging time, not retention after
+delivery. See the [timing calculator and limits](media-transfer-budget.md).
 
 ### Legacy local client — files up to 16 MiB
 

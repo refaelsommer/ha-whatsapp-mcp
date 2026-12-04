@@ -75,6 +75,7 @@ class LocalWhatsAppProvider:
             connection.close()
 
     def send(self, grant, read_chunk):
+        deadline = min(grant.expires, self.clock() + 3600)
         connection = self._connection(grant, 3600)
         try:
             headers = self._headers(grant)
@@ -86,7 +87,7 @@ class LocalWhatsAppProvider:
             offset = 0; digest = hashlib.sha256()
             while offset < grant.size:
                 # Enforce an absolute deadline, not a fresh hour on every chunk.
-                remaining = grant.expires - self.clock()
+                remaining = deadline - self.clock()
                 if remaining <= 0:
                     raise TransferError('Provider transfer expired')
                 connection.sock.settimeout(min(3600, remaining))
@@ -103,7 +104,7 @@ class LocalWhatsAppProvider:
                     raise TransferError('Invalid provider source hash')
                 connection.send(data)
                 offset += len(data)
-            remaining = grant.expires - self.clock()
+            remaining = deadline - self.clock()
             if remaining <= 0:
                 raise TransferError('Provider transfer expired')
             connection.sock.settimeout(min(3600, remaining))

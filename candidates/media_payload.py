@@ -50,13 +50,14 @@ class PayloadPool:
             raise PayloadError('Payload unavailable')
         return job
 
-    def begin(self, account, job_id, size, sha256, ttl):
+    def begin(self, account, job_id, size, sha256, ttl, *, max_seconds=3600):
         if any(not isinstance(v, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,128}', v)
                for v in (account, job_id)):
             raise PayloadError('Invalid payload binding')
         if (type(size) is not int or not 0 <= size <= self.MAX_DOCUMENT
                 or not isinstance(sha256, str) or not re.fullmatch(r'[a-f0-9]{64}', sha256)
-                or type(ttl) is not int or not 1 <= ttl <= 3600):
+                or type(max_seconds) is not int or max_seconds not in (3600, 86400)
+                or type(ttl) is not int or not 1 <= ttl <= max_seconds):
             raise PayloadError('Invalid payload declaration')
         with self.lock:
             self._sweep()

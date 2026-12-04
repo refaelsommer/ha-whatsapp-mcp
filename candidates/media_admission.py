@@ -9,7 +9,7 @@ import hashlib
 import json
 import re
 
-from media_controller import MediaGrant
+from media_controller import AdmittedMediaGrant
 from media_ledger import TransferError, identifier
 
 
@@ -35,7 +35,7 @@ class MediaAdmissionPolicy:
                 or not 0 < self.expires-self.starts <= 7*86400
                 or type(self.max_file_bytes) is not int or not 1 <= self.max_file_bytes <= 2_000_000_000
                 or type(self.max_active_jobs) is not int or not 1 <= self.max_active_jobs <= 64
-                or type(self.job_seconds) is not int or not 1 <= self.job_seconds <= 3600
+                or type(self.job_seconds) is not int or not 1 <= self.job_seconds <= AdmittedMediaGrant.MAX_SECONDS
                 or not isinstance(self.caption_prefix, str) or len(self.caption_prefix.encode()) > 2048):
             raise TransferError('Invalid media admission policy')
 
@@ -61,5 +61,5 @@ class MediaAdmissionPolicy:
             raise TransferError('Media declaration outside approved scope')
         approval = hashlib.sha256((self.fingerprint()+'\n'+key).encode()).hexdigest()
         values = {k:v for k,v in declaration.items() if k != 'request_key'}
-        return MediaGrant(account=self.account, approval=approval, starts=accepted_at,
+        return AdmittedMediaGrant(account=self.account, approval=approval, starts=accepted_at,
                           expires=min(self.expires, accepted_at+self.job_seconds), **values)

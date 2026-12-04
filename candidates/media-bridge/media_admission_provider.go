@@ -35,7 +35,7 @@ func (p MediaAdmissionPolicy) fingerprint() (string, error) {
 	jid := regexp.MustCompile(`^[0-9]+(?:-[0-9]+)?@(s\.whatsapp\.net|g\.us)$`)
 	if !id.MatchString(p.Account) || !id.MatchString(p.Approval) || len(p.Recipients) < 1 || len(p.Recipients) > 1000 ||
 		p.Starts < 0 || p.Expires <= p.Starts || p.Expires > 253402300799 || p.Expires-p.Starts > 7*86400 || p.MaxFileBytes < 1 || p.MaxFileBytes > 2000000000 ||
-		p.MaxActiveJobs < 1 || p.MaxActiveJobs > 64 || p.JobSeconds < 1 || p.JobSeconds > 3600 ||
+		p.MaxActiveJobs < 1 || p.MaxActiveJobs > 64 || p.JobSeconds < 1 || p.JobSeconds > 86400 ||
 		!utf8.ValidString(p.CaptionPrefix) || len(p.CaptionPrefix) > 2048 {
 		return "", errors.New("invalid media admission policy")
 	}
@@ -157,7 +157,7 @@ func NewMediaAdmissionProviderHandler(backend WhatsApp, opts Options, policy Med
 			fail()
 			return
 		}
-		handler, err := newMediaProviderHandler(backend, opts, grant, clock, dispatchID)
+		handler, err := newMediaProviderHandler(backend, opts, grant, clock, dispatchID, 24*time.Hour)
 		if err != nil {
 			fail()
 			return

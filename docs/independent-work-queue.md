@@ -95,6 +95,9 @@ no questions or blocked status while independent work remains.
   backend read-policy differences and denial before unrelated lookups.
   Additional A/B TLS attachment/receipt/history flows verify bytes, observed
   receipt data and pending/fetched/empty history status without broadening reads.
+  Eight A/B directory/activity TLS flows additionally cover multiple matching
+  sources, call metadata and status-author/time exclusions; listings retain their
+  original read scope independently of write-recipient permission.
   Dot guidance now distinguishes search relevance and unbounded historical
   scope from approved time-window reads; live acceptance remains open.
 - [ ] Complete one setup experience, compatibility checks and partial-upgrade

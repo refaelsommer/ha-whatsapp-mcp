@@ -2653,3 +2653,16 @@ Native run `47394884543` is queued for
 attachment/receipt/history cases. Its result is pending. No publication,
 deployment or live permission changes are included. HA notifications remain
 disabled at the owner’s request.
+
+
+### Directory and activity listing scope — December 4
+
+Added eight A/B synthetic TLS flows for chats, contact searches, call history and
+status updates. The fixtures explicitly preserve original listing behavior:
+write-recipient lists do not filter these reads, a query can match multiple
+identities, and call history has no caller filter. Tests check exact query
+forwarding, status author/time exclusion, call order/metadata, missing or altered
+arguments and expiry. Dot guidance now documents all four input/result shapes
+and prohibits substituting broad listings for narrowly approved reads.
+All five local Go package suites passed. Native validation of these newest
+listing cases is pending. No live grants or runtime changes were made.

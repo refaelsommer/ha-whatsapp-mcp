@@ -215,3 +215,10 @@ No broad live access is granted by this roadmap. The latest
 [bounded 35-byte media pilot](dot-media-acceptance.md) expired at 14:02:47Z on
 2026-12-04; text/read scopes are also historical. Any new live scope requires
 owner approval and independent acceptance under that specific scope.
+
+
+Directory/activity coverage now includes eight A/B synthetic TLS flows for
+`list_chats`, `search_contacts`, `list_calls` and `list_status_updates`.
+Fixtures exercise explicit listing scope independently of the write allowlist,
+multiple matches, call metadata/order, author/time exclusion, exact arguments
+and expiry. No production acceptance boxes are changed by synthetic evidence.

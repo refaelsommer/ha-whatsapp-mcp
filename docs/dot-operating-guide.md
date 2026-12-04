@@ -693,3 +693,31 @@ uncertainty. Existing archive access does not itself authorize fetching older da
 These three reads need server-side cloud source constraints independently of the
 write-recipient list. Alias remapping, scope expiry or an unavailable message must
 not trigger a broader chat search, attachment download or historical fetch.
+
+
+### Directory and activity listings
+
+These original tools require their own read grants. They do not filter returned
+records by the send-recipient allowlist. A text query is not a stable chat identity;
+two contacts or chats can match the same substring. Keep the account prefix and
+returned verified identifier together, and never infer permission to send from
+appearance in a listing.
+
+| Tool | Exact upstream inputs | Scope and result |
+| --- | --- | --- |
+| `list_chats` | `query`, `archived` (`exclude`, `include`, `only`), `limit` (default 50, max 500) | `chats` metadata, not message bodies. Query is a case-insensitive name/JID substring. Default archive mode is exclude. An approved `include` value does not authorize changing it to `only` or vice versa. |
+| `search_contacts` | Required nonempty `query` | `contacts` matches by name, push name or number. No result-limit or exact-JID input. Do not invent either to claim a narrower read. |
+| `list_calls` | `since` (RFC 3339), `limit` (default 20, max 500) | Newest-first `calls`, potentially multiple callers/groups. No caller or upper-time-bound argument. Status is the observed call state; this tool neither places nor answers calls. |
+| `list_status_updates` | `from` (JID or international phone number), `since` (RFC 3339, default last 24 hours), `limit` (default 50, max 500) | `authors` grouped by sender, newest activity first, containing `updates`. Omitted `from` includes multiple authors. No upper-time bound. Attachment retrieval still needs its own grant. |
+
+When a cloud grant fixes optional arguments, supply every fixed value explicitly:
+upstream defaults do not replace missing approved fields. Do not enlarge a limit,
+remove a query/author, move the lower boundary earlier, or switch archive mode on
+an error. Listing results do not establish contiguous message coverage. A narrow
+self-chat/time-window approval cannot be satisfied using an account-wide call or
+contact listing; use the exact approved tools or report the missing scope.
+
+Synthetic A/B TLS fixtures verify multiple matching chats/contacts, exact provider
+query forwarding, call order/group metadata and author/time status exclusions.
+They deliberately include records outside the send allowlist to make this read
+scope distinction visible. They are not evidence of live directory authorization.

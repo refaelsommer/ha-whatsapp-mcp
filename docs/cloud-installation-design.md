@@ -2251,3 +2251,21 @@ The future HA admin integration **must** construct and pass the durable store an
 must not fall back to memory-only approval on storage errors. No HA integration,
 public consent API, automatic resume or live consent has been enabled. Journal
 recovery, exact trusted collectors and actual owner approval remain separate.
+
+### Installed Core version and pinned API source checked
+
+A read-only `ha_get_overview(fields=["system_info"])` on December 5, 2026 reported
+HA Core `2026.12.0`, state RUNNING. No notification, WhatsApp call, configuration
+write, restart or app permission change was made. Only version compatibility is
+used here; this read is not a health or deployment acceptance test.
+
+The official `2026.12.0` tag resolves to commit
+`7574142344f54a1d052918c7ecb7c5172f2a7dcb`. Its
+[Supervisor WebSocket handler](https://github.com/home-assistant/core/blob/7574142344f54a1d052918c7ecb7c5172f2a7dcb/homeassistant/components/hassio/websocket_api.py)
+and [constants](https://github.com/home-assistant/core/blob/7574142344f54a1d052918c7ecb7c5172f2a7dcb/homeassistant/components/hassio/const.py)
+confirm `supervisor/api`, `require_admin`, endpoint/method/timeout inputs and a
+response containing the result's `data` directly. The module imports `probatio`.
+This pins the next integration's schema/API target to the observed installation,
+rather than assuming an older template. Actual custom-panel loading, admin denial
+and integration behavior in HA remain unverified; a future Core update requires
+compatibility review again.

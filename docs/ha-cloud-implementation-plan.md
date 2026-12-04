@@ -4791,3 +4791,9 @@ architecture jobs specifically passed `Verify protected-file preservation
 pipeline`, now including the full joined operator command, actual private files,
 key loading, HMAC agreement and cross-collection PID-drift denial. This validates
 the expanded synthetic Linux path, not actual HA source provenance or cleanup.
+
+Read-only compatibility observation: installed Core reports `2026.12.0`. Official
+tag commit `7574142344f54a1d052918c7ecb7c5172f2a7dcb` confirms the adapter's
+admin-only `supervisor/api` contract and `probatio` usage. Detailed pinned sources
+are recorded in the installation design. No configuration or permission changed;
+this is source compatibility evidence, not actual custom-panel acceptance.

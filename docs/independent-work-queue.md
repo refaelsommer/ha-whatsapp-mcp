@@ -15,6 +15,8 @@ no questions or blocked status while independent work remains.
   a verifiable image feature label; artifact publication/verification is pending.
 - [ ] Complete production media authorization beyond single-file pilot grants,
   including scoped admission, bounded concurrency and cross-account disk admission.
+  A pure, unwired admission-policy candidate now validates account-bound recipients,
+  metadata and deadlines; coordinator/provider integration and enforcement remain open.
 - [ ] Complete durable uncertain-write reconciliation without automatic resends;
   distinguish upstream writes from dedicated job-based writes.
 - [ ] Define and implement safe metadata retention/compaction without erasing

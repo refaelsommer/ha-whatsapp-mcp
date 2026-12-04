@@ -1482,3 +1482,22 @@ This validates the truncated-spool changes, not actual Pi/network performance.
 The newer local suite passes 164 tests including ledger compaction and the
 publication-profile evidence gate. Those newer changes require their own native
 run with the new profile-bearing title before candidate publication.
+
+### Multi-file media admission primitive — not wired
+
+Traced the existing exact-file contract across Go MCP schema, Python coordinator
+and Go private provider. Added an immutable `MediaAdmissionPolicy` primitive for
+the next multi-file coordinator: account/approved canonical recipient set, file
+size limit, declared active-job cap, caption prefix, policy window and job TTL.
+Only trusted configuration supplies account/policy; caller declarations cannot
+supply account, paths, URLs, approval IDs or clocks. Stable server-recorded first
+admission time fixes a retry deadline, capped by policy expiry. Per-intent approval
+hashes bind account, policy and request key. Four tests pass across A/B, scope
+violations, policy changes and time boundaries.
+
+This primitive performs no network or storage and is not connected to MCP,
+coordinator admission, provider dispatch or HA configuration. Its declared job
+cap is not yet enforced by a runtime manager. Remaining integration must persist
+first-admission time, preserve/reconcile retry outcomes, enforce concurrency and
+disk admission, and independently validate scope at the Go provider. The installed
+single-file pilot behavior and all live permissions remain unchanged.

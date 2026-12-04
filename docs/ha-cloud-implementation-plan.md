@@ -1719,3 +1719,20 @@ measures this v2 reservation mode. A local Darwin 2,000,000,000-byte run passed:
 release succeeded with no named payloads. These are local storage measurements,
 excluding MCP, tunnel, provider, network and Pi performance. Native 2 GB reserved
 measurement and the newer read-only review code require their own run.
+
+### Dot and HA documentation entry-point repair
+
+Found stale active/pending claims in the main Dot guide and gateway HA docs.
+Corrected the historical media window to expired and recorded that both bounded
+uploads and downloads passed. The cloud checkpoint now includes completed live
+read/text/media milestones without renewing access. Added explicit cloud v1/v2
+schema selection, byte/hash/chunk handling, receipt polling, release, unknown
+outcome rules, and clear separation from legacy Mac URL/file adapters. Updated
+the reusable Dot handoff to prefer authorized cloud tools and preserve account
+and chat approvals.
+
+Added matching generic `DOCS.md` entry points for both account apps; gateway docs
+now point to the current guides. HA-facing links use absolute repository URLs.
+Validated all 33 documentation link targets against the repository and confirmed
+the two account documentation files match. These documentation changes do not
+install candidate code, modify HA versions or grant live tools.

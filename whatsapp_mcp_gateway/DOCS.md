@@ -1,12 +1,19 @@
 # Cloud connectivity pilot — Person A and Person B
 
-Current cloud stage: gateway 0.0.7 routes both existing tunnels directly to the
-separate scoped account endpoints in A/B 0.1.29. Only three original read tools
-are enabled until 2026-12-04T12:12:53Z. Independent Dot acceptance is pending;
-see [the exact handoff](../docs/dot-original-read-acceptance.md). Historical pilot
-sections below do not authorize renewed writes or broader reads.
+Installed migration baseline: gateway 0.0.8 and separate Person A/B account apps
+0.1.30. Both accounts passed independent bounded cloud read, text and 35-byte
+media upload/download acceptance. The last live media grant expired on December
+4, 2026 at 14:02:47 UTC. Historical pilot settings below do not authorize new
+calls, renewed writes or broader reads. The newer multi-file/recovery candidates
+are not installed by publishing these docs.
 
-This experimental HA app tests a private connection from Dot cloud to the Pi.
+Start with the [shared setup guide](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/unified-cloud-setup.md),
+[Dot operating guide](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/dot-operating-guide.md) and
+[recorded media results](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/cloud-media-results-2026-12-04.md).
+The gateway transports the account's scoped original MCP tools in direct mode;
+it does not grant WhatsApp permissions or replace account isolation.
+
+Historical pilot modes: this experimental HA app tests a private connection from Dot cloud to the Pi.
 Version 0.0.6 exposes `connection_health` plus six bounded synthetic transfer
 tools. Explicitly enabled, time-limited account scopes add two WhatsApp read tools
 using protected upstream credentials. A separate explicit, expiring grant can add
@@ -14,12 +21,12 @@ using protected upstream credentials. A separate explicit, expiring grant can ad
 account. Media and general upstream tool forwarding are not exposed by this release.
 Synthetic writes touch only test memory. Existing recipient/send permissions
 are unchanged. Both accounts passed independent scoped cloud read acceptance;
-see [results](../docs/cloud-read-results-2026-12-04.md) and
-[scope configuration and rollback](../docs/cloud-read-activation.md).
+see [results](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/cloud-read-results-2026-12-04.md) and
+[scope configuration and rollback](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/cloud-read-activation.md).
 The bounded text sends passed independent Dot acceptance for both accounts; see
-[results](../docs/cloud-text-results-2026-12-04.md) and
-[the historical text handoff](../docs/dot-text-acceptance.md). See also
-[text configuration](../docs/cloud-text-configuration.md).
+[results](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/cloud-text-results-2026-12-04.md) and
+[the historical text handoff](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/dot-text-acceptance.md). See also
+[text configuration](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/cloud-text-configuration.md).
 
 ## Required setup
 
@@ -608,6 +615,6 @@ and the owner-approved activation stage are ready.
 
 Source now includes disabled-by-default text approval options and durable send
 jobs. This is not enabled by the installed 0.0.5 deployment. Read the
-[text configuration guide](../docs/cloud-text-configuration.md) for exact fields,
+[text configuration guide](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/cloud-text-configuration.md) for exact fields,
 retry/unknown-outcome semantics and rollback. Live activation requires separate
 owner approval after candidate validation; no recipient permissions are added.

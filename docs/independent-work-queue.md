@@ -41,6 +41,9 @@ no questions or blocked status while independent work remains.
   owner-authored invocation and from Dot cloud execution provenance.
 - [ ] Complete operator/account-portability instructions and synchronize HA
   Documentation tabs and release notes with the final candidate.
+  Generic A/B HA documentation entry points now exist; Dot and gateway guides
+  distinguish expired completed pilots, cloud v1/v2, and legacy Mac execution.
+  Final release notes and artifact-specific rollout instructions remain pending.
 - [ ] Prepare exact consolidated acceptance inputs, expected results and rollback
   for the remaining external gates. Do not request them until independent work
   is exhausted.

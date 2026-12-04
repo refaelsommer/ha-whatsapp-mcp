@@ -7,18 +7,21 @@ account's token, aliases or approvals.
 
 ## Current implementation and status
 
-- Installed migration release: **0.1.30** for both accounts, gateway **0.0.8**.
+- Last verified installed migration release: **0.1.30** for both accounts, gateway **0.0.8**.
   Credentials, sessions, archives and registries remain separate. The bounded
-  media pilot expires **2026-12-04T14:02:47Z**. Exactly one 35-byte fixture per
-  account was authorized and both uploads passed. Uploads are now disabled;
-  follow [the exact-receipt download handoff](dot-media-download-acceptance.md).
-  Earlier original-tool read grants have been replaced, not broadened.
+  media pilot expired **2026-12-04T14:02:47Z**. Both authorized 35-byte uploads
+  and receipt-bound downloads passed independent Dot acceptance before expiry,
+  including hashes, retries, isolation and release. See the
+  [recorded results](cloud-media-results-2026-12-04.md). Historical handoffs are
+  evidence, not current authorization. Do not run them again without a new grant.
 - Prefer the account's private cloud plugin when its runtime tools and current
   authorization cover the task. Discover actual tools; never fall back silently
   to Mac clients or another account when scope/discovery fails.
-- Cloud media is installed but default-disabled for other installations. Only
-  the explicit bounded grant above is active here. Production use, large files
-  and download acceptance remain unverified; see [the job contract](cloud-media-next-stage.md).
+- Cloud media is default-disabled for other installations. No live scope is
+  renewed by this guide. Production use, large cloud files and physical HA storage
+  cleanup remain unverified; see [the job contract](cloud-media-next-stage.md).
+  The newer multi-file v2 implementation is a tested candidate, not an installed
+  capability. Use it only after approved installation, matching discovery and scope.
 - The existing installation's local Python clients now accept `send_media`,
   `--file` and `--dry-run`. The fix is on the client host, not an HA update.
 - Authenticated discovery on both servers and local PDF dry-runs passed. No PDF
@@ -166,7 +169,52 @@ python3 "$WA_CLIENT" typing '{"chat_jid":"APPROVED_CHAT","on":false}'
 Do not send text merely to test access. Read tool results, including `isError`
 or JSON-RPC errors; process exit success alone is not proof of message delivery.
 
-## 6. Send a local PDF without a public URL
+## 6. Send files from the cloud or legacy computer
+
+### Cloud job tools — inspect the discovered schema
+
+Use the selected account's private cloud plugin and current approved scope.
+The cloud computer may read a local file and encode its bytes; the Pi cannot read
+that computer's filesystem path or a private Library URL. Do not require a public
+URL when an authorized chunk-upload tool is actually available.
+
+1. Generate the file's exact byte count and SHA-256 programmatically. Keep one
+   durable, account-qualified request key for this send intent.
+2. Inspect `media_begin`. V1 requires only `request_key` because the exact file
+   and recipient are server-bound. V2 requires `request_key`, `recipient`,
+   `filename`, `mime_type`, `caption`, `size` and `sha256`. Supply the schema's
+   exact fields; never guess v2 from a version label or send metadata to v1.
+3. For v2, resolve an AUTO alias through an authorized identity tool if needed.
+   Use the verified canonical recipient only if permitted by the discovered
+   schema and current owner/server authorization. No new recipient permission is
+   created by `media_begin`. Filename must be a safe basename; caption is at most
+   2048 UTF-8 bytes. Follow any configured caption prefix.
+4. Save the returned job ID before proceeding. Encode chunks of at most 262144
+   decoded bytes as canonical Base64, hash each decoded chunk, and call
+   `media_upload_chunk` with job, exact byte offset, data_base64 and sha256.
+   Upload in order and check received counts. Identical chunk retries are safe.
+5. Call `media_commit` for the same job and poll `media_status`. A queued or
+   verified response is not delivery. Report success only from `succeeded` with
+   a validated receipt. Never invent a message ID or infer success from process
+   exit, discovery, a health check or an HTTP timeout.
+6. On `unknown_outcome`, preserve the account/job/key and stop resending. V2 also
+   blocks replacement keys for the same uncertain file delivery. Changing a key,
+   caption or filename is not recovery. Follow the
+   [outcome-review workflow](media-outcome-review.md).
+
+Use `media_cancel` for an unwanted receiving/queued upload when authorized.
+Cancellation cannot undo an already-dispatched send. Terminal uploads release
+temporary payloads but retain retry metadata. For downloads, use only the approved
+source/receipt, poll readiness, verify chunk and full-file hashes, then call
+`media_download_release`; identical release is safe. API release is not evidence
+of physical HA-wide disk cleanup. Do not delete WhatsApp messages as cleanup.
+
+The [v2 contract](multi-file-media-candidate.md) describes server limits and
+remaining gates. A 2 GB local storage benchmark is not proof of a 2 GB cloud
+transfer: 256 KiB chunks require roughly 7630 upload calls, and job deadlines are
+not automatically extended. Measure the actual route progressively under approval.
+
+### Legacy local client — files up to 16 MiB
 
 For a file up to **16 MiB**, use the client's `--file` adapter. This reads the
 original file into bounded memory, encodes it as `data`, and makes the normal
@@ -198,7 +246,7 @@ extension unless supplied explicitly. `--file` cannot accompany `data`, `path`
 or `source_url`. The generic `path` JSON field means a **server media folder**;
 these HA apps do not configure one. It is not the assistant's local filesystem.
 
-## 7. Send larger documents
+## 7. Legacy URL streaming for larger documents
 
 Use `source_url` and `kind: "document"`, up to **2,000,000,000 bytes**:
 
@@ -213,8 +261,9 @@ pass real sensitive arguments using an appropriately protected execution
 mechanism and do not paste them into chat, logs or shared shell history.
 Do not upload a private file to an external service merely to obtain a URL
 without authorization. If only a local file larger than 16 MiB is available,
-report that a supported source URL is required; there is no large local-upload
-endpoint in this release.
+report that this legacy URL path needs a supported source URL. Separately check
+whether the correct cloud plugin exposes an authorized job-upload route described
+above; do not silently switch execution paths or claim no upload route exists.
 
 One URL send can run per account. The patched local clients allow 3,700 seconds
 for a `send_media` call; the server's transfer deadline is one hour. Other
@@ -269,12 +318,14 @@ the user to relay generic permission prompts.
 ## 10. Handoff prompt for a future Dot
 
 > Read this operating guide and its alias/media links. Select Person A or Person
-> B explicitly. Discover the local bridge commands separately from server tools.
-> Keep existing account, recipient and one-time chat approvals. For an authorized
-> local PDF up to 16 MiB, use `send_media ... --file`, validating with `--dry-run`
-> first when needed; no HTTPS URL is required. For larger documents use an
-> authorized direct HTTPS `source_url`. Inspect structured errors and record the
-> message ID on success. Reconcile uncertain delivery before retrying. If blocked,
+> B explicitly. Prefer its authorized private cloud plugin; discover its actual
+> tool schemas and scope. Keep account-qualified AUTO mappings and existing
+> recipient/one-time chat approvals. For cloud files, use approved job tools and
+> distinguish v1 server-bound begin from v2 declared-file begin. Generate bytes,
+> hashes and Base64 in code; retain one request key and job ID. Poll to a validated
+> receipt, release downloaded payloads, and never replace a key after uncertainty.
+> Legacy Mac clients require an available, explicitly selected local execution
+> path; do not silently fall back to them. Inspect structured errors. If blocked,
 > report the exact failing layer, command name and sanitized error once. Do not
 > change unrelated permissions, delete messages for cleanup, or send test files.
 
@@ -286,7 +337,13 @@ verify the new Dot independently before switching invocation automations.
 
 ## Cloud migration checkpoint
 
-The private cloud pilot passed [synthetic acceptance](cloud-synthetic-results-2026-12-04.md) for both accounts. It still has no WhatsApp access. Follow the [staged production plan](cloud-production-stages.md); do not use the synthetic plugins to bypass existing recipient approvals or infer that live media sending is available.
+Both accounts passed synthetic, bounded live read/text, original-tool read and
+small media upload/download acceptance from Dot's cloud runtime. All described
+historical live windows have expired. Current discovery and a fresh approved scope
+are required for any new live operation. Follow the
+[staged production plan](cloud-production-stages.md) and
+[recorded media results](cloud-media-results-2026-12-04.md); earlier success does
+not renew access or establish large-file performance.
 
 ## Stale plugin descriptions in Dot
 

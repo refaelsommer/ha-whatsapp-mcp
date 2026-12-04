@@ -3476,3 +3476,7 @@ Actual cutover/recovery coordination and Pi filesystem/UID acceptance remain ope
 
 Full Python suite: **467 passed**, including both isolated candidate imports.
 `git diff --check` passed.
+
+Native run `47414965169` is queued for
+`1173cc967cdf34672eb1eeb16ceded9cf4ace651`, including reviewed registry
+snapshot migration and candidate packaging. Result pending; no publication or deployment.

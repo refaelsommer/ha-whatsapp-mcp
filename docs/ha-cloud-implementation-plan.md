@@ -2356,3 +2356,8 @@ Validation: the full 266-test Python suite passed, followed by all ten focused
 coordinator tests after adding the expiry-during-durable-claim case. That case
 proves no submission occurs even when approval expires during the database
 commit; a renewed grant alone cannot clear the recorded uncertain claim.
+
+Native validation of the operator coordinator/journal and accumulated verifier
+tests is queued in [47385131138](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47385131138)
+on source `53ccefa`, reactions enabled. This test workflow does not publish or
+deploy images. Published runtime candidate source remains `df97487`.

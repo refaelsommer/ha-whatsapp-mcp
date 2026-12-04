@@ -1,7 +1,7 @@
 # Next owner-approved stage — scoped original-tool cloud route
 
 Status: owner explicitly approved the scoped original-tool read cutover on
-2026-12-04. Deployment is in progress; independent Dot acceptance remains pending.
+2026-12-04. Deployment is complete; independent Dot acceptance remains pending.
 Only the exact versions and one-hour self-chat read scope below are approved.
 
 ## Why this stage
@@ -66,7 +66,7 @@ credentials only as an explicit cleanup decision, not by rotating legacy keys.
 ## Remaining pre-approval gates
 
 - [x] Native gateway candidate image/supervisor acceptance (run 47320210157, ARM64/AMD64).
-- [ ] Complete candidate artifact version/provenance verification and release wiring.
+- [x] Complete candidate artifact version/provenance verification and release wiring.
 - [x] Publish and anonymously verify A/B 0.1.29 and gateway 0.0.7 on both architectures (run 47321298964; source `f9b4b267017ec545ae8ff40152c26eab9ea8d53e`). Release wiring remains pending.
 - [x] Review actual schemas and test required source/time/limit constraints for the three selected tools.
 - [x] Assemble and offline-validate inactive per-account draft manifests against actual catalogs; activation timestamps/approval IDs remain pending owner approval.
@@ -148,3 +148,11 @@ pilot expiry is fixed at 2026-12-04T11:10:14Z; it is not extended by this propos
 Approval is required by the owner's staged-migration instruction before enabling
 any new live access. This proposal authorizes only this routing/read acceptance
 stage, not full tool exposure, media, polls, reaction writes or broader history.
+
+## Activated result
+
+Installed A/B 0.1.29 and gateway 0.0.7, preserved prior account options/tunnel
+identities, disabled completed pilot writes, and refreshed both existing plugins
+to Read 3. Window: 2026-12-04T11:12:53Z–12:12:53Z, no renewal. Live local TLS
+identity, source-scope and credential-isolation checks passed. See the
+[exact Dot handoff](dot-original-read-acceptance.md) for pending cloud acceptance.

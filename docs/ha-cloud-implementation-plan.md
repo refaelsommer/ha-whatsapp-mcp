@@ -24,16 +24,21 @@ Implementation and independent cloud acceptance remain pending; see the
 
 ## Status
 
-Gateway **0.0.6** and both account apps **0.1.28** are installed and running.
-Owner-approved text/read grants run from 2026-12-04T10:10:14Z through
-2026-12-04T11:10:14Z (exclusive), with no automatic extension. Both live preflight
-checks passed without sending. Existing tunnels and recipient settings are
-preserved. Both private catalogs show approved_text_send and approved_text_status
-alongside the bounded reads and synthetic tools (11 tools/account).
-Independent Dot text acceptance **passed for both accounts**: exact sends,
-same-key retries, bounded archive verification and cross-account job rejection.
-See [text evidence](cloud-text-results-2026-12-04.md). Preserve the receipt ledger;
-no grant extension or broader write permission is implied.
+Gateway **0.0.7** and both account apps **0.1.29** are installed and started.
+The owner-approved original-tool read cutover is active from
+**2026-12-04T11:12:53Z through 2026-12-04T12:12:53Z** (exclusive).
+Both existing tunnels now route to separate authenticated `/cloud/mcp` endpoints.
+Each refreshed private plugin exposes exactly `connection_status`,
+`resolve_chat_reference`, and `recent_messages`. Reads are restricted to the
+verified self-chat and the fixed 10:46–10:47 UTC minute containing the completed
+text fixtures. Existing recipients, backend flags, Mac endpoints and tunnel
+identities are preserved. No cloud writes or media are enabled.
+
+Independent Dot text acceptance previously **passed for both accounts**; see
+[text evidence](cloud-text-results-2026-12-04.md). Those pilot write grants are now
+disabled and their receipt ledger retained. Independent acceptance on the new
+original-tool route remains pending. Use the exact
+[Dot read handoff](dot-original-read-acceptance.md); no grant renewal is implied.
 
 Synthetic transfers and scoped cloud reads previously passed; see
 [synthetic evidence](cloud-synthetic-results-2026-12-04.md) and
@@ -56,9 +61,9 @@ Runtime keys expire on 2027-01-03; renew securely before then if still used.
 `f9b4b267017ec545ae8ff40152c26eab9ea8d53e`; anonymous ARM64/AMD64 manifest,
 configuration and layer-integrity checks all passed. Actual A/B catalog snapshots
 each contain 34 tools. Inactive private three-tool manifests passed the production
-Go parser against those catalogs. Proposed HA configuration files are staged
-offline only. Release wiring review and explicit owner approval remain pending;
-no candidate was installed and no route or permission was changed by this work.
+Go parser against those catalogs. Owner approval was received and the verified images/configurations were deployed.
+Both account endpoints and refreshed private plugin catalogs passed deployment
+checks; independent Dot execution is pending.
 See [candidate artifacts](cloud-candidate-artifacts.md) and
 [the scoped cutover proposal](cloud-direct-cutover-plan.md).
 Research: [architecture research](ha-always-on-research.md).

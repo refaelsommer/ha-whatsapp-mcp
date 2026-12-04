@@ -1,5 +1,11 @@
 # Cloud connectivity pilot — Person A and Person B
 
+Current cloud stage: gateway 0.0.7 routes both existing tunnels directly to the
+separate scoped account endpoints in A/B 0.1.29. Only three original read tools
+are enabled until 2026-12-04T12:12:53Z. Independent Dot acceptance is pending;
+see [the exact handoff](../docs/dot-original-read-acceptance.md). Historical pilot
+sections below do not authorize renewed writes or broader reads.
+
 This experimental HA app tests a private connection from Dot cloud to the Pi.
 Version 0.0.6 exposes `connection_health` plus six bounded synthetic transfer
 tools. Explicitly enabled, time-limited account scopes add two WhatsApp read tools

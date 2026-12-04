@@ -1,5 +1,9 @@
 # WhatsApp MCP for Home Assistant OS
 
+Cloud migration: the approved A/B original-tool read cutover is installed.
+See [current scope and Dot acceptance](docs/dot-original-read-acceptance.md).
+Full cloud tool parity, media and reaction-reading remain in progress.
+
 Experimental HAOS wrapper for [Stephan Meijer's whatsapp-mcp](https://github.com/StephanMeijer/whatsapp-mcp), pinned to 0.6.1. For authorized personal accounts only. Unofficial companion protocol may cause WhatsApp account restriction. No affiliation with WhatsApp or upstream.
 
 ## Start here — current behavior

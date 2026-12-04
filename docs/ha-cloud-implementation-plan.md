@@ -3640,3 +3640,8 @@ filesystem, retaining root-owned 0755 /data and runtime-owned 0700 state. The at
 rename no longer crosses mounts. Local py_compile and git diff --check passed;
 Docker is unavailable locally, so the corrected fixture still needs native execution.
 No production source, HA deployment, permission, live send or notification changed.
+
+Corrected-fixture native run `47419576903` is running for
+`c6c04795ee0cdbcacc7ce7b04f9e0bee4fe736e3`. Result pending. Older-source
+run `47419259533` remains active; it does not contain this correction.
+No publication or deployment was requested.

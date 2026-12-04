@@ -9,7 +9,10 @@ No completed media payload may remain in the MCP/HA storage.
 
 ## Status
 
-Implementation started. No live tunnel or WhatsApp route has been deployed.
+Implementation started. ARM64/AMD64 container checks passed; the executable and
+container MCP response were verified on both architectures. Local protocol and
+supervisor tests pass. No live tunnel or WhatsApp route has been deployed.
+Current checkpoint: Handoff 0 — tunnel/plugin provisioning and account eligibility.
 The read-only pilot is a new HA app; it does not replace either existing app.
 Research and constraints: [architecture research](ha-always-on-research.md).
 
@@ -19,8 +22,9 @@ Research and constraints: [architecture research](ha-always-on-research.md).
 - [x] Implement a loopback-only health MCP server with no WhatsApp access.
 - [x] Package a pinned, checksum-verified Linux ARM64/AMD64 tunnel client in an HA app.
 - [x] Run separate tunnel processes for Person A and Person B; tunnel IDs must differ.
-- [ ] Validate local protocol, account routing, invalid inputs and supervisor shutdown.
-- [ ] Build both container architectures and verify release artifacts.
+- [x] Validate local protocol, account routing, invalid inputs and supervisor shutdown.
+- [x] Build both container architectures and verify executable/container health (CI run 47290594234).
+- [ ] Publish prebuilt release images if selected; pilot currently uses HA source builds.
 - [ ] Provision two tunnel identities and restricted runtime credentials.
 - [ ] Connect two approved private plugins to the intended Dot account.
 - [ ] Dot calls each health tool from cloud with the Mac disconnected.

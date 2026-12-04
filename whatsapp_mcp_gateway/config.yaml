@@ -8,6 +8,7 @@ arch:
 startup: application
 boot: auto
 init: false
+stage: experimental
 options:
   person_a_tunnel_id: ""
   person_a_runtime_key: ""

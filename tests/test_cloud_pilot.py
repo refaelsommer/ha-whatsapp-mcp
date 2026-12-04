@@ -1,5 +1,6 @@
 import importlib.util,json,threading,unittest,urllib.request
 from pathlib import Path
+from unittest.mock import patch, MagicMock
 root=Path(__file__).parents[1]/'whatsapp_mcp_gateway'
 def load(name):
     spec=importlib.util.spec_from_file_location(name,root/(name+'.py'));module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
@@ -31,3 +32,18 @@ class PilotTests(unittest.TestCase):
                 with call({'jsonrpc':'2.0','id':1,'method':'initialize','params':{'protocolVersion':'2025-03-26'}}) as r:self.assertIn('serverInfo',json.load(r)['result'])
                 with call({'jsonrpc':'2.0','method':'notifications/initialized'}) as r:self.assertEqual(r.status,202)
         finally:server.shutdown();server.server_close();thread.join()
+
+    def test_supervisor_routes_and_stops_other_children(self):
+        options={f'person_{a}_{k}':v for a in ('a','b') for k,v in [('tunnel_id','tunnel_'+a*32),('runtime_key','test-key-'+a)]}
+        children=[MagicMock(),MagicMock(),MagicMock()]
+        children[0].poll.return_value=1
+        for child in children[1:]:child.poll.return_value=None
+        with patch.object(runner.Path,'read_text',return_value=json.dumps(options)), patch.object(runner.signal,'signal'), patch.object(runner.subprocess,'Popen',side_effect=children) as spawn:
+            self.assertEqual(runner.main(),1)
+        for i,account in enumerate(('a','b'),1):
+            call=spawn.call_args_list[i]
+            self.assertIn('http://127.0.0.1:8090/person-'+account+'/mcp',call.args[0])
+            self.assertNotIn('test-key-'+account,' '.join(call.args[0]))
+            self.assertEqual(call.kwargs['env']['CONTROL_PLANE_API_KEY'],'test-key-'+account)
+            children[i].terminate.assert_called_once()
+            children[i].wait.assert_called_once()

@@ -1141,3 +1141,34 @@ automatic rollback. Once new mappings are written at the destination, the old
 source is stale; rollback must reconcile the current mapping set before returning
 to an old path. A complete approved cutover/recovery procedure and actual Pi
 UID/GID/filesystem acceptance remain required. No live registry was migrated.
+
+
+### Durable publisher process entrypoint
+
+The candidate now packages `invocation_daemon.py`. A trusted parent launches it
+under the runtime UID, passes an already-bound private Unix datagram socket with
+`--event-fd`, and sends one bounded JSON object on stdin then closes the pipe.
+The JSON fields are exactly `webhook`, `bot_token`, `channel`, `watch_chat`,
+`watch_map`, and `account_label`; no MCP token is needed. Credentials are not
+command arguments, environment variables, durable queue fields or log output.
+Input is limited to 64 KiB and a five-second deadline, with duplicate JSON keys
+rejected. Bot/webhook and alias configuration retain the existing restrictions.
+
+Default paths are `/data/cloud-maintenance`,
+`/data/store/invocation-registry`, and `/data/store/dot-events.sock`. Explicit CLI
+path arguments are for trusted setup/test callers, never MCP requests. The child
+checks the socket's type, bound path, private parent/mode/owner; loads the exact
+account's migrated registry and maintenance participants; and opens the existing
+invocation journal. It never creates or migrates that state. Once the existing
+publisher binds successfully it emits `invocation_publisher_ready` on stdout;
+other generic publisher diagnostics use stderr. Readiness does not release a gate
+or prove Slack delivery. A held gate can accept durable pending invocation events
+without registering a new alias or posting to Slack.
+
+SIGTERM/SIGINT stop the loop, then close the socket and queue owner. Unexpected
+loop termination is nonzero; uncertain Slack acknowledgement stays quarantined
+in both durable queue and maintenance state. Tests use actual child processes and
+private sockets with an explicitly fake Slack sink; no test contacts Slack or
+proves deployed UID switching. Parent pipe/descriptor ownership, process launch,
+backend registry-path selection, health monitoring and coordinated drain remain
+to be wired before HA activation.

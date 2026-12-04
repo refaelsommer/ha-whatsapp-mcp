@@ -370,3 +370,11 @@ fixtures cover alias preservation plus new writes, changed source, missing sourc
 unsafe files and interrupted sync. It is packaged but never automatically invoked.
 Stopped-writer proof, atomic configuration cutover, rollback reconciliation and Pi
 ownership acceptance remain open; the original source becomes stale after cutover.
+
+
+The durable publisher has a packaged process entrypoint using bounded private
+stdin configuration and an inherited private datagram socket. A/B subprocess
+fixtures use a fake Slack sink and verify migrated-alias publication, held-gate
+pending receipt, unknown acknowledgement persistence and wrong-account/config
+rejection. Parent launch/pipe/descriptor handling, backend registry cutover and
+ordered shutdown remain unwired. No live Slack request occurred.

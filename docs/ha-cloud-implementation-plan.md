@@ -3480,3 +3480,28 @@ Full Python suite: **467 passed**, including both isolated candidate imports.
 Native run `47414965169` is queued for
 `1173cc967cdf34672eb1eeb16ceded9cf4ace651`, including reviewed registry
 snapshot migration and candidate packaging. Result pending; no publication or deployment.
+
+
+### Durable publisher process entrypoint — December 4
+
+Supervisor native run `47413700897` and registry durability run `47414367164`
+passed. Registry migration run `47414965169` was still running at this check.
+
+Added invocation_daemon with bounded duplicate-safe private stdin configuration,
+validated inherited datagram socket, exact-account migrated registry/queue loading,
+transport-only readiness and signal-driven close. It retains the existing generic
+Slack payload/credential restrictions and needs no MCP token. Diagnostics never
+include supplied credentials. Missing/invalid/account-mismatched state cannot
+fall back to the legacy publisher or initialize new state.
+
+Actual A/B child-process fixtures with a fake Slack sink verify alias publication,
+private queue receipt while held, uncertain publication persistence, malformed or
+oversized input, bounded no-EOF input and nonprivate/wrong-account denial. The
+initial test sink mistakenly read its output path after rewriting argv; that test
+fixture was fixed and its synthetic output removed before rerunning successfully.
+No test contacts Slack. Parent process/pipe/descriptor integration, backend path
+cutover and complete shutdown coordination remain pending. No HA change, live
+message, permission or notification occurred.
+
+Full Python suite: **474 passed**, including A/B candidate imports and seven
+publisher-process fixtures. `git diff --check` passed.

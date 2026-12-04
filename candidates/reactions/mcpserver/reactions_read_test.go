@@ -20,7 +20,7 @@ func TestMessageReactionsTool(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	cs := connect(t, &fakeWA{}, st, Options{ReadOnly: true})
+	cs := connectReactionCandidate(t, st)
 	var out MessageReactionsOut
 	res := call(t, cs, "message_reactions", map[string]any{"chat_jid": ctxChat, "message_id": "m01", "limit": 1}, &out)
 	if res.IsError || !out.Truncated || out.Coverage != "observed_only" || len(out.Reactions) != 1 || out.Reactions[0].Emoji != "👍🏽" {
@@ -40,7 +40,7 @@ func TestMessageReactionsTool(t *testing.T) {
 
 func TestMessageReactionsHiddenByDefault(t *testing.T) {
 	t.Setenv("HA_DOT_REACTION_READ", "")
-	cs := connect(t, &fakeWA{}, contextStore(t), Options{})
+	cs := connectReactionCandidate(t, contextStore(t))
 	list, err := cs.ListTools(context.Background(), &mcp.ListToolsParams{})
 	if err != nil {
 		t.Fatal(err)
@@ -48,6 +48,41 @@ func TestMessageReactionsHiddenByDefault(t *testing.T) {
 	for _, tool := range list.Tools {
 		if tool.Name == "message_reactions" {
 			t.Fatal("reaction tool enabled by default")
+		}
+	}
+}
+
+func connectReactionCandidate(t *testing.T, st *store.Store) *mcp.ClientSession {
+	t.Helper()
+	server, err := New("reaction-candidate", &fakeWA{}, st, Options{ReadOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	RegisterCloudReactionTools(server, &fakeWA{}, st)
+	a, b := mcp.NewInMemoryTransports()
+	ss, err := server.Connect(context.Background(), a, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ss.Close() })
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "reaction-candidate", Version: "test"}, nil).Connect(context.Background(), b, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cs.Close() })
+	return cs
+}
+
+func TestReactionFlagDoesNotExposeLegacyTool(t *testing.T) {
+	t.Setenv("HA_DOT_REACTION_READ", "true")
+	cs := connect(t, &fakeWA{}, contextStore(t), Options{})
+	list, err := cs.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range list.Tools {
+		if tool.Name == "message_reactions" {
+			t.Fatal("cloud flag changed legacy catalog")
 		}
 	}
 }

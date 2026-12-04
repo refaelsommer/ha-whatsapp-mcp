@@ -1099,3 +1099,24 @@ All five patched Go package suites pass with cloud scope and reactions enabled.
 Concurrent cleanup, conflicting payloads reusing the same event identity,
 Postgres validation and independent live acceptance remain pending. No deployed
 image, cloud catalog or permissions changed.
+
+### Candidate reaction activation and legacy isolation
+
+The reaction candidate previously registered its read tool in the shared legacy
+constructor when an environment flag was enabled. It now registers only in the
+separate cloud constructors, before catalog binding and scoped middleware. The
+legacy catalog remains unchanged even with the flag enabled.
+
+Opt-in A/B build contexts now include `cloud_reaction_read_enabled: false` and a
+provisioning helper. Only an explicit boolean true plus successful cloud
+provisioning enables registration; inherited environment values are overwritten.
+No grant is created and no recipient list is changed. Default builds do not gain
+the option/helper. Activation and rollback are documented in the reaction README.
+
+Validation: 149 Python tests and all five combined cloud/reaction Go package
+suites pass. Synthetic authenticated TLS tests construct the approved cloud
+endpoint for both account identities and verify catalog-bound reaction access;
+separate tests verify default-off behavior and no legacy tool exposure. Postgres
+cases remain skipped without a test database. Native image validation, reviewed
+release/grants, installation and independent Dot acceptance remain pending.
+No live apps, plugin metadata, permissions or tunnel identities changed.

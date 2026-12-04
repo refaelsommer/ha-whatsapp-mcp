@@ -4,7 +4,9 @@ package mcpserver
 import (
 	"context"
 	"errors"
+	"github.com/StephanMeijer/whatsapp-mcp/internal/store"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"os"
 	"time"
 )
 
@@ -48,4 +50,15 @@ func (t *tools) messageReactions(ctx context.Context, _ *mcp.CallToolRequest, in
 		out.Reactions = append(out.Reactions, ObservedReaction{ReactorJID: r.ReactorJID, Emoji: r.Emoji, EventAt: time.UnixMilli(r.EventAt).UTC().Format(time.RFC3339Nano)})
 	}
 	return nil, out, nil
+}
+
+// RegisterCloudReactionTools only extends the separate cloud server. The legacy
+// server never calls this function, even when the runtime option is enabled.
+// Register before catalog binding; the manifest still must explicitly grant it.
+func RegisterCloudReactionTools(server *mcp.Server, backend WhatsApp, st *store.Store) {
+	if os.Getenv("HA_DOT_REACTION_READ") != "true" {
+		return
+	}
+	t := &tools{wa: backend, store: st}
+	mcp.AddTool(server, &mcp.Tool{Name: "message_reactions", Description: "Read observed reactions for one archived, permitted message. Empty results do not establish complete history. No writes.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true}}, t.messageReactions)
 }

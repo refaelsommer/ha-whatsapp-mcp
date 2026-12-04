@@ -31,9 +31,9 @@ Remaining before release:
   that batch are still ignored and must be represented as coverage limitations.
 - Define handling for events without sender timestamps; current extraction rejects
   these rather than substituting receipt time and corrupting ordering.
-- Operator activation wiring for `HA_DOT_REACTION_READ` and reviewed per-message
-  cloud grants. The candidate read tool and generic scope integration are tested,
-  but neither is installed or enabled in current private plugins.
+- Reviewed per-message cloud grants and release selection. Candidate HA activation
+  wiring is now present, default disabled; it is not installed or enabled in
+  current private plugins.
 - Concurrent cleanup tests and explicit handling of conflicting payloads that
   reuse the same timestamp and event ID. Postgres tests are skipped without a test database;
   its concurrent expiration behavior needs particular review before support.
@@ -55,7 +55,8 @@ absence of stale identity rows, and a repeated merge producing no changes.
 
 ## Candidate MCP contract
 
-`message_reactions` is registered only when `HA_DOT_REACTION_READ=true`. It is a
+`message_reactions` is registered only on the separate cloud server when
+`HA_DOT_REACTION_READ=true`. The legacy constructor never registers it. It is a
 read-only tool, separate from the existing write tool `react`. A future cloud
 manifest must explicitly grant the exact `chat_jid`, `message_id`, and requested
 `limit`; current message-read grants do not implicitly authorize it.
@@ -101,12 +102,15 @@ real history payload acceptance and deployment remain pending.
 --revision <reviewed-commit> --output <new-directory>` adds the reaction storage,
 WhatsApp adapter and MCP source patches to an isolated build context. Without
 `--reactions`, assembly is unchanged. Neither path changes release metadata,
-installed apps, HA options, credentials or cloud grants. Runtime entrypoint and
-HA configuration are identical; this build switch does not enable reaction reads.
+installed apps, HA options, credentials or cloud grants. The candidate adds one default-disabled HA option and a provisioning helper;
+this build switch alone does not enable reaction reads. Default build contexts
+do not contain that helper or option.
 
 In a reaction-enabled build, archive ingestion code is present; read-tool
-registration still requires `HA_DOT_REACTION_READ=true`. There is no published
-operator activation option yet. Native image validation, reviewed catalog hashes,
+registration requires the candidate HA option `cloud_reaction_read_enabled: true`
+and successful cloud provisioning. The helper overwrites inherited environment
+flags and accepts only an actual boolean true. It does not create a grant or
+change any recipient permission. Native image validation, reviewed catalog hashes,
 explicit source grants and owner-approved installation remain required. Do not
 use this preparation command as evidence of a deployed feature.
 
@@ -122,3 +126,19 @@ emoji payloads must leave no reaction rows. A valid event targeting an unarchive
 message is ignored; adding the target later does not reconstruct the lost event.
 That explicit gap remains part of the observed-only coverage contract, and these
 tests do not establish a recovery queue or complete historical coverage.
+
+## Candidate operator activation (not a live instruction)
+
+After a reviewed candidate installation, an explicitly approved operator change
+may set `cloud_reaction_read_enabled: true` for the intended account. The account
+restart registers the read tool on its separate cloud MCP server **before** catalog
+hash validation. Regenerate the catalog-bound policy for the selected build and
+include only the approved message/source constraints and expiration. A stale
+catalog hash must fail closed; enabling the option alone grants no access.
+
+Refresh the private plugin and verify its actual runtime metadata before asking
+Dot to call the tool. The independent legacy MCP catalog stays unchanged even
+when the cloud flag is true. To roll back exposure, disable the option and restore
+a policy bound to the resulting catalog before restarting; do not leave a policy
+with a mismatching digest. Disabling read exposure does not erase archived
+reactions or disable ingestion in a reaction-enabled image.

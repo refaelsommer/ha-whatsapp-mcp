@@ -1,0 +1,18 @@
+--- a/internal/mcpserver/cloud_endpoint.go
++++ b/internal/mcpserver/cloud_endpoint.go
+@@ -76,6 +76,7 @@
+ 	if err != nil {
+ 		return nil, errors.New("cloud backend configuration is invalid")
+ 	}
++	RegisterCloudReactionTools(server, whatsapp, st)
+ 	if err := RegisterMediaJobTools(server, mediaSocket); err != nil {
+ 		return nil, err
+ 	}
+@@ -154,6 +155,7 @@
+ 	if err != nil {
+ 		return nil, errors.New("cloud backend configuration is invalid")
+ 	}
++	RegisterCloudReactionTools(server, whatsapp, st)
+ 	server.AddReceivingMiddleware(scope)
+ 	return httpx.RequireBearer(cloudToken, Handler(server, HandlerOptions{})), nil
+ }

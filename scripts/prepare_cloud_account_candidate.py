@@ -74,18 +74,20 @@ def prepare(repo, output, account, revision, *, reactions=False):
     dockerfile = replace_once(dockerfile, 'COPY run.py /run.py', 'COPY cloud_provision.py /cloud_provision.py\nCOPY cloud_media/ /\nCOPY run.py /run.py')
     if reactions:
         reaction_root = repo / 'candidates' / 'reactions'
+        shutil.copy(reaction_root / 'reaction_provision.py', output / 'reaction_provision.py')
+        dockerfile = replace_once(dockerfile, 'COPY run.py /run.py', 'COPY reaction_provision.py /reaction_provision.py\nCOPY run.py /run.py')
         for component, source_subdir in [('store', ''), ('wa', 'wa'), ('mcpserver', 'mcpserver')]:
             destination = output / 'reaction_source' / component
             destination.mkdir(parents=True)
             for path in (reaction_root / source_subdir).glob('*.go'):
                 if not path.name.endswith('_test.go'):
                     shutil.copy(path, destination / path.name)
-        for name in ('store', 'events', 'mcp'):
+        for name in ('store', 'events', 'cloud'):
             shutil.copy(reaction_root / (name + '.patch'), output / ('reaction-' + name + '.patch'))
         dockerfile = replace_once(dockerfile, 'COPY cloud_scope/ /src/internal/mcpserver/',
             'COPY reaction_source/ /src/internal/\nCOPY reaction-*.patch /tmp/\nCOPY cloud_scope/ /src/internal/mcpserver/')
         dockerfile = replace_once(dockerfile, ' && rm /tmp/media-download-cleanup.patch',
-            ' && patch -p1 < /tmp/reaction-store.patch && patch -p1 < /tmp/reaction-events.patch && patch -p1 < /tmp/reaction-mcp.patch && rm /tmp/reaction-*.patch && rm /tmp/media-download-cleanup.patch')
+            ' && patch -p1 < /tmp/reaction-store.patch && patch -p1 < /tmp/reaction-events.patch && patch -p1 < /tmp/reaction-cloud.patch && rm /tmp/reaction-*.patch && rm /tmp/media-download-cleanup.patch')
     (output / 'Dockerfile').write_text(dockerfile)
     entrypoint = (output / 'run.py').read_text()
     entrypoint = replace_once(entrypoint, 'from slack_signal import run as run_slack_signal',
@@ -108,6 +110,11 @@ def prepare(repo, output, account, revision, *, reactions=False):
     entrypoint = (entrypoint[:start] + '    media_child = proc = None\n    try:\n' +
                   '\n'.join('    ' + line if line else '' for line in body.splitlines()) +
                   '\n    finally:\n        finish_media_children(media_child, proc, media_owner)\n' + entrypoint[end:])
+    if reactions:
+        entrypoint = replace_once(entrypoint, 'from cloud_provision import configure_cloud, cloud_nginx_location',
+            'from cloud_provision import configure_cloud, cloud_nginx_location\nfrom reaction_provision import configure_reactions')
+        entrypoint = replace_once(entrypoint, '    # Local event datagrams',
+            '    configure_reactions(cfg, cloud_ready, env)\n    # Local event datagrams')
     compile(entrypoint, str(output / 'run.py'), 'exec')
     (output / 'run.py').write_text(entrypoint)
     config = (output / 'config.yaml').read_text()
@@ -117,6 +124,9 @@ def prepare(repo, output, account, revision, *, reactions=False):
     config = ensure_config_fields(config, 'schema', '  cloud_media_enabled: bool?\n  cloud_media_config: str?\n')
     config = ensure_config_fields(config, 'options', '  cloud_download_enabled: false\n  cloud_download_config: ""\n')
     config = ensure_config_fields(config, 'schema', '  cloud_download_enabled: bool?\n  cloud_download_config: str?\n')
+    if reactions:
+        config = ensure_config_fields(config, 'options', '  cloud_reaction_read_enabled: false\n')
+        config = ensure_config_fields(config, 'schema', '  cloud_reaction_read_enabled: bool?\n')
     (output / 'config.yaml').write_text(config)
 
 

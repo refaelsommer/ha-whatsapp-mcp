@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"github.com/StephanMeijer/whatsapp-mcp/internal/store"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -26,6 +28,7 @@ func TestReactionCloudExactMessageScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	RegisterCloudReactionTools(server, &fakeWA{}, st)
 	server.AddReceivingMiddleware(scope)
 	serverT, clientT := mcp.NewInMemoryTransports()
 	ss, err := server.Connect(ctx, serverT, nil)
@@ -59,5 +62,53 @@ func TestReactionCloudExactMessageScope(t *testing.T) {
 	now = now.Add(2 * time.Minute)
 	if !call(t, cs, "message_reactions", allowed, nil).IsError {
 		t.Fatal("expired reaction grant accepted")
+	}
+}
+
+func TestReactionApprovedEndpointRegistration(t *testing.T) {
+	t.Setenv("HA_DOT_REACTION_READ", "true")
+	for _, account := range []string{"person-a", "person-b"} {
+		t.Run(account, func(t *testing.T) {
+			ctx := context.Background()
+			st := contextStore(t)
+			candidate := connectReactionCandidate(t, st)
+			catalog, err := candidate.ListTools(ctx, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			digest, err := CloudCatalogDigest(catalog.Tools)
+			if err != nil {
+				t.Fatal(err)
+			}
+			now := time.Now()
+			chat, _ := json.Marshal(ctxChat)
+			manifest := CloudManifest{Version: 1, Account: account, ApprovalID: "reaction-fixture", BackendRevision: strings.Repeat("a", 40), CatalogSHA256: digest,
+				Grants: []CloudManifestGrant{{Tool: "message_reactions", StartsAt: now.Add(-time.Minute), ExpiresAt: now.Add(time.Minute), ArgumentScope: "constrained", Arguments: map[string][]json.RawMessage{"chat_jid": {chat}, "message_id": {json.RawMessage(`"m01"`)}, "limit": {json.RawMessage(`10`)}}}}}
+			raw, err := json.Marshal(manifest)
+			if err != nil {
+				t.Fatal(err)
+			}
+			token := strings.Repeat("c", 32)
+			handler, err := NewApprovedCloudEndpoint("fixture", &fakeWA{}, st, Options{ReadOnly: true}, token, strings.Repeat("l", 32), account, manifest.BackendRevision, raw, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			server := httptest.NewTLSServer(handler)
+			defer server.Close()
+			httpClient := server.Client()
+			httpClient.Transport = downloadBearerTransport{httpClient.Transport, token}
+			client, err := mcp.NewClient(&mcp.Implementation{Name: "reaction-fixture"}, nil).Connect(ctx, &mcp.StreamableClientTransport{Endpoint: server.URL, HTTPClient: httpClient, MaxRetries: -1, DisableStandaloneSSE: true}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer client.Close()
+			visible, err := client.ListTools(ctx, nil)
+			if err != nil || len(visible.Tools) != 1 || visible.Tools[0].Name != "message_reactions" {
+				t.Fatal("approved registration missing", err)
+			}
+			if call(t, client, "message_reactions", map[string]any{"chat_jid": ctxChat, "message_id": "m01", "limit": 10}, nil).IsError {
+				t.Fatal("approved query failed")
+			}
+		})
 	}
 }

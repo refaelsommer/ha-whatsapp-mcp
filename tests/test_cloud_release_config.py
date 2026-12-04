@@ -35,10 +35,13 @@ class CloudReleaseConfigTests(unittest.TestCase):
                 prepare(REPO, default, account, 'a' * 40)
                 prepare(REPO, candidate, account, 'a' * 40, reactions=True)
                 self.assertFalse((default / 'reaction_source').exists())
-                self.assertEqual((default / 'run.py').read_bytes(), (candidate / 'run.py').read_bytes())
-                self.assertEqual((default / 'config.yaml').read_bytes(), (candidate / 'config.yaml').read_bytes())
+                self.assertFalse((default / 'reaction_provision.py').exists())
+                self.assertTrue((candidate / 'reaction_provision.py').is_file())
+                self.assertIn('configure_reactions(cfg, cloud_ready, env)', (candidate / 'run.py').read_text())
+                candidate_config = (candidate / 'config.yaml').read_text()
+                self.assertEqual(candidate_config.replace('  cloud_reaction_read_enabled: false\n', '').replace('  cloud_reaction_read_enabled: bool?\n', ''), (default / 'config.yaml').read_text())
                 docker = (candidate / 'Dockerfile').read_text()
-                for name in ('store', 'events', 'mcp'):
+                for name in ('store', 'events', 'cloud'):
                     self.assertTrue((candidate / ('reaction-' + name + '.patch')).is_file())
                     self.assertIn('patch -p1 < /tmp/reaction-' + name + '.patch', docker)
                 files = list((candidate / 'reaction_source').rglob('*.go'))

@@ -477,3 +477,8 @@ a removal or an unresolved conflict; do not conclude that nobody reacted. A
 strictly newer observed event can resolve the conflict. This behavior is newer
 than published 0.1.31, requires its own reviewed deployment, and does not grant
 new reaction reads or writes.
+
+For exact text/caption preservation, scoped quoted-message reads and the separate
+reaction-read tool, follow [message fidelity](message-fidelity.md). Preserve
+returned Unicode and coverage limits; do not infer quote, media or reaction
+permission from access to the parent message.

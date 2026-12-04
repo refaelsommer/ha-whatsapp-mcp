@@ -35,10 +35,9 @@ Remaining before release:
 - Reviewed per-message cloud grants and release selection. Candidate HA activation
   wiring is now present, default disabled; it is not installed or enabled in
   current private plugins.
-- Native validation of expiration concurrency and PostgreSQL. Local SQLite tests
-  now cover conflicting event identities, concurrent target deletion and
-  expiration. Dedicated ephemeral PostgreSQL CI jobs are configured; their
-  first results remain pending.
+- Independent live reaction ingestion and Dot acceptance. Native SQLite and
+  PostgreSQL reaction/cleanup checks now pass on both architectures as recorded
+  below; they do not establish complete historical coverage.
 - Independent owner-approved cloud tests and remaining storage/concurrency gates.
   Native A/B candidate image validation passed at the revision recorded below.
 
@@ -200,4 +199,21 @@ with `TEST_POSTGRES_URL` pointing only at that synthetic database. Its public
 `sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73`,
 verified by hashing the registry index response and checking platform entries.
 No HA database, account session, message archive or production credential is
-used. PostgreSQL support is not claimed until those CI jobs pass.
+used. The first native run passed both PostgreSQL jobs; see the bounded evidence
+below rather than treating this as proof of every upstream PostgreSQL feature.
+
+## Native PostgreSQL and cleanup acceptance
+
+[Run 47372175681](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47372175681)
+passed all four jobs for source `e1313ec87bda1ac8d3d1e33407727ffcb943fa76`.
+The actual logs show ten PostgreSQL reaction subtests passing on each architecture,
+including replacement/removal/restart, isolation/deletion, expiration, identity
+merge, timestamp ties, invalid/missing targets, conflicting identities and both
+concurrent deletion/expiration tests. These were executed, not skipped. The
+normal native image, Python, Go/TLS and catalog checks also passed.
+
+This proves the listed synthetic database cases on the pinned disposable
+PostgreSQL image and SQLite. It does not prove live WhatsApp history behavior,
+all possible database schedules or Dot access. No new image was published or
+installed by this validation. The newer TLS message-fidelity test was added
+after this source and has separate local evidence.

@@ -51,9 +51,11 @@ no questions or blocked status while independent work remains.
   Identical reaction event identities with conflicting payloads now converge to
   hidden conflict state until a newer event arrives. Local SQLite tests cover
   restart, identity merge, cloud Unicode output and concurrent target deletion.
+  A/B TLS message tests preserve complex Unicode, edited captions, reply IDs and
+  scoped quote retrieval while rejecting deleted/unauthorized quoted content.
   Local expiration-race coverage now passes with target-first cleanup ordering.
-  Dedicated PostgreSQL CI is configured but not yet verified; independent live
-  coverage remains open.
+  Native run 47372175681 passed on both architectures with ten executed
+  PostgreSQL reaction subtests each; independent live coverage remains open.
 - [ ] Complete one setup experience, compatibility checks and partial-upgrade
   recovery. Separate static configuration and immutable artifact snapshot checks
   now identify mixed reviewed bundles without claiming live compatibility.

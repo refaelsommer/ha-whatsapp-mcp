@@ -2037,3 +2037,27 @@ is confirmed in progress for exact source
 `e1313ec87bda1ac8d3d1e33407727ffcb943fa76`. This is the first run including
 the two disposable PostgreSQL reaction jobs in addition to normal native image
 validation. It does not publish, deploy or authorize live access.
+
+### A/B message fidelity through TLS and the MCP SDK
+
+Added `TestCloudMessageFidelityOverTLSBothAccounts`; both account fixtures pass
+locally. It validates exact Hebrew/emoji/combining-mark text, edited document
+caption preservation after stale history replay, reply IDs, edited timestamps,
+no private media-reference disclosure, separately scoped quote retrieval and
+rejection of expanded/deleted quotes. The test uses a real TLS MCP endpoint and
+SDK with synthetic archive rows; it is not live event ingestion or Dot evidence.
+
+Added a message-fidelity guide linked from Dot's operating instructions. It
+separates Unicode preservation from client rendering, reply IDs from quoted
+content, and observed reaction reads from reaction writes. It records the narrow
+prior Dot emoji acceptance and leaves complex live fidelity tests outstanding.
+Native PostgreSQL/expiration run 47372175681 is being checked separately.
+No WhatsApp data, deployment, permissions or notifications changed.
+
+Native run 47372175681 has now completed successfully: both normal architecture
+jobs and both PostgreSQL reaction jobs passed for
+`e1313ec87bda1ac8d3d1e33407727ffcb943fa76`. Retrieved logs explicitly show all
+ten PostgreSQL reaction subtests passing on AMD64 and ARM64, including conflict
+convergence and concurrent deletion/expiration; these were not skipped. This
+source predates the new TLS message-fidelity test, which has local evidence only.
+No publication, installation or live acceptance follows from these CI results.

@@ -1837,3 +1837,28 @@ paths/methods/bodies, size/encoding rejection and incomplete-request recovery.
 The server is not yet wired into candidate startup, packaged, exposed by HA
 metadata or visually validated as an installed panel. Presentation process
 supervision, trusted report provenance and UI/ingress acceptance remain next.
+
+
+### Presentation daemon and launcher implemented
+
+`setup_daemon.py` accepts a bounded UTF-8 page only through stdin, with an input
+EOF deadline. It binds the ingress server before emitting its exact readiness
+marker, handles SIGTERM/SIGINT, and closes the listener on shutdown or startup
+callback failure. It does not read HA options or discover a report file.
+
+`setup_supervisor.SetupChild` now sends that page through a nonblocking private
+pipe under one startup deadline, checks exact readiness, closes parent pipe ends
+and reaps failed starts. Its explicit environment contains PATH and buffering
+configuration only; inherited Supervisor/tunnel credentials are not passed.
+The shared private-child input routine also serves the existing publisher; its
+bounded-write behavior is unchanged. Graceful/forced exit semantics remain
+explicit and no automatic restart or legacy fallback is added.
+
+Eight focused tests pass using actual child processes for readiness, signal exit,
+oversized/malformed/stalled input, occupied-port refusal, callback cleanup, large
+pipe delivery, environment filtering and failed-child reaping. This is process
+supervision, **not an OS credential sandbox**: deployment still must define the
+presentation UID/filesystem permissions. Nothing is yet wired into gateway
+startup, copied into a published image or exposed by HA ingress metadata. Trusted
+redacted view production, candidate wiring and visual/live routing acceptance
+remain required before the setup panel is usable.

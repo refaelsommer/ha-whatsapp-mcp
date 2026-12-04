@@ -70,3 +70,17 @@ class PrivateChild:
                 self._clean = not forced and self.process.returncode == 0
             self._stopped = True
             return self._clean
+
+    def _input(self,raw,deadline):
+        fd=self.process.stdin.fileno();os.set_blocking(fd,False)
+        offset=0
+        with selectors.DefaultSelector() as selector:
+            selector.register(fd,selectors.EVENT_WRITE)
+            while offset<len(raw):
+                remaining=deadline-time.monotonic()
+                if remaining<=0 or self.process.poll() is not None or not selector.select(remaining):
+                    raise MaintenanceError('Private process input unavailable')
+                try:count=os.write(fd,raw[offset:offset+4096])
+                except BlockingIOError:continue
+                if count<=0:raise MaintenanceError('Private process input unavailable')
+                offset+=count

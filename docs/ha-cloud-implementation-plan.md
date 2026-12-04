@@ -4165,3 +4165,7 @@ Operator command native run `47432295384` passed on exact source
 
 Managed reservation sequence: full Python suite **576 passed**; `git diff --check`
 passed. Native validation follows on the committed source.
+
+Managed sequence native run `47433308719` is active on exact source
+`7f71a49bf9fbf9c3f722ac3e36625406573412b6`. History run `47432935191` is
+still active. No publication, deployment or notification occurred.

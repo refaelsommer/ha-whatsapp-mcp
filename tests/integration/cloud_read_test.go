@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copied into the verified patched upstream tree only by the integration runner.
+package mcpserver
+
+import (
+    "context"
+    "encoding/json"
+    "encoding/pem"
+    "log/slog"
+    "net/http/httptest"
+    "os"
+    "os/exec"
+    "path/filepath"
+    "strings"
+    "testing"
+
+    "github.com/StephanMeijer/whatsapp-mcp/internal/httpx"
+    "github.com/StephanMeijer/whatsapp-mcp/internal/store"
+    "github.com/StephanMeijer/whatsapp-mcp/internal/storetest"
+)
+
+func TestPythonCloudReadOverTLS(t *testing.T) {
+    repo := os.Getenv("CLOUD_READ_TEST_REPO")
+    if repo == "" { t.Fatal("CLOUD_READ_TEST_REPO required") }
+    t.Setenv("HA_DOT_CLOUD_READ_IDENTITY","true")
+    aliasRegistry(t,alice)
+    fixtures := map[string]any{}
+    for _, account := range []string{"a","b"} {
+        st := storetest.New(t)
+        if err := st.Save(context.Background(), []store.Chat{{JID:alice,Name:"Fixture "+account}}, []store.Message{
+            {ChatJID:alice,MessageID:"inside-"+account,SenderJID:alice,Timestamp:1796376600,Text:"fixture "+account},
+            {ChatJID:alice,MessageID:"outside-"+account,SenderJID:alice,Timestamp:1796370000,Text:"outside window"},
+            {ChatJID:"31600000099@s.whatsapp.net",MessageID:"unrelated",SenderJID:alice,Timestamp:1796376600,Text:"other chat"},
+        }); err != nil { t.Fatal(err) }
+        server,err := New("integration-fixture",&fakeWA{},st,Options{ReadOnly:true,Logger:slog.New(slog.DiscardHandler)})
+        if err != nil { t.Fatal(err) }
+        token := strings.Repeat(account,32)
+        httpServer := httptest.NewTLSServer(httpx.RequireBearer(token,Handler(server,HandlerOptions{})))
+        t.Cleanup(httpServer.Close)
+        cert := pem.EncodeToMemory(&pem.Block{Type:"CERTIFICATE",Bytes:httpServer.Certificate().Raw})
+        fixtures[account] = map[string]string{"url":httpServer.URL+"/mcp","token":token,"ca_pem":string(cert),"jid":alice,"alias":testAlias}
+    }
+    encoded,err := json.Marshal(fixtures)
+    if err != nil { t.Fatal(err) }
+    cmd := exec.Command("python3",filepath.Join(repo,"tests/integration/check_cloud_read.py"))
+    cmd.Stdin = strings.NewReader(string(encoded))
+    output,err := cmd.CombinedOutput()
+    if err != nil { t.Fatalf("Python integration failed: %v\n%s",err,output) }
+    t.Log(string(output))
+}

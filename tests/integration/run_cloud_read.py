@@ -1,0 +1,50 @@
+"""Rebuild a temporary pinned upstream source and run synthetic TLS acceptance.
+
+Usage: python3 tests/integration/run_cloud_read.py [--go /path/to/go]
+Requires Go capable of the pinned module's toolchain, patch and network access
+for checksum-verified public source/dependencies. Never contacts WhatsApp or HA.
+"""
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tarfile
+import tempfile
+from urllib.request import urlopen
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--go',default='go')
+    args=parser.parse_args()
+    repo=Path(__file__).resolve().parents[2]
+    patches=['media-stream','activity-events','edit-events','invocation-events',
+             'chat-aliases','typing','media-limit-fix','reply-context','large-media-send','cloud-read-identity']
+    with tempfile.TemporaryDirectory(prefix='wa-cloud-read-test-') as directory:
+        root=Path(directory)
+        with urlopen('https://codeload.github.com/StephanMeijer/whatsapp-mcp/tar.gz/cae6b92eb3d750957beebf4b7d7f64c8033f9097',timeout=30) as response:
+            data=response.read(16*1024*1024+1)
+        if len(data)>16*1024*1024 or hashlib.sha256(data).hexdigest()!='689a192da5fa4e60dbc0123922178a8368ff727b1ebc2bdce64c467da8617413':
+            raise RuntimeError('Pinned source checksum/size mismatch')
+        archive=root/'source.tar.gz';archive.write_bytes(data)
+        with tarfile.open(archive) as source:
+            for entry in source.getmembers():
+                target=(root/entry.name).resolve()
+                if root.resolve() not in target.parents or not (entry.isfile() or entry.isdir()):
+                    raise RuntimeError('Unsafe source archive member')
+            source.extractall(root)
+        tree=next(path for path in root.iterdir() if path.is_dir())
+        for name in patches:
+            a=repo/'whatsapp_mcp_refael'/(name+'.patch')
+            b=repo/'whatsapp_mcp_ortal'/(name+'.patch')
+            if a.read_bytes()!=b.read_bytes():raise RuntimeError('Account patch parity failed: '+name)
+            subprocess.run(['patch','-p1','-i',str(a)],cwd=tree,check=True,stdout=subprocess.DEVNULL)
+        shutil.copy(repo/'tests/integration/cloud_read_test.go',tree/'internal/mcpserver/cloud_read_test.go')
+        subprocess.run([args.go,'test','./internal/mcpserver','./internal/chatalias',
+            './internal/store','./internal/wa','./cmd/whatsapp-mcp','-count=1'],cwd=tree,
+            env=dict(os.environ,CLOUD_READ_TEST_REPO=str(repo)),check=True,timeout=600)
+
+
+if __name__=='__main__':main()

@@ -272,3 +272,19 @@ internal/mcpserver, internal/chatalias, internal/store, internal/wa and
 cmd/whatsapp-mcp passed locally using Go 1.27.3. Native container builds and
 HTTP adapter integration against this real server are still pending.
 No image was released, app updated, flag enabled or live account contacted.
+
+## Real upstream protocol acceptance
+
+`tests/integration/run_cloud_read.py` downloads the checksum-verified pinned
+source, verifies identical account patches, applies them in a temporary tree and
+runs the relevant Go suites plus `TestPythonCloudReadOverTLS`. That test starts
+two real Go MCP handlers using synthetic SQLite chats, separate fixture bearer
+credentials and local TLS certificates, then invokes the Python transport and
+read policy. The same AUTO label intentionally exists in both fixtures; routing
+returns only the correct account's message. It verifies exact identity, excludes
+out-of-window/unrelated messages, and rejects wrong credentials, unknown aliases
+and writes. No live WhatsApp session or HA connection is used.
+
+The integration passed locally with Go 1.27.3. It is included in the native
+ARM64/AMD64 pilot CI workflow; CI evidence will be recorded after execution.
+This verifies protocol compatibility, not live permission or deployment.

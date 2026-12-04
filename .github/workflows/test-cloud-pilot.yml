@@ -19,6 +19,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Python tests
         run: python3 -m unittest discover -s tests -q
+      - name: Real pinned Go MCP read integration over TLS
+        run: python3 tests/integration/run_cloud_read.py
       - name: Build pilot
         run: docker build --build-arg TARGETARCH=${{ matrix.arch }} --tag wa-cloud-pilot:test whatsapp_mcp_gateway
       - name: Verify pinned tunnel executable

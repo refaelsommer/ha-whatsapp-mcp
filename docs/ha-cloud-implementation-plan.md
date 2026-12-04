@@ -292,3 +292,8 @@ Identity resolver: identical opt-in source patches are included in both account
 build contexts; default catalogs are unchanged. Fresh pinned-source patch
 application and five Go package suites passed. Real-server adapter compatibility,
 container builds, configuration wiring and owner-approved activation remain pending.
+
+- [x] Verify Python transport/policy against two real patched Go MCP handlers
+  over TLS using synthetic stores and separate bearer tokens.
+- [x] Add a reproducible pinned-source integration runner and native CI step.
+- [ ] Verify that new CI step on both runner architectures.

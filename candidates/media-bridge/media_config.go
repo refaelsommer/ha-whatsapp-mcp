@@ -9,6 +9,8 @@ import (
 	"syscall"
 	"time"
 	"unicode/utf8"
+
+	"golang.org/x/sys/unix"
 )
 
 type MediaConfiguration struct {
@@ -134,25 +136,34 @@ func LoadMediaConfiguration(directory, account string) (MediaConfiguration, erro
 }
 
 func readProtectedMediaConfiguration(directory string) ([]byte, error) {
+	return readProtectedMediaFile(directory, "media.json")
+}
+
+func readProtectedMediaFile(directory, name string) ([]byte, error) {
 	var empty []byte
 	denied := errors.New("media configuration unavailable")
+	if name != "media.json" && name != "archive.json" {
+		return empty, denied
+	}
 	private := func(info os.FileInfo, mode os.FileMode) bool {
 		owner, ok := info.Sys().(*syscall.Stat_t)
 		return ok && owner.Uid == uint32(os.Geteuid()) && info.Mode().Perm() == mode
 	}
-	dir, err := os.Lstat(directory)
+	dirFD, err := unix.Open(directory, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW, 0)
+	if err != nil {
+		return empty, denied
+	}
+	root := os.NewFile(uintptr(dirFD), "protected-media-directory")
+	defer root.Close()
+	dir, err := root.Stat()
 	if err != nil || !dir.IsDir() || !private(dir, 0700) {
 		return empty, denied
 	}
-	root, err := os.OpenRoot(directory)
+	fileFD, err := unix.Openat(dirFD, name, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
 	if err != nil {
 		return empty, denied
 	}
-	defer root.Close()
-	file, err := root.OpenFile("media.json", os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
-	if err != nil {
-		return empty, denied
-	}
+	file := os.NewFile(uintptr(fileFD), "protected-media-configuration")
 	defer file.Close()
 	info, err := file.Stat()
 	if err != nil || !info.Mode().IsRegular() || !private(info, 0600) || info.Size() > 16384 {

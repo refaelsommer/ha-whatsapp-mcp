@@ -1880,3 +1880,25 @@ request cases pass for method/path/query/body/header boundaries. All five local
 Go package suites pass with cloud scope and reactions. The handler has no production registration;
 protected operator configuration and lifecycle activation remain to implement.
 No live archive, app restart, permission change or HA notification was used.
+
+### Protected reconciliation configuration and explicit lifecycle helpers
+
+Implemented strict matching Go/Python six-field `archive.json` parsers, account
+and exact-job binding, independent read-window bounds and private fixed-file
+loaders. Added explicitly enabled private listener startup and a coordinator
+helper that uses the existing ledger. The configured A/B synthetic round trips
+now exercise these helpers for matching and missing archive records. No HA
+entrypoint or public RPC activates them yet.
+
+Testing found and fixed a shared Go loader issue: the root-wrapper open accepted
+a symlink despite the requested no-follow flag. The loader now uses direct
+directory-relative `openat` with `O_NOFOLLOW`, ownership/mode/type checks. The
+older media-config test had a 0644 symlink target and could reject on permissions
+instead; it now restores 0600 before testing the link. An initial parser variable
+typo was also caught and corrected.
+
+After fixes, all 207 Python tests and all five local patched Go package suites
+passed with cloud scope and reactions. Exact parser parity covers both accounts;
+disabled lifecycle does not touch configuration and expired scopes create no
+socket. Native validation of this newer source remains pending. No installed
+versions, live grants, recipient lists or HA notifications changed.

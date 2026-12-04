@@ -39,7 +39,8 @@ no questions or blocked status while independent work remains.
   validation and independently authorized archive reconciliation remain.
   Send-ID native validation passed run 47366353148. New unexposed archive-verifier
   and audited ledger mutation primitives pass local tests. Their private connection now passes A/B round trips; protected
-  read-scope provisioning and lifecycle activation remain pending. This work is not
+  configuration and explicit lifecycle helpers now pass configured A/B tests. HA
+  entrypoint provisioning/activation and native validation of this work remain. This work is not
   included in the already-published 0.1.31 images.
 - [ ] Define and implement safe metadata retention/compaction without erasing
   retry tombstones while replay remains possible.

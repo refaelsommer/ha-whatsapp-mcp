@@ -54,9 +54,9 @@ or an expired/disappearing message cannot establish non-delivery.
 
 Keep inconclusive cases unknown. Do not infer that a restart, lost HTTP response
 or storage cleanup means it is safe to send again. A trusted outcome-recording
-primitive and private provider connection now exist, but protected operator
-configuration and lifecycle activation remain unfinished; this inspection
-command cannot substitute for that flow. Any proposed
+primitive, private provider and protected configuration now exist; HA entrypoint
+activation remains unfinished. This inspection command cannot substitute for
+that flow. Any proposed
 replacement needs an explicit owner decision and appropriate current permissions,
 without silently erasing the original uncertainty or its deduplication history.
 
@@ -127,8 +127,8 @@ First recording requires evidence observed within the preceding 60 seconds.
 
 These primitives are not exposed through MCP or RPC. Never accept their evidence
 dictionary from Dot, pasted reports or tool arguments. The private provider
-connection is implemented and locally tested; operator read-scope configuration
-and lifecycle activation are still pending. The earlier
+connection and protected read-scope configuration are locally tested; HA
+entrypoint activation is still pending. The earlier
 read-only review command cannot perform this mutation; neither primitive is
 enabled by a live listener.
 
@@ -146,3 +146,40 @@ archive records, original send grants already expired, wrong/expired fresh read
 approvals, preserved unknown outcomes, exact receipts, durable audit records
 and retry without a second archive read. These tests use synthetic local
 archives and grant configuration; they do not approve or access live WhatsApp.
+
+## Protected configuration and explicit lifecycle helpers
+
+Both languages load only `archive.json` in the configured account's private
+media directory. The directory must be owned by the process user with mode 0700;
+the regular file must have mode 0600. Directory-relative opens reject symlinks.
+Maximum file size is 16 KiB, UTF-8 only; duplicate/unknown/null fields, malformed
+Unicode and mismatched accounts are rejected. Configuration contains exactly:
+
+| Field | Meaning |
+| --- | --- |
+| `version` | Integer 1 |
+| `job` | Original `media_` job ID followed by 32 lowercase hex digits |
+| `approval` | Fresh owner-approved archive-read identifier |
+| `grant` | Original ten-field immutable MediaGrant, including its account, recipient, file metadata and send window |
+| `read_starts` | Fresh read-window Unix timestamp |
+| `read_expires` | Exclusive expiry, at most one hour after `read_starts` |
+
+Do not invent or reconstruct a different original grant. Its fingerprint must
+match the durable job and reserved message identity. A new read approval does
+not authorize a replacement send. Configuration may refer to an expired original
+send grant while its separate read window is active.
+
+`StartConfiguredArchiveRead(..., enabled)` reads this file and owns the private
+`archive.sock` listener only when explicitly enabled; disabled mode touches no
+configuration and inactive windows cannot start a listener. Its returned
+listener must be shut down through the existing bounded lifecycle helper.
+`reconcile_configured_archive(directory, account, ledger)` uses the coordinator's
+already-open ledger and exact configured job; it never opens a second ledger
+or bypasses its ownership lock. No existing HA entrypoint or public RPC invokes
+these helpers automatically. Production activation/provisioning remains pending.
+
+Configured A/B synthetic round trips and Go/Python parser parity pass locally.
+The shared Go loader now uses direct directory-relative no-follow opens rather
+than a root wrapper that accepted a symlink in the new test. The existing media
+configuration symlink test now uses a valid private target, so a permissions
+failure cannot mask unintended symlink following.

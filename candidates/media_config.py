@@ -65,15 +65,17 @@ def load_configured_media(directory, account):
     return _load_media_config(directory, account, parse_configured_media)
 
 
-def _load_media_config(directory, account, parser):
-    """Read only media.json through an owner-only directory descriptor."""
+def _load_media_config(directory, account, parser, *, filename='media.json'):
+    """Read a fixed internal config name through an owner-only descriptor."""
+    if filename not in ('media.json', 'archive.json'):
+        raise TransferError('Invalid protected configuration name')
     root = fd = None
     try:
         root = os.open(Path(directory), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         info = os.fstat(root)
         if info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o700:
             raise ValueError()
-        fd = os.open('media.json', os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=root)
+        fd = os.open(filename, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=root)
         info = os.fstat(fd)
         if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
                 or stat.S_IMODE(info.st_mode) != 0o600 or not 0 < info.st_size <= 16384):

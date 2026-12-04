@@ -52,6 +52,8 @@ func TestMediaConfigRejectsUnsafeAndAmbiguousInput(t *testing.T) {
 	if _, err := LoadMediaConfiguration(root, "person-a"); err == nil {
 		t.Fatal("unsafe file mode")
 	}
+	// The target must otherwise be valid: 0644 would hide a symlink-follow bug.
+	os.Chmod(file, 0600)
 	os.Rename(file, filepath.Join(root, "actual"))
 	os.Symlink(filepath.Join(root, "actual"), file)
 	if _, err := LoadMediaConfiguration(root, "person-a"); err == nil {

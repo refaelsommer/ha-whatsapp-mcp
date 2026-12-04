@@ -49,3 +49,17 @@ class ArchiveSendVerifier(LocalWhatsAppProvider):
             raise TransferError('Transfer is not eligible for archive reconciliation')
         evidence = self.verify()
         return ledger.record_archive_send(grant.account, job, grant.fingerprint(), evidence)
+
+
+def reconcile_configured_archive(directory, account, ledger):
+    """Explicit internal operation on the running coordinator's existing ledger.
+
+    This does not open a second ledger or bypass its owner lock. No existing
+    daemon, worker or public RPC calls it automatically.
+    """
+    from pathlib import Path
+    from media_reconciliation_config import load_archive_config
+    config = load_archive_config(directory, account)
+    verifier = ArchiveSendVerifier(Path(directory)/'archive.sock', config.grant,
+                                  config.approval, config.read_starts, config.read_expires)
+    return verifier.reconcile(ledger, config.job)

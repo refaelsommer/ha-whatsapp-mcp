@@ -51,7 +51,12 @@ func TestArchiveReconciliationPythonPrivateRoundTrip(t *testing.T) {
 				}
 				defer os.RemoveAll(root)
 				socket := filepath.Join(root, "archive.sock")
-				listener, err := startMediaProviderListener(socket, archiveSendHandler(verifier), 8192)
+				originalJSON := mediaGrantJSON{Account: original.Account, Approval: original.Approval, Recipient: original.Recipient, Filename: original.Filename, MIMEType: original.MIMEType, Caption: original.Caption, Size: original.Size, SHA256: original.SHA256, Starts: original.StartsAt.Unix(), Expires: original.ExpiresAt.Unix()}
+				protected, _ := json.Marshal(map[string]any{"version": 1, "job": "media_" + strings.Repeat("a", 32), "approval": grant.Approval, "grant": originalJSON, "read_starts": grant.ReadStartsAt.Unix(), "read_expires": grant.ReadExpiresAt.Unix()})
+				if err := os.WriteFile(filepath.Join(root, "archive.json"), protected, 0600); err != nil {
+					t.Fatal(err)
+				}
+				listener, err := StartConfiguredArchiveRead(root, account, st, true)
 				if err != nil {
 					t.Fatal(err)
 				}

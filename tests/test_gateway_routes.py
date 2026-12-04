@@ -1,8 +1,14 @@
 from pathlib import Path
+import contextlib
+import importlib.util
+import io
+import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parents[1] / 'candidates'))
 sys.path.insert(0, str(Path(__file__).parents[1] / 'scripts'))
@@ -77,6 +83,60 @@ class GatewayRoutesTests(unittest.TestCase):
             self.assertIn('certificates.cleanup()', (output / 'run.py').read_text())
             with self.assertRaises(ValueError):
                 prepare_gateway(Path(__file__).parents[1], output)
+
+    def test_assembled_supervisor_uses_isolated_env_and_cleans_certificates(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / 'gateway'
+            prepare_gateway(Path(__file__).parents[1], output)
+            spec = importlib.util.spec_from_file_location('candidate_supervisor_test', output / 'run.py')
+            supervisor = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(supervisor)
+            options = self.options('a', 3001)
+            options.update(self.options('b', 3002))
+            for account, tunnel, key in self.accounts():
+                options['person_' + account + '_tunnel_id'] = tunnel
+                options['person_' + account + '_runtime_key'] = key
+            launched, certificate_paths = [], []
+
+            class Child:
+                def __init__(self, code=None): self.code = code
+                def poll(self): return self.code
+                def terminate(self): self.code = 0
+                def wait(self, timeout=None): return self.code
+
+            def launch(argv, env=None):
+                if argv[0].endswith('tunnel-client'):
+                    certificate = Path(argv[argv.index('--ca-bundle') + 1])
+                    self.assertTrue(certificate.is_file())
+                    certificate_paths.append(certificate)
+                    self.assertEqual(set(env), {'CONTROL_PLANE_API_KEY', 'MCP_UPSTREAM_AUTHORIZATION'})
+                    child = Child()
+                else:
+                    # Simulate pilot exit after all children have been started.
+                    child = Child(1)
+                launched.append((argv, env, child))
+                return child
+
+            with patch.object(supervisor.Path, 'read_text', return_value=json.dumps(options)), \
+                    patch.object(supervisor, 'wait_for_server'), \
+                    patch.object(supervisor.signal, 'signal'), \
+                    patch.object(supervisor.subprocess, 'Popen', side_effect=launch), \
+                    patch.dict(os.environ, {'MCP_EXTRA_HEADERS': 'ambient-value-must-not-cross'}):
+                self.assertEqual(supervisor.main(), 1)
+            self.assertEqual(len(launched), 3)
+            self.assertEqual([child.code for _, _, child in launched[1:]], [0, 0])
+            self.assertTrue(all(not path.exists() and not path.parent.exists() for path in certificate_paths))
+            self.assertIn('tunnel_' + 'a' * 32, launched[1][0])
+            self.assertIn('tunnel_' + 'b' * 32, launched[2][0])
+            self.assertEqual(launched[1][1]['MCP_UPSTREAM_AUTHORIZATION'], 'Bearer bearer-' + 'a' * 32)
+            self.assertEqual(launched[2][1]['MCP_UPSTREAM_AUTHORIZATION'], 'Bearer bearer-' + 'b' * 32)
+            options['person_a_write_enabled'] = True
+            with patch.object(supervisor.Path, 'read_text', return_value=json.dumps(options)), \
+                    patch.object(supervisor.subprocess, 'Popen') as popen, \
+                    contextlib.redirect_stdout(io.StringIO()) as log:
+                self.assertEqual(supervisor.main(), 1)
+                popen.assert_not_called()
+                self.assertNotIn('bearer-', log.getvalue())
 
 
 if __name__ == '__main__':

@@ -275,3 +275,11 @@ and temporary; bearer credentials remain in per-child environment values.
 `scripts/prepare_cloud_gateway_candidate.py` assembles the supervisor/config
 changes outside the release tree. Four focused routing/assembly tests pass;
 native container acceptance of this newer gateway candidate is still pending.
+
+The assembled gateway supervisor test also passes with synthetic child processes:
+per-account credentials and tunnel IDs stay separate, inherited header settings
+are not passed to tunnel children, temporary certificates exist during use and
+are removed after shutdown, and an active old write worker prevents any child
+launch during a direct cutover. A native gateway candidate image step is now
+configured. The concrete next bounded scope and rollback are proposed in
+`docs/cloud-direct-cutover-plan.md`; no new approval has been requested yet.

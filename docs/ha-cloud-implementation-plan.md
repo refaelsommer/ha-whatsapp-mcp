@@ -587,3 +587,11 @@ combinations. The next transport candidate adds an independent pilot/direct
 gateway selector that retains tunnel identities and refuses a cutover while the
 account's pilot write worker is enabled. Four local route/assembly tests pass;
 native gateway candidate checks and a concrete owner-approved deployment remain.
+
+Added a test of the assembled gateway supervisor's actual main function with
+synthetic child processes. Credential separation, retained tunnel identities,
+certificate cleanup and refusal of overlapping old write workers pass. Native CI
+now builds the complete gateway candidate. The next proposed scope is documented
+in `docs/cloud-direct-cutover-plan.md`: original tools restricted to the verified
+self-chat and the one-minute interval containing the completed text fixtures.
+Release/artifact and schema checks must finish before requesting deployment approval.

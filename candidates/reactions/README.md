@@ -37,7 +37,8 @@ Remaining before release:
 - Concurrent cleanup tests and explicit handling of conflicting payloads that
   reuse the same timestamp and event ID. Postgres tests are skipped without a test database;
   its concurrent expiration behavior needs particular review before support.
-- Native A/B image acceptance and independent owner-approved cloud tests.
+- Independent owner-approved cloud tests and remaining storage/concurrency gates.
+  Native A/B candidate image validation passed at the revision recorded below.
 
 Initial targeted SQLite tests passed for replay/replacement/removal across store
 reopening, Unicode, chat isolation, deleted-target rejection and expiration row
@@ -142,3 +143,13 @@ when the cloud flag is true. To roll back exposure, disable the option and resto
 a policy bound to the resulting catalog before restarting; do not leave a policy
 with a mismatching digest. Disabling read exposure does not erase archived
 reactions or disable ingestion in a reaction-enabled image.
+
+## Native validation evidence
+
+[Run 47344787157](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47344787157)
+passed ARM64 and AMD64 at `af7914cf0dfd4a414ea4ed2f01efa75eac4f22d5`,
+with reactions enabled in the isolated build contexts. It includes cloud-only
+registration, default-disabled HA activation and the ordering/invalid-event
+regressions, plus the shared media and tunnel suites. The workflow built both
+account images but published/deployed neither. Independent owner-approved
+reaction acceptance and the remaining coverage/concurrency gates are still open.

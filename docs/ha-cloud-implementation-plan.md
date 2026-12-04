@@ -1121,14 +1121,16 @@ cases remain skipped without a test database. Native image validation, reviewed
 release/grants, installation and independent Dot acceptance remain pending.
 No live apps, plugin metadata, permissions or tunnel identities changed.
 
-### Native validation of the cloud-only activation revision — running
+### Native validation of the cloud-only activation revision — PASS
 
 Pushed reviewed candidate/docs through `af7914cf0dfd4a414ea4ed2f01efa75eac4f22d5`.
 Manual validation run
 [47344787157](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47344787157)
-was confirmed in progress with `reactions=true`, testing ARM64 and AMD64.
+completed successfully with `reactions=true` on ARM64 and AMD64.
 It includes cloud-only reaction activation, structured media errors and the
-new storage regressions. This workflow publishes no images and deploys nothing.
-Record the terminal result before citing native validation for this revision.
+new storage regressions. Logs confirm Python suites, all five Go packages,
+pinned tunnel/TLS integration, both account builds, gateway builds and
+Nginx chunk/oversize/interrupted-upload cleanup checks. This workflow published
+no images and deployed nothing. Postgres and live HA cleanup are not proved.
 The requested Git-push notification was sent. Dot's exact-receipt download
 handoff was also issued after metadata matched; independent results are pending.

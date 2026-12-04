@@ -53,9 +53,9 @@ describe another identical file send. An absent entry, delayed synchronization,
 or an expired/disappearing message cannot establish non-delivery.
 
 Keep inconclusive cases unknown. Do not infer that a restart, lost HTTP response
-or storage cleanup means it is safe to send again. An operator-reviewed mutation
-that records verified outcome evidence is still pending implementation; this
-inspection command intentionally cannot substitute for it. Any proposed
+or storage cleanup means it is safe to send again. A trusted outcome-recording
+primitive now exists, but its authorized provider connection remains unfinished;
+this inspection command cannot substitute for that connection. Any proposed
 replacement needs an explicit owner decision and appropriate current permissions,
 without silently erasing the original uncertainty or its deduplication history.
 

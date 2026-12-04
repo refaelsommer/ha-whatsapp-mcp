@@ -4834,3 +4834,13 @@ Six controller cases cover malformed/foreign scope, private-field redaction,
 restart continuity, revocation, storage failure and lost-receipt retry without a
 second submission. All 56 rollout-family tests passed. This is newer operator
 source, not a change to published runtime images or live HA permissions.
+
+### Actual HA admin command bridge candidate prepared
+
+Added an uninstalled six-command bridge using the pinned HA 2026.12 decorators
+and executor API. Read actions require active human admin access; writes also
+require the owner. Server-derived actor identity and exact request fields are
+bound to the existing durable controller. No startup hook or live endpoint exists.
+A dedicated two-architecture workflow will exercise the bridge in the official
+Core 2026.12.0 image with no network and synthetic Supervisor operations. Local
+syntax checks passed; native HA fixture results remain required.

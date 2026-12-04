@@ -818,3 +818,7 @@ or cloud-visible management method exists.
   rollout actions behind a strict internal admin controller. Six controller cases
   and all 56 rollout-family tests pass. Actual HA authentication/command registration
   and trusted collectors remain to wire; this library is not an exposed endpoint.
+- [x] Implement candidate HA command registration using actual 2026.12 admin/owner
+  decorators, exact payloads and executor-thread dispatch. Nothing installed.
+- [ ] Run the pinned official-Core bridge fixture on AMD64 and ARM64; then finish
+  trusted integration initialization/collector access and approved packaging.

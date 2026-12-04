@@ -2293,3 +2293,38 @@ explicit and evidence-dependent. Restart reopens the journal rather than repeati
 an uncertain submission. Storage failure never falls back to in-memory approval.
 The controller's review is a bound proposal, not fresh account-health evidence.
 Trusted collector and authenticated Core integration wiring remain required.
+
+### Candidate HA command bridge and real-Core fixture
+
+`candidates/setup-admin/ha_bridge.py` registers six fixed commands beneath
+`whatsapp_cloud_setup/`: review, status, approve, revoke, advance and reconcile.
+Trusted setup must supply the already bound controller; duplicate registration
+fails rather than replacing handlers. No integration manifest or startup hook
+installs this bridge automatically.
+
+The bridge uses HA 2026.12's actual `require_admin`, `ws_require_user`,
+`websocket_command` and `async_response` decorators. Review/status require an
+active non-system administrator; write actions additionally require the HA owner.
+Actor identity is read only from `connection.user.id`. Payloads accept the exact
+bound fingerprint/approval ID and reject extra fields, including on read commands
+whose Core schema otherwise takes the type-only fast path. Blocking journal and
+collector operations execute through `hass.async_add_executor_job`.
+
+A client disconnect/cancellation cannot cancel work already executing in that
+thread; the persistent journal remains authoritative. Errors return generic
+instructions to inspect status rather than backend text or an automatic retry.
+This bridge neither constructs approval scopes nor gathers collector credentials.
+Trusted integration initialization, collector access and an approved installation
+remain unfinished; no commands were registered on the user's HA.
+
+The dedicated `test-ha-admin-bridge.yml` workflow runs its fixture in the official
+HA Core 2026.12.0 container, pinned to index
+`sha256:c9919da0a62f34530d1c640e15c4ec145e86360e22c30d6c55fb59304824f6b6`.
+The index response hash was independently checked against the registry header;
+it contains Linux AMD64 and ARM64 images (plus attestation entries). Each fixture
+container is network-disabled and read-only except a disposable /tmp filesystem.
+Actual HA schemas/decorators/thread execution and the real journal/controller are
+used; the Supervisor adapter is synthetic. Fixture coverage includes admin,
+owner, active/system-user gates, argument rejection, server-derived actor identity,
+no dispatch on approval, unknown-receipt retry and revocation. Local compilation
+passed; real-container execution must pass before claiming HA API compatibility.

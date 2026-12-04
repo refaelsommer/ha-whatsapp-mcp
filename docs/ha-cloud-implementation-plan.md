@@ -2444,10 +2444,11 @@ new local fixture tests. The full Python suite passes all 292 tests.
 The live evidence collector/maintenance barrier remains
 required before this can be used on HA. No live operations were performed.
 
-Native validation run `47388893432` is queued for source
-`2ff6a3cc9e60038db83fff513732f36ad68db2c9`, covering the new internal HTTP transport
-and explicit reconciliation in addition to the existing full suite. No native
-result is claimed yet; no publication or deployment was requested.
+Native validation run `47388893432` passed all four jobs for source
+`2ff6a3cc9e60038db83fff513732f36ad68db2c9`: ARM64/AMD64 tests/builds and both
+PostgreSQL jobs. This covers the internal HTTP transport and explicit
+reconciliation, but predates the later partial-rollout drift and key-storage
+changes. No publication or deployment was requested.
 
 
 ### Partial rollout drift checks — December 4
@@ -2461,3 +2462,18 @@ The complete local Python suite passes all 297 tests.
 No automatic repairs, deployment, permissions or live HA calls were added.
 The live maintenance barrier is still required; sequential checks do not provide
 an atomic lock against external administrators.
+
+
+### Persistent preservation key preparation — December 4
+
+Added explicit operator-only initialization/loading for the dedicated HMAC key.
+The helper requires owned private storage, rejects symlinks/hardlinks, preserves
+existing keys, and separates loading from first initialization. Atomic publication,
+fsync and a nonblocking lock avoid overwrites and partial reads. Six fixtures cover
+restart/digest continuity, corrupt or missing keys, permissions/links, contention,
+and failures before/after publication. No credentials were generated for live HA;
+installer provisioning, protected recovery and authenticated snapshot collection
+remain to integrate. There is no CLI, automatic rotation or startup wiring.
+
+The complete local Python suite now passes all 303 tests, including key storage
+and partial-rollout drift checks. These latest changes still need native validation.

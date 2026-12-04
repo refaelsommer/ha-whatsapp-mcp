@@ -83,8 +83,11 @@ is available. A real recovery verifier and maintenance barrier for active media
 jobs remain necessary. [Backup API](https://contributors.home-assistant.io/apps/supervisor-api/backups/)
 
 Canonical keyed configuration/tunnel preservation hashing is now implemented
-in `cloud_configuration_digest.py`. Authenticated snapshot collection and secure
-key provisioning remain missing; no live settings were inspected or persisted.
+in `cloud_configuration_digest.py`. Explicit private key initialization/loading
+is implemented in `cloud_preservation_key.py`, with six fixture tests and no
+automatic regeneration. Installer provisioning, protected recovery and
+authenticated snapshot collection remain unwired; no live settings or keys
+were inspected or persisted.
 
 Remaining: authorized immutable-image inspection, complete live preservation
 snapshots, backup verification, job quiescence, wiring the explicitly credentialed

@@ -104,8 +104,23 @@ network call or automatic credential loading.
 
 Use the same protected key across pre/post observations and journal restart.
 Keep it outside source control, reports and the journal; do not reuse a tunnel
-or Supervisor token. Key provisioning/storage and verified snapshot collection
-remain to integrate. Loss/rotation changes the fingerprint and requires explicit
+or Supervisor token. `scripts/cloud_preservation_key.py` now supplies separate
+`initialize_key(directory)` and `load_key(directory)` functions. Initialization
+requires explicit first-setup handling by trusted operator code; it refuses any
+existing key. Loading never regenerates a missing or invalid key. The caller must
+provide an existing owned mode-0700 directory outside source control, with trusted
+parent directories. The key and lock require owned regular mode-0600 files;
+symlinks and multiply linked files are rejected. A nonblocking process lock
+prevents concurrent publication/loading, and an fsynced temporary file is linked
+atomically without overwriting an existing destination. Failure after publication
+is uncertain: inspect/load the existing key, never blindly initialize again.
+
+Keep the directory in protected persistent installer storage. A process crash
+before publication can leave a private temporary file; it is not a usable baseline
+key and must not be selected automatically. Protected recovery/export and actual
+installer provisioning still require integration. Six fixture tests cover restart,
+key/digest continuity, existing/corrupt keys, link/permission/lock checks and errors
+before and after publication. Verified live snapshot collection remains missing. Loss/rotation changes the fingerprint and requires explicit
 reconciliation and a newly approved baseline, never silent regeneration or
 rewriting an existing journal binding. Snapshot fingerprints do not attest the
 installed image, backup usability or current authorization.

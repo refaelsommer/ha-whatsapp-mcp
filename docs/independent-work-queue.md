@@ -106,7 +106,9 @@ no questions or blocked status while independent work remains.
   Canonical HMAC-SHA256 preservation fingerprints now cover complete supplied
   options/system/protected-state snapshots without retaining raw values. Six
   tests include recipient drift reaching the journal's refusal path. Trusted
-  live collection and key provisioning remain to integrate.
+  live collection remains to integrate. Explicit private key initialization/loading
+  now has six fixture tests, including restart continuity and uncertain publication;
+  actual installer provisioning and protected recovery still need wiring.
   A fixed-internal-origin HTTP transport now has six loopback fixture tests,
   including whole-request deadlines and lost confirmations with no retry.
   Explicit credential injection remains unwired; no HA permissions were added.

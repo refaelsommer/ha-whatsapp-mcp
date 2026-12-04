@@ -197,3 +197,38 @@ provider call, and a blocked fake provider while status/cancel remain responsive
 Cancellation during dispatch does not claim the message was unsent; stop reports
 an undrained worker until the provider completes. All 19 matching Python media
 tests pass. Worker scheduling is not yet connected to any live MCP endpoint.
+
+## Account-local coordinator connection (offline)
+
+The selected placement is **inside each existing account container**. Its Go MCP
+server continues to expose original WhatsApp tools through `/cloud/mcp`; a small
+Go bridge will expose media job tools and call an account-local coordinator over
+an owner-only Unix socket. The gateway remains the tunnel supervisor. This adds
+no container, public port or separate cloud connection. Each coordinator binds
+its own account/grant and rechecks policy before provider dispatch. The Python
+pool can enforce a shared quota only within one process; account-local processes
+must instead have conservative per-account quotas plus disk-headroom checks, with
+an explicit shared-storage concurrency test before large-file acceptance.
+
+`candidates/media_rpc.py` implements the private socket side. It accepts only
+`media_begin(request_key)`, `media_upload_chunk(job, offset, data_base64, sha256)`,
+`media_commit(job)`, `media_status(job)` and `media_cancel(job)`. Requests cannot
+specify account, recipient, credentials, URLs or filesystem paths. JSON rejects
+duplicate fields and nonfinite numbers; canonical base64 and a 384 KiB body bound
+support the candidate 256 KiB raw chunk. The socket is mode 0600 under a verified
+owner-only directory. Existing socket paths are refused, not blindly removed.
+Responses use `no-store`; handlers do not log request bodies or exception details.
+Provider dispatch remains asynchronous and is not an RPC operation.
+
+All 23 matching Python media tests pass, including real Unix-socket HTTP calls:
+maximum chunk/retry/commit/status/cancel, payload release, malformed and oversized
+request rejection, unknown-job denial, and listener ownership checks. The oversized
+request is rejected from its declared length before reading its body; callers must
+handle early rejection/connection closure without replaying a committed send.
+
+Not yet implemented: Go bridge registration and integration tests, supervisor
+startup/drain/crash-socket recovery, actual Go WhatsApp streaming provider,
+account-local deployment packaging, and scoped download jobs. The socket is not
+currently installed or exposed to Dot. No deployed tool catalog or live permission
+changed. Socket permissions isolate processes by OS identity, not hostile code
+already running as the same account-container user.

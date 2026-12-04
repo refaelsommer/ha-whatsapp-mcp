@@ -632,3 +632,17 @@ architectures, plus gateway support in the anonymous artifact verifier. It check
 exact source test evidence, refuses tag overwrite and leaves HA metadata/live
 configuration untouched. YAML/publication dependency checks pass; candidate
 publication, anonymous pulls and the deployment proposal remain pending.
+
+### Media coordinator integration progress (2026-12-04)
+
+- [x] Offline account-bound Unix-socket upload/control interface with bounded
+  JSON/base64 requests, private socket ownership and no synchronous send dispatch;
+  23 Python media tests pass.
+- [ ] Connect the account Go MCP server to that interface, wire the actual
+  WhatsApp streaming provider and supervisor, and test the combined lifecycle.
+- [ ] Reconcile per-container quotas with shared Pi disk capacity before large
+  transfers. The existing shared Python pool does not span separate processes.
+
+Placement and remaining acceptance gates are documented in
+[the media stage plan](cloud-media-next-stage.md#account-local-coordinator-connection-offline).
+This is unshipped work; the approved original-tool read scope is unchanged.

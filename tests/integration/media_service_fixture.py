@@ -3,12 +3,13 @@ import json
 from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'candidates'))
-from media_controller import MediaGrant
+from media_config import load_media_config
 from media_service import MediaService
 
 # First line is synthetic grant config; EOF later requests a graceful stop.
-grant=MediaGrant(**json.loads(sys.stdin.readline()))
-service=MediaService(sys.argv[1],grant,1000000,reserve=0)
+account=json.loads(sys.stdin.readline())['account']
+configuration=load_media_config(sys.argv[1],account)
+service=MediaService(sys.argv[1],configuration.grant,configuration.quota,reserve=configuration.reserve)
 try:
     service.start()
     assert service.healthy

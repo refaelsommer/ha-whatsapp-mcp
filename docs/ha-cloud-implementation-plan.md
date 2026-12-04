@@ -676,3 +676,9 @@ This is unshipped work; the approved original-tool read scope is unchanged.
   and all five pinned Go package suites pass.
 - [ ] Production grant loading, crash-socket recovery, process-health supervision
   and account entrypoint packaging; then native/cloud acceptance under approval.
+
+- [x] Go and Python load the same strict owner-only, account-bound `media.json`.
+  Both-account combined tests use that file; malformed/ambiguous/unsafe private
+  configuration tests pass. 27 Python media tests and five Go package suites pass.
+- [ ] Provision/retire private media grants through HA, wire supervisor startup and
+  drain, and implement stale-socket recovery without replacing a live listener.

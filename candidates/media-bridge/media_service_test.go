@@ -31,12 +31,23 @@ func TestMediaFullCoordinatorFlow(t *testing.T) {
 			now := time.Now().Unix()
 			sum := fmt.Sprintf("%x", sha256.Sum256(data))
 			config := map[string]any{"account": account, "approval": "fixture", "recipient": alice, "filename": "fixture.bin", "mime_type": "application/octet-stream", "caption": "🤖 fixture", "size": len(data), "sha256": sum, "starts": now - 1, "expires": now + 300}
-			raw, _ := json.Marshal(config)
+			raw, _ := json.Marshal(map[string]any{"version": 1, "grant": config, "quota": 1000000, "reserve": 64 * 1024 * 1024})
+			if err := os.WriteFile(filepath.Join(root, "media.json"), raw, 0600); err != nil {
+				t.Fatal(err)
+			}
+			loaded, err := LoadMediaConfiguration(root, account)
+			if err != nil {
+				t.Fatal(err)
+			}
 			grant := MediaProviderGrant{Account: account, Approval: "fixture", Recipient: alice, Filename: "fixture.bin", MIMEType: "application/octet-stream", Caption: "🤖 fixture", Size: int64(len(data)), SHA256: sum, StartsAt: time.Unix(now-1, 0), ExpiresAt: time.Unix(now+300, 0)}
 			grant.Fingerprint, err = mediaGrantFingerprint(grant)
 			if err != nil {
 				t.Fatal(err)
 			}
+			if loaded.Grant.Fingerprint != grant.Fingerprint {
+				t.Fatal("loaded grant mismatch")
+			}
+			grant = loaded.Grant
 			fake := &streamProviderFake{}
 			provider, err := StartMediaProvider(filepath.Join(root, "provider.sock"), fake, Options{AllowRecipients: []string{alice}}, grant, nil)
 			if err != nil {
@@ -62,7 +73,8 @@ func TestMediaFullCoordinatorFlow(t *testing.T) {
 					cmd.Wait()
 				}
 			}()
-			input.Write(append(raw, '\n'))
+			identity, _ := json.Marshal(map[string]string{"account": account})
+			input.Write(append(identity, '\n'))
 			ready := bufio.NewScanner(output)
 			if !ready.Scan() || ready.Text() != "ready" {
 				t.Fatal("coordinator not ready")
@@ -139,6 +151,9 @@ func TestMediaFullCoordinatorFlow(t *testing.T) {
 			}
 			if fake.delivered != 1 || !bytes.Equal(fake.uploaded, data) {
 				t.Fatal("wrong bytes or duplicate send")
+			}
+			if err := os.Remove(filepath.Join(root, "media.json")); err != nil {
+				t.Fatal(err)
 			}
 			entries, err := os.ReadDir(root)
 			if err != nil {

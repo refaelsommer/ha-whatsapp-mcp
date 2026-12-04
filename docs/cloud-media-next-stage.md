@@ -345,3 +345,36 @@ crash-socket recovery, service-health monitoring, release images, native Pi clea
 checks and independent Dot upload/download acceptance. The combined local result
 uses a fake WhatsApp backend and does not establish delivery, tunnel throughput,
 2 GB capacity or cleanup elsewhere on Home Assistant.
+
+## Private immutable media configuration
+
+Both implementations now load the same owner-only `media.json` from a private
+0700 service directory. The file must be a regular, nonsymlink 0600 file owned by
+the process user and at most 16 KiB. The account expected by the loader comes from
+the supervisor's fixed account identity, not the file or a tool caller. Invalid
+configuration returns a generic error without reproducing private values.
+
+The exact version-1 envelope has four fields:
+
+| Field | Meaning |
+| --- | --- |
+| `version` | Integer `1`. |
+| `grant` | All ten fields: `account`, `approval`, `recipient`, `filename`, `mime_type`, `caption`, `size`, `sha256`, `starts`, `expires`. |
+| `quota` | Integer bytes, at least the approved file size, at most 2,000,000,000. This is a per-process limit, not a Pi-wide reservation. |
+| `reserve` | Integer free-disk reserve, 64 MiB through 2,000,000,000 bytes. |
+
+The grant requires an exact canonical PN/group recipient, ASCII basename, MIME
+type, UTF-8 caption, nonempty file size/full SHA-256 and Unix-second interval no
+longer than one hour. It is an exact-file acceptance approval, not unrestricted
+production sending. Unknown/duplicate keys, null grant fields, missing fields,
+wrong accounts and unsafe capacity settings are rejected. Each process snapshots
+the grant; changing the file is not hot authorization or a renewal mechanism.
+The Go side derives and checks the same complete fingerprint as Python.
+
+The combined 512 KiB tests for both accounts now load this actual private file
+on both sides before transferring. Protected-mode, symlink, duplicate, missing,
+null and wrong-account tests pass. All 27 Python media tests and all five pinned
+Go package suites pass. The synthetic test removes its grant file explicitly;
+its payload/socket cleanup assertion does not imply automatic configuration
+removal. Production grant provisioning/retirement and supervisor wiring remain
+pending. No private grant file is committed or installed by this change.

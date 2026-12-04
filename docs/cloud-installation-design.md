@@ -727,3 +727,32 @@ maintenance SQLite/Unix IPC and a synthetic provider. Daemon credential loading
 and trusted participant provisioning remain unwired, so no deployed service has
 been switched to this dependency. Whole-system stop safety still needs the Go,
 invocation, recovery and operator integrations.
+
+### Protected media-daemon participant configuration
+
+Trusted Python startup can now pass `maintenance_directory` to `media_daemon.run`.
+Omission preserves the existing behavior; there is no new CLI/HA flag or automatic
+file discovery. When explicitly supplied, configuration loads before provider
+readiness or service construction. Invalid or missing requested configuration
+stops startup, rather than silently reverting to untracked work.
+
+The directory must be absolute/canonical, owned by the process and mode 0700.
+The fixed `participants.json` file must be an owned 0600 regular file with exactly
+one link, no symlink, bounded to 8 KiB. Reads use directory-relative descriptors,
+nonblocking/no-follow flags and metadata consistency checks. Schema is exactly
+`version` (integer 1), `account` (matching trusted startup identity), and
+`participants` (role-to-token mapping). JSON duplicate keys, extra fields,
+nonfinite values and repeated or invalid tokens are rejected. The exact media
+roles are `upload` and `provider`, plus `reconciliation` only when the archive
+worker is enabled. Socket location is fixed to `controller.sock` in that same
+directory; the document cannot select URLs or other paths. Errors and normal
+representations do not include tokens.
+
+Loaded clients reach both media protocols and the optional archive worker.
+Account candidate preparation packages the three required maintenance modules;
+A/B generated contexts are import-checked in isolated Python processes. These
+checks do not start a live controller, provision credentials, create a private
+socket or activate an HA option. Trusted provisioning must still create unique
+credentials across accounts/participants and corresponding server-side roles.
+Go startup needs its own matching protected loader, and the controller lifecycle,
+operator ownership and invocation integration remain outstanding.

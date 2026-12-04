@@ -266,3 +266,8 @@ Native run 47404058648 failed the ARM64 interrupted-upload fixture. The test now
 waits for confirmed partial backend receipt before disconnecting, retaining EOF
 and temp-file cleanup checks. Native verification of that fix remains pending;
 do not treat the earlier run as an all-architecture pass.
+
+Protected participant loading and optional media-daemon injection now exist,
+including candidate module packaging and isolated A/B import checks. Configuration
+is fail-closed when requested, but no HA activation/provisioning is present yet.
+Go loader, controller lifecycle and remaining integration work stay open.

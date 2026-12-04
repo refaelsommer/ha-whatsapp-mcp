@@ -11,7 +11,12 @@ from media_provider import LocalWhatsAppProvider
 from media_service import MediaService
 
 
-def run(directory, account, stop, ready=lambda: None, startup_timeout=15, archive_enabled=False):
+def run(directory, account, stop, ready=lambda: None, startup_timeout=15, archive_enabled=False, maintenance_directory=None):
+    maintenance = None
+    if maintenance_directory is not None:
+        from cloud_maintenance_config import load_participants
+        roles = ('upload','provider','reconciliation') if archive_enabled else ('upload','provider')
+        maintenance = load_participants(maintenance_directory, account, roles)
     configuration=load_configured_media(directory,account)
     deadline=time.monotonic()+startup_timeout
     while not stop.is_set():
@@ -23,14 +28,16 @@ def run(directory, account, stop, ready=lambda: None, startup_timeout=15, archiv
                 raise RuntimeError('Media provider startup timed out') from None
             stop.wait(0.05)
     if stop.is_set():return 0
-    service=MediaService(directory,configuration.scope,configuration.quota,reserve=configuration.reserve,protocol=configuration.protocol)
+    service=MediaService(directory,configuration.scope,configuration.quota,reserve=configuration.reserve,protocol=configuration.protocol,
+        maintenance={key:maintenance[key] for key in ('upload','provider')} if maintenance else None)
     try:
         service.start();ready()
         archive = None
         if archive_enabled:
             try:
                 from media_reconciliation_worker import ArchiveReconciliationAttempts
-                archive = ArchiveReconciliationAttempts(directory, account, service.ledger)
+                archive = ArchiveReconciliationAttempts(directory, account, service.ledger,
+                    maintenance=maintenance['reconciliation'] if maintenance else None)
             except (ValueError, OSError):
                 print('Archive reconciliation unavailable; existing media service retained.', flush=True)
         while not stop.wait(0.25):

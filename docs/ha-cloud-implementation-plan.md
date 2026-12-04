@@ -3087,3 +3087,22 @@ Native run `47404938026` is queued for exact source
 `f8c06837024580bdeef7699f4c72d0b0aec6a35f`, including the fixture synchronization
 and coordinator integration. Run `47404652973` remains running on its original
 source. No jobs were restarted based on a timeout or observation failure.
+
+### Protected media maintenance configuration and daemon dependency — December 4
+
+Added the bounded descriptor-based participant loader and optional internal
+media-daemon dependency. Exact account/role binding, unique printable tokens,
+private file/directory ownership, no-follow/nonblocking reads, single-link files,
+strict JSON and fixed Unix socket paths are enforced before provider startup.
+No secrets are emitted and no public MCP arguments can choose these paths.
+
+Six loader tests include real A/B controller round trips and unsafe file shapes;
+three daemon tests verify optional role injection and failure before service
+startup. Seven provisioning tests now include isolated imports from both generated
+account contexts. All focused tests and all 393 Python tests passed.
+No HA activation flag, provisioning, controller process, deployment or notification
+was introduced. Go configuration and remaining startup integrations are pending.
+
+Native coordinator run `47404652973` passed all jobs. The synchronized proxy
+fixture run `47404938026` passed both PostgreSQL jobs and is still running its
+architecture test/build jobs; no success is inferred for those unfinished jobs.

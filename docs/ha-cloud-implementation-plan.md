@@ -2609,3 +2609,7 @@ search and group-operation coverage, but predates status/call and chat-action
 cases. The contact fixture now compares captured name/phone provider arguments
 rather than quoted fake-log text, whose escaping changes the representation of
 a Unicode joiner; no runtime Unicode behavior was changed.
+
+Native run `47393244147` is queued for `68263bdd9d5191b52775cadceea2c6f79a220197`,
+including status/call and chat-action tests. No result is claimed yet; no image
+publication or live deployment is part of this run.

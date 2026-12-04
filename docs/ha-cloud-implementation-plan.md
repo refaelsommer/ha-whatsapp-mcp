@@ -4066,3 +4066,7 @@ or restart exclusion. No deployment, permission or notification changes.
 
 Combined collection validation: full Python suite **564 passed**; `git diff --check`
 passed. Native validation follows on the committed source.
+
+Combined collection native run `47431706953` is in progress on exact source
+`a6e963feb13ad265a1beae2b5cc6a858c1882bdd`. Prior transport run `47431315413`
+also remains in progress. Neither is publication or live HA acceptance.

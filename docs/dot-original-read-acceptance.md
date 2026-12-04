@@ -4,7 +4,12 @@
 the historical prompt below now or renew it without new owner approval. Codex
 subsequently called each cloud `connection_status`; both returned `isError=true`,
 “Operation is outside the approved cloud scope”. This confirms expiry denial,
-not independent Dot acceptance of the earlier read window. Dot results remain pending.
+not independent Dot acceptance of the earlier read window.
+
+**Dot report received:** “Not run.” Dot found no original-tool execution records
+for either account before expiry; discovery alone was not execution. Earlier
+text-send/archive results do not verify this separate route. Identity, emoji and
+negative-query acceptance remain unverified. Dot made no new calls after expiry.
 
 Owner-approved activation: **2026-12-04T11:12:53Z–12:12:53Z**, end exclusive
 (13:12:53–14:12:53 local). No automatic renewal. A/B 0.1.29 and gateway 0.0.7
@@ -85,3 +90,15 @@ call, extend access, or interpret an expired grant as an integration failure.
   stale client-side inventory. Plugin identities were retained.
 - These are deployment checks, not independent Dot cloud acceptance. No live
   WhatsApp messages or media were sent by this deployment.
+
+## Renewal proposal — awaiting owner approval
+
+Re-use installed Person A/B 0.1.29 and gateway 0.0.7 (all inspected started).
+No new images, media tools, sends, recipients, credentials or tunnel identities.
+Reissue only the three original read grants for one hour after activation, with
+exactly the same verified self-chat and 2026-12-04T10:46:00Z–10:47:00Z interval,
+limit 20 and include_from_me=true. Briefly restart the two account apps to load
+the protected manifests; retain the gateway routes and all legacy options.
+Update the handoff/expiry metadata for the fresh window, then let Dot execute the
+same positive/negative checks. Rollback restores the expired manifests and
+restarts the account apps. No renewal occurs until explicitly approved.

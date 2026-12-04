@@ -39,7 +39,8 @@ identities are preserved. No cloud writes or media are enabled.
 Independent Dot text acceptance previously **passed for both accounts**; see
 [text evidence](cloud-text-results-2026-12-04.md). Those pilot write grants are now
 disabled and their receipt ledger retained. Independent acceptance on the new
-original-tool route remains pending. Use the exact
+original-tool route is **not run**, confirmed by Dot’s execution-history review.
+A fresh bounded window requires owner approval. Use the exact
 [Dot read handoff](dot-original-read-acceptance.md); no grant renewal is implied.
 
 Synthetic transfers and scoped cloud reads previously passed; see

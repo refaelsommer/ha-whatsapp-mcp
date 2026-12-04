@@ -361,3 +361,12 @@ required before that child is wired; broadening `/data` permissions is not the f
 The existing A/B registry code now syncs its directory after replacement and on
 load before publishing/reusing mappings. Failure-path tests prove no Slack send
 on registry directory-sync failure; Pi filesystem acceptance remains open.
+
+
+An explicit reviewed-digest registry migration primitive now preserves exact
+source bytes in a fresh private runtime-owned destination, validates account-bound
+completion on later loading and refuses ambiguous/partial destinations. Six A/B
+fixtures cover alias preservation plus new writes, changed source, missing source,
+unsafe files and interrupted sync. It is packaged but never automatically invoked.
+Stopped-writer proof, atomic configuration cutover, rollback reconciliation and Pi
+ownership acceptance remain open; the original source becomes stale after cutover.

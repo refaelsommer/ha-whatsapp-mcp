@@ -3452,3 +3452,27 @@ Full Python suite: **461 passed**. A/B publisher sources remain byte-identical;
 Native run `47414367164` is queued for
 `4e133b633da7baf8216c20c2d8cea8c5acd9605b`, including alias registry directory
 durability and no-publish failure tests. Result pending; no publication or deployment.
+
+
+### Reviewed registry snapshot migration primitive — December 4
+
+Controller process native run `47413286386` passed. Supervisor run `47413700897`
+and registry durability run `47414367164` were still running at this check.
+
+Added explicit local migration/load helpers for moving alias storage into a
+private runtime-owned directory without broadening `/data`. Migration requires
+an exact reviewed source digest, preserves source bytes/aliases and source files,
+rejects duplicate/invalid mappings and unsafe file types/modes, refuses existing
+destinations, and records account-bound completion last. A source recheck detects
+observed changes but is explicitly not proof of stopped writers. Rollback must
+reconcile mappings added after cutover rather than silently reusing stale source.
+
+Six fixtures passed for both account registry implementations, including preserved
+aliases and appended mappings, wrong digest/account, missing source with explicit
+empty-map digest, changed source, symlinks/hardlinks/public files and incomplete
+state after sync failure. Candidate packaging includes the helper. No live data,
+path switch, permission, credential, app version or notification changed.
+Actual cutover/recovery coordination and Pi filesystem/UID acceptance remain open.
+
+Full Python suite: **467 passed**, including both isolated candidate imports.
+`git diff --check` passed.

@@ -1111,3 +1111,33 @@ Already-registered calls do not add repeated writes or fsync operations.
 These changes are source candidates, not part of a newly installed/published
 release. Filesystem fsync behavior still requires the planned Pi acceptance;
 these tests do not claim protection against every hardware/storage failure.
+
+
+### Explicit registry snapshot migration primitive
+
+The candidate's `invocation_registry.migrate_registry(source, destination,
+account, expected_sha256, uid, gid)` prepares a fresh private registry directory
+for the publisher UID/GID. The intended destination is beneath the existing
+private store (for example `/data/store/invocation-registry`), not a writable
+`/data`. It requires a previously reviewed exact source-byte digest and stopped
+registry writers. It validates a private regular single-link source, strict map
+syntax, unique aliases/chats and bounded size (8 MiB / 100,000 entries); copies
+bytes unchanged; syncs data and directories; rechecks the source observation;
+and writes an account-bound completion record last. A missing source is accepted
+only with the explicit digest of the empty map bytes `{}`. It is never inferred
+from an unreadable source.
+
+Existing destinations, including partial state, are refused without replacement
+or cleanup. Source data and permissions remain untouched. `load_registry` checks
+completed account-bound state under the runtime UID and allows later valid
+publisher updates; it does not require current contents to equal the original
+snapshot. Both account registry implementations retain the original aliases and
+can append mappings at this destination in local fixtures.
+
+This primitive does not prove writers are stopped: the source recheck detects
+observed changes but is not a cross-process lock. It does not update backend
+configuration, switch the parent/publisher path, grant permissions, or provide an
+automatic rollback. Once new mappings are written at the destination, the old
+source is stale; rollback must reconcile the current mapping set before returning
+to an old path. A complete approved cutover/recovery procedure and actual Pi
+UID/GID/filesystem acceptance remain required. No live registry was migrated.

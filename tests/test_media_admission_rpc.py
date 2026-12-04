@@ -3,6 +3,7 @@ from dataclasses import replace
 import hashlib
 import json
 import os
+import select
 from pathlib import Path
 import sys
 import tempfile
@@ -81,6 +82,24 @@ class AdmissionRPCTests(unittest.TestCase):
                 self.call(account, 'media_begin', dict(self.declaration, **{field:value}), expected=400)
             self.call(account, 'media_begin', dict(self.declaration, recipient='31600000002@s.whatsapp.net'), expected=400)
         self.assertFalse(self.pool.jobs)
+
+    def test_wrong_protocol_waits_for_bounded_body_then_returns_denial(self):
+        connection = UnixHTTP(self.paths['person-a'])
+        raw = json.dumps({'tool':'media_begin', 'arguments':self.declaration}).encode()
+        try:
+            connection.putrequest('POST', '/call')
+            connection.putheader('Content-Type', 'application/json')
+            connection.putheader('Content-Length', str(len(raw)))
+            connection.endheaders()
+            readable, _, _ = select.select([connection.sock], [], [], 0.05)
+            self.assertFalse(readable, 'server closed before the bounded body arrived')
+            connection.send(raw)
+            response = connection.getresponse()
+            self.assertEqual(response.status, 400)
+            self.assertIn('error', json.loads(response.read()))
+            self.assertFalse(self.pool.jobs)
+        finally:
+            connection.close()
 
 
 if __name__ == '__main__':

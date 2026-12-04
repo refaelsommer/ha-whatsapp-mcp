@@ -110,7 +110,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             lengths = self.headers.get_all('Content-Length', [])
-            if (self.path != self.server.rpc.PATH or len(lengths) != 1
+            if (len(lengths) != 1
                     or not lengths[0].isascii() or not lengths[0].isdigit()
                     or self.headers.get('Transfer-Encoding') is not None
                     or self.headers.get('Content-Type') != 'application/json'):
@@ -121,6 +121,11 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             raw = self.rfile.read(size)
             if len(raw) != size:
                 raise ValueError()
+            # Consume the bounded body before denying a protocol mismatch, so
+            # a normal HTTP client can receive the rejection instead of racing
+            # a closed socket while writing its separately sent request body.
+            if self.path != self.server.rpc.PATH:
+                return self.respond(400, {'error': 'Invalid media request'})
             value = json.loads(raw, object_pairs_hook=unique_object,
                                parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
             result = self.server.rpc.call(value)

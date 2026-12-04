@@ -21,6 +21,22 @@ type MediaProviderListener struct {
 }
 
 func StartMediaProvider(socket string, backend WhatsApp, opts Options, grant MediaProviderGrant, clock func() time.Time) (*MediaProviderListener, error) {
+	handler, err := NewMediaProviderHandler(backend, opts, grant, clock)
+	if err != nil {
+		return nil, err
+	}
+	return startMediaProviderListener(socket, handler, 8192)
+}
+
+func StartMediaAdmissionProvider(socket string, backend WhatsApp, opts Options, policy MediaAdmissionPolicy, clock func() time.Time) (*MediaProviderListener, error) {
+	handler, err := NewMediaAdmissionProviderHandler(backend, opts, policy, clock)
+	if err != nil {
+		return nil, err
+	}
+	return startMediaProviderListener(socket, handler, 24576)
+}
+
+func startMediaProviderListener(socket string, handler http.Handler, maxHeaderBytes int) (*MediaProviderListener, error) {
 	if !filepath.IsAbs(socket) {
 		return nil, errors.New("invalid provider socket")
 	}
@@ -31,10 +47,6 @@ func StartMediaProvider(socket string, backend WhatsApp, opts Options, grant Med
 	owner, ok := parent.Sys().(*syscall.Stat_t)
 	if !ok || owner.Uid != uint32(os.Geteuid()) || !parent.IsDir() || parent.Mode().Perm() != 0700 {
 		return nil, errors.New("invalid provider directory")
-	}
-	handler, err := NewMediaProviderHandler(backend, opts, grant, clock)
-	if err != nil {
-		return nil, err
 	}
 	// Never delete a pre-existing listener, symlink or regular file.
 	if _, err := os.Lstat(socket); !os.IsNotExist(err) {
@@ -56,7 +68,7 @@ func StartMediaProvider(socket string, backend WhatsApp, opts Options, grant Med
 		service.removeSocket()
 		return nil, err
 	}
-	service.server = &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: time.Hour, WriteTimeout: time.Hour, IdleTimeout: 5 * time.Second, MaxHeaderBytes: 8192}
+	service.server = &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: time.Hour, WriteTimeout: time.Hour, IdleTimeout: 5 * time.Second, MaxHeaderBytes: maxHeaderBytes}
 	go service.server.Serve(listener)
 	return service, nil
 }

@@ -28,7 +28,8 @@ with tempfile.TemporaryDirectory() as root:
         for index, data in enumerate((b'first file', bytes(range(256))*2048)):
             declaration = dict(request_key='file_'+str(index), recipient=policy.recipients[0],
                                filename='fixture.bin', mime_type='application/octet-stream',
-                               caption=policy.caption_prefix+' שלום <>&\u2028', size=len(data),
+                               caption=(policy.caption_prefix+' שלום <>&\u2028' if index == 0 else
+                                        policy.caption_prefix+'\x01'*(2048-len(policy.caption_prefix.encode()))), size=len(data),
                                sha256=hashlib.sha256(data).hexdigest())
             first = manager.begin(declaration)
             assert manager.begin(declaration) == first

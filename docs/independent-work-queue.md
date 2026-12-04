@@ -25,6 +25,9 @@ no questions or blocked status while independent work remains.
   remains open. The versioned Python/Go provider and explicit v2 service lifecycle
   now pass fake-backend integration; trusted provisioning, daemon selection and
   matching MCP schemas remain open.
+  Strict v2 configuration parsers now agree across Python/Go, and the v2 provider
+  uses its real bounded private listener in integration tests. Activation wiring
+  remains pending; v1 provisioning rejects v2 until that wiring is complete.
 - [ ] Complete durable uncertain-write reconciliation without automatic resends;
   distinguish upstream writes from dedicated job-based writes.
 - [ ] Define and implement safe metadata retention/compaction without erasing

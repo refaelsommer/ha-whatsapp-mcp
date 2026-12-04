@@ -31,6 +31,7 @@ class MediaAdmissionPolicy:
                 or any(not isinstance(v, str) or not re.fullmatch(r'[0-9]+(?:-[0-9]+)?@(s\.whatsapp\.net|g\.us)', v) for v in self.recipients)
                 or len(set(self.recipients)) != len(self.recipients)
                 or type(self.starts) is not int or type(self.expires) is not int
+                or not 0 <= self.starts < self.expires <= 253402300799
                 or not 0 < self.expires-self.starts <= 7*86400
                 or type(self.max_file_bytes) is not int or not 1 <= self.max_file_bytes <= 2_000_000_000
                 or type(self.max_active_jobs) is not int or not 1 <= self.max_active_jobs <= 64

@@ -6,6 +6,18 @@ identities. Existing exact-file pilot clients retain their v1 contract.
 
 ## Implemented boundary
 
+Explicit Python and Go v2 configuration parsers accept exactly `version: 2`,
+`policy`, `quota` and `reserve`. The policy requires all nine fields: `account`,
+`approval`, `recipients`, `starts`, `expires`, `max_file_bytes`,
+`max_active_jobs`, `job_seconds`, `caption_prefix`. Empty caption prefix is allowed
+but must be explicit. Configuration is UTF-8 JSON, bounded to 16 KiB, with no
+duplicate/unknown/null fields. Account must match the supervisor's account.
+Quota must cover one maximum-size file and be at most 2,000,000,000 bytes;
+reserve must be 64 MiB–2,000,000,000 bytes. Policy timestamps are nonnegative
+integer Unix seconds through year 9999; the policy window is at most seven days,
+and each job lasts at most one hour. Existing v1 parsers reject v2 input.
+These parsers are not yet selected by production provisioning or the daemon.
+
 `MediaAdmissionPolicy` comes from trusted configuration. It fixes the account,
 approved canonical recipients, policy interval, maximum file bytes, active-job
 cap, per-job lifetime and optional caption prefix. The atomic ledger records the
@@ -71,6 +83,9 @@ additional requirement. One account-wide dispatch lock covers all file grants.
 The provider does not implement durable idempotency: only the coordinator may
 dispatch, after claiming its ledger job. Never call this private provider as a
 retry shortcut.
+The explicit v2 Unix listener allows headers up to 24 KiB to carry the bounded
+declaration, while the v1 limit remains 8 KiB. Integration tests use the actual
+listener with a maximum UTF-8 caption whose JSON escapes exceed the old limit.
 
 `MediaService(..., protocol='v2')` now explicitly binds an admission policy,
 manager, v2 socket, background worker and v2 provider client. Protocol/scope

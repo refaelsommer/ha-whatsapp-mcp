@@ -34,7 +34,7 @@ func (p MediaAdmissionPolicy) fingerprint() (string, error) {
 	id := regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 	jid := regexp.MustCompile(`^[0-9]+(?:-[0-9]+)?@(s\.whatsapp\.net|g\.us)$`)
 	if !id.MatchString(p.Account) || !id.MatchString(p.Approval) || len(p.Recipients) < 1 || len(p.Recipients) > 1000 ||
-		p.Expires <= p.Starts || p.Expires-p.Starts > 7*86400 || p.MaxFileBytes < 1 || p.MaxFileBytes > 2000000000 ||
+		p.Starts < 0 || p.Expires <= p.Starts || p.Expires > 253402300799 || p.Expires-p.Starts > 7*86400 || p.MaxFileBytes < 1 || p.MaxFileBytes > 2000000000 ||
 		p.MaxActiveJobs < 1 || p.MaxActiveJobs > 64 || p.JobSeconds < 1 || p.JobSeconds > 3600 ||
 		!utf8.ValidString(p.CaptionPrefix) || len(p.CaptionPrefix) > 2048 {
 		return "", errors.New("invalid media admission policy")
@@ -59,7 +59,7 @@ func (p MediaAdmissionPolicy) fingerprint() (string, error) {
 func parseAdmissionGrant(raw []byte) (MediaProviderGrant, error) {
 	var empty MediaProviderGrant
 	denied := errors.New("invalid media declaration")
-	if len(raw) == 0 || len(raw) > 16384 || !utf8.Valid(raw) {
+	if len(raw) == 0 || len(raw) > 16384 || !utf8.Valid(raw) || !validMediaJSONUnicode(raw) {
 		return empty, denied
 	}
 	check := json.NewDecoder(bytes.NewReader(raw))

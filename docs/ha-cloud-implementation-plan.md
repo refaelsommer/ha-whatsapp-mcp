@@ -1577,3 +1577,31 @@ Validation: 181 local Python tests pass. All five patched Go package suites
 passed after adding the provider; the later service-path fixture passed in the
 targeted A/B provider integration run. A native run will cover the final combined
 revision, including image packaging.
+
+### Versioned configuration validation and real provider listener
+
+Native [run 47358045166](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47358045166)
+passed ARM64/AMD64 at `c00faff`, covering the provider/service integration.
+
+Added explicit v2 Python/Go configuration parsers with account binding, exact
+required fields, UTF-8 JSON, size/quota/reserve limits and policy validation.
+Cross-language fixture verdicts and policy fingerprints must match. They reject
+wrong account/version, duplicate/unknown/missing/null fields, unsafe bounds,
+fractional/boolean integer values and malformed escaped Unicode. Policy timestamp
+bounds prevent Go integer overflow and retain matching Python semantics.
+The v1 parsers still reject v2; production provisioning/daemon selection has not
+been switched.
+
+Added a dedicated v2 private listener with a 24 KiB header bound; v1 retains its
+8 KiB bound. The A/B Python-to-Go service tests now use this actual listener,
+including a maximum-length caption whose JSON escapes exceed the v1 header
+limit. No external listener, live grant, installed image or HA setting changed.
+
+Validation: all five local patched Go package suites passed, including shared
+Python/Go configuration verdicts. The Python suite initially exposed a
+wrong-protocol HTTP timing race: the server could close before the client wrote
+its body. The listener now consumes only the size-bounded, timeout-protected
+body before returning a route rejection; no invalid-route operation executes.
+The full 183-test suite then passed, and an additional delayed-body regression
+passed in the targeted three-test socket suite. Native validation of these
+latest changes remains pending.

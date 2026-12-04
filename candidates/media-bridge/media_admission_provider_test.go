@@ -7,7 +7,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -188,25 +187,15 @@ func TestMediaAdmissionProviderPythonIntegration(t *testing.T) {
 			}
 			defer os.RemoveAll(root)
 			socket := filepath.Join(root, "provider.sock")
-			listener, err := net.Listen("unix", socket)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err = os.Chmod(socket, 0600); err != nil {
-				t.Fatal(err)
-			}
 			now := time.Now().Unix()
 			policy := MediaAdmissionPolicy{Account: account, Approval: "approved", Recipients: []string{alice}, Starts: now - 1, Expires: now + 600,
 				MaxFileBytes: 1000000, MaxActiveJobs: 2, JobSeconds: 300, CaptionPrefix: "🤖"}
 			fake := &streamProviderFake{}
-			handler, err := NewMediaAdmissionProviderHandler(fake, Options{AllowRecipients: []string{alice}}, policy, nil)
+			provider, err := StartMediaAdmissionProvider(socket, fake, Options{AllowRecipients: []string{alice}}, policy, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
-			server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second}
-			defer server.Close()
-			done := make(chan error, 1)
-			go func() { done <- server.Serve(listener) }()
+			defer provider.server.Close()
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, "python3", filepath.Join(os.Getenv("CLOUD_READ_TEST_REPO"), "tests/integration/media_admission_provider_fixture.py"), socket)
@@ -215,8 +204,9 @@ func TestMediaAdmissionProviderPythonIntegration(t *testing.T) {
 			if output, err := cmd.CombinedOutput(); err != nil {
 				t.Fatalf("Python v2 integration: %v %s", err, output)
 			}
-			server.Close()
-			<-done
+			if err := provider.Shutdown(ctx); err != nil {
+				t.Fatal(err)
+			}
 			if fake.delivered != 3 || string(fake.uploaded) != "service fixture" {
 				t.Fatal("wrong send count or payload size")
 			}

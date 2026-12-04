@@ -4200,3 +4200,8 @@ run: six passed, one explicitly skipped because this host is macOS. The earlier
 full 578-test result does not cover this new Linux test. Native execution is
 required; no Linux result or actual Pi cleanup is inferred from the local skip.
 No HA files, live grants, services or notifications were touched.
+
+Linux descriptor fixture native run `47434017333` is active on exact source
+`535afed78abc0106ad74624c76576b05b57ade2d`. Managed sequence run `47433308719`
+passed on `7f71a49bf9fbf9c3f722ac3e36625406573412b6`; prior audit run
+`47433767396` remains active and does not contain the new Linux fixture.

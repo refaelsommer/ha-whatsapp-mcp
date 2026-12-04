@@ -610,3 +610,7 @@ passed; actual Pi storage/process inspection remains an external acceptance gate
 Added real Linux `/proc` acceptance coverage for unlinked payloads and duplicate
 handles. This new test is explicitly skipped on macOS; wait for native CI evidence
 before treating it as passed. Actual HA namespace/storage acceptance remains open.
+
+Managed sequence native run `47433308719` passed. Actual Linux descriptor
+fixture run `47434017333` is active on `535afed`; do not substitute the earlier
+audit run for evidence of that new test.

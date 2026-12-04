@@ -6,6 +6,10 @@ on:
         description: Validate the unshipped reaction candidate without publishing or deployment
         type: boolean
         default: false
+      large_payload:
+        description: Measure a real 2 GB synthetic payload-store round trip (no network or WhatsApp)
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -26,6 +30,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Python tests
         run: python3 -m unittest discover -s tests -q
+      - name: Measure 2 GB local payload storage
+        if: ${{ inputs.large_payload }}
+        run: python3 tests/integration/measure_media_payload.py --bytes 2000000000
       - name: Build pilot
         run: docker build --build-arg TARGETARCH=${{ matrix.arch }} --tag wa-cloud-pilot:test whatsapp_mcp_gateway
       - name: Verify pinned tunnel executable

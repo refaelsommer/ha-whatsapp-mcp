@@ -40,6 +40,8 @@ It allocates real temporary disk space, uses bounded chunks, verifies bytes/hash
 retry behavior and release, and prints timings/peak process RSS. The Darwin run
 passed at 2 GB with 18,333,696-byte peak RSS. This is not a tunnel, Pi, WhatsApp or
 production transfer benchmark; those acceptance gates remain open.
+The manual native workflow accepts `large_payload=true` to repeat this measurement
+on both ARM64 and AMD64. It is off by default and never sends data to WhatsApp.
 
 Each existing account container owns its Go WhatsApp process and one unprivileged
 Python media process. The gateway continues supervising the existing private

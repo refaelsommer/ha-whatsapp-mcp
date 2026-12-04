@@ -1314,3 +1314,11 @@ The bounded download approval expired at 14:02:47Z without independent download
 results received in this thread. No post-expiry WhatsApp calls were made. Obtain
 any existing Dot execution evidence before proposing a new bounded window;
 never infer that it ran or renew permissions automatically.
+
+### Optional native large-payload measurement
+
+The manual cloud-pilot workflow now has a default-off `large_payload` input for
+the real 2 GB storage-only test on both native architectures. It uses synthetic
+data and no WhatsApp or HA endpoints. The complete local Python suite now passes
+152 tests, including the account TMPDIR inspection correction. Native measurement
+results must be recorded separately from end-to-end transfer acceptance.

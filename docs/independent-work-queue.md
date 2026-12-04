@@ -72,19 +72,21 @@ no questions or blocked status while independent work remains.
   now identify mixed reviewed bundles without claiming live compatibility.
   `scripts/cloud_setup_report.py` combines both snapshots into one readable
   A/B/gateway report, with secret-free output and independent failure gates.
+  A standalone HTML view now displays the same results, visually checked at
+  desktop and actual 390-pixel mobile viewport widths. It is not an HA installer.
   Supported Supervisor behavior is now documented; the offline rollout planner
   rejects store-version mismatches and unsafe downgrade assumptions.
   Installer UI, coordinated upgrade execution and live partial-upgrade recovery
   remain unfinished.
-- [ ] Prepare automated direct-test tooling with exact marker/source binding,
+- [x] Prepare automated direct-test tooling with exact marker/source binding,
   bounded observation and no response loops. Distinguish direct delivery from
   owner-authored invocation and from Dot cloud execution provenance.
   The direct-delivery CLI now binds exact marker/account/receipt/window and
   reuses the persistent send ledger. Six synthetic tests cover both directions,
   retries, uncertain restart outcomes and negative observations. Six paired
   real TLS/MCP cases now pass locally using synthetic WhatsApp delivery, including
-  process restart and receiver-authentication failure. Native validation and
-  separately approved live execution remain pending.
+  process restart and receiver-authentication failure. Native run 47378579817
+  passed both architectures; separately approved live execution remains pending.
 - [ ] Complete operator/account-portability instructions and synchronize HA
   Documentation tabs and release notes with the final candidate.
   Generic A/B HA documentation entry points now exist; Dot and gateway guides

@@ -41,6 +41,20 @@ class SetupReportTests(unittest.TestCase):
                 for label in ('Person A:', 'Person B:', 'Gateway:'):
                     self.assertIn(label, result.stdout)
 
+    def test_html_report_is_standalone_and_omits_private_snapshot_values(self):
+        result=subprocess.run([sys.executable,str(SCRIPT),'--html'],input=json.dumps(snapshot()),text=True,capture_output=True)
+        self.assertEqual(result.returncode,0)
+        self.assertEqual(result.stderr,'')
+        self.assertTrue(result.stdout.startswith('<!doctype html>'))
+        for text in ('Person A','Person B','Cloud gateway','Live access is not verified','Content-Security-Policy'):
+            self.assertIn(text,result.stdout)
+        for forbidden in ('PRIVATE','private-host','<script','<form','tunnel_'+'a'*32):
+            self.assertNotIn(forbidden,result.stdout)
+        value=snapshot();del value['configuration']['accounts']['person-b']
+        result=subprocess.run([sys.executable,str(SCRIPT),'--html'],input=json.dumps(value),text=True,capture_output=True)
+        self.assertEqual(result.returncode,2)
+        self.assertIn('Setup needs review',result.stdout)
+
     def test_partial_upgrade_or_configuration_failure_never_reports_pass(self):
         for failure in ('configuration', 'artifacts'):
             value = snapshot()

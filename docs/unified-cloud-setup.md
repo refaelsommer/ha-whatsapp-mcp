@@ -44,7 +44,16 @@ python3 scripts/cloud_setup_report.py < /private/path/combined-snapshot.json
 ```
 
 The default output is a readable Person A / Person B / Gateway checklist. Add
-`--json` for the combined machine-readable report. Exit 0 means both supplied
+`--json` for the combined machine-readable report, or `--html` for one offline
+setup page. The HTML contains no scripts, forms or remote assets; it shows the
+three component results and remaining acceptance steps together. For example:
+
+```sh
+python3 scripts/cloud_setup_report.py --html < /private/path/combined-snapshot.json > /private/path/setup-report.html
+```
+
+Open the generated file locally. It is a snapshot report, not an installed HA
+control panel or a live status monitor. Exit 0 means both supplied
 snapshots pass their static checks; exit 2 means attention is needed or input is
 invalid. A mixed artifact bundle cannot become a pass merely because credentials
 and configuration match. Output omits snapshot credentials, recipients, policy

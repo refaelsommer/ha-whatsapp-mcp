@@ -10,6 +10,7 @@ import sys
 
 from cloud_readiness import review as review_configuration, unique_pairs
 from cloud_artifact_check import review as review_artifacts
+from cloud_setup_html import render_html
 
 
 def review(snapshot):
@@ -52,7 +53,9 @@ def render_text(report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--json', action='store_true', help='Emit the combined machine-readable report')
+    format_group = parser.add_mutually_exclusive_group()
+    format_group.add_argument('--json', action='store_true', help='Emit the combined machine-readable report')
+    format_group.add_argument('--html', action='store_true', help='Emit one offline HTML setup page')
     args = parser.parse_args()
     try:
         raw = sys.stdin.buffer.read(2_100_001)
@@ -65,7 +68,7 @@ def main():
         else:
             print('Setup report unavailable: invalid snapshot or artifact catalog. No changes were made.')
         return 2
-    print(json.dumps(report, sort_keys=True) if args.json else render_text(report))
+    print(json.dumps(report, sort_keys=True) if args.json else render_html(report) if args.html else render_text(report))
     return 0 if report['result'] == 'snapshot_checks_pass' else 2
 
 

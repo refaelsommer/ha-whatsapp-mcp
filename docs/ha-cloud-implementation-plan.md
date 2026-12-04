@@ -2217,3 +2217,25 @@ Native direct-probe validation is running in
 [47378579817](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47378579817),
 source `4d49980`, reactions enabled. No success is claimed before the run completes;
 this workflow tests candidate builds but does not publish or deploy images.
+
+### Native direct-probe PASS and offline setup page
+
+Run 47378579817 completed successfully on source
+`4d49980df613ced0777a7a21134a19d84d84b285`: all four architecture/PostgreSQL jobs
+passed, including 234 Python tests per architecture and the paired TLS CLI
+fixture in the pinned Go suite. Direct-test tooling is prepared; approved live
+execution, owner invocation, Slack/Dot provenance and physical Mac-off evidence
+remain external acceptance gates.
+
+Added `cloud_setup_report.py --html`, a single offline page for Person A, Person B
+and gateway snapshot checks. It has no scripts, forms, credentials or remote
+assets and never claims installed/live readiness. Four setup-report subprocess
+tests pass. Visual checks passed at desktop width 1440 and an emulated actual
+390-pixel viewport with document scrollWidth=390. The initial CLI-only narrow
+screenshot was cropped by the browser's minimum window width; actual device
+metrics confirmed correct responsive wrapping and no horizontal overflow.
+This is an offline setup view, not the still-unimplemented HA installer/executor.
+
+Full local Python validation after the HTML report addition: 235 tests pass.
+All isolated visual-QA browser processes exited and their temporary profiles
+were removed. No HA notifications, configuration changes or live calls occurred.

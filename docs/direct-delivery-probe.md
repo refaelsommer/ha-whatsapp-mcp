@@ -2,7 +2,8 @@
 
 Status: operator CLI and bounded orchestration implemented. Six Python tests and
 six paired TLS/MCP cases pass locally, using synthetic WhatsApp delivery. Native
-architecture validation and approved live WhatsApp acceptance remain pending.
+ARM64/AMD64 validation passed run 47378579817; approved live WhatsApp acceptance
+remains pending.
 No live probe has been run. Existing expired pilot grants cannot be reused.
 
 This addresses direct MCP testing without requiring a Dot relay for the transport

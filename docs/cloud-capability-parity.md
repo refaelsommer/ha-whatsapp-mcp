@@ -105,6 +105,12 @@ Source inspection of the pinned upstream and both account patch sets establishes
 
 Required implementation and acceptance gates (not yet complete):
 
+An unshipped shared [storage candidate](../candidates/reactions/README.md) now
+implements latest-observed state, removal tombstones and deletion/expiration
+cleanup. Targeted SQLite tests pass. Event ingestion, canonical identity migration,
+MCP exposure and independent cloud acceptance remain pending; the checklist below
+is intentionally not marked complete on storage-only evidence.
+
 - [ ] Preserve exact Unicode text and captions through archive, MCP JSON and Dot:
       ordinary emoji, skin-tone modifiers, variation selectors, flags, ZWJ family
       sequences and mixed RTL text; include edited messages and quoted replies.

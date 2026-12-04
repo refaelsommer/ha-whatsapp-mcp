@@ -22,6 +22,7 @@ def main():
     parser.add_argument('--tunnel-binary',help='Optional verified tunnel-client v0.0.22 binary for local direct-transport acceptance')
     parser.add_argument('--test-pattern',help='Run only matching Go tests, with verbose evidence')
     parser.add_argument('--cloud-scope',action='store_true',help='Test the unshipped generic cloud permission middleware')
+    parser.add_argument('--reactions',action='store_true',help='Test the unshipped reaction storage candidate')
     args=parser.parse_args()
     repo=Path(__file__).resolve().parents[2]
     patches=['media-stream','activity-events','edit-events','invocation-events',
@@ -47,6 +48,10 @@ def main():
             subprocess.run(['patch','-p1','-i',str(a)],cwd=tree,check=True,stdout=subprocess.DEVNULL)
         if args.media_cleanup:
             subprocess.run(['patch','-p1','-i',str(repo/'candidates/media-download-cleanup.patch')],cwd=tree,check=True,stdout=subprocess.DEVNULL)
+        if args.reactions:
+            subprocess.run(['patch','-p1','-i',str(repo/'candidates/reactions/store.patch')],cwd=tree,check=True,stdout=subprocess.DEVNULL)
+            for source in (repo/'candidates/reactions').glob('*.go'):
+                shutil.copy(source,tree/'internal/store'/source.name)
         if args.cloud_scope:
             for source in (repo/'candidates/cloud-scope').glob('*.go'):
                 shutil.copy(source,tree/'internal/mcpserver'/source.name)

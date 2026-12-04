@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: MPL-2.0
+package store_test
+
+import (
+	"context"
+	"github.com/StephanMeijer/whatsapp-mcp/internal/db"
+	"github.com/StephanMeijer/whatsapp-mcp/internal/store"
+	"testing"
+)
+
+func TestReactionLatestStateAndRestart(t *testing.T) {
+	eachDB(t, func(t *testing.T, d *db.DB) {
+		s := openStore(t, d)
+		ctx := context.Background()
+		must(t, s.Save(ctx, nil, []store.Message{msg("chat", "m", 1, "👨‍👩‍👧‍👦 👍🏽")}))
+		r := store.Reaction{ChatJID: "chat", MessageID: "m", ReactorJID: "person", Emoji: "👍🏽", EventAt: 100, EventID: "a"}
+		changed, err := s.RecordReaction(ctx, r)
+		must(t, err)
+		if !changed {
+			t.Fatal("missing initial reaction")
+		}
+		changed, err = s.RecordReaction(ctx, r)
+		must(t, err)
+		if changed {
+			t.Fatal("duplicate changed state")
+		}
+		r.Emoji = "❤️"
+		r.EventAt = 200
+		r.EventID = "b"
+		_, err = s.RecordReaction(ctx, r)
+		must(t, err)
+		r.Emoji = ""
+		r.EventAt = 300
+		r.EventID = "c"
+		_, err = s.RecordReaction(ctx, r)
+		must(t, err)
+		s = openStore(t, d)
+		r.Emoji = "👍🏽"
+		r.EventAt = 100
+		r.EventID = "a"
+		changed, err = s.RecordReaction(ctx, r)
+		must(t, err)
+		if changed {
+			t.Fatal("old event restored removed reaction")
+		}
+		rows, err := s.MessageReactions(ctx, "chat", "m")
+		must(t, err)
+		if len(rows) != 0 {
+			t.Fatal("removal not preserved")
+		}
+		r.Emoji = "👨‍👩‍👧‍👦"
+		r.EventAt = 400
+		r.EventID = "d"
+		_, err = s.RecordReaction(ctx, r)
+		must(t, err)
+		rows, err = s.MessageReactions(ctx, "chat", "m")
+		must(t, err)
+		if len(rows) != 1 || rows[0].Emoji != r.Emoji {
+			t.Fatal("unicode changed")
+		}
+	})
+}
+
+func TestReactionIsolationAndDeletion(t *testing.T) {
+	eachDialect(t, func(t *testing.T, s *store.Store) {
+		ctx := context.Background()
+		must(t, s.Save(ctx, nil, []store.Message{msg("first", "m", 1, "first"), msg("second", "m", 1, "second")}))
+		r := store.Reaction{ChatJID: "first", MessageID: "m", ReactorJID: "person", Emoji: "👍", EventAt: 100, EventID: "a"}
+		_, err := s.RecordReaction(ctx, r)
+		must(t, err)
+		rows, err := s.MessageReactions(ctx, "second", "m")
+		must(t, err)
+		if len(rows) != 0 {
+			t.Fatal("cross-chat reaction")
+		}
+		_, err = s.MarkDeleted(ctx, "first", "m")
+		must(t, err)
+		r.EventAt = 200
+		r.EventID = "b"
+		changed, err := s.RecordReaction(ctx, r)
+		must(t, err)
+		if changed {
+			t.Fatal("reaction accepted after deletion")
+		}
+		if _, err = s.MessageReactions(ctx, "first", "m"); err == nil {
+			t.Fatal("deleted target readable")
+		}
+	})
+}
+
+func TestReactionExpiryPurgesRows(t *testing.T) {
+	eachDB(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		s := openStore(t, d)
+		m := msg("chat", "m", 1, "temporary")
+		m.ExpiresAt = 5
+		must(t, s.Save(ctx, nil, []store.Message{m}))
+		_, err := s.RecordReaction(ctx, store.Reaction{ChatJID: "chat", MessageID: "m", ReactorJID: "person", Emoji: "👍", EventAt: 100, EventID: "a"})
+		must(t, err)
+		_, err = s.ExpireMessages(ctx, 5)
+		must(t, err)
+		var count int64
+		must(t, d.Gorm.Model(&store.Reaction{}).Count(&count).Error)
+		if count != 0 {
+			t.Fatal("expired reaction retained")
+		}
+	})
+}

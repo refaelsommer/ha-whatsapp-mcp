@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: MPL-2.0
+package store
+
+import (
+	"context"
+	"errors"
+	"unicode/utf8"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+)
+
+// Reaction is the latest observed state for a reactor on an archived message.
+// Empty Emoji is a removal tombstone, retained to reject older replays.
+// EventAt is the sender's event time in milliseconds, not ingestion time.
+// Equal timestamps use EventID as a deterministic tie-break, not proof of order.
+type Reaction struct {
+	ChatJID    string `gorm:"column:chat_jid;primaryKey"`
+	MessageID  string `gorm:"primaryKey"`
+	ReactorJID string `gorm:"column:reactor_jid;primaryKey"`
+	Emoji      string `gorm:"not null"`
+	EventAt    int64  `gorm:"not null"`
+	EventID    string `gorm:"not null"`
+}
+
+// RecordReaction accepts canonical identities from the event adapter. It does
+// not establish read authorization. Unknown/deleted targets are ignored; the
+// future ingestion layer must explicitly track missing-target coverage gaps.
+func (s *Store) RecordReaction(ctx context.Context, r Reaction) (bool, error) {
+	if r.ChatJID == "" || r.MessageID == "" || r.ReactorJID == "" || r.EventID == "" ||
+		r.EventAt <= 0 || len(r.Emoji) > 128 || !utf8.ValidString(r.Emoji) {
+		return false, errors.New("invalid reaction event")
+	}
+	changed := false
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var target Message
+		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("chat_jid = ? AND message_id = ? AND deleted = ?", r.ChatJID, r.MessageID, false).Take(&target).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		result := tx.Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "chat_jid"}, {Name: "message_id"}, {Name: "reactor_jid"}},
+			DoUpdates: clause.AssignmentColumns([]string{"emoji", "event_at", "event_id"}),
+			Where:     clause.Where{Exprs: []clause.Expression{clause.Expr{SQL: "excluded.event_at > reactions.event_at OR (excluded.event_at = reactions.event_at AND excluded.event_id > reactions.event_id)"}}},
+		}).Create(&r)
+		changed = result.RowsAffected > 0
+		return result.Error
+	})
+	return changed, err
+}
+
+// MessageReactions returns active observed reactions, never removal tombstones.
+// An empty result does not prove complete historical reaction coverage.
+func (s *Store) MessageReactions(ctx context.Context, chat, id string) ([]Reaction, error) {
+	if _, err := s.MessageByID(ctx, chat, id); err != nil {
+		return nil, err
+	}
+	var result []Reaction
+	// Repeat target visibility in the query so a concurrent deletion cannot expose
+	// metadata after the initial existence check.
+	visible := s.db.Model(&Message{}).Select("1").Where("chat_jid = ? AND message_id = ? AND deleted = ?", chat, id, false)
+	err := s.db.WithContext(ctx).Where("chat_jid = ? AND message_id = ? AND emoji <> '' AND EXISTS (?)", chat, id, visible).
+		Order("reactor_jid ASC").Find(&result).Error
+	return result, err
+}

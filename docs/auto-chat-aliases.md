@@ -1,4 +1,4 @@
-# Automatic chat aliases — Personal A and B
+# Automatic chat aliases — Person A and B
 
 ## Contract
 
@@ -33,7 +33,7 @@ Existing 0.1.16 automatic tags remain valid after upgrading.
 | `chat_jid` in `POST /media-download` | Existing authenticated TLS binary-download route |
 
 Pass the alias directly in the existing parameter. No new tool or parameter is
-required. For example, call `list_messages` on the Personal A MCP with:
+required. For example, call `list_messages` on the Person A MCP with:
 
 ```json
 {"chat_jid":"AUTO_668698A590F004E919B60AFF","limit":20}
@@ -218,10 +218,10 @@ Clean patch application, Python parity tests and the affected Go suites verify
 the updated instruction patch. Dot approval-state persistence is the receiving
 agent's responsibility, not an implemented MCP endpoint.
 
-### Personal B permission parity (0.1.23)
+### Person B permission parity (0.1.23)
 
-Personal B 0.1.23 restores the same invocation-based recipient policy as
-Personal A 0.1.21. It supersedes B 0.1.22's restriction to a nonempty static
+Person B 0.1.23 restores the same invocation-based recipient policy as
+Person A 0.1.21. It supersedes B 0.1.22's restriction to a nonempty static
 recipient list. Both adapters set `HA_DOT_INVOCATION_SEND=true` and derive
 read-only mode from `allow_send` alone. The effective allowlist still restricts
 writes when the manual list is empty; invocation is not permission to write
@@ -250,7 +250,7 @@ unchanged. Do not include the original content or message ID in Slack.
 
 ## Sending documents and media to an alias
 
-Version 0.1.26 adds `send_media.source_url` to both Personal A and Personal B.
+Version 0.1.26 adds `send_media.source_url` to both Person A and Person B.
 Use the AUTO alias as `recipient` in the same account that emitted its trigger.
 The existing one-time Dot approval above still applies. Follow the
 [large-file contract and additional Dot prompt](large-media-send.md) for public

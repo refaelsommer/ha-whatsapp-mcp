@@ -1,9 +1,13 @@
-# Sending large files with Dot — Personal A and Personal B
+# Sending large files with Dot — Person A and Person B
 
 Status: released as **0.1.26** for both accounts; live HA transfer verification pending.
 Both account builds include the same `large-media-send.patch`. Installed 0.1.25
 images do not expose `source_url`; update both apps to 0.1.26
 and reconnect Dot so it refreshes the MCP tool schema.
+
+For the installed Python bridge, local PDF commands and account restrictions,
+start with the [Dot operating guide](dot-operating-guide.md). The bridge supports
+`send_media --file` for local files up to 16 MiB without an HTTPS URL.
 
 ## Tool contract
 
@@ -67,7 +71,7 @@ URL upload path; it does not delete user-owned files supplied through `path`.
 
 ## Prompt for Dot
 
-> When I ask you to send a file, select the correct Personal A or Personal B MCP
+> When I ask you to send a file, select the correct Person A or Person B MCP
 > and the approved recipient JID or AUTO alias. Preserve the existing one-time
 > chat-name and writing-approval workflow for a newly unapproved chat; reuse a
 > valid saved approval thereafter.
@@ -110,7 +114,7 @@ actions list" is not itself evidence of a particular setting or policy denial.
 Do not repeatedly change HA versions or recipient settings when the server
 already advertises `send_media` and sending is enabled.
 
-Diagnose these layers separately for Personal A and Personal B:
+Diagnose these layers separately for Person A and Person B:
 
 1. **Server:** `tools/list` includes `send_media` and its `source_url` input.
 2. **Client runtime:** the actual callable tool catalog includes this account's
@@ -150,7 +154,7 @@ Official client references:
 
 Diagnostic prompt for Dot:
 
-> Identify which computer/environment and connection provide Personal A and B.
+> Identify which computer/environment and connection provide Person A and B.
 > For each, report whether `send_media` appears in your actual callable runtime
 > catalog, its exact namespaced tool name if present, and any concrete discovery
 > or policy error. Do not count a manually fetched `tools/list` as runtime access.

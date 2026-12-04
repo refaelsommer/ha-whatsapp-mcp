@@ -2,15 +2,35 @@
 
 Experimental HAOS wrapper for [Stephan Meijer's whatsapp-mcp](https://github.com/StephanMeijer/whatsapp-mcp), pinned to 0.6.1. For authorized personal accounts only. Unofficial companion protocol may cause WhatsApp account restriction. No affiliation with WhatsApp or upstream.
 
+## Start here — current behavior
+
+**For Dot and other assistants: [read the operating guide](docs/dot-operating-guide.md).**
+It documents Person A / Person B selection, exact local commands, discovery,
+permissions, invocation aliases, text, media, cleanup and troubleshooting.
+
+Current server release: **0.1.26** for both accounts. Local client media support
+also requires the updated Python bridge and `clients/media_args.py`; updating HA
+alone does not update a client-side command list. Local PDF validation and
+server discovery passed for both accounts; no media was sent during that check.
+A real 2 GB transfer remains unverified.
+
+- [Complete Dot operating guide](docs/dot-operating-guide.md)
+- [Invocation aliases and one-time approval](docs/auto-chat-aliases.md)
+- [Large-media protocol and storage contract](docs/large-media-send.md)
+
+The sections below record installation background and version history. Historical
+limits and pending checks describe those releases; use the guides above for the
+current contract.
+
 Two separate app slugs run independent archives, sessions and random credentials. The initial release is read-only, with group administration disabled and disappearing-message expiration enabled. Each account holder must authorize linking. Do not use on another person's account without their consent.
 
 ## Installation and status
 
-This repository is a local prototype until an HAOS ARM64 runtime build and pairing test has passed. It can be added to the HA app store if the repository is accessible to Supervisor. Install Personal A first, start it, open its HA ingress panel, then scan its QR. Personal B is independent. Neither app publishes an MCP port by default. Version 0.1.2 supports optional TLS-only port 8443 with an explicit local IP in tls_host and a persistent self-signed certificate. Obtain the public certificate via authenticated HA ingress at /certificate, pin it in the client, and keep the network private. Do not open the port to the internet or disable protection. The QR is shown through authenticated Home Assistant ingress.
+The initial release was a local prototype; current releases use verified pre-built ARM64 and AMD64 images. It can be added to the HA app store if the repository is accessible to Supervisor. Install Person A first, start it, open its HA ingress panel, then scan its QR. Person B is independent. Neither app publishes an MCP port by default. Version 0.1.2 supports optional TLS-only port 8443 with an explicit local IP in tls_host and a persistent self-signed certificate. Obtain the public certificate via authenticated HA ingress at /certificate, pin it in the client, and keep the network private. Do not open the port to the internet or disable protection. The QR is shown through authenticated Home Assistant ingress.
 
 The upstream MCP endpoint is /mcp with a per-install Bearer token kept in /data/mcp-token. Set a separately generated strong random token in the private HA app configuration if you need to provision a client; the adapter rejects tokens shorter than 32 characters. A secure private transport is required before connecting a client; no direct public endpoint is configured here. The HA ingress panel intentionally never displays the secret or proxies arbitrary MCP requests. Pairing and runtime behavior must be tested on HAOS before enabling a client route. Do not copy credentials or databases to Git.
 
-Historical messages depend on the history returned by WhatsApp; historical attachments may no longer be downloadable. Image/audio behavior needs verification using harmless test files. The upstream archive persists messages in SQLite, and will require a bounded retention policy before production use. No automatic sending or monitoring is enabled in this prototype.
+Historical messages depend on the history returned by WhatsApp; historical attachments may no longer be downloadable. Image/audio behavior needs verification using harmless test files. The upstream archive persists messages in SQLite, and will require a bounded retention policy before production use. Automatic monitoring and invocation behavior require the optional configuration described below.
 
 Version 0.1.3 adds opt-in write access restricted to an explicit recipient allowlist (JIDs or phone numbers). Leave sending disabled unless the account holder authorizes it. Group administration stays disabled. The upstream send-enabled mode includes other message actions such as read receipts and deletion; clients must restrict use to approved actions.
 
@@ -40,7 +60,7 @@ and restart to disable. Restarting does not replay old messages.
 
 The linked WhatsApp client's **live message event** supplies a canonical chat ID to a private local socket after the message is archived. History sync does not generate notifications. The add-on uses a constant-time lookup against the configured watch map (up to 200 chat IDs per account). It does not scan chat histories to detect activity. Only a configured label goes to Slack; neither chat IDs, phone numbers, message content nor media are sent to Slack. Outgoing assistant-signed messages are suppressed to avoid feedback loops; human messages from linked devices are eligible. Activity is coalesced at most once per minute, so a burst can produce a single signal containing several labels. Slack/Dot may apply additional delivery or automation rate limits.
 
-Set `slack_watch_chats` to a JSON object of opaque labels and exact, authorized chat IDs in the add-on Configuration. For example (fictional IDs): `{"PROJECT":"12345@g.us","CONTACT":"123456789@s.whatsapp.net"}`. Keep the configured `slack_watch_chat` for a legacy `ORTAL` label if desired. Configure a private Slack channel using the authorized `slack_bot_token` and `slack_channel` fields. Keep the map and downstream automation scopes aligned when adding or removing chats; update the configuration and restart, not the software version. A watch entry does not grant permission to send a message. The separate send allowlist is unchanged. The emitted format is `DOT-WA-ACTIVITY PROJECT,CONTACT` (labels sorted; no payload). Only trusted bot/channel events should be consumed, and the receiving automation must resolve each label against its own authorized job scope before reading anything.
+Set `slack_watch_chats` to a JSON object of opaque labels and exact, authorized chat IDs in the add-on Configuration. For example (fictional IDs): `{"PROJECT":"12345@g.us","CONTACT":"123456789@s.whatsapp.net"}`. Keep the configured `slack_watch_chat` for an existing legacy label if needed. Configure a private Slack channel using the authorized `slack_bot_token` and `slack_channel` fields. Keep the map and downstream automation scopes aligned when adding or removing chats; update the configuration and restart, not the software version. A watch entry does not grant permission to send a message. The separate send allowlist is unchanged. The emitted format is `DOT-WA-ACTIVITY PROJECT,CONTACT` (labels sorted; no payload). Only trusted bot/channel events should be consumed, and the receiving automation must resolve each label against its own authorized job scope before reading anything.
 
 Tests: `python3 -m unittest discover -s tests -v` checks the watch map and local socket routing without contacting WhatsApp or Slack.
 
@@ -53,24 +73,24 @@ history synchronization, failed/stale edits and assistant-prefixed outgoing
 edits. The 60-second aggregation remains in effect. Message IDs, text and edit
 timestamps remain in the private archive instead of being sent to Slack.
 
-### Explicit personal assistant invocation (Personal A 0.1.11)
+### Explicit personal assistant invocation (Person A 0.1.11)
 
 In explicitly configured personal/family routes, a live owner-authored message
 or a successfully applied edit containing the phrase "העוזר האישי שלי"
 emits an additional content-free `DOT-WA-INVOKE LABEL` notification.
 It is independently coalesced for five seconds; the existing 60-second
 activity notification behavior and recipient permissions are unchanged.
-Unknown and work routes are not included, and Personal B is unchanged.
+Unknown and work routes are not included, and Person B is unchanged.
 A notification is a wake-up hint, not authority to send or change permissions.
 
-Personal A 0.1.12 adds the optional `invocation_names` configuration field.
+Person A 0.1.12 adds the optional `invocation_names` configuration field.
 Set it to comma-separated literal names, such as `העוזר האישי שלי,דוט שלי`.
 Whitespace around each name is ignored, matching is case-insensitive, and
 empty entries do not match anything. An empty field disables only invocation
 signals; the existing activity triggers and permissions are unchanged.
-Restart Personal A after saving the configuration.
+Restart Person A after saving the configuration.
 
-Both Personal A and B 0.1.13 support `invocation_names` and `account_label`.
+Both Person A and B 0.1.13 support `invocation_names` and `account_label`.
 The defaults in 0.1.14 are PERSONAL_A and PERSONAL_B respectively; the labels are editable
 uppercase ASCII aliases. Invocation signals now carry both the account and
 the configured chat alias, for example `DOT-WA-INVOKE PERSONAL_A SELF` or
@@ -78,7 +98,7 @@ the configured chat alias, for example `DOT-WA-INVOKE PERSONAL_A SELF` or
 existing subscriptions. Account B remains read-only in its configuration.
 No message text, phone numbers or credentials are sent to Slack.
 
-### Automatic invocation registration (0.1.16, Personal A and B)
+### Automatic invocation registration (0.1.16, Person A and B)
 
 When you write a configured `invocation_names` literal in an unregistered direct
 or group chat, the container creates a random, stable `AUTO_<24 hex characters>`
@@ -122,7 +142,7 @@ account's private automatic map, merged with its manual map. Slack does not
 receive or resolve this mapping. Version 0.1.16 did not provide MCP alias resolution. Version 0.1.17 resolves
 automatic tags directly in existing MCP tools; see the guide below. Do not infer permission to send from a watch entry.
 
-**Update:** install version 0.1.16 for Personal A and Personal B in HA. Installing
+**Update:** install version 0.1.16 for Person A and Person B in HA. Installing
 the software requires the normal app restart; registering subsequent chats
 does not. Keep each app's persistent data to preserve its automatic tags.
 
@@ -136,7 +156,7 @@ path. Live HAOS/WhatsApp/Slack delivery remains to be verified after installatio
 
 Both accounts now accept registered `AUTO_...` tags directly in existing MCP
 chat/recipient parameters. For example, Dot can call `list_messages` with
-`{"chat_jid":"AUTO_668698A590F004E919B60AFF","limit":20}` on Personal A.
+`{"chat_jid":"AUTO_668698A590F004E919B60AFF","limit":20}` on Person A.
 The MCP resolves the tag privately, reads that chat, and returns the normal
 result. Live registrations require no restart or reconnect. Unknown tags fail
 explicitly; sending permissions and read-only configuration are unchanged.
@@ -202,10 +222,10 @@ limits. Oversize downloads consistently report a limit error whether detected
 from metadata, actual file size, or the bounded file writer. The media tests now
 exercise the correct inline and stream limits and are included in the build.
 
-### Personal B permission parity (0.1.23)
+### Person B permission parity (0.1.23)
 
-Personal B now uses the same recipient policy as Personal A 0.1.21.
-This supersedes Personal B 0.1.22's explicit-list-only restriction:
+Person B now uses the same recipient policy as Person A 0.1.21.
+This supersedes Person B 0.1.22's explicit-list-only restriction:
 owner-invoked chats extend the effective recipient allowlist live, and an empty
 manual list no longer forces the account into read-only mode when
 `allow_send: true`. An empty manual list still does not authorize arbitrary
@@ -213,11 +233,11 @@ chats: only invoked recipients and the existing self-chat exception qualify.
 
 The account-wide `allow_send` switch remains required, and Dot still obtains
 and remembers one-time chat-name and writing approval. Typing retains its
-shared explicit-recipient requirement. Personal B keeps its own account label,
+shared explicit-recipient requirement. Person B keeps its own account label,
 credentials, archive and registry. This release changes shipped code only;
-it does not change live HA settings. Update Personal B to 0.1.23 to use it.
+it does not change live HA settings. Update Person B to 0.1.23 to use it.
 
-### Same-chat reply context (0.1.24, Personal A and B)
+### Same-chat reply context (0.1.24, Person A and B)
 
 Both apps return an optional `reply_to` field on archived messages. It is the
 opaque WhatsApp message ID of the message quoted by a same-chat reply, not the
@@ -246,8 +266,8 @@ first release was built on GitHub Actions and both ARM64 and AMD64 manifests
 and their layers were verified accessible anonymously. Existing app options
 and session storage are unchanged.
 
-The **Build release images** GitHub Actions workflow builds Personal A and
-Personal B on native ARM64/AMD64 runners, executes the existing Go tests
+The **Build release images** GitHub Actions workflow builds Person A and
+Person B on native ARM64/AMD64 runners, executes the existing Go tests
 during each build, and publishes versioned multi-architecture images to
 GitHub Container Registry. It takes a candidate version as input; the
 distributed images contain source-built binaries, not WhatsApp session
@@ -267,7 +287,7 @@ Official reference: https://contributors.home-assistant.io/apps/guides/publishin
 
 ### Large outgoing documents (0.1.26)
 
-Both Personal A and Personal B now include a source-level `send_media.source_url`
+Both Person A and Person B now include a source-level `send_media.source_url`
 implementation for documents up to 2,000,000,000 bytes. Large photos/videos use
 `kind: "document"`; inline sends and native media retain their 16 MiB limit.
 The HTTPS source streams into an immediately unlinked encrypted temporary file,

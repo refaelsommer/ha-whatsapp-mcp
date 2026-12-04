@@ -2005,3 +2005,9 @@ family-emoji output. PostgreSQL subtests explicitly skip without a configured
 test database; no PostgreSQL or live WhatsApp evidence is claimed. Docs now
 distinguish the published, uninstalled 0.1.31 reaction baseline from this newer
 source. No runtime permission, deployment or notification changed.
+
+The targeted cloud-conflict/Unicode and concurrent-deletion checks passed.
+Native [run 47371363230](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47371363230)
+was dispatched for exact source `f5e0f81a1665625179e01b44d02bfd255347e3da`
+with reactions enabled and large payload disabled; last observed queued, not
+passed. It tests candidate builds without publishing or deployment.

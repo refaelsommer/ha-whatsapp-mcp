@@ -401,3 +401,24 @@ is local-only and not part of this source snapshot.
 This run built disposable images; it did not publish immutable release artifacts
 or deploy HA. The proposed live fixture/recipient scope is in
 [the acceptance proposal](cloud-media-acceptance-proposal.md) and is not approved.
+
+## Read-only runtime payload audit
+
+`scripts/audit_media_payloads.py` is a metadata-only Linux-container inspector.
+Run it independently in each account container after release, supplying the
+actual Nginx client-body and proxy-body temp directories from its compiled/configured
+settings via repeated `--proxy-dir` arguments. Do not guess those directories.
+It checks named upload/download temps and open `/proc/*/fd` payload descriptors,
+including unlinked files. It never reads file contents, databases, configuration,
+process command lines or credentials and reports counts, not private paths.
+
+Missing paths, unreadable process descriptors or unspecified proxy paths yield
+`inconclusive`, not a clean result. A zero report is point-in-time evidence for
+the inspected container paths only; it does not prove all HA storage, backups,
+WhatsApp or recipient devices are empty. Record observation time and account,
+then inspect the gateway/host storage separately using its actual temp paths.
+A terminal error means cleanup has not yet been physically verified.
+
+At the current pilot, HA reports its installed SSH/Web Terminal app in `error`
+state, so direct container inspection is not yet available through that app.
+No permission weakening, shell repair or additional app startup has been performed.

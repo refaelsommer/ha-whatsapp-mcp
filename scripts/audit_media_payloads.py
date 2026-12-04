@@ -1,0 +1,107 @@
+"""Read-only, metadata-only Linux container payload audit. Run after jobs finish.
+
+Pass every actual Nginx client/proxy temp directory (from nginx -V/config).
+No payload, token, database, filename or process-command contents are emitted.
+A clean report covers these storage paths/descriptors at this instant only.
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import stat
+
+
+def audit(root=Path('/'), proc=Path('/proc'), proxy_dirs=()):
+    result = {'scope': 'account_container_point_in_time', 'named_payloads': 0,
+              'open_payload_descriptors': 0, 'payload_bytes': 0,
+              'inspection_errors': 0, 'proxy_paths_supplied': len(proxy_dirs)}
+    media = root / 'data/cloud-media'
+    tmp = root / 'tmp'
+    proxies = [root / str(p).lstrip('/') for p in proxy_dirs]
+    # Configuration and durable metadata are intentionally retained, never read.
+    metadata = {'media.json', 'supervisor.lock', 'provider.sock', 'rpc.sock', 'ledger'}
+
+    def regular_count(path):
+        try:
+            info = path.lstat()
+            if stat.S_ISREG(info.st_mode):
+                result['named_payloads'] += 1
+                result['payload_bytes'] += info.st_size
+            elif stat.S_ISLNK(info.st_mode):
+                result['inspection_errors'] += 1
+            elif stat.S_ISDIR(info.st_mode):
+                for child in path.iterdir():
+                    regular_count(child)
+        except OSError:
+            result['inspection_errors'] += 1
+
+    for directory in [media, tmp]:
+        try:
+            children = list(directory.iterdir())
+        except FileNotFoundError:
+            result['inspection_errors'] += 1
+            continue
+        except OSError:
+            result['inspection_errors'] += 1
+            continue
+        for child in children:
+            if directory == media:
+                if child.name not in metadata:
+                    regular_count(child)
+            elif child.name.startswith(('wa-media-', 'wa-upload-')):
+                regular_count(child)
+    for directory in proxies:
+        if not directory.is_dir():
+            result['inspection_errors'] += 1
+        else:
+            regular_count(directory)
+
+    def is_payload(target):
+        clean = target.removesuffix(' (deleted)')
+        path = Path(clean)
+        if path.parent == media and path.name not in metadata:
+            return True
+        if path.parent == tmp and path.name.startswith(('wa-media-', 'wa-upload-')):
+            return True
+        return any(path == p or p in path.parents for p in proxies)
+
+    try:
+        processes = [p for p in proc.iterdir() if p.name.isdecimal()]
+        if not processes:
+            result['inspection_errors'] += 1
+    except OSError:
+        processes = []
+        result['inspection_errors'] += 1
+    for process in processes:
+        try:
+            descriptors = list((process / 'fd').iterdir())
+        except FileNotFoundError:
+            continue  # A process may exit during the audit.
+        except OSError:
+            result['inspection_errors'] += 1
+            continue
+        for descriptor in descriptors:
+            try:
+                target = os.readlink(descriptor)
+                if is_payload(target):
+                    result['open_payload_descriptors'] += 1
+                    result['payload_bytes'] += descriptor.stat().st_size
+            except FileNotFoundError:
+                continue
+            except OSError:
+                result['inspection_errors'] += 1
+    result['result'] = ('inconclusive' if result['inspection_errors'] or not proxies
+                        else 'payload_present' if result['named_payloads'] or result['open_payload_descriptors']
+                        else 'clean')
+    return result
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--proxy-dir', action='append', required=True, type=Path)
+    args = parser.parse_args()
+    if any(not p.is_absolute() or '..' in p.parts for p in args.proxy_dir):
+        parser.error('proxy directories must be absolute normalized paths')
+    report = audit(proxy_dirs=args.proxy_dir)
+    print(json.dumps(report, sort_keys=True))
+    raise SystemExit(0 if report['result'] == 'clean' else 2)

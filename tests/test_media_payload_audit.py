@@ -1,0 +1,40 @@
+import importlib.util
+from pathlib import Path
+import tempfile
+import unittest
+
+spec = importlib.util.spec_from_file_location('audit', Path(__file__).parents[1]/'scripts/audit_media_payloads.py')
+audit_module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(audit_module)
+
+
+class PayloadAuditTests(unittest.TestCase):
+    def test_named_and_deleted_open_payloads_and_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            media = root/'data/cloud-media'; media.mkdir(parents=True)
+            (media/'media.json').write_text('SECRET CONFIG MUST NOT APPEAR')
+            (media/'ledger').mkdir(); (media/'ledger/db').write_bytes(b'metadata')
+            (root/'tmp').mkdir()
+            proxy = root/'proxy'; proxy.mkdir()
+            proc = root/'proc'; fd = proc/'123/fd'; fd.mkdir(parents=True)
+            clean = audit_module.audit(root, proc, ['/proxy'])
+            self.assertEqual(clean['result'], 'clean')
+            payload = root/'tmp/wa-media-secret-private-name'; payload.write_bytes(b'payload')
+            report = audit_module.audit(root, proc, ['/proxy'])
+            self.assertEqual(report['named_payloads'], 1)
+            self.assertEqual(report['result'], 'payload_present')
+            payload.unlink()
+            # /proc symlinks retain deleted descriptor names. A second symlink
+            # models the still-readable descriptor without accessing payload bytes.
+            target = media/'temporary (deleted)'; target.write_bytes(b'open')
+            (fd/'9').symlink_to(target)
+            report = audit_module.audit(root, proc, ['/proxy'])
+            self.assertEqual(report['open_payload_descriptors'], 1)
+            self.assertEqual(report['result'], 'payload_present')
+            self.assertNotIn('secret', str(report).lower())
+
+    def test_missing_inspection_surfaces_are_not_clean(self):
+        with tempfile.TemporaryDirectory() as directory:
+            report = audit_module.audit(Path(directory), Path(directory)/'missing', [])
+            self.assertEqual(report['result'], 'inconclusive')

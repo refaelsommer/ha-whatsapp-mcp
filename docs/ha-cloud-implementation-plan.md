@@ -1055,3 +1055,17 @@ Reaction candidate review additionally rejects an embedded snapshot whose parent
 message key names a different conversation, even if its child reaction key is
 local. Targeted synthetic history tests pass. This follow-up is newer than native
 CI run 47341387506 and is not covered by that run.
+
+### Native validation PASS and cleanup inspection preparation
+
+Native CI [47341387506](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47341387506)
+passed on ARM64 and AMD64 at dabf29f: 146 Python tests, patched Go suites/direct
+TLS tunnel checks, reaction-enabled A/B builds, gateway build and Nginx checks.
+This predates the subsequent foreign-parent reaction regression; that follow-up
+has targeted local test evidence only. No new image was published or installed.
+
+Added a metadata-only account-container payload audit with tests for named and
+open/unlinked payload detection, retained metadata exclusion and inconclusive
+missing inspection surfaces. Live storage verification is still pending: HA's
+SSH/Web Terminal app currently reports error. Dot download acceptance is pending;
+no further attention notification duplicates the existing request.

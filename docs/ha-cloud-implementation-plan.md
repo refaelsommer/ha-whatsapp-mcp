@@ -3785,3 +3785,7 @@ Cross-journal unknown-review native run `47422699836` completed successfully:
 all four ARM64/AMD64 account/container and PostgreSQL jobs passed on source
 `65f825d71a9d39ee0085e269e7bab0e7db6f7980`. Terminal-receipt run
 `47423183056` is still in progress.
+
+Native recovery-inspection run `47423671633` dispatched for
+`51c3cccd3ef8863765cc074c8a058f73c1ebea4e`; result pending. This workflow
+does not publish images or deploy to HA.

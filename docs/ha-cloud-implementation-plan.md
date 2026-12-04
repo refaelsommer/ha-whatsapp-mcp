@@ -2693,3 +2693,8 @@ Python and Go/TLS/build checks plus PostgreSQL on both architectures. This cover
 the identity and attachment/receipt/history flows, but predates directory/activity
 coverage and the new rollout verification fix. Run `47395387144` has passed both
 PostgreSQL jobs; its architecture test/build jobs remain in progress.
+
+Native run `47395822077` is queued for
+`1eb8bbcb1b6427fc798b3e3fca9d0fc0ba594710`, including the new rollout
+verification/final-audit regressions. Result pending; no image publication or
+live deployment is included.

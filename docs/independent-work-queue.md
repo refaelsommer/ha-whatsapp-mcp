@@ -25,6 +25,8 @@ no questions or blocked status while independent work remains.
   and actual Pi storage measurements remain external gates.
 - [ ] Complete durable uncertain-write reconciliation without automatic resends;
   distinguish upstream writes from dedicated job-based writes.
+  V2 now durably blocks matching replacement keys after an unknown send and
+  prevents matching simultaneous claims. Verified reconciliation remains open.
 - [ ] Define and implement safe metadata retention/compaction without erasing
   retry tombstones while replay remains possible.
 - [ ] Complete optional capability/recipient/source authorization cases and

@@ -1646,3 +1646,27 @@ passed with this change. Added a network-disabled native fixture using an empty
 bounded chunk write, and restore space on graceful release and forced death.
 That fixture has not yet run on native CI or HA. Existing run 47359523907 remains
 the validation handle for the preceding source, not evidence for this change.
+
+### Uncertain-send replacement guard and reservation-test correction
+
+Run [47359523907](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47359523907)
+passed both native architectures at `c2e0f9b`. The later reservation run
+[47360199370](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47360199370)
+failed on both architectures: both 8 MiB contenders were denied, violating the
+fixture's exactly-one-winner assertion. No overcommit was observed. Concurrent
+filesystem allocation need not guarantee a winner. The corrected fixture checks
+at most one admission, complete release, and a mandatory successful uncontended
+retry followed by forced-death cleanup. That revised test is not yet verified.
+
+Closed a v2 replacement-key gap: a durable hashed account/recipient/size/content
+binding now prevents a fresh key from resending an unknown delivery. Caption,
+filename and policy changes do not bypass it. Matching queued jobs wait while
+another dispatch is active, and cancel before claim if its result becomes
+unknown. Legacy uncertain jobs without target binding fail closed for new v2
+admission in that account. Original same-key outcome lookup remains available.
+Compaction/restart retain this guard. No reconciliation or automatic replacement
+API is introduced; verified outcome reconciliation remains an independent task.
+
+All 190 Python tests and eight configured coordinator/MCP cases passed locally,
+including replacement-key rejection after a lost receipt. No live sends or
+configuration changes occurred.

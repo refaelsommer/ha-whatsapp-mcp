@@ -66,6 +66,13 @@ HTTP endpoint or a replacement for cloud authorization.
 - Reuse the same request key and identical metadata for one send intent. Changing
   metadata with the same key is denied. A different key declares a new intent;
   never create one merely because a committed request timed out.
+- V2 also blocks a new key for the same account, recipient and file size/hash
+  while an earlier result is unknown, including after a policy/caption/filename
+  change. A queued matching job is cancelled before claim once uncertainty is
+  known; while a matching dispatch is in progress it remains queued. Only a hash
+  of that delivery binding is stored, not the recipient. Older uncertain records
+  without this binding conservatively block new v2 admissions for that account.
+  This guard does not resolve uncertainty or authorize replacement sends.
 - Successful, cancelled, expired, interrupted and uncertain jobs retain durable
   outcome metadata but release payloads and in-memory private controllers.
 - Restart does not reconstruct payloads or resend. Previously receiving/verified
@@ -141,9 +148,11 @@ send; lost receipt remains `unknown_outcome`. V2 can admit a separate new intent
 which the fixture cancels without sending. Shutdown leaves only the ledger.
 
 The native workflow now includes a dedicated 12 MiB tmpfs contention fixture:
-two separate processes each request 8 MiB, exactly one must succeed, and both
-normal release and forced death must restore free space. This fixture is pending
-native execution; local reservation and configured-flow tests passed. It does
+two separate processes each request 8 MiB, at most one may succeed, and both
+normal release and forced death must restore free space. An uncontended retry
+must succeed, so an always-deny implementation cannot pass. The first native run
+denied both contenders and failed an overly strict exactly-one assertion; the
+revised acceptance is pending execution. Local configured-flow tests passed. It does
 not inspect actual Pi storage or establish 2 GB transfer performance.
 
 Still required: native cross-process reservation acceptance, uncertainty reconciliation,

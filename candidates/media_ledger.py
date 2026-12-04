@@ -5,6 +5,8 @@ before begin and again immediately before claim. A claim commits before dispatch
 Unknown outcomes are terminal here and require explicit external reconciliation.
 """
 import fcntl
+import hashlib
+import json
 import math
 import os
 from pathlib import Path
@@ -53,6 +55,8 @@ class MediaLedger:
             self.db.execute('''CREATE TABLE IF NOT EXISTS admissions (
                 job TEXT PRIMARY KEY, policy_fingerprint TEXT NOT NULL,
                 accepted_at INTEGER NOT NULL)''')
+            self.db.execute('''CREATE TABLE IF NOT EXISTS media_intents (
+                job TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)''')
             with self.db:
                 self.db.execute("UPDATE transfers SET state='interrupted' WHERE state IN ('receiving','verified')")
                 self.db.execute("UPDATE transfers SET state='unknown_outcome' WHERE state='dispatching'")
@@ -157,14 +161,35 @@ class MediaLedger:
                     raise TransferError('Transfer policy changed')
                 accepted = admission['accepted_at']
             grant = policy.admit(declaration, accepted_at=accepted, now=now)
+            intent = self._intent(grant)
             if old is None:
+                if self._uncertain_intent(account, intent):
+                    raise TransferError('An uncertain send requires reconciliation before a replacement intent')
                 active = self.db.execute("SELECT count(*) FROM transfers WHERE account=? AND state IN ('receiving','verified','dispatching')", (account,)).fetchone()[0]
                 if active >= policy.max_active_jobs:
                     raise TransferError('Active media job capacity unavailable')
             status = self._begin_locked(account, key, grant.fingerprint(), grant.size, grant.sha256, grant.expires, False)
             if old is None:
                 self.db.execute('INSERT INTO admissions VALUES (?,?,?)', (status['job'], policy_hash, accepted))
+                self.db.execute('INSERT INTO media_intents VALUES (?,?)', (status['job'], intent))
             return status, grant
+
+    @staticmethod
+    def _intent(grant):
+        # Filename/caption/policy changes must not turn the same uncertain file
+        # delivery into a fresh send. No plaintext recipient is persisted.
+        fields = dict(account=grant.account, recipient=grant.recipient,
+                      size=grant.size, sha256=grant.sha256)
+        return hashlib.sha256(json.dumps(fields, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+    def _uncertain_intent(self, account, fingerprint):
+        # Old ledger entries lack a target binding. Conservatively require
+        # reconciliation rather than guess that a different file is unrelated.
+        return self.db.execute('''SELECT 1 FROM transfers t
+            LEFT JOIN media_intents i ON i.job=t.job
+            WHERE t.account=? AND t.state='unknown_outcome'
+            AND (i.fingerprint=? OR i.fingerprint IS NULL) LIMIT 1''',
+            (account, fingerprint)).fetchone() is not None
 
     def admitted_status(self, account, job, policy_fingerprint):
         with self.lock, self.db:
@@ -202,6 +227,16 @@ class MediaLedger:
             self._expire(); row = self._row(account, job)
             if row['fingerprint'] != fingerprint: raise TransferError('Transfer policy changed')
             if row['state'] != 'verified': return False
+            intent = self.db.execute('SELECT fingerprint FROM media_intents WHERE job=?', (job,)).fetchone()
+            if intent is not None and self._uncertain_intent(account, intent['fingerprint']):
+                self.db.execute("UPDATE transfers SET state='cancelled' WHERE job=?", (job,))
+                return False
+            if intent is not None and self.db.execute('''SELECT 1 FROM transfers t
+                LEFT JOIN media_intents i ON i.job=t.job
+                WHERE t.account=? AND t.state='dispatching'
+                AND (i.fingerprint=? OR i.fingerprint IS NULL) LIMIT 1''',
+                (account, intent['fingerprint'])).fetchone() is not None:
+                return False
             self.db.execute("UPDATE transfers SET state='dispatching' WHERE job=?", (job,))
             return True
 

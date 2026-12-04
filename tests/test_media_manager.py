@@ -123,6 +123,49 @@ class ManagerTests(unittest.TestCase):
         with self.assertRaises(TransferError):
             self.manager(replace(self.policy, max_file_bytes=900)).status(job)
 
+    def test_unknown_file_blocks_new_keys_and_already_queued_replacements(self):
+        original = self.ready(self.a, 'original')
+        queued = self.ready(self.a, 'queued')
+        self.provider.fail = True
+        self.assertEqual(self.a.execute(original)['state'], 'unknown_outcome')
+        self.assertEqual(self.a.execute(queued)['state'], 'cancelled')
+        self.assertEqual(len(self.provider.calls), 1)
+        with self.assertRaises(PayloadError): self.pool.status('person-a', queued)
+        declaration = self.declaration('replacement')
+        declaration.update(filename='renamed.txt', caption='changed caption')
+        with self.assertRaises(TransferError): self.a.begin(declaration)
+        with self.assertRaises(TransferError):
+            self.manager(replace(self.policy, approval='renewed')).begin(declaration)
+        # A different file or account is a distinct delivery intent.
+        self.assertEqual(self.a.begin(self.declaration('different', b'different'))['state'], 'receiving')
+        self.assertEqual(self.b.begin(declaration)['state'], 'receiving')
+
+    def test_uncertain_intent_guard_survives_restart_and_compaction(self):
+        job = self.ready(self.a, 'original')
+        self.provider.fail = True
+        self.a.execute(job)
+        self.ledger.compact()
+        self.ledger.close()
+        self.ledger = MediaLedger(self.root/'ledger', clock=lambda:self.now)
+        manager = self.manager(self.policy)
+        self.assertEqual(manager.begin(self.declaration('original'))['job'], job)
+        with self.assertRaises(TransferError): manager.begin(self.declaration('replacement'))
+
+    def test_inflight_same_file_waits_and_legacy_unknown_fails_closed(self):
+        first = self.ready(self.a, 'first')
+        second = self.ready(self.a, 'second')
+        controller = self.a.controllers[first]
+        self.assertTrue(self.ledger.claim('person-a', first, controller.fingerprint))
+        self.assertEqual(self.a.execute(second)['state'], 'verified')
+        self.assertFalse(self.provider.calls)
+        self.ledger.finish('person-a', first)
+        self.assertEqual(self.a.execute(second)['state'], 'cancelled')
+        # Simulate an older ledger whose uncertain job predates intent binding.
+        with self.ledger.db:
+            self.ledger.db.execute('DELETE FROM media_intents WHERE job=?', (first,))
+        with self.assertRaises(TransferError): self.a.begin(self.declaration('other', b'other file'))
+        self.assertEqual(self.b.begin(self.declaration('other', b'other file'))['state'], 'receiving')
+
     def test_workers_status_stays_responsive_during_provider_io(self):
         job = self.ready(self.a, 'blocked')
         entered, release = threading.Event(), threading.Event()

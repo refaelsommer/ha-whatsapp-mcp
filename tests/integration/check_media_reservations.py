@@ -1,7 +1,8 @@
 """Run ONLY on a dedicated 12 MiB tmpfs, e.g. the CI container mount.
 
-Two separate processes simultaneously request 8 MiB. Kernel allocation must
-admit exactly one, and closing that descriptor must restore the mount's space.
+Two separate processes simultaneously request 8 MiB. At most one may succeed;
+both may lose a non-transactional filesystem allocation race. An uncontended
+retry must succeed, and closing descriptors must restore the mount's space.
 No network, WhatsApp, shared account metadata or persistent payload files.
 """
 import hashlib
@@ -46,8 +47,10 @@ def main():
     try:
         for worker in workers: worker.start()
         results = [output.get(timeout=10) for _ in workers]
-        assert sorted(value[0] for value in results) == ['admitted','denied'], results
-        assert max(value[1] for value in results) >= 8*1024*1024
+        assert sum(value[0] == 'admitted' for value in results) <= 1, results
+        assert all(value[0] in ('admitted','denied') for value in results), results
+        if any(value[0] == 'admitted' for value in results):
+            assert max(value[1] for value in results) >= 8*1024*1024
         assert not list(root.iterdir())
     finally:
         release.set()
@@ -57,7 +60,9 @@ def main():
     assert all(worker.exitcode == 0 for worker in workers)
     assert shutil.disk_usage(root).free == before.free
     assert not list(root.iterdir())
-    # OS cleanup must also work when no Python finally block can execute.
+    # An uncontended retry must admit; OS cleanup must also work when no Python
+    # finally block can execute. This prevents an always-deny implementation
+    # from passing the concurrent overcommit test above.
     crash_output = ctx.Queue()
     crash = ctx.Process(target=attempt, args=(root,'person-a',ctx.Barrier(1),ctx.Event(),crash_output))
     crash.start()

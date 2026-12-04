@@ -177,6 +177,13 @@ func TestMediaFullCoordinatorFlow(t *testing.T) {
 					}
 					if protocol == "v2" {
 						begin["request_key"] = "second_intent"
+						if outcome == "unknown_outcome" {
+							denied, err := client.CallTool(ctx, &mcp.CallToolParams{Name: "media_begin", Arguments: begin})
+							if err == nil && !denied.IsError {
+								t.Fatal("uncertain file replayed with new key")
+							}
+							begin["sha256"] = fmt.Sprintf("%x", sha256.Sum256([]byte("different intent")))
+						}
 						second := invoke("media_begin", begin)["job"]
 						if second == job {
 							t.Fatal("new intent reused old job")

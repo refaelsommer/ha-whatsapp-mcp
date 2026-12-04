@@ -778,3 +778,7 @@ or cloud-visible management method exists.
   admin-only configuration snippet and module checksums. Three local builder
   tests pass, including refusal to overwrite an existing output or symlink.
   Approved HA registration and durable rollout backend remain pending.
+- [x] Add running-image observations for intermediate mixed-version rollout:
+  exact reviewed per-role bundle/run bindings, second-pass restart detection,
+  redacted output and explicit operator CLI mode. Twenty-two collection tests
+  pass. Trusted live identity wiring and independent account health still remain.

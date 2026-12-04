@@ -4688,3 +4688,14 @@ modules and preserve existing HA panel entries. No HA installation or restart.
 
 Validation for the offline panel bundle: full local Python suite ran 632 tests
 (631 passed, 1 Linux-only skip); all 8 Node adapter tests passed.
+
+### Running-image rollout collection implemented
+
+Added a running-image collector and explicit operator `--mode running`. Unlike
+the retained stopped-container diagnostic, this supports the reviewed mixed
+versions expected during sequential A/B/gateway upgrades. Two passes verify
+exact run/image identities and reject PID/restart/state drift, with bounded time,
+redacted errors and no inferred WhatsApp health or execution permission.
+Twenty-two focused collection/CLI tests passed, including mixed versions,
+second-pass restart/PID changes, invalid bindings before I/O, deadline failure
+and strict CLI mode routing. No Docker access or live HA calls were added.

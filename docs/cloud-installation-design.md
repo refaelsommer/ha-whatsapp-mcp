@@ -2132,3 +2132,36 @@ Eight local Node tests cover exact requests, redaction, copied bindings/scalars,
 absent apps, failures, timeout and concurrency. Native CI now runs these tests on
 both architecture runners. No panel was registered, rendered or connected to HA;
 actual browser/admin behavior and durable consent/coordinator wiring remain open.
+
+### Running-image evidence during sequential rollout
+
+`scripts/cloud_running_collection.py` adds `collect_running_images` alongside the
+retained stopped-container diagnostic. It takes exact role/container/run/image
+bindings and a reviewed bundle ID **per role**: Person A can already be upgraded
+while Person B and the gateway remain on their reviewed baseline. Unknown bundle
+IDs and mismatched expected image-config digests fail before inspection calls.
+
+The collector uses the existing read-only Docker transport. First it reads each
+container and immutable image, checking exact container ID/name, expected start
+time, image config digest, platform and reviewed version/revision labels. A
+running state must have a positive integer PID and no paused, dead, restarting,
+OOM-killed or error state. It then re-reads all three containers, rejecting changed
+PID/start/image/identity or stopped processes. All reads share a checked 30-second
+monotonic budget; backward clocks, private backend errors and partial failures
+produce a generic failure with no partial report. Transport timeouts remain
+required; the collector cannot interrupt an arbitrary injected blocking callback.
+
+Outputs contain reviewed artifact facts, not raw Docker configuration, PIDs or
+private names. `stable_across_reads` records agreement between observations, not
+a lock against future restarts. Source authenticity, WhatsApp health, configuration
+preservation, live maintenance and execution authorization remain explicitly false.
+Do not turn Docker running/health status into MCP/account health evidence.
+
+The operator CLI `cloud_container_collection_cli.py --mode running` uses the same
+explicit socket path, owner UID, API version and timeout arguments as its existing
+stopped mode. Private stdin contains `platform`, `bindings` and
+`expected_bundles` (role → reviewed bundle ID). Stopped mode remains the default
+and still expects singular `expected_bundle`. Neither mode discovers containers,
+changes permissions, stops/restarts services or authorizes rollout. Existing HA
+apps have not received Docker access; trusted deployment/run binding and an
+approved inspection environment remain required before actual use.

@@ -60,3 +60,19 @@ class CollectionCliTests(unittest.TestCase):
         self.assertEqual(result.stderr,b'')
         self.assertNotIn(b'PRIVATE_SECRET',result.stdout)
         self.assertFalse(json.loads(result.stdout)['execution_authorized'])
+
+    def test_running_mode_requires_per_role_expectations_and_routes_only_to_running_collector(self):
+        request=self.request()
+        del request['expected_bundle']
+        request['expected_bundles']={role:'reviewed' for role in COMPONENTS}
+        args=['--mode','running','--socket-path','/private/engine.sock',
+              '--socket-owner-uid','0','--api-version','v1.47']
+        with patch.object(cli,'DockerInspectionTransport') as transport,patch.object(cli,'collect_running_images') as running,patch.object(cli,'collect_stopped_bundle') as stopped:
+            running.return_value=dict(result='fixture',execution_authorized=False)
+            code,result=self.invoke(json.dumps(request).encode(),args)
+            self.assertEqual(code,0)
+            self.assertEqual(running.call_args.kwargs,request)
+            stopped.assert_not_called()
+        with patch.object(cli,'DockerInspectionTransport') as transport:
+            code,_=self.invoke(json.dumps(self.request()).encode(),args)
+            self.assertEqual(code,2);transport.assert_not_called()

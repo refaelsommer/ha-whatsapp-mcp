@@ -1032,3 +1032,11 @@ reaction patches. Tests verify that runtime entrypoint/HA config do not change,
 no reaction sources enter default builds, and no test sources enter candidate
 images. Four release-context tests pass. Native image builds and operator
 activation remain pending; the active media pilot has not changed.
+
+### Native reaction candidate validation
+
+The existing manual native validation workflow now accepts `reactions=true`.
+It applies the same reaction candidate to synthetic Go/TLS suites and both A/B
+container builds on ARM64 and AMD64; it publishes no images and changes no HA
+configuration. Default workflow behavior remains the media candidate. Results
+for this new option must be recorded after the CI run completes.

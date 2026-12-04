@@ -1,6 +1,11 @@
 name: Test cloud connectivity pilot
 on:
   workflow_dispatch:
+    inputs:
+      reactions:
+        description: Validate the unshipped reaction candidate without publishing or deployment
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -14,7 +19,9 @@ jobs:
           - runner: ubuntu-24.04
             arch: amd64
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 20
+    env:
+      TEST_REACTIONS: ${{ inputs.reactions }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Python tests
@@ -29,7 +36,9 @@ jobs:
           trap 'docker rm -f tunnel-binary-fixture' EXIT
           docker cp tunnel-binary-fixture:/usr/local/bin/tunnel-client "$RUNNER_TEMP/tunnel-client"
           chmod 700 "$RUNNER_TEMP/tunnel-client"
-          python3 tests/integration/run_cloud_read.py --cloud-scope --tunnel-binary "$RUNNER_TEMP/tunnel-client"
+          candidate_args=()
+          if [[ "$TEST_REACTIONS" == "true" ]]; then candidate_args+=(--reactions); fi
+          python3 tests/integration/run_cloud_read.py --cloud-scope "${candidate_args[@]}" --tunnel-binary "$RUNNER_TEMP/tunnel-client"
       - name: Verify container isolation and MCP health
         run: |
           docker run -d --name pilot-test --entrypoint python3 wa-cloud-pilot:test /app/pilot.py
@@ -40,9 +49,11 @@ jobs:
           test "$(docker inspect --format '{{.State.ExitCode}}' pilot-test)" = 0
       - name: Build isolated cloud account candidates
         run: |
+          candidate_args=()
+          if [[ "$TEST_REACTIONS" == "true" ]]; then candidate_args+=(--reactions); fi
           for account in a b; do
             context="$RUNNER_TEMP/cloud-account-$account"
-            python3 scripts/prepare_cloud_account_candidate.py --account "$account" --revision "$GITHUB_SHA" --output "$context"
+            python3 scripts/prepare_cloud_account_candidate.py --account "$account" --revision "$GITHUB_SHA" --output "$context" "${candidate_args[@]}"
             docker build --tag "wa-cloud-account-candidate:$account" "$context"
             docker run --rm --entrypoint python3 "wa-cloud-account-candidate:$account" -c 'from cloud_provision import cloud_nginx_location; import media_daemon, media_supervisor, media_provision, media_download_provision; assert "location = /cloud/mcp" in cloud_nginx_location(True); assert cloud_nginx_location(False) == ""'
             docker run --rm --network none --volume "$PWD/tests/integration:/fixtures:ro" --env PYTHONPATH=/ --entrypoint python3 "wa-cloud-account-candidate:$account" /fixtures/check_candidate_nginx.py

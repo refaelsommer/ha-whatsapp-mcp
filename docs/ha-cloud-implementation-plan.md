@@ -3018,3 +3018,22 @@ ordinary-call middleware.
 Native run `47403364518` is running for source
 `5e67fceba2d8ea7bfb2f024f678159e3d6854961`, covering optional ordinary-call
 maintenance accounting. Result pending; no images or live installation changed.
+
+### Optional upload staging maintenance — December 4
+
+Added MaintainedUploads to cover receiving/verified payload lifetime before the
+existing provider-worker ticket. Stable admission precedes allocation. Concurrent
+operations delay finish until all return; terminal cleanup and unknown outcomes
+are distinguished. Lost admission prevents allocation/retry, lost finish remains
+review-required, and a cleanup error cannot be hidden by a later empty release.
+Terminal commit/execute retries preserve status without another provider call.
+
+All ten focused Python tests pass against the actual maintenance SQLite/Unix
+protocol and synthetic provider/payload data. All 378 Python tests passed;
+the focused tests also passed after the final terminal-retry adjustment.
+Production startup/factory wiring, idle-expiry sweep scheduling and recovery are
+still pending; no daemon enables this wrapper yet. Existing live configuration,
+permissions and versions remain unchanged. No HA notifications were sent.
+
+Native download-hook run `47402901576` and ordinary-call run `47403364518` have
+both completed successfully. Neither includes this newer Python upload wrapper.

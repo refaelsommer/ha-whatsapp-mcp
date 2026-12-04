@@ -251,3 +251,8 @@ reconciliation remain pending, so the production maintenance barrier stays open.
 Optional ordinary MCP middleware now accounts for handler lifetime and preserves
 successful write receipts on accounting failures. Production wiring across cloud
 and legacy routes, detached work and invocation buffering remains unfinished.
+
+Optional upload staging accounting is implemented and passes ten real-controller
+fixtures. It retains tickets through receiving/verified stages and concurrent
+provider work; startup/factory activation, idle-expiry scheduling and recovery
+remain open alongside the other maintenance integration tasks.

@@ -680,3 +680,25 @@ through; they are not WhatsApp operations. The middleware is not wired into eith
 live or candidate startup yet. Full stop safety additionally needs all legacy
 routes, invocation events, direct HTTP media paths, asynchronous workers and
 controller provisioning/recovery. It must not be marketed as a complete barrier.
+
+### Optional upload staging lifetime
+
+`MaintainedUploads` wraps a fresh account-bound MediaController before exposure.
+It admits the stable ledger job as `upload` before payload allocation and retains
+that ticket through receiving and verified staging. A counter spans concurrent
+controller operations; status, cancellation or expiry cannot finish the ticket
+while an execute/provider call remains active. Terminal state plus successful
+payload release finishes the ticket. Uncertain provider or cleanup results stay
+unknown; lost acknowledgements are not retried. Completed commit/execute retries
+return the existing terminal status without sending again. Unadmitted nonterminal
+jobs cannot upload, commit or dispatch through the wrapper.
+
+Ten fixtures use the actual SQLite maintenance gate and authenticated Unix client
+with synthetic payload/provider data, including both accounts, draining, lost
+admission/finish replies, cleanup failure, cancellation, expiry and concurrent
+provider work. The wrapper preserves existing controller concurrency rather than
+holding a lock across provider sends. It is included by the candidate's existing
+media module copy rule but is not enabled by daemon startup. Trusted periodic
+`settle()` calls are needed for idle expired uploads; complete shutdown, recovery,
+v2 factory wiring and controller provisioning remain unfinished. No automatic
+release of uncertain work or new permission is implied.

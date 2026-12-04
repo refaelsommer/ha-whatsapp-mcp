@@ -34,8 +34,8 @@ Remaining before release:
 - Operator activation wiring for `HA_DOT_REACTION_READ` and reviewed per-message
   cloud grants. The candidate read tool and generic scope integration are tested,
   but neither is installed or enabled in current private plugins.
-- Same-timestamp/conflicting-event, concurrent cleanup, invalid-input
-  and missing-target tests. Postgres tests are skipped without a test database;
+- Concurrent cleanup tests and explicit handling of conflicting payloads that
+  reuse the same timestamp and event ID. Postgres tests are skipped without a test database;
   its concurrent expiration behavior needs particular review before support.
 - Native A/B image acceptance and independent owner-approved cloud tests.
 
@@ -109,3 +109,16 @@ registration still requires `HA_DOT_REACTION_READ=true`. There is no published
 operator activation option yet. Native image validation, reviewed catalog hashes,
 explicit source grants and owner-approved installation remain required. Do not
 use this preparation command as evidence of a deployed feature.
+
+## Ordering and rejected-event regression checks
+
+Synthetic storage tests apply an addition and removal with equal sender timestamps
+but different event IDs in both arrival orders, then reopen storage. Both retain
+the same removal tombstone under the documented event-ID tie-break. This verifies
+deterministic convergence, not actual sender chronology when timestamps tie.
+
+Invalid identities/event IDs, nonpositive timestamps, invalid UTF-8 and oversized
+emoji payloads must leave no reaction rows. A valid event targeting an unarchived
+message is ignored; adding the target later does not reconstruct the lost event.
+That explicit gap remains part of the observed-only coverage contract, and these
+tests do not establish a recovery queue or complete historical coverage.

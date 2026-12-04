@@ -147,3 +147,77 @@ func TestReactionIdentityMergeKeepsRemovalAndDropsDeletedTarget(t *testing.T) {
 		}
 	})
 }
+
+// Arrival order must not turn a timestamp tie into a resurrected reaction.
+func TestReactionTimestampTieConverges(t *testing.T) {
+	eachDB(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		s := openStore(t, d)
+		must(t, s.Save(ctx, nil, []store.Message{msg("chat", "forward", 1, "fixture"), msg("chat", "reverse", 1, "fixture")}))
+		for _, id := range []string{"forward", "reverse"} {
+			events := []store.Reaction{
+				{ChatJID: "chat", MessageID: id, ReactorJID: "person", Emoji: "👍🏽", EventAt: 100, EventID: "a"},
+				{ChatJID: "chat", MessageID: id, ReactorJID: "person", Emoji: "", EventAt: 100, EventID: "b"},
+			}
+			if id == "reverse" {
+				events[0], events[1] = events[1], events[0]
+			}
+			for _, r := range events {
+				_, err := s.RecordReaction(ctx, r)
+				must(t, err)
+			}
+		}
+		s = openStore(t, d)
+		for _, id := range []string{"forward", "reverse"} {
+			rows, err := s.MessageReactions(ctx, "chat", id)
+			must(t, err)
+			if len(rows) != 0 {
+				t.Fatal("timestamp tie resurrected reaction")
+			}
+			var r store.Reaction
+			must(t, d.Gorm.Where("chat_jid = ? AND message_id = ?", "chat", id).Take(&r).Error)
+			if r.EventID != "b" || r.Emoji != "" {
+				t.Fatal("timestamp tie did not converge to removal tombstone")
+			}
+		}
+	})
+}
+
+func TestReactionInvalidAndMissingTargetsLeaveNoRows(t *testing.T) {
+	eachDB(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		s := openStore(t, d)
+		must(t, s.Save(ctx, nil, []store.Message{msg("chat", "m", 1, "fixture")}))
+		valid := store.Reaction{ChatJID: "chat", MessageID: "m", ReactorJID: "person", Emoji: "👍", EventAt: 100, EventID: "event"}
+		for _, mutate := range []func(*store.Reaction){
+			func(r *store.Reaction) { r.ChatJID = "" },
+			func(r *store.Reaction) { r.MessageID = "" },
+			func(r *store.Reaction) { r.ReactorJID = "" },
+			func(r *store.Reaction) { r.EventID = "" },
+			func(r *store.Reaction) { r.EventAt = 0 },
+			func(r *store.Reaction) { r.EventAt = -1 },
+			func(r *store.Reaction) { r.Emoji = string([]byte{0xff}) },
+			func(r *store.Reaction) { r.Emoji = string(make([]byte, 129)) },
+		} {
+			r := valid
+			mutate(&r)
+			if changed, err := s.RecordReaction(ctx, r); err == nil || changed {
+				t.Fatal("invalid reaction accepted")
+			}
+		}
+		missing := valid
+		missing.MessageID = "missing"
+		changed, err := s.RecordReaction(ctx, missing)
+		must(t, err)
+		if changed {
+			t.Fatal("missing target accepted")
+		}
+		// Late target arrival does not imply the ignored event was recovered.
+		must(t, s.Save(ctx, nil, []store.Message{msg("chat", "missing", 1, "late fixture")}))
+		var count int64
+		must(t, d.Gorm.Model(&store.Reaction{}).Count(&count).Error)
+		if count != 0 {
+			t.Fatal("invalid or missing-target metadata retained")
+		}
+	})
+}

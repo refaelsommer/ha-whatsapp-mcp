@@ -1088,3 +1088,14 @@ This jointly covers the newer structured media errors and foreign-parent reactio
 regression at the local test level. It is not a native ARM64/AMD64 image run,
 live WhatsApp call, download acceptance result or storage cleanup proof.
 No deployment or permission change accompanied these tests.
+
+### Reaction ordering and invalid-event gates
+
+Added synthetic storage regressions for equal-timestamp add/removal events in
+opposite arrival orders, including reopened storage and retained tombstones.
+Added invalid-input/no-row checks and a missing-target/late-target regression
+that explicitly demonstrates the current observed-only coverage limitation.
+All five patched Go package suites pass with cloud scope and reactions enabled.
+Concurrent cleanup, conflicting payloads reusing the same event identity,
+Postgres validation and independent live acceptance remain pending. No deployed
+image, cloud catalog or permissions changed.

@@ -14,7 +14,7 @@ completion handshake. Invocation recovery has correlated inspection, exact saved
 review requests and an offline resume command. These changes are not included in
 the published 0.1.33 / 0.0.11 images or the last verified installed 0.1.30 / 0.0.8.
 
-The latest full Python suite ran 616 tests: 615 passed and 1 Linux-only skip. Integrated lifecycle native run
+The latest full Python suite ran 622 tests: 621 passed and 1 Linux-only skip; final isolated protected-file changes also passed all six focused reader tests. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
 on ARM64 and AMD64. Offline runtime-review run `47429463688` also passed. Container-exit observation run `47430139661` passed on `1308e06`. Keep the active
 [source/deployment status table](ha-cloud-implementation-plan.md#current-engineering-and-remaining-gates)
@@ -706,3 +706,10 @@ collector in tests. It rejects redacted options, missing persistent fields and
 account mismatches. Next: actual protected runtime-file/secret inventory and
 verified-absence provider, then trusted coordinator observations. No live token
 loading or management access has been enabled.
+
+
+A bounded protected-file reader now supplies keyed private-state fingerprints
+without returning contents. The exact artifact-specific inventory and trusted
+root binding still need implementation/review; no live files have been read.
+The final focused reader tests passed, including directory replacement and
+permission metadata drift. Bound-collector native run `47439755306` passed.

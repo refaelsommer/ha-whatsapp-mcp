@@ -1950,3 +1950,35 @@ reports source authentication, snapshot completeness, maintenance and execution
 as unverified. No real Supervisor connection or permission expansion is wired by
 this module. Tests join the provider to the real fingerprint collector and verify
 account-bound requests, no raw output, drift rejection and redaction failures.
+
+
+### Declared protected-file reader
+
+`scripts/cloud_protected_files.py` fingerprints an explicit reviewed inventory
+under a trusted private account root. Callers supply the root owner, account,
+private HMAC key and at most 32 alias entries, each with a relative path, expected
+file owner and explicit optional flag. There is no built-in inventory, path
+search, credential discovery, chmod/chown or configuration repair. The result can
+serve as the private `protected_state` input to the Supervisor provider.
+
+Directories must be private and owned by the root/file owner; paths are traversed
+with directory descriptors and no symlink following. Present files must be private,
+regular, single-link files with the expected owner. FIFOs are opened nonblocking
+and rejected. Missing required files and permission errors fail; only filesystem
+not-found for an explicitly optional path records absence. Byte reads are limited
+to 1 MiB per file and 4 MiB total, with a 30-second checked elapsed-time budget.
+Trusted local parent paths and bounded storage I/O remain deployment duties.
+
+Contents never leave the reader: per-file HMACs bind account, alias and relative
+path, with size/UID/GID/mode retained for preservation comparisons. File metadata
+and path identity are rechecked after reading, including re-resolution from the
+held root to reject observed directory replacement. This detects tested races,
+not all possible concurrent modifications or atomicity; the outer two-pass
+collector and actual maintenance barrier are still required.
+
+The caller must enumerate the complete relevant configuration for the exact
+artifact, explicitly distinguish optional absence, and exclude mutable databases,
+queues and payloads. No current deployment inventory or live filesystem access
+is established by this module. Tests cover content/account/mode changes, optional
+absence, missing/oversized files, unsafe ownership/permissions, symbolic/hard links,
+FIFOs, traversal and concurrent file/directory replacement.

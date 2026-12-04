@@ -33,7 +33,7 @@ Historical entries below retain their original dates and do not renew grants.
 | Runtime candidate | 0.1.33 / 0.0.11 images published and registry-verified, source `df97487`; scoped original tools, candidate reactions and v2 media/recovery code. | Installation and account-specific production acceptance. Publishing operator code does not rebuild these images. |
 | Tool transport/permissions | Original catalog/schema preservation plus A/B synthetic TLS coverage for messages, mutations, groups, metadata, listings and original media. Native run `47396246193` passed all four jobs. | Every production parity-matrix row still requires appropriately scoped independent Dot evidence. |
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
-| Unpublished managed-runtime source | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest local Python suite: 615 passed, 1 Linux-only skip; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Latest native result, complete lifecycle fault acceptance, reviewed publication/cutover and actual Pi/runtime coverage before claiming a held live barrier. These changes are not in published 0.1.33 images. |
+| Unpublished managed-runtime source | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest local Python suite: 621 passed, 1 Linux-only skip; final protected-file focused checks also passed; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Latest native result, complete lifecycle fault acceptance, reviewed publication/cutover and actual Pi/runtime coverage before claiming a held live barrier. These changes are not in published 0.1.33 images. |
 | Optional setup panel source | Explicit candidate-only ingress profile; fixed generic route view; supervised UID/GID 65531 with no supplementary groups/effective capabilities; private data/options prerequisite. Native identity run `47438218861` and storage-prerequisite run `47438620216` passed both architectures. | Actual private-file denial probe `47438969624` passed both architecture images; trusted full setup observations, external coordinator/consent wiring and actual HA provisioning/ingress acceptance. No panel image published or installed. |
 | Unpublished recovery source | Authenticated ticket origin, bounded correlated inspection, explicit unknown/terminal invocation review, saved exact requests and offline resume command. The preceding native runs through `47427562450` passed; no automatic replay or admission release. | Trusted supervisor/runtime-outcome review, orphan/unattributed ticket procedures, operational recovery UI and actual Pi failure/recovery evidence. |
 | Media/storage | Synthetic round trips, local/native storage and recovery fixtures; historical 35-byte live round trips. | Progressive actual cloud transfer measurements, Pi physical cleanup/resource inspection and approved fault/restart recovery. No two-way 2 GB claim. |
@@ -4491,3 +4491,25 @@ Supervisor preservation native run `47440202688` is queued for exact source
 `c2c93483a1e060ad9c2527efeebbac29cb20c7ba`. Prior bound-collector run
 `47439755306` remains active; no native result is presumed for either.
 No publication, deployment, permission changes or HA notifications occurred.
+
+
+Bound-collector native run `47439755306` passed all four jobs on source
+`d129996007363fd0c911456f32f609283dc6ecaf`; Supervisor provider run
+`47440202688` remains active.
+
+### Declared protected configuration files
+
+Implemented a read-only, explicitly inventoried protected-file HMAC reader for
+integration with preservation snapshots. It validates directory/file ownership,
+private modes, links/types, bounded paths/sizes/time and observed replacement;
+returns no contents; preserves mode/UID/GID and verified optional absence.
+Six final focused tests passed, including file and parent-directory replacement.
+No default/deployed inventory is inferred. Actual protected-file enumeration,
+trusted root access and maintenance/quiescence evidence remain unfinished.
+
+
+Local regression completed with **622 tests: 621 passed, one Linux-only skip**.
+The final isolated reader additions (mode/UID/GID output and path-bound HMAC)
+were then verified by rerunning all six focused reader tests; no other production
+module changed after the full run started. Diff whitespace checks passed.
+Exact-source native verification is pending; no publication/deployment occurred.

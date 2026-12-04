@@ -250,7 +250,7 @@ unchanged. Do not include the original content or message ID in Slack.
 
 ## Sending documents and media to an alias
 
-The next release adds `send_media.source_url` to both Personal A and Personal B.
+Version 0.1.26 adds `send_media.source_url` to both Personal A and Personal B.
 Use the AUTO alias as `recipient` in the same account that emitted its trigger.
 The existing one-time Dot approval above still applies. Follow the
 [large-file contract and additional Dot prompt](large-media-send.md) for public

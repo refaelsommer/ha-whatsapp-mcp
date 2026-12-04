@@ -265,7 +265,7 @@ Release order:
 
 Official reference: https://contributors.home-assistant.io/apps/guides/publishing/
 
-### Large outgoing documents — next release
+### Large outgoing documents (0.1.26)
 
 Both Personal A and Personal B now include a source-level `send_media.source_url`
 implementation for documents up to 2,000,000,000 bytes. Large photos/videos use
@@ -275,5 +275,7 @@ with no retained upload payload in the container or HA storage after completion,
 failure, cancellation or process termination. Message metadata remains archived.
 
 See [the tool contract, storage details and ready-to-paste Dot prompt](docs/large-media-send.md).
-Release images and live HA verification are pending; installed 0.1.25 images do
-not expose this option yet. Existing recipient approval rules remain unchanged.
+Release images for both accounts and architectures passed their build tests and
+anonymous download/hash verification. Update both HA apps to 0.1.26 and reconnect
+Dot to refresh its tools. A real 2 GB transfer and HAOS storage observation remain
+unverified. Existing recipient approval rules remain unchanged.

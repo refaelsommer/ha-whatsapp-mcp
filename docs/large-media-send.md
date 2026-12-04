@@ -1,8 +1,8 @@
 # Sending large files with Dot — Personal A and Personal B
 
-Status: implemented in source; release images and live HA verification pending.
+Status: released as **0.1.26** for both accounts; live HA transfer verification pending.
 Both account builds include the same `large-media-send.patch`. Installed 0.1.25
-images do not yet expose `source_url`; update to a release containing this patch
+images do not expose `source_url`; update both apps to 0.1.26
 and reconnect Dot so it refreshes the MCP tool schema.
 
 ## Tool contract
@@ -97,6 +97,7 @@ URL upload path; it does not delete user-owned files supplied through `path`.
 
 The patched Go tests cover byte limits, cancellation, unlinked spool behavior,
 cleanup on success/upload failure/send failure, blocked local addresses and
-unsafe redirects. Existing Go and Python regression suites must pass for both
-builds. A real 2 GB WhatsApp send and HAOS disk/restart observation remain release
+unsafe redirects. The Go suites passed in all four native ARM64/AMD64 image builds, and all 18
+Python regression tests passed. Both published image manifests and every payload
+layer were fetched anonymously and hash-verified. A real 2 GB WhatsApp send and HAOS disk/restart observation remain release
 acceptance checks; unit tests do not prove live delivery or transfer speed.

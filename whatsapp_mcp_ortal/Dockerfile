@@ -1,6 +1,6 @@
 # Pinned upstream source, with a bounded download-only cap increase.
 FROM golang:1.27.3-alpine3.23@sha256:7fd63dd7c37f5ddaef15bd8fd3f3e4f90f0d50cd9cae255c7cf73887a494d8df AS upstream
-ARG APP_VERSION=0.1.25
+ARG APP_VERSION=0.1.26
 WORKDIR /src
 RUN apk add --no-cache ca-certificates curl patch
 RUN curl -fsSL https://codeload.github.com/StephanMeijer/whatsapp-mcp/tar.gz/cae6b92eb3d750957beebf4b7d7f64c8033f9097 -o /tmp/source.tar.gz \

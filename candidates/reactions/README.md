@@ -4,7 +4,8 @@ Shared Person A/B archive extension; not included in any published image or live
 cloud scope. `store.patch` adds the table and deletion/expiration cleanup to the
 pinned, account-patched upstream. The Go files add latest-observed reaction state
 and tests. `events.patch` and `wa/` wire live reaction messages and explicit
-reaction-message entries from history sync into that archive. Run with
+reaction-message entries and embedded reaction snapshots from history sync into
+that archive. Run with
 `tests/integration/run_cloud_read.py --reactions`.
 
 Implemented storage behavior:
@@ -25,8 +26,7 @@ Implemented storage behavior:
 
 Remaining before release:
 
-- Embedded historical reaction snapshots (distinct from reaction-message events)
-  and an explicit bounded missing-target/gap strategy. History-batch reaction
+- An explicit bounded missing-target/gap strategy. History-batch reaction
   entries are applied after base messages and deletions; missing targets outside
   that batch are still ignored and must be represented as coverage limitations.
 - Define handling for events without sender timestamps; current extraction rejects
@@ -83,3 +83,14 @@ The synthetic MCP tests cover emoji output, truncation, observed-only empty
 results, deleted-target rejection and hidden-by-default discovery. Combined with
 the cloud candidate, the exact-message scope test checks allowed output, rejection
 of other chats/messages and omitted required limit, and expiry denial.
+
+## Embedded historical reactions
+
+The candidate now ingests explicit `WebMessageInfo.Reactions` entries after base
+messages and deletions in the same history batch. It preserves the sender event
+timestamp and reaction event ID; rejects missing timestamps/IDs, cross-chat keys,
+and group entries without an identifiable reactor; and canonicalizes LID/device
+identities. An absent snapshot entry never means removal. Explicit empty emoji
+entries use the same removal-tombstone path as live events. Older history cannot
+resurrect a newer live removal. This is synthetic protobuf/SQLite evidence only;
+real history payload acceptance and deployment remain pending.

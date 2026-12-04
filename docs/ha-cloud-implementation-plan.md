@@ -1010,3 +1010,15 @@ so it has executed no media calls. Reloaded browser settings confirm both saved
 descriptions have the correct 13:02:47Z–14:02:47Z media scope. A second catalog
 refresh was submitted. Runtime metadata propagation remains to be confirmed by
 Dot; no automatic expiry extension or send is permitted.
+
+### Reaction history candidate — offline implementation
+
+Added embedded historical reaction ingestion to the shared unshipped candidate.
+Tests cover exact multi-code-point emoji, LID canonicalization, old snapshot replay
+after a live removal, and rejection of missing event IDs/timestamps, cross-chat
+keys and anonymous group reactors. Snapshot absence does not imply removal.
+No installed images, active grants, plugins or recipient permissions changed.
+
+Validation: all five patched Go suites passed with `--cloud-scope --reactions`
+(MCP server, aliases, store, WhatsApp adapter and command startup). Native image
+and independent cloud reaction acceptance remain future gates.

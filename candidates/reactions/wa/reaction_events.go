@@ -5,6 +5,7 @@ import (
 	"context"
 
 	"github.com/StephanMeijer/whatsapp-mcp/internal/store"
+	"go.mau.fi/whatsmeow/proto/waWeb"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 )
@@ -38,4 +39,44 @@ func (c *Client) recordReaction(ctx context.Context, r store.Reaction) {
 		// Do not log message text, participant identifiers or event payloads.
 		c.log.Warn("could not archive reaction event")
 	}
+}
+
+// historyReactions reads explicit entries embedded on a historical message.
+// An omitted entry is not a removal: snapshots may have incomplete coverage.
+func (c *Client) historyReactions(chat types.JID, archiveChat string, message *waWeb.WebMessageInfo, canon func(types.JID) types.JID) []store.Reaction {
+	var out []store.Reaction
+	if message.GetKey().GetID() == "" {
+		return out
+	}
+	for _, r := range message.GetReactions() {
+		key := r.GetKey()
+		if key.GetID() == "" || r.GetSenderTimestampMS() <= 0 {
+			continue
+		}
+		if remote := key.GetRemoteJID(); remote != "" {
+			jid, err := types.ParseJID(remote)
+			if err != nil || canon(jid) != canon(chat) {
+				continue
+			}
+		}
+		sender := chat
+		switch {
+		case key.GetFromMe():
+			sender = c.device.GetJID()
+		case key.GetParticipant() != "":
+			parsed, err := types.ParseJID(key.GetParticipant())
+			if err != nil {
+				continue
+			}
+			sender = parsed
+		case chat.Server == types.GroupServer:
+			continue
+		}
+		sender = canon(sender)
+		if sender.IsEmpty() || (sender.Server != types.DefaultUserServer && sender.Server != types.HiddenUserServer) {
+			continue
+		}
+		out = append(out, store.Reaction{ChatJID: archiveChat, MessageID: message.GetKey().GetID(), ReactorJID: sender.String(), Emoji: r.GetText(), EventAt: r.GetSenderTimestampMS(), EventID: key.GetID()})
+	}
+	return out
 }

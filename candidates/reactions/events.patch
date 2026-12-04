@@ -1,6 +1,6 @@
 --- a/internal/wa/events.go
 +++ b/internal/wa/events.go
-@@ -55,6 +55,10 @@
+@@ -58,6 +58,10 @@
  	ctx, cancel := context.WithTimeout(context.Background(), saveTimeout)
  	defer cancel()
  	canon := func(jid types.JID) types.JID { return c.Canonical(ctx, jid) }
@@ -11,7 +11,7 @@
  	if secs, ok := ephemeralSetting(e.Message); ok {
  		c.recordTimer(ctx, canon(e.Info.Chat).String(), secs)
  		return
-@@ -121,6 +125,7 @@
+@@ -136,9 +140,11 @@
  		chat := store.Chat{JID: archiveJID.String(), Name: cmp.Or(conv.GetName(), conv.GetDisplayName())}
  		var msgs []store.Message
  		var changes []change
@@ -19,7 +19,11 @@
  		var votes []store.PollVote
  		for _, hm := range conv.GetMessages() {
  			votes = append(votes, c.historyVotes(chatJID, chat.JID, hm.GetMessage(), canon)...)
-@@ -131,6 +136,11 @@
++			reactions = append(reactions, c.historyReactions(chatJID, chat.JID, hm.GetMessage(), canon)...)
+ 			evt, err := c.cli.ParseWebMessage(chatJID, hm.GetMessage())
+ 			if err != nil {
+ 				// Mostly group stubs without a sender, so Debug: the count alone over-reads as gaps.
+@@ -146,6 +152,11 @@
  				c.log.Debug("history sync: skip message", "chat", conv.GetID(), "id", hm.GetMessage().GetKey().GetID(), "err", err)
  				continue
  			}
@@ -31,7 +35,7 @@
  			if ch, ok := c.changeFor(syncCtx, historyEvent(evt), canon); ok {
  				ch.chat = chat.JID
  				changes = append(changes, ch)
-@@ -148,6 +158,7 @@
+@@ -163,6 +174,7 @@
  			for _, ch := range changes {
  				c.applyChange(ctx, ch)
  			}

@@ -6,6 +6,7 @@ import (
 	"go.mau.fi/whatsmeow/proto/waCommon"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/proto/waHistorySync"
+	"go.mau.fi/whatsmeow/proto/waWeb"
 	"go.mau.fi/whatsmeow/types"
 	"google.golang.org/protobuf/proto"
 	"testing"
@@ -58,5 +59,56 @@ func TestReactionHistoryBeforeTargetInSameBatch(t *testing.T) {
 	rows, err := c.store.MessageReactions(context.Background(), alicePN.String(), "target")
 	if err != nil || len(rows) != 1 || rows[0].Emoji != "❤️" {
 		t.Fatalf("history reaction missing: %v", err)
+	}
+}
+
+func TestEmbeddedHistoryReactionsPreserveLiveRemoval(t *testing.T) {
+	c, _, _, _ := newTestClient(t)
+	target := webMsg("target", false, 100, "", text("original"))
+	target.Message.Reactions = []*waWeb.Reaction{{Key: &waCommon.MessageKey{ID: proto.String("snapshot"), RemoteJID: proto.String(aliceLID.String())}, Text: proto.String("👨‍👩‍👧‍👦"), SenderTimestampMS: proto.Int64(101000)}}
+	sync := historySync(waHistorySync.HistorySync_ON_DEMAND, &waHistorySync.Conversation{ID: proto.String(aliceLID.String()), Messages: []*waHistorySync.HistorySyncMsg{target}})
+	c.onHistorySync(sync)
+	rows, err := c.store.MessageReactions(context.Background(), alicePN.String(), "target")
+	if err != nil || len(rows) != 1 || rows[0].Emoji != "👨‍👩‍👧‍👦" || rows[0].ReactorJID != alicePN.String() {
+		t.Fatalf("embedded reaction missing: %v", err)
+	}
+	c.onMessage(liveMessage(alicePN, alicePN, "remove", false, "", reactionPayload("target", "", 102000)))
+	c.onHistorySync(sync)
+	rows, err = c.store.MessageReactions(context.Background(), alicePN.String(), "target")
+	if err != nil || len(rows) != 0 {
+		t.Fatal("older snapshot resurrected removal")
+	}
+}
+
+func TestEmbeddedHistoryReactionIdentityValidation(t *testing.T) {
+	c, _, _, _ := newTestClient(t)
+	makeMessage := func(key *waCommon.MessageKey, at int64) *waWeb.WebMessageInfo {
+		return &waWeb.WebMessageInfo{Key: &waCommon.MessageKey{ID: proto.String("target")}, Reactions: []*waWeb.Reaction{{Key: key, Text: proto.String("👍"), SenderTimestampMS: proto.Int64(at)}}}
+	}
+	canon := func(j types.JID) types.JID { return c.Canonical(context.Background(), j) }
+	for _, tc := range []struct {
+		name string
+		key  *waCommon.MessageKey
+		at   int64
+	}{
+		{"missing participant", &waCommon.MessageKey{ID: proto.String("event")}, 1000},
+		{"missing timestamp", &waCommon.MessageKey{ID: proto.String("event"), Participant: proto.String(alicePN.String())}, 0},
+		{"foreign chat", &waCommon.MessageKey{ID: proto.String("event"), Participant: proto.String(alicePN.String()), RemoteJID: proto.String(alicePN.String())}, 1000},
+		{"missing event ID", &waCommon.MessageKey{Participant: proto.String(alicePN.String())}, 1000},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if len(c.historyReactions(testGroup, testGroup.String(), makeMessage(tc.key, tc.at), canon)) != 0 {
+				t.Fatal("ambiguous history reaction accepted")
+			}
+		})
+	}
+	key := &waCommon.MessageKey{ID: proto.String("event"), Participant: proto.String(aliceLID.String()), RemoteJID: proto.String(testGroup.String())}
+	rows := c.historyReactions(testGroup, testGroup.String(), makeMessage(key, 1000), canon)
+	if len(rows) != 1 || rows[0].ReactorJID != alicePN.String() {
+		t.Fatal("group reactor not canonicalized")
+	}
+	// An incomplete later snapshot does not delete a previously observed reaction.
+	if len(c.historyReactions(testGroup, testGroup.String(), &waWeb.WebMessageInfo{Key: &waCommon.MessageKey{ID: proto.String("target")}}, canon)) != 0 {
+		t.Fatal("invented snapshot removal")
 	}
 }

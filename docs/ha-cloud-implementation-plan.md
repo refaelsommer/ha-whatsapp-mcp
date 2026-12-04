@@ -3572,3 +3572,23 @@ changed, and root published versions remain unchanged.
 Native run `47417926995` is queued for
 `572735cf2a84437edc6a0860e119109703f7b2ef`, including assembled A/B managed
 startup/shutdown and generated-parent tests. Result pending; no publication or deployment.
+
+
+### Native container UID/ownership fixture — December 4
+
+Publisher supervision native run `47416488098` passed. Assembled parent run
+`47417926995` was still running at this check.
+
+Added an actual candidate-container fixture for root-parent → runtime UID/GID
+65532 process launch, using the packaged su-exec/controller/publisher code, private
+state/socket/migrated registry and held synthetic admission. It checks process
+identities, private socket ownership transfer, durable pending receipt, ordered
+shutdown/reload and runtime-UID registry replacement without write access to /data.
+It never starts WhatsApp or opens admission; Docker networking is disabled.
+
+The workflow now runs this fixture in fresh A/B images on both architectures.
+Local py_compile and git diff --check passed. Docker is unavailable locally, so
+execution remains unverified until the new native run passes. The prior 488 Python
+passes still cover the unchanged runtime source, not this new container fixture.
+Production installer/cutover, Pi filesystem/recovery and independent live acceptance
+remain open. No HA deployment, runtime grant, credential or notification changed.

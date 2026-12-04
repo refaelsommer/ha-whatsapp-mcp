@@ -1229,3 +1229,22 @@ Combined with real local child-process fixtures, this verifies composition local
 it does not prove installed HA behavior, full background/pairing coverage, usable
 backup recovery or a live maintenance barrier. No new HA option or live activation
 was added. The next native candidate build and approved Pi acceptance remain gates.
+
+
+### Native candidate runtime-identity acceptance fixture
+
+`tests/integration/check_candidate_managed_processes.py` is scheduled inside each
+fresh A/B candidate image on both native architectures. Docker supplies `--network
+none` and an empty `/data` tmpfs. The fixture initializes synthetic held state under
+UID/GID 65532, moves only that fresh tree into the fixed runtime path as root setup,
+and uses the real MaintenanceChild/InvocationChild su-exec launch contracts.
+It verifies `/proc` identities, private socket handoff, durable pending invocation
+receipt, held-gate registry stability, clean shutdown and reload. With the publisher
+stopped, it verifies real runtime-UID atomic registry writes and existing alias
+preservation, while `/data` remains root-owned 0755 and unwritable to the runtime.
+
+No WhatsApp process, session, credentials or gate release is used. The synthetic
+Slack configuration remains blocked by the held gate and container networking is
+disabled. The fixture's root preparation is not production installer/cutover proof;
+tmpfs behavior is not Pi filesystem or physical media-cleanup acceptance. Local
+syntax checks pass; execution results must come from the new native CI run.

@@ -391,3 +391,10 @@ only the event descriptor and transfers socket ownership only after success.
 Five real-child/fake-Slack A/B fixtures passed; controller supervision fixtures
 also pass after sharing readiness/exit handling. Actual HA parent integration,
 registry path cutover and coordinated shutdown remain open, with no live changes.
+
+
+A fresh-container native fixture is prepared for actual su-exec UID/GID switching,
+private descriptor handoff, held invocation receipt and migrated registry writes
+without /data write permission. It runs with no network or WhatsApp process on
+both candidate accounts/architectures. Syntax passed locally; Docker is unavailable
+locally, so native execution is still pending and must not be claimed as proven.

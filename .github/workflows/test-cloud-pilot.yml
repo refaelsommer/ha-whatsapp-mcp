@@ -73,6 +73,7 @@ jobs:
             docker build --tag "wa-cloud-account-candidate:$account" "$context"
             docker run --rm --entrypoint python3 "wa-cloud-account-candidate:$account" -c 'from cloud_provision import cloud_nginx_location; import media_daemon, media_supervisor, media_provision, media_download_provision; assert "location = /cloud/mcp" in cloud_nginx_location(True); assert cloud_nginx_location(False) == ""'
             docker run --rm --network none --volume "$PWD/tests/integration:/fixtures:ro" --env PYTHONPATH=/ --entrypoint python3 "wa-cloud-account-candidate:$account" /fixtures/check_candidate_nginx.py
+            docker run --rm --network none --tmpfs /data:rw,nosuid,nodev,mode=0755 --volume "$PWD/tests/integration:/fixtures:ro" --env PYTHONPATH=/ --entrypoint python3 "wa-cloud-account-candidate:$account" /fixtures/check_candidate_managed_processes.py "$account"
           done
       - name: Build isolated gateway cutover candidate
         run: |

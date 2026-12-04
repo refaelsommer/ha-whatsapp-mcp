@@ -2280,3 +2280,24 @@ Native ARM64/AMD64 and PostgreSQL validation is queued in
 for exact source `df97487f6b3beddd8416926a8246e0a794a107b8`, reactions enabled.
 This workflow builds/tests without publication or deployment. Success remains
 unverified until the run finishes.
+
+### Durable rollout coordination core
+
+Added `scripts/cloud_rollout_journal.py` as an internal, unconnected library for
+the unified installation flow. It binds reviewed source/platform artifacts and
+distinct account/gateway slugs, commits intent before dispatch, retains known
+operation IDs across restart and prevents resubmission after unknown outcomes.
+The next component cannot advance until exact artifact/configuration and health
+observations verify the preceding one. Already-targeted components are verified
+without reinstalling. Supplied observations are not live attestation or approval.
+
+Seven fixture tests pass for sequencing, lost/known receipt recovery, mismatches,
+failed operations, immutable plan bindings, exclusive ownership and fresh installs.
+The Supervisor adapter, maintenance/approval enforcement, installer UI and real
+HA failure/retry acceptance remain unfinished. No live operations occurred.
+
+All 252 local Python tests passed after the journal addition. Native run
+47382569621 completed successfully on exact source `df97487`: both architectures
+passed 245 Python tests, the Go/TLS suite and image builds; both PostgreSQL jobs
+also passed. This validates the extended media runtime candidate, not the newer
+operator-only journal or live WhatsApp delivery. No HA configuration was changed.

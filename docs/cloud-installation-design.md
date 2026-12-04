@@ -1,7 +1,7 @@
 # Unified HA installation and upgrade design
 
-Status: supported-API research and offline rollout planning implemented. The
-installer UI and live execution remain unfinished. This does not authorize an
+Status: supported-API research, offline rollout planning and durable operation
+journaling implemented. The installer UI and live adapter remain unfinished. This does not authorize an
 installation, restart, backup restore, permission change or cloud access.
 
 ## Supported platform boundaries
@@ -67,6 +67,56 @@ all steps when an update offer mismatches, an app is unavailable, an installed
 version is unreviewed or a downgrade is requested. Already-targeted components
 require verification and are not reinstalled merely to repeat the workflow.
 
+## Durable coordination core
+
+`scripts/cloud_rollout_journal.py` supplies the internal `RolloutJournal` library.
+It has no CLI, HA connection, credentials or ability to install an app. The
+future trusted executor must authorize the exact maintenance operation and
+obtain current observations before using it. Its returned
+`execution_authorized` field is always false: recording an intent is not approval.
+
+The journal binds one reviewed rollout, platform and three distinct app slugs.
+Each role also binds a SHA-256 digest of the preserved configuration, including
+account-specific options and tunnel identity. A future adapter must define and
+implement that canonical digest consistently; the library does not read or hash
+live secrets. It stores only supplied digests, not options or credentials.
+Never include the mutable message database in this configuration digest.
+
+The adapter must supply observations with exactly `slug`,
+`configuration_digest`, `artifact`, `healthy`, `store_version` and `available`.
+`artifact` is the observed `version`, `revision` and platform `manifest_digest`,
+or null for a fresh installation. These must come from authenticated inspection,
+not a version tag, model inference or untrusted MCP caller. Equality with supplied
+observations is not independent attestation of the live system.
+
+The intended integration sequence is:
+
+1. Inspect fresh state and call `claim(role, observation)` before the approved
+   Supervisor mutation. A full SQLite commit records the claim first.
+2. Submit the operation once, then persist its exact job ID using `record_job`.
+   A timeout without a receipt calls `record_unknown`; a crash while claimed
+   also becomes unknown on reopening. Neither path permits another submission.
+3. Poll that same known ID and use `record_result` with `running`, `succeeded`
+   or `failed`. A failed operation stops progression. Conflicting receipts or
+   terminal results are rejected.
+4. On successful completion, inspect the installed artifact, configuration
+   preservation and health, then call `verify`. Only then may the next role
+   advance. Already-targeted apps take only this verification path.
+
+The journal has an exclusive process lock and a private database. Reopening it
+with a different plan, platform or binding fails. Unknown operations with no
+receipt require an independently reviewed reconciliation procedure; no unsafe
+"reset and retry" method is supplied. A target image observed after a lost
+receipt is insufficient to prove the old operation is no longer running.
+No automatic restore, uninstall, tunnel recreation or WhatsApp retry exists.
+
+Seven local tests cover ordered completion, receipt loss/restart, known-job
+recovery, observation mismatch, failure, no-op verification, immutable binding,
+exclusive ownership and fresh installation. They use supplied fixture
+observations only. A live Supervisor adapter, permission/maintenance enforcement,
+recovery-point verification, supported job-state translation and HA acceptance
+remain to implement and verify.
+
 ## Executor requirements still to implement and accept
 
 1. Bind all three observed app slugs to the intended repository/account roles.
@@ -86,6 +136,6 @@ require verification and are not reinstalled merely to repeat the workflow.
    plugin metadata, then obtain independent Dot evidence for both accounts.
 
 A guided user experience can coordinate these stages; the current offline
-planner is not the executor, an atomic installation or proof of a safe rollback.
+planner/journal is not the executor, an atomic installation or proof of a safe rollback.
 The remaining UI, operation tracking, approved HA failure/retry tests and physical
 Mac-off acceptance stay in the main plan.

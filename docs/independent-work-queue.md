@@ -13,8 +13,9 @@ no questions or blocked status while independent work remains.
   explicitly configured v2 maximum of 24 hours, preserves v1 one-hour bounds,
   and retains fixed retries and policy expiry. No live deadline or permission
   has been extended. An offline calculator and [acceptance gates](media-transfer-budget.md)
-  separate assumptions from actual cloud throughput. Native validation,
-  publication and production maximum-size acceptance remain open.
+  separate assumptions from actual cloud throughput. Native run 47382569621
+  passed both architectures and PostgreSQL jobs on source `df97487`.
+  Publication and production maximum-size acceptance remain open.
 
 - [x] Complete native validation of schema-export/spool-failure changes and
   publication-profile checks: runs 47353493062 (`36c8e9c`) and 47354379682
@@ -85,6 +86,10 @@ no questions or blocked status while independent work remains.
   desktop and actual 390-pixel mobile viewport widths. It is not an HA installer.
   Supported Supervisor behavior is now documented; the offline rollout planner
   rejects store-version mismatches and unsafe downgrade assumptions.
+  A durable rollout journal now records intent before an operation, preserves
+  known job IDs, and makes lost receipts/restarts non-retryable. Seven local
+  fixture tests cover sequential verification, partial failure and immutable
+  bindings. There is no connected Supervisor executor yet.
   Installer UI, coordinated upgrade execution and live partial-upgrade recovery
   remain unfinished.
 - [x] Prepare automated direct-test tooling with exact marker/source binding,

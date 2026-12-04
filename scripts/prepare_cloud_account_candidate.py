@@ -61,13 +61,14 @@ def prepare(repo, output, account, revision):
     for path in (repo / 'candidates').glob('media_*.py'):
         shutil.copy(path, media_dir / path.name)
     shutil.copy(candidate / 'main.patch', output / 'cloud-main.patch')
+    shutil.copy(repo / 'candidates/media-download-cleanup.patch', output / 'media-download-cleanup.patch')
     shutil.copy(candidate / 'cloud_provision.py', output / 'cloud_provision.py')
     dockerfile = (output / 'Dockerfile').read_text()
     dockerfile = replace_once(dockerfile, 'WORKDIR /src', 'ARG CLOUD_BUILD_REVISION=' + revision + '\nWORKDIR /src')
     dockerfile = replace_once(dockerfile, 'RUN patch -p1 < /tmp/media-stream.patch',
-        'COPY cloud_scope/ /src/internal/mcpserver/\nCOPY cloud-main.patch /tmp/cloud-main.patch\nRUN patch -p1 < /tmp/media-stream.patch')
+        'COPY cloud_scope/ /src/internal/mcpserver/\nCOPY cloud-main.patch /tmp/cloud-main.patch\nCOPY media-download-cleanup.patch /tmp/media-download-cleanup.patch\nRUN patch -p1 < /tmp/media-stream.patch')
     dockerfile = replace_once(dockerfile, ' && rm /tmp/cloud-write-preflight.patch',
-        ' && patch -p1 < /tmp/cloud-main.patch \\\n && rm /tmp/cloud-main.patch /tmp/cloud-write-preflight.patch')
+        ' && patch -p1 < /tmp/media-download-cleanup.patch \\\n && patch -p1 < /tmp/cloud-main.patch \\\n && rm /tmp/media-download-cleanup.patch /tmp/cloud-main.patch /tmp/cloud-write-preflight.patch')
     dockerfile = replace_once(dockerfile, '-X main.version=0.6.1-ha-${APP_VERSION}',
         '-X main.version=0.6.1-ha-${APP_VERSION} -X github.com/StephanMeijer/whatsapp-mcp/internal/mcpserver.CloudBuildRevision=${CLOUD_BUILD_REVISION}')
     dockerfile = replace_once(dockerfile, 'COPY run.py /run.py', 'COPY cloud_provision.py /cloud_provision.py\nCOPY cloud_media/ /\nCOPY run.py /run.py')

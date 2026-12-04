@@ -47,7 +47,7 @@ def main():
             b=repo/'whatsapp_mcp_ortal'/(name+'.patch')
             if a.read_bytes()!=b.read_bytes():raise RuntimeError('Account patch parity failed: '+name)
             subprocess.run(['patch','-p1','-i',str(a)],cwd=tree,check=True,stdout=subprocess.DEVNULL)
-        if args.media_cleanup:
+        if args.media_cleanup or args.cloud_scope:
             subprocess.run(['patch','-p1','-i',str(repo/'candidates/media-download-cleanup.patch')],cwd=tree,check=True,stdout=subprocess.DEVNULL)
         if args.reactions:
             subprocess.run(['patch','-p1','-i',str(repo/'candidates/reactions/store.patch')],cwd=tree,check=True,stdout=subprocess.DEVNULL)

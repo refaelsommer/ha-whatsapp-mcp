@@ -342,3 +342,14 @@ accounts, together with disabled/missing-config and lifecycle-ownership checks.
 The patched main process compiles in the full pinned Go integration suite, and
 all 140 Python tests pass. Native container shutdown, HA provisioning, durable
 restart reporting and independent Dot download acceptance remain pending.
+
+## Cleanup patch packaging
+
+Both generated account candidate contexts now include and apply the incoming
+cleanup patch before the cloud main patch. The cloud-scope integration runner
+automatically applies the same cleanup patch, so its default path matches this
+packaging order. This unlinks the incoming temporary file before receiving its
+bytes while retaining the readable descriptor. Tests for failure and abrupt
+process exit are included by the patch. All 140 Python tests and the full pinned
+Go suite pass. Native image rebuild and HA storage inspection remain pending;
+existing deployed images were not changed.

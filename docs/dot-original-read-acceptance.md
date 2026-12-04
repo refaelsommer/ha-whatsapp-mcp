@@ -82,3 +82,14 @@ The first window was 2026-12-04T11:12:53Z–12:12:53Z. Dot explicitly reported
 `connection_status`; both returned isError=true and “Operation is outside the
 approved cloud scope”. Earlier text-send/archive tests do not verify the original
 route. The owner subsequently approved this renewal; no automatic renewal occurred.
+
+## Metadata refresh follow-up — 12:42 UTC
+
+Dot reported no execution: its loaded plugin descriptions still contained the
+old 12:12:53 UTC expiry. Both existing Chrome settings pages visibly contained
+the renewed 12:18:18–13:18:18 UTC interval. Codex invoked Refresh tools for both;
+each returned from its disabled/loading state without a visible error. The
+current Codex tool inventory nevertheless still contained the old description.
+Do not claim metadata propagation or independent acceptance from these UI checks.
+A fresh Dot context must inspect the descriptions and report whether they now
+match the renewal. No additional time, tools or permissions were authorized.

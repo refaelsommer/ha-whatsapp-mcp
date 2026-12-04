@@ -843,3 +843,15 @@ No configuration was written to HA and no live download grant was created.
   durable restart reporting and approved independent Dot download acceptance.
 
 No live images, options or permissions were changed.
+
+### Candidate packaging and renewed read handoff
+
+- [x] Package incoming cleanup identically for both generated account builds and
+  align the cloud-scope test runner. 140 Python tests and full Go suite pass.
+- [ ] Rebuild/validate native images before proposing deployment.
+- [ ] Renewed original-tool acceptance still not run: Dot sees old expiry in
+  runtime descriptions. Settings show the renewed expiry; both tool refreshes
+  completed, but this conversation's tool inventory remained stale at 12:42 UTC.
+  Fresh Dot runtime metadata and actual execution evidence are still required.
+
+No authorization window extension or permission change was made.

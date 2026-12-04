@@ -89,6 +89,11 @@ class CloudProvisionTests(unittest.TestCase):
                 dockerfile = (output / 'Dockerfile').read_text()
                 self.assertIn('mcpserver.CloudBuildRevision=${CLOUD_BUILD_REVISION}', dockerfile)
                 self.assertIn('patch -p1 < /tmp/cloud-main.patch', dockerfile)
+                self.assertIn('COPY media-download-cleanup.patch /tmp/media-download-cleanup.patch', dockerfile)
+                self.assertLess(dockerfile.index('patch -p1 < /tmp/media-download-cleanup.patch'),
+                                dockerfile.index('patch -p1 < /tmp/cloud-main.patch'))
+                self.assertEqual((output / 'media-download-cleanup.patch').read_bytes(),
+                                 (REPO / 'candidates/media-download-cleanup.patch').read_bytes())
                 self.assertNotIn('_test.go', ' '.join(p.name for p in (output / 'cloud_scope').iterdir()))
                 self.assertIn('cloud_endpoint_enabled: false', (output / 'config.yaml').read_text())
                 with self.assertRaises(ValueError):

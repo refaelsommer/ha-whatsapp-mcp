@@ -516,3 +516,27 @@ checks. These original operations have no request-key job protocol. If a call
 fails after dispatch or its confirmation is lost, do not automatically repeat it
 or report success. Reconcile through separately permitted reads where evidence
 exists; otherwise report the uncertain outcome without broadening access.
+
+
+### Archive search and pagination boundaries
+
+`search_messages` accepts `query`, optional `chat_jid` and `limit`. Omitting
+`chat_jid` is a broad search in upstream; a scoped cloud policy must require the
+approved chat. This tool has no `since`/`until` inputs. Full-text relevance can
+rank results ahead of timestamp order, so matches do not establish contiguous
+history coverage or a newest-message checkpoint.
+
+`list_messages` accepts `chat_jid`, `before_id`, `before` and `limit`. Use the last
+message ID of an approved page as `before_id` when that cursor is permitted by
+the grant; it preserves messages that share a timestamp. `before_id` overrides
+`before`. A cursor must belong to that same chat. This tool has no lower time
+bound: an exact upper bound and small limit do not make it safe for a grant that
+only authorizes a particular hour. Use the granted `recent_messages` interval
+for time-limited reads instead. Do not broaden access or switch tools when a
+cursor/query is denied, and do not invent unsupported date arguments.
+
+AUTO aliases are resolved within the selected account at each call. A renamed
+or remapped alias does not carry a previous chat's read permission to a new
+identity. Preserve exact UTF-8 edits returned by the archive, keep search-only
+findings separate from contiguous reading checkpoints, and never infer access
+to deleted messages from a surviving pagination cursor.

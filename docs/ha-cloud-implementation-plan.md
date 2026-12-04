@@ -2539,3 +2539,18 @@ digest cross-checks and every reviewed inspection combination.
 Native run `47391326115` is queued for `904fa8527451a5d8e93725f8080c93269949ccbf`,
 covering registry configuration reports, the inspection parser and the enriched
 baseline/candidate catalog. No native result is claimed yet.
+
+
+### Scoped archive paging and search — December 4
+
+Added synthetic real-TLS A/B archive cases with duplicate IDs across chats,
+foreign-only cursors, same-second messages, deleted content and Unicode edits.
+Scope cases cover required arguments, higher limits, alternate field spelling,
+alias remapping and expiry. The first run exposed a test assumption: full-text
+search ranks matches before timestamp, so its results are compared as an exact
+set while list pagination retains strict order checks. No upstream behavior was
+changed. Dot documentation now states that search has no time-window fields and
+list has no lower time bound; neither substitutes for a bounded recent read.
+All five local Go package suites passed with cloud scope and reactions enabled.
+Native validation of these new archive tests remains pending; general independent
+acceptance stays open.

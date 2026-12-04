@@ -152,6 +152,14 @@ is intentionally not marked complete on storage-only evidence.
       A/B patches. It runs in existing native CI. This is discovery evidence,
       not live dispatch/permission acceptance.
 - [ ] Broad read tools are restricted to approved sources; no accidental global history disclosure.
+      Added synthetic A/B TLS checks for `list_messages` and `search_messages`:
+      foreign chats and duplicate message IDs, same-second cursor paging, edited
+      Unicode, deleted text, foreign-only cursors, constrained arguments, alias
+      remapping and expiry. These test exact chat grants, not time-bounded search:
+      search has no date window, and list has no lower time bound. Full-text
+      matches are relevance-ranked and cannot advance a contiguous checkpoint.
+      All five local Go package suites passed. Independent general cloud
+      acceptance remains required.
 - [ ] Forwarding checks both source-read and destination-send permissions.
       Synthetic SDK acceptance now passes for both accounts: exact source chat,
       message ID and destination constraints; omitted/changed fields denied before

@@ -83,6 +83,10 @@ no questions or blocked status while independent work remains.
   Local expiration-race coverage now passes with target-first cleanup ordering.
   Native run 47372175681 passed on both architectures with ten executed
   PostgreSQL reaction subtests each; independent live coverage remains open.
+  Added A/B TLS archive paging/search fixtures for foreign/deleted-content
+  exclusion, same-second paging, edits, alias changes and exact read constraints.
+  Dot guidance now distinguishes search relevance and unbounded historical
+  scope from approved time-window reads; live acceptance remains open.
 - [ ] Complete one setup experience, compatibility checks and partial-upgrade
   recovery. Separate static configuration and immutable artifact snapshot checks
   now identify mixed reviewed bundles without claiming live compatibility.

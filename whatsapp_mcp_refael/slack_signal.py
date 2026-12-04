@@ -68,6 +68,9 @@ class WatchRegistry:
         try:
             stored = json.loads(self.path.read_text())
             self.automatic = parse_watches("", json.dumps(stored), limit=None)
+            # Also settle a prior rename whose directory sync was interrupted.
+            # Loaded aliases must be durable before the fast registration path.
+            self._sync_parent()
         except FileNotFoundError:
             self.automatic = {}
         # A manually configured alias for the same chat takes precedence.
@@ -79,6 +82,13 @@ class WatchRegistry:
             raise ValueError("Automatic watch alias conflicts with manual configuration")
         merged.update(watches)
         self.lookup = {chat: alias for alias, chat in merged.items()}
+
+    def _sync_parent(self):
+        directory = os.open(self.path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
 
     def register(self, chat):
         if chat in self.invoked_chats:
@@ -102,6 +112,8 @@ class WatchRegistry:
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(temporary, self.path)
+            # The mapping must survive restart before its alias reaches Slack.
+            self._sync_parent()
         finally:
             if os.path.exists(temporary):
                 os.unlink(temporary)

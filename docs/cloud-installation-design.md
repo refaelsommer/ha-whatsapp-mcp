@@ -1087,3 +1087,27 @@ checked by the launcher adapter; they do not prove deployed UID/GID changes.
 The generated HA parent has not yet instantiated this helper or connected its
 periodic check and ordered shutdown. Publisher privilege/ownership integration
 and remaining runtime coverage are still required before activation.
+
+
+### Publisher storage ownership and alias durability
+
+The existing parent publishes as root and atomically replaces
+`/data/slack-watch-chats.json`. A future unprivileged publisher cannot assume write
+access to that parent directory merely because the JSON file belongs to its UID.
+Do not grant broad write access to `/data` to solve this. Publisher process
+integration requires a reviewed writable registry location/migration, preserving
+existing AUTO aliases, account identity, backend configuration and rollback state.
+This remains an explicit startup-integration dependency.
+
+Both account source publishers now fsync the registry directory after the atomic
+file replacement and before returning a newly registered alias. Startup also
+syncs the parent after loading existing automatic mappings, so a visible rename
+from an interrupted sync cannot bypass durability through the registered-chat
+fast path. File/rename/directory ordering is covered locally. If directory sync
+fails, no newly registered alias is returned for Slack publication; durable
+invocation dispatch remains pending with maintenance uncertainty recorded.
+Already-registered calls do not add repeated writes or fsync operations.
+
+These changes are source candidates, not part of a newly installed/published
+release. Filesystem fsync behavior still requires the planned Pi acceptance;
+these tests do not claim protection against every hardware/storage failure.

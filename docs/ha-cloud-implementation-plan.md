@@ -3422,3 +3422,29 @@ Full Python suite: **458 passed**, including both candidate import checks.
 Native run `47413700897` is queued for
 `fa0aa0b9113aa6a565e0c9ed63f8d266aeb87268`, including parent-side controller
 supervision and candidate packaging. Result pending; no publication or deployment.
+
+
+### Alias registry durability and publisher ownership findings — December 4
+
+Backend/media entrypoint native run `47412772766` passed. Controller process run
+`47413286386` and supervisor run `47413700897` were still running at this check.
+
+Publisher startup review found a concrete ownership constraint: the current
+registry file is under root-owned `/data`; unprivileged atomic replacement needs
+a reviewed location migration, not broader `/data` permissions. That integration
+remains pending, including exact alias preservation and rollback handling.
+
+Fixed an existing durability gap in both byte-identical source publishers:
+registry file fsync is followed by rename and directory fsync before alias return.
+Existing-registry loading syncs the directory before allowing fast-path reuse,
+covering a visible rename following an interrupted sync. Failed directory sync
+prevents alias return/publication; already-registered calls retain the no-write
+fast path. Focused A/B tests verify ordering, failure/reload behavior, temporary
+file cleanup and actual durable dispatcher suppression of Slack publication.
+
+No HA deployment, registry migration, directory permission change, credential,
+live Slack/WhatsApp send or notification occurred. Native/Pi storage acceptance
+and complete startup/shutdown integration remain open.
+
+Full Python suite: **461 passed**. A/B publisher sources remain byte-identical;
+`git diff --check` passed.

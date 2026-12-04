@@ -352,3 +352,12 @@ failed startups, detects unexpected exit and preserves an unclean forced-stop
 result. Six subprocess-backed fixtures passed, including both accounts and
 unfinished-ticket recovery. Both candidate builds package the helper; actual HA
 parent construction/check/shutdown calls and publisher ownership remain unwired.
+
+
+Publisher privilege review found that `/data/slack-watch-chats.json` cannot be
+atomically replaced by an unprivileged child without parent-directory access.
+A reviewed writable-location migration (preserving aliases/backend/rollback) is
+required before that child is wired; broadening `/data` permissions is not the fix.
+The existing A/B registry code now syncs its directory after replacement and on
+load before publishing/reusing mappings. Failure-path tests prove no Slack send
+on registry directory-sync failure; Pi filesystem acceptance remains open.

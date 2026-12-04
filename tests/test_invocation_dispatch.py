@@ -106,3 +106,15 @@ class InvocationDispatchTests(unittest.TestCase):
         g.drain('maintenance')
         with self.assertRaises(InvocationDispatchError):d.publish_signal('DOT-HA-TEST')
         self.assertEqual(len(sent),1)
+
+    def test_registry_directory_sync_failure_prevents_slack_dispatch(self):
+        for account,label in (('person-a','PERSON_A'),('person-b','PERSON_B')):
+            d,q,g,r,sent,c=self.fixture(account,label)
+            d.accept(b'INVOKE:1@s.whatsapp.net')
+            with patch.object(r,'_sync_parent',side_effect=OSError('synthetic directory sync failure')):
+                with self.assertRaises(InvocationDispatchError):d.dispatch_once()
+            self.assertEqual(sent,[])
+            self.assertEqual(q.counts(),{'pending':1})
+            self.assertEqual(g.status()['unknown'],1)
+            self.assertNotIn('1@s.whatsapp.net',r.lookup)
+            self.assertTrue(r.path.exists())

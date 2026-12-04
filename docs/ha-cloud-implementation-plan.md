@@ -4540,3 +4540,8 @@ skip**; diff whitespace checks passed. Protected-file native run `47440705257`
 completed successfully on source `5e70c933409458573f62e5eb75b15f36a1795f0e`
 with all four jobs passing. The newer explicit public/traversable profile and
 source inventory changes require their own native verification.
+
+Source inventory native run `47441369218` is queued on exact source
+`df99bbf06e75cbfe26c52bc0b78bb5c37769eec9`. Earlier preservation runs
+completed successfully; this new profile result remains pending. No live HA
+file reads, permission changes, deployment or notifications occurred.

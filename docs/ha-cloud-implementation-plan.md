@@ -3855,3 +3855,7 @@ unverified; no deployment.
 
 Saved-review-request native run `47424367938` completed successfully. The newer
 offline-command run `47424904612` remains in progress.
+
+Acknowledged-shutdown native run `47425705427` dispatched for source
+`c6ff85a44b2d6cfe002101b7442fd05923985e89`. Result pending; includes the
+real runtime-UID A/B container shutdown fixture. No publication or deployment.

@@ -50,6 +50,7 @@ def main():
         if args.cloud_scope:
             for source in (repo/'candidates/cloud-scope').glob('*.go'):
                 shutil.copy(source,tree/'internal/mcpserver'/source.name)
+            subprocess.run(['patch','-p1','-i',str(repo/'candidates/cloud-scope/main.patch')],cwd=tree,check=True,stdout=subprocess.DEVNULL)
         shutil.copy(repo/'tests/integration/cloud_read_test.go',tree/'internal/mcpserver/cloud_read_test.go')
         subprocess.run([args.go,'test','./internal/mcpserver','./internal/chatalias',
             './internal/store','./internal/wa','./cmd/whatsapp-mcp','-count=1'] +

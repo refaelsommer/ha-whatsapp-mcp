@@ -56,6 +56,11 @@ class DirectTunnelTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             prepare_routes([])
 
+    def test_dedicated_cloud_endpoint_is_supported(self):
+        route = replace(self.route(), upstream_url='https://192.0.2.1:3001/cloud/mcp')
+        spec, = prepare_routes([route])
+        self.assertIn(route.upstream_url, spec.argv)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -1,0 +1,19 @@
+--- a/cmd/whatsapp-mcp/main.go
++++ b/cmd/whatsapp-mcp/main.go
+@@ -110,5 +110,16 @@
+ 	mediaMux := http.NewServeMux()
+ 	mediaMux.Handle("POST /media-download", httpx.RequireBearer(cfg.AuthToken, streamMediaHandler(client, st)))
++	if err := mcpserver.MountCloudEndpoint(mediaMux, mcpserver.CloudStartup{
++		Enabled: os.Getenv("HA_DOT_CLOUD_ENABLED") == "true",
++		Directory: "/data/cloud", Account: os.Getenv("HA_DOT_CLOUD_ACCOUNT"),
++		BuildRevision: mcpserver.CloudBuildRevision,
++	}, version, client, st, mcpserver.Options{
++		ReadOnly: cfg.ReadOnly, AllowRecipients: cfg.AllowRecipients, Logger: log,
++		MediaDir: cfg.MediaDir, GroupAdmin: cfg.EnableGroupAdmin,
++		InviteLinks: cfg.AllowInviteLinks, AllowStatus: cfg.AllowStatus,
++	}, cfg.AuthToken); err != nil {
++		log.Warn("cloud endpoint disabled: invalid protected configuration")
++	}
+ 	mediaMux.Handle("/", handler)
+ 	handler = mediaMux
+ 	mcpURL := "http://" + cfg.Addr + "/mcp"

@@ -547,3 +547,11 @@ Metadata-only local discovery validates the manifest against the constructed
 server before returning an HTTP handler. Trusted build/account identity wiring,
 configuration/secret provisioning, restart/revocation handling and deployment
 approval are still required; this candidate remains outside release builds.
+
+The generic candidate now has a server startup hook and protected-file loader.
+Startup acceptance verifies no cloud route for disabled/invalid configuration,
+legacy availability, protected-file modes and mandatory build identity. Valid
+configuration mounts only `/cloud/mcp`; the direct tunnel candidate accepts that
+path. The candidate hook compiles but is not applied by release Dockerfiles.
+HA provisioning, Nginx TLS routing and trusted image revision injection remain
+pending, along with native CI for these newer changes and live approval gates.

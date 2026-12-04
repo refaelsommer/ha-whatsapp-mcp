@@ -235,3 +235,10 @@ catalog discovery and applies that manifest before returning a handler. HTTPS
 isolation tests now use this constructor. Live mount/provisioning and trusted
 build identity wiring are still pending; the manifest must not supply its own
 expected account/revision.
+
+Added an unshipped startup hook that mounts `/cloud/mcp` only from validated,
+private token/manifest files and trusted account/build identity. Disabled or
+invalid configuration leaves legacy routing available without registering cloud
+access. Startup tests pass, and the candidate main patch compiles in the patched
+source. Release Dockerfiles and HA/TLS configuration still exclude this route;
+protected provisioning and build revision injection remain to be integrated.

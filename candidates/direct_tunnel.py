@@ -31,7 +31,7 @@ class ProcessSpec:
 def prepare_routes(routes):
     """Prepare independent tunnel processes with no inherited credential env.
 
-    Restrict this candidate to existing IP-address HTTPS /mcp endpoints. Arbitrary
+    Restrict this candidate to IP-address HTTPS /mcp or /cloud/mcp endpoints. Arbitrary
     caller-controlled routes and additional headers are deliberately unsupported.
     The CA file must be provisioned by the future supervisor before launch.
     """
@@ -51,7 +51,7 @@ def prepare_routes(routes):
                     raise ValueError()
             parsed = urlsplit(route.upstream_url)
             ipaddress.ip_address(parsed.hostname)
-            if (parsed.scheme != 'https' or parsed.path != '/mcp' or
+            if (parsed.scheme != 'https' or parsed.path not in ('/mcp', '/cloud/mcp') or
                     parsed.username is not None or parsed.password is not None or
                     parsed.query or parsed.fragment or not parsed.port):
                 raise ValueError()

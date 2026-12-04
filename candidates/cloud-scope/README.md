@@ -111,3 +111,25 @@ Tests pass for manifest binding, explicit scope, ambiguity rejection and catalog
 drift, plus HTTPS credential/session isolation through the manifest-based factory.
 Changing permissions/revision requires a new reviewed manifest and restart until
 an explicitly tested reload/revocation mechanism is implemented.
+
+## Candidate server startup hook
+
+`main.patch` adds the optional startup hook to the patched Go executable when
+`--cloud-scope` is selected by the integration runner. It is not applied by release
+Dockerfiles. The hook requires `HA_DOT_CLOUD_ENABLED=true`, a configured
+`HA_DOT_CLOUD_ACCOUNT`, and `CloudBuildRevision` injected into the binary at build
+time. An empty build revision cannot activate it. The expected revision must come
+from the reviewed build, never from the approval file or an untrusted request.
+
+`MountCloudEndpoint` reads `/data/cloud/token` and `/data/cloud/policy.json` through
+a confined filesystem root. The directory and regular files must be private
+(normally mode 0700 and 0600); reads and sizes are bounded. Disabled mode performs
+no file access. Missing/invalid settings return a generic error, register no cloud
+route, and the startup caller preserves the legacy integration. It never falls
+back to the legacy credential. A valid configuration registers only `/cloud/mcp`.
+
+Tests verify valid protected startup, missing/unsafe files, missing build identity,
+disabled mode and legacy route preservation. The direct-tunnel process candidate
+accepts the dedicated `/cloud/mcp` URL. The HA entrypoint, protected file
+provisioning, image revision injection and exact Nginx TLS route still need wiring;
+the current released proxy does not expose `/cloud/mcp`. No live access has changed.

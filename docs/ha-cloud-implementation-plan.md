@@ -4854,3 +4854,15 @@ with real journal/controller consent and synthetic connection/backend objects.
 No live HA command was registered and no actual WebSocket session was tested.
 Next integration work remains the trusted collector/bootstrap connection and
 frontend consent/status interaction, followed by approved live acceptance.
+
+### Bound browser coordinator client implemented
+
+Added a fixed-command client for explicit review/status and bound maintenance
+actions. It validates server scope/state, sends no browser identity or provider
+flags, checks current owner/connection/window and never automatically retries.
+An uncertain dispatched write leaves that client read-only; refresh cannot clear
+that latch and late replies cannot restore write access. Closing suppresses
+pending output without pretending to cancel accepted server work.
+
+All 14 JavaScript tests passed (six coordinator, eight inventory). The module is
+not yet wired to visible controls or deployed; it changes neither HA nor Dot tools.

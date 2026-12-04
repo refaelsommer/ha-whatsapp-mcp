@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createSetupCoordinator } from '../../candidates/setup-admin/coordinator.mjs';
+const roles = ['person-a', 'person-b', 'gateway'];
+function status() { return { plan_fingerprint: 'a'.repeat(64), approval_id: 'approved_plan', starts: 900, expires: 1500,
+  consent_active: false, components: roles.map(component => ({component, state: 'pending'})),
+  installation_observations_complete: false, cloud_acceptance_verified: false }; }
+function review() { return {...status(), changes: roles.map(component => ({component, action: 'update', installed_version: '1.0.0', target_version: '1.0.1'})),
+  fresh_execution_checks_required: true, whatsapp_scope_changed: false }; }
+function client(callWS, extra = {}) { return createSetupCoordinator(callWS, {canRead: () => true, canWrite: () => true, now: () => 1000, ...extra}); }
+
+test('explicit review precedes exact-bound actions; returned objects cannot replace scope', async () => {
+  const calls = [];
+  const c = client(async p => {calls.push(p); return p.type.endsWith('/review') ? review() : {result: 'consent_recorded', status: status()};});
+  assert.equal(calls.length, 0);
+  await assert.rejects(c.approve());
+  const result = await c.review(); result.plan_fingerprint = 'b'.repeat(64);
+  await c.approve();
+  assert.deepEqual(calls, [{type:'whatsapp_cloud_setup/review'}, {type:'whatsapp_cloud_setup/approve',plan_fingerprint:'a'.repeat(64),approval_id:'approved_plan'}]);
+});
+test('owner/connection/window gates prevent calls', async () => {
+  let write = true, read = true, clock = 1000;
+  const calls = []; const c = client(async p => {calls.push(p); return review();}, {canRead:()=>read,canWrite:()=>write,now:()=>clock});
+  await c.review(); write=false; await assert.rejects(c.approve());
+  write=true; clock=1500; await assert.rejects(c.advance());
+  read=false; await assert.rejects(c.status());
+  assert.equal(calls.length,1);
+});
+test('write error is generic and latches writes off even after status/review', async () => {
+  const calls=[]; const c=client(async p=>{calls.push(p); if(p.type.endsWith('/approve'))throw Error('PRIVATE'); return p.type.endsWith('/review')?review():status();});
+  await c.review(); await assert.rejects(c.approve(), e=>!e.message.includes('PRIVATE'));
+  await c.status(); await c.review(); await assert.rejects(c.advance());
+  assert.equal(calls.length,4);
+});
+test('timed-out write never retries or adopts a late result', async () => {
+  let resolve; const calls=[];
+  const c=client(async p=>{calls.push(p); if(p.type.endsWith('/review'))return review(); return new Promise(r=>{resolve=r;});},{timeoutMs:15});
+  await c.review(); await assert.rejects(c.advance());
+  resolve({result:'operation_submitted',status:status()});
+  await assert.rejects(c.advance()); assert.equal(calls.length,2);
+});
+test('changed server plan requires review and unexpected private fields fail closed', async () => {
+  let value=review(); const c=client(async()=>value);
+  await c.review(); value={...status(),approval_id:'different'}; await c.status(); await assert.rejects(c.approve());
+  value={...review(),private_token:'PRIVATE'}; await assert.rejects(c.review(), e=>!e.message.includes('PRIVATE'));
+});
+test('close suppresses late results and concurrent calls do not duplicate', async () => {
+  let resolve; let calls=0; const c=client(()=>{calls++;return new Promise(r=>{resolve=r;});});
+  const pending=c.review(); await Promise.resolve(); await assert.rejects(c.review());
+  c.close(); resolve(review()); await assert.rejects(pending); await assert.rejects(c.status()); assert.equal(calls,1);
+});

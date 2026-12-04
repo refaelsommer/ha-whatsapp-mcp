@@ -2338,3 +2338,32 @@ Core container. It does not establish a live WebSocket authentication handshake:
 the fixture supplies synthetic connection/user objects and an in-memory Supervisor
 adapter. Actual integration loading, session/browser acceptance, trusted collector
 initialization and approved deployment remain separate gates.
+
+### Browser coordinator client (not yet in the visible panel)
+
+`candidates/setup-admin/coordinator.mjs` exposes only the six fixed setup commands
+through an injected authenticated `hass.callWS`. Construction makes no requests.
+Writes require a preceding explicit review and carry only its copied fingerprint
+and approval ID. Read/write guard callbacks must reflect the current active
+admin/owner connection; the panel must close this client on auth/connection changes
+or disconnect. HA's server checks remain authoritative.
+
+The client strictly validates redacted response fields, ordered A/B/gateway state,
+version/action consistency and the bounded maintenance window. Unknown fields or
+invalid results fail generically instead of displaying backend data. An expired
+window prevents local approval/advance/reconciliation; revocation is not limited
+by that local clock check. No credentials, actor IDs, alternate endpoints, browser
+storage or permission evidence can be passed to an action.
+
+One call runs at a time with a bounded response wait and no automatic retries.
+A dispatched write that times out, errors or returns inconsistent data permanently
+blocks further writes through that client, even after review/status refresh.
+Read-only inspection remains available. Late replies cannot restore write access.
+Closing the client suppresses pending results but cannot cancel server work already
+accepted; the durable journal must be inspected before an operator establishes a
+new session. UI code must not recreate a client automatically to bypass uncertainty.
+
+Six synthetic client tests plus eight inventory-adapter tests passed locally.
+The client is not imported by the published images or the existing read-only
+panel yet. Visible consent/status controls, actual HA session acceptance and
+trusted backend initialization remain pending.

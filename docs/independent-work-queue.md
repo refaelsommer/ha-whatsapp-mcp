@@ -825,3 +825,8 @@ or cloud-visible management method exists.
   PASS markers. Connections and Supervisor operations were synthetic.
 - [ ] Finish trusted integration initialization/collector access, browser consent
   wiring, actual WebSocket/session acceptance and approved packaging.
+- [x] Add fixed-command browser coordinator with explicit review binding, strict
+  response validation, owner/window guards and read-only behavior after an
+  uncertain write. All 14 JavaScript tests pass.
+- [ ] Connect visible review/consent/status controls with lifecycle invalidation;
+  never automatically recreate a failed client to bypass uncertain-outcome checks.

@@ -3058,3 +3058,7 @@ remain unfinished. HA notifications remain muted.
 
 Earlier native run `47404058648` passed both PostgreSQL jobs; architecture jobs
 are still running. That source does not include this coordinator integration.
+
+Native run `47404652973` is running for
+`dc62fee2c76b08e36b3e4ca37493d4f3b802155a`, covering both coordinator protocols'
+optional maintenance integration. Result pending; no publication or deployment.

@@ -4,6 +4,8 @@ import sys
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).parents[1] / 'candidates'))
 from media_payload import PayloadPool, PayloadError
@@ -57,6 +59,23 @@ class MediaPayloadTests(unittest.TestCase):
         self.begin(b'abc'); self.upload(b'xyz')
         with self.assertRaises(PayloadError): self.pool.commit('a', 'job')
         with self.assertRaises(PayloadError): self.pool.status('a', 'job')
+
+    def test_pending_allocations_count_against_disk_admission(self):
+        with patch('media_payload.shutil.disk_usage', return_value=SimpleNamespace(free=10)):
+            self.begin(b'123456')
+            with self.assertRaises(PayloadError):
+                self.begin(b'123456', 'b', 'other')
+        self.assertEqual(self.pool.status('a', 'job')['received'], 0)
+
+    def test_space_consumed_after_begin_closes_payload(self):
+        self.pool.reserve = 10
+        self.begin(b'abcd')
+        stream = self.pool.jobs[('a', 'job')]['file']
+        with patch('media_payload.shutil.disk_usage', return_value=SimpleNamespace(free=13)):
+            with self.assertRaises(PayloadError): self.upload(b'abcd')
+        self.assertTrue(stream.closed)
+        with self.assertRaises(PayloadError): self.pool.status('a', 'job')
+        self.assertEqual(list(Path(self.temp.name).iterdir()), [])
 
     def test_process_death_leaves_no_payload_path(self):
         code = '''import sys,os,hashlib

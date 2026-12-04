@@ -4,6 +4,8 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+from types import SimpleNamespace
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
@@ -40,6 +42,34 @@ class MediaControllerTests(unittest.TestCase):
         self.controller.upload(job,0,self.data,self.grant.sha256)
         self.controller.commit(job)
         return job
+
+    def test_storage_loss_cancels_job_without_dispatch_or_reallocation(self):
+        job = self.controller.begin('request')['job']
+        with patch('media_payload.shutil.disk_usage', return_value=SimpleNamespace(free=0)):
+            with self.assertRaises(TransferError):
+                self.controller.upload(job, 0, self.data, self.grant.sha256)
+        self.assertEqual(self.controller.status(job)['state'], 'cancelled')
+        self.assertEqual(self.controller.begin('request')['state'], 'cancelled')
+        self.assertEqual(self.controller.execute(job)['state'], 'cancelled')
+        self.assertEqual(self.provider.calls, 0)
+        with self.assertRaises(PayloadError): self.pool.status('person-a', job)
+
+    def test_hash_failure_cancels_but_invalid_retry_keeps_valid_payload(self):
+        job = self.controller.begin('request')['job']
+        self.controller.upload(job, 0, self.data, self.grant.sha256)
+        corrupt = b'x' * len(self.data)
+        with self.assertRaises(PayloadError):
+            self.controller.upload(job, 0, corrupt, hashlib.sha256(corrupt).hexdigest())
+        self.assertEqual(self.controller.status(job)['state'], 'receiving')
+        self.assertEqual(self.controller.commit(job)['state'], 'verified')
+        self.controller.cancel(job)
+        other = MediaController(replace(self.grant, approval='other'), self.ledger,
+                                self.pool, self.provider, clock=lambda:self.now)
+        job = other.begin('other_request')['job']
+        other.upload(job, 0, corrupt, hashlib.sha256(corrupt).hexdigest())
+        with self.assertRaises(TransferError): other.commit(job)
+        self.assertEqual(other.status(job)['state'], 'cancelled')
+        self.assertEqual(self.provider.calls, 0)
 
     def test_success_retry_and_payload_release(self):
         job=self.ready()

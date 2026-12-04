@@ -218,3 +218,20 @@ synthetic tests, not live WhatsApp downloads or production disk-cleanup evidence
 Pending: authenticated download job/chunk/release lifecycle, restart and expiry
 handling, packaging the incoming cleanup patch, native validation, and explicitly
 approved independent Dot acceptance. No live download access was enabled.
+
+## Storage-pressure handling (offline candidate)
+
+Payload admission counts outstanding, not-yet-written bytes of other jobs in
+the same pool against observed free disk space. Each new chunk also checks the
+configured free-space reserve immediately before writing. Disk exhaustion or
+full-file hash failure closes the temporary payload and cancels the durable job.
+An identical begin retry returns that cancelled job; it does not allocate a new
+payload or send anything. A malformed/conflicting chunk retry alone does not
+destroy a valid upload.
+
+The 140-test Python suite passed, including simulated space consumption after
+begin, pending allocation admission, descriptor cleanup, terminal job state and
+zero provider sends. These checks do not reserve disk blocks across separate
+containers and cannot prevent another process from consuming space between the
+check and write. Shared storage budgeting and encrypted upload spool headroom
+remain production gates before large-file acceptance.

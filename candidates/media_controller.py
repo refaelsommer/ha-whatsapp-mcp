@@ -2,7 +2,7 @@
 
 One immutable exact-file grant binds an account-specific controller. execute is
 for a background worker, not a long-running MCP handler. No credentials or file
-paths are accepted from tool callers. A shared PayloadPool enforces global quota.
+paths are accepted from tool callers. Each PayloadPool enforces its own process-local quota.
 """
 from dataclasses import dataclass, asdict
 import hashlib
@@ -12,6 +12,7 @@ import re
 import time
 
 from media_ledger import TransferError, identifier
+from media_payload import PayloadLost
 
 
 @dataclass(frozen=True, repr=False)
@@ -76,12 +77,20 @@ class MediaController:
         self._active()
         if self.status(job)['state'] not in ('receiving', 'verified'):
             raise TransferError('Transfer cannot receive data')
-        return self.payloads.upload(self.grant.account, job, offset, data, sha256)
+        try:
+            return self.payloads.upload(self.grant.account, job, offset, data, sha256)
+        except PayloadLost:
+            self.ledger.cancel(self.grant.account, job)
+            raise TransferError('Payload lost; transfer cancelled') from None
 
     def commit(self, job):
         self._active(); status = self.status(job)
         if status['state'] != 'receiving': return status
-        self.payloads.commit(self.grant.account, job)
+        try:
+            self.payloads.commit(self.grant.account, job)
+        except PayloadLost:
+            self.ledger.cancel(self.grant.account, job)
+            raise TransferError('Payload lost; transfer cancelled') from None
         self.ledger.verified(self.grant.account, job, self.grant.size, self.grant.sha256)
         return self.status(job)
 

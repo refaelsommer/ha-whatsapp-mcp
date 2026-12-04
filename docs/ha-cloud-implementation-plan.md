@@ -740,3 +740,15 @@ Current media scope and all remaining gates: [cloud media contract](cloud-media-
   validate native images and obtain approval before live download acceptance.
 
 The renewed original-tool read test remains pending independent Dot evidence.
+
+### Media storage-pressure reconciliation
+
+- [x] Count pending bytes in pool admission and recheck free-space reserve before
+  writing new chunks.
+- [x] Reconcile payload storage/hash loss to cancelled ledger jobs; retain valid
+  uploads on conflicting retries and prevent automatic reallocation/resend.
+- [x] Pass 140 Python tests including disk-pressure and durable-state regressions.
+- [ ] Coordinate cross-container disk budgets and encrypted-spool headroom;
+  independently validate actual large-file transfers before claiming 2 GB support.
+- [x] Full pinned Go integration suite passed with cloud scope, media bridge and
+  incoming cleanup patch enabled (all five packages).

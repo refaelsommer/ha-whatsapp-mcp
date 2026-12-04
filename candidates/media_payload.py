@@ -17,6 +17,10 @@ class PayloadError(ValueError):
     pass
 
 
+class PayloadLost(PayloadError):
+    """Terminal payload loss: callers must reconcile their durable job state."""
+
+
 class PayloadPool:
     MAX_DOCUMENT = 2_000_000_000
     MAX_CHUNK = 256 * 1024
@@ -60,7 +64,8 @@ class PayloadPool:
                 return self.status(account, job_id)  # Never extend expiry on retry.
             if len(self.jobs) >= 64 or sum(j['size'] for j in self.jobs.values()) + size > self.quota:
                 raise PayloadError('Payload capacity unavailable')
-            if shutil.disk_usage(self.directory).free < self.reserve + size:
+            pending = sum(j['size'] - j['received'] for j in self.jobs.values())
+            if shutil.disk_usage(self.directory).free < self.reserve + pending + size:
                 raise PayloadError('Payload capacity unavailable')
             stream = tempfile.TemporaryFile(mode='w+b', dir=self.directory)
             self.jobs[key] = dict(file=stream, size=size, sha=sha256, received=0,
@@ -86,13 +91,17 @@ class PayloadPool:
                 raise PayloadError('Invalid payload offset or size')
             job['file'].seek(offset)
             try:
+                # Space may have been consumed by another container since begin.
+                # This is a last-moment check, not a cross-container reservation.
+                if shutil.disk_usage(self.directory).free < self.reserve + len(data):
+                    raise OSError()
                 written = job['file'].write(data)
                 job['file'].flush()
                 if written != len(data):
                     raise OSError()
             except OSError:
                 self.release(account, job_id)
-                raise PayloadError('Payload storage failed') from None
+                raise PayloadLost('Payload storage failed') from None
             job['digest'].update(data)
             job['received'] = end
             return self.status(account, job_id)
@@ -104,7 +113,7 @@ class PayloadPool:
                 raise PayloadError('Payload incomplete')
             if not hmac.compare_digest(job['digest'].hexdigest(), job['sha']):
                 self.release(account, job_id)
-                raise PayloadError('Payload integrity failed')
+                raise PayloadLost('Payload integrity failed')
             job['ready'] = True
             return self.status(account, job_id)
 

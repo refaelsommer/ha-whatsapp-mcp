@@ -3988,3 +3988,7 @@ Managed runtime handshake native run `47428393294` passed all four jobs on
 `96127db`. Logs explicitly confirm A/B real runtime UID, held queue, migrated
 registry and shutdown PASS on ARM64 and AMD64. This is container fixture evidence,
 not actual HA/Pi recovery or independent Dot production acceptance.
+
+Offline runtime-review native run `47429463688` dispatched for source
+`d894cc3abc833a61624d54fa2e37c7592b84f704`. Result pending; no publication,
+HA deployment, permission change or notification.

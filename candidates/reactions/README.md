@@ -35,9 +35,10 @@ Remaining before release:
 - Reviewed per-message cloud grants and release selection. Candidate HA activation
   wiring is now present, default disabled; it is not installed or enabled in
   current private plugins.
-- Concurrent expiration coverage and PostgreSQL validation. Conflicting identical
-  event identities and concurrent target deletion are now covered locally on
-  SQLite. PostgreSQL tests remain skipped without a test database.
+- Native validation of expiration concurrency and PostgreSQL. Local SQLite tests
+  now cover conflicting event identities, concurrent target deletion and
+  expiration. Dedicated ephemeral PostgreSQL CI jobs are configured; their
+  first results remain pending.
 - Independent owner-approved cloud tests and remaining storage/concurrency gates.
   Native A/B candidate image validation passed at the revision recorded below.
 
@@ -180,3 +181,23 @@ Do not assume an older reaction-enabled image understands the marker during a
 rollback. Preserve the database, disable reaction-read exposure during an
 approved rollback and revalidate state semantics before enabling reads again.
 Do not delete conflict/tombstone rows to make an emoji appear.
+
+## Expiration ordering and disposable PostgreSQL tests
+
+The newer candidate expires a target by updating its deletion marker first,
+then removes dependent reactions/receipts/votes in the same transaction. This
+matches ingestion's target-before-reaction lock order. Cleaning reactions
+before locking/updating the target could miss an insertion or conflict with
+an updater's lock order on PostgreSQL. The expiration race test covers both
+initially absent reactions and updates to existing reactions, then checks that
+the expired target is unreadable and has no orphan reaction. It passes locally
+on SQLite, alongside the full patched Go suites.
+
+Reaction-enabled native validation now also starts a disposable PostgreSQL 17
+service on each architecture, bound to loopback, and runs the reaction tests
+with `TEST_POSTGRES_URL` pointing only at that synthetic database. Its public
+`postgres:17-alpine` multi-platform index is pinned at
+`sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73`,
+verified by hashing the registry index response and checking platform entries.
+No HA database, account session, message archive or production credential is
+used. PostgreSQL support is not claimed until those CI jobs pass.

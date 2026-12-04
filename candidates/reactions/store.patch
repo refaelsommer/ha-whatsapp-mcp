@@ -40,13 +40,29 @@
  		if err := tx.Where("chat_jid = ? AND message_id = ?", chatJID, messageID).Delete(&Receipt{}).Error; err != nil {
  			return err
  		}
-@@ -513,6 +523,9 @@
- 				Where("expires_at > 0 AND expires_at <= ? AND deleted = ?", now, false)
- 		}
- 		// Receipts and votes first: once marked deleted, the messages no longer match.
-+		if err := tx.Where("(chat_jid, message_id) IN (?)", due()).Delete(&Reaction{}).Error; err != nil {
-+			return err
-+		}
- 		if err := tx.Where("(chat_jid, message_id) IN (?)", due()).Delete(&Receipt{}).Error; err != nil {
- 			return err
- 		}
+@@ -508,22 +508,13 @@
+ func (s *Store) ExpireMessages(ctx context.Context, now int64) (int64, error) {
+ 	var expired int64
+ 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+-		due := func() *gorm.DB {
+-			return tx.Model(&Message{}).Select("chat_jid, message_id").
+-				Where("expires_at > 0 AND expires_at <= ? AND deleted = ?", now, false)
+-		}
+-		// Receipts and votes first: once marked deleted, the messages no longer match.
+-		if err := tx.Where("(chat_jid, message_id) IN (?)", due()).Delete(&Receipt{}).Error; err != nil {
+-			return err
+-		}
+-		if err := tx.Where("(chat_jid, poll_id) IN (?)", due()).Delete(&PollVote{}).Error; err != nil {
+-			return err
+-		}
++		// Lock/update targets before touching dependent rows, matching ingestion.
+ 		res := tx.Model(&Message{}).
+ 			Where("expires_at > 0 AND expires_at <= ? AND deleted = ?", now, false).
+ 			Updates(map[string]any{"deleted": true, "text": "", "media_ref": nil, "reply_to": ""})
+ 		expired = res.RowsAffected
+-		return res.Error
++		if res.Error != nil { return res.Error }
++		return dropRowsOfDeleted(tx)
+ 	})
+ 	return expired, err
+ }

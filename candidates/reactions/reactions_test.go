@@ -342,3 +342,39 @@ func TestReactionConcurrentTargetDeletionLeavesNoVisibleOrOrphanState(t *testing
 		}
 	})
 }
+
+func TestReactionConcurrentExpirationLeavesNoOrphanState(t *testing.T) {
+	eachDB(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		s := openStore(t, d)
+		for iteration := 0; iteration < 20; iteration++ {
+			id := fmt.Sprintf("expiring-%d", iteration)
+			target := msg("chat", id, 1, "fixture")
+			target.ExpiresAt = 5
+			must(t, s.Save(ctx, nil, []store.Message{target}))
+			if iteration%2 == 0 {
+				_, err := s.RecordReaction(ctx, store.Reaction{ChatJID: "chat", MessageID: id, ReactorJID: "person", Emoji: "❤️", EventAt: 99, EventID: "before"})
+				must(t, err)
+			}
+			start := make(chan struct{})
+			done := make(chan error, 2)
+			go func() {
+				<-start
+				_, err := s.RecordReaction(ctx, store.Reaction{ChatJID: "chat", MessageID: id, ReactorJID: "person", Emoji: "👍🏽", EventAt: 100, EventID: "event"})
+				done <- err
+			}()
+			go func() { <-start; _, err := s.ExpireMessages(ctx, 5); done <- err }()
+			close(start)
+			must(t, <-done)
+			must(t, <-done)
+			if _, err := s.MessageReactions(ctx, "chat", id); err == nil {
+				t.Fatal("expired target readable")
+			}
+			var count int64
+			must(t, d.Gorm.Model(&store.Reaction{}).Where("chat_jid = ? AND message_id = ?", "chat", id).Count(&count).Error)
+			if count != 0 {
+				t.Fatal("orphan reaction after expiry race")
+			}
+		}
+	})
+}

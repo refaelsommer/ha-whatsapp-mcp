@@ -2011,3 +2011,23 @@ Native [run 47371363230](https://github.com/refaelsommer/ha-whatsapp-mcp/actions
 was dispatched for exact source `f5e0f81a1665625179e01b44d02bfd255347e3da`
 with reactions enabled and large payload disabled; last observed queued, not
 passed. It tests candidate builds without publishing or deployment.
+
+### Expiration cleanup ordering and PostgreSQL CI
+
+Native run 47371363230 completed successfully for reaction-conflict source
+`f5e0f81a1665625179e01b44d02bfd255347e3da` on both architectures. It predates
+the expiration changes below and did not run PostgreSQL subtests.
+
+Reworked candidate expiration to update/lock due messages first and then clean
+dependent reaction/receipt/vote rows in the same transaction. This avoids the
+pre-update cleanup gap and uses ingestion's target-before-reaction lock order.
+A concurrent expiry test covers both empty and existing reaction state. The
+full local five-package Go suite passed; local PostgreSQL remains skipped.
+
+Added separate reaction-enabled CI jobs with loopback-only disposable PostgreSQL
+on AMD64 and ARM64. The public postgres:17-alpine index digest was independently
+hash-checked from Docker Registry and includes both platforms. The workflow pins
+that digest and provides only a synthetic fixture database. These jobs never
+connect to HA or use real account data. First PostgreSQL results are pending;
+no PostgreSQL success or live behavior is inferred from SQLite. An initial
+patch hunk-count error was corrected before the successful local suite.

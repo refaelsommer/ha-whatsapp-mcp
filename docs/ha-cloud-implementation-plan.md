@@ -307,3 +307,18 @@ Candidate builds in progress for source `7640611`: pilot/native CI 47305412148
 and account images 0.1.27 (47305500582). Account config versions remain 0.1.26;
 no update/install or live read activation has been performed. Build completion
 and anonymous artifact verification remain required before release preparation.
+
+## Read candidate ready for owner scope approval
+
+- [x] Startup-wired gateway native CI passed on ARM64/AMD64 (47305412148).
+- [x] All four account 0.1.27 image builds and both manifests passed (47305500582).
+- [x] Anonymous downloads verified all platform manifests/configs, source revision
+  `76406112f28d31821aaf69fbafea86dfb5574cdf`, versions and layer sizes/SHA-256.
+- [ ] Obtain owner approval for installing candidates and exact temporary read scopes.
+
+Installed versions and published HA config version fields remain unchanged.
+Proposed narrow acceptance scope: each account's self-chat only, the one-hour
+interval ending at activation, approval expiring one hour after activation.
+Read only, at most 20 messages/call; no media or writes. Account-app updates
+briefly restart their WhatsApp sessions. Confirm own-account identity privately
+after approval; if identity is ambiguous, stop before reading messages.

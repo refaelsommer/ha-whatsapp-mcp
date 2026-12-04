@@ -238,12 +238,13 @@ or HA connection is used by these tests.
 
 Native ARM64/AMD64 integration and pilot builds passed for the earlier candidate
 ([run 47304946283](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47304946283)).
-The startup-wired candidate `7640611` is undergoing
+The startup-wired candidate `7640611` passed
 [native pilot CI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47305412148)
 and [account image builds for candidate 0.1.27](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47305500582).
-Do not treat a started build as a pass. Account version manifests remain 0.1.26
-until candidate images and anonymous pulls are verified; installed versions and
-live options are unchanged.
+All four account image builds and both manifests passed. Anonymous manifest,
+config and payload hashes, sizes and source revision checks also passed. Account
+HA version manifests remain 0.1.26 pending owner-approved rollout; installed
+versions and live options are unchanged.
 
 Exact configuration, schema, owner approval and rollback:
 [read activation](cloud-read-activation.md). Remaining: candidate CI/image

@@ -4141,3 +4141,8 @@ This supplies recovery visibility, not the remaining trusted run correlation.
 
 Supervision history full Python suite: **573 passed**; `git diff --check` passed.
 No HA deployment, permission change, runtime release or notification.
+
+Supervision history native run `47432935191` is active on exact source
+`31672b2d460143e7d5922cb48002447e65bac113`. Operator collection run
+`47432295384` is still active (ARM64 and both PostgreSQL jobs passed; AMD64
+was building account candidates when inspected). Neither run deploys to HA.

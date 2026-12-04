@@ -2535,3 +2535,7 @@ no live containers were inspected and no downgrade/deployment was authorized.
 
 All 310 local Python tests pass with the completed catalog, including document
 digest cross-checks and every reviewed inspection combination.
+
+Native run `47391326115` is queued for `904fa8527451a5d8e93725f8080c93269949ccbf`,
+covering registry configuration reports, the inspection parser and the enriched
+baseline/candidate catalog. No native result is claimed yet.

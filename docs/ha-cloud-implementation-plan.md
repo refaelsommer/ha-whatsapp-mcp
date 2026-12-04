@@ -2571,3 +2571,7 @@ Native run `47391326115` passed all four jobs for source `904fa85`: ARM64/AMD64
 full tests/builds and both PostgreSQL jobs, including the 310-test Python suite,
 image inspection parser and baseline/candidate catalog. This predates the newer
 archive/group test additions; their native validation remains pending.
+
+Native run `47392303367` is queued for `91691a9b325591ccfbf2402f148d06cdf0c1230e`,
+covering the newer archive and conditional group operation tests. No native
+result is claimed yet; this run publishes or deploys nothing.

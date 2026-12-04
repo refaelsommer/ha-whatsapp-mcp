@@ -828,3 +828,18 @@ or existing tunnel identities changed.
   preserve disabled defaults and require scoped manifest/catalog validation.
 
 No configuration was written to HA and no live download grant was created.
+
+### Managed download startup — offline candidate
+
+- [x] Load protected downloads through an explicit managed mount, validate the
+  manifest/catalog/credentials before routing, and return lifecycle ownership.
+  Reject download configuration on the older unmanaged mount.
+- [x] Wire candidate main to opt in through `HA_DOT_DOWNLOAD_ENABLED`, fixed
+  `/data/cloud-download`, and deferred bounded worker shutdown. Default is off.
+- [x] Protected-file startup and complete HTTPS download tests pass for both
+  accounts; missing configuration preserves legacy routes and mounts no cloud
+  endpoint. Full patched Go suite and 140 Python tests pass.
+- [ ] Add HA provisioning and cleanup-patch packaging, validate native lifecycle,
+  durable restart reporting and approved independent Dot download acceptance.
+
+No live images, options or permissions were changed.

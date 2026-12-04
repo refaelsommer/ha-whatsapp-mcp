@@ -237,7 +237,7 @@ and automatic expiry cleanup.
 These are direct candidate API tests; they do not prove authenticated remote MCP
 exposure. Jobs are process-local and cannot be recovered after restart.
 
-Pending: protected startup configuration and route mounting,
+Pending: HA provisioning and native startup validation,
 durable interruption reporting, packaging the incoming cleanup patch, native validation, and explicitly approved
 independent Dot acceptance. No live download access was enabled.
 
@@ -268,7 +268,12 @@ exact catalog/policy binding. Registration itself supplies no authentication.
 endpoint backend/store and an account-matched grant, registers the tools before
 catalog validation, and applies the existing scoped manifest and distinct cloud
 bearer credential. It returns an owned job manager requiring shutdown by its
-caller. No production startup path invokes this constructor or mounts it yet.
+caller. The candidate managed startup now loads protected configuration and
+mounts `/cloud/mcp` only after successful validation. The candidate main patch
+opts in with `HA_DOT_DOWNLOAD_ENABLED=true` and uses the fixed directory
+`/data/cloud-download`; it defers worker shutdown with a five-second deadline.
+The environment flag is disabled by default, and HA option provisioning has not
+yet been added. No live service uses this path.
 
 | Tool | Required arguments | Result/use |
 | --- | --- | --- |
@@ -311,8 +316,8 @@ unverified for this interface.
 `LoadDownloadConfiguration(directory, account)` reads only `download.json` from
 a process-owned directory with mode 0700. The file must be process-owned,
 regular, mode 0600 and at most 16 KiB. Symlinks and other file types are rejected.
-Errors are generic and do not echo private source identifiers. This loader is not
-yet wired into production startup or HA options.
+Errors are generic and do not echo private source identifiers. The candidate managed startup uses this loader; HA option provisioning is
+still pending.
 
 The strict version-1 envelope has exactly `version: 1` and `grant`. The grant
 requires all eight fields: `account`, `approval`, `chat_jid`, `message_id`,
@@ -326,4 +331,14 @@ not source control, logs or Dot prompts.
 
 Both account parsers and protected-file checks passed, along with the full pinned
 Go integration suite. This is configuration-validation evidence, not a deployed
-download grant. Managed startup/shutdown integration remains pending.
+download grant. `MountManagedCloudEndpoint` returns the job manager to its
+caller for shutdown; the older unmanaged mount refuses enabled download
+configuration to avoid dropping lifecycle ownership. Disabled startup does no
+file or backend work. Missing/invalid download configuration exposes no cloud
+route and preserves existing legacy routes.
+
+The protected-file → managed startup → scoped HTTPS round trip passes for both
+accounts, together with disabled/missing-config and lifecycle-ownership checks.
+The patched main process compiles in the full pinned Go integration suite, and
+all 140 Python tests pass. Native container shutdown, HA provisioning, durable
+restart reporting and independent Dot download acceptance remain pending.

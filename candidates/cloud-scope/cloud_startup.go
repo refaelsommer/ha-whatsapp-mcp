@@ -16,11 +16,12 @@ import (
 var CloudBuildRevision string
 
 type CloudStartup struct {
-	Enabled       bool
-	Directory     string
-	Account       string
-	BuildRevision string
-	MediaSocket   string // Empty by default; supervisor-owned, never caller input.
+	Enabled           bool
+	Directory         string
+	Account           string
+	BuildRevision     string
+	MediaSocket       string // Empty by default; supervisor-owned, never caller input.
+	DownloadDirectory string // Empty disables downloads; requires managed mounting.
 }
 
 // MountCloudEndpoint adds only /cloud/mcp, and only after all checks pass.
@@ -30,18 +31,32 @@ type CloudStartup struct {
 func MountCloudEndpoint(mux *http.ServeMux, cfg CloudStartup, version string,
 	whatsapp WhatsApp, st *store.Store, opts Options, legacyToken string,
 ) error {
+	if cfg.Enabled && cfg.DownloadDirectory != "" {
+		return errors.New("download startup requires managed lifecycle")
+	}
+	_, err := MountManagedCloudEndpoint(mux, cfg, version, whatsapp, st, opts, legacyToken)
+	return err
+}
+
+// MountManagedCloudEndpoint returns the owned download jobs, if enabled. The
+// caller must call Shutdown before closing the backend/store. Disabled startup
+// performs no I/O. A configured download failure prevents mounting the cloud
+// route; it never silently falls back to a different tool catalog.
+func MountManagedCloudEndpoint(mux *http.ServeMux, cfg CloudStartup, version string,
+	whatsapp WhatsApp, st *store.Store, opts Options, legacyToken string,
+) (*DownloadJobs, error) {
 	if !cfg.Enabled {
-		return nil
+		return nil, nil
 	}
 	unavailable := errors.New("cloud endpoint configuration unavailable or invalid")
 	root, err := os.OpenRoot(cfg.Directory)
 	if err != nil {
-		return unavailable
+		return nil, unavailable
 	}
 	defer root.Close()
 	dir, err := root.Stat(".")
 	if err != nil || dir.Mode().Perm()&0077 != 0 {
-		return unavailable
+		return nil, unavailable
 	}
 	read := func(name string, limit int64) ([]byte, error) {
 		file, err := root.Open(name)
@@ -61,17 +76,25 @@ func MountCloudEndpoint(mux *http.ServeMux, cfg CloudStartup, version string,
 	}
 	token, err := read("token", 513)
 	if err != nil {
-		return unavailable
+		return nil, unavailable
 	}
 	manifest, err := read("policy.json", 65536)
 	if err != nil {
-		return unavailable
+		return nil, unavailable
 	}
-	handler, err := NewApprovedCloudEndpointWithMedia(version, whatsapp, st, opts,
-		strings.TrimSuffix(string(token), "\n"), legacyToken, cfg.Account, cfg.BuildRevision, manifest, nil, cfg.MediaSocket)
+	var grant *DownloadGrant
+	if cfg.DownloadDirectory != "" {
+		configured, err := LoadDownloadConfiguration(cfg.DownloadDirectory, cfg.Account)
+		if err != nil {
+			return nil, unavailable
+		}
+		grant = &configured
+	}
+	handler, jobs, err := NewApprovedCloudEndpointWithDownloads(version, whatsapp, st, opts,
+		strings.TrimSuffix(string(token), "\n"), legacyToken, cfg.Account, cfg.BuildRevision, manifest, nil, cfg.MediaSocket, grant)
 	if err != nil {
-		return unavailable
+		return nil, unavailable
 	}
 	mux.Handle("/cloud/mcp", handler)
-	return nil
+	return jobs, nil
 }

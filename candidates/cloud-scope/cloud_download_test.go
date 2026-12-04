@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -162,16 +163,58 @@ func TestCloudDownloadAuthorizationAndCatalog(t *testing.T) {
 			for _, name := range []string{"media_download_begin", "media_download_status", "media_download_chunk", "media_download_release"} {
 				manifest.Grants = append(manifest.Grants, CloudManifestGrant{Tool: name, StartsAt: grant.StartsAt, ExpiresAt: grant.ExpiresAt, ArgumentScope: "all_arguments"})
 			}
-			fullHandler, fullJobs, err := construct(extended, &grant)
-			if err != nil {
-				t.Fatal(err)
+			// Start through protected files, not just the endpoint constructor.
+			cloudDir, downloadDir := t.TempDir(), t.TempDir()
+			for _, directory := range []string{cloudDir, downloadDir} {
+				if err := os.Chmod(directory, 0700); err != nil {
+					t.Fatal(err)
+				}
+			}
+			manifest.CatalogSHA256 = extended
+			policyRaw, _ := json.Marshal(manifest)
+			downloadRaw, _ := json.Marshal(map[string]any{"version": 1, "grant": grant})
+			for path, data := range map[string][]byte{filepath.Join(cloudDir, "token"): []byte(cloudToken), filepath.Join(cloudDir, "policy.json"): policyRaw, filepath.Join(downloadDir, "download.json"): downloadRaw} {
+				if err := os.WriteFile(path, data, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cfg := CloudStartup{Enabled: true, Directory: cloudDir, Account: account, BuildRevision: manifest.BackendRevision, DownloadDirectory: downloadDir}
+			if err := MountCloudEndpoint(http.NewServeMux(), cfg, "fixture", backend, st, opts, legacyToken); err == nil {
+				t.Fatal("unmanaged download ownership accepted")
+			}
+			invalid := cfg
+			invalid.DownloadDirectory = filepath.Join(downloadDir, "missing")
+			invalidMux := http.NewServeMux()
+			invalidMux.HandleFunc("/legacy", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("unchanged")) })
+			if _, err := MountManagedCloudEndpoint(invalidMux, invalid, "fixture", backend, st, opts, legacyToken); err == nil {
+				t.Fatal("missing download config accepted")
+			}
+			recorder := httptest.NewRecorder()
+			invalidMux.ServeHTTP(recorder, httptest.NewRequest("GET", "/cloud/mcp", nil))
+			if recorder.Code != 404 {
+				t.Fatal("failed startup exposed cloud route")
+			}
+			recorder = httptest.NewRecorder()
+			invalidMux.ServeHTTP(recorder, httptest.NewRequest("GET", "/legacy", nil))
+			if recorder.Body.String() != "unchanged" {
+				t.Fatal("failed startup changed legacy")
+			}
+			disabled := invalid
+			disabled.Enabled = false
+			if manager, err := MountManagedCloudEndpoint(http.NewServeMux(), disabled, "fixture", nil, nil, Options{}, ""); err != nil || manager != nil {
+				t.Fatal("disabled startup performed work")
+			}
+			fullHandler := http.NewServeMux()
+			fullJobs, err := MountManagedCloudEndpoint(fullHandler, cfg, "fixture", backend, st, opts, legacyToken)
+			if err != nil || fullJobs == nil {
+				t.Fatal("managed startup failed", err)
 			}
 			defer fullJobs.Shutdown(ctx)
 			fullServer := httptest.NewTLSServer(fullHandler)
 			defer fullServer.Close()
 			httpClient := fullServer.Client()
 			httpClient.Transport = downloadBearerTransport{httpClient.Transport, cloudToken}
-			transport := &mcp.StreamableClientTransport{Endpoint: fullServer.URL, HTTPClient: httpClient, MaxRetries: -1, DisableStandaloneSSE: true}
+			transport := &mcp.StreamableClientTransport{Endpoint: fullServer.URL + "/cloud/mcp", HTTPClient: httpClient, MaxRetries: -1, DisableStandaloneSSE: true}
 			callCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 			defer cancel()
 			client, err := mcp.NewClient(&mcp.Implementation{Name: "download-https-fixture"}, nil).Connect(callCtx, transport, nil)

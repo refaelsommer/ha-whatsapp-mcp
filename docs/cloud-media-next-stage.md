@@ -5,7 +5,7 @@
 **Bounded pilot installed, not general production access.** Person A/B **0.1.30**
 and gateway **0.0.8** were installed under owner approval. Both exact 35-byte
 cloud uploads passed independent Dot acceptance. Uploads are now disabled; the
-receipt-bound download phase is authorized only until **2026-12-04T14:02:47Z**.
+receipt-bound download phase expired at **2026-12-04T14:02:47Z**.
 Both download descriptions subsequently matched in Codex's runtime; independent
 Dot download execution and native payload-cleanup inspection remain pending.
 See [recorded evidence](cloud-media-results-2026-12-04.md) and
@@ -33,6 +33,13 @@ The single-use fix also rejects a different request key for the same file grant.
 | Live delivery / large files / HA-wide cleanup | Two bounded uploads succeeded. Large files and HA-wide payload cleanup remain unverified. |
 
 ## Account-local coordinator connection
+
+For an opt-in local storage-only size measurement, run
+`python3 tests/integration/measure_media_payload.py --bytes 2000000000`.
+It allocates real temporary disk space, uses bounded chunks, verifies bytes/hash,
+retry behavior and release, and prints timings/peak process RSS. The Darwin run
+passed at 2 GB with 18,333,696-byte peak RSS. This is not a tunnel, Pi, WhatsApp or
+production transfer benchmark; those acceptance gates remain open.
 
 Each existing account container owns its Go WhatsApp process and one unprivileged
 Python media process. The gateway continues supervising the existing private

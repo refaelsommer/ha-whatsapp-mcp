@@ -24,9 +24,9 @@ Candidate implementation and local tests are complete; installation and independ
 
 ## Status
 
-As of **2026-12-04 13:25 UTC**, gateway **0.0.8** and both account apps
+As of **2026-12-04 14:03 UTC**, gateway **0.0.8** and both account apps
 **0.1.30** remain the last verified deployment. The approved receipt-bound
-media download window ends at **14:02:47 UTC** today; no renewal is implied.
+media download window expired at **14:02:47 UTC** today; no renewal is implied.
 Uploads are disabled. Direct server discovery previously verified only
 `connection_status` and `media_download_begin/status/chunk/release` for this phase.
 This does not establish the tool inventory visible in a particular cloud client.
@@ -1295,3 +1295,22 @@ The Dot guide now includes proposed stable plugin wording and an exact-policy
 fingerprint handoff. This remains an uninstalled candidate workflow and still
 requires explicit activation and independent Dot acceptance. Download results
 and physical HA cleanup remain unverified; native builds do not replace them.
+
+### Two-billion-byte local payload-store measurement
+
+Added opt-in `tests/integration/measure_media_payload.py`, using real temporary
+disk space, offset-distinct generated chunks, full and per-chunk hash verification,
+first/last upload retries, double release and descriptor-close verification.
+At 2,000,000,000 bytes on Darwin, it passed with 262,144-byte chunks, peak process
+RSS 18,333,696 bytes, upload 3.512 seconds and upload/read/release 6.391 seconds
+(fixture digest preparation excluded). SHA-256:
+`08c0a82975c3edffd6548625a82b41538243e2af958d782cce0c012afecbd32c`.
+No named payload remained. This measures only the local Python payload pool, not
+MCP encoding, tunnel throughput, provider encryption, Pi disk/memory, or WhatsApp.
+It does not establish production 2 GB support. Repeat on native Linux and then
+the actual approved end-to-end route with resource measurements before that claim.
+
+The bounded download approval expired at 14:02:47Z without independent download
+results received in this thread. No post-expiry WhatsApp calls were made. Obtain
+any existing Dot execution evidence before proposing a new bounded window;
+never infer that it ran or renew permissions automatically.

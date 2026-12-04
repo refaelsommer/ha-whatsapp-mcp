@@ -1251,3 +1251,20 @@ No live WhatsApp calls, deployment, restarts or permission changes were made.
 The native ARM64/AMD64 evidence remains at `83fc965`; later changes still require
 native validation before a release proposal. Independent Dot download acceptance,
 physical HA cleanup inspection and production capability acceptance remain open.
+
+### Native validation started and read-only account configuration review
+
+Pushed candidate revision `0e390cf` and started
+[native run 47349198746](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47349198746)
+with reactions enabled. Both ARM64/AMD64 jobs are running; this is not a pass or
+release. The workflow publishes no images and performs no HA deployment.
+
+Read-only Supervisor inspection confirmed both installed apps are started on
+0.1.30, with `allow_send=true`, separate nonempty recipient configurations,
+`cloud_endpoint_enabled=true`, `cloud_media_enabled=false` and
+`cloud_download_enabled=true`. The recipient configurations differ and must be
+preserved independently; neither is a template to overwrite the other. These
+options alone do not establish effective runtime authorization, dynamic alias
+registry contents or delivery capability. The existing time-bounded policy still
+controls cloud access. No credentials or recipient identifiers were recorded,
+and no configuration was changed. Critical Git-push notification was sent.

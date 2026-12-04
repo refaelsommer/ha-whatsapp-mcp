@@ -2719,3 +2719,23 @@ has passed both PostgreSQL jobs; its architecture test/build jobs remain running
 Native run `47396246193` is queued for
 `e3704ef89529b160904fe0cc3f2155f85bfd39c8`, including the original inline-media
 cases and prior rollout changes. Result pending; no publication or deployment.
+
+
+### Bound read-only Supervisor inventory — December 4
+
+Official API review confirmed app-info can fall back to store defaults for an
+uninstalled app. Added a collector that first checks the exact store installed
+flag, binds slug/repository and cross-checks installed/latest versions before
+reporting public state. Missing/denied/error responses never imply absence.
+A separate inventory transport allows only six exact GET routes for three bound
+apps, sharing existing timeout/body/authentication protections while rejecting
+all mutations. Private options and hostnames are omitted from output. Collection
+is bounded to 30 seconds and supplies no false image/preservation/health/approval
+attestation. Six collector fixtures and two loopback transport cases passed in
+the 23-test Supervisor subset. All 324 local Python tests passed. This code is
+not live-wired and no HA privileges, connections or notifications were changed.
+
+Native run `47395822077` passed all four jobs for `1eb8bbc`, including the
+fresh rollout verification/final-audit changes. It predates inventory collection
+and original inline-media coverage. Run `47396246193` has passed PostgreSQL on
+both architectures; its architecture test/build jobs are still running.

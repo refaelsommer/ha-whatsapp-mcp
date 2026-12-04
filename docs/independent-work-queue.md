@@ -151,6 +151,11 @@ no questions or blocked status while independent work remains.
   components. Final completion rechecks all three current artifacts/configurations
   and health instead of trusting persisted verified rows. Six new fixtures cover
   lost recovery/quiescence, drift, stale checks and expiry.
+  A read-only inventory collector and exact-three-app transport now distinguish
+  store-installed state from app-info defaults, bind repository/slug/version and
+  discard private options. Eight fixtures cover scope, races, absence, malformed
+  responses and bounded reads. Live credential wiring and complete preservation,
+  image, health and recovery evidence remain missing.
   Installer UI, coordinated upgrade execution and live partial-upgrade recovery
   remain unfinished.
 - [x] Prepare automated direct-test tooling with exact marker/source binding,

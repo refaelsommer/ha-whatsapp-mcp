@@ -24,7 +24,7 @@ class SupervisorTransport:
             raise SupervisorTransportError('Invalid Supervisor transport configuration')
         self._token, self._timeout = token, timeout
 
-    def __call__(self, method, path, payload):
+    def _allowed(self, method, path, payload):
         valid = False
         if type(path) is str:
             if method == 'GET' and re.fullmatch(r'/jobs/[A-Za-z0-9_-]{1,128}', path) and payload is None:
@@ -34,7 +34,10 @@ class SupervisorTransport:
                 if path.endswith('/update'): expected['backup'] = False
                 valid = (type(payload) is dict and payload == expected
                          and all(type(value) is bool for value in payload.values()))
-        if not valid:
+        return valid
+
+    def __call__(self, method, path, payload):
+        if not self._allowed(method, path, payload):
             raise SupervisorTransportError('Unsupported Supervisor request')
         body = None if payload is None else json.dumps(payload, separators=(',', ':')).encode()
         # Fixed Supervisor API address on HA's internal app network. No DNS,
@@ -89,3 +92,22 @@ class SupervisorTransport:
             conn.close()
             for sock in sockets:
                 sock.close()
+
+
+class SupervisorInventoryTransport(SupervisorTransport):
+    """Read-only exact-app inventory, separate from rollout mutation transport.
+
+    Raw info responses can contain secrets. Only trusted private collection code
+    may consume them; never print/log these bodies. No automatic token loading.
+    """
+    def __init__(self, token, slugs, timeout=15):
+        if (type(slugs) not in (list, tuple) or len(slugs) != 3
+                or any(type(s) is not str or re.fullmatch(r'[A-Za-z0-9_-]{1,128}', s) is None for s in slugs)
+                or len(set(slugs)) != 3):
+            raise SupervisorTransportError('Invalid inventory bindings')
+        super().__init__(token, timeout)
+        self._routes = frozenset(path for slug in slugs
+            for path in ('/addons/'+slug+'/info', '/store/addons/'+slug))
+
+    def _allowed(self, method, path, payload):
+        return method == 'GET' and type(path) is str and path in self._routes and payload is None

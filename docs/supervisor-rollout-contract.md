@@ -93,3 +93,39 @@ Remaining: authorized immutable-image inspection, complete live preservation
 snapshots, backup verification, job quiescence, wiring the explicitly credentialed
 transport behind the coordinator, owner-consent UI and approved HA restart/failure acceptance. None is
 silently replaced with a successful version check or a fixture boolean.
+
+
+## Read-only installed/store inventory
+
+`SupervisorInventoryTransport` is a separate restricted transport for exactly
+three supplied app slugs. It allows only `GET /store/addons/<slug>` and
+`GET /addons/<slug>/info` for those bindings; no list-all, jobs, options changes,
+install/update, restart or arbitrary paths. It reuses fixed internal-origin HTTP,
+explicit credentials, response/deadline limits and no retries. This does not
+widen the mutation transport's route set. No token loader, app privilege changes
+or live startup wiring are included.
+
+`supervisor_inventory.collect_inventory` binds each response to the expected
+role's slug and repository and checks store/info version consistency. The
+[app-info API](https://contributors.home-assistant.io/apps/supervisor-api/apps/)
+can return store defaults for an uninstalled app, so collection first checks the
+store model's explicit boolean `installed`. If false, installed version remains
+null and app-info is not requested. Errors, missing fields and denied requests
+never become evidence of absence. A missing store entry needs separate operator
+review; this collector does not discover or add repositories.
+
+The returned inventory includes only each role's installed flag, installed/store
+versions, availability and state. Raw app options, hostnames, credentials and
+other fields are discarded. The supplied repository/role mapping and request
+function still require trusted authenticated integration. Output explicitly does
+not attest immutable images, configuration preservation, runtime health or
+execution approval. Store `available` is an inventory field, not an actual
+install or recovery test. A complete collection must finish within 30 seconds;
+slow/error/inconsistent collection returns one generic failure with no partial
+inventory or backend content.
+
+Six collector fixtures and two extra loopback transport cases cover exact scope,
+uninstalled defaults, swapped identities, version races, malformed/secret-bearing
+errors, invalid bindings, deadlines and rejection of every mutation route. Live
+collection and integration with image, preservation and recovery evidence remain
+unfinished. No actual HA state was queried for these fixtures.

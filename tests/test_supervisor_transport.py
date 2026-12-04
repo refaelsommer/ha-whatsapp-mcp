@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parents[1] / 'scripts'))
-from supervisor_transport import SupervisorTransport, SupervisorTransportError
+from supervisor_transport import SupervisorTransport, SupervisorTransportError, SupervisorInventoryTransport
 
 
 class SupervisorTransportTests(unittest.TestCase):
@@ -109,3 +109,26 @@ class SupervisorTransportTests(unittest.TestCase):
         for token, timeout in [('short',15),('x'*32+'\n',15),('x'*32,0),('x'*32,31),('x'*32,float('nan')),('x'*32,True)]:
             with self.assertRaises(SupervisorTransportError): SupervisorTransport(token,timeout)
         self.assertEqual(self.origins,[])
+
+
+    def test_inventory_transport_is_exact_read_only_and_reuses_bounded_http(self):
+        transport=SupervisorInventoryTransport('fixture-secret-'+'x'*32,['fixture_a','fixture_b','fixture_gateway'],timeout=.15)
+        for slug in ('fixture_a','fixture_b','fixture_gateway'):
+            for path in ('/addons/'+slug+'/info','/store/addons/'+slug):
+                self.assertEqual(transport('GET',path,None),b'{"result":"ok","data":{}}')
+        before=len(self.origins)
+        for method,path,body in [('POST','/store/addons/fixture_a/install',{'background':True}),
+                                 ('GET','/jobs/x',None),('GET','/addons/foreign/info',None),
+                                 ('GET','/addons/fixture_a/info?x=1',None),('GET','/store/addons',None),
+                                 ('GET','/addons/fixture_a/info',{})]:
+            with self.assertRaises(SupervisorTransportError):transport(method,path,body)
+        self.assertEqual(len(self.origins),before)
+        self.mode='redirect'
+        with self.assertRaises(SupervisorTransportError):transport('GET','/addons/fixture_a/info',None)
+        self.assertEqual(len(self.calls),7)
+
+    def test_inventory_bindings_rejected_before_connecting(self):
+        for slugs in ([],['a','b'],['a','b','a'],['a','b','../c'],['a','b',1],{'a','b','c'}):
+            with self.assertRaises(SupervisorTransportError):
+                SupervisorInventoryTransport('x'*32,slugs)
+        self.assertFalse(self.origins)

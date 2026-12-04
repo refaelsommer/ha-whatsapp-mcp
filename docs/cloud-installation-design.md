@@ -347,3 +347,16 @@ installations, image/configuration drift after completion, stale preflight,
 slow final chains and expiry during inspection. This closes a coordinator gap;
 it does not implement or attest the still-missing live maintenance barrier or
 recovery verifier. The adapter must keep that barrier throughout the rollout.
+
+
+## Read-only inventory collection core
+
+The first supported collection layer is now implemented in
+`supervisor_inventory.py` and `SupervisorInventoryTransport`. It reads only the
+three explicitly bound store/app-info pairs, distinguishes uninstalled store
+entries from app-info defaults, and emits no private configuration. See the
+[protocol and evidence limits](supervisor-rollout-contract.md#read-only-installedstore-inventory).
+It does not supply the complete coordinator observation: immutable image,
+configuration preservation, real health, backup verification and a held
+maintenance barrier are still required. It has no live credentials/startup
+wiring and cannot install, update, restart or expand cloud permissions.

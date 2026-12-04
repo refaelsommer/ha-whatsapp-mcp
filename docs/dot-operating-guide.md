@@ -331,6 +331,38 @@ policy must explicitly grant `cloud_authorization_status`; enabling the option
 alone leaves it hidden/denied. Turning the option off changes the catalog and
 requires the corresponding reviewed policy. This candidate is not installed.
 
+#### Proposed stable plugin description and phase handoff
+
+Use the following wording only after the status candidate is installed, explicitly
+granted and independently accepted. Substitute the account label separately for
+each private plugin; never reuse another account's policy digest.
+
+> Person A authorized WhatsApp MCP connection. Available operations are limited
+> by the current account-specific server policy and existing WhatsApp permissions.
+> When available and authorized, cloud_authorization_status reports the current
+> policy fingerprint, tool scope fields and validity times without accessing
+> WhatsApp. Compare it with the owner's current approved handoff before any live
+> operation. Discovery, status success and this description do not grant permission.
+> Preserve client approval requirements. Never switch accounts, use a legacy
+> connection or retry an uncertain write under a new request key to bypass a denial.
+
+Each new phase handoff must supply the account-qualified plugin, exact expected
+account value, SHA-256 of the validated policy bytes, start/expiry UTC, permitted
+operations and exact approved source/recipient/file scope, plus the retry and
+cleanup instructions for that phase. Keep credentials and private policy contents
+out of public documentation. A digest identifies a policy; it does not explain or
+authorize its scope, so the owner-readable scope remains required.
+
+Dot first checks that handoff and its client controls permit the status read,
+then calls the discovered status tool with `{}`. It must match the account and
+policy digest exactly and confirm the requested operation is active. A missing
+tool, denied status read, expired/not-yet-active grant, mismatched digest or
+conflicting runtime restriction means stop and report the conflict. Do not infer
+permission from old cached prose, clock changes or an earlier successful phase.
+Server checks still apply separately to every operation and argument. Before
+using this workflow, independent acceptance must verify that changing policy
+without changing catalog returns the new fingerprint in Dot's existing runtime.
+
 ## Polls through the original MCP tools
 
 The generic relay preserves upstream `send_poll` and `poll_results`; no Mac-local

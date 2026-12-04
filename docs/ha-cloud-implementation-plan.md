@@ -3733,3 +3733,8 @@ are audit references, not proof. Known-terminal queue batches, orphan admissions
 legacy unattributed records and non-invocation signals still need other recovery
 paths. Full Python suite: **509 passed**; `git diff --check` passed.
 Native validation of this change remains pending. Nothing deployed.
+
+Native run `47422699836` is queued for
+`65f825d71a9d39ee0085e269e7bab0e7db6f7980`, covering cross-journal invocation
+review and the existing candidate/container checks. Result pending; no publication
+or deployment.

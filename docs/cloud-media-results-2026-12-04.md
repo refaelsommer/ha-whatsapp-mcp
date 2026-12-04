@@ -132,3 +132,16 @@ permission updates and uninstall, but no targeted metadata-refresh operation.
 Permission changes, uninstall/reinstall and deleting the dot are not justified
 workarounds. Dot runtime metadata remains unresolved despite matching Codex metadata;
 no downloads or approval extensions are implied.
+
+### Independent Dot metadata MATCH — existing conversation
+
+The owner relayed Dot's independent metadata-only confirmation: Person A names
+DOWNLOAD and receipt `3EB031A2E351EBCD56C676`; Person B names DOWNLOAD and receipt
+`3EB0985FF1225B6A7C2755`. Both have the correct `2026-12-04T14:02:47Z` expiry and
+explicitly disable uploads/sends. No conflicting paragraph remains. Dot confirmed
+this happened in its existing conversation, with no WhatsApp tool calls.
+
+The metadata blocker is resolved for this reported runtime. A new conversation
+was not necessary. The causal refresh mechanism/delay is not established. Actual
+download execution, hashes, release and physical cleanup remain pending; continue
+only the existing receipt-bound handoff within the unchanged window.

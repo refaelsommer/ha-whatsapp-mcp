@@ -1168,3 +1168,15 @@ control in Dot. Generic ChatGPT guidance does not prove a Dot new-conversation
 workflow exists. Do not ask for that step again without verified product support.
 The remaining blocker is refreshing Dot's own runtime metadata through a supported
 path; permission changes and tunnel recreation are not solutions.
+
+### Dot metadata MATCH and recovery validation running
+
+Dot independently confirmed both DOWNLOAD descriptions/receipts and unchanged
+14:02:47Z expiry in its existing conversation. The metadata blocker is resolved;
+new-conversation guidance was unnecessary. Actual downloads remain unexecuted.
+The previously approved exact-receipt handoff can proceed within its original window.
+
+Download recovery changes and docs were pushed through `83fc965`. Native validation
+[47346886095](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47346886095)
+was dispatched with reactions enabled; terminal results are pending. No images
+were published and no live apps/grants changed. Git-push notification sent.

@@ -7,6 +7,11 @@ Both bounded 35-byte cloud uploads and downloads independently passed Dot
 acceptance. Full cloud tool parity, physical HA cleanup and reaction-reading
 acceptance remain in progress. See the [current media contract](docs/cloud-media-next-stage.md).
 
+The newer [0.1.31 account / 0.0.9 gateway candidate bundle](docs/cloud-candidate-0.1.31.md)
+is published and fully registry-verified, but is **not installed**. Repository HA
+version fields remain unchanged. Historical acceptance windows do not authorize
+new live calls, and 2 GB synthetic storage tests do not prove 2 GB cloud transfers.
+
 Experimental HAOS wrapper for [Stephan Meijer's whatsapp-mcp](https://github.com/StephanMeijer/whatsapp-mcp), pinned to 0.6.1. For authorized personal accounts only. Unofficial companion protocol may cause WhatsApp account restriction. No affiliation with WhatsApp or upstream.
 
 ## Start here — current behavior

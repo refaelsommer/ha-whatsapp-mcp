@@ -1,6 +1,6 @@
 # Candidate bundle: accounts 0.1.31 and gateway 0.0.9
 
-Status: publication in progress; not installed or approved for live scope.
+Status: published and registry-verified; not installed or approved for live scope.
 HA repository version fields remain 0.1.30 / 0.0.8, so this publication does not
 request an HA update. Do not install based solely on this document.
 
@@ -12,7 +12,7 @@ request an HA update. Do not install based solely on this document.
 - Native validation: [47362184807](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47362184807),
   completed successfully on ARM64 and AMD64.
 - Candidate publication: [47363100868](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47363100868),
-  pending completion. Its workflow revision is separate from the exact source
+  completed successfully. Its workflow revision is separate from the exact source
   input above; image provenance must identify the runtime source.
 - Desired artifacts: Person A 0.1.31, Person B 0.1.31, gateway 0.0.9. All three
   version tags were absent before dispatch, with baseline registry access verified.
@@ -51,8 +51,8 @@ upstream/legacy writes idempotent.
 
 ## Required checks before any owner installation request
 
-- [ ] Publication succeeds for all six architecture/component images and three indexes.
-- [ ] Verify anonymous pulls, full streamed layer hashes, source/version labels,
+- [x] Publication succeeds for all six architecture/component images and three indexes.
+- [x] Verify anonymous pulls, full streamed layer hashes, source/version labels,
   reaction profile and exact index/platform digests; record the results here.
 - [x] Revalidate the 0.1.30 / 0.0.8 rollback manifest identities from the
   [installed-release artifact record](cloud-media-artifacts.md#published-candidate-manifests).
@@ -81,3 +81,16 @@ version and the corresponding Linux architecture. This recheck did not download
 or rehash layer contents, inspect installed image bytes, capture new HA backups,
 or establish that any old authorization remains valid. Keep those distinctions
 when preparing the eventual maintenance approval.
+
+## Verified candidate digests
+
+Independent anonymous registry checks streamed and hashed all image layers,
+verified manifest/configuration hashes, and checked exact source/version labels,
+both Linux architectures and `whatsapp-reactions=true`. Both verification
+commands completed successfully. No image payloads or credentials were saved.
+
+| Component | Index | ARM64 | AMD64 |
+| --- | --- | --- | --- |
+| Person A 0.1.31 | `sha256:5664d98accdf3381b9bb22a7b72d288e9d075991c72e338af248b65cfdbd78cb` | `sha256:04f72de00d287ce15f40c767e35337f8fcd885bd0dc68267992e6b1b77d95bba` | `sha256:070b9e1179c9c611239b5114988046f9cf6028568c222ebc2e5ba5ad936e7a04` |
+| Person B 0.1.31 | `sha256:8a8dea7fef2c8c719f05b621517dd20877721e3f54bec3db9653a4c337504774` | `sha256:12160997fdee3a4fcff79e77eb5080be58718c0453c6efa0f2b1ae5dad8561c4` | `sha256:30e00dcf89c9f9f3fd5efb22ba9aeba47d210e53eb7b4ac35c4f7f5f7f2216bb` |
+| Gateway 0.0.9 | `sha256:774d0d03b2cbaaa3ff046191d09d3cb2958c033015187a23bab4b9d2c9b08fcf` | `sha256:d9e15f178ece91fdaf0c352656b95246847cb997cc9b738b47d1a61886aae4e9` | `sha256:71d8fb666cf033b2cde5fe2277ea8fa74852bf7c034d88a62b507cc216a8b408` |

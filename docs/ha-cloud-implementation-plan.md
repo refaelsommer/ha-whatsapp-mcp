@@ -1763,3 +1763,18 @@ the expected `b2d9f03` source/version/architecture labels. Layer contents were n
 rehashed in this metadata recheck, and installed image bytes were not inspected.
 The candidate bundle checklist now records that narrow rollback identity check;
 new image publication and streamed layer verification remain separate gates.
+
+### Candidate publication and full registry verification complete
+
+Artifact run 47363100868 succeeded for all six builds and three multi-platform
+indexes. Independent anonymous verification streamed/hash-checked all layers,
+manifest/configuration digests, source/version labels, architecture and reaction
+profile for Person A/B 0.1.31 and gateway 0.0.9. Both verification processes exited
+successfully without saving payloads or credentials. Exact index/platform digests
+and compatibility/rollback boundaries are recorded in the
+[bundle record](cloud-candidate-0.1.31.md).
+
+This completes artifact preparation, not the full migration. HA version fields
+remain 0.1.30 / 0.0.8; no installation, restart, live call, permission change or
+notification occurred. Remaining independent engineering and external acceptance
+gates remain tracked in the work queue.

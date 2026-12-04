@@ -10,10 +10,12 @@ no questions or blocked status while independent work remains.
 - [x] Complete native validation of schema-export/spool-failure changes and
   publication-profile checks: runs 47353493062 (`36c8e9c`) and 47354379682
   (`1ec48f4`) passed. Later admission/manager work needs its own native validation.
-- [ ] Prepare a reviewed release candidate and compatibility/rollback inventory
+- [x] Prepare a reviewed release candidate and compatibility/rollback inventory
   without installing it or changing live grants.
   Publication now requires matching reaction-profile native evidence and carries
-  a verifiable image feature label; artifact publication/verification is pending.
+  a verifiable image feature label. Accounts 0.1.31 / gateway 0.0.9 are published
+  and fully registry-verified; exact source, digests and rollback boundaries are
+  recorded in [the bundle record](cloud-candidate-0.1.31.md). Not installed.
 - [ ] Complete production media authorization beyond single-file pilot grants,
   including scoped admission, bounded concurrency and cross-account disk admission.
   The candidate now wires account-bound policy, atomic admission, per-account

@@ -174,6 +174,12 @@ no questions or blocked status while independent work remains.
   Documentation tabs and release notes with the final candidate.
   Generic A/B HA documentation entry points now exist; Dot and gateway guides
   distinguish expired completed pilots, cloud v1/v2, and legacy Mac execution.
+  The gateway Documentation tab now leads with current direct-route configuration
+  and explicit installed/candidate/operator boundaries; old pilot schemas remain
+  available through an immutable historical reference. Both account tabs now
+  document original cloud media and job distinctions. The main plan has a concise
+  current-state table and the relay checklist reflects completed bounded evidence.
+  All 93 checked repository links resolve and A/B account tabs match exactly.
   Final release notes and artifact-specific rollout instructions remain pending.
 - [ ] Prepare exact consolidated acceptance inputs, expected results and rollback
   for the remaining external gates. The [consolidated handoff](cloud-remaining-acceptance.md)

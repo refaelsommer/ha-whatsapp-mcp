@@ -1,11 +1,11 @@
 # WhatsApp MCP for Home Assistant OS
 
-Cloud migration: the approved A/B original-tool read cutover is installed and
-independently passed Dot cloud acceptance on December 4, 2026.
-See [current scope and Dot acceptance](docs/dot-original-read-acceptance.md).
-Both bounded 35-byte cloud uploads and downloads independently passed Dot
-acceptance. Full cloud tool parity, physical HA cleanup and reaction-reading
-acceptance remain in progress. See the [current media contract](docs/cloud-media-next-stage.md).
+Cloud migration remains in progress. Both accounts independently passed bounded
+cloud read, text and 35-byte media upload/download tests; those historical grants
+have expired. Full tool parity, physical HA cleanup, production media/recovery and
+the invocation/reply flow with the Mac off still need acceptance. See the
+[current engineering status and remaining gates](docs/ha-cloud-implementation-plan.md#current-engineering-and-remaining-gates)
+and [recorded media results](docs/cloud-media-results-2026-12-04.md).
 
 The newer [0.1.33 account / 0.0.11 gateway candidate bundle](docs/cloud-candidate-0.1.33.md)
 is published and fully registry-verified, but is **not installed**. Repository HA

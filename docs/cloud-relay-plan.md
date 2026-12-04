@@ -6,6 +6,13 @@ text, polls and other tools. Transporting those operations does not require a ne
 implementation of each WhatsApp feature. The existing MCP endpoints already use
 TLS; the original missing connection was cloud reachability and credential routing.
 
+Current status: the generic scoped original-tool path was installed for bounded
+acceptance, and Dot independently passed original reads and text/media pilots.
+Those grants are expired. Current candidates and remaining production gates are
+summarized in the [main plan](ha-cloud-implementation-plan.md#current-engineering-and-remaining-gates).
+Sections describing early candidate choices below are historical design evidence,
+not current deployment or authorization instructions.
+
 ## Preserve existing capabilities instead of rebuilding them
 
 - Relay MCP discovery and permitted calls with upstream schemas, descriptions,
@@ -33,9 +40,8 @@ new tools must not acquire permission just because an upstream upgrade adds them
 
 The temporary text pilot wrappers and exact grants remain valid acceptance
 scaffolding, not the mandatory architecture for all future operations. Preserve
-their ledger/outcome evidence through migration. Do not expand the current live
-grant while replacing the transport: only two exact self-chat messages and their
-one-hour read verification are approved at present.
+their ledger/outcome evidence through migration. The historic exact self-chat send/read grants have expired. Do not expand or
+renew them while replacing transport without fresh owner approval.
 
 ## Specialized work still required
 
@@ -50,16 +56,17 @@ The source's 2 GB document bound is not an end-to-end throughput guarantee.
 - [x] Confirm the simplest supported tunnel-to-upstream transport configuration,
       including protected authorization headers and certificate trust. Prefer
       existing proxy components if they preserve all required MCP semantics.
-- [ ] Implement/test the generic account routing and policy boundary offline.
-- [ ] Compare relayed discovery with the permitted upstream catalog for both accounts.
-- [ ] Test session isolation, TLS/auth failures, schema/result preservation,
+- [x] Implement/test the generic account routing and policy boundary offline.
+- [x] Compare relayed discovery with the permitted upstream catalog for both accounts in synthetic transport fixtures.
+- [x] Test session isolation, TLS/auth failures, schema/result preservation,
       transport errors and absence of write retries.
 - [ ] Obtain explicit scope approval for broader live capability exposure.
-- [ ] Have Dot independently discover/use permitted upstream tools directly.
+- [x] Have Dot independently discover/use bounded permitted upstream tools directly; general capability acceptance remains below.
 - [ ] Complete the capability matrix and media/cleanup/Mac-off acceptance gates.
 
-No ordinary-tool relay has been deployed yet. Existing tunnel identities and
-working integrations must remain intact during the switch.
+The bounded original-tool route was deployed and tested. Existing tunnel identities
+and working integrations remain preserved; broader production access is not approved
+by that historical deployment.
 
 ## Direct tunnel configuration evidence — 2026-12-04
 

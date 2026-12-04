@@ -18,9 +18,13 @@ waits for local health before starting either tunnel. Version 0.0.3 also disable
 upstream OAuth discovery and polls only the MCP channel for this health-only
 server. Version 0.0.3 is deployed on HA; native ARM64/AMD64 CI passed (47298441249).
 Both private health-only plugins are registered and connected in ChatGPT.
-Independent Dot cloud health calls remain unverified. Pilot runtime keys expire
+Independent Dot cloud health calls passed for both accounts on 2026-12-04: exact
+cloud-a-20261204 / cloud-b-20261204 nonces, correct accounts, status ok,
+pilot_read_only, whatsapp_access=false, isError=false. User supplied Dot evidence
+confirms no Mac or local client was used. Physical Mac-off/restart/Slack-wake
+repeat tests remain separate. Pilot runtime keys expire
 on 2027-01-03; renew securely before that date if the pilot remains in use.
-Current checkpoint: Handoff 1 — independent Dot cloud health evidence.
+Current checkpoint: synthetic write/file acceptance before any live access.
 The custom-plugin creation path is verified; eventual write-tool support is not
 yet proven and must be tested in its later authorized phase.
 The read-only pilot is a new HA app; it does not replace either existing app.
@@ -39,8 +43,23 @@ Research and constraints: [architecture research](ha-always-on-research.md).
 - [x] Install the isolated HA pilot with boot/watchdog enabled.
 - [x] Deploy 0.0.3 startup readiness and non-OAuth pilot configuration; both MCP sessions initialize.
 - [x] Register/connect two approved private health plugins in the owner-selected account; Dot inventory verification is next.
-- [ ] Dot calls each health tool from cloud with the Mac disconnected.
+- [x] Dot independently calls both health tools from cloud without Mac execution.
+- [ ] Repeat with physical Mac power-off and pilot restart.
 - [ ] Slack wake independently calls both connections; nonce/account match.
+
+## Synthetic acceptance stage — before live WhatsApp access
+
+- [x] Record independently verified Person A/B cloud health evidence.
+- [x] Implement account-isolated, in-memory synthetic jobs with bounded chunk transport.
+- [x] Test retries, limits, concurrency, isolation, SHA-256, expiry and release locally.
+- [ ] Build both architectures, deploy pilot 0.0.4 and refresh both plugin catalogs.
+- [ ] Dot proves synthetic write availability and round trips for both accounts.
+- [ ] Dot verifies 30-byte and multi-chunk files, hashes and account isolation.
+- [ ] Dot verifies expiration on a later wake; verify restart behavior separately.
+- [ ] Review exact private permission parity and obtain owner approval before live access.
+
+Canonical schemas, expected results and handoff prompt: [synthetic acceptance](synthetic-cloud-acceptance.md).
+This stage supersedes any earlier ordering that put live reads before synthetic tests.
 
 ## Phase 2 — WhatsApp reads and permissions
 

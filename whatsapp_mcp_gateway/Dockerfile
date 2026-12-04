@@ -11,6 +11,6 @@ RUN set -eu; arch="${TARGETARCH:-${BUILD_ARCH}}"; \
     find /tmp/tunnel -type f -name tunnel-client -exec install -m 0755 '{}' /usr/local/bin/tunnel-client \;; \
     test -x /usr/local/bin/tunnel-client; rm -rf /tmp/tunnel /tmp/tunnel.zip
 WORKDIR /app
-COPY pilot.py run.py /app/
+COPY pilot.py run.py synthetic.py /app/
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 ENTRYPOINT ["python3", "/app/run.py"]

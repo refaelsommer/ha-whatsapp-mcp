@@ -1,15 +1,16 @@
-import importlib.util,json,threading,unittest,urllib.request
+import importlib.util,json,threading,unittest,urllib.request,sys
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 root=Path(__file__).parents[1]/'whatsapp_mcp_gateway'
 def load(name):
     spec=importlib.util.spec_from_file_location(name,root/(name+'.py'));module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
+sys.path.insert(0,str(root))
 pilot=load('pilot');runner=load('run')
 class PilotTests(unittest.TestCase):
     def test_account_isolation_and_only_health(self):
         for account in ('Person A','Person B'):
             tools=pilot.dispatch(account,{'jsonrpc':'2.0','id':1,'method':'tools/list'})['result']['tools']
-            self.assertEqual([t['name'] for t in tools],['connection_health'])
+            self.assertEqual([t['name'] for t in tools],['connection_health']+[t['name'] for t in pilot.synthetic.catalog()])
             r=pilot.dispatch(account,{'jsonrpc':'2.0','id':2,'method':'tools/call','params':{'name':'connection_health','arguments':{'nonce':'check'}}})
             self.assertEqual(r['result']['structuredContent']['account'],account)
             self.assertFalse(r['result']['structuredContent']['whatsapp_access'])

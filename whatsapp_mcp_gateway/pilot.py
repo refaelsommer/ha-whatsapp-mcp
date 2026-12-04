@@ -1,5 +1,6 @@
 """Read-only, stateless MCP health pilot. No WhatsApp credentials or file access."""
 import json
+import synthetic
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
@@ -15,13 +16,19 @@ def dispatch(account, request):
     if method=='initialize':
         version=params.get('protocolVersion') if isinstance(params,dict) else None
         result={'protocolVersion':version if version in ('2025-03-26','2025-06-18','2025-11-25') else '2025-03-26',
-                'capabilities':{'tools':{}},'serverInfo':{'name':'whatsapp-connectivity-pilot','version':'0.0.3'},
-                'instructions':'Connectivity pilot only. No WhatsApp access. Check the returned account and nonce.'}
+                'capabilities':{'tools':{}},'serverInfo':{'name':'whatsapp-connectivity-pilot','version':'0.0.4'},
+                'instructions':'Synthetic acceptance pilot only. No WhatsApp access. Use harmless test bytes only. Jobs expire after 300 seconds and are lost on restart. Release each payload after verification.'}
     elif method=='ping':result={}
     elif method=='tools/list':
         result={'tools':[{'name':'connection_health','description':'Read-only cloud connectivity test for '+account+'. Does not read or send WhatsApp messages.',
             'inputSchema':{'type':'object','properties':{'nonce':{'type':'string','maxLength':64}},'additionalProperties':False},
-            'annotations':{'readOnlyHint':True,'destructiveHint':False,'idempotentHint':True,'openWorldHint':False}}]}
+            'annotations':{'readOnlyHint':True,'destructiveHint':False,'idempotentHint':True,'openWorldHint':False}}] + synthetic.catalog()}
+    elif method=='tools/call' and isinstance(params,dict) and params.get('name','').startswith('synthetic_'):
+        try:
+            data=synthetic.transfers.call(account,params['name'],params.get('arguments',{}))
+            result={'content':[{'type':'text','text':json.dumps(data)}],'structuredContent':data,'isError':False}
+        except ValueError as error:
+            result={'content':[{'type':'text','text':str(error)}],'isError':True}
     elif method=='tools/call':
         if not isinstance(params,dict) or params.get('name')!='connection_health':
             return {'jsonrpc':'2.0','id':identifier,'error':{'code':-32602,'message':'Only connection_health is available'}}
@@ -54,4 +61,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def make_server(port=8090):return ThreadingHTTPServer(('127.0.0.1',port),Handler)
-if __name__=='__main__':make_server().serve_forever()
+if __name__=='__main__':
+    synthetic.start_reaper()
+    make_server().serve_forever()

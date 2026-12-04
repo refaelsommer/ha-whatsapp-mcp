@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.4
+
+- Add six account-isolated synthetic transfer tools; no WhatsApp access.
+- Bound files to 64 KiB, chunks to 4 KiB and jobs to four per account.
+- Add async SHA-256 verification, safe retries, expiration and memory-only cleanup.
+
 ## 0.0.3
 
 - Disable OAuth discovery for the health-only loopback server and poll only the MCP channel. Tunnel runtime authentication remains required.

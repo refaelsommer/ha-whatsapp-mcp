@@ -54,7 +54,7 @@ upstream/legacy writes idempotent.
 - [ ] Publication succeeds for all six architecture/component images and three indexes.
 - [ ] Verify anonymous pulls, full streamed layer hashes, source/version labels,
   reaction profile and exact index/platform digests; record the results here.
-- [ ] Revalidate the 0.1.30 / 0.0.8 rollback manifest identities from the
+- [x] Revalidate the 0.1.30 / 0.0.8 rollback manifest identities from the
   [installed-release artifact record](cloud-media-artifacts.md#published-candidate-manifests).
 - [ ] Complete remaining independent reconciliation, setup and acceptance tooling
   listed in the [work queue](independent-work-queue.md).
@@ -71,3 +71,13 @@ Rollback must preserve outcome evidence and must not resend queued/uncertain
 jobs or reactivate expired grants. Physical HA cleanup, Pi restart/network fault
 behavior, large cloud transfers and independent Dot invocation/reply acceptance
 remain external gates. No owner action is being requested by this draft.
+
+## Rollback registry recheck
+
+Fresh anonymous registry reads matched all three recorded 0.1.30 / 0.0.8 index
+digests and all six platform manifest/configuration hashes. Every configuration
+still identifies source `b2d9f0370b7edecd0642759c582eba74d34c911d`, the expected
+version and the corresponding Linux architecture. This recheck did not download
+or rehash layer contents, inspect installed image bytes, capture new HA backups,
+or establish that any old authorization remains valid. Keep those distinctions
+when preparing the eventual maintenance approval.

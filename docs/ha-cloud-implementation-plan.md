@@ -1754,3 +1754,12 @@ profile true. Publication and full registry verification are pending. The
 [bundle record](cloud-candidate-0.1.31.md) tracks compatibility, rollback and gates.
 HA app version fields, live settings, tunnels, credentials and grants remain
 unchanged. No notification or owner question was sent.
+
+### Rollback identity recheck during candidate publication
+
+Anonymous registry verification again matched the recorded 0.1.30 Person A/B and
+0.0.8 gateway index digests, all six platform manifest/configuration hashes, and
+the expected `b2d9f03` source/version/architecture labels. Layer contents were not
+rehashed in this metadata recheck, and installed image bytes were not inspected.
+The candidate bundle checklist now records that narrow rollback identity check;
+new image publication and streamed layer verification remain separate gates.

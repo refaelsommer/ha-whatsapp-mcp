@@ -152,10 +152,12 @@ two separate processes each request 8 MiB, at most one may succeed, and both
 normal release and forced death must restore free space. An uncontended retry
 must succeed, so an always-deny implementation cannot pass. The first native run
 denied both contenders and failed an overly strict exactly-one assertion; the
-revised acceptance is pending execution. Local configured-flow tests passed. It does
+revised acceptance subsequently passed on both architectures in run 47361167499
+at `68aac9a`, including uncontended admission and forced-death space restoration.
+Local configured-flow tests also passed. It does
 not inspect actual Pi storage or establish 2 GB transfer performance.
 
-Still required: native cross-process reservation acceptance, uncertainty reconciliation,
+Still required: uncertainty reconciliation,
 native validation of this revision, and
 owner-approved rollout followed by independent Dot acceptance. Do not configure
 the installed older images to use this contract.

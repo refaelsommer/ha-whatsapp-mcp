@@ -20,7 +20,8 @@ no questions or blocked status while independent work remains.
   concurrency, private provider, daemon and matching MCP schemas. Eight A/B
   protocol/outcome cases pass locally, including retries, unknown outcomes and
   cleanup. V2 now reserves actual filesystem blocks across independent processes;
-  native bounded-filesystem contention/crash acceptance is pending. Configuration
+  native bounded-filesystem contention/crash acceptance passed in run 47361167499.
+  The newer reserved 2 GB benchmark and review command still need native evidence. Configuration
   and catalog binding preserve separate account authorization. Approved rollout
   and actual Pi storage measurements remain external gates.
 - [ ] Complete durable uncertain-write reconciliation without automatic resends;

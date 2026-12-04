@@ -1701,3 +1701,21 @@ During run 47361167499, the corrected bounded-storage fixture passed on both
 ARM64 and AMD64; account-image builds were still running at inspection. Do not
 treat that partial result as final image acceptance or actual Pi cleanup proof.
 The complete local Python suite passes 193 tests after the review-command change.
+
+### Native storage acceptance and reserved 2 GB measurement
+
+[Run 47361167499](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47361167499)
+completed successfully at `68aac9a` on ARM64 and AMD64: 191 Python tests on each,
+bounded two-process tmpfs contention, graceful/forced-death space restoration,
+patched Go/TLS integration and account/gateway image builds. This establishes
+native synthetic reservation acceptance, not physical Pi/HA cleanup.
+
+Extended the opt-in payload benchmark with `--reserve-storage`, recorded allocated
+bytes and admission latency. The native workflow's `large_payload=true` path now
+measures this v2 reservation mode. A local Darwin 2,000,000,000-byte run passed:
+2,000,003,072 allocated bytes, 0.227736-second admission, 3.581-second upload,
+6.515-second total, 18,661,376-byte peak RSS. Full SHA-256 matched
+`08c0a82975c3edffd6548625a82b41538243e2af958d782cce0c012afecbd32c`;
+release succeeded with no named payloads. These are local storage measurements,
+excluding MCP, tunnel, provider, network and Pi performance. Native 2 GB reserved
+measurement and the newer read-only review code require their own run.

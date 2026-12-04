@@ -6,6 +6,7 @@ Uses real temporary disk space and bounded chunks, never a whole-file allocation
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import platform
 import resource
@@ -24,7 +25,7 @@ def fixture(offset, length):
     return (pattern * ((length + len(pattern) - 1) // len(pattern)))[:length]
 
 
-def measure(size):
+def measure(size, *, reserve_storage=False):
     chunk_size = PayloadPool.MAX_CHUNK
     expected = hashlib.sha256()
     for offset in range(0, size, chunk_size):
@@ -32,10 +33,14 @@ def measure(size):
     digest = expected.hexdigest()
     start = time.monotonic()
     with tempfile.TemporaryDirectory(prefix='wa-synthetic-measure-') as directory:
-        pool = PayloadPool(directory, size)
+        pool = PayloadPool(directory, size, reserve_storage=reserve_storage)
         try:
+            admitting = time.monotonic()
             pool.begin('person-a', 'synthetic-measure', size, digest, 3600)
+            admitted = time.monotonic()
             stream = pool.jobs[('person-a', 'synthetic-measure')]['file']
+            reserved_bytes = os.fstat(stream.fileno()).st_blocks*512
+            if reserve_storage: assert reserved_bytes >= size
             for offset in range(0, size, chunk_size):
                 chunk = fixture(offset, min(chunk_size, size - offset))
                 sha = hashlib.sha256(chunk).hexdigest()
@@ -71,6 +76,8 @@ def measure(size):
     peak_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     return dict(scope='local_payload_pool_only', platform=platform.system(),
                 size=size, chunk_size=chunk_size, sha256=digest,
+                reserve_storage=reserve_storage, reserved_bytes_at_admission=reserved_bytes,
+                admission_seconds=round(admitted-admitting, 6),
                 upload_seconds=round(uploaded-start, 3),
                 total_seconds=round(time.monotonic()-start, 3),
                 peak_rss_bytes=peak_rss if sys.platform == 'darwin' else peak_rss*1024,
@@ -80,7 +87,8 @@ def measure(size):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bytes', type=int, required=True)
+    parser.add_argument('--reserve-storage', action='store_true', help='Measure v2 filesystem-backed reservation')
     args = parser.parse_args()
     if not 0 < args.bytes <= PayloadPool.MAX_DOCUMENT:
         parser.error('bytes must be between 1 and 2000000000')
-    print(json.dumps(measure(args.bytes), sort_keys=True))
+    print(json.dumps(measure(args.bytes, reserve_storage=args.reserve_storage), sort_keys=True))

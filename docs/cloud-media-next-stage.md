@@ -490,6 +490,11 @@ independent media upload test. Deployment requires a later reviewed release.
 
 ## Durable download reconciliation candidate (not installed)
 
+For current multi-file upload wiring, native reservation evidence and remaining
+gates, see [the v2 candidate contract](multi-file-media-candidate.md) and the latest
+entries in the [implementation plan](ha-cloud-implementation-plan.md). Historical
+measurements without `reserve_storage=true` do not measure v2 preallocation.
+
 ### Retention and maintenance policy
 
 Payload bytes are temporary; retry/outcome metadata is intentionally retained.

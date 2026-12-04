@@ -1,5 +1,6 @@
 name: WhatsApp MCP Cloud Pilot (Person A and Person B)
-version: "0.0.6"
+version: "0.0.7"
+image: "ghcr.io/refaelsommer/ha-whatsapp-mcp-gateway"
 slug: whatsapp_mcp_cloud_pilot
 description: Cloud gateway with synthetic tests and optional owner-approved read scopes.
 arch:
@@ -10,6 +11,8 @@ boot: auto
 init: false
 stage: experimental
 options:
+  person_a_route_mode: pilot
+  person_b_route_mode: pilot
   person_a_tunnel_id: ""
   person_a_runtime_key: ""
   person_b_tunnel_id: ""
@@ -19,6 +22,14 @@ options:
   person_a_write_enabled: false
   person_b_write_enabled: false
 schema:
+  person_a_route_mode: list(pilot|direct)?
+  person_a_cloud_upstream_url: str?
+  person_a_cloud_token: password?
+  person_a_cloud_ca_pem: str?
+  person_b_route_mode: list(pilot|direct)?
+  person_b_cloud_upstream_url: str?
+  person_b_cloud_token: password?
+  person_b_cloud_ca_pem: str?
   person_a_tunnel_id: str
   person_a_runtime_key: password
   person_b_tunnel_id: str

@@ -1,7 +1,8 @@
 # Next owner-approved stage — scoped original-tool cloud route
 
-Status: preparation only. No installation, route switch, secret provisioning or
-new live read/write scope is approved by this document.
+Status: owner explicitly approved the scoped original-tool read cutover on
+2026-12-04. Deployment is in progress; independent Dot acceptance remains pending.
+Only the exact versions and one-hour self-chat read scope below are approved.
 
 ## Why this stage
 
@@ -70,7 +71,7 @@ credentials only as an explicit cleanup decision, not by rotating legacy keys.
 - [x] Review actual schemas and test required source/time/limit constraints for the three selected tools.
 - [x] Assemble and offline-validate inactive per-account draft manifests against actual catalogs; activation timestamps/approval IDs remain pending owner approval.
 - [x] Prepare a filled owner approval proposal with versions, scope and rollback.
-- [ ] Obtain approval before provisioning/installing/switching any live route.
+- [x] Obtain approval before provisioning/installing/switching any live route (owner approval received 2026-12-04).
 
 Passing this stage will establish the production routing mechanism, not full
 capability parity or media delivery. Polls and remaining operations must then be

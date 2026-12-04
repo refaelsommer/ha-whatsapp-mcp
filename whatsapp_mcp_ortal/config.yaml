@@ -1,5 +1,5 @@
 name: WhatsApp MCP (Personal B)
-version: "0.1.28"
+version: "0.1.29"
 image: "ghcr.io/refaelsommer/ha-whatsapp-mcp-ortal"
 slug: whatsapp_mcp_ortal
 description: Private read-only WhatsApp MCP test gateway using Stephan Meijer upstream.
@@ -18,6 +18,9 @@ ports:
 ports_description:
   8443/tcp: TLS-only authenticated MCP; disabled by default.
 options:
+  cloud_endpoint_enabled: false
+  cloud_endpoint_token: ""
+  cloud_endpoint_policy: ""
   mcp_token: ""
   tls_host: ""
   allow_send: false
@@ -31,6 +34,9 @@ options:
   invocation_names: "העוזר האישי שלי,דוט שלי"
   account_label: "PERSONAL_B"
 schema:
+  cloud_endpoint_enabled: bool?
+  cloud_endpoint_token: password?
+  cloud_endpoint_policy: str?
   mcp_token: password?
   tls_host: str?
   allow_send: bool

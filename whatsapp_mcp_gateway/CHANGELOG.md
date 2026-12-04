@@ -1,3 +1,9 @@
+# 0.0.7
+
+Add per-account direct tunnel routing to separately authenticated, scoped original
+MCP endpoints. Default remains pilot; switching requires old write grants disabled.
+Published native images use tested source f9b4b267017ec545ae8ff40152c26eab9ea8d53e.
+
 # 0.0.6
 
 Optional owner-approved, expiring self-chat text grants with durable account-scoped

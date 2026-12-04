@@ -9,6 +9,14 @@ For the installed Python bridge, local PDF commands and account restrictions,
 start with the [Dot operating guide](dot-operating-guide.md). The bridge supports
 `send_media --file` for local files up to 16 MiB without an HTTPS URL.
 
+## Known proxy limitation discovered during remote-access research
+
+The current HTTPS proxy sets `client_max_body_size 1m`. Consequently the 16 MiB
+inline limit below is a server/adapter limit, not a verified end-to-end HTTPS
+limit. Larger inline requests can receive HTTP 413. Local dry-run validation
+does not test that proxy. The small JSON `source_url` route avoids this request
+size issue. See the [research findings and follow-up plan](ha-always-on-research.md).
+
 ## Tool contract
 
 Use the selected account's existing `send_media` tool:

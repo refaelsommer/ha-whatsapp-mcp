@@ -15,6 +15,7 @@ server discovery passed for both accounts; no media was sent during that check.
 A real 2 GB transfer remains unverified.
 
 - [Complete Dot operating guide](docs/dot-operating-guide.md)
+- [Always-on HA connection research and migration plan](docs/ha-always-on-research.md)
 - [Invocation aliases and one-time approval](docs/auto-chat-aliases.md)
 - [Large-media protocol and storage contract](docs/large-media-send.md)
 

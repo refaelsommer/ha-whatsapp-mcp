@@ -3,6 +3,7 @@ package store_test
 
 import (
 	"context"
+	"fmt"
 	"github.com/StephanMeijer/whatsapp-mcp/internal/db"
 	"github.com/StephanMeijer/whatsapp-mcp/internal/store"
 	"testing"
@@ -218,6 +219,126 @@ func TestReactionInvalidAndMissingTargetsLeaveNoRows(t *testing.T) {
 		must(t, d.Gorm.Model(&store.Reaction{}).Count(&count).Error)
 		if count != 0 {
 			t.Fatal("invalid or missing-target metadata retained")
+		}
+	})
+}
+
+func TestReactionConflictingIdentityIsHiddenUntilNewerEvent(t *testing.T) {
+	eachDB(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		s := openStore(t, d)
+		for _, id := range []string{"forward", "reverse", "removal"} {
+			must(t, s.Save(ctx, nil, []store.Message{msg("chat", id, 1, "fixture")}))
+			first := store.Reaction{ChatJID: "chat", MessageID: id, ReactorJID: "person", Emoji: "👍🏽", EventAt: 100, EventID: "same"}
+			second := first
+			second.Emoji = "❤️"
+			if id == "reverse" {
+				first, second = second, first
+			}
+			if id == "removal" {
+				second.Emoji = ""
+			}
+			_, err := s.RecordReaction(ctx, first)
+			must(t, err)
+			changed, err := s.RecordReaction(ctx, second)
+			must(t, err)
+			if !changed {
+				t.Fatal("conflict not recorded")
+			}
+			s = openStore(t, d)
+			var saved store.Reaction
+			must(t, d.Gorm.Where("chat_jid = ? AND message_id = ?", "chat", id).Take(&saved).Error)
+			if !saved.Conflicted || saved.Emoji != "" {
+				t.Fatal("conflicting payload chosen as truth")
+			}
+			for _, event := range []store.Reaction{first, second} {
+				changed, err = s.RecordReaction(ctx, event)
+				must(t, err)
+				if changed {
+					t.Fatal("conflicting replay changed state")
+				}
+			}
+			rows, err := s.MessageReactions(ctx, "chat", id)
+			must(t, err)
+			if len(rows) != 0 {
+				t.Fatal("conflicting reaction exposed")
+			}
+			newer := first
+			newer.EventAt = 101
+			newer.EventID = "newer"
+			newer.Emoji = "👨‍👩‍👧‍👦"
+			_, err = s.RecordReaction(ctx, newer)
+			must(t, err)
+			rows, err = s.MessageReactions(ctx, "chat", id)
+			must(t, err)
+			if len(rows) != 1 || rows[0].Conflicted || rows[0].Emoji != newer.Emoji {
+				t.Fatal("newer event did not resolve conflict")
+			}
+		}
+	})
+}
+
+func TestReactionIdentityMergePreservesConflict(t *testing.T) {
+	eachDB(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		s := openStore(t, d)
+		must(t, s.Save(ctx, nil, []store.Message{msg("old", "m", 1, "fixture"), msg("new", "m", 1, "fixture")}))
+		for _, chat := range []string{"old", "new"} {
+			emoji := "👍"
+			if chat == "new" {
+				emoji = "❤️"
+			}
+			_, err := s.RecordReaction(ctx, store.Reaction{ChatJID: chat, MessageID: "m", ReactorJID: "person", Emoji: emoji, EventAt: 100, EventID: "same"})
+			must(t, err)
+		}
+		_, err := s.MergeJIDs(ctx, map[string]string{"old": "new"})
+		must(t, err)
+		rows, err := s.MessageReactions(ctx, "new", "m")
+		must(t, err)
+		if len(rows) != 0 {
+			t.Fatal("merge chose conflicting emoji")
+		}
+		var saved store.Reaction
+		must(t, d.Gorm.Where("chat_jid = ? AND message_id = ?", "new", "m").Take(&saved).Error)
+		if !saved.Conflicted {
+			t.Fatal("merge lost conflict marker")
+		}
+		_, err = s.MergeJIDs(ctx, map[string]string{"old": "new"})
+		must(t, err)
+		rows, err = s.MessageReactions(ctx, "new", "m")
+		must(t, err)
+		if len(rows) != 0 {
+			t.Fatal("repeat merge exposed conflict")
+		}
+	})
+}
+
+func TestReactionConcurrentTargetDeletionLeavesNoVisibleOrOrphanState(t *testing.T) {
+	eachDB(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		s := openStore(t, d)
+		for iteration := 0; iteration < 12; iteration++ {
+			id := fmt.Sprintf("concurrent-%d", iteration)
+			must(t, s.Save(ctx, nil, []store.Message{msg("chat", id, 1, "fixture")}))
+			start := make(chan struct{})
+			done := make(chan error, 2)
+			go func() {
+				<-start
+				_, err := s.RecordReaction(ctx, store.Reaction{ChatJID: "chat", MessageID: id, ReactorJID: "person", Emoji: "👍🏽", EventAt: 100, EventID: "event"})
+				done <- err
+			}()
+			go func() { <-start; _, err := s.MarkDeleted(ctx, "chat", id); done <- err }()
+			close(start)
+			must(t, <-done)
+			must(t, <-done)
+			if _, err := s.MessageReactions(ctx, "chat", id); err == nil {
+				t.Fatal("deleted target readable")
+			}
+			var count int64
+			must(t, d.Gorm.Model(&store.Reaction{}).Where("chat_jid = ? AND message_id = ?", "chat", id).Count(&count).Error)
+			if count != 0 {
+				t.Fatal("orphan reaction after deletion race")
+			}
 		}
 	})
 }

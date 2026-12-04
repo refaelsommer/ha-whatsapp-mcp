@@ -50,6 +50,19 @@ func TestReactionCloudExactMessageScope(t *testing.T) {
 	if call(t, cs, "message_reactions", allowed, &out).IsError || len(out.Reactions) != 1 || out.Reactions[0].Emoji != "👍🏽" {
 		t.Fatal("approved reaction missing")
 	}
+	// A conflicting payload cannot become a seemingly authoritative cloud emoji.
+	if _, err := st.RecordReaction(ctx, store.Reaction{ChatJID: ctxChat, MessageID: "m01", ReactorJID: ctxSender, Emoji: "❤️", EventAt: 100000, EventID: "event"}); err != nil {
+		t.Fatal(err)
+	}
+	if call(t, cs, "message_reactions", allowed, &out).IsError || len(out.Reactions) != 0 || out.Coverage != "observed_only" {
+		t.Fatal("conflicting reaction exposed")
+	}
+	if _, err := st.RecordReaction(ctx, store.Reaction{ChatJID: ctxChat, MessageID: "m01", ReactorJID: ctxSender, Emoji: "👨‍👩‍👧‍👦", EventAt: 100001, EventID: "newer"}); err != nil {
+		t.Fatal(err)
+	}
+	if call(t, cs, "message_reactions", allowed, &out).IsError || len(out.Reactions) != 1 || out.Reactions[0].Emoji != "👨‍👩‍👧‍👦" {
+		t.Fatal("newer Unicode reaction not preserved")
+	}
 	for _, args := range []map[string]any{
 		{"chat_jid": ctxChat, "message_id": "m02", "limit": 10},
 		{"chat_jid": ctxSender, "message_id": "m01", "limit": 10},

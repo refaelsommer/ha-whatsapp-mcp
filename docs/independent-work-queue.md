@@ -48,6 +48,10 @@ no questions or blocked status while independent work remains.
   closed rather than deleting retry records.
 - [ ] Complete optional capability/recipient/source authorization cases and
   message-fidelity coverage for text, captions, quotes, edits and reactions.
+  Identical reaction event identities with conflicting payloads now converge to
+  hidden conflict state until a newer event arrives. Local SQLite tests cover
+  restart, identity merge, cloud Unicode output and concurrent target deletion.
+  PostgreSQL, concurrent expiration and independent live coverage remain open.
 - [ ] Complete one setup experience, compatibility checks and partial-upgrade
   recovery. Separate static configuration and immutable artifact snapshot checks
   now identify mixed reviewed bundles without claiming live compatibility.

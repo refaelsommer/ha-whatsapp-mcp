@@ -21,6 +21,25 @@ type Reaction struct {
 	Emoji      string `gorm:"not null"`
 	EventAt    int64  `gorm:"not null"`
 	EventID    string `gorm:"not null"`
+	Conflicted bool   `gorm:"not null;default:false"`
+}
+
+// Identical event identity with different payload is ambiguous, not a newer
+// event. Persist a hidden conflict marker until a strictly newer event arrives.
+// Share this policy with identity merging so arrival/merge order cannot choose
+// an arbitrary emoji as if it were verified state.
+func reactionUpsert() clause.OnConflict {
+	same := "excluded.event_at = reactions.event_at AND excluded.event_id = reactions.event_id"
+	return clause.OnConflict{
+		Columns: []clause.Column{{Name: "chat_jid"}, {Name: "message_id"}, {Name: "reactor_jid"}},
+		DoUpdates: clause.Assignments(map[string]any{
+			"emoji":      gorm.Expr("CASE WHEN " + same + " THEN '' ELSE excluded.emoji END"),
+			"event_at":   gorm.Expr("excluded.event_at"),
+			"event_id":   gorm.Expr("excluded.event_id"),
+			"conflicted": gorm.Expr("CASE WHEN " + same + " THEN true ELSE excluded.conflicted END"),
+		}),
+		Where: clause.Where{Exprs: []clause.Expression{clause.Expr{SQL: "excluded.event_at > reactions.event_at OR (excluded.event_at = reactions.event_at AND excluded.event_id > reactions.event_id) OR (" + same + " AND NOT reactions.conflicted AND (excluded.conflicted OR excluded.emoji <> reactions.emoji))"}}},
+	}
 }
 
 // RecordReaction accepts canonical identities from the event adapter. It does
@@ -28,7 +47,7 @@ type Reaction struct {
 // future ingestion layer must explicitly track missing-target coverage gaps.
 func (s *Store) RecordReaction(ctx context.Context, r Reaction) (bool, error) {
 	if r.ChatJID == "" || r.MessageID == "" || r.ReactorJID == "" || r.EventID == "" ||
-		r.EventAt <= 0 || len(r.Emoji) > 128 || !utf8.ValidString(r.Emoji) {
+		r.EventAt <= 0 || len(r.Emoji) > 128 || !utf8.ValidString(r.Emoji) || r.Conflicted {
 		return false, errors.New("invalid reaction event")
 	}
 	changed := false
@@ -42,11 +61,7 @@ func (s *Store) RecordReaction(ctx context.Context, r Reaction) (bool, error) {
 		if err != nil {
 			return err
 		}
-		result := tx.Clauses(clause.OnConflict{
-			Columns:   []clause.Column{{Name: "chat_jid"}, {Name: "message_id"}, {Name: "reactor_jid"}},
-			DoUpdates: clause.AssignmentColumns([]string{"emoji", "event_at", "event_id"}),
-			Where:     clause.Where{Exprs: []clause.Expression{clause.Expr{SQL: "excluded.event_at > reactions.event_at OR (excluded.event_at = reactions.event_at AND excluded.event_id > reactions.event_id)"}}},
-		}).Create(&r)
+		result := tx.Clauses(reactionUpsert()).Create(&r)
 		changed = result.RowsAffected > 0
 		return result.Error
 	})
@@ -63,7 +78,7 @@ func (s *Store) MessageReactions(ctx context.Context, chat, id string) ([]Reacti
 	// Repeat target visibility in the query so a concurrent deletion cannot expose
 	// metadata after the initial existence check.
 	visible := s.db.Model(&Message{}).Select("1").Where("chat_jid = ? AND message_id = ? AND deleted = ?", chat, id, false)
-	err := s.db.WithContext(ctx).Where("chat_jid = ? AND message_id = ? AND emoji <> '' AND EXISTS (?)", chat, id, visible).
+	err := s.db.WithContext(ctx).Where("chat_jid = ? AND message_id = ? AND emoji <> '' AND NOT conflicted AND EXISTS (?)", chat, id, visible).
 		Order("reactor_jid ASC").Limit(MaxLimit + 1).Find(&result).Error
 	return result, err
 }
@@ -91,11 +106,7 @@ func mergeReactions(tx *gorm.DB, oldJID, newJID string) (int64, error) {
 		if count == 0 {
 			continue
 		}
-		if err := tx.Clauses(clause.OnConflict{
-			Columns:   []clause.Column{{Name: "chat_jid"}, {Name: "message_id"}, {Name: "reactor_jid"}},
-			DoUpdates: clause.AssignmentColumns([]string{"emoji", "event_at", "event_id"}),
-			Where:     clause.Where{Exprs: []clause.Expression{clause.Expr{SQL: "excluded.event_at > reactions.event_at OR (excluded.event_at = reactions.event_at AND excluded.event_id > reactions.event_id)"}}},
-		}).Create(&moved).Error; err != nil {
+		if err := tx.Clauses(reactionUpsert()).Create(&moved).Error; err != nil {
 			return 0, err
 		}
 	}

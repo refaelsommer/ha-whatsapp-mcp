@@ -1,7 +1,8 @@
-# Incoming reaction support — unshipped candidate
+# Incoming reaction support — candidate status
 
-Shared Person A/B archive extension; not included in any published image or live
-cloud scope. `store.patch` adds the table and deletion/expiration cleanup to the
+Shared Person A/B archive extension. Its earlier baseline is included in the
+published, uninstalled 0.1.31 images. Newer source changes below are not yet in a
+published image, and no live reaction scope is enabled. `store.patch` adds the table and deletion/expiration cleanup to the
 pinned, account-patched upstream. The Go files add latest-observed reaction state
 and tests. `events.patch` and `wa/` wire live reaction messages and explicit
 reaction-message entries and embedded reaction snapshots from history sync into
@@ -34,9 +35,9 @@ Remaining before release:
 - Reviewed per-message cloud grants and release selection. Candidate HA activation
   wiring is now present, default disabled; it is not installed or enabled in
   current private plugins.
-- Concurrent cleanup tests and explicit handling of conflicting payloads that
-  reuse the same timestamp and event ID. Postgres tests are skipped without a test database;
-  its concurrent expiration behavior needs particular review before support.
+- Concurrent expiration coverage and PostgreSQL validation. Conflicting identical
+  event identities and concurrent target deletion are now covered locally on
+  SQLite. PostgreSQL tests remain skipped without a test database.
 - Independent owner-approved cloud tests and remaining storage/concurrency gates.
   Native A/B candidate image validation passed at the revision recorded below.
 
@@ -153,3 +154,29 @@ registration, default-disabled HA activation and the ordering/invalid-event
 regressions, plus the shared media and tunnel suites. The workflow built both
 account images but published/deployed neither. Independent owner-approved
 reaction acceptance and the remaining coverage/concurrency gates are still open.
+
+## Conflicting event identity (newer than published 0.1.31)
+
+If two different emoji payloads reuse the same sender timestamp and event ID
+for one reactor/target, storage now records a conflict marker and clears the
+visible emoji. It does not select whichever payload arrived first. Both arrival
+orders, add-versus-removal conflicts, repeated delivery and reopening converge
+to hidden state. A strictly newer event under the existing timestamp/ID order
+clears the conflict and preserves its exact Unicode payload. Equal timestamps
+with different event IDs retain the documented deterministic ordering rule.
+
+Identity merging uses the same upsert policy, preserving conflicts rather than
+choosing one alias's payload. The cloud tool omits conflicted entries and keeps
+`coverage: observed_only`; an empty list still cannot establish absence of
+reactions. No event content or marker is returned as a reaction when ambiguous.
+
+SQLite tests also race reaction ingestion against target deletion and verify
+that the deleted target is unreadable and no orphan reaction remains. These are
+synthetic local tests; they do not establish PostgreSQL concurrency behavior,
+complete history coverage, live ingestion or Dot acceptance.
+
+The new boolean conflict column is added by archive migration with default false.
+Do not assume an older reaction-enabled image understands the marker during a
+rollback. Preserve the database, disable reaction-read exposure during an
+approved rollback and revalidate state semantics before enabling reads again.
+Do not delete conflict/tombstone rows to make an emoji appear.

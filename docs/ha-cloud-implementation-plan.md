@@ -1985,3 +1985,23 @@ configuration, artifact, policy and live acceptance checks. No HA notification
 or deployment occurred.
 
 Full local Python verification for this source passed: 218 tests.
+
+### Reaction conflict semantics and deletion concurrency
+
+Fixed a remaining ambiguous reaction case: different payloads with the same
+event ID and sender timestamp previously retained whichever arrived first.
+The newer candidate persists a hidden conflict marker instead, and only a
+strictly newer event clears it. Identity merging uses the same rule. This adds
+a default-false archive column; an older image cannot be assumed to understand
+it during rollback. The runbook requires preserving storage and disabling
+reaction exposure while rollback semantics are reviewed.
+
+Targeted SQLite tests passed for opposite arrival orders, add/removal conflicts,
+replay after reopening, newer Unicode events and identity-merge conflicts.
+The full five-package local Go suite passed, including a reaction-ingestion/
+target-deletion race with no visible deleted target or orphan reaction. A new
+cloud test checks hidden conflicts, observed-only coverage and exact subsequent
+family-emoji output. PostgreSQL subtests explicitly skip without a configured
+test database; no PostgreSQL or live WhatsApp evidence is claimed. Docs now
+distinguish the published, uninstalled 0.1.31 reaction baseline from this newer
+source. No runtime permission, deployment or notification changed.

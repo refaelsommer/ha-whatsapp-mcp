@@ -466,3 +466,14 @@ Poll creation has no candidate transfer request-key protocol: do not invent a
 stop and reconcile through approved archive access rather than sending the same
 poll again. Durable production write reconciliation and independent A/B cloud
 acceptance remain required; passing synthetic relay tests grants no live access.
+
+### Reaction uncertainty in newer candidates
+
+Where `message_reactions` is explicitly granted, preserve the exact returned
+Unicode emoji and its `observed_only` coverage qualification. Newer candidate
+source omits ambiguous events whose identical event ID/timestamp arrived with
+different emoji payloads. An empty response can therefore mean missed history,
+a removal or an unresolved conflict; do not conclude that nobody reacted. A
+strictly newer observed event can resolve the conflict. This behavior is newer
+than published 0.1.31, requires its own reviewed deployment, and does not grant
+new reaction reads or writes.

@@ -782,3 +782,9 @@ or cloud-visible management method exists.
   exact reviewed per-role bundle/run bindings, second-pass restart detection,
   redacted output and explicit operator CLI mode. Twenty-two collection tests
   pass. Trusted live identity wiring and independent account health still remain.
+- [x] Join inventory, running images and preservation through a single private
+  operator command, with repeated agreement checks and total freshness budget.
+  Five integrated review fixtures, two command tests and 42 rollout-family tests
+  passed. This connects existing collectors but does not establish source trust,
+  health, recovery or maintenance authority; executor wiring remains gated on
+  those independent facts.

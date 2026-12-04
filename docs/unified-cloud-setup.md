@@ -371,3 +371,43 @@ Rollback removes only this panel entry and its exact digest directory, preservin
 other panels/files, followed by the approved configuration reload/restart.
 This process has not been performed against live HA. The bundle provides review
 UI installation inputs, not a full installer, maintenance grant or rollout backend.
+
+### Combined operator installation review
+
+`scripts/cloud_review_installation.py` joins existing Supervisor inventory,
+running-image inspection and private preservation collectors. It accepts bounded
+private JSON on stdin, never credentials in arguments or environment. Exact keys:
+
+- `supervisor_token`, `bindings`, `roots`, `features`, `key_directory`,
+  `traversable_directories`: the same explicit inputs as preservation collection.
+- `platform`: `arm64` or `amd64`.
+- `expected_bundles`: exact `person-a`, `person-b`, `gateway` → reviewed bundle ID
+  mapping for the currently expected installation, including an approved mixed
+  intermediate state when applicable.
+- `target_bundle`: the reviewed destination bundle for plan preparation.
+- `docker`: exact `socket_path`, `owner_uid`, `api_version`, `timeout`, `bindings`.
+  Docker bindings use the running-image collector's exact role mapping with
+  `container_id`, `container_name`, `image_id`, `expected_started_at` per role.
+
+Use only in an already authorized operator environment that can access the
+private data roots and bound Docker inspection socket. The command does not give
+HA apps Docker access or obtain such access itself. It loads an existing private
+preservation key; it cannot create one. It is not an MCP tool or a browser action.
+
+The review checks installed/running components, performs image inspection and
+preservation collection, then repeats inventory, preservation and image checks.
+It rejects store/image version disagreements, configuration or inventory drift,
+changed run identities, stale preservation timestamps and an overall elapsed
+budget over 30 seconds. Reports omit raw options, paths, credentials, container
+names and chat identities. Callbacks still require bounded I/O; the review cannot
+interrupt arbitrary injected blocking code. The two observations do not lock
+out later restarts or changes.
+
+Exit 0 means evidence was collected and the reviewed plan could be prepared;
+it does **not** authorize execution. Exit 2 means unavailable/inconsistent evidence
+or a plan needing attention. Output explicitly leaves source authentication,
+configuration completeness, account health, recovery, maintenance and execution
+unverified. A trusted operator must establish those separately. The result is
+not accepted directly as `RolloutExecutor` health/preflight evidence. Initial
+installation with absent components uses a separate preparation path; this
+command intentionally checks existing running components for migration.

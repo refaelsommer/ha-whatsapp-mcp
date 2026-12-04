@@ -4699,3 +4699,25 @@ redacted errors and no inferred WhatsApp health or execution permission.
 Twenty-two focused collection/CLI tests passed, including mixed versions,
 second-pass restart/PID changes, invalid bindings before I/O, deadline failure
 and strict CLI mode routing. No Docker access or live HA calls were added.
+
+### Joined installation review now uses existing collectors
+
+Added `cloud_rollout_review.py` and private-stdin operator command
+`cloud_review_installation.py`. The command wires existing Supervisor and Docker
+transports, existing private preservation-key loading and actual preservation
+collection into a single read-only review. Repeated inventory/image/preservation
+checks share a 30-second budget and compare store versions to immutable image
+facts. Reports contain public artifact/inventory facts and preservation digests;
+no raw credentials/configuration or private container identities are emitted.
+This result cannot approve an upgrade or replace trusted health/recovery/barrier
+providers. No command was run against HA.
+
+Five joined-collector fixtures passed, including stale evidence, preservation
+changes, restart during collection and store/image disagreement. Two operator
+command tests passed; all 42 rollout-family tests passed. Live source binding,
+actual account health and approved rollout remain outstanding.
+
+Native validation run `47445739513` passed all jobs on source `03e7493` (offline
+admin review packaging), including both ARM64/AMD64 builds and PostgreSQL jobs.
+Running-image source `942a323` is separately tracked by run `47446108753`; its
+result must not be inferred from the preceding source's pass.

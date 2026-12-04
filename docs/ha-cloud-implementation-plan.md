@@ -43,6 +43,10 @@ does not waive explicit live-scope approval, permit credential disclosure, or
 authorize changing existing recipient permissions. The full migration remains
 the goal; completing independent preparation alone is not end-to-end completion.
 
+**Notification mute:** the owner subsequently requested no HA notifications.
+Do not call the notification script for progress, completion, Git pushes or
+attention requests until the owner revokes this mute. Keep updates in this chat.
+
 As of **2026-12-04 14:03 UTC**, gateway **0.0.8** and both account apps
 **0.1.30** remain the last verified deployment. The approved receipt-bound
 media download window expired at **14:02:47 UTC** today; no renewal is implied.
@@ -1371,3 +1375,15 @@ dispatch. Cloud approval cannot bypass the backend recipient allowlist; expiry
 blocks dispatch and an approved RTL/emoji fixture preserves its text. No live
 messages were forwarded. Broader production source scopes, uncertain write
 outcomes and independent owner-approved Dot acceptance remain open.
+
+### Unified offline configuration review
+
+Added `scripts/cloud_readiness.py` and the [unified setup entry point](unified-cloud-setup.md).
+The tool reads an authorized private snapshot without network access and emits
+fixed check names only. Five tests pass for missing/malformed components, swapped
+or reused credentials, tunnel reuse, unsafe route shapes, non-boolean activation,
+duplicate/malformed/deep JSON and secret-free output. A static pass explicitly
+does not assert live access, version compatibility or policy authorization.
+The owner-requested A/B direct-test approach is documented with source-event and
+loop-prevention boundaries; no messages were sent. The installer UI, coordinated
+update flow and live acceptance remain separate outstanding requirements.

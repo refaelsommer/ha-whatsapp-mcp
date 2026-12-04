@@ -3,9 +3,9 @@
 Cloud migration: the approved A/B original-tool read cutover is installed and
 independently passed Dot cloud acceptance on December 4, 2026.
 See [current scope and Dot acceptance](docs/dot-original-read-acceptance.md).
-Full cloud tool parity, media and reaction-reading remain in progress.
-The [media candidate](docs/cloud-media-next-stage.md) now has default-disabled
-A/B image wiring and local combined-flow tests; it is not deployed or cloud-verified.
+Both bounded 35-byte cloud uploads and downloads independently passed Dot
+acceptance. Full cloud tool parity, physical HA cleanup and reaction-reading
+acceptance remain in progress. See the [current media contract](docs/cloud-media-next-stage.md).
 
 Experimental HAOS wrapper for [Stephan Meijer's whatsapp-mcp](https://github.com/StephanMeijer/whatsapp-mcp), pinned to 0.6.1. For authorized personal accounts only. Unofficial companion protocol may cause WhatsApp account restriction. No affiliation with WhatsApp or upstream.
 
@@ -16,16 +16,17 @@ It documents Person A / Person B selection, exact local commands, discovery,
 permissions, invocation aliases, text, media, cleanup and troubleshooting.
 
 Installed migration release: **0.1.30** for both accounts, with gateway
-**0.0.8**. The owner-approved 35-byte cloud media pilot is active until
-2026-12-04T14:02:47Z; [Dot test instructions](docs/dot-media-acceptance.md).
-Independent uploads passed for both accounts; only the exact-receipt download
-phase is now enabled. Download/cleanup acceptance remains pending. Legacy media support was introduced in **0.1.26**. Local client media support
+**0.0.8**. The owner-approved 35-byte cloud media pilot expired at
+2026-12-04T14:02:47Z; [independent results](docs/cloud-media-results-2026-12-04.md).
+Uploads and receipt-bound downloads passed for both accounts. Physical HA cleanup
+acceptance remains pending. Legacy media support was introduced in **0.1.26**. Local client media support
 also requires the updated Python bridge and `clients/media_args.py`; updating HA
 alone does not update a client-side command list. Local PDF validation and
 server discovery passed for both accounts; no media was sent during that check.
 A real 2 GB transfer remains unverified.
 
 - [Complete Dot operating guide](docs/dot-operating-guide.md)
+- [Unified cloud setup and offline readiness checks](docs/unified-cloud-setup.md)
 - [Always-on HA connection research](docs/ha-always-on-research.md)
 - [Active implementation plan and acceptance tests for both accounts](docs/ha-cloud-implementation-plan.md)
 - [Invocation aliases and one-time approval](docs/auto-chat-aliases.md)

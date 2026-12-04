@@ -1,3 +1,9 @@
+# 0.0.6
+
+Optional owner-approved, expiring self-chat text grants with durable account-scoped
+jobs, background execution and conservative unknown-outcome recovery. Disabled by
+default; no media access or automatic recipient expansion.
+
 # Changelog
 
 ## 0.0.5

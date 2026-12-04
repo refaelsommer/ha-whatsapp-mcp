@@ -448,3 +448,11 @@ until normal cleanup or startup cleanup after a crash. Cloud media needs a scope
 async wrapper and stronger process-death cleanup acceptance. Existing synthetic
 small-file evidence does not establish 2 GB throughput or symmetric 2 GB downloads.
 No candidate code, live deployment or media permissions changed during this audit.
+
+
+## Owner approved text pilot activation
+
+Owner explicitly approved A/B 0.1.28 and tested gateway rollout with brief restarts,
+exact self-chat texts and marker quotes, and one-hour send/verification-read grants.
+Preserve recipient lists, tunnels and existing integrations. Media remains excluded.
+The separate media cleanup patch is not applied by release Dockerfiles.

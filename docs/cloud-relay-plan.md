@@ -60,3 +60,48 @@ The source's 2 GB document bound is not an end-to-end throughput guarantee.
 
 No ordinary-tool relay has been deployed yet. Existing tunnel identities and
 working integrations must remain intact during the switch.
+
+## Direct tunnel configuration evidence — 2026-12-04
+
+The pinned tunnel-client **v0.0.22** already supports the required transport
+configuration, according to its [versioned official configuration reference](https://github.com/openai/tunnel-client/blob/v0.0.22/docs/configuration.md):
+
+- `--mcp.server-url` accepts the existing HTTPS MCP endpoint.
+- `--mcp.extra-headers 'Authorization: env:MCP_UPSTREAM_AUTHORIZATION'`
+  resolves a protected environment value, keeping the bearer value out of argv.
+- `--ca-bundle` adds the backend CA to system trust; TLS verification stays enabled.
+- `--mcp.oauth-discovery=disabled` supports a static-credential backend.
+
+This supports a simpler candidate: one existing tunnel process per account
+connects directly to its WhatsApp MCP endpoint. No Python tool adapter is needed
+for ordinary operations. Keep a policy relay only if the backend cannot enforce
+the approved cloud scope itself.
+
+`candidates/direct_tunnel.py` prepares isolated process specifications, performs
+no network or subprocess calls, and is deliberately absent from the app Dockerfile
+and supervisor. It validates account/tunnel/endpoint/token separation, HTTPS IP
+endpoints, secret values and CA paths. It supports additional generic accounts.
+Five focused unit tests pass (`python3 -m unittest discover -s tests -p
+test_direct_tunnel.py -v`). These verify configuration isolation and rejection;
+they do **not** establish tunnel connectivity, actual certificate validity, MCP
+session behavior or WhatsApp authorization.
+
+### Required before activation
+
+1. Audit the backend's authorization for every exposed read/write capability.
+   Direct routing cannot express the current exact-message, expiring pilot grants.
+   Existing shared backend credentials must not silently expand cloud read scope.
+2. Resolve header precedence: the pinned client documents that connector-forwarded
+   headers override static MCP headers. Verify that caller-controlled Authorization
+   cannot select another account; enforce fixed server credentials at an
+   authoritative boundary if necessary. Also test redirect credential isolation.
+3. Test the real pinned client against a synthetic HTTPS MCP with separate account
+   credentials/CAs, failed TLS/auth, discovery, sessions, content/error preservation
+   and failure during writes. Do not claim no retries without transport evidence.
+4. Provision CA files securely and integrate the selected transport only after
+   approval of its exact live scope. Preserve the active pilot and its ledger.
+
+No HA options, tunnel identities, live plugin catalogs, or permissions were changed
+by this candidate. Direct configuration support is verified in upstream source;
+the choice between direct routing and a small policy boundary remains open until
+the authorization audit and transport acceptance pass.

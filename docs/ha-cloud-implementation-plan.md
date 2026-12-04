@@ -481,3 +481,14 @@ end-to-end goal. Added a per-tool A/B acceptance matrix, poll priority and final
 completion gates in `docs/cloud-capability-parity.md`. The already approved
 bounded text activation remains unchanged; broader live tests require their
 concrete operation/recipient scope.
+
+## Direct transport candidate after architecture review
+
+The pinned tunnel client supports HTTPS backend URLs, protected static bearer
+headers and an additional CA bundle. Added an offline process-specification
+candidate for independent generic account routes, with five passing isolation and
+validation tests. It is not included in the deployed app or supervisor. See
+`docs/cloud-relay-plan.md` for source evidence, exact limits and the unresolved
+backend-scope/header-precedence audit. No new ordinary WhatsApp tool wrappers are
+required by this design. Live text acceptance remains pending Dot's report;
+general direct exposure and media transfer acceptance remain incomplete.

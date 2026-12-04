@@ -1730,3 +1730,10 @@ remain false. No setup preflight may promote this report to approval by itself.
 This is callable operator-side composition, not a new cloud tool or HA startup
 path. Actual HA source binding, the held maintenance barrier and recovery evidence
 remain separate unfinished requirements.
+
+
+Transport/collector integration is also tested over a real local Unix HTTP socket,
+using fixture inspections matching the reviewed catalog. The combined path makes
+nine GETs on success and fails after the changed second-pass container without
+retrying. This supplements separate transport and collector tests; it does not
+establish provenance of the installed HA app or test a real Docker daemon.

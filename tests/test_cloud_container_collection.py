@@ -1,5 +1,10 @@
 import copy
 import json
+import os
+import socketserver
+import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 import sys
 import unittest
@@ -8,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).parents[1] / 'scripts'))
 from cloud_artifact_check import CATALOG, COMPONENTS
 from cloud_container_exit import _timestamp
 from cloud_container_collection import collect_stopped_bundle, ContainerCollectionError
+from cloud_docker_inspection import DockerInspectionTransport
 
 
 class CollectionTests(unittest.TestCase):
@@ -90,3 +96,52 @@ class CollectionTests(unittest.TestCase):
         self.mutate=fail
         with self.assertRaises(ContainerCollectionError) as error:self.collect()
         self.assertEqual(str(error.exception),'Bound container collection unavailable or inconsistent')
+
+
+    def test_real_unix_transport_and_collectors_together(self):
+        outer = self
+        routes = {}
+        for role, binding in self.bindings.items():
+            routes['/v1.47/containers/'+binding['container_id']+'/json'] = ('container', role)
+            routes['/v1.47/images/'+binding['image_id']+'/json'] = ('image', role)
+        requests = []
+        fail_second_pass = False
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args): pass
+            def do_GET(self):
+                requests.append(self.path)
+                kind, role = routes[self.path]
+                value = outer.containers[role] if kind == 'container' else outer.images[role]
+                if fail_second_pass and kind == 'container' and requests.count(self.path) == 2:
+                    value = copy.deepcopy(value)
+                    value['State']['StartedAt'] = '2026-12-04T10:01:00Z'
+                body = json.dumps(value).encode()
+                self.send_response(200)
+                self.send_header('Content-Type','application/json')
+                self.send_header('Content-Length',str(len(body)))
+                self.end_headers(); self.wfile.write(body)
+        class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+            daemon_threads = True
+        with tempfile.TemporaryDirectory() as directory:
+            path = str(Path(directory).resolve()/'engine.sock')
+            with Server(path, Handler) as server:
+                os.chmod(path,0o600)
+                thread=threading.Thread(target=server.serve_forever,daemon=True)
+                thread.start()
+                try:
+                    self.transport= DockerInspectionTransport(path,{role:{key:value[key]
+                        for key in ('container_id','image_id')} for role,value in self.bindings.items()},
+                        owner_uid=os.getuid(),api_version='v1.47',timeout=2)
+                    report=self.collect()
+                    self.assertEqual(report['result'],'matches_reviewed_stopped_bundle')
+                    self.assertEqual(len(requests),9)
+                    self.assertFalse(report['source_authenticated'])
+                    self.assertNotIn('PRIVATE',json.dumps(report))
+                    self.assertNotIn('fixture_',json.dumps(report))
+                    requests.clear(); fail_second_pass=True
+                    with self.assertRaises(ContainerCollectionError):self.collect()
+                    # Six first-pass requests, then the changed first container.
+                    self.assertEqual(len(requests),7)
+                    self.assertEqual(len(set(requests)),6)
+                finally:
+                    server.shutdown();thread.join()

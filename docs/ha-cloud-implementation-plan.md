@@ -4070,3 +4070,16 @@ passed. Native validation follows on the committed source.
 Combined collection native run `47431706953` is in progress on exact source
 `a6e963feb13ad265a1beae2b5cc6a858c1882bdd`. Prior transport run `47431315413`
 also remains in progress. Neither is publication or live HA acceptance.
+
+
+### Transport-to-collector integration evidence
+
+Added a real local Unix HTTP server fixture connecting `DockerInspectionTransport`
+to `collect_stopped_bundle` and both production validators. It verifies all nine
+reads, complete redacted output, and a changed run during the second pass failing
+after exactly seven requests without retries or partial output. The seven focused
+collection tests passed. The prior full-suite result remains 564; this added test
+has focused validation only so far. The socket is a fixture, not HA's Docker
+socket; no installed-source authentication or maintenance-barrier claim follows.
+Native runs `47431315413` and `47431706953` were confirmed active during this work
+and were not restarted. No HA changes or notifications.

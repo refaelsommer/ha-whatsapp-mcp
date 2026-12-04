@@ -260,3 +260,7 @@ the user to relay generic permission prompts.
 Use the [account migration runbook](cloud-account-migration.md). ChatGPT ownership
 and Person A/B WhatsApp identities are separate. Preserve server permissions and
 verify the new Dot independently before switching invocation automations.
+
+## Cloud migration checkpoint
+
+The private cloud pilot passed [synthetic acceptance](cloud-synthetic-results-2026-12-04.md) for both accounts. It still has no WhatsApp access. Follow the [staged production plan](cloud-production-stages.md); do not use the synthetic plugins to bypass existing recipient approvals or infer that live media sending is available.

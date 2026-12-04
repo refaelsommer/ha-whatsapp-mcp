@@ -375,7 +375,8 @@ the upstream HTTP routes are loopback-only inside the container.
 
 At version 0.0.4 this app is synthetic-only. Both cloud health calls passed in
 the source account. Four synthetic writes and three reads were discovered in
-each plugin; independent synthetic round-trip acceptance is pending. It has no
+each plugin; independent synthetic round-trip acceptance passed in the source
+account on 2026-12-04. It has no
 WhatsApp credentials or live WhatsApp route. Moving this pilot does not by itself
 move production WhatsApp capabilities, Dot memory, approvals or automations.
 
@@ -556,3 +557,20 @@ account-qualified AUTO mappings, approved recipient scope and deduplication.
 Dot memory/approvals are not proven portable; have the owner validate the new
 Dot's scope instead of treating copied prose as authorization. Full production
 migration remains gated by the implementation plan and explicit owner approval.
+
+## Verified cloud milestone and next production gate
+
+On 2026-12-04 Dot independently passed all 14 runtime tools, both account health
+calls, 31-byte and 12,288-byte uploads/downloads with independent hashes, retries,
+account isolation, double release and later expiry rejection, using its cloud
+computer only. No WhatsApp access or permission changes occurred.
+
+Full evidence: https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/cloud-synthetic-results-2026-12-04.md
+
+Next-stage design: https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/cloud-production-stages.md
+
+No live tools are enabled. The next proposed stage is read-only for one explicitly
+approved source/time interval per account, after offline implementation and tests.
+Do not treat synthetic writes as production authorization. Jobs currently vanish
+on restart; durable metadata, uncertain-send reconciliation and large-file
+transport require further implementation. 2 GB transfers remain unproven.

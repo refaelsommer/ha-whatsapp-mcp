@@ -9,26 +9,25 @@ No completed media payload may remain in the MCP/HA storage.
 
 ## Status
 
-Implementation started. ARM64/AMD64 container checks passed; the executable and
-container MCP response were verified on both architectures. Local protocol and
-supervisor tests pass. Two tunnel identities and restricted runtime credentials
-were provisioned, and the separate HA pilot was installed. No WhatsApp route
-has been deployed. Initial live startup exposed a server-readiness race; 0.0.2
-waits for local health before starting either tunnel. Version 0.0.3 also disables
-upstream OAuth discovery and polls only the MCP channel for this health-only
-server. Version 0.0.3 is deployed on HA; native ARM64/AMD64 CI passed (47298441249).
-Both private health-only plugins are registered and connected in ChatGPT.
-Independent Dot cloud health calls passed for both accounts on 2026-12-04: exact
-cloud-a-20261204 / cloud-b-20261204 nonces, correct accounts, status ok,
-pilot_read_only, whatsapp_access=false, isError=false. User supplied Dot evidence
-confirms no Mac or local client was used. Physical Mac-off/restart/Slack-wake
-repeat tests remain separate. Pilot runtime keys expire
-on 2027-01-03; renew securely before that date if the pilot remains in use.
-Current checkpoint: synthetic write/file acceptance before any live access.
-The custom-plugin creation path is verified; eventual write-tool support is not
-yet proven and must be tested in its later authorized phase.
-The read-only pilot is a new HA app; it does not replace either existing app.
-Research and constraints: [architecture research](ha-always-on-research.md).
+Pilot **0.0.4** is deployed with the existing two tunnel identities. On
+2026-12-04 Dot independently passed health, all 14 discovered runtime tools,
+synthetic writes, 31-byte and 12,288-byte two-way file integrity, retries,
+account isolation, double release and later 300-second expiry rejection.
+It used only private cloud plugins and its OpenAI-managed cloud computer.
+See [the recorded evidence](cloud-synthetic-results-2026-12-04.md).
+
+No live WhatsApp route or permission change is authorized by these results.
+Next: prepare the [read-only production stage](cloud-production-stages.md),
+then obtain explicit owner approval of one source/time interval per account
+before activating it. Synthetic jobs are memory-only; production durable metadata,
+uncertain-send reconciliation and large-file transport remain unimplemented.
+Physical Mac-off/restart/Slack-wake tests remain separate gates. Runtime keys
+expire on 2027-01-03; renew securely before then if still used.
+
+The unreleased malformed-tool validation fix and HTTP tests passed all 35 tests
+and native ARM64/AMD64 CI (47301126143); no further deployment has occurred.
+Existing WhatsApp apps and Mac clients remain intact.
+Research: [architecture research](ha-always-on-research.md).
 
 ## Phase 1 — cloud connectivity pilot
 
@@ -54,9 +53,10 @@ Research and constraints: [architecture research](ha-always-on-research.md).
 - [x] Test retries, limits, concurrency, isolation, SHA-256, expiry and release locally.
 - [x] Build both architectures (CI 47299592593), deploy pilot 0.0.4 and refresh both plugin catalogs.
 - [x] Verify ChatGPT shows four synthetic write tools and three read tools for each account; permission remains Allow low-risk actions.
-- [ ] Dot proves synthetic write availability and round trips for both accounts.
-- [ ] Dot verifies 31-byte and multi-chunk files, hashes and account isolation.
-- [ ] Dot verifies expiration on a later wake; verify restart behavior separately.
+- [x] Dot proves synthetic write availability and round trips for both accounts (owner-pasted report, 2026-12-04).
+- [x] Dot verifies 31-byte and multi-chunk files, hashes and account isolation.
+- [x] Dot verifies expiration through later status calls for both accounts.
+- [ ] Verify restart behavior separately; expiry fixtures were empty uploads.
 - [ ] Review exact private permission parity and obtain owner approval before live access.
 
 Canonical schemas, expected results and handoff prompt: [synthetic acceptance](synthetic-cloud-acceptance.md).
@@ -209,7 +209,7 @@ sequence. A user-input wait or successful pilot is an intermediate checkpoint.
 Synthetic stage deployment: 2026-12-04, pilot 0.0.4. All 33 local tests and
 both native container builds passed. Existing tunnel identities are unchanged.
 ChatGPT catalog refresh succeeded for both plugins; independent Dot synthetic
-execution is pending. No live WhatsApp routes or permission changes were made.
+execution subsequently passed (see the evidence report). No live WhatsApp routes or permission changes were made.
 
 ## Account portability
 
@@ -231,7 +231,7 @@ execution is pending. No live WhatsApp routes or permission changes were made.
 - [x] Reproduce and fix non-string tool names disconnecting requests; return a
   JSON-RPC invalid-tool error instead. All 35 local tests pass.
 - [ ] Deploy the unreleased validation fix at the next coordinated pilot update.
-  Deployed 0.0.4 and its pending Dot acceptance session remain untouched.
+  Deployed 0.0.4 remains untouched; its Dot synthetic acceptance subsequently passed.
 
 Independent Dot synthetic results, then explicit owner approval for live access,
 remain required gates. Local HTTP tests do not establish cloud acceptance.
@@ -241,3 +241,5 @@ Native CI verification for commit `684e14c` passed on both ARM64 and AMD64:
 Each runner passed the 35 tests, container build, pinned tunnel executable check
 and container MCP health probe. This is build/runtime evidence only; it does
 not replace Dot's independent tunnel/file tests. No deployment was performed.
+
+Production review: [authorization, staged tools, limits and recovery](cloud-production-stages.md). This is a design, not implemented live access or owner approval.

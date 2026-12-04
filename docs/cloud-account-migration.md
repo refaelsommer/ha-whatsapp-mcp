@@ -17,7 +17,8 @@ the upstream HTTP routes are loopback-only inside the container.
 
 At version 0.0.4 this app is synthetic-only. Both cloud health calls passed in
 the source account. Four synthetic writes and three reads were discovered in
-each plugin; independent synthetic round-trip acceptance is pending. It has no
+each plugin; independent synthetic round-trip acceptance passed in the source
+account on 2026-12-04 (see the synthetic evidence report). It has no
 WhatsApp credentials or live WhatsApp route. Moving this pilot does not by itself
 move production WhatsApp capabilities, Dot memory, approvals or automations.
 

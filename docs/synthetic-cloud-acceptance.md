@@ -5,6 +5,12 @@ WhatsApp credentials, recipient list, HA API access, external download URLs or
 filesystem payload storage. Existing production apps are unchanged. Successful
 tests do not authorize live WhatsApp reads or writes.
 
+## Recorded acceptance
+
+Both accounts passed independent Dot cloud tests on 2026-12-04. See the
+[results and evidence limits](cloud-synthetic-results-2026-12-04.md).
+These schemas remain useful for regression tests and new-account acceptance.
+
 ## Authentication and limits
 
 Requests use the existing private Secure MCP Tunnel and workspace-bound plugin.

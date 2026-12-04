@@ -956,3 +956,29 @@ undrained publication, repeat close, missing/wrong configuration, one-time bindi
 and unknown persistence. Candidate packaging includes this module. Entrypoint
 ownership, private queue initialization, controller supervision and coordinated
 review remain pending, so no installed runtime starts this owner yet.
+
+
+### Local maintenance controller lifecycle
+
+`scripts/cloud_maintenance_controller.py` owns an existing account-bound gate
+and separate private `controller.sock` endpoints for configured cloud, legacy,
+media, publisher and direct HTTP participants. Exact component role sets,
+canonical owned 0700 directories and globally distinct credentials are validated
+before opening the ledger. Actor namespaces include the component so an original
+call in the legacy endpoint cannot finish an identically named cloud call.
+Credentials are supplied by trusted configuration; this class neither generates
+nor publishes them, initializes a ledger, releases admission, nor exposes admin
+RPC. A partial startup closes its owned sockets and leaves admission closed.
+
+Close first drains admission, keeping participant sockets available while work
+finishes. The 0–60 second timeout bounds waiting for admitted work; socket teardown
+adds the existing bounded connection/shutdown latency. A timeout retains socket,
+ledger and owner lock; later close resumes the same cycle. Unknown work prevents
+shutdown until separate trusted reconciliation. Successful close holds the gate
+before closing sockets and SQLite; restart never implicitly reopens admission.
+
+The component roster is not whole-runtime coverage evidence (`coverage_verified`
+remains false). HA entrypoint activation, credential provisioning, operator review,
+all background paths and process/thread supervision remain required. This is a
+local lifecycle building block, not an installed maintenance service or authority
+to deploy, restart or send WhatsApp messages.

@@ -314,3 +314,10 @@ A configured invocation owner now counts active callbacks and preserves the
 journal through timed-out shutdown. It is packaged but not started by HA.
 Entrypoint thread joining, explicit initialization and controller supervision
 remain open; storage drain does not imply whole-process maintenance completion.
+
+
+A local controller owner now validates separate component endpoints and drains
+admission before releasing sockets/storage. Timeout keeps finish IPC and the
+owner lock alive; unknown work still requires trusted review. Eight actual Unix
+socket/lifecycle tests passed. Provisioning, HA startup/process supervision and
+complete runtime coverage remain open. This has not been activated on HA.

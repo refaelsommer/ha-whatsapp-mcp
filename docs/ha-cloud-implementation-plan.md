@@ -3289,3 +3289,24 @@ Native durable-publisher run `47409397184` passed all jobs. Review run
 Native run `47410531604` is queued for
 `5dae2069596298810e148cf08529c2bdbe8d28da`, including invocation ownership/drain
 and candidate packaging. Result pending; no publication or live activation.
+
+
+### Local maintenance controller ownership — December 4
+
+Native runs `47409994221` (invocation review) and `47410531604` (invocation
+lifecycle) are now verified successful. No images were published or installed.
+
+Added a local controller owner for existing account-bound ledgers and separately
+credentialed component sockets. Validates endpoint roles/paths/credential uniqueness,
+uses component-qualified ticket namespaces, preserves foreign files on bind failure,
+and closes admission before waiting for workers. Timed-out shutdown retains finish
+IPC and ledger ownership; repeated close continues the same cycle. Unknown outcomes
+require trusted reconciliation. Held gates stay held across orderly restart.
+
+Eight focused fixtures passed, using actual private Unix sockets for both accounts,
+namespace isolation, close/finish concurrency, timeout/lock preservation, unknown
+review, invalid configuration/deadlines and partial-startup cleanup. This remains
+local code, with no HA activation, notification, credentials, live grants or sends.
+Whole-runtime coverage, provisioning and supervisor/process integration remain open.
+
+Full Python regression suite: **438 passed**. `git diff --check` passed.

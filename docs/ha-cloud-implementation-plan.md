@@ -429,3 +429,12 @@ budget to 35 seconds. Shutdown during readiness prevents tunnel launch. All 86
 Python tests pass. Native CI now includes both read/write Go TLS integration and
 clean container shutdown. Native validation is the next gate; no version manifest
 or live HA configuration has changed.
+
+## Text candidate ready for owner activation decision
+
+Source 4474b81 passed native ARM64/AMD64 gateway tests/builds and all four account
+0.1.28 image builds plus both manifests. Anonymous full manifest/config/layer
+integrity and provenance verification passed. The exact next-stage proposal and
+Dot handoff are in `docs/dot-text-acceptance.md`. Awaiting explicit owner approval
+before version publication to HA, installation, live write/read grant activation
+or private plugin catalog expansion. Existing live integrations remain unchanged.

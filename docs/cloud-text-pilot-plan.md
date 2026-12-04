@@ -232,3 +232,20 @@ All four account image builds in 47311627704 passed; manifest publication and
 anonymous full-payload verification are still pending at this checkpoint.
 The prepared owner proposal and later Dot prompt are in
 [bounded text acceptance](dot-text-acceptance.md); they are not yet activated.
+
+## Candidate validation complete; awaiting owner activation approval
+
+Run 47311627704 completed successfully, including both manifests. Anonymous
+verification of candidate 0.1.28 at source
+`4474b81b8ed9259545e4f288ef85c264573ec9b4` passed manifest/config hashes, platform
+and version/revision labels, and all streamed layer hashes/sizes for both accounts
+on ARM64 and AMD64. No downloaded payload files were retained. Gateway native CI
+passed both architectures. Candidate tests/builds are complete; live acceptance
+is not. HA version manifests remain unchanged pending owner rollout approval.
+
+Request approval using the exact scope in `dot-text-acceptance.md`: two self-chat
+texts with their existing marker quotes, one-hour send and verification-read
+grants from activation, candidate A/B updates and gateway rollout/restarts,
+existing private plugin refreshes, and no changes to recipient lists/tunnels.
+The self-chat send grant explicitly covers any older Mac-client literal-recipient
+restriction; it does not grant broader destinations or bypass upstream checks.

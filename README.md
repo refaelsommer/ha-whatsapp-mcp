@@ -238,7 +238,13 @@ search different chats. Older records may have no reply metadata until a
 history replay supplies it. No new tool, authorization, or Slack payload
 is introduced. The Slack marker still contains only routing labels.
 
-### Pre-built images (release pipeline)
+### Pre-built images (0.1.25 and later)
+
+Starting with 0.1.25, Home Assistant downloads the matching pre-built image
+for each app and device architecture instead of compiling Go locally. The
+first release was built on GitHub Actions and both ARM64 and AMD64 manifests
+and their layers were verified accessible anonymously. Existing app options
+and session storage are unchanged.
 
 The **Build release images** GitHub Actions workflow builds Personal A and
 Personal B on native ARM64/AMD64 runners, executes the existing Go tests

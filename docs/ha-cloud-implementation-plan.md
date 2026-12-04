@@ -1221,3 +1221,14 @@ catalog mismatch rejection when the flag changes. All five patched Go suites and
 150 Python tests pass. This revision still needs native validation, review of
 stable plugin wording/approval handoffs, explicit activation approval and independent
 Dot acceptance. It is not a fix deployed into the active media pilot.
+
+### Original poll tools — synthetic scope acceptance
+
+Added both-account SDK/middleware tests for unchanged `send_poll`/`poll_results`
+schemas, exact recipient/question/options/multiple constraints, RTL/emoji fidelity,
+rejection before backend dispatch, exact chat/poll result reads and expiry at the
+boundary. Targeted tests pass with fake backends; no WhatsApp poll was sent.
+Updated the capability matrix and Dot operating guide to distinguish generic
+upstream relay support from pending production authorization, durable uncertain-
+outcome handling and independent owner-approved live poll acceptance. The current
+media pilot still grants no poll access.

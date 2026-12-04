@@ -330,3 +330,26 @@ returned digest is SHA-256 of those exact bytes, not normalized JSON. The review
 policy must explicitly grant `cloud_authorization_status`; enabling the option
 alone leaves it hidden/denied. Turning the option off changes the catalog and
 requires the corresponding reviewed policy. This candidate is not installed.
+
+## Polls through the original MCP tools
+
+The generic relay preserves upstream `send_poll` and `poll_results`; no Mac-local
+Python dispatcher is required. They are not enabled by the current bounded media
+pilot. Discover their actual account-qualified names only after approved activation.
+
+`send_poll` accepts `recipient`, `question`, `options` (an array of option strings),
+and `multiple` (boolean). For an exact bounded grant, supply every constrained
+field explicitly, including `multiple:false`; an omitted field is denied even if
+the upstream default happens to match. Preserve the approved option order and
+Unicode. The existing backend recipient allowlist remains enforced.
+
+`poll_results` accepts `chat_jid` and `message_id` for the approved poll and returns
+the question and option records, including vote counts and observed voters. Do
+not broaden a poll query to unrelated chats, and do not treat missing archived
+votes as proof of participation or nonparticipation.
+
+Poll creation has no candidate transfer request-key protocol: do not invent a
+`request_key` argument or assume idempotent retries. After an uncertain send result,
+stop and reconcile through approved archive access rather than sending the same
+poll again. Durable production write reconciliation and independent A/B cloud
+acceptance remain required; passing synthetic relay tests grants no live access.

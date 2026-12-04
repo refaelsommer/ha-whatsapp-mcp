@@ -78,10 +78,15 @@ helpers rather than substitutes for the capabilities above.
 
 ## Poll implementation priority
 
-- [ ] Add `send_poll` to the cloud capability registry and supported dispatcher.
-- [ ] Enforce exact approved account/destination, question, 2–12 distinct options
-      and multiple-choice setting; use durable deduplication and uncertain-outcome handling.
-- [ ] Expose `poll_results` only for approved chats/polls, with scoped output.
+- [x] Preserve upstream `send_poll`/`poll_results` through the generic cloud relay;
+      inventory and synthetic exact-argument tests verify unchanged schemas.
+      No bespoke poll dispatcher is required. This is not live acceptance.
+- [x] Synthetic scope tests reject altered destination/question/options/multiple
+      settings and omitted constrained fields before fake dispatch; preserve Unicode.
+- [ ] Complete production write authorization, durable deduplication and uncertain-outcome
+      handling. Upstream poll creation is not an exactly-once job API.
+- [x] Synthetic `poll_results` scope test permits only the exact chat/poll and
+      rejects missing or different sources. Independent live read acceptance remains open.
 - [ ] Test both accounts and obtain approval for concrete live poll fixtures.
 - [ ] Give Dot actual discovered tool names and examples; no Mac Python allowlist dependency.
 

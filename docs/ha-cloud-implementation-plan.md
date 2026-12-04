@@ -45,7 +45,7 @@ Independent Dot text acceptance previously **passed for both accounts**; see
 [text evidence](cloud-text-results-2026-12-04.md). Those pilot write grants are now
 disabled and their receipt ledger retained. Independent acceptance on the new
 original-tool route was **not run** in the first window. The owner approved the
-renewed window above; independent Dot results remain pending. Use the exact
+renewed window above; independent Dot results passed as recorded above. Use the exact
 [Dot read handoff](dot-original-read-acceptance.md); no grant renewal is implied.
 
 Synthetic transfers and scoped cloud reads previously passed; see
@@ -978,3 +978,11 @@ No HA versions, recipient lists or tunnel identities changed.
   common expiry, brief restarts and existing plugin refreshes.
 
 No media test, permission change or installation has occurred.
+
+## 2026-12-04 — bounded media deployment approved
+
+Owner approved verified accounts 0.1.30 and gateway 0.0.8, one 35-byte document
+per account to the already allowed Person A address, then exact-receipt downloads
+within one common hour. Protected three-app backup `5be6a617` completed at
+12:59:32 UTC. Installation in progress; the media grant clock has not started.
+No recipient, credential or tunnel changes are authorized or needed.

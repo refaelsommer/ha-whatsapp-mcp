@@ -1,5 +1,5 @@
 name: WhatsApp MCP (Personal A)
-version: "0.1.29"
+version: "0.1.30"
 image: "ghcr.io/refaelsommer/ha-whatsapp-mcp-refael"
 slug: whatsapp_mcp_refael
 description: Private read-only WhatsApp MCP test gateway using Stephan Meijer upstream.
@@ -18,6 +18,10 @@ ports:
 ports_description:
   8443/tcp: TLS-only authenticated MCP; disabled by default.
 options:
+  cloud_media_enabled: false
+  cloud_media_config: ""
+  cloud_download_enabled: false
+  cloud_download_config: ""
   cloud_endpoint_enabled: false
   cloud_endpoint_token: ""
   cloud_endpoint_policy: ""
@@ -34,6 +38,10 @@ options:
   invocation_names: "העוזר האישי שלי,דוט שלי"
   account_label: "PERSONAL_A"
 schema:
+  cloud_media_enabled: bool?
+  cloud_media_config: str?
+  cloud_download_enabled: bool?
+  cloud_download_config: str?
   cloud_endpoint_enabled: bool?
   cloud_endpoint_token: password?
   cloud_endpoint_policy: str?

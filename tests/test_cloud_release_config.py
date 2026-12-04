@@ -38,7 +38,6 @@ class CloudReleaseConfigTests(unittest.TestCase):
                               '  cloud_download_enabled: false\n', '  cloud_download_config: ""\n',
                               '  cloud_download_enabled: bool?\n', '  cloud_download_config: str?\n'):
                     self.assertEqual(result.count(field), 1)
-                    result = result.replace(field, '')
                 self.assertEqual(result, (REPO / folder / 'config.yaml').read_text())
             output = Path(directory) / 'gateway'
             prepare_gateway(REPO, output)

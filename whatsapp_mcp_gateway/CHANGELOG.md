@@ -1,3 +1,9 @@
+# 0.0.8
+
+Bounded direct media tunnel transport, verified from source b2d9f03.
+No automatic media permission changes. Account apps 0.1.30 add default-disabled
+upload and exact-receipt download jobs with expiry and payload cleanup.
+
 # 0.0.7
 
 Add per-account direct tunnel routing to separately authenticated, scoped original

@@ -1,8 +1,9 @@
-# Proposed bounded cloud media acceptance — not authorized or active
+# Bounded cloud media acceptance — owner approved, deployment in progress
 
 This proposal follows independent original-tool read acceptance for both accounts.
-It does not authorize deployment, sending or downloading. Native candidate
-validation and immutable artifact identification must finish before owner approval.
+Owner approved this exact deployment and two-phase media scope on 2026-12-04.
+Activation has not started. Protected HA backup `5be6a617` completed at
+12:59:32 UTC, covering both 0.1.29 account apps and gateway 0.0.7.
 
 ## Exact proposed scope
 
@@ -75,7 +76,7 @@ power-loss behavior, durable download-job recovery, reactions, polls, full tool
 parity or Mac-off invocation/Slack wake. Incoming downloads remain capped at
 800 MiB. These stay on the overall implementation plan even if this pilot passes.
 
-## Prepared activation sequence — awaiting owner approval
+## Approved activation sequence
 
 Verified artifact versions: accounts 0.1.30, gateway 0.0.8, source b2d9f03.
 Full registry/layer checks passed; exact digests/catalog hashes are in

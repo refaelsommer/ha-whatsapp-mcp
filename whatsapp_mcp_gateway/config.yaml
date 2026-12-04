@@ -1,5 +1,5 @@
 name: WhatsApp MCP Cloud Pilot (Person A and Person B)
-version: "0.0.7"
+version: "0.0.8"
 image: "ghcr.io/refaelsommer/ha-whatsapp-mcp-gateway"
 slug: whatsapp_mcp_cloud_pilot
 description: Cloud gateway with synthetic tests and optional owner-approved read scopes.

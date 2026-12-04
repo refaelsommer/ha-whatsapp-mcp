@@ -3758,3 +3758,8 @@ reconciles twice and confirms no redispatch. It is not a live Slack/Dot test.
 All ten focused recovery tests and the full **513-test Python suite** pass.
 `git diff --check` passes; new native validation remains pending.
 Admission stays closed; no deployment, permission or notification changes.
+
+Native run `47423183056` was dispatched for terminal-receipt recovery source
+`8bc97122c66432a8d7a96c3e13b9cc3cb3b5c54a`. Result pending. Earlier
+unknown-review run `47422699836` remains in progress, not failed or restarted.
+No publication or deployment.

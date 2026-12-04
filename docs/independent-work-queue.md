@@ -21,7 +21,7 @@ on ARM64 and AMD64. Offline runtime-review run `47429463688` also passed. Contai
 current. Entries below are implementation history unless explicitly identified as
 remaining work; older phrases such as “unwired” describe their original stage.
 
-Next independent work is latest native/fault acceptance, trusted runtime/orphan
+Next independent work is Supervisor lifecycle evidence integration (normal HA stops remove containers; retained-exit inspection is diagnostic), latest native/fault acceptance, trusted runtime/orphan
 recovery, complete preservation/image/health/recovery collectors, and the unified
 setup/consent/rollout experience. Approved cutover, actual Pi evidence, production
 Dot parity and Mac-off invocation/reply acceptance remain unfinished.
@@ -576,3 +576,15 @@ An explicit local collector command and operator guide are now available:
 [container inspection](cloud-container-inspection.md). The command does not
 supply the remaining trusted HA bindings or held restart barrier, and is not
 packaged as a cloud tool or enabled in existing HA apps.
+
+
+Source review corrected the collector direction: normal upstream HA app stop
+removes the container, so an after-stop Docker snapshot is not a universal gate.
+Keep retained-object inspection diagnostic; use durable managed-runtime records,
+correlated Supervisor operations and restart exclusion for the production path.
+See the correction in `cloud-installation-design.md`; installed behavior is not
+yet verified. Missing objects remain errors, never automatic clean-exit evidence.
+
+Combined collector native run `47431706953` passed on `a6e963f`. The operator
+command run `47432295384` is still active; latest removed-object regression
+passed all five focused transport tests locally.

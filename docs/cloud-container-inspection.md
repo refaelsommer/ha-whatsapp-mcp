@@ -3,7 +3,16 @@
 This command collects image and stopped-run observations for Person A, Person B
 and the gateway. It is **not an MCP tool**, installer, permission grant, process
 stop command or proof of a held maintenance barrier. The existing WhatsApp apps
-have not been given Docker access. Do not disable HA protection or mount a socket
+have not been given Docker access.
+
+**Use only for retained containers.** The reviewed upstream Supervisor stop path
+removes an app container by default. A normal HA stop may therefore return 404
+instead of an exit inspection. This command intentionally fails in that case;
+absence is not a zero-exit receipt. Do not change HA stop semantics or recreate a
+container to make this diagnostic pass. Production maintenance needs durable
+runtime completion and Supervisor lifecycle evidence, with independent restart
+exclusion; this command cannot replace them. Installed-version behavior remains
+to verify. Do not disable HA protection or mount a socket
 merely to run this command; the execution boundary needs independent review.
 
 Run it only where the reviewed local inspection socket is already available:

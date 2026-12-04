@@ -2,6 +2,8 @@
 
 The injected transport and expected bindings need independent provenance. Two
 passes detect observed changes; they do not exclude a restart after collection.
+Normal HA stops may remove containers, so this is a retained-container diagnostic,
+not a required post-stop HA lifecycle gate. Missing inspections remain failures.
 """
 import re
 import time

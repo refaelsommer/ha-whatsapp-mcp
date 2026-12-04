@@ -34,7 +34,7 @@ class InspectionTests(unittest.TestCase):
                     if outer.mode == 'foreign': body = b'{"Id":"foreign"}'
                     if outer.mode == 'duplicate': body = ('{"Id":"'+identifier+'","Id":"'+identifier+'"}').encode()
                     if outer.mode == 'large': body = b'x'*(1024*1024+1)
-                    self.send_response(302 if outer.mode == 'redirect' else 200)
+                    self.send_response(404 if outer.mode == 'removed' else 302 if outer.mode == 'redirect' else 200)
                     self.send_header('Content-Type', 'application/json')
                     self.send_header('Content-Length', str(len(body)+(10 if outer.mode=='truncated' else 0)))
                     if outer.mode == 'ambiguous': self.send_header('Transfer-Encoding', 'chunked')
@@ -75,7 +75,7 @@ class InspectionTests(unittest.TestCase):
         self.assertEqual(self.calls, [])
 
     def test_bad_responses_no_retry_and_private_error(self):
-        for mode in ('foreign', 'duplicate', 'large', 'redirect', 'truncated', 'ambiguous', 'delay'):
+        for mode in ('foreign', 'duplicate', 'large', 'redirect', 'truncated', 'ambiguous', 'removed', 'delay'):
             self.mode = mode
             before = len(self.calls)
             with self.assertRaises(DockerInspectionError) as error:

@@ -4107,3 +4107,22 @@ Operator command native run `47432295384` is active on exact source
 `d1c305aac1b31e66824588099b669888f6f00275`; it includes the Unix integration
 fixture. Earlier collector run `47431706953` remains active. No image publication
 or deployment occurred.
+
+
+### HA lifecycle source review changes the collector integration
+
+Official upstream revision `0097bc7b2f85e953202f4274b3e033706cc08f64` removes app
+containers on normal stop by default. Consequently, do not make retained
+stopped-container inspection mandatory for the normal HA rollout. Keep it as a
+diagnostic; 404 is not a clean exit. Added explicit removed-object rejection to
+the transport regression test and corrected the operator/design documentation.
+Production collection must bind pre-stop identity to durable runtime records and
+Supervisor lifecycle evidence while excluding restarts. The current `app_` name
+and legacy `addon_` migration also require installed-version-aware binding rather
+than name guessing. This is upstream source evidence, not installed HA inspection.
+No stop operations, Docker mutations, permission changes or notifications occurred.
+
+Removed-object regression: all five focused transport tests passed, including
+404 rejection without retry. Combined collector native run `47431706953` passed
+on exact source `a6e963feb13ad265a1beae2b5cc6a858c1882bdd`; operator command
+run `47432295384` remains active. No new runtime behavior was deployed.

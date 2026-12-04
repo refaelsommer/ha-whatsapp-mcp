@@ -1748,3 +1748,33 @@ discover identity, stop services, initialize state, authorize work or run rollou
 Argument/input/backend failures return generic JSON with exit code 2; successful
 redacted observation returns 0 while authority flags remain false. See the full
 [input schema and operator instructions](cloud-container-inspection.md).
+
+
+### Correction: default HA stop removes the inspected object
+
+The upstream source review at Supervisor revision
+`0097bc7b2f85e953202f4274b3e033706cc08f64` shows `App.stop()` calling
+`instance.stop()` without a retention override. `DockerApp.stop` and its base
+interface default `remove_container=True`. Therefore the retained stopped-object
+collector above is a diagnostic for an available object, **not the mandatory
+post-stop gate for normal HA maintenance**. A 404 remains failure and must never
+be interpreted as clean exit, confirmed cleanup or recovered remote work.
+
+Revise production integration accordingly: preserve the exact pre-stop app/run
+binding, rely on durable managed-runtime completion/unknown records and correlated
+Supervisor lifecycle operations, then verify current state and restart exclusion.
+Do not add raw Docker mutation, bypass Supervisor, alter stop semantics or create
+a replacement container merely to keep an inspectable object. The concrete
+trusted lifecycle collector still needs implementation and installed-version
+acceptance. Existing source snapshots and fixture passes remain useful but do
+not establish this production evidence path.
+
+The same reviewed source names containers `app_<slug>` and includes migration of
+legacy `addon_<slug>` names. Neither prefix should be guessed as proof of identity;
+bind the observed exact run to the installed Supervisor behavior. Do not silently
+select one of two matching names or accept a builder container.
+
+Primary source:
+[app stop](https://github.com/home-assistant/supervisor/blob/0097bc7b2f85e953202f4274b3e033706cc08f64/supervisor/apps/app.py),
+[Docker app naming and stop](https://github.com/home-assistant/supervisor/blob/0097bc7b2f85e953202f4274b3e033706cc08f64/supervisor/docker/app.py),
+[base stop behavior](https://github.com/home-assistant/supervisor/blob/0097bc7b2f85e953202f4274b3e033706cc08f64/supervisor/docker/interface.py).

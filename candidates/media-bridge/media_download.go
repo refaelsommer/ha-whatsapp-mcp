@@ -21,14 +21,14 @@ import (
 // DownloadGrant binds one archived attachment, independently of write approval.
 // It is supervisor configuration, not caller-supplied tool arguments.
 type DownloadGrant struct {
-	Account        string
-	Approval       string
-	ChatJID        string
-	MessageID      string
-	MaxBytes       int64
-	ExpectedSHA256 string // Optional full-file fixture hash; never a download URL.
-	StartsAt       time.Time
-	ExpiresAt      time.Time
+	Account        string    `json:"account"`
+	Approval       string    `json:"approval"`
+	ChatJID        string    `json:"chat_jid"`
+	MessageID      string    `json:"message_id"`
+	MaxBytes       int64     `json:"max_bytes"`
+	ExpectedSHA256 string    `json:"expected_sha256"`
+	StartsAt       time.Time `json:"starts_at"`
+	ExpiresAt      time.Time `json:"expires_at"`
 }
 
 type DownloadBackend interface {
@@ -64,17 +64,27 @@ type ApprovedMediaDownload struct {
 }
 
 func NewApprovedMediaDownload(account string, grant DownloadGrant, backend DownloadBackend, st *store.Store, clock func() time.Time) (*ApprovedMediaDownload, error) {
-	id := regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
-	if account != grant.Account || !id.MatchString(account) || !id.MatchString(grant.Approval) || !id.MatchString(grant.MessageID) ||
-		!regexp.MustCompile(`^[0-9]+(?:-[0-9]+)?@(s\.whatsapp\.net|g\.us)$`).MatchString(grant.ChatJID) ||
-		grant.MaxBytes <= 0 || grant.MaxBytes > wa.MaxStreamMediaBytes || grant.ExpiresAt.Sub(grant.StartsAt) <= 0 || grant.ExpiresAt.Sub(grant.StartsAt) > time.Hour ||
-		(grant.ExpectedSHA256 != "" && !regexp.MustCompile(`^[a-f0-9]{64}$`).MatchString(grant.ExpectedSHA256)) || backend == nil || st == nil {
-		return nil, errors.New("invalid download approval")
+	if err := validateDownloadGrant(account, grant); err != nil {
+		return nil, err
+	}
+	if backend == nil || st == nil {
+		return nil, errors.New("invalid download backend")
 	}
 	if clock == nil {
 		clock = time.Now
 	}
 	return &ApprovedMediaDownload{grant: grant, backend: backend, store: st, clock: clock}, nil
+}
+
+func validateDownloadGrant(account string, grant DownloadGrant) error {
+	id := regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
+	if account != grant.Account || !id.MatchString(account) || !id.MatchString(grant.Approval) || !id.MatchString(grant.MessageID) ||
+		!regexp.MustCompile(`^[0-9]+(?:-[0-9]+)?@(s\.whatsapp\.net|g\.us)$`).MatchString(grant.ChatJID) ||
+		grant.MaxBytes <= 0 || grant.MaxBytes > wa.MaxStreamMediaBytes || grant.ExpiresAt.Sub(grant.StartsAt) <= 0 || grant.ExpiresAt.Sub(grant.StartsAt) > time.Hour ||
+		(grant.ExpectedSHA256 != "" && !regexp.MustCompile(`^[a-f0-9]{64}$`).MatchString(grant.ExpectedSHA256)) {
+		return errors.New("invalid download approval")
+	}
+	return nil
 }
 
 func (d *ApprovedMediaDownload) visible(ctx context.Context) (store.Message, error) {

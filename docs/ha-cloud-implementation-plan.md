@@ -817,3 +817,14 @@ or existing tunnel identities changed.
   cleanup after double release. Full pinned Go suite passed.
 - [ ] Repeat through native HA/tunnel/plugin layers after startup integration and
   explicit owner approval; do not substitute local TLS evidence for Dot proof.
+
+### Protected download configuration — offline candidate
+
+- [x] Add strict account-bound versioned download grant parsing and private-file
+  loading, rejecting null/missing/duplicate/unknown fields and unsafe limits.
+- [x] Verify private ownership/modes, symlink and file-type rejection, and bounded
+  configuration size. Full pinned Go suite passed for both account configurations.
+- [ ] Wire the protected loader into managed startup/shutdown and HA provisioning;
+  preserve disabled defaults and require scoped manifest/catalog validation.
+
+No configuration was written to HA and no live download grant was created.

@@ -305,3 +305,25 @@ The full pinned Go suite passed. This uses a local TLS server and fake WhatsApp
 backend; it does not prove HA tunnel transport or independent Dot access.
 Remote tunnel discovery, native deployment and restart reconciliation remain
 unverified for this interface.
+
+## Protected download configuration (offline candidate)
+
+`LoadDownloadConfiguration(directory, account)` reads only `download.json` from
+a process-owned directory with mode 0700. The file must be process-owned,
+regular, mode 0600 and at most 16 KiB. Symlinks and other file types are rejected.
+Errors are generic and do not echo private source identifiers. This loader is not
+yet wired into production startup or HA options.
+
+The strict version-1 envelope has exactly `version: 1` and `grant`. The grant
+requires all eight fields: `account`, `approval`, `chat_jid`, `message_id`,
+`max_bytes`, `expected_sha256`, `starts_at`, `expires_at`. Times are RFC3339 strings;
+the interval must be positive and at most one hour. `max_bytes` must be positive
+and no greater than the existing 800 MiB incoming limit. `expected_sha256` is an
+empty string when unspecified or exactly 64 lowercase hexadecimal characters.
+The account must match the server identity. Unknown, duplicate, missing and null
+fields are rejected. Keep real source identifiers in protected runtime files,
+not source control, logs or Dot prompts.
+
+Both account parsers and protected-file checks passed, along with the full pinned
+Go integration suite. This is configuration-validation evidence, not a deployed
+download grant. Managed startup/shutdown integration remains pending.

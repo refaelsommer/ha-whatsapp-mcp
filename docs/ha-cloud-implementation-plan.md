@@ -3597,3 +3597,26 @@ Assembled parent native run `47417926995` is now verified successful.
 Native run `47418596058` is running for
 `a0bba324bca55031e83bb1e56576d06131ab65f2`, including the new real-UID
 container fixture. Result pending; no publication or deployment.
+
+
+### Bounded unresolved maintenance inventory — December 4
+
+Real-UID container run `47418596058` remains active; both PostgreSQL jobs passed,
+while the architecture test/build jobs are still running. No container acceptance
+result is inferred from those PostgreSQL passes.
+
+Added a bounded trusted-local unknown-work inventory to the existing gate, exposing
+only account/cycle/count and opaque work-ID/kind metadata with account-bound local
+observation fingerprints. No SQL state changes, authority, remote endpoint or
+automatic reconciliation are added. It explicitly does not infer remote effects
+or job associations. Cursor documentation requires a fresh review because concurrent
+new unknown work may sort before a prior cursor; hold/release still independently
+checks all unresolved work.
+
+Four new tests passed for >100-record pagination, unchanged state, account-bound
+fingerprints across restart, invalid arguments and concurrent ledger changes.
+Cross-journal correlation and evidence-backed operator recovery remain unfinished.
+No HA state, permissions, live send, credential or notification changed.
+
+Full Python suite: **492 passed**, including candidate imports and existing
+process/lifecycle fixtures. `git diff --check` passed.

@@ -398,3 +398,10 @@ private descriptor handoff, held invocation receipt and migrated registry writes
 without /data write permission. It runs with no network or WhatsApp process on
 both candidate accounts/architectures. Syntax passed locally; Docker is unavailable
 locally, so native execution is still pending and must not be claimed as proven.
+
+
+Maintenance unknown tickets now have a bounded local metadata inventory with
+account-bound observation fingerprints. Four new tests cover pagination,
+nonmutation, account separation/reopen and changing-ledger cursors. No remote
+admin API or automatic reconciliation was added. Correlation with actual jobs,
+trusted evidence review and recovery UI remain independent work.

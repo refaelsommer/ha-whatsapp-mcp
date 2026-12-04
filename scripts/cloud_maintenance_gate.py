@@ -5,6 +5,8 @@ participants; a file lock excludes competing owners. Evidence digests record
 trusted caller review, not proof that an external action or approval occurred.
 """
 import fcntl
+import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -68,6 +70,7 @@ class MaintenanceGate:
                     self.db.execute("INSERT INTO gate VALUES (1,?,'held','initial_setup',NULL)",(account,))
                 gate=self.db.execute('SELECT * FROM gate WHERE id=1').fetchone()
                 if gate is None or gate['account']!=account or gate['phase'] not in ('open','draining','held'):raise ValueError()
+                self.account=account
                 # A lost controller cannot know whether admitted work completed.
                 self.db.execute("UPDATE work SET state='unknown' WHERE state='active'")
                 if self.db.execute("SELECT 1 FROM work WHERE state='unknown' LIMIT 1").fetchone() and gate['phase']=='open':
@@ -103,6 +106,32 @@ class MaintenanceGate:
             self.db.execute("INSERT INTO work VALUES (?,?,'active',NULL)",(work_id,kind))
         # Commit precedes permission for the participant to start real work.
         return work_id
+
+    def unknown_work(self,*,limit=20,after=None):
+        """Bounded trusted-local inventory, not evidence or authority to clear it.
+
+        Cursor order is stable by retained work ID. Concurrent new unknown work
+        can sort before a cursor; refresh from the start before final review.
+        No actor/job association is inferred from an opaque participant ticket.
+        """
+        if type(limit) is not int or not 1<=limit<=100:
+            raise MaintenanceError('Invalid maintenance inventory limit')
+        if after is not None:_id(after)
+        with self.lock:
+            rows=self.db.execute("SELECT id,kind FROM work WHERE state='unknown' AND id>? ORDER BY id LIMIT ?",
+                (after or '',limit+1)).fetchall()
+            items=[]
+            for row in rows[:limit]:
+                _id(row['id'])
+                if row['kind'] not in self.KINDS:raise MaintenanceError('Invalid maintenance inventory state')
+                value={'account':self.account,'work_id':row['id'],'kind':row['kind'],'state':'unknown'}
+                snapshot=hashlib.sha256(json.dumps(value,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+                items.append({'work_id':row['id'],'kind':row['kind'],'snapshot':snapshot})
+            state=self.status()
+            return {'account':self.account,'phase':state['phase'],'maintenance_id':state['maintenance_id'],
+                'unknown':state['unknown'],'items':items,
+                'next_after':rows[limit-1]['id'] if len(rows)>limit else None,
+                'execution_authorized':False}
 
     def finish(self,work_id,*,unknown=False):
         _id(work_id)

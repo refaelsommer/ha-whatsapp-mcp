@@ -109,3 +109,60 @@ class MaintenanceGateTests(unittest.TestCase):
         self.assertEqual(self.gate.status()['unknown'],1)
         self.assertEqual(self.gate.status()['phase'],'draining')
         with self.assertRaises(MaintenanceError):self.gate.admit('next','provider')
+
+    def test_unknown_inventory_pages_only_unresolved_work_without_mutation(self):
+        self.start()
+        for number in range(105):
+            work='work_%03d'%number
+            self.gate.admit(work,'invocation');self.gate.finish(work,unknown=True)
+        self.gate.admit('active','upload')
+        self.gate.admit('done','download');self.gate.finish('done')
+        before=self.gate.status()
+        first=self.gate.unknown_work(limit=100)
+        self.assertEqual(len(first['items']),100)
+        self.assertEqual(first['next_after'],'work_099')
+        self.assertEqual(first['unknown'],105)
+        second=self.gate.unknown_work(limit=100,after=first['next_after'])
+        self.assertEqual([item['work_id'] for item in second['items']],['work_%03d'%n for n in range(100,105)])
+        self.assertIsNone(second['next_after'])
+        self.assertEqual(self.gate.status(),before)
+        self.assertFalse(first['execution_authorized'])
+        self.assertEqual(first['account'],'person-a')
+        self.assertEqual(set(first['items'][0]),{'work_id','kind','snapshot'})
+        self.assertEqual(first['items'][0]['kind'],'invocation')
+        self.assertEqual(len(first['items'][0]['snapshot']),64)
+
+    def test_inventory_snapshots_are_account_bound_and_survive_reopen(self):
+        self.start();self.gate.admit('same','provider');self.gate.finish('same',unknown=True)
+        first=self.gate.unknown_work()['items'][0]['snapshot']
+        self.gate.close();self.gate=MaintenanceGate(self.path,'person-a')
+        self.assertEqual(self.gate.unknown_work()['items'][0]['snapshot'],first)
+        other=MaintenanceGate(Path(self.tmp.name)/'other','person-b',initialize=True)
+        try:
+            other.release_after_review('initial_setup','b'*64)
+            other.admit('same','provider');other.finish('same',unknown=True)
+            self.assertNotEqual(other.unknown_work()['items'][0]['snapshot'],first)
+        finally:other.close()
+
+    def test_inventory_cursor_requires_refresh_for_new_earlier_unknown_work(self):
+        self.start()
+        for work in ('b','c'):
+            self.gate.admit(work,'provider');self.gate.finish(work,unknown=True)
+        first=self.gate.unknown_work(limit=1)
+        self.gate.reconcile('b','a'*64)
+        self.gate.admit('a','provider');self.gate.finish('a',unknown=True)
+        later=self.gate.unknown_work(after=first['next_after'])
+        self.assertEqual([item['work_id'] for item in later['items']],['c'])
+        self.assertEqual(later['unknown'],2)
+        self.assertEqual([item['work_id'] for item in self.gate.unknown_work()['items']],['a','c'])
+        self.gate.drain('review')
+        with self.assertRaises(MaintenanceError):self.gate.hold('review')
+
+    def test_invalid_inventory_arguments_do_not_touch_state(self):
+        before=self.gate.status()
+        for value in (True,0,101,'1',None):
+            with self.assertRaises(MaintenanceError):self.gate.unknown_work(limit=value)
+        for value in ('',True,'../work',{'id':'x'}):
+            with self.assertRaises(MaintenanceError):self.gate.unknown_work(after=value)
+        self.assertEqual(self.gate.status(),before)
+        self.assertEqual(self.gate.unknown_work()['items'],[])

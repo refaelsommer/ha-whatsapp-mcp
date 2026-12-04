@@ -1248,3 +1248,22 @@ Slack configuration remains blocked by the held gate and container networking is
 disabled. The fixture's root preparation is not production installer/cutover proof;
 tmpfs behavior is not Pi filesystem or physical media-cleanup acceptance. Local
 syntax checks pass; execution results must come from the new native CI run.
+
+
+### Bounded unresolved maintenance inventory
+
+A trusted local controller owner can call `MaintenanceGate.unknown_work(limit=20,
+after=None)` to inspect unresolved tickets without raw SQL. Limits are 1–100;
+results contain the account, gate phase/cycle, total unknown count, a bounded
+work-ID/kind list with account-bound snapshot fingerprints, and a continuation
+cursor. Active/completed work is excluded. The method does not change outcomes,
+release admission, validate evidence or authorize execution. It is not exposed
+through participant sockets, cloud MCP, Slack or a new admin endpoint.
+
+Ticket IDs are opaque; this inventory does not infer a corresponding media job,
+invocation batch or remote effect. Snapshot hashes identify observed local records,
+not proof that a write succeeded or failed. Cursor ordering uses retained work IDs;
+concurrent newly-unknown records can sort before a cursor, so start a fresh review
+from the beginning before final maintenance approval. The gate independently
+rejects hold/release while any active or unknown work remains. Cross-journal
+correlation, reviewed resolution UI and recovery evidence collection remain open.

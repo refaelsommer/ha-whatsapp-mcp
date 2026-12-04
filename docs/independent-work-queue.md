@@ -8,8 +8,8 @@ no questions or blocked status while independent work remains.
 ## Engineering that can proceed without Dot
 
 - [ ] Resolve the large-file timing budget across admission, transport and
-  cleanup. Current 256 KiB chunks require 7,630 sequential calls for 2 GB under
-  a one-hour maximum job deadline in published images. Source now permits an
+  cleanup. Current 256 KiB chunks require 7,630 sequential calls for 2 GB.
+  Published candidates through 0.1.32 cap jobs at one hour; 0.1.33 permits an
   explicitly configured v2 maximum of 24 hours, preserves v1 one-hour bounds,
   and retains fixed retries and policy expiry. No live deadline or permission
   has been extended. An offline calculator and [acceptance gates](media-transfer-budget.md)
@@ -136,8 +136,10 @@ no questions or blocked status while independent work remains.
   distinguish expired completed pilots, cloud v1/v2, and legacy Mac execution.
   Final release notes and artifact-specific rollout instructions remain pending.
 - [ ] Prepare exact consolidated acceptance inputs, expected results and rollback
-  for the remaining external gates. Do not request them until independent work
-  is exhausted.
+  for the remaining external gates. The [consolidated handoff](cloud-remaining-acceptance.md)
+  now maps all stages, evidence limits, packet fields and stop/rollback rules.
+  Exact live parameters still require fresh verified configuration and concrete
+  owner approval. Do not request them until independent work is exhausted.
 
 ## External evidence or approval still required
 

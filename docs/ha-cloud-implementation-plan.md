@@ -2477,3 +2477,17 @@ remain to integrate. There is no CLI, automatic rotation or startup wiring.
 
 The complete local Python suite now passes all 303 tests, including key storage
 and partial-rollout drift checks. These latest changes still need native validation.
+
+
+### Consolidated external acceptance handoff — December 4
+
+Added `cloud-remaining-acceptance.md` as one navigation point for concrete owner
+review, preservation/recovery prerequisites, exact Dot metadata/execution packets,
+full tool/fidelity/invocation coverage, direct probes, throughput and physical
+cleanup. It distinguishes historical evidence, published runtime and newer
+operator code. No expired prompts are executable and no new approval is requested.
+Actual future packet values depend on fresh private configuration and approval;
+this document does not mark those external gates or unfinished engineering done.
+
+Native run `47389721298` is in progress for source `2b7122d`, covering the partial
+rollout drift and preservation-key additions. No result is claimed yet.

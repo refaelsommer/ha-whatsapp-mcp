@@ -8,6 +8,10 @@ coordinated upgrades are not implemented yet.
 See the [supported installation design and rollout planner](cloud-installation-design.md)
 for API limits, exact-version checks and partial-failure handling.
 
+Use the [remaining acceptance handoff](cloud-remaining-acceptance.md) to coordinate
+owner review, Dot catalog refresh and the remaining Mac-off tests. Its templates
+are not live authorization.
+
 ## Installation order
 
 1. Review the supported release and its native test evidence in the

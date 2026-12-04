@@ -125,3 +125,35 @@ and cannot be blindly retried. The metadata ledger must prevent reusing a
 released/expired job ID as a fresh send attempt. Payload storage itself deliberately
 does not retain that ledger. Incoming transfer limits remain independently bound;
 the generic pool's 2,000,000,000-byte ceiling does not enlarge incoming permissions.
+
+## Offline outgoing-media ledger candidate
+
+`candidates/media_ledger.py` persists account-bound request IDs, immutable policy
+fingerprints, expected size/hash, expiry, lifecycle state and provider receipt IDs
+in a private SQLite database. It accepts no payload bytes, captions, URLs,
+recipient names or runtime credentials. A process ownership lock prevents two
+workers from claiming the same ledger. A bounded row count fails closed rather
+than silently pruning deduplication evidence.
+
+The caller must authorize each operation; the fingerprint must bind the approved
+account, operation, destination, media metadata and expiry. This internal class
+does not itself constitute an authorization layer or a network API.
+
+- `receiving` → `verified` only after the payload layer verifies size/hash.
+- `verified` → `dispatching` commits durably before any external send, after the
+  controller rechecks current grant/recipient eligibility.
+- Dispatch completion becomes `succeeded` with a verified provider receipt, or
+  `unknown_outcome` when no reliable outcome is available.
+- Restart changes receiving/verified jobs to `interrupted`, because their payload
+  descriptors are gone; dispatching jobs become `unknown_outcome`.
+- Expiry/cancellation stop pre-dispatch work only. They cannot undo a dispatch,
+  erase a receipt, or make an uncertain send retryable.
+- Identical begin requests retain the same terminal job after expiry. Conflicting
+  reuse is rejected. Recovery never automatically resends.
+
+Four focused tests pass for restart reconciliation, exact retry/receipt retention,
+account isolation, conflicting retry, cancellation, expiry, private database mode
+and exclusive process ownership. The ledger and payload pool are not yet joined
+by a controller or provider worker. Download jobs, explicit uncertain-outcome
+reconciliation, crash-injection at dispatch boundaries, a metadata retention
+policy, native Pi tests and independent Dot media acceptance remain pending.

@@ -1,0 +1,137 @@
+"""Unshipped durable transfer metadata, never payloads or provider credentials.
+
+Trusted internal API: caller verifies active account/recipient/operation grants
+before begin and again immediately before claim. A claim commits before dispatch.
+Unknown outcomes are terminal here and require explicit external reconciliation.
+"""
+import fcntl
+import math
+import os
+from pathlib import Path
+import re
+import secrets
+import sqlite3
+import threading
+import time
+
+
+class TransferError(ValueError):
+    pass
+
+
+def identifier(value):
+    if not isinstance(value, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,128}', value):
+        raise TransferError('Invalid transfer identifier')
+    return value
+
+
+class MediaLedger:
+    def __init__(self, directory, clock=time.time, capacity=10000):
+        if type(capacity) is not int or not 1 <= capacity <= 100000:
+            raise TransferError('Invalid ledger capacity')
+        self.clock, self.capacity = clock, capacity
+        self.lock, self.db, self.owner = threading.RLock(), None, None
+        path = Path(directory)
+        try:
+            path.mkdir(parents=True, mode=0o700, exist_ok=True)
+            if path.is_symlink() or not path.is_dir(): raise ValueError()
+            path.chmod(0o700)
+            self.owner = os.open(path / 'owner.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+            fcntl.flock(self.owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            database = path / 'media.sqlite3'
+            fd = os.open(database, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+            os.fchmod(fd, 0o600); os.close(fd)
+            self.db = sqlite3.connect(database, check_same_thread=False)
+            self.db.row_factory = sqlite3.Row
+            self.db.execute('PRAGMA journal_mode=DELETE')
+            self.db.execute('PRAGMA synchronous=FULL')
+            self.db.execute('''CREATE TABLE IF NOT EXISTS transfers (
+                job TEXT PRIMARY KEY, account TEXT NOT NULL, request_key TEXT NOT NULL,
+                fingerprint TEXT NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL,
+                expires REAL NOT NULL, state TEXT NOT NULL, receipt TEXT,
+                UNIQUE(account,request_key))''')
+            with self.db:
+                self.db.execute("UPDATE transfers SET state='interrupted' WHERE state IN ('receiving','verified')")
+                self.db.execute("UPDATE transfers SET state='unknown_outcome' WHERE state='dispatching'")
+        except Exception:
+            self.close()
+            raise TransferError('Media ledger unavailable') from None
+
+    def close(self):
+        with self.lock:
+            if self.db is not None: self.db.close(); self.db = None
+            if self.owner is not None: os.close(self.owner); self.owner = None
+
+    def _row(self, account, job):
+        row = self.db.execute('SELECT * FROM transfers WHERE account=? AND job=?',
+                              (identifier(account), identifier(job))).fetchone()
+        if row is None: raise TransferError('Transfer unavailable')
+        return row
+
+    @staticmethod
+    def _view(row):
+        return {key: row[key] for key in ('job', 'state', 'size', 'sha256', 'expires', 'receipt')}
+
+    def _expire(self):
+        # Never erase or rewrite evidence of a dispatched/uncertain send.
+        self.db.execute("UPDATE transfers SET state='expired' WHERE expires<=? AND state IN ('receiving','verified')", (self.clock(),))
+
+    def begin(self, account, request_key, fingerprint, size, sha256, expires):
+        identifier(account); identifier(request_key)
+        if (any(not isinstance(v, str) or not re.fullmatch(r'[a-f0-9]{64}', v) for v in (fingerprint, sha256))
+                or type(size) is not int or not 0 <= size <= 2_000_000_000
+                or type(expires) not in (int, float) or not math.isfinite(expires)):
+            raise TransferError('Invalid transfer declaration')
+        with self.lock, self.db:
+            self._expire()
+            old = self.db.execute('SELECT * FROM transfers WHERE account=? AND request_key=?', (account, request_key)).fetchone()
+            if old is not None:
+                if any(old[k] != v for k, v in [('fingerprint', fingerprint), ('size', size), ('sha256', sha256), ('expires', expires)]):
+                    raise TransferError('Conflicting transfer retry')
+                return self._view(old)
+            if not 0 < expires - self.clock() <= 3600:
+                raise TransferError('Transfer grant expired or invalid')
+            if self.db.execute('SELECT count(*) FROM transfers').fetchone()[0] >= self.capacity:
+                raise TransferError('Media ledger capacity unavailable')
+            job = 'media_' + secrets.token_hex(16)
+            self.db.execute('INSERT INTO transfers VALUES (?,?,?,?,?,?,?,?,NULL)',
+                            (job, account, request_key, fingerprint, size, sha256, expires, 'receiving'))
+            return self._view(self._row(account, job))
+
+    def status(self, account, job):
+        with self.lock, self.db:
+            self._expire()
+            return self._view(self._row(account, job))
+
+    def verified(self, account, job, size, sha256):
+        with self.lock, self.db:
+            self._expire(); row = self._row(account, job)
+            if row['state'] not in ('receiving', 'verified') or (row['size'], row['sha256']) != (size, sha256):
+                raise TransferError('Payload is not eligible for verification')
+            self.db.execute("UPDATE transfers SET state='verified' WHERE job=?", (job,))
+
+    def claim(self, account, job, fingerprint):
+        with self.lock, self.db:
+            self._expire(); row = self._row(account, job)
+            if row['fingerprint'] != fingerprint: raise TransferError('Transfer policy changed')
+            if row['state'] != 'verified': return False
+            self.db.execute("UPDATE transfers SET state='dispatching' WHERE job=?", (job,))
+            return True
+
+    def finish(self, account, job, receipt=None):
+        if receipt is not None: identifier(receipt)
+        with self.lock, self.db:
+            row = self._row(account, job)
+            state = 'succeeded' if receipt is not None else 'unknown_outcome'
+            if row['state'] == state and row['receipt'] == receipt: return self._view(row)
+            if row['state'] != 'dispatching': raise TransferError('Transfer outcome cannot be replaced')
+            self.db.execute('UPDATE transfers SET state=?,receipt=? WHERE job=?', (state, receipt, job))
+            return self._view(self._row(account, job))
+
+    def cancel(self, account, job):
+        with self.lock, self.db:
+            self._expire(); row = self._row(account, job)
+            if row['state'] in ('receiving', 'verified'):
+                self.db.execute("UPDATE transfers SET state='cancelled' WHERE job=?", (job,))
+            # A dispatched send cannot be undone by cancelling the local job.
+            return self._view(self._row(account, job))

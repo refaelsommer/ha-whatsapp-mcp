@@ -938,3 +938,14 @@ above describe historical observations; this is the completed run result.
 This artifact workflow checks successful native evidence and refuses existing
 tags. It does not edit HA release configuration, install images, restart apps or
 activate grants. Accounts remain on 0.1.29 and the gateway on 0.0.7.
+
+### Rollback artifact verification
+
+- [x] Verify anonymous registry manifest/config hashes for current-release A/B
+  0.1.29 and gateway 0.0.7, both architectures; all identify source f9b4b26.
+- [x] Record exact index/platform digests and evidence limits in
+  [the artifact record](cloud-media-artifacts.md).
+- [ ] Candidate run 47338125192 is still running; gateway builds succeeded,
+  account builds and final manifests remain pending at this observation.
+
+Registry checks do not claim a new runtime measurement or HA deployment.

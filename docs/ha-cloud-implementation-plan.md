@@ -4797,3 +4797,12 @@ tag commit `7574142344f54a1d052918c7ecb7c5172f2a7dcb` confirms the adapter's
 admin-only `supervisor/api` contract and `probatio` usage. Detailed pinned sources
 are recorded in the installation design. No configuration or permission changed;
 this is source compatibility evidence, not actual custom-panel acceptance.
+
+### Exact-source candidate publication started
+
+Native run `47447304416` completed successfully on exact source
+`3b016bf2bab915deb852dadf254bbf7aa8ff9073`, with both architecture and PostgreSQL
+jobs passing. Publication run `47448013448` was dispatched for accounts 0.1.34,
+gateway 0.0.12 and reactions=true. Track that same run to completion, then verify
+all index/platform/config/layer hashes independently before adding catalog entries.
+HA versions remain 0.1.30/0.0.8. No deployment or live scope is authorized by this.

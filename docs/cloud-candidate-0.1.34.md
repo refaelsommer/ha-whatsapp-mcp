@@ -1,6 +1,6 @@
 # Prepared candidate: accounts 0.1.34 and gateway 0.0.12
 
-Status: preparation only. Not published, registry-verified, installed or approved
+Status: publication in progress. Not yet registry-verified, installed or approved
 for live access. HA release metadata stays accounts 0.1.30 / gateway 0.0.8. The
 last published reviewed candidate remains [0.1.33 / 0.0.11](cloud-candidate-0.1.33.md).
 Do not add this preparation record to the reviewed artifact catalog until all
@@ -11,9 +11,11 @@ platform artifacts have been published and independently verified.
 Prepared source: `3b016bf2bab915deb852dadf254bbf7aa8ff9073`.
 Profile: reactions included; managed runtime activation remains default-off.
 Native validation handle: [47447304416](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47447304416).
-The run must finish successfully on both architectures, including all required
-integration and PostgreSQL jobs, before publication. An earlier source's pass
-cannot replace this evidence. Publication must use this exact SHA.
+The run completed successfully on both architectures, including all required
+integration and PostgreSQL jobs, for this exact SHA. Publication run
+[47448013448](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47448013448)
+was dispatched with this source and reactions enabled. Its completion and
+independent registry verification remain pending.
 
 The standard gateway publication path does not enable the optional setup ingress
 profile. The HA custom admin panel and operator commands remain separately

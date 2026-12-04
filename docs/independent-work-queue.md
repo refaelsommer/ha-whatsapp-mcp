@@ -7,8 +7,9 @@ no questions or blocked status while independent work remains.
 
 ## Engineering that can proceed without Dot
 
-- [ ] Complete native validation of the latest schema-export and spool-failure
-  changes; keep exact source revisions with evidence.
+- [x] Complete native validation of schema-export/spool-failure changes and
+  publication-profile checks: runs 47353493062 (`36c8e9c`) and 47354379682
+  (`1ec48f4`) passed. Later admission/manager work needs its own native validation.
 - [ ] Prepare a reviewed release candidate and compatibility/rollback inventory
   without installing it or changing live grants.
   Publication now requires matching reaction-profile native evidence and carries
@@ -18,7 +19,10 @@ no questions or blocked status while independent work remains.
   A pure, unwired admission-policy candidate now validates account-bound recipients,
   metadata and deadlines. Atomic ledger admission persists first acceptance and
   enforces per-account active-job caps under concurrency. Coordinator/provider
-  integration, cross-account disk admission and live enforcement remain open.
+  integration and live enforcement remain open. The unwired multi-file manager
+  now shares a process-local payload quota across A/B and has tested retry,
+  terminal cleanup, expiry and restart behavior. Separate-process disk budgeting
+  and the versioned Go/provider contract remain open.
 - [ ] Complete durable uncertain-write reconciliation without automatic resends;
   distinguish upstream writes from dedicated job-based writes.
 - [ ] Define and implement safe metadata retention/compaction without erasing

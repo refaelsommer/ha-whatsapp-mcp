@@ -1,0 +1,151 @@
+from dataclasses import replace
+import hashlib
+from pathlib import Path
+import sys
+import tempfile
+import threading
+import unittest
+
+sys.path.insert(0, str(Path(__file__).parents[1] / 'candidates'))
+from media_admission import MediaAdmissionPolicy
+from media_ledger import MediaLedger, TransferError
+from media_manager import MediaManager
+from media_payload import PayloadPool, PayloadError
+from media_workers import MediaWorkers
+
+
+class Provider:
+    def __init__(self):
+        self.calls = []
+        self.fail = False
+
+    def preflight(self, grant):
+        return True
+
+    def send(self, grant, read):
+        self.calls.append((grant.account, read(0, 262144)['data']))
+        if self.fail:
+            raise RuntimeError('lost response')
+        return 'receipt_' + str(len(self.calls))
+
+
+class ManagerTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        (self.root / 'payload').mkdir()
+        self.now = 1100
+        self.ledger = MediaLedger(self.root / 'ledger', clock=lambda: self.now)
+        self.pool = PayloadPool(self.root / 'payload', 1000, reserve=0, clock=lambda: self.now)
+        self.provider = Provider()
+        self.policy = MediaAdmissionPolicy('person-a', 'approved', ('31600000001@s.whatsapp.net',),
+                                           1000, 5000, 1000, 2, 300)
+        self.a = self.manager(self.policy)
+        self.b = self.manager(replace(self.policy, account='person-b'))
+        self.addCleanup(self.temp.cleanup)
+        self.addCleanup(lambda: self.ledger.close())
+        self.addCleanup(self.pool.close)
+
+    def manager(self, policy):
+        return MediaManager(policy, self.ledger, self.pool, self.provider, clock=lambda: self.now)
+
+    def declaration(self, key, data=b'fixture'):
+        return dict(request_key=key, recipient=self.policy.recipients[0], filename=key+'.txt',
+                    mime_type='text/plain', caption='fixture', size=len(data),
+                    sha256=hashlib.sha256(data).hexdigest())
+
+    def ready(self, manager, key, data=b'fixture'):
+        declaration = self.declaration(key, data)
+        job = manager.begin(declaration)['job']
+        manager.upload(job, 0, data, declaration['sha256'])
+        manager.commit(job)
+        return job
+
+    def test_multiple_jobs_retry_cleanup_and_account_isolation(self):
+        for manager in (self.a, self.b):
+            jobs = [self.ready(manager, 'first'), self.ready(manager, 'second')]
+            self.assertEqual(manager.begin(self.declaration('first'))['job'], jobs[0])
+            with self.assertRaises(TransferError): manager.begin(self.declaration('third'))
+            other = self.b if manager is self.a else self.a
+            with self.assertRaises(TransferError): other.status(jobs[0])
+            for job in jobs:
+                self.assertEqual(manager.execute(job)['state'], 'succeeded')
+                self.assertEqual(manager.execute(job)['state'], 'succeeded')
+                with self.assertRaises(PayloadError): self.pool.status(manager.account, job)
+            self.assertFalse(manager.controllers)
+        self.assertEqual(len(self.provider.calls), 4)
+
+    def test_shared_quota_failure_cancels_only_new_job(self):
+        job = self.a.begin(self.declaration('large', b'a'*700))['job']
+        with self.assertRaises(TransferError): self.b.begin(self.declaration('large', b'b'*700))
+        self.assertEqual(self.b.begin(self.declaration('large', b'b'*700))['state'], 'cancelled')
+        self.assertEqual(self.a.status(job)['state'], 'receiving')
+        self.a.cancel(job)
+        self.assertEqual(self.b.begin(self.declaration('replacement', b'b'*700))['state'], 'receiving')
+
+    def test_hash_failure_and_expiry_remove_private_controllers(self):
+        declaration = self.declaration('bad')
+        job = self.a.begin(declaration)['job']
+        corrupt = b'x'*declaration['size']
+        self.a.upload(job, 0, corrupt, hashlib.sha256(corrupt).hexdigest())
+        with self.assertRaises(TransferError): self.a.commit(job)
+        self.assertNotIn(job, self.a.controllers)
+        job = self.ready(self.a, 'expires')
+        self.now += 300
+        self.assertEqual(self.a.pending(), [])
+        self.assertFalse(self.a.controllers)
+        self.assertEqual(self.a.status(job)['state'], 'expired')
+        self.assertFalse(self.provider.calls)
+
+    def test_restart_never_reconstructs_or_replays_payload(self):
+        ready = self.ready(self.a, 'ready')
+        claimed = self.ready(self.b, 'claimed')
+        controller = self.b.controllers[claimed]
+        self.assertTrue(self.ledger.claim('person-b', claimed, controller.fingerprint))
+        self.pool.close()
+        self.ledger.close()
+        self.ledger = MediaLedger(self.root / 'ledger', clock=lambda: self.now)
+        for policy, job, key, state in ((self.policy, ready, 'ready', 'interrupted'),
+                                      (self.b.policy, claimed, 'claimed', 'unknown_outcome')):
+            manager = self.manager(policy)
+            self.assertEqual(manager.begin(self.declaration(key))['job'], job)
+            self.assertEqual(manager.execute(job)['state'], state)
+            self.assertFalse(manager.pending())
+        self.assertFalse(self.provider.calls)
+
+    def test_unknown_response_and_changed_policy_do_not_replay(self):
+        job = self.ready(self.a, 'uncertain')
+        self.provider.fail = True
+        self.assertEqual(self.a.execute(job)['state'], 'unknown_outcome')
+        self.assertEqual(self.a.begin(self.declaration('uncertain'))['job'], job)
+        self.a.execute(job)
+        self.assertEqual(len(self.provider.calls), 1)
+        with self.assertRaises(TransferError):
+            self.manager(replace(self.policy, max_file_bytes=900)).status(job)
+
+    def test_workers_status_stays_responsive_during_provider_io(self):
+        job = self.ready(self.a, 'blocked')
+        entered, release = threading.Event(), threading.Event()
+        original = self.provider.send
+        def send(grant, read):
+            entered.set()
+            if not release.wait(3): raise RuntimeError('timeout')
+            return original(grant, read)
+        self.provider.send = send
+        workers = MediaWorkers([self.a, self.b], interval=0.01)
+        try:
+            workers.start()
+            self.assertTrue(entered.wait(2))
+            self.assertEqual(self.a.status(job)['state'], 'dispatching')
+            self.assertEqual(self.a.begin(self.declaration('parallel'))['state'], 'receiving')
+            self.assertFalse(workers.stop(timeout=0))
+            release.set()
+            self.assertTrue(workers.stop(timeout=2))
+            self.assertEqual(self.a.status(job)['state'], 'succeeded')
+        finally:
+            release.set()
+            workers.stop(timeout=3)
+
+
+if __name__ == '__main__':
+    unittest.main()

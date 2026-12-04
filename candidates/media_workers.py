@@ -13,7 +13,7 @@ class MediaWorkers:
         if type(interval) not in (float, int) or not 0 < interval <= 5:
             raise ValueError('Invalid worker interval')
         self.controllers = tuple(controllers)
-        accounts = [c.grant.account for c in self.controllers]
+        accounts = [c.account for c in self.controllers]
         if len(set(accounts)) != len(accounts):
             raise ValueError('Duplicate worker account')
         self.interval = interval
@@ -36,7 +36,7 @@ class MediaWorkers:
         try:
             while not self.stopping.is_set():
                 controller.payloads.sweep()
-                for job in controller.ledger.pending(controller.grant.account, controller.fingerprint):
+                for job in controller.pending():
                     if self.stopping.is_set(): return
                     controller.execute(job, should_stop=self.stopping.is_set)
                 self.stopping.wait(self.interval)

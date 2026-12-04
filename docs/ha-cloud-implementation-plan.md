@@ -1516,3 +1516,25 @@ foreign account/policy status is denied; an injected companion-insert failure
 rolls back the transfer too. Database inspection finds no filenames, captions or
 recipient values. Coordinator, provider and MCP integration are still pending;
 these APIs are not exposed or enabled in live HA.
+
+### Multi-file manager and latest native result
+
+Native run [47354379682](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47354379682)
+completed successfully for source `1ec48f4`, including the publication-profile
+gate changes. This predates the admission-ledger and multi-file-manager changes.
+
+Added an unwired account-local `MediaManager` using immutable per-job controllers
+and the atomic admission ledger. Workers accept either the original exact-file
+controller or the manager. A/B can share one payload pool with a combined quota;
+this does not establish a quota shared by different container processes.
+Six new tests cover concurrent in-flight files, retry identity, account/policy
+isolation, shared quota rejection, corrupt-file/expiry cleanup, restart
+interruption/unknown outcomes, and responsive status during provider I/O.
+The complete local Python suite passes 178 tests. Terminal jobs discard their
+in-memory filename/caption/recipient controller. Only same-key retries are
+deduplicated: a different request key declares a new intent, so clients must not
+replace a key to retry an uncertain send.
+
+The manager is not yet connected to the socket RPC, Go provider contract, HA
+service lifecycle or MCP schemas. No deployment, live call, grant renewal or
+notification was performed. Production rollout remains gated separately.

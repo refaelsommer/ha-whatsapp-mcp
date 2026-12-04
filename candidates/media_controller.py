@@ -50,6 +50,13 @@ class MediaController:
         self.grant, self.ledger, self.payloads, self.provider = grant, ledger, payloads, provider
         self.clock, self.fingerprint = clock, grant.fingerprint()
 
+    @property
+    def account(self):
+        return self.grant.account
+
+    def pending(self):
+        return self.ledger.pending(self.account, self.fingerprint)
+
     def _active(self):
         if not self.grant.starts <= self.clock() < self.grant.expires:
             raise TransferError('Media grant inactive')

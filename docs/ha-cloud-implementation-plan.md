@@ -1400,3 +1400,13 @@ both accounts, including unchanged legacy catalogs and legacy status denial.
 tests distinguish that from conditional group-tool discovery. Seven provisioning
 tests pass. Native image validation and explicit live activation remain pending;
 no live permissions or tools were changed.
+
+### Capability authorization regression validation
+
+The complete local suites pass: 158 Python tests and all five patched Go packages.
+Extended the actual SDK scope test with upstream group/invite/status capability
+flags enabled but no corresponding grants. Status posting, group creation and
+invite-link requests return the explicit cloud-scope denial before schema or
+provider processing. Filtered discovery still exposes only the approved tools;
+legacy discovery remains unchanged. Targeted rerun passes. No live operations,
+permission changes or HA notifications were performed.

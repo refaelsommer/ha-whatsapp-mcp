@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -36,7 +37,8 @@ func TestCloudScopeReusesToolsAndRestrictsSources(t *testing.T) {
 	}
 	// Caller mutation must not widen the compiled scope.
 	grants[0].Arguments["chat_jid"] = constraint("31600000099@s.whatsapp.net")
-	srv, err := New("cloud-scope-fixture", fake, st, Options{AllowRecipients: []string{alice}})
+	// Enabling upstream capability flags is not an implicit cloud grant.
+	srv, err := New("cloud-scope-fixture", fake, st, Options{AllowRecipients: []string{alice}, GroupAdmin: true, InviteLinks: true, AllowStatus: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,9 +84,18 @@ func TestCloudScopeReusesToolsAndRestrictsSources(t *testing.T) {
 		{"send_message", map[string]any{"recipient": "31600000099@s.whatsapp.net", "text": "blocked"}},
 		{"list_chats", map[string]any{}},
 		{"send_poll", map[string]any{}},
+		{"post_status", map[string]any{"text": "unapproved status"}},
+		{"create_group", map[string]any{"name": "unapproved group", "participants": []string{alice}}},
+		{"group_invite_link", map[string]any{"jid": "123@g.us"}},
 	} {
-		if !call(t, cloud, test.name, test.args, nil).IsError {
+		result := call(t, cloud, test.name, test.args, nil)
+		if !result.IsError {
 			t.Fatalf("scope bypass: %s", test.name)
+		}
+		if test.name == "post_status" || test.name == "create_group" || test.name == "group_invite_link" {
+			if !strings.Contains(resultText(result), "outside the approved cloud scope") {
+				t.Fatalf("expected cloud scope denial before schema/provider for %s: %v", test.name, result.Content)
+			}
 		}
 	}
 	if call(t, cloud, "send_message", map[string]any{"recipient": testAlias, "text": "synthetic scoped send"}, nil).IsError {

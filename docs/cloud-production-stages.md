@@ -1,6 +1,6 @@
 # Production cloud migration: scope, approval and recovery
 
-Status: **design for implementation; no live route enabled**. Applies separately
+Status: **offline read policy implemented; authenticated adapter and live wiring pending**. Applies separately
 to Person A and Person B. Synthetic cloud acceptance passed on 2026-12-04; see
 [the evidence](cloud-synthetic-results-2026-12-04.md). No approval to read or write
 WhatsApp is inferred from those tests or from permission-free synthetic writes.
@@ -205,3 +205,32 @@ Generalization is a moderate architecture/setup change, not just another label.
 
 Do not weaken the present authorization gates for extensibility. This is a
 future roadmap item, not authorization to connect additional family accounts.
+
+## Offline policy implementation checkpoint
+
+`whatsapp_mcp_gateway/read_policy.py` implements immutable account bindings,
+disabled-by-default scopes, explicit approved chat reference/canonical identity,
+one-hour maximum approved intervals, strict UTC bounds and 1–20 message limits.
+It rejects extra fields, unknown tools/accounts and unauthorized references before
+calling its injected backend. It checks approval expiry before and after backend
+calls, validates returned chat identities/timestamps/counts and exposes only a
+small message-field allowlist. Backend errors are replaced with a generic error.
+
+Nine mock-backed policy tests pass; the complete local suite has 44 passing tests.
+These are offline tests, not upstream connection or cloud acceptance. The module
+is deliberately not imported by the running pilot or copied into its image yet.
+
+The authenticated adapter still needs to implement authoritative single-reference
+identity resolution, bounded HTTPS MCP transport, certificate validation and
+response-byte/deadline enforcement before decoding. The reviewed existing
+`recent_messages` implementation supports explicit chat, since, until and limit
+filters at the store query, so bounded reads need not fetch unrelated history.
+A safe identity-resolution API must be implemented/verified without broad chat
+search. Pilot dispatch, private configuration, packaging and release integration
+remain pending. No production readiness or live authorization is implied.
+
+The policy registry uses account keys instead of fixed A/B branches. Transport
+identity must still select the account; this does not authorize a shared tunnel
+or allow a caller-controlled account field to expand access. Current two tunnels
+remain in place. A future shared tunnel needs a separately reviewed authenticated
+account-access design and new isolation acceptance tests.

@@ -271,3 +271,14 @@ Production review: [authorization, staged tools, limits and recovery](cloud-prod
 
 See [the future account design](cloud-production-stages.md#future-user-added-whatsapp-accounts).
 This is requested future scope, not a prerequisite for the current A/B rollout.
+
+## Read implementation checkpoint
+
+- [x] Implement isolated offline read scopes, bounded queries, response validation
+  and before/after-call expiry checks with nine negative/positive policy tests.
+- [x] Run the full local suite: 44 tests pass.
+- [ ] Add authenticated bounded upstream adapter and single-chat identity resolution.
+- [ ] Wire disabled-by-default configuration/catalog/dispatch and build both architectures.
+- [ ] Prepare exact activation scope and rollback for owner approval before live access.
+
+The policy module is not deployed or wired into the pilot; no live calls occurred.

@@ -23,7 +23,7 @@ class ArtifactCheckTests(unittest.TestCase):
         for index,bundle in enumerate(CATALOG['bundles']):
             document=(ROOT/'docs'/bundle['evidence_document']).read_text()
             for artifact in bundle['components'].values():
-                for value in (artifact['revision'],artifact['index_digest'],*artifact['platforms'].values()):
+                for value in (artifact['revision'],artifact['index_digest'],*artifact['platforms'].values(),*artifact['config_digests'].values()):
                     self.assertIn(value,document)
             for platform in ('arm64','amd64'):
                 report=module.review(snapshot(index,platform))

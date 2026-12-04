@@ -2520,3 +2520,18 @@ leaves these unverified. No Docker/HA access or privileges were introduced.
 
 The full local Python suite passes all 309 tests. Native validation of the newer
 image-report/parser additions remains pending; prior native results predate them.
+
+
+### Baseline and earlier image identities — December 4
+
+Fresh full anonymous registry verification passed for all 18 platform images in
+the 0.1.30/0.0.8 baseline and 0.1.31/0.0.9 and 0.1.32/0.0.10 candidates. Existing
+index/manifest/source records matched before adding configuration digests. All
+four reviewed bundles now have complete configuration identity records, with
+matching digest tables in their evidence documents. Seven inspection-parser
+fixtures cover all 24 component/platform combinations and explicitly reject a
+catalog with missing config evidence. No image payloads/credentials were saved,
+no live containers were inspected and no downgrade/deployment was authorized.
+
+All 310 local Python tests pass with the completed catalog, including document
+digest cross-checks and every reviewed inspection combination.

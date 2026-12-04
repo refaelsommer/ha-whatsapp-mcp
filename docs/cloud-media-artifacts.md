@@ -87,3 +87,21 @@ Supervisor installed accounts 0.1.30 and gateway 0.0.8 successfully. Both legacy
 connection health checks passed; previous options are preserved. The six-tool
 upload catalogs and cloud health pass directly. Window: 2026-12-04T13:02:47Z
 to 14:02:47Z. Independent Dot acceptance is pending; see the media handoff.
+
+
+## Verified image configuration identities — December 4
+
+Fresh anonymous registry verification passed for all six platform images, including
+manifest/configuration/layer sizes and hashes and the recorded source/version
+labels. The report's configuration digests below are now in the reviewed catalog.
+These records enable comparison with authenticated image-inspection evidence;
+they are not observations of the current HA deployment or permission to downgrade.
+
+| Component | Platform | Configuration digest |
+| --- | --- | --- |
+| Person A | arm64 | `sha256:fb8608e1cba26101dbfc36b5cc502f96144133317abb47b987438d90a4257020` |
+| Person A | amd64 | `sha256:044defa58ce2d231e8960d3b71d0553d02e143f32a2773968e91d44160467084` |
+| Person B | arm64 | `sha256:565a632ff5f14b0968246770d1771314ec82aa0f2c46b6bceb38f888d35e6d6c` |
+| Person B | amd64 | `sha256:f4fed5c4b92cb9e6e46f35610fe278bae842da659137793e5aa1db522731f995` |
+| Gateway | arm64 | `sha256:6aba15b7a856edba09dedea7b50c76e2d242c78043eb2e816636d98e38e5b6ec` |
+| Gateway | amd64 | `sha256:ef9863c7ff8c73ae9623e87b4186781f3b6169c3624b051535fff21bf63d24ad` |

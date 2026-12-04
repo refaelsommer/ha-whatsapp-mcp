@@ -94,3 +94,21 @@ commands completed successfully. No image payloads or credentials were saved.
 | Person A 0.1.31 | `sha256:5664d98accdf3381b9bb22a7b72d288e9d075991c72e338af248b65cfdbd78cb` | `sha256:04f72de00d287ce15f40c767e35337f8fcd885bd0dc68267992e6b1b77d95bba` | `sha256:070b9e1179c9c611239b5114988046f9cf6028568c222ebc2e5ba5ad936e7a04` |
 | Person B 0.1.31 | `sha256:8a8dea7fef2c8c719f05b621517dd20877721e3f54bec3db9653a4c337504774` | `sha256:12160997fdee3a4fcff79e77eb5080be58718c0453c6efa0f2b1ae5dad8561c4` | `sha256:30e00dcf89c9f9f3fd5efb22ba9aeba47d210e53eb7b4ac35c4f7f5f7f2216bb` |
 | Gateway 0.0.9 | `sha256:774d0d03b2cbaaa3ff046191d09d3cb2958c033015187a23bab4b9d2c9b08fcf` | `sha256:d9e15f178ece91fdaf0c352656b95246847cb997cc9b738b47d1a61886aae4e9` | `sha256:71d8fb666cf033b2cde5fe2277ea8fa74852bf7c034d88a62b507cc216a8b408` |
+
+
+## Verified image configuration identities — December 4
+
+Fresh anonymous registry verification passed for all six platform images, including
+manifest/configuration/layer sizes and hashes and the recorded source/version
+labels. The report's configuration digests below are now in the reviewed catalog.
+These records enable comparison with authenticated image-inspection evidence;
+they are not observations of the current HA deployment or permission to downgrade.
+
+| Component | Platform | Configuration digest |
+| --- | --- | --- |
+| Person A | arm64 | `sha256:cbf5a6bede4c3f07d14c511b668dbf9224f2df4631fab650bd3620a74052add2` |
+| Person A | amd64 | `sha256:37f44b825a363a1bf54c5e3b70962f9af7ac8b94443d407754cc03688b5e17e6` |
+| Person B | arm64 | `sha256:f8951dc6c360f856b42e956cb7dc44bf6e5390322ed68f95091f1740abd82828` |
+| Person B | amd64 | `sha256:eec6cc3f085771b212029bdb120bed12d8d9841556fb6fc7475f37e3012771f4` |
+| Gateway | arm64 | `sha256:35afe405161f20c5a12773bf9c3d23dba265a75b6c6b33f29dde6b08d62f6eb8` |
+| Gateway | amd64 | `sha256:3765025367d2ff95dc39f70e5d4151afa2efd93490112af62181dff77769ccc5` |

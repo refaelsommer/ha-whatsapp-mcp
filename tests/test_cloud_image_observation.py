@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
 from cloud_image_observation import observe_image, ImageObservationError
@@ -10,8 +11,8 @@ from cloud_artifact_check import CATALOG, COMPONENTS
 
 
 class ImageObservationTests(unittest.TestCase):
-    def fixture(self,role='person-a',arch='arm64'):
-        artifact=json.loads(CATALOG.read_text())['bundles'][-1]['components'][role]
+    def fixture(self,role='person-a',arch='arm64',bundle=-1):
+        artifact=json.loads(CATALOG.read_text())['bundles'][bundle]['components'][role]
         container=dict(Id='a'*64,Name='/fixture_'+role,Image=artifact['config_digests'][arch],
             Config={'Env':['PRIVATE_TOKEN=fixture-secret']},Mounts=[{'Source':'/private/fixture'}],
             State=dict(Status='running',Running=True,Paused=False,Dead=False,Restarting=False))
@@ -24,15 +25,17 @@ class ImageObservationTests(unittest.TestCase):
     def call(self,c,i,args):return observe_image(json.dumps(c).encode(),json.dumps(i).encode(),**args)
 
     def test_all_components_and_platforms_match_without_live_or_health_claim(self):
-        for role in COMPONENTS:
-            for arch in ('arm64','amd64'):
-                c,i,args=self.fixture(role,arch);result=self.call(c,i,args)
-                self.assertEqual(result['result'],'matches_reviewed_image')
-                self.assertTrue(result['container_running'])
-                self.assertEqual(result['docker_health'],'not_reported')
-                for key in ('source_authenticated','runtime_health_verified','configuration_preservation_verified'):
-                    self.assertFalse(result[key])
-                self.assertNotIn('PRIVATE',json.dumps(result));self.assertNotIn('fixture',json.dumps(result))
+        for bundle in range(len(json.loads(CATALOG.read_text())['bundles'])):
+            for role in COMPONENTS:
+                for arch in ('arm64','amd64'):
+                    with self.subTest(bundle=bundle,role=role,arch=arch):
+                        c,i,args=self.fixture(role,arch,bundle);result=self.call(c,i,args)
+                        self.assertEqual(result['result'],'matches_reviewed_image')
+                        self.assertTrue(result['container_running'])
+                        self.assertEqual(result['docker_health'],'not_reported')
+                        for key in ('source_authenticated','runtime_health_verified','configuration_preservation_verified'):
+                            self.assertFalse(result[key])
+                        self.assertNotIn('PRIVATE',json.dumps(result));self.assertNotIn('fixture',json.dumps(result))
 
     def test_container_and_image_binding_cannot_be_swapped(self):
         c,i,args=self.fixture()
@@ -51,7 +54,7 @@ class ImageObservationTests(unittest.TestCase):
             ii=copy.deepcopy(i);ii['Config']['Labels'][key]='forged'
             with self.assertRaises(ImageObservationError):self.call(c,ii,args)
 
-    def test_wrong_platform_and_missing_config_record_fail_closed(self):
+    def test_wrong_platform_and_manifest_substitution_fail_closed(self):
         c,i,args=self.fixture()
         for key,value in [('Architecture','amd64'),('Os','windows')]:
             ii=copy.deepcopy(i);ii[key]=value
@@ -78,3 +81,12 @@ class ImageObservationTests(unittest.TestCase):
             self.assertEqual(str(caught.exception),'Installed image observation unavailable or mismatched')
         c['State']['Running']=1
         with self.assertRaises(ImageObservationError):self.call(c,i,args)
+
+    def test_missing_configuration_records_are_not_inferred_from_labels(self):
+        c,i,args=self.fixture()
+        catalog=json.loads(CATALOG.read_text())
+        for bundle in catalog['bundles']:
+            for artifact in bundle['components'].values(): artifact.pop('config_digests',None)
+        with patch('cloud_image_observation.CATALOG') as source:
+            source.read_text.return_value=json.dumps(catalog)
+            with self.assertRaises(ImageObservationError):self.call(c,i,args)

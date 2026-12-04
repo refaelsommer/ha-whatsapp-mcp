@@ -12,6 +12,10 @@
           "platforms": {
             "arm64": "sha256:60edc87b262b953c8c342410aef45d93ec32702123217a96e1d7e1ec0bdea9ea",
             "amd64": "sha256:6b51486a3f064fad6aaabcded2fa52d472fa802cb4de256a023be07d3877805d"
+          },
+          "config_digests": {
+            "amd64": "sha256:044defa58ce2d231e8960d3b71d0553d02e143f32a2773968e91d44160467084",
+            "arm64": "sha256:fb8608e1cba26101dbfc36b5cc502f96144133317abb47b987438d90a4257020"
           }
         },
         "person-b": {
@@ -21,6 +25,10 @@
           "platforms": {
             "arm64": "sha256:fdd9f5369ae6d749062986709b3e9d01b519745088095c73d7d35676ddc89943",
             "amd64": "sha256:1d103b4c4429dfb92c628540c703f2b7c8a795d8642c1133bc8d5bb9bb3c3c43"
+          },
+          "config_digests": {
+            "amd64": "sha256:f4fed5c4b92cb9e6e46f35610fe278bae842da659137793e5aa1db522731f995",
+            "arm64": "sha256:565a632ff5f14b0968246770d1771314ec82aa0f2c46b6bceb38f888d35e6d6c"
           }
         },
         "gateway": {
@@ -30,6 +38,10 @@
           "platforms": {
             "arm64": "sha256:d25125594145e503da6c6bb963df71dcfcf23b747cb4527df7a71132e5a9bd4f",
             "amd64": "sha256:254eee749451581b147368a5aa7c928ee31fe97968d5ca4344c61d339a21a5f2"
+          },
+          "config_digests": {
+            "amd64": "sha256:ef9863c7ff8c73ae9623e87b4186781f3b6169c3624b051535fff21bf63d24ad",
+            "arm64": "sha256:6aba15b7a856edba09dedea7b50c76e2d242c78043eb2e816636d98e38e5b6ec"
           }
         }
       }
@@ -45,6 +57,10 @@
           "platforms": {
             "arm64": "sha256:04f72de00d287ce15f40c767e35337f8fcd885bd0dc68267992e6b1b77d95bba",
             "amd64": "sha256:070b9e1179c9c611239b5114988046f9cf6028568c222ebc2e5ba5ad936e7a04"
+          },
+          "config_digests": {
+            "amd64": "sha256:37f44b825a363a1bf54c5e3b70962f9af7ac8b94443d407754cc03688b5e17e6",
+            "arm64": "sha256:cbf5a6bede4c3f07d14c511b668dbf9224f2df4631fab650bd3620a74052add2"
           }
         },
         "person-b": {
@@ -54,6 +70,10 @@
           "platforms": {
             "arm64": "sha256:12160997fdee3a4fcff79e77eb5080be58718c0453c6efa0f2b1ae5dad8561c4",
             "amd64": "sha256:30e00dcf89c9f9f3fd5efb22ba9aeba47d210e53eb7b4ac35c4f7f5f7f2216bb"
+          },
+          "config_digests": {
+            "amd64": "sha256:eec6cc3f085771b212029bdb120bed12d8d9841556fb6fc7475f37e3012771f4",
+            "arm64": "sha256:f8951dc6c360f856b42e956cb7dc44bf6e5390322ed68f95091f1740abd82828"
           }
         },
         "gateway": {
@@ -63,6 +83,10 @@
           "platforms": {
             "arm64": "sha256:d9e15f178ece91fdaf0c352656b95246847cb997cc9b738b47d1a61886aae4e9",
             "amd64": "sha256:71d8fb666cf033b2cde5fe2277ea8fa74852bf7c034d88a62b507cc216a8b408"
+          },
+          "config_digests": {
+            "amd64": "sha256:3765025367d2ff95dc39f70e5d4151afa2efd93490112af62181dff77769ccc5",
+            "arm64": "sha256:35afe405161f20c5a12773bf9c3d23dba265a75b6c6b33f29dde6b08d62f6eb8"
           }
         }
       }
@@ -78,6 +102,10 @@
           "platforms": {
             "arm64": "sha256:52a67d1d1e4676a47e85c6361e740e01df1a8133b06abae5e6aafc15bac4591f",
             "amd64": "sha256:339001e2ce82ae10e8897a7b40cd79ef402588803df0b5abb0d07ceae8b84d20"
+          },
+          "config_digests": {
+            "amd64": "sha256:18b8ed2b49b8a490ed5fa3abb3474e99c6bbc70a9fef3c4555c1a4cb12770999",
+            "arm64": "sha256:f4db29cc508086892b037810694a25d3a26c87c5f5feb7e2dc73c4fd035a41c7"
           }
         },
         "person-b": {
@@ -87,6 +115,10 @@
           "platforms": {
             "arm64": "sha256:3149a8c6923b45d47516491e7335449a137cdaf5411b9ac0d44baa11adcad4b0",
             "amd64": "sha256:ddcfad62fdae9ec6d565307a97da76de5efe0bd0fea4ee9ebff36a3df08c6df4"
+          },
+          "config_digests": {
+            "amd64": "sha256:67bafaae4c1a05aba48ded4010d6ab482ae7650576c81ef1724ca421246ad558",
+            "arm64": "sha256:c98f4ef0ef4e725e35d31db36e82027a0831bf60104c6c8aff0cb4459f54e16f"
           }
         },
         "gateway": {
@@ -96,6 +128,10 @@
           "platforms": {
             "arm64": "sha256:aa2efe1db36ca02341d5eee0b30475d048dcd6d372c807167b0c0f480d331cfb",
             "amd64": "sha256:15941ad252e457414a5a9dd6e57630db2b55ade79f922952d423618fa368c511"
+          },
+          "config_digests": {
+            "amd64": "sha256:4efcde1913cfb4c201db6c858013b5bff17444a620a1534713855e30b7145c00",
+            "arm64": "sha256:1a8e6c5ee1ba35e34c995977476520665ecf081f96864920ae9f9b4650efd27b"
           }
         }
       }

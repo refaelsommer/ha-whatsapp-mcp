@@ -113,7 +113,10 @@ no questions or blocked status while independent work remains.
   rollout drift checks. The latest candidate now also has verified per-platform
   image config digests. A bounded inspection parser now binds supplied container
   ID/name and image ID to those records, with six fixture tests and no private
-  inspection data in output. Authenticated installed-image collection remains missing.
+  inspection data in output. The baseline and both earlier candidates now also
+  have registry-verified config digests; seven parser tests cover all 24 reviewed
+  component/platform combinations and refusal of missing evidence. Authenticated
+  installed-image collection remains missing.
   A fixed-internal-origin HTTP transport now has six loopback fixture tests,
   including whole-request deadlines and lost confirmations with no retry.
   Explicit credential injection remains unwired; no HA permissions were added.

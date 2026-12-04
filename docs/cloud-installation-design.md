@@ -288,7 +288,7 @@ still-active approval; this does not authorize an automatic repair or downgrade.
 The registry verifier now emits verified configuration blob digests per platform,
 in addition to the index and platform manifests. The reviewed 0.1.33 / 0.0.11
 bundle includes these records following fresh full anonymous registry verification.
-Older bundle entries do not yet carry them. Missing configuration evidence must
+The baseline and both earlier reviewed candidates now carry them as well. Missing configuration evidence must
 remain missing; never derive it from a version label or substitute a platform
 manifest digest. A live authenticated collector, exact container/image binding
 and runtime health verification remain required before installed provenance can
@@ -309,8 +309,8 @@ These references do not establish the API version installed on the user's Pi.
 The parser matches the exact supplied container ID/name, image ID, Linux platform,
 reviewed configuration digest and corresponding source/version labels. It rejects
 missing or ambiguous catalog evidence instead of using a tag. The result maps
-that observed configuration identity to the reviewed platform manifest. Six
-fixture tests cover all three components/both architectures, swapped identities,
+that observed configuration identity to the reviewed platform manifest. Seven
+fixture tests cover all four bundles, three components and both architectures, swapped identities,
 forged labels, digest-type confusion, missing records, malformed input and Docker
 state reporting. Environment variables, mounts and health-log output never appear
 in the result or error message.
@@ -321,5 +321,5 @@ HA app, collect fresh observations and prevent races. `source_authenticated`,
 `runtime_health_verified` and `configuration_preservation_verified` remain false.
 A running container or Docker health result alone cannot set the coordinator's
 `healthy` field. The parser has no socket access, CLI or permission configuration.
-Only the latest bundle currently has configuration-digest records; older bundles
-must be enriched from verified registry evidence before they can match.
+All four reviewed bundles now have configuration-digest records after registry
+verification. Future bundles without those records remain ineligible for a match.

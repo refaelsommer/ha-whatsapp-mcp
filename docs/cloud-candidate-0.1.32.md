@@ -93,3 +93,21 @@ are tracked in the implementation plan and independent work queue.
 | Gateway | `sha256:4f1f1aebfe1e50a7b89e178529e4a151ac27807c0e160eef0ab4e4cfe1bfdbb9` | `sha256:aa2efe1db36ca02341d5eee0b30475d048dcd6d372c807167b0c0f480d331cfb` | `sha256:15941ad252e457414a5a9dd6e57630db2b55ade79f922952d423618fa368c511` |
 
 These are published candidate identities, not evidence of installed HA images.
+
+
+## Verified image configuration identities — December 4
+
+Fresh anonymous registry verification passed for all six platform images, including
+manifest/configuration/layer sizes and hashes and the recorded source/version
+labels. The report's configuration digests below are now in the reviewed catalog.
+These records enable comparison with authenticated image-inspection evidence;
+they are not observations of the current HA deployment or permission to downgrade.
+
+| Component | Platform | Configuration digest |
+| --- | --- | --- |
+| Person A | arm64 | `sha256:f4db29cc508086892b037810694a25d3a26c87c5f5feb7e2dc73c4fd035a41c7` |
+| Person A | amd64 | `sha256:18b8ed2b49b8a490ed5fa3abb3474e99c6bbc70a9fef3c4555c1a4cb12770999` |
+| Person B | arm64 | `sha256:c98f4ef0ef4e725e35d31db36e82027a0831bf60104c6c8aff0cb4459f54e16f` |
+| Person B | amd64 | `sha256:67bafaae4c1a05aba48ded4010d6ab482ae7650576c81ef1724ca421246ad558` |
+| Gateway | arm64 | `sha256:1a8e6c5ee1ba35e34c995977476520665ecf081f96864920ae9f9b4650efd27b` |
+| Gateway | amd64 | `sha256:4efcde1913cfb4c201db6c858013b5bff17444a620a1534713855e30b7145c00` |

@@ -499,3 +499,13 @@ legacy behavior remains unchanged. Three new tests and the full 536-test Python
 suite pass.
 This is not coordinator readiness, durable process-failure evidence or actual Pi
 fault acceptance. Acknowledged-shutdown native run `47425705427` passed.
+
+
+Durable supervision responsibility is now implemented at the gate/controller
+layer: reserve before workers, explicitly confirm after closed-admission clean
+exit, retain unknown after restart, and never clear unrelated work. Five tests
+pass, along with the full 541-test Python suite. Daemon/parent handshake wiring remains the immediate
+next integration; no active runtime coverage is claimed yet. Strict-exit native
+run `47426354681` passed.
+
+Required-media supervision native run `47426877067` also completed successfully.

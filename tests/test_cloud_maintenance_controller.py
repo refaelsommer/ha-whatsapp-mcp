@@ -52,6 +52,34 @@ class ControllerTests(unittest.TestCase):
             self.assertEqual(reopened.status()['phase'], 'held')
             reopened.close()
 
+    def test_supervision_requires_closed_admission_and_parent_confirmation_both_accounts(self):
+        for account in ('person-a','person-b'):
+            gate,endpoints=self.prepare(account)
+            owner=MaintenanceController(gate,account,endpoints)
+            with self.assertRaises(MaintenanceError):owner.confirm_workers_stopped()
+            ticket=owner.begin_supervision()
+            with self.assertRaises(MaintenanceError):owner.begin_supervision()
+            with self.assertRaises(MaintenanceError):owner.confirm_workers_stopped()
+            client=self.client(endpoints)
+            with self.assertRaises(MaintenanceError):client.admit('runtime','supervisor')
+            with self.assertRaises(MaintenanceError):client.finish(ticket)
+            self.assertFalse(owner.close(0));self.assertEqual(owner.status()['active'],1)
+            owner.confirm_workers_stopped();owner.confirm_workers_stopped()
+            self.assertEqual(owner.status()['active'],0)
+            self.assertFalse(owner.status()['coverage_verified'])
+            self.assertTrue(owner.close(0))
+            with self.assertRaises(MaintenanceError):owner.confirm_workers_stopped()
+
+    def test_runtime_confirmation_does_not_clear_unknown_account_work(self):
+        gate,endpoints=self.prepare()
+        owner=MaintenanceController(gate,'person-a',endpoints);owner.begin_supervision()
+        client=self.client(endpoints);client.admit('message','original_call');client.finish('message',unknown=True)
+        owner.begin_drain();owner.confirm_workers_stopped()
+        self.assertEqual(owner.status()['unknown'],1);self.assertFalse(owner.close(0))
+        ticket=hashlib.sha256(b'cloud_original\0message').hexdigest()
+        owner.gate.reconcile(ticket,'b'*64)
+        self.assertTrue(owner.close(0))
+
     def test_timeout_keeps_finish_available_and_owner_lock_held(self):
         gate, endpoints = self.prepare()
         owner = MaintenanceController(gate, 'person-a', endpoints)

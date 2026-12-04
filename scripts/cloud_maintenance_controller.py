@@ -63,6 +63,7 @@ class MaintenanceController:
         self._lock = threading.RLock()
         self._sockets = []
         self._closed = False
+        self._supervision = None
         self._components = tuple(item[0] for item in configured)
         # Ordinary startup must never create a fresh ledger or release a gate.
         self.gate = MaintenanceGate(directory, account)
@@ -99,6 +100,28 @@ class MaintenanceController:
         with self._lock:
             if self._closed:raise MaintenanceError('Maintenance controller already closed')
             self._drain()
+            return self.status()
+
+    def begin_supervision(self):
+        """Reserve durable responsibility before any managed child starts."""
+        with self._lock:
+            if self._closed or self._supervision is not None:
+                raise MaintenanceError('Supervision lifecycle already started or closed')
+            ticket='runtime_'+secrets.token_hex(16)
+            self.gate.begin_supervision(ticket)
+            self._supervision=ticket
+            return ticket
+
+    def confirm_workers_stopped(self):
+        """Trusted parent assertion after confirmed clean dependent exits.
+
+        This does not prove remote outcomes, release admission, or clear other
+        active/unknown tickets. Parent protocol wiring is separately required.
+        """
+        with self._lock:
+            if self._closed or self._supervision is None or self.gate.status()['phase']=='open':
+                raise MaintenanceError('Closed supervised runtime confirmation required')
+            self.gate.finish(self._supervision)
             return self.status()
 
     def close(self, timeout=30):

@@ -3901,3 +3901,23 @@ run `47426354681` remains in progress.
 Required-media supervision native run `47426877067` dispatched for source
 `2fa0ed6f620b309b762a996da7d137b839bea9dc`. Result pending; no publication,
 HA deployment, permission change or notification.
+
+
+### Durable supervisor responsibility contract (not yet activated)
+
+Added a trusted controller reservation for managed process responsibility. It can
+be recorded while held but cannot authorize work; active/unknown supervision
+blocks a second run and contributes to the existing hold/release checks. Explicit
+worker-exit confirmation requires closed admission and completes only its own
+record. Lost controller ownership becomes durable unknown on restart and requires
+review, preserving other uncertain operations.
+
+Five new gate/controller tests pass for held admission, restart/unknown retention,
+capacity and identity reuse, A/B closed-state confirmation, IPC exclusion and
+preservation of unrelated unknown account work. Full Python suite: **541 passed**;
+`git diff --check` passed.
+Daemon/parent protocol integration is the next step: these methods are not called
+by current startup, and no new runtime-coverage claim is made.
+
+Strict dependent-exit native run `47426354681` passed. Required-media supervision
+run `47426877067` also passed. No deployment or live permission changes.

@@ -121,6 +121,25 @@ class MaintenanceGate:
         # Commit precedes permission for the participant to start real work.
         return work_id
 
+    def begin_supervision(self,work_id):
+        """Trusted controller reservation before launching managed dependents.
+
+        Unlike participant admission, this is permitted while held: it records
+        process responsibility, never permission to perform account operations.
+        No participant IPC exposes this operation. A lost owner becomes unknown
+        on reopen and must be reviewed before starting another supervision run.
+        """
+        _id(work_id)
+        with self.lock,self.db:
+            if self.db.execute("SELECT 1 FROM work WHERE kind='supervisor' AND state IN ('active','unknown') LIMIT 1").fetchone():
+                raise MaintenanceError('Previous supervised runtime requires review')
+            if self.db.execute('SELECT 1 FROM work WHERE id=?',(work_id,)).fetchone():
+                raise MaintenanceError('Supervision identity already recorded')
+            if self.db.execute('SELECT count(*) FROM work').fetchone()[0]>=self.capacity:
+                raise MaintenanceError('Maintenance record capacity reached')
+            self.db.execute("INSERT INTO work (id,kind,state,evidence,participant,local_id) VALUES (?,'supervisor','active',NULL,NULL,NULL)",(work_id,))
+        return work_id
+
     def unknown_work(self,*,limit=20,after=None):
         """Bounded trusted-local inventory, not evidence or authority to clear it.
 

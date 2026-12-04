@@ -1521,3 +1521,34 @@ managed polling, and actual generated A/B entrypoints under launch/runtime loss.
 They verify dependent cleanup and no explicit ownership release after unclean
 media exit. Container/Pi fault acceptance and durable supervisor-failure evidence
 remain separate requirements before claiming complete maintenance coverage.
+
+
+### Durable supervision responsibility: controller-layer preparation
+
+`MaintenanceGate.begin_supervision` reserves a `supervisor` work record before
+managed dependents may be launched. This trusted-local operation is permitted
+while admission is held because it records process responsibility, not permission
+to call WhatsApp. It is not exposed through participant IPC. The active record
+prevents maintenance hold/release from treating an empty request queue as complete.
+A second active/unknown supervision record is rejected, IDs are never reused and
+existing record capacity applies without pruning.
+
+`MaintenanceController.begin_supervision` owns one generated runtime ticket.
+`confirm_workers_stopped` requires closed admission and that existing lifecycle;
+it records completion of that ticket only. It does not clear other active/unknown
+work, verify remote outcomes, reopen admission or set coverage true. The trusted
+parent must independently confirm clean dependent exits before calling it.
+
+On interrupted controller reopen, the existing active-to-unknown classification
+preserves the runtime uncertainty. A subsequent supervision run is rejected until
+explicit evidence review resolves the old record. PID/process disappearance alone
+is not evidence that an external send failed or completed. Held initialization
+cannot be released while this record is active; startup/release sequencing must
+respect that invariant rather than bypass it.
+
+This step implements and tests the durable gate/controller contract only. The
+daemon/parent completion handshake is not wired to these methods yet, so current
+candidate startup does not gain durable runtime coverage from their presence.
+The next integration must reserve before readiness/dependent launch and require
+an acknowledged clean-exit assertion before final controller close. Missing or
+unclean completion must remain unknown, not be automatically finished on SIGTERM.

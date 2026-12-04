@@ -22,6 +22,36 @@ class MaintenanceGateTests(unittest.TestCase):
 
     def start(self):self.gate.release_after_review('initial_setup','a'*64)
 
+    def test_supervision_can_reserve_held_state_without_authorizing_operations(self):
+        self.gate.begin_supervision('runtime_one')
+        self.assertEqual(self.gate.status()['phase'],'held')
+        self.assertEqual(self.gate.status()['active'],1)
+        with self.assertRaises(MaintenanceError):self.start()
+        with self.assertRaises(MaintenanceError):self.gate.admit('call','original_call')
+        with self.assertRaises(MaintenanceError):self.gate.begin_supervision('runtime_two')
+        self.gate.finish('runtime_one')
+        with self.assertRaises(MaintenanceError):self.gate.begin_supervision('runtime_one')
+        self.gate.begin_supervision('runtime_two')
+        self.assertFalse(self.gate.status()['execution_authorized'])
+
+    def test_interrupted_supervision_survives_restart_and_requires_explicit_review(self):
+        self.start();self.gate.begin_supervision('runtime_lost');self.gate.close()
+        self.gate=MaintenanceGate(self.path,'person-a')
+        item=self.gate.unknown_work()['items'][0]
+        self.assertEqual(item['kind'],'supervisor');self.assertIsNone(item['participant'])
+        self.assertEqual(self.gate.status()['phase'],'draining')
+        with self.assertRaises(MaintenanceError):self.gate.begin_supervision('runtime_next')
+        with self.assertRaises(MaintenanceError):self.gate.finish('runtime_lost')
+        self.gate.reconcile('runtime_lost','b'*64)
+        self.gate.begin_supervision('runtime_next')
+        self.assertEqual(self.gate.status()['phase'],'draining')
+
+    def test_supervision_capacity_never_prunes_prior_records(self):
+        self.gate.capacity=1
+        self.gate.begin_supervision('runtime_one');self.gate.finish('runtime_one')
+        with self.assertRaises(MaintenanceError):self.gate.begin_supervision('runtime_two')
+        self.assertEqual(self.gate.status()['completed'],1)
+
     def test_new_gate_is_closed_and_draining_precedes_held(self):
         with self.assertRaises(MaintenanceError):self.gate.admit('job','upload')
         self.start();self.gate.admit('job','upload')

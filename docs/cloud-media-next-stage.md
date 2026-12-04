@@ -613,3 +613,15 @@ and handles after the final close. Payload contents are never inspected by the
 audit. The fixture restricts process inventory to itself, so it is not proof of
 complete HA namespace visibility or Pi cleanup. On macOS it is explicitly skipped;
 ARM64/AMD64 native CI must execute it before claiming Linux acceptance.
+
+
+### Process inspection coverage
+
+The audit reports `processes_inspected`, `processes_disappeared` and
+`descriptors_disappeared`. An existing process whose fd directory is missing is
+inconclusive, not assumed to have no payloads. A run that inspects no process fd
+surface is also inconclusive. Normal descriptor-close races are counted rather
+than treated as payload leaks; Linux's own `/proc/self/fd` enumeration can produce
+one. A clean point-in-time report with these races still does not establish a
+held maintenance barrier, complete host visibility or absence of later writes.
+Counters contain no process IDs, paths or private content.

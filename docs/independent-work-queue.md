@@ -14,7 +14,7 @@ completion handshake. Invocation recovery has correlated inspection, exact saved
 review requests and an offline resume command. These changes are not included in
 the published 0.1.33 / 0.0.11 images or the last verified installed 0.1.30 / 0.0.8.
 
-The latest full Python suite passed 578 tests. Integrated lifecycle native run
+The latest full Python suite ran 581 tests: 580 passed and 1 Linux-only skip. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
 on ARM64 and AMD64. Offline runtime-review run `47429463688` also passed. Container-exit observation run `47430139661` passed on `1308e06`. Keep the active
 [source/deployment status table](ha-cloud-implementation-plan.md#current-engineering-and-remaining-gates)
@@ -614,3 +614,14 @@ before treating it as passed. Actual HA namespace/storage acceptance remains ope
 Managed sequence native run `47433308719` passed. Actual Linux descriptor
 fixture run `47434017333` is active on `535afed`; do not substitute the earlier
 audit run for evidence of that new test.
+
+
+Cleanup audit now refuses clean results when surviving processes lack an fd
+inspection surface or no process was inspected, and reports descriptor/process
+races separately. Linux native and actual Pi coverage remain separately tracked.
+
+
+Native run `47434017333` hit an oversized-request test-client broken-pipe race on
+AMD64. The fixture now verifies header-only early 413 rejection; production
+behavior is unchanged. Nine focused RPC tests passed after correction. New native
+source validation is required before treating this test cycle as fully passed.

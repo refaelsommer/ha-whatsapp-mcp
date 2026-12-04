@@ -148,3 +148,28 @@ class PayloadAuditTests(unittest.TestCase):
                     self.assertEqual(report['payload_bytes'],0)
                     self.assertEqual(report['open_payload_descriptors'],0)
                     if relative!='data/cloud-media':storage.rmdir()
+
+
+    def test_existing_process_without_fd_surface_is_inconclusive(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            for relative in ('data/cloud-media','tmp','data/store/media-tmp','proxy','proc/123'):
+                (root/relative).mkdir(parents=True)
+            report=audit_module.audit(root,root/'proc',['/proxy'])
+            self.assertEqual(report['result'],'inconclusive')
+            self.assertEqual(report['processes_inspected'],0)
+            self.assertEqual(report['processes_disappeared'],0)
+            self.assertGreater(report['inspection_errors'],0)
+
+    def test_closed_descriptor_race_is_reported_without_claiming_payload(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            for relative in ('data/cloud-media','tmp','data/store/media-tmp','proxy','proc/123/fd'):
+                (root/relative).mkdir(parents=True)
+            (root/'proc/123/fd/9').symlink_to(root/'already-gone')
+            with patch.object(audit_module.os,'readlink',side_effect=FileNotFoundError):
+                report=audit_module.audit(root,root/'proc',['/proxy'])
+            self.assertEqual(report['processes_inspected'],1)
+            self.assertEqual(report['descriptors_disappeared'],1)
+            self.assertEqual(report['payload_bytes'],0)
+            self.assertEqual(report['result'],'clean')

@@ -14,7 +14,9 @@ import stat
 def audit(root=Path('/'), proc=Path('/proc'), proxy_dirs=()):
     result = {'scope': 'account_container_point_in_time', 'named_payloads': 0,
               'open_payload_descriptors': 0, 'unique_payload_files': 0, 'payload_bytes': 0,
-              'inspection_errors': 0, 'proxy_paths_supplied': len(proxy_dirs)}
+              'inspection_errors': 0, 'proxy_paths_supplied': len(proxy_dirs),
+              'processes_inspected': 0, 'processes_disappeared': 0,
+              'descriptors_disappeared': 0}
     media = root / 'data/cloud-media'
     temporary_dirs = [root / 'tmp', root / 'data/store/media-tmp']
     proxies = [root / str(p).lstrip('/') for p in proxy_dirs]
@@ -97,10 +99,21 @@ def audit(root=Path('/'), proc=Path('/proc'), proxy_dirs=()):
         try:
             descriptors = list((process / 'fd').iterdir())
         except FileNotFoundError:
-            continue  # A process may exit during the audit.
+            # A missing fd directory on an existing process is not evidence of
+            # zero handles (for example, a terminated leader with live threads).
+            try:
+                process.lstat()
+            except FileNotFoundError:
+                result['processes_disappeared'] += 1
+            except OSError:
+                result['inspection_errors'] += 1
+            else:
+                result['inspection_errors'] += 1
+            continue
         except OSError:
             result['inspection_errors'] += 1
             continue
+        result['processes_inspected'] += 1
         for descriptor in descriptors:
             try:
                 target = os.readlink(descriptor)
@@ -108,9 +121,14 @@ def audit(root=Path('/'), proc=Path('/proc'), proxy_dirs=()):
                     result['open_payload_descriptors'] += 1
                     count_bytes_once(descriptor.stat())
             except FileNotFoundError:
+                # Includes the temporary descriptor used to enumerate this
+                # process's own fd directory; do not call it a payload leak.
+                result['descriptors_disappeared'] += 1
                 continue
             except OSError:
                 result['inspection_errors'] += 1
+    if not result['processes_inspected']:
+        result['inspection_errors'] += 1
     result['result'] = ('inconclusive' if result['inspection_errors'] or not proxies
                         else 'payload_present' if result['named_payloads'] or result['open_payload_descriptors']
                         else 'clean')

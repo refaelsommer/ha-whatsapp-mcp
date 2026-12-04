@@ -23,12 +23,17 @@ class MaintenanceRPCTests(unittest.TestCase):
         self.config={'original':{'token':'o'*32,'kinds':['original_call']},'worker':{'token':'w'*32,'kinds':['provider','upload']}}
         self.listener=MaintenanceSocket(self.path,self.gate,self.config);self.listener.start();self.addCleanup(self.listener.close)
 
-    def call(self,value,token='o'*32,path='/participant',raw=None):
+    def call(self,value,token='o'*32,path='/participant',raw=None,declared_length=None):
         conn=http.client.HTTPConnection('localhost',timeout=3)
         sock=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);sock.settimeout(3);sock.connect(str(self.path));conn.sock=sock
         try:
             body=raw if raw is not None else json.dumps(value).encode()
-            conn.request('POST',path,body,{'Content-Type':'application/json','Authorization':'Bearer '+token})
+            headers={'Content-Type':'application/json','Authorization':'Bearer '+token}
+            if declared_length is not None:
+                # Verify rejection before uploading an oversized body. Sending
+                # it races the server's intentional early connection close.
+                headers['Content-Length']=str(declared_length);body=None
+            conn.request('POST',path,body,headers)
             response=conn.getresponse();return response.status,json.loads(response.read())
         finally:conn.close()
 
@@ -69,8 +74,9 @@ class MaintenanceRPCTests(unittest.TestCase):
         self.assertEqual(self.gate.status()['unknown'],1)
 
     def test_malformed_duplicate_oversized_and_foreign_paths_denied(self):
-        for raw in (b'{"operation":"admit","operation":"finish"}',b'[]',b'\xff',b'x'*4097):
-            self.assertIn(self.call(None,raw=raw)[0],(400,413))
+        for raw in (b'{"operation":"admit","operation":"finish"}',b'[]',b'\xff'):
+            self.assertEqual(self.call(None,raw=raw)[0],400)
+        self.assertEqual(self.call(None,declared_length=4097)[0],413)
         self.assertEqual(self.call({'operation':'admit','work_id':'x','kind':'original_call'},path='/participant?x=1')[0],400)
         self.assertEqual(self.gate.status()['active'],0)
 

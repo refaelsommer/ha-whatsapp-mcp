@@ -33,7 +33,7 @@ Historical entries below retain their original dates and do not renew grants.
 | Runtime candidate | 0.1.33 / 0.0.11 images published and registry-verified, source `df97487`; scoped original tools, candidate reactions and v2 media/recovery code. | Installation and account-specific production acceptance. Publishing operator code does not rebuild these images. |
 | Tool transport/permissions | Original catalog/schema preservation plus A/B synthetic TLS coverage for messages, mutations, groups, metadata, listings and original media. Native run `47396246193` passed all four jobs. | Every production parity-matrix row still requires appropriately scoped independent Dot evidence. |
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
-| Unpublished managed-runtime source | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest local Python suite: 578 passed; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Latest native result, complete lifecycle fault acceptance, reviewed publication/cutover and actual Pi/runtime coverage before claiming a held live barrier. These changes are not in published 0.1.33 images. |
+| Unpublished managed-runtime source | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest local Python suite: 580 passed, 1 Linux-only skip; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Latest native result, complete lifecycle fault acceptance, reviewed publication/cutover and actual Pi/runtime coverage before claiming a held live barrier. These changes are not in published 0.1.33 images. |
 | Unpublished recovery source | Authenticated ticket origin, bounded correlated inspection, explicit unknown/terminal invocation review, saved exact requests and offline resume command. The preceding native runs through `47427562450` passed; no automatic replay or admission release. | Trusted supervisor/runtime-outcome review, orphan/unattributed ticket procedures, operational recovery UI and actual Pi failure/recovery evidence. |
 | Media/storage | Synthetic round trips, local/native storage and recovery fixtures; historical 35-byte live round trips. | Progressive actual cloud transfer measurements, Pi physical cleanup/resource inspection and approved fault/restart recovery. No two-way 2 GB claim. |
 | Invocation/reply | Owner/new-message/edit routing and account-local alias implementation; prepared direct probe. | Owner-context invocation → Slack wake → Dot authorized read/reply with physical Mac-off proof. Direct probes do not substitute. |
@@ -4205,3 +4205,27 @@ Linux descriptor fixture native run `47434017333` is active on exact source
 `535afed78abc0106ad74624c76576b05b57ade2d`. Managed sequence run `47433308719`
 passed on `7f71a49bf9fbf9c3f722ac3e36625406573412b6`; prior audit run
 `47433767396` remains active and does not contain the new Linux fixture.
+
+
+### Missing process descriptor surface correction
+
+The cleanup audit previously ignored every missing fd directory as an exited
+process. It now checks whether the process still exists, treats an unavailable
+surface on a surviving process as inconclusive, and requires at least one actual
+fd-directory inspection. Added non-identifying counters for inspected/disappeared
+processes and disappeared descriptors. Descriptor-close races remain distinct
+from payload leaks, including audit-owned enumeration handles. Focused audit
+results: eight passed, one Linux-only test skipped on macOS. No actual HA/Pi
+inspection or live cleanup claim.
+
+
+Process-coverage audit full local suite: 581 tests, **580 passed and 1 Linux-only
+skip**. Native descriptor run `47434017333` exposed a pre-existing AMD64 test-client
+race in `test_malformed_duplicate_oversized_and_foreign_paths_denied`: sending a
+4097-byte body raced the server's correct early 413 rejection and produced
+BrokenPipeError. This was the only error in that 579-test native Python run, not
+a failure of the new Linux payload test. Changed the test to declare 4097 bytes
+without sending the body and require exactly 413; malformed bodies require 400.
+All nine focused maintenance RPC tests passed after that test-only correction.
+No server limit, rejection or permission behavior was relaxed. The earlier full
+local suite predates this final test-fixture edit; new native validation follows.

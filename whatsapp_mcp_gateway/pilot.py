@@ -1,4 +1,4 @@
-"""Read-only, stateless MCP health pilot. No WhatsApp credentials or file access."""
+"""Isolated MCP health and synthetic transfer pilot. No WhatsApp access."""
 import json
 import synthetic
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -23,7 +23,7 @@ def dispatch(account, request):
         result={'tools':[{'name':'connection_health','description':'Read-only cloud connectivity test for '+account+'. Does not read or send WhatsApp messages.',
             'inputSchema':{'type':'object','properties':{'nonce':{'type':'string','maxLength':64}},'additionalProperties':False},
             'annotations':{'readOnlyHint':True,'destructiveHint':False,'idempotentHint':True,'openWorldHint':False}}] + synthetic.catalog()}
-    elif method=='tools/call' and isinstance(params,dict) and params.get('name','').startswith('synthetic_'):
+    elif method=='tools/call' and isinstance(params,dict) and isinstance(params.get('name'),str) and params['name'].startswith('synthetic_'):
         try:
             data=synthetic.transfers.call(account,params['name'],params.get('arguments',{}))
             result={'content':[{'type':'text','text':json.dumps(data)}],'structuredContent':data,'isError':False}
@@ -31,7 +31,7 @@ def dispatch(account, request):
             result={'content':[{'type':'text','text':str(error)}],'isError':True}
     elif method=='tools/call':
         if not isinstance(params,dict) or params.get('name')!='connection_health':
-            return {'jsonrpc':'2.0','id':identifier,'error':{'code':-32602,'message':'Only connection_health is available'}}
+            return {'jsonrpc':'2.0','id':identifier,'error':{'code':-32602,'message':'Unknown or invalid tool name; use tools/list'}}
         args=params.get('arguments',{})
         if not isinstance(args,dict) or set(args)-{'nonce'} or not isinstance(args.get('nonce',''),str) or len(args.get('nonce',''))>64:
             return {'jsonrpc':'2.0','id':identifier,'error':{'code':-32602,'message':'Invalid health arguments'}}

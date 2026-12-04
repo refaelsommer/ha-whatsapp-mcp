@@ -218,3 +218,20 @@ execution is pending. No live WhatsApp routes or permission changes were made.
 - [x] Audit current local-client authorization guard shapes without publishing identifiers.
 - [ ] At any requested account migration, verify target eligibility and obtain
   target Dot evidence independently. No account migration has been executed.
+
+## Additional local transport evidence — 2026-12-04
+
+- [x] Exercise synthetic transfers over a real loopback HTTP server for both
+  routes, including three-chunk byte/hash equality, asynchronous completion,
+  duplicate requests, cross-account rejection and release.
+- [x] Verify expired uploaded bytes are erased when accessed after expiry
+  using an injected clock; this does not replace Dot's real elapsed-time test
+  or prove idle background cleanup through the cloud.
+- [x] Verify HTTP size/malformed-JSON rejection and continued health responses.
+- [x] Reproduce and fix non-string tool names disconnecting requests; return a
+  JSON-RPC invalid-tool error instead. All 35 local tests pass.
+- [ ] Deploy the unreleased validation fix at the next coordinated pilot update.
+  Deployed 0.0.4 and its pending Dot acceptance session remain untouched.
+
+Independent Dot synthetic results, then explicit owner approval for live access,
+remain required gates. Local HTTP tests do not establish cloud acceptance.

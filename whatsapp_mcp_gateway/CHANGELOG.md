@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Return a structured invalid-tool error for non-string tool names instead of disconnecting the HTTP request.
+- Add real HTTP acceptance coverage for both account routes: multi-chunk integrity, retries, isolation, release, expiration and request-size limits.
+- Not deployed; the active synthetic acceptance pilot remains 0.0.4.
+
 ## 0.0.4
 
 - Add six account-isolated synthetic transfer tools; no WhatsApp access.

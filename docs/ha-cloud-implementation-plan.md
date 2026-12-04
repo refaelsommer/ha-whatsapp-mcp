@@ -3738,3 +3738,23 @@ Native run `47422699836` is queued for
 `65f825d71a9d39ee0085e269e7bab0e7db6f7980`, covering cross-journal invocation
 review and the existing candidate/container checks. Result pending; no publication
 or deployment.
+
+
+### Recover recorded invocation outcomes after lost maintenance acknowledgement
+
+The offline recovery library now supports `recorded=True` for immutable queue
+receipts with `delivered` or `not_sent` outcomes. It requires the same account,
+authenticated publisher origin, ticket/batch binding, explicit evidence and
+snapshot checks as uncertain-outcome review. Receipt review commits before the
+maintenance ticket clears; it does not change the recorded outcome, current chat
+state, or later batches. Unknown receipts cannot use this path. The review digest
+distinguishes receipt mode without changing existing uncertain-review digests.
+
+Four additional tests cover A/B terminal outcomes with later claimed batches,
+restart between review commits, conflicting retries, invalid/uncertain receipts,
+and actual dispatcher/private IPC lost-finish recovery for both accounts. The
+last fixture records exactly one synthetic Slack post, reopens the journals,
+reconciles twice and confirms no redispatch. It is not a live Slack/Dot test.
+All ten focused recovery tests and the full **513-test Python suite** pass.
+`git diff --check` passes; new native validation remains pending.
+Admission stays closed; no deployment, permission or notification changes.

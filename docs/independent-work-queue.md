@@ -441,3 +441,11 @@ matching maintenance ticket; exact retries survive interruption and preserve new
 arrivals. It does not send or reopen admission. Six focused tests and the full
 509-test Python suite pass; native validation pending. Trusted evidence collection, terminal/orphan cases, operator integration
 and actual Pi recovery remain independent work. No HA notifications or deployment.
+
+
+Known-terminal invocation recovery now audits retained delivery/no-dispatch
+receipts and clears only the matching maintenance uncertainty. Later queue work
+is unchanged. Four additional focused tests include real dispatcher/Unix IPC
+lost-finish recovery for A/B without another post. Ten focused tests and the
+full 513-test Python suite pass; new native validation pending. Orphan-ticket recovery, operator integration and actual Pi/Slack/
+Dot acceptance remain open. No deployed changes or HA notifications.

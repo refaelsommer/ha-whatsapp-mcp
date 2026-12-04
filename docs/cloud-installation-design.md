@@ -1363,3 +1363,21 @@ they do not establish external-worker quiescence or prove remote delivery.
 This module is not packaged as a production recovery interface. Operator UI,
 trusted evidence acquisition, known-terminal queue/orphan-ticket reconciliation,
 reviewed release and physical Pi fault acceptance remain unfinished.
+
+
+#### Recorded terminal receipts after lost finish acknowledgement
+
+For a publisher whose queue already committed `delivered` or `not_sent`, use
+`terminal_snapshot(batch_id)` and explicitly select `recorded=True` in the trusted
+recovery helper. This path verifies the retained outcome instead of changing it.
+It writes only an audit review before clearing the authenticated matching
+maintenance uncertainty. A later queue generation or batch is not touched, and
+retrying the same review after interruption remains safe. No release is implied.
+The default uncertain-delivery mode remains separate and cannot substitute for a
+terminal receipt. A reviewed terminal receipt proves local recorded dispatch
+outcome only, not that Dot woke, read messages or replied.
+
+This closes the known-terminal queue recovery gap described above. Admissions
+without a queue batch, historical unattributed tickets, non-invocation signals,
+trusted evidence acquisition, operator UI and physical Pi acceptance remain open.
+The helper is still offline-only and is not a cloud tool or startup operation.

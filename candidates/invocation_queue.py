@@ -163,6 +163,45 @@ class InvocationQueue:
             return dict(account=self.account,batch=batch,state='unknown',chats=len(rows),
                 chats_with_new_arrivals=sum(row['current']>row['claimed'] for row in rows),snapshot=digest)
 
+    def terminal_snapshot(self,batch):
+        """Retained delivery/no-dispatch receipt, independent of later batches.
+
+        This is local acknowledgement evidence, not proof that Dot ran. No chat
+        identifiers are returned, and current pending/claimed work is untouched.
+        """
+        _id(batch)
+        with self.lock:
+            row=self.db.execute('SELECT state FROM batches WHERE id=?',(batch,)).fetchone()
+            if row is None or row['state'] not in ('delivered','not_sent'):
+                raise InvocationQueueError('Terminal invocation receipt required')
+            items=self.db.execute('SELECT chat,generation FROM items WHERE batch=? ORDER BY chat',(batch,)).fetchall()
+            if not 1<=len(items)<=200:raise InvocationQueueError('Invalid terminal invocation receipt')
+            for item in items:
+                if (type(item['chat']) is not str or len(item['chat'])>249
+                        or re.fullmatch(r'[0-9]+(?:-[0-9]+)?@(s\.whatsapp\.net|g\.us)',item['chat']) is None
+                        or type(item['generation']) is not int or not 1<=item['generation']<=2**63-1):
+                    raise InvocationQueueError('Invalid terminal invocation receipt')
+            value=dict(account=self.account,batch=batch,state=row['state'],items=[dict(item) for item in items])
+            digest=hashlib.sha256(json.dumps(value,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+            return dict(account=self.account,batch=batch,state=row['state'],chats=len(items),snapshot=digest)
+
+    def record_terminal_review(self,batch,outcome,*,evidence_digest,expected_snapshot):
+        """Audit a terminal receipt without changing any delivery/queue state."""
+        _id(batch)
+        if (outcome not in ('delivered','not_sent') or any(type(value) is not str
+                or re.fullmatch(r'[a-f0-9]{64}',value) is None for value in (evidence_digest,expected_snapshot))):
+            raise InvocationQueueError('Explicit invocation review evidence required')
+        with self.lock,self.db:
+            receipt=self.terminal_snapshot(batch)
+            if receipt['state']!=outcome or receipt['snapshot']!=expected_snapshot:
+                raise InvocationQueueError('Terminal invocation review binding changed')
+            previous=self.db.execute('SELECT outcome,evidence,snapshot FROM reviews WHERE batch=?',(batch,)).fetchone()
+            if previous is not None:
+                if tuple(previous)!=(outcome,evidence_digest,expected_snapshot):
+                    raise InvocationQueueError('Invocation review conflicts with recorded outcome')
+                return
+            self.db.execute('INSERT INTO reviews VALUES (?,?,?,?)',(batch,outcome,evidence_digest,expected_snapshot))
+
     def resolve_unknown(self,batch,outcome,*,evidence_digest,expected_snapshot):
         """Trusted operator review only; hashes record review, not proof of Slack.
 

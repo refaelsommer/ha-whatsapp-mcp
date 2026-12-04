@@ -9,14 +9,16 @@ from cloud_maintenance_gate import MaintenanceError, _evidence
 
 
 def reconcile_invocation(gate,queue,*,work_id,batch_id,outcome,
-                         maintenance_snapshot,queue_snapshot,evidence_digest):
+                         maintenance_snapshot,queue_snapshot,evidence_digest,recorded=False):
     """Commit queue review before clearing its matching maintenance uncertainty.
 
     Retry with the exact same arguments after interruption. Never clears an
     unattributed ticket, sends a trigger, changes recipients or releases the gate.
+    recorded=True requires a retained terminal receipt; it cannot change that
+    outcome or current queue state. The default reviews an uncertain delivery.
     """
     for digest in (maintenance_snapshot,queue_snapshot,evidence_digest):_evidence(digest)
-    if outcome not in ('delivered','not_sent'):
+    if type(recorded) is not bool or outcome not in ('delivered','not_sent'):
         raise MaintenanceError('Explicit invocation outcome required')
     with gate.lock,queue.lock:
         state=gate.status()
@@ -28,10 +30,13 @@ def reconcile_invocation(gate,queue,*,work_id,batch_id,outcome,
             raise MaintenanceError('Invocation recovery binding changed')
         record=dict(account=gate.account,work_id=work_id,batch_id=batch_id,outcome=outcome,
             maintenance_snapshot=maintenance_snapshot,queue_snapshot=queue_snapshot,evidence=evidence_digest)
+        # Preserve existing unknown-review digests and distinguish receipt mode.
+        if recorded:record['source']='terminal_receipt'
         binding=hashlib.sha256(json.dumps(record,sort_keys=True,separators=(',',':')).encode()).hexdigest()
         if ticket['state']=='done' and ticket['evidence']!=binding:
             raise MaintenanceError('Invocation recovery conflicts with recorded review')
-        queue.resolve_unknown(batch_id,outcome,evidence_digest=binding,expected_snapshot=queue_snapshot)
+        review=queue.record_terminal_review if recorded else queue.resolve_unknown
+        review(batch_id,outcome,evidence_digest=binding,expected_snapshot=queue_snapshot)
         # Separate durable commits deliberately leave maintenance closed if the
         # second fails. Queue's exact review receipt makes recovery idempotent.
         gate.reconcile(work_id,binding)

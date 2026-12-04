@@ -565,3 +565,8 @@ Combined stopped-bundle collection now joins image/exit validators and transport
 with complete second-pass reinspection and no partial public results. The remaining
 collector work is trusted app/run provenance and held restart exclusion, then
 joining preservation/recovery/health evidence into the reviewed operator flow.
+
+Transport native run `47431315413` passed on `a4da5a4`. The actual Unix transport
+and combined collector now also have a focused integration fixture (`17a2c19`),
+with all seven collection tests passing locally; native collector run
+`47431706953` is still pending and predates that additional fixture.

@@ -4083,3 +4083,8 @@ has focused validation only so far. The socket is a fixture, not HA's Docker
 socket; no installed-source authentication or maintenance-barrier claim follows.
 Native runs `47431315413` and `47431706953` were confirmed active during this work
 and were not restarted. No HA changes or notifications.
+
+Transport native run `47431315413` subsequently completed successfully on exact
+source `a4da5a452de795b4a4718b046f5202a75bcd6d65`. Combined collector run
+`47431706953` remains active. The later Unix integration fixture in `17a2c19`
+is not covered by these earlier-source runs.

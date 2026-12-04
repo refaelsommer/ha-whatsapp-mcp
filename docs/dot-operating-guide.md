@@ -29,6 +29,24 @@ account's token, aliases or approvals.
 - Server capability, local command availability, recipient eligibility and user
   approval are distinct. A successful `tools/list` proves only server capability.
 
+## Operator maintenance tools and source changes
+
+Repository scripts such as `cloud_collect_preservation.py`, `cloud_prepare_setup.py`
+and offline recovery commands are for a separately authorized maintenance
+operator. They are not WhatsApp MCP tool names, are not exposed by the private
+cloud plugins, and do not belong in ordinary invocation/reply automation. They
+may require protected keys, Supervisor access and app data roots that your cloud
+runtime does not possess. Use your discovered, authorized WhatsApp tools for the
+user's task; report the exact missing capability if discovery or scope blocks it.
+
+A Git push, passing native test, prepared report or local journal entry does not
+change your runtime catalog or renew a grant. The optional gateway review page
+reports configuration only; it does not prove account health or authorize a send.
+See [current migration status](ha-cloud-implementation-plan.md#current-engineering-and-remaining-gates)
+and the [operator collection contract](unified-cloud-setup.md#operator-preservation-collection-not-a-cloud-tool)
+when explaining the distinction. Never request or copy maintenance credentials
+into a task prompt as a workaround for an unavailable runtime tool.
+
 ## Direct test reports are not Dot execution evidence
 
 An operator may use the [direct delivery probe](direct-delivery-probe.md) to

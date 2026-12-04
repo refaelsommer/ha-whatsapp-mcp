@@ -22,6 +22,13 @@ update HA images or Dot's approved tool inventory. The
 [operator-only recovery guide](docs/cloud-invocation-recovery.md) is an offline
 maintenance reference, not a set of cloud tools or permission for Dot to run them.
 
+Unpublished source also includes an optional gateway review panel and
+[operator preservation collection](docs/unified-cloud-setup.md#operator-preservation-collection-not-a-cloud-tool).
+The collector compares bound Supervisor settings and explicitly inventoried
+protected files without emitting their contents. Native synthetic checks exercise
+file drift refusal through the rollout journal. These additions do not install
+a panel, expose a new Dot tool or supply live deployment approval.
+
 Experimental HAOS wrapper for [Stephan Meijer's whatsapp-mcp](https://github.com/StephanMeijer/whatsapp-mcp), pinned to 0.6.1. For authorized personal accounts only. Unofficial companion protocol may cause WhatsApp account restriction. No affiliation with WhatsApp or upstream.
 
 ## Start here — current behavior
@@ -172,9 +179,10 @@ account's private automatic map, merged with its manual map. Slack does not
 receive or resolve this mapping. Version 0.1.16 did not provide MCP alias resolution. Version 0.1.17 resolves
 automatic tags directly in existing MCP tools; see the guide below. Do not infer permission to send from a watch entry.
 
-**Update:** install version 0.1.16 for Person A and Person B in HA. Installing
-the software requires the normal app restart; registering subsequent chats
-does not. Keep each app's persistent data to preserve its automatic tags.
+**Historical rollout:** version 0.1.16 introduced this registration behavior and
+required the normal app restart when installed. Subsequent chat registrations
+required no restart. Use the current release and setup guidance above for present
+installation decisions; preserve each app's persistent data and automatic tags.
 
 **Validation:** local socket/webhook and registry tests cover save-before-send,
 empty manual maps, tag reuse, persistence, ordinary activity routing, independent

@@ -740,3 +740,9 @@ The native preservation fixture now covers the operator entry point, real key
 loading, root-binding failure and missing-key non-regeneration, with private
 stdin/output checks. Its exact-source run must pass before claiming those added
 checks verified. No live environment configuration is implied.
+
+
+Operator implementation native run `47442373200` passed; expanded entry-point
+fixture run `47442672862` remains active. README and Dot guide now distinguish
+operator collection from discovered cloud tools, and the obsolete historical
+0.1.16 installation imperative has been removed. No code/deployment change.

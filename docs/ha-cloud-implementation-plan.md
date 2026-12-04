@@ -1150,3 +1150,15 @@ pass. Additional process-kill/power-loss and native image tests, ledger retireme
 operator documentation acceptance and independent Dot evidence remain open. The
 previous native run at af7914c predates this change. Installed 0.1.30 behavior and
 all live permissions are unchanged. See the candidate section in the media guide.
+
+### Download crash tests and Dot conversation clarification
+
+All six synthetic force-kill recovery cases passed: Person A/B at queued, ready
+and released boundaries, persistent ID/state, no replacement-key dispatch/refetch,
+lock reacquisition and no named fixture payload. Native validation of this newer
+recovery revision remains pending.
+
+The owner clarified that Dot's latest stale-metadata check used the existing
+conversation, not a new one. The documented fresh-conversation diagnostic remains
+unperformed; no evidence establishes that it succeeds or fails yet. No WhatsApp
+tool was called and no server/grant change is justified by this clarification.

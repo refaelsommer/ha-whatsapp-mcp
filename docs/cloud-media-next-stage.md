@@ -483,3 +483,15 @@ no refetch, exclusive manager ownership and malformed/unsafe record rejection.
 These do not establish real process-kill/power-loss behavior, live provider recovery,
 native image acceptance or retention/compaction policy for expired ledger metadata.
 Those remain production gates before deployment of this candidate.
+
+### Abrupt-process recovery evidence
+
+A new synthetic subprocess regression now covers both account identities at
+queued, ready and released boundaries. The parent force-kills the child while it
+owns the ledger lock (and an open unlinked payload at queued/ready). A fresh manager
+then reacquires the lock, returns the same job ID as interrupted/released, rejects
+replacement keys and byte reads, and starts no fetch worker. All six scenarios
+pass and leave no named payload in the inspected fixture directory. Child test
+storage is contained under the parent's temporary directory and removed afterward.
+This establishes local process-death recovery, not host power-loss, native HA
+shutdown, physical disk erasure or production transfer acceptance.

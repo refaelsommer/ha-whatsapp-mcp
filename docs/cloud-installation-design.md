@@ -248,3 +248,21 @@ remains unknown and needs separately authorized recovery; there is no automatic
 rollback or resend. Four additional fixture tests cover these paths, restart,
 no duplicate submission and configuration drift after reconciliation. This is
 operator-library coverage, not approved live HA recovery or Dot acceptance.
+
+
+## Recheck earlier components during a partial rollout
+
+A journal entry marked verified is historical evidence. Before submitting,
+verifying or explicitly reconciling a later component, the coordinator now
+re-observes every earlier verified component and checks its reviewed target
+image, preserved configuration and health. Drift stops that action without
+resubmitting any completed update. Freshness and active maintenance approval
+are checked across the sequence; slow observations cannot reuse an expired
+preflight or complete a verification chain lasting more than 30 seconds.
+
+Five regression fixtures cover image/configuration/health drift, stale checks,
+and a blocked later-account reconciliation. These are sequential observations,
+not an atomic snapshot or lock against outside HA administrators. The required
+live maintenance barrier must still prevent conflicting operations throughout
+the rollout. Restoring a matching observed state allows progress under the same
+still-active approval; this does not authorize an automatic repair or downgrade.

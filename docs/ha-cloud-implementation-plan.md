@@ -2448,3 +2448,16 @@ Native validation run `47388893432` is queued for source
 `2ff6a3cc9e60038db83fff513732f36ad68db2c9`, covering the new internal HTTP transport
 and explicit reconciliation in addition to the existing full suite. No native
 result is claimed yet; no publication or deployment was requested.
+
+
+### Partial rollout drift checks — December 4
+
+Before submitting/verifying/reconciling the next component, the coordinator now
+freshly checks earlier verified components against their expected target image,
+configuration fingerprint and health. Five regression fixtures cover image,
+configuration and health drift, expiry of the multi-component freshness window,
+and unknown-outcome reconciliation while an earlier account has changed.
+The complete local Python suite passes all 297 tests.
+No automatic repairs, deployment, permissions or live HA calls were added.
+The live maintenance barrier is still required; sequential checks do not provide
+an atomic lock against external administrators.

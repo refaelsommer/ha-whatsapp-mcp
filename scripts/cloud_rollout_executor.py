@@ -57,6 +57,19 @@ class RolloutExecutor:
             raise ValueError('Fresh component observation unavailable')
         return result['observation']
 
+    def _verify_previous(self, role):
+        """A persisted verification is historical evidence, not current health."""
+        started = self._now()
+        for row in self.journal.status()['components']:
+            if row['role'] == role: break
+            if row['state'] != 'verified': raise ValueError('Earlier component unverified')
+            if not self._active(): raise ValueError('Maintenance approval inactive')
+            slug = self.journal.spec['bindings'][row['role']]['slug']
+            observation = self._observe(slug)
+            if not self._active(): raise ValueError('Maintenance approval inactive')
+            self.journal.verify(row['role'], observation)
+        return started
+
     def _preflight(self, slug):
         result = self.adapter.preflight(slug, self.approval.recovery_reference)
         fields = {'observed_at', 'recovery_reference', 'recovery_verified', 'jobs_quiescent'}
@@ -97,7 +110,9 @@ class RolloutExecutor:
             action = next(step['proposed_action'] for step in self.journal.spec['steps'] if step['component']==role)
             if state == 'verify' or (state == 'pending' and action == 'verify_existing'):
                 try:
+                    checked = self._verify_previous(role)
                     observation = self._observe(slug)
+                    if not 0 <= self._now()-checked <= 30: raise ValueError('Component checks became stale')
                     if not self._active(): return self._report('maintenance_approval_inactive', role)
                     self.journal.verify(role, observation)
                 except Exception:
@@ -107,6 +122,7 @@ class RolloutExecutor:
             try:
                 preflight = self._preflight(slug)
                 if preflight is None: return self._report('maintenance_preconditions_unverified', role)
+                self._verify_previous(role)
                 observation = self._observe(slug)  # Fresh store/baseline check last.
                 if not self._active(): return self._report('maintenance_approval_inactive', role)
                 if not self._fresh(preflight['observed_at']): return self._report('maintenance_preconditions_unverified', role)
@@ -151,6 +167,7 @@ class RolloutExecutor:
             try:
                 preflight = self._preflight(slug)
                 if preflight is None: return self._report('maintenance_preconditions_unverified', role)
+                self._verify_previous(role)
                 observation = self._observe(slug)
                 if not self._active(): return self._report('maintenance_approval_inactive', role)
                 if not self._fresh(preflight['observed_at']):

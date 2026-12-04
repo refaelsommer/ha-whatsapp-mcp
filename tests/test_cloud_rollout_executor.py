@@ -230,3 +230,52 @@ class RolloutExecutorTests(unittest.TestCase):
         self.assertEqual(self.executor.reconcile_current()['result'],'reconciliation_not_applicable')
         self.assertEqual(len(self.adapter.calls),count)
         self.assertEqual(self.journal.status()['reconciliations'],[])
+
+    def test_previous_component_image_drift_blocks_next_submission(self):
+        for _ in range(3): self.executor.advance()
+        target=copy.deepcopy(self.adapter.current['person-a'])
+        self.adapter.current['person-a']=self.journal.expected['person-a']['before']
+        self.assertEqual(self.executor.advance()['result'],'maintenance_preconditions_unverified')
+        self.assertEqual(len(self.submissions()),1)
+        self.assertEqual(self.journal.status()['components'][1]['state'],'pending')
+        self.adapter.current['person-a']=target
+        self.assertEqual(self.executor.advance()['result'],'operation_submitted')
+        self.assertEqual(len(self.submissions()),2)
+
+    def test_previous_component_config_and_health_drift_blocks_next_verification(self):
+        for _ in range(5): self.executor.advance()
+        original=self.adapter.observe
+        for field, value in [('configuration_digest','f'*64),('healthy',False)]:
+            def changed(slug):
+                result=original(slug)
+                if slug=='fixture_person_a': result['observation'][field]=value
+                return result
+            self.adapter.observe=changed
+            self.assertEqual(self.executor.advance()['result'],'component_verification_unavailable')
+            self.assertEqual(self.journal.status()['components'][1]['state'],'verify')
+        self.adapter.observe=original
+        self.assertEqual(self.executor.advance()['result'],'component_verified')
+        self.assertEqual(len(self.submissions()),2)
+
+    def test_previous_component_checks_cannot_age_preflight_before_submit(self):
+        for _ in range(3): self.executor.advance()
+        self.adapter.observe_delay=16  # A and B observations take 32 seconds.
+        self.assertEqual(self.executor.advance()['result'],'maintenance_preconditions_unverified')
+        self.assertEqual(len(self.submissions()),1)
+        self.assertEqual(self.journal.status()['components'][1]['state'],'pending')
+
+    def test_previous_component_drift_also_blocks_unknown_reconciliation(self):
+        for _ in range(3): self.executor.advance()
+        self.adapter.lost_receipt=True;self.executor.advance()
+        self.adapter.current['person-a']=self.journal.expected['person-a']['before']
+        self.assertEqual(self.executor.reconcile_current()['result'],'reconciliation_evidence_unavailable')
+        self.assertEqual(self.journal.status()['components'][1]['state'],'unknown')
+        self.assertEqual(self.journal.status()['reconciliations'],[])
+        self.assertEqual(len(self.submissions()),2)
+
+    def test_verification_chain_must_remain_fresh(self):
+        for _ in range(5): self.executor.advance()
+        self.adapter.observe_delay=16
+        self.assertEqual(self.executor.advance()['result'],'component_verification_unavailable')
+        self.assertEqual(self.journal.status()['components'][1]['state'],'verify')
+        self.assertEqual(len(self.submissions()),2)

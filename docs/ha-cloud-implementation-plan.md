@@ -2925,3 +2925,7 @@ Native run `47400020997` passed all four jobs for `615e892`, including the worke
 client's lost-confirmation cases. Provider-worker run `47400589138` has passed
 both PostgreSQL jobs; architecture test/build jobs remain running. Neither run
 includes this newer archive-worker hook.
+
+Native run `47401005014` is queued for
+`319fa49e611bdd96cfe0f3f8822374e6ae240499`, including optional archive-worker
+maintenance accounting. Result pending; no publication or live deployment.

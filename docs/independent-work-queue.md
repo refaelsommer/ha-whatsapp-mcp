@@ -40,14 +40,16 @@ no questions or blocked status while independent work remains.
   preserve existing permissions. Native lifecycle validation passed run 47369548283;
   approved live recovery acceptance remains. This work is newer than the
   already-published 0.1.31 images.
-- [ ] Define and implement safe metadata retention/compaction without erasing
+- [x] Define and implement safe metadata retention/compaction without erasing
   retry tombstones while replay remains possible.
   Non-destructive compaction and bounded account-local audit review are tested,
   including old schemas and retained reconciliation history. Safe retirement
   now retains all evidence while removing completed jobs from admission counting
   30 days after grant expiry. Unknown outcomes never retire; a separate total
   retained-record cap fails closed. Deleting metadata remains unsupported and
-  needs durable replacement tombstones; native validation of this change remains.
+  would require durable replacement tombstones. Native run 47374174942 passed
+  both architectures. This bounded, non-deleting retention policy remains a
+  candidate; actual Pi sizing and deployment are external gates.
 - [ ] Complete optional capability/recipient/source authorization cases and
   message-fidelity coverage for text, captions, quotes, edits and reactions.
   Cloud argument checks now reject duplicate keys and alternate case spellings

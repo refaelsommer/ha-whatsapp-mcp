@@ -26,7 +26,7 @@ The single-use fix also rejects a different request key for the same file grant.
 
 | Evidence | Proven scope |
 | --- | --- |
-| Current source-only candidate | 221 local Python tests passed at `79d1bce`, including retirement and retained reconciliation evidence. Native validation run 47374174942 is pending. Earlier native source `e1313ec` passed ARM64/AMD64 and PostgreSQL reaction checks. See the main plan for revision-specific coverage; newer source is not in published 0.1.31. |
+| Current source-only candidate | 221 local Python tests passed at `79d1bce`, including retirement and retained reconciliation evidence. Native run 47374174942 passed all four architecture/PostgreSQL jobs for that source. Newer argument-parser changes are under separate validation. See the main plan for revision-specific coverage; newer source is not in published 0.1.31. |
 | [Native run 47349198746](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47349198746), source `0e390cf` | ARM64 and AMD64 passed with reactions enabled: 151 Python tests each, patched Go suites, account/gateway candidate images and tunnel/TLS checks. Later account-TMPDIR inspector correction is covered only by four local audit tests. No publication or deployment. |
 | [Native run 47330612157](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47330612157), source `b3f2425` | ARM64 and AMD64 passed, including both account images, gateway, real tunnel integration and TLS route checks. Predates the single-use fix. |
 | [Native run 47331551494](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47331551494), source `19bd206` | ARM64 and AMD64 passed: single-use fix, both account images and media-sized/interrupted TLS upload checks. |

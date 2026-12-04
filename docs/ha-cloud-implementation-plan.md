@@ -2100,3 +2100,17 @@ cover both ordering variants, uppercase, duplicate exact keys, nested duplicates
 and an unambiguous control. All five patched Go package suites pass with reaction
 support enabled. No live calls or grants changed. Published 0.1.31 does not include
 this correction; native validation of source `79d1bce` predates it.
+
+### Native retention acceptance passed; parser validation started
+
+Run 47374174942 completed successfully for source
+`79d1bced3c7eef4daa79079a7912a71625c0f444`: both architecture jobs and both
+PostgreSQL reaction jobs passed. Logs confirm 221 Python tests per architecture,
+patched Go MCP suites and candidate builds. This covers retirement and TLS
+Unicode/edited-caption/reply tests, not the later parser correction.
+
+Run [47374825551](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47374825551)
+now validates `1ac8962` with the argument-parser correction and reactions enabled.
+It is pending; no publication, live scope or deployment occurred. The retention
+engineering checklist is complete for the documented bounded non-deleting
+policy. Actual HA storage sizing/cleanup and approved rollout remain external.

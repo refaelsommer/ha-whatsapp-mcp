@@ -14,7 +14,7 @@ completion handshake. Invocation recovery has correlated inspection, exact saved
 review requests and an offline resume command. These changes are not included in
 the published 0.1.33 / 0.0.11 images or the last verified installed 0.1.30 / 0.0.8.
 
-The latest full Python suite passed 558 tests. Integrated lifecycle native run
+The latest full Python suite passed 564 tests. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
 on ARM64 and AMD64. Offline runtime-review run `47429463688` also passed. Container-exit observation run `47430139661` passed on `1308e06`. Keep the active
 [source/deployment status table](ha-cloud-implementation-plan.md#current-engineering-and-remaining-gates)
@@ -559,3 +559,9 @@ Restricted operator transport is now implemented in `cloud_docker_inspection.py`
 and tested with local Unix HTTP fixtures. The remaining collector work is trusted
 HA app/run binding, image/exit validator orchestration and deployment-boundary
 selection, followed by actual Pi evidence; the transport is not live-wired.
+
+
+Combined stopped-bundle collection now joins image/exit validators and transport,
+with complete second-pass reinspection and no partial public results. The remaining
+collector work is trusted app/run provenance and held restart exclusion, then
+joining preservation/recovery/health evidence into the reviewed operator flow.

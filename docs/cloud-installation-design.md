@@ -1709,3 +1709,24 @@ held restart barrier, or narrow the engine credential's actual authority. An
 owner-selected execution boundary, installed Engine version verification,
 trusted app/run binding and collector orchestration are still required. Local
 Unix HTTP fixtures prove transport behavior, not access to a real HA Docker API.
+
+
+### Combined stopped-bundle collection
+
+`cloud_container_collection.collect_stopped_bundle` composes the restricted
+transport's `inspect_container`/`inspect_image` interface with the reviewed-image
+and exact-run exit validators. It validates and copies all three expected
+bindings before I/O, requires the specified reviewed bundle/platform, reads each
+container and image, then re-reads every container. Changed run/finish/image
+identities, running/unclean states, incomplete results, backward clocks and a
+collection longer than 30 seconds fail as one operation without a partial report.
+
+Only redacted validator results leave collection; raw environment, mounts, names,
+health logs and backend errors do not. The second pass detects changes observed
+during collection but cannot exclude a later restart. Injected transports and
+expected bindings still need trusted provenance. `source_authenticated`,
+`live_barrier_verified`, `execution_authorized` and preservation verification
+remain false. No setup preflight may promote this report to approval by itself.
+This is callable operator-side composition, not a new cloud tool or HA startup
+path. Actual HA source binding, the held maintenance barrier and recovery evidence
+remain separate unfinished requirements.

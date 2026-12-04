@@ -256,3 +256,8 @@ Optional upload staging accounting is implemented and passes ten real-controller
 fixtures. It retains tickets through receiving/verified stages and concurrent
 provider work; startup/factory activation, idle-expiry scheduling and recovery
 remain open alongside the other maintenance integration tasks.
+
+Optional upload/provider participants are now integrated into MediaService's v1
+and v2 construction paths. Existing worker polling settles idle uploads and
+post-drain shutdown cancels staging; actual daemon credential/provisioning wiring
+remains open. No HA configuration has activated these dependencies.

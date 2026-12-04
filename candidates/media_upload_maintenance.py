@@ -16,6 +16,7 @@ class MaintainedUploads:
         self.controller, self.participant = controller, participant
         self.lock, self.begin_lock = threading.RLock(), threading.Lock()
         self.active, self.tickets, self.uncertain = 0, {}, set()
+        self.closed = False
 
     @property
     def account(self): return self.controller.account
@@ -29,7 +30,12 @@ class MaintainedUploads:
     @property
     def fingerprint(self): return self.controller.fingerprint
 
-    def pending(self): return self.controller.pending()
+    @property
+    def payloads(self): return self.controller.payloads
+
+    def pending(self):
+        self.settle()
+        return self.controller.pending()
 
     def _settle(self):
         # lock held; no call can enter while checking cleanup and recording finish.
@@ -49,7 +55,9 @@ class MaintainedUploads:
             except Exception: pass  # controller retains active/unknown; requires review
 
     def _run(self, function, *args, **kwargs):
-        with self.lock: self.active += 1
+        with self.lock:
+            if self.closed: raise TransferError('Upload staging is closed')
+            self.active += 1
         try: return function(*args, **kwargs)
         except Exception:
             with self.lock:
@@ -111,3 +119,13 @@ class MaintainedUploads:
     def settle(self):
         """Trusted expiry sweep; does not cancel active jobs or grant admission."""
         with self.lock: self._settle()
+
+    def close_staging(self):
+        """After listener/worker drain: cancel staging and account for cleanup."""
+        with self.lock:
+            self.closed = True
+            if self.active: return False
+            for job, state in list(self.tickets.items()):
+                if state == 'admitted': self.ledger.cancel(self.account, job)
+            self._settle()
+            return 'admitted' not in self.tickets.values()

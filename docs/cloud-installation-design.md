@@ -702,3 +702,28 @@ media module copy rule but is not enabled by daemon startup. Trusted periodic
 `settle()` calls are needed for idle expired uploads; complete shutdown, recovery,
 v2 factory wiring and controller provisioning remain unfinished. No automatic
 release of uncertain work or new permission is implied.
+
+### Coordinator integration of upload/provider accounting
+
+MediaService now accepts an optional trusted `maintenance` dependency mapping
+with exactly distinct `upload` and `provider` participants. This is a Python
+construction dependency, not an HA option or caller-supplied MCP argument. None
+preserves existing behavior. Both v1 exact-file controllers and v2 per-job
+controllers receive upload tracking; the provider worker receives its separate
+participant. V2 begin retries reuse the existing controller/ticket rather than
+constructing a new wrapper. Multiple jobs retain independent tickets.
+
+The existing worker loop now reaches upload expiry settlement through pending:
+v1 explicitly settles before listing jobs, while v2 checks each controller's
+terminal state. Shutdown still closes the socket first and waits for workers.
+Only after drain does it close staging admission, cancel receiving/verified jobs,
+release payloads and record their outcomes. A timed-out send retains both upload
+and provider tickets and the payload. Repeating close may finish a later drain;
+it never reopens admission. Unknown tickets still require controller review.
+
+Six service fixtures cover both accounts/protocols, idle expiry, staging shutdown,
+in-flight sends, multiple v2 jobs and invalid participant mappings. All use real
+maintenance SQLite/Unix IPC and a synthetic provider. Daemon credential loading
+and trusted participant provisioning remain unwired, so no deployed service has
+been switched to this dependency. Whole-system stop safety still needs the Go,
+invocation, recovery and operator integrations.

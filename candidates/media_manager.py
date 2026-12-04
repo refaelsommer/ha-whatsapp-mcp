@@ -7,25 +7,32 @@ import threading
 import time
 
 from media_controller import MediaController
+from media_upload_maintenance import MaintainedUploads
 from media_ledger import TransferError
 
 TERMINAL = {'expired', 'cancelled', 'interrupted', 'succeeded', 'unknown_outcome'}
 
 
 class MediaManager:
-    def __init__(self, policy, ledger, payloads, provider, clock=time.time):
+    def __init__(self, policy, ledger, payloads, provider, clock=time.time, *, upload_maintenance=None):
+        if upload_maintenance is not None and not all(callable(getattr(upload_maintenance, name, None)) for name in ('admit','finish')):
+            raise TransferError('Upload maintenance participant required')
+        self.upload_maintenance, self.closed = upload_maintenance, False
         self.policy, self.ledger, self.payloads, self.provider = policy, ledger, payloads, provider
         self.account, self.fingerprint, self.clock = policy.account, policy.fingerprint(), clock
         self.lock, self.controllers = threading.RLock(), {}
 
     def _active(self):
-        if not self.policy.starts <= self.clock() < self.policy.expires:
+        if self.closed or not self.policy.starts <= self.clock() < self.policy.expires:
             raise TransferError('Media policy inactive')
 
     def status(self, job):
         with self.lock:
             result = self.ledger.admitted_status(self.account, job, self.fingerprint)
             if result['state'] in TERMINAL:
+                controller = self.controllers.get(job)
+                if self.upload_maintenance is not None and controller is not None:
+                    controller.status(job)
                 self.payloads.release(self.account, job)
                 self.controllers.pop(job, None)
             return result
@@ -36,9 +43,13 @@ class MediaManager:
             self.pending()  # Reap expired payloads/controllers before admission.
             result, grant = self.ledger.begin_admitted(self.policy, declaration)
             if result['state'] in ('receiving', 'verified'):
-                controller = MediaController(grant, self.ledger, self.payloads, self.provider, self.clock)
+                controller = self.controllers.get(result['job'])
+                if controller is None:
+                    controller = MediaController(grant, self.ledger, self.payloads, self.provider, self.clock)
+                    if self.upload_maintenance is not None:
+                        controller = MaintainedUploads(controller, self.upload_maintenance)
+                    self.controllers[result['job']] = controller
                 result = controller.begin(declaration['request_key'])
-                self.controllers[result['job']] = controller
             return self.status(result['job'])
 
     def _controller(self, job):
@@ -97,3 +108,12 @@ class MediaManager:
             return controller.execute(job, should_stop)
         finally:
             self.status(job)
+
+    def close_staging(self):
+        with self.lock:
+            self.closed = True
+            drained = True
+            for controller in list(self.controllers.values()):
+                if self.upload_maintenance is not None:
+                    drained = controller.close_staging() and drained
+            return drained

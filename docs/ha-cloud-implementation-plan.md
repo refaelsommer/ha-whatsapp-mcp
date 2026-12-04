@@ -3041,3 +3041,20 @@ both completed successfully. Neither includes this newer Python upload wrapper.
 Native run `47404058648` is queued for
 `8dee741795d0344a3750fcd20b525dfd89f75db8`, including upload staging maintenance.
 Result pending; this workflow does not publish or install images.
+
+### Upload tracking integrated into coordinator construction — December 4
+
+Wired optional trusted upload/provider participants into MediaService for both
+protocols. V2 factories preserve per-job wrappers across retries and settle before
+removing terminal controllers. The existing worker loop handles idle expiry;
+shutdown closes admission, drains workers, then cancels staging and releases it.
+Timeout during send keeps both tickets active and the payload intact. No new HA
+option, credential source, daemon activation or live change was added.
+
+The first four service tests passed. Added in-flight shutdown and multiple-v2-job
+cases: all six service tests and all 384 Python tests passed. Production participant
+provisioning, daemon and Go startup wiring, invocation buffering and recovery
+remain unfinished. HA notifications remain muted.
+
+Earlier native run `47404058648` passed both PostgreSQL jobs; architecture jobs
+are still running. That source does not include this coordinator integration.

@@ -378,3 +378,10 @@ fixtures use a fake Slack sink and verify migrated-alias publication, held-gate
 pending receipt, unknown acknowledgement persistence and wrong-account/config
 rejection. Parent launch/pipe/descriptor handling, backend registry cutover and
 ordered shutdown remain unwired. No live Slack request occurred.
+
+
+Parent-side durable publisher launch now bounds stdin transfer/readiness, inherits
+only the event descriptor and transfers socket ownership only after success.
+Five real-child/fake-Slack A/B fixtures passed; controller supervision fixtures
+also pass after sharing readiness/exit handling. Actual HA parent integration,
+registry path cutover and coordinated shutdown remain open, with no live changes.

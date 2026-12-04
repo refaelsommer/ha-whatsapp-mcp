@@ -1172,3 +1172,30 @@ private sockets with an explicitly fake Slack sink; no test contacts Slack or
 proves deployed UID switching. Parent pipe/descriptor ownership, process launch,
 backend registry-path selection, health monitoring and coordinated drain remain
 to be wired before HA activation.
+
+
+### Parent-side durable publisher launch
+
+`InvocationChild(account, uid, gid, configuration, event_socket)` packages the
+publisher startup contract for a trusted parent. It validates and serializes the
+bounded configuration, launches through su-exec with a minimal environment,
+passes only the event descriptor explicitly, and streams credentials over stdin.
+The pipe is nonblocking and startup has one monotonic deadline spanning input and
+readiness; a child that does not read or signal readiness cannot hang startup.
+The exact `invocation_publisher_ready` line is required. No configuration bytes or
+Slack credentials appear in the command or child environment.
+
+After readiness, the parent closes its event socket and startup pipes: ownership
+has transferred to the child. On failure the child is reaped but the caller's
+event socket remains open for cleanup; fallback publication is not authorized.
+`check()` detects an exited/stopped child, and `stop()` preserves clean versus
+forced/nonzero outcomes without restart. Controller and publisher share the
+PrivateChild readiness/exit implementation; their launch/configuration contracts
+remain separate.
+
+Five parent-launch fixtures execute actual publisher children with fake Slack
+sinks for both accounts, validate socket handoff, blocked input/readiness cleanup
+and unexpected exit, and assert the production command/environment shape. They
+run under the test UID, not a deployed su-exec identity change. Both candidate
+images package the helper. The generated HA parent still needs the actual calls,
+registry-path cutover, monitoring and ordered drain before activation.

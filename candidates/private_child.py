@@ -1,0 +1,64 @@
+"""Shared local child readiness/exit ownership; no automatic process launch."""
+import math
+import os
+import selectors
+import subprocess
+import threading
+import time
+from cloud_maintenance_gate import MaintenanceError
+
+
+def _timeout(value, maximum, *, zero=False):
+    if (type(value) not in (int, float) or not math.isfinite(value)
+            or not (0 <= value <= maximum if zero else 0 < value <= maximum)):
+        raise MaintenanceError('Invalid private process deadline')
+    return value
+
+
+class PrivateChild:
+    def __init__(self):
+        self.process = None
+        self._lock = threading.RLock()
+        self._stopped = False
+        self._clean = False
+
+    def _ready(self, timeout, marker):
+        expected = (marker+'\n').encode()
+        deadline = time.monotonic()+timeout
+        data = b''
+        with selectors.DefaultSelector() as selector:
+            selector.register(self.process.stdout,selectors.EVENT_READ)
+            while True:
+                remaining = deadline-time.monotonic()
+                if remaining <= 0 or self.process.poll() is not None:
+                    raise MaintenanceError('Private worker readiness unavailable')
+                if not selector.select(remaining):
+                    raise MaintenanceError('Private worker readiness unavailable')
+                part = os.read(self.process.stdout.fileno(),len(expected)+1-len(data))
+                data += part
+                if not part or len(data)>len(expected) or not expected.startswith(data):
+                    raise MaintenanceError('Private worker readiness unavailable')
+                if data == expected:
+                    if self.process.poll() is not None: raise MaintenanceError('Private worker already exited')
+                    return
+
+    def check(self):
+        with self._lock:
+            if self._stopped or self.process is None or self.process.poll() is not None:
+                raise MaintenanceError('Private worker unavailable; stop dependent work')
+
+    def stop(self, timeout=45):
+        _timeout(timeout,65,zero=True)
+        with self._lock:
+            if self._stopped: return self._clean
+            forced = False
+            if self.process is not None:
+                if self.process.poll() is None:
+                    self.process.terminate()
+                    try: self.process.wait(timeout=timeout)
+                    except subprocess.TimeoutExpired:
+                        forced = True
+                        self.process.kill(); self.process.wait(timeout=5)
+                self._clean = not forced and self.process.returncode == 0
+            self._stopped = True
+            return self._clean

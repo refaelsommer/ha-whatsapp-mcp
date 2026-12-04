@@ -3509,3 +3509,28 @@ publisher-process fixtures. `git diff --check` passed.
 Native run `47415825040` is queued for
 `d1cc8977a6e313219cc848beec7e4d1ea1e24888`, including durable publisher
 process fixtures and candidate packaging. Result pending; no publication or deployment.
+
+
+### Parent-side publisher supervision — December 4
+
+Registry migration native run `47414965169` passed. Publisher process run
+`47415825040` was still running at this check.
+
+Added InvocationChild with explicit account/UID/GID, bounded nonblocking stdin
+configuration, minimal environment, exact readiness and inherited event socket.
+Successful startup closes the parent's socket and pipes; failure reaps the child
+and preserves the caller socket for cleanup. No credentials enter argv/env and
+no restart/fallback or configuration initialization occurs. Extracted shared
+PrivateChild readiness/check/stop behavior while retaining separate controller
+and publisher startup contracts.
+
+Five new subprocess-backed A/B fixtures passed using fake Slack sinks; tests cover
+actual pipe input, socket ownership transfer, wrong readiness, a child that never
+reads, unexpected exit and rejected input before spawn. All six existing controller
+supervisor fixtures passed after the shared-code change. Deployed su-exec identity
+switching, actual HA parent calls, registry cutover and drain sequencing remain
+unverified/unwired. No HA deployment, live Slack/WhatsApp send, permission change
+or notification occurred.
+
+Full Python suite: **479 passed**, including both isolated candidate imports.
+`git diff --check` passed after removing an extra final blank line.

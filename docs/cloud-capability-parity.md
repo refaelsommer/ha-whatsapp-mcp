@@ -183,6 +183,11 @@ is intentionally not marked complete on storage-only evidence.
       partial name/description failure without automatic repetition. All five
       local Go package suites passed. This does not approve or prove any real
       group administration.
+      Sixteen additional synthetic A/B status/call subcases cover the separate
+      status-audience option, caller recipient permission, read-only mode, exact
+      content/call IDs, blocked listing fallback, expiry and lost confirmations
+      without retries. Status coverage here is text-only, not media-status or
+      actual WhatsApp audience verification.
 - [ ] Account selection cannot be supplied to override a plugin’s bound identity.
 - [ ] Feature parity is distinguished from measured media/transport limits.
 - [ ] Document supported constraints and upstream limitations rather than promising

@@ -2575,3 +2575,16 @@ archive/group test additions; their native validation remains pending.
 Native run `47392303367` is queued for `91691a9b325591ccfbf2402f148d06cdf0c1230e`,
 covering the newer archive and conditional group operation tests. No native
 result is claimed yet; this run publishes or deploys nothing.
+
+
+### Status audience and call-action scope — December 4
+
+Added 16 synthetic A/B subcases for text status posting and exact call rejection.
+Tests cover separate status permission despite a recipient allowlist, archived
+caller checks, read-only exposure, required/exact arguments, case variants,
+ungranted listing tools, missing calls, grant expiry and lost confirmations after
+one fake dispatch. Dot guidance now distinguishes broadcast audience from allowed
+recipients and documents the lack of caller/upper-window filters in `list_calls`.
+Text-only tests do not prove media-status or real audience behavior. All five
+local Go package suites passed with cloud scope and reactions enabled. Native
+validation of these newest cases is pending; no real status/call was changed.

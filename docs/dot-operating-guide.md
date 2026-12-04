@@ -572,3 +572,28 @@ Cloud grants cannot bypass these backend restrictions. No retry key is invented
 for these original tools, and annotations do not authorize retries after a partial
 or uncertain result. Any live group acceptance uses separately approved fixture
 groups/actions; do not change ordinary family/work groups to demonstrate parity.
+
+
+### Status audience and call actions
+
+`post_status` is a broadcast/status action, not a send to one allowed recipient.
+When an allowlist is configured, upstream requires its separate status option;
+that option does not restrict the audience to the allowlist. WhatsApp's status
+privacy settings determine the audience. Obtain explicit approval for the status
+content and audience before requesting this capability. A text-only cloud grant
+must not silently become permission to post an image/video or read a server file.
+A permitted ordinary media send does not authorize a status post. A timeout can
+hide a successful post: never automatically repeat it.
+
+`reject_call` accepts an exact archived `call_id`. The server checks the archived
+caller's recipient permission before dispatch. It does not accept a caller or
+account override from Dot. The pinned MCP can reject calls, not place or answer
+them. A call rejection can take effect before confirmation is lost; do not infer
+that an error means the call is still ringing or repeat an uncertain action.
+
+Neither action grants its corresponding listing tool. `list_calls` accepts
+`since` and `limit`, with no caller filter or upper time bound. It therefore
+cannot serve as a caller-specific or closed-window read without broader explicit
+approval. `list_status_updates` has `from`, `since` and `limit`; omitting `from`
+can return other authors. Do not use broad listings to discover a target when
+only an exact call/status action was approved.

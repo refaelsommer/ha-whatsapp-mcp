@@ -87,6 +87,8 @@ no questions or blocked status while independent work remains.
   exclusion, same-second paging, edits, alias changes and exact read constraints.
   Forty-four synthetic A/B group-admin subcases now cover all five tools,
   capability/recipient/member gates, invite links and partial-change outcomes.
+  Sixteen status/call cases cover broadcast permission, archived caller binding,
+  read-only mode, exact arguments and lost confirmations without resend.
   Dot guidance now distinguishes search relevance and unbounded historical
   scope from approved time-window reads; live acceptance remains open.
 - [ ] Complete one setup experience, compatibility checks and partial-upgrade

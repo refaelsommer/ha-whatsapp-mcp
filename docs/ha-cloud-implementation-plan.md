@@ -2950,3 +2950,20 @@ test/build jobs and both PostgreSQL jobs. This does not verify live wiring.
 
 User instruction reconfirmed: send no Home Assistant notifications of any kind
 until the user explicitly revokes the mute. Continue independent work.
+
+### Actual Go/Python maintenance interoperability — December 4
+
+The Go participant now has a subprocess integration test against the actual
+Python MaintenanceGate SQLite controller and MaintenanceSocket HTTP handler.
+Both synthetic account sockets independently admit the same local work ID;
+foreign credentials, another participant finishing that ID, and an unauthorized
+work kind are rejected. Closing admission blocks new work while existing tickets
+can finish. A known completion permits hold; an unknown completion cannot be
+cleared by a subsequent known finish and continues to block hold. Identical
+finish retries are accepted. The fixture uses only temporary private directories,
+public synthetic credentials and an inherited test-control pipe, not live HA.
+
+All six Go maintenance tests pass locally, including this real cross-language
+case. This establishes protocol interoperability, not download lifecycle wiring,
+production deployment or a complete maintenance barrier. Native architecture
+validation is pending for this source. No notifications or live changes occurred.

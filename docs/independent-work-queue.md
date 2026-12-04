@@ -186,7 +186,8 @@ no questions or blocked status while independent work remains.
   Guarded failures stop retries; default unguarded behavior remains unchanged.
   A Go participant client now implements bounded private-socket admit/finish
   for future original-call/download coverage, with real Unix HTTP fixtures.
-  Cross-language interoperability and actual Go lifecycle wiring remain pending.
+  Cross-language interoperability now passes against the actual Python controller;
+  actual Go lifecycle wiring remains pending.
   Installer UI, coordinated upgrade execution and live partial-upgrade recovery
   remain unfinished.
 - [x] Prepare automated direct-test tooling with exact marker/source binding,
@@ -233,3 +234,10 @@ no questions or blocked status while independent work remains.
 
 These dependencies are not reasons to stop other work. Record evidence in the
 [main plan](ha-cloud-implementation-plan.md) and reconcile this queue as work lands.
+
+## Latest independent evidence
+
+The Go client and actual Python maintenance controller now pass a joint
+subprocess/Unix-socket test for both synthetic accounts, including draining,
+unknown outcomes and account/participant isolation. Download and original-call
+lifecycle wiring remains unfinished; this test does not close those queue items.

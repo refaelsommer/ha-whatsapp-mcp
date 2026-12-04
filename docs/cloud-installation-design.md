@@ -627,3 +627,10 @@ and redirects. These tests are separate from Python-server interoperability and
 actual download lifecycle integration, which remain to complete. The client is
 not provisioned or used by any installed service. It does not establish full
 maintenance coverage or authorize a read/send.
+
+The Go/Python protocol is now exercised together: a Go test launches the actual
+Python controller in a temporary private directory, uses the real Unix HTTP
+endpoint, and checks admission/drain/known/unknown state against SQLite. It also
+checks cross-account credentials and participant isolation. The inherited stdin
+control pipe belongs only to this test fixture; it is not an admin API or runtime
+configuration path. Lifecycle wiring remains required before deployment.

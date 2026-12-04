@@ -1,12 +1,15 @@
 package mcpserver
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -173,5 +176,98 @@ func TestGoMaintenanceClientDeadlineAndRedirect(t *testing.T) {
 				t.Fatal("deadline exceeded or request retried")
 			}
 		})
+	}
+}
+
+// This uses the actual Python SQLite controller and IPC handler, not a Go fake.
+func TestGoMaintenanceClientPythonController(t *testing.T) {
+	repo := os.Getenv("CLOUD_READ_TEST_REPO")
+	if repo == "" {
+		t.Fatal("CLOUD_READ_TEST_REPO required for controller interoperability")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "python3", filepath.Join(repo, "tests/integration/maintenance_interop_fixture.py"))
+	in, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var diagnostics bytes.Buffer
+	cmd.Stderr = &diagnostics
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waited := false
+	t.Cleanup(func() {
+		in.Close()
+		if !waited {
+			cancel()
+			cmd.Wait()
+		}
+	})
+	scanner := bufio.NewScanner(out)
+	if !scanner.Scan() {
+		t.Fatal("controller did not start")
+	}
+	var paths []string
+	if json.Unmarshal(scanner.Bytes(), &paths) != nil || len(paths) != 2 {
+		t.Fatal("invalid fixture paths")
+	}
+	clients := make([]*maintenanceClient, 2)
+	for i, token := range []string{strings.Repeat("a", 32), strings.Repeat("b", 32)} {
+		clients[i], err = newMaintenanceClient(paths[i], token)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if clients[i].Admit(ctx, "same_local_id", "download") != nil {
+			t.Fatal("admission failed")
+		}
+		foreign, _ := newMaintenanceClient(paths[1-i], token)
+		if foreign.Admit(ctx, "foreign", "download") == nil {
+			t.Fatal("cross-account credential accepted")
+		}
+		other, _ := newMaintenanceClient(paths[i], strings.ToUpper(token))
+		if other.Finish(ctx, "same_local_id", false) == nil {
+			t.Fatal("cross-participant finish accepted")
+		}
+		if clients[i].Admit(ctx, "forbidden_kind", "provider") == nil {
+			t.Fatal("unapproved work kind accepted")
+		}
+	}
+	if _, err := fmt.Fprintln(in, "drain"); err != nil {
+		t.Fatal(err)
+	}
+	if !scanner.Scan() || scanner.Text() != "draining" {
+		t.Fatal("controller drain failed")
+	}
+	for i, client := range clients {
+		if client.Admit(ctx, "after_drain", "download") == nil {
+			t.Fatal("admitted while draining")
+		}
+		if client.Finish(ctx, "same_local_id", i == 1) != nil {
+			t.Fatal("finish failed")
+		}
+		if client.Finish(ctx, "same_local_id", i == 1) != nil {
+			t.Fatal("identical finish retry failed")
+		}
+	}
+	if clients[1].Finish(ctx, "same_local_id", false) == nil {
+		t.Fatal("unknown cleared without review")
+	}
+	if _, err := fmt.Fprintln(in, "verify"); err != nil {
+		t.Fatal(err)
+	}
+	if !scanner.Scan() || scanner.Text() != "verified" {
+		t.Fatal("controller verification failed")
+	}
+	in.Close()
+	err = cmd.Wait()
+	waited = true
+	if err != nil {
+		t.Fatalf("controller failed: %v %s", err, diagnostics.String())
 	}
 }

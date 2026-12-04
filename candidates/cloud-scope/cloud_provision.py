@@ -21,6 +21,7 @@ def configure_cloud(options, data_dir, account, legacy_token, uid, gid, env):
     not HA's display label or the manifest. Go validates the actual build/catalog.
     """
     env['HA_DOT_CLOUD_ENABLED'] = 'false'
+    env['HA_DOT_AUTHORIZATION_STATUS'] = 'false'
     env['HA_DOT_CLOUD_ACCOUNT'] = account
     if options.get('cloud_endpoint_enabled', False) is not True:
         return False
@@ -63,6 +64,7 @@ def configure_cloud(options, data_dir, account, legacy_token, uid, gid, env):
         print('Cloud endpoint disabled: protected configuration could not be provisioned.', flush=True)
         return False
     env['HA_DOT_CLOUD_ENABLED'] = 'true'
+    env['HA_DOT_AUTHORIZATION_STATUS'] = 'true' if options.get('cloud_authorization_status_enabled') is True else 'false'
     return True
 
 

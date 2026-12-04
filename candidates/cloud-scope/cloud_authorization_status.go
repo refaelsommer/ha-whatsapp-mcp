@@ -30,7 +30,8 @@ type CloudToolAuthorization struct {
 }
 
 // RegisterCloudAuthorizationStatus is candidate-only, explicitly attached by a
-// caller to a separate cloud server. It is not called by production constructors.
+// caller to a separate cloud server. Candidate startup opts in explicitly;
+// installed releases do not contain this feature.
 // The same grants must also be enforced by CloudScope; no implicit status grant
 // is added. The digest identifies the exact reviewed policy without disclosing it.
 func RegisterCloudAuthorizationStatus(server *mcp.Server, account, policySHA256 string, grants []CloudGrant, clock func() time.Time) error {

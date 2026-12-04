@@ -124,6 +124,8 @@ def prepare(repo, output, account, revision, *, reactions=False):
     config = ensure_config_fields(config, 'schema', '  cloud_media_enabled: bool?\n  cloud_media_config: str?\n')
     config = ensure_config_fields(config, 'options', '  cloud_download_enabled: false\n  cloud_download_config: ""\n')
     config = ensure_config_fields(config, 'schema', '  cloud_download_enabled: bool?\n  cloud_download_config: str?\n')
+    config = ensure_config_fields(config, 'options', '  cloud_authorization_status_enabled: false\n')
+    config = ensure_config_fields(config, 'schema', '  cloud_authorization_status_enabled: bool?\n')
     if reactions:
         config = ensure_config_fields(config, 'options', '  cloud_reaction_read_enabled: false\n')
         config = ensure_config_fields(config, 'schema', '  cloud_reaction_read_enabled: bool?\n')

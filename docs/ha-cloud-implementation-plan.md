@@ -1204,3 +1204,20 @@ validated policy as enforcement; add explicit operator configuration and grants;
 review stable plugin wording and per-phase policy-fingerprint handoffs; test native
 images and independent Dot discovery. Current metadata recovery remains the observed
 pause/resume-plus-propagation event, not this undeployed candidate.
+
+### Authorization status startup integration — unshipped
+
+Candidate build contexts now add `cloud_authorization_status_enabled: false`.
+Successful cloud provisioning maps only an explicit boolean true to the child
+flag; disabled/invalid configuration clears inherited activation. The separate
+manifest-bound cloud constructor registers the optional status tool before catalog
+validation, then strictly validates the same complete manifest before returning
+an endpoint. The digest identifies the exact manifest bytes. Legacy constructors
+and installed releases are unchanged; no status grant is implicit.
+
+Synthetic authenticated TLS tests for both accounts verify explicit-grant-only
+exposure, correct account/policy digest, malformed duplicate-field rejection and
+catalog mismatch rejection when the flag changes. All five patched Go suites and
+150 Python tests pass. This revision still needs native validation, review of
+stable plugin wording/approval handoffs, explicit activation approval and independent
+Dot acceptance. It is not a fix deployed into the active media pilot.

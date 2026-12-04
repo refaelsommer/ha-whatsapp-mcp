@@ -2,7 +2,12 @@ package mcpserver
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -78,6 +83,93 @@ func TestCloudAuthorizationStatusAbsentByDefault(t *testing.T) {
 	for _, tool := range catalog.Tools {
 		if tool.Name == "cloud_authorization_status" {
 			t.Fatal("candidate registered implicitly")
+		}
+	}
+}
+
+func TestCloudAuthorizationStatusApprovedEndpoint(t *testing.T) {
+	for _, account := range []string{"person-a", "person-b"} {
+		for _, allowStatus := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/%t", account, allowStatus), func(t *testing.T) {
+				t.Setenv("HA_DOT_AUTHORIZATION_STATUS", "true")
+				st := interactStore(t)
+				now := time.Now()
+				opts := Options{ReadOnly: true}
+				server, err := New("fixture", &fakeWA{}, st, opts)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err = RegisterCloudAuthorizationStatus(server, account, strings.Repeat("a", 64), nil, nil); err != nil {
+					t.Fatal(err)
+				}
+				a, b := mcp.NewInMemoryTransports()
+				ctx := context.Background()
+				ss, err := server.Connect(ctx, a, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer ss.Close()
+				catalogClient, err := mcp.NewClient(&mcp.Implementation{Name: "status-catalog"}, nil).Connect(ctx, b, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer catalogClient.Close()
+				catalog, err := catalogClient.ListTools(ctx, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				digest, err := CloudCatalogDigest(catalog.Tools)
+				if err != nil {
+					t.Fatal(err)
+				}
+				name := "connection_status"
+				if allowStatus {
+					name = "cloud_authorization_status"
+				}
+				manifest := CloudManifest{Version: 1, Account: account, ApprovalID: "status-fixture", BackendRevision: strings.Repeat("a", 40), CatalogSHA256: digest, Grants: []CloudManifestGrant{{Tool: name, StartsAt: now.Add(-time.Minute), ExpiresAt: now.Add(time.Minute), ArgumentScope: "all_arguments"}}}
+				raw, _ := json.Marshal(manifest)
+				token := strings.Repeat("c", 32)
+				legacy := strings.Repeat("l", 32)
+				create := func(data []byte) (http.Handler, error) {
+					return NewApprovedCloudEndpoint("fixture", &fakeWA{}, st, opts, token, legacy, account, manifest.BackendRevision, data, nil)
+				}
+				if h, err := create([]byte(strings.Replace(string(raw), `"account":`, `"account":"wrong","account":`, 1))); err == nil || h != nil {
+					t.Fatal("status preview bypassed strict manifest validation")
+				}
+				handler, err := create(raw)
+				if err != nil {
+					t.Fatal(err)
+				}
+				tls := httptest.NewTLSServer(handler)
+				defer tls.Close()
+				httpClient := tls.Client()
+				httpClient.Transport = downloadBearerTransport{httpClient.Transport, token}
+				client, err := mcp.NewClient(&mcp.Implementation{Name: "status-client"}, nil).Connect(ctx, &mcp.StreamableClientTransport{Endpoint: tls.URL, HTTPClient: httpClient, MaxRetries: -1, DisableStandaloneSSE: true}, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer client.Close()
+				visible, err := client.ListTools(ctx, nil)
+				if err != nil || len(visible.Tools) != 1 || visible.Tools[0].Name != name {
+					t.Fatal("unexpected approved catalog", err)
+				}
+				var out CloudAuthorizationStatus
+				result := call(t, client, "cloud_authorization_status", map[string]any{}, &out)
+				if !allowStatus {
+					if !result.IsError {
+						t.Fatal("status implicitly granted")
+					}
+					return
+				}
+				expected := sha256.Sum256(raw)
+				if result.IsError || out.Account != account || out.PolicySHA256 != hex.EncodeToString(expected[:]) {
+					t.Fatal("wrong effective policy status")
+				}
+				t.Setenv("HA_DOT_AUTHORIZATION_STATUS", "false")
+				if h, err := create(raw); err == nil || h != nil {
+					t.Fatal("feature toggle bypassed catalog binding")
+				}
+			})
 		}
 	}
 }

@@ -3,9 +3,13 @@ package mcpserver
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"regexp"
 	"time"
 
@@ -80,6 +84,22 @@ func newApprovedCloudEndpointJobs(version string, whatsapp WhatsApp, st *store.S
 		return nil, err
 	}
 	RegisterDownloadJobTools(server, downloads)
+	// Registration precedes catalog binding. No handler is exposed until the same
+	// manifest is strictly validated below against the resulting full catalog.
+	if os.Getenv("HA_DOT_AUTHORIZATION_STATUS") == "true" {
+		var preview CloudManifest
+		if len(manifest) > 65536 || json.Unmarshal(manifest, &preview) != nil {
+			return nil, errors.New("invalid authorization status configuration")
+		}
+		previewGrants := make([]CloudGrant, 0, len(preview.Grants))
+		for _, grant := range preview.Grants {
+			previewGrants = append(previewGrants, CloudGrant{Tool: grant.Tool, StartsAt: grant.StartsAt, ExpiresAt: grant.ExpiresAt, Arguments: grant.Arguments})
+		}
+		digest := sha256.Sum256(manifest)
+		if err := RegisterCloudAuthorizationStatus(server, account, hex.EncodeToString(digest[:]), previewGrants, clock); err != nil {
+			return nil, err
+		}
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	serverT, clientT := mcp.NewInMemoryTransports()

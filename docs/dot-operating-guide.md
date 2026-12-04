@@ -309,7 +309,7 @@ an automatic recovery step.
 
 ### Future authorization-status contract (unavailable in installed apps)
 
-An unregistered candidate `cloud_authorization_status` accepts `{}` and returns
+A default-disabled candidate `cloud_authorization_status` accepts `{}` and returns
 `account`, `policy_sha256`, `observed_at`, `upstream_permissions_checked:false`,
 `whatsapp_access_attempted:false`, and `tools`. Each tool record contains `tool`,
 `state` (active/not_yet_active/expired), `starts_at`, `expires_at`, `argument_scope`
@@ -321,3 +321,12 @@ not verify provider permissions, grant new access, disclose allowed private sour
 or override client approval controls. Its own read grant is required and expires
 normally. No installed plugin exposes it yet; do not attempt to call it or use this
 section as evidence that any current grant changed.
+
+Candidate HA startup now accepts `cloud_authorization_status_enabled: true` only
+after valid cloud provisioning. It overwrites inherited activation flags. The
+status tool is registered before full-catalog validation, and the same exact
+manifest bytes must pass strict validation before the endpoint is exposed. The
+returned digest is SHA-256 of those exact bytes, not normalized JSON. The reviewed
+policy must explicitly grant `cloud_authorization_status`; enabling the option
+alone leaves it hidden/denied. Turning the option off changes the catalog and
+requires the corresponding reviewed policy. This candidate is not installed.

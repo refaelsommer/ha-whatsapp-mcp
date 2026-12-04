@@ -60,7 +60,7 @@ class CloudReleaseConfigTests(unittest.TestCase):
                               '  cloud_download_enabled: false\n', '  cloud_download_config: ""\n',
                               '  cloud_download_enabled: bool?\n', '  cloud_download_config: str?\n'):
                     self.assertEqual(result.count(field), 1)
-                self.assertEqual(result, (REPO / folder / 'config.yaml').read_text())
+                self.assertEqual(result.replace('  cloud_authorization_status_enabled: false\n', '').replace('  cloud_authorization_status_enabled: bool?\n', ''), (REPO / folder / 'config.yaml').read_text())
             output = Path(directory) / 'gateway'
             prepare_gateway(REPO, output)
             self.assertEqual((output / 'config.yaml').read_bytes(),

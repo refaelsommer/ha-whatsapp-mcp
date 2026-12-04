@@ -30,7 +30,18 @@ class CloudProvisionTests(unittest.TestCase):
             env = {'HA_DOT_CLOUD_ENABLED': 'true', 'HA_DOT_CLOUD_ACCOUNT': 'person-other'}
             self.assertFalse(self.configure({}, root, env=env))
             self.assertEqual(list(root.iterdir()), [])
-            self.assertEqual(env, {'HA_DOT_CLOUD_ENABLED': 'false', 'HA_DOT_CLOUD_ACCOUNT': 'person-a'})
+            self.assertEqual(env, {'HA_DOT_CLOUD_ENABLED': 'false', 'HA_DOT_CLOUD_ACCOUNT': 'person-a', 'HA_DOT_AUTHORIZATION_STATUS': 'false'})
+
+    def test_status_option_requires_explicit_boolean_and_valid_cloud(self):
+        for account in ('a', 'b'):
+            for value in (None, False, True, 'true', 1):
+                with tempfile.TemporaryDirectory() as tmp:
+                    env = {'HA_DOT_AUTHORIZATION_STATUS': 'true'}
+                    opts = dict(self.options(account), cloud_authorization_status_enabled=value)
+                    self.assertTrue(self.configure(opts, Path(tmp), account, env))
+                    self.assertEqual(env['HA_DOT_AUTHORIZATION_STATUS'], 'true' if value is True else 'false')
+                    self.assertFalse(self.configure({}, Path(tmp), account, env))
+                    self.assertEqual(env['HA_DOT_AUTHORIZATION_STATUS'], 'false')
 
     def test_both_accounts_write_private_files_and_exact_route(self):
         for account in ('a', 'b'):

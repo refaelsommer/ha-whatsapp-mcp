@@ -3243,3 +3243,7 @@ occurred. Provisioning, drain/recovery and upstream UDP-loss handling remain ope
 
 Native journal run `47408152337` passed all jobs. Dispatcher run `47408741770`
 was still running at the prior check; its final result must be verified.
+
+Native run `47409397184` is queued for
+`4290147c030fba21cad7850bd6a2acb267272de2`, covering both durable publisher loops
+and candidate packaging. Result pending; no publication or live configuration.

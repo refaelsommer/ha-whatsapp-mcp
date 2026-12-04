@@ -52,7 +52,8 @@ Research and constraints: [architecture research](ha-always-on-research.md).
 - [x] Record independently verified Person A/B cloud health evidence.
 - [x] Implement account-isolated, in-memory synthetic jobs with bounded chunk transport.
 - [x] Test retries, limits, concurrency, isolation, SHA-256, expiry and release locally.
-- [ ] Build both architectures, deploy pilot 0.0.4 and refresh both plugin catalogs.
+- [x] Build both architectures (CI 47299592593), deploy pilot 0.0.4 and refresh both plugin catalogs.
+- [x] Verify ChatGPT shows four synthetic write tools and three read tools for each account; permission remains Allow low-risk actions.
 - [ ] Dot proves synthetic write availability and round trips for both accounts.
 - [ ] Dot verifies 30-byte and multi-chunk files, hashes and account isolation.
 - [ ] Dot verifies expiration on a later wake; verify restart behavior separately.
@@ -204,3 +205,8 @@ sequence. A user-input wait or successful pilot is an intermediate checkpoint.
 - Existing WhatsApp apps, sessions and recipient permissions were not modified.
 - No paid upgrade was accepted. Official tunnel documentation did not establish an explicit zero-cost transport guarantee; do not advertise one.
 - Any future server migration must preserve account isolation and repeat the cloud acceptance tests.
+
+Synthetic stage deployment: 2026-12-04, pilot 0.0.4. All 33 local tests and
+both native container builds passed. Existing tunnel identities are unchanged.
+ChatGPT catalog refresh succeeded for both plugins; independent Dot synthetic
+execution is pending. No live WhatsApp routes or permission changes were made.

@@ -34,6 +34,15 @@ restarts, permission expansion or replacing working integrations. Queue a single
 consolidated owner/Dot handoff instead of repeated attention requests while offline.
 The pending download-report request is now answered by the evidence below.
 
+**Standing continuation rule:** from the owner's latest instruction, do not ask
+for input or mark the goal blocked until every task that can proceed independently
+has been exhausted. A dependency on Dot for one stage is not a reason to stop other
+implementation, tests, documentation, release preparation or offline diagnostics.
+Maintain one final list of unavoidable external dependencies. This instruction
+does not waive explicit live-scope approval, permit credential disclosure, or
+authorize changing existing recipient permissions. The full migration remains
+the goal; completing independent preparation alone is not end-to-end completion.
+
 As of **2026-12-04 14:03 UTC**, gateway **0.0.8** and both account apps
 **0.1.30** remain the last verified deployment. The approved receipt-bound
 media download window expired at **14:02:47 UTC** today; no renewal is implied.

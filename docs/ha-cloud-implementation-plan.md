@@ -260,3 +260,14 @@ and container MCP health probe. This is build/runtime evidence only; it does
 not replace Dot's independent tunnel/file tests. No deployment was performed.
 
 Production review: [authorization, staged tools, limits and recovery](cloud-production-stages.md). This is a design, not implemented live access or owner approval.
+
+## Future roadmap — expandable accounts
+
+- [ ] Design an Add WhatsApp account flow for Person C/D/E and beyond, using
+  immutable internal account keys and editable labels.
+- [ ] Verify HA multi-instance packaging, bounded Pi capacity and per-account
+  cloud provisioning; preserve A/B compatibility and strict isolation.
+- [ ] Test third-account setup/removal and migration without changing A/B access.
+
+See [the future account design](cloud-production-stages.md#future-user-added-whatsapp-accounts).
+This is requested future scope, not a prerequisite for the current A/B rollout.

@@ -173,3 +173,35 @@ Supported HA installation orchestration and manual approval requirements must be
 verified before implementing or advertising one-click installation. Setup must
 not require granting the runtime gateway HA administration permissions.
 This UX requirement does not authorize live WhatsApp access or permission changes.
+
+## Future: user-added WhatsApp accounts
+
+Owner-requested future capability: an Add WhatsApp account flow supporting
+Person C, Person D, Person E and more, while the current rollout remains A/B.
+Each account must be legitimately linked by its owner/authorized administrator;
+adding a family label does not grant access to someone else's messages.
+
+The current pilot hard-codes two routes, four tunnel options and two processes.
+Generalization is a moderate architecture/setup change, not just another label.
+
+- Replace fixed A/B branches with a validated account registry keyed by immutable
+  opaque local IDs. Keep editable display labels separate from identity.
+- Preserve existing A/B IDs, routes, tunnel identities and approvals during upgrade.
+- Keep a distinct WhatsApp session/store, credentials, AUTO namespace, recipient
+  policy, job ownership and invocation routing for each registered account.
+- Provision a separate scoped cloud connection per account initially; do not let
+  an arbitrary caller-supplied account parameter select another account's credentials.
+- The Add flow covers account label, isolated runtime provisioning, WhatsApp
+  pairing, secure tunnel/plugin setup, recipient authorization and health tests.
+- Verify HA's supported multiple-instance/app packaging mechanism before choosing
+  runtime provisioning. Do not assume one HA app slug can be installed repeatedly.
+  Avoid copy-pasting one permanent source tree for each child/account.
+- Apply per-account and global transfer quotas; publish a tested capacity for Pi
+  memory/disk/CPU rather than promising unlimited accounts.
+- Support explicit disable/remove with rollback and cleanup of only that account's
+  runtime/keys/jobs; do not silently delete WhatsApp history or backups.
+- Test A/B migration, a third account, duplicate IDs/routes, isolation, renames,
+  partial setup failure and removal without interrupting remaining accounts.
+
+Do not weaken the present authorization gates for extensibility. This is a
+future roadmap item, not authorization to connect additional family accounts.

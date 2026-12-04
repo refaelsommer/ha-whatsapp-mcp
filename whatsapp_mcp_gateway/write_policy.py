@@ -119,7 +119,14 @@ class WriteGateway:
         except Exception:
             raise WriteDenied('Write request denied') from None
 
-    def execute(self, account, job_id):
+    def accounts(self):
+        return tuple(self._bindings)
+
+    def pending(self, account):
+        grant = self._binding(account).grant
+        return self._ledger.pending(account, grant.fingerprint())
+
+    def execute(self, account, job_id, should_stop=lambda: False):
         """Internal worker entry, never a caller-controlled MCP tool.
 
         Returns promptly for duplicate/terminal jobs. No automatic send retries.
@@ -130,6 +137,8 @@ class WriteGateway:
         with self._locks[account]:
             state = self._ledger.status(account, job_id)
             if state['state'] != 'queued':
+                return state
+            if should_stop():
                 return state
             if not self._active(grant):
                 return self._ledger.finish(account, job_id, 'expired' if self._clock() >= utc(grant.expires_at) else 'cancelled')
@@ -144,6 +153,8 @@ class WriteGateway:
                 return self._ledger.finish(account, job_id, 'failed_before_dispatch')
             if not self._active(grant):
                 return self._ledger.finish(account, job_id, 'expired')
+            if should_stop():
+                return self._ledger.status(account, job_id)
             # claim validates the fingerprint; changed configuration cannot send
             # a queued intent from an older policy/recipient/window.
             if not self._ledger.claim(account, job_id, grant.fingerprint()):

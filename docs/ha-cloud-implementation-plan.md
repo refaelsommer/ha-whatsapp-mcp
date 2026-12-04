@@ -401,3 +401,13 @@ and fake senders prove exact message/quote dispatch once per account, retry reus
 preflight denials and account-isolated status. All five Go package suites and 76
 Python tests pass. No live WhatsApp calls occurred. Worker scheduling, protected
 configuration, builds and owner-approved deployment/acceptance are still pending.
+
+
+## Background text workers — 2026-12-04
+
+Implemented per-account background workers over durable queued jobs. Tests cover
+independent accounts, slow dispatch, clean shutdown before send, storage-fault
+halt and restart without resending unknown outcomes. Gateway startup/HTTP wiring
+and protected configuration remain pending. Live status check confirmed both
+account apps running at 0.1.27 and gateway at 0.0.5; local candidate changes have
+not replaced the existing working integrations.

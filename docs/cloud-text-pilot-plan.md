@@ -1,7 +1,7 @@
 # Next candidate: one approved self-chat text per account
 
 Status: durable ledger and bounded write policy implemented and tested offline;
-worker scheduling, startup wiring, native builds and activation
+startup wiring, native builds and activation
 remain pending. Scoped read
 acceptance passed for both accounts. It grants no permission to send messages.
 
@@ -166,3 +166,24 @@ All five Go package suites pass with this integration. The Python suite passes
 76 tests. No real WhatsApp call, HA install, permission change or plugin refresh
 was performed. Async worker scheduling, protected options, packaging, native
 builds, final policy review and explicit activation approval remain required.
+
+## Background execution evidence — 2026-12-04
+
+`write_worker.py` runs one worker per configured account. Calls can reserve a
+job and return without waiting for dispatch; workers poll only current-policy
+queued records. One account's delayed provider call does not block the other.
+Metadata/policy exceptions halt dispatch instead of entering a retry loop.
+The future HTTP integration must refuse new sends when workers are unhealthy.
+
+Shutdown stops selecting new jobs and rechecks the stop signal after preflight.
+A queued job left during shutdown can resume under the same still-valid approval
+when a fresh process starts. A dispatch already in progress may complete; a false
+stop result means the caller must not close its ledger yet. Interrupted dispatch
+is recovered as unknown_outcome and never selected by workers. Old-policy queued
+metadata is not selected and cannot send under a new grant fingerprint.
+
+The full Python suite passes 81 tests. Five worker tests cover both accounts,
+one delayed account, shutdown during
+preflight, storage failure and restart with queued versus ambiguous intents.
+No live gateway wiring or deployment was performed. HA options, HTTP integration,
+worker-health handling, process lifecycle and native build checks remain.

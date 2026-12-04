@@ -131,3 +131,12 @@ class SendLedger:
             self._db.execute('UPDATE jobs SET state=?, message_id=?, updated=? WHERE job_id=?',
                 (state, message_id, time.time(), job_id))
             return self._project(self._get(account, job_id))
+
+
+    def pending(self, account, fingerprint):
+        """Only current-policy queued intents; never recover an ambiguous send."""
+        with self._mutex:
+            rows = self._db.execute(
+                "SELECT job_id FROM jobs WHERE account=? AND fingerprint=? AND state='queued' ORDER BY created LIMIT 1",
+                (identifier(account), fingerprint)).fetchall()
+            return [row['job_id'] for row in rows]

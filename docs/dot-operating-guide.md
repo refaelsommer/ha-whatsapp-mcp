@@ -7,8 +7,16 @@ account's token, aliases or approvals.
 
 ## Current implementation and status
 
-- Server release: **0.1.26**, with the same media and alias capabilities for both
-  accounts. Each account has separate credentials, session, archive and registry.
+- Installed migration release: **0.1.29** for both accounts, gateway **0.0.7**.
+  Credentials, sessions, archives and registries remain separate. The last approved
+  original-tool cloud read window ends **2026-12-04T12:12:53Z**; do not renew it or
+  assume it authorizes writes/media. See [the exact read scope](dot-original-read-acceptance.md).
+- Prefer the account's private cloud plugin when its runtime tools and current
+  authorization cover the task. Discover actual tools; never fall back silently
+  to Mac clients or another account when scope/discovery fails.
+- Cloud media is an **unshipped, default-disabled candidate**. Its
+  [current job contract and acceptance gates](cloud-media-next-stage.md) describe
+  future approved use, not present permission. Legacy media was added in 0.1.26.
 - The existing installation's local Python clients now accept `send_media`,
   `--file` and `--dry-run`. The fix is on the client host, not an HA update.
 - Authenticated discovery on both servers and local PDF dry-runs passed. No PDF
@@ -18,7 +26,13 @@ account's token, aliases or approvals.
 
 ## 1. Locate the execution environment
 
-For the existing installation, generic entry points on the connected computer are:
+For cloud execution, select the correct private Person A/B plugin and use only
+its currently exposed and authorized tools. Tool suffixes/schemas come from
+runtime discovery; approvals and AUTO aliases remain account-qualified.
+
+The following commands describe the **legacy Mac path**, available only when that
+computer and its approved local execution connection are available. They are not
+required for the new HA cloud path. For the existing installation, generic entry points on the connected computer are:
 
 ```sh
 python3 "$HOME/.local/share/ha-whatsapp-mcp/person-a-client.py" --help
@@ -46,7 +60,8 @@ Do not confuse the bridge command with a directly exposed MCP tool.
 
 ## 2. Discover tools and enforce the correct permissions
 
-Check both `--help` (local commands) and `tools/list` (server tools and schemas).
+For cloud plugins, inspect their exposed runtime catalog and approval scope.
+For the legacy path, check both `--help` (local commands) and `tools/list` (server tools and schemas).
 The local command list intentionally can be narrower than the server list.
 Do not remove its restrictions or switch to raw HTTP to bypass them.
 

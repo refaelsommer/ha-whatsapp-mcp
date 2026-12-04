@@ -709,3 +709,18 @@ This is unshipped work; the approved original-tool read scope is unchanged.
   generated account images. No deployment occurred.
 - [ ] Validate newer single-use fix and extended Nginx 256 KiB/interrupted-upload
   cleanup fixture in a fresh native run before selecting release artifacts.
+
+### Native media candidate validation — 2026-12-04
+
+- [x] Run [47331551494](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47331551494)
+  passed on ARM64 and AMD64 at source `19bd206`, including 136 Python tests,
+  pinned Go integration, both account images and gateway checks.
+- [x] Both account images on both architectures passed the actual Nginx template
+  test: 256 KiB media chunk size/hash, oversized declaration rejection,
+  interrupted-upload forwarding and no retained proxy/client temporary files.
+- [x] Consolidated the media contract and corrected the primary Dot guide's cloud
+  versus legacy Mac instructions. Candidate docs do not imply live permission.
+- [ ] Publish/verify selected immutable artifacts and obtain the next explicit
+  owner approval before deploying media or sending any new WhatsApp file.
+
+Current media scope and all remaining gates: [cloud media contract](cloud-media-next-stage.md).

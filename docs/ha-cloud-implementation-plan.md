@@ -4335,3 +4335,34 @@ Presentation process native run `47436788948` is active on exact source
 `d874c759edd2f83fc79ef73a52d3a227d4fc14b7`. HTTP-boundary run `47436215721`
 remains active. No images were published, HA services restarted or notifications
 sent; candidate startup/packaging integration remains unfinished.
+
+
+### Optional gateway panel candidate integration
+
+Added explicit `--setup-panel` assembly profile; default gateway assembly and
+root HA metadata remain unchanged. The profile packages the child/server and a
+strict fixed-copy route view, starts it after route validation, monitors it
+without making presentation failure block tunnel launch, and reaps it in nested
+shutdown cleanup. Admin-only internal ingress metadata adds no host port or
+Supervisor/Core/Docker authority. The view accepts exactly two allowlisted route
+modes; no private options or credentials enter its page.
+
+Three focused candidate/view tests passed, including default-profile preservation,
+packaging/permission metadata and assembled-parent presentation failure/cleanup.
+Rendered in an isolated browser at 1280x900 and 390px width: cards, wrapping and
+bounds visually verified. No selects/chevrons exist on this read-only view. Preview
+browser/server were closed; preview artifacts were moved outside the repository.
+The preview's sole console error was its absent favicon, not a page failure.
+Added a native optional-profile Docker build and network-disabled real child
+readiness/shutdown check. Native results are pending. OS presentation isolation,
+full trusted setup observations, installer execution and actual HA acceptance
+remain open; no published or installed UI is claimed.
+
+
+Optional setup profile local regression: **601 tests, 600 passed and one
+Linux-only skip**. Both preceding native runs completed successfully:
+`47436215721` on `140669582e4d6b5e091309ad462ec83c64e8f5c7` (HTTP boundary),
+and `47436788948` on `d874c759edd2f83fc79ef73a52d3a227d4fc14b7`
+(presentation process). Those runs do not cover the subsequently added optional
+packaging profile; its exact-source native run must be recorded separately.
+Home Assistant notifications remain disabled at the owner's request.

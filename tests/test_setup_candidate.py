@@ -1,0 +1,66 @@
+import importlib.util
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
+sys.path.insert(0,str(Path(__file__).parents[1]/'candidates'))
+from prepare_cloud_gateway_candidate import prepare_gateway
+from setup_view import gateway_page
+from cloud_maintenance_gate import MaintenanceError
+
+
+class SetupCandidateTests(unittest.TestCase):
+    def test_strict_view_has_only_generic_route_values(self):
+        page=gateway_page({'person-a':'pilot','person-b':'direct'})
+        self.assertIn(b'Person A',page);self.assertIn(b'Direct MCP route',page)
+        self.assertNotIn(b'<script',page);self.assertNotIn(b'<form',page)
+        for modes in ({'person-a':'PRIVATE','person-b':'pilot'}, {'person-a':'pilot'},
+                      {'person-a':'pilot','person-b':'pilot','token':'PRIVATE'}):
+            with self.assertRaises(ValueError):gateway_page(modes)
+
+    def test_profile_is_explicit_and_adds_no_management_or_host_ports(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);repo=Path(__file__).parents[1]
+            prepare_gateway(repo,root/'default')
+            self.assertNotIn('ingress: true',(root/'default/config.yaml').read_text())
+            self.assertFalse((root/'default/setup_daemon.py').exists())
+            prepare_gateway(repo,root/'panel',setup_panel=True)
+            config=(root/'panel/config.yaml').read_text()
+            self.assertIn('ingress: true',config);self.assertIn('panel_admin: true',config)
+            for forbidden in ('hassio_api: true','docker_api: true','homeassistant_api: true','ports:'):
+                self.assertNotIn(forbidden,config)
+            for name in ('setup_daemon.py','setup_view.py','setup_supervisor.py','private_child.py','cloud_maintenance_gate.py'):
+                self.assertTrue((root/'panel'/name).is_file())
+                self.assertIn(name,(root/'panel/Dockerfile').read_text())
+
+    def test_assembled_panel_failure_preserves_route_launch_and_cleanup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output=Path(directory)/'gateway';prepare_gateway(Path(__file__).parents[1],output,setup_panel=True)
+            spec=importlib.util.spec_from_file_location('setup_candidate_fixture',output/'run.py')
+            module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+            options={f'person_{a}_{field}':value for a in ('a','b') for field,value in
+                     [('tunnel_id','tunnel_'+a*32),('runtime_key','PRIVATE_'+a)]}
+            children=[]
+            class Child:
+                def __init__(self):self.code=1
+                def poll(self):return self.code
+                def wait(self,timeout=None):return self.code
+                def terminate(self):self.code=0
+            def launch(*args,**kw):
+                child=Child();children.append(child);return child
+            with patch.object(module.Path,'read_text',return_value=json.dumps(options)),patch.object(module.signal,'signal'),\
+                 patch.object(module,'wait_for_server'),patch.object(module.subprocess,'Popen',side_effect=launch),\
+                 patch.object(module,'SetupChild',side_effect=MaintenanceError('fixture')) as panel:
+                self.assertEqual(module.main(),1)
+            self.assertEqual(len(children),3)
+            self.assertNotIn(b'PRIVATE',panel.call_args.args[0])
+            children.clear()
+            with patch.object(module.Path,'read_text',return_value=json.dumps(options)),patch.object(module.signal,'signal'),\
+                 patch.object(module,'wait_for_server'),patch.object(module.subprocess,'Popen',side_effect=launch),\
+                 patch.object(module,'SetupChild') as panel:
+                self.assertEqual(module.main(),1)
+                panel.return_value.stop.assert_called_once_with(timeout=5)

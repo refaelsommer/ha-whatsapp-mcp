@@ -234,3 +234,34 @@ This is a preparation library, not the unified installer UI. The coordinator
 still needs fresh immutable-image, preservation, health, recovery and maintenance
 evidence plus owner approval before execution. Plan success cannot substitute
 for those missing checks or the independent Dot acceptance stage.
+
+
+## Experimental gateway review profile (source only)
+
+Developers can assemble the optional read-only panel profile without changing the
+root HA app definitions:
+
+```sh
+python3 scripts/prepare_cloud_gateway_candidate.py --setup-panel --output /private/new-gateway-context
+```
+
+The output directory must not already exist. Omitting `--setup-panel` preserves
+the existing candidate profile. The optional profile packages the presentation
+process and adds admin-only ingress on internal port 8099, without host ports,
+Supervisor/Core API authority or Docker access. It has not been published or
+installed merely by assembling/building the context.
+
+The first panel shows only the validated gateway route modes loaded at startup,
+with generic Person A/B labels. It does not read account archives, verify account
+health or claim cloud acceptance. Only fixed allowlisted modes enter the view;
+options, credentials, tunnel IDs and endpoint addresses are not passed to it.
+Panel startup failure does not prevent tunnel startup; a failed presentation
+child is stopped without automatically restarting it. Parent shutdown reaps the
+panel and cleans route certificate files.
+
+This is a gateway route review, not the completed installer. Presentation OS
+identity/filesystem restrictions, trusted full setup observations, external
+coordinator/consent wiring and actual HA ingress acceptance remain unfinished.
+Local visual checks passed at 1280px and 390px; native profile build/runtime
+verification is tracked in the implementation plan. Do not install this profile
+or broaden permissions without the reviewed deployment step.

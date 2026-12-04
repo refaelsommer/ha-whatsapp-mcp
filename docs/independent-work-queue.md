@@ -658,3 +658,10 @@ Presentation daemon/launcher are implemented with bounded stdin delivery, exact
 readiness, minimal environment and explicit cleanup. Next: candidate packaging
 and startup integration, presentation filesystem/UID boundary, trusted view
 production, then actual UI/ingress verification. No installed panel is claimed.
+
+
+Optional gateway panel profile now packages/starts the presentation child and
+fixed route review; default profile is unchanged. Desktop/mobile visual review
+passed. CI now builds the optional image and exercises its actual child without
+network. Next: verify native profile results, presentation OS/filesystem isolation,
+full trusted setup observations and external approved coordinator/consent flow.

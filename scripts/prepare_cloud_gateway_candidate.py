@@ -6,7 +6,8 @@ import shutil
 from prepare_cloud_account_candidate import replace_once, ensure_config_fields
 
 
-def prepare_gateway(repo, output):
+def prepare_gateway(repo, output, *, setup_panel=False):
+    if type(setup_panel) is not bool:raise ValueError("Invalid setup panel build selection")
     if output.exists():
         raise ValueError('Candidate output must not already exist')
     shutil.copytree(repo / 'whatsapp_mcp_gateway', output,
@@ -35,6 +36,34 @@ def prepare_gateway(repo, output):
 """ + source[end:]
     source = replace_once(source, '            except subprocess.TimeoutExpired:child.kill();child.wait()',
         '            except subprocess.TimeoutExpired:child.kill();child.wait()\n        certificates.cleanup()')
+    if setup_panel:
+        for name in ('setup_ingress.py','setup_daemon.py','setup_supervisor.py','setup_view.py','private_child.py'):
+            shutil.copy(repo/'candidates'/name,output/name)
+        shutil.copy(repo/'scripts/cloud_maintenance_gate.py',output/'cloud_maintenance_gate.py')
+        dockerfile=(output/'Dockerfile').read_text()
+        dockerfile += '\nCOPY setup_ingress.py setup_daemon.py setup_supervisor.py setup_view.py private_child.py cloud_maintenance_gate.py /app/\n'
+        (output/'Dockerfile').write_text(dockerfile)
+        source=replace_once(source,'from gateway_routes import gateway_routes',
+            'from gateway_routes import gateway_routes\nfrom setup_supervisor import SetupChild\nfrom setup_view import gateway_page\nfrom cloud_maintenance_gate import MaintenanceError')
+        source=replace_once(source,'    children=[]','    panel=None\n    children=[]')
+        source=replace_once(source,"        children.append(subprocess.Popen([sys.executable,'/app/pilot.py']))", """        try:
+            panel=SetupChild(gateway_page({'person-'+a:options.get('person_'+a+'_route_mode','pilot') for a in ('a','b')}))
+        except MaintenanceError:
+            print('Setup review unavailable; cloud routes remain independent.',flush=True)
+        children.append(subprocess.Popen([sys.executable,'/app/pilot.py']))""")
+        source=replace_once(source,'        while all(child.poll() is None for child in children):time.sleep(1)',"""        while all(child.poll() is None for child in children):
+            if panel is not None:
+                try:panel.check()
+                except MaintenanceError:
+                    panel.stop(timeout=5);panel=None
+                    print('Setup review stopped; cloud routes remain independent.',flush=True)
+            time.sleep(1)""")
+        cleanup_start=source.index('        for child in children:\n            try:child.wait')
+        cleanup_end=source.index('        certificates.cleanup()',cleanup_start)
+        cleanup=source[cleanup_start:cleanup_end]
+        source=source[:cleanup_start]+'        try:\n'+''.join('    '+line+'\n' for line in cleanup.splitlines())+\
+            '        finally:\n            try:\n                if panel is not None:panel.stop(timeout=5)\n            finally:certificates.cleanup()'+source[cleanup_end+len('        certificates.cleanup()'):]
+
     compile(source, str(output / 'run.py'), 'exec')
     (output / 'run.py').write_text(source)
     config = (output / 'config.yaml').read_text()
@@ -47,11 +76,14 @@ def prepare_gateway(repo, output):
             schema += '  ' + prefix + suffix + ': ' + kind + '\n'
     config = ensure_config_fields(config, 'options', defaults)
     config = ensure_config_fields(config, 'schema', schema)
+    if setup_panel:
+        config += '\ningress: true\ningress_port: 8099\npanel_admin: true\npanel_title: WhatsApp setup\npanel_icon: mdi:chat\n'
     (output / 'config.yaml').write_text(config)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--setup-panel',action='store_true',help='Build the experimental read-only ingress review profile')
     args = parser.parse_args()
-    prepare_gateway(Path(__file__).resolve().parents[1], args.output)
+    prepare_gateway(Path(__file__).resolve().parents[1], args.output, setup_panel=args.setup_panel)

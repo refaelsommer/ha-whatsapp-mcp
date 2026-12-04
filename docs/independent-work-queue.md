@@ -814,3 +814,7 @@ or cloud-visible management method exists.
 - [x] Verify the expanded joined-review/private-file fixture natively: run
   `47446856063` passed both architecture pipeline steps and all four jobs on
   `ac29f77`. Publication source `3b016bf` still requires its separate run result.
+- [x] Join server-owned plan review/status, mandatory durable consent and one-step
+  rollout actions behind a strict internal admin controller. Six controller cases
+  and all 56 rollout-family tests pass. Actual HA authentication/command registration
+  and trusted collectors remain to wire; this library is not an exposed endpoint.

@@ -4821,3 +4821,16 @@ After adding the fifth reviewed bundle, full local regression ran 652 tests:
 and acceptance handoff now identify the new published candidate. No HA version
 metadata, deployment, permissions or live grants changed. Managed activation
 remains default-off; optional UI and operator integrations are not installed.
+
+### Admin controller joined to durable consent and rollout
+
+Added a server-owned controller with redacted review/status and exact-bound
+approve/revoke/advance/reconcile actions. Browser payloads cannot supply actor,
+window, recovery or health fields; the future authenticated Core handler must
+supply the actor separately. Durable consent is mandatory in this controller;
+review and approval never submit a Supervisor operation. No endpoint is registered.
+
+Six controller cases cover malformed/foreign scope, private-field redaction,
+restart continuity, revocation, storage failure and lost-receipt retry without a
+second submission. All 56 rollout-family tests passed. This is newer operator
+source, not a change to published runtime images or live HA permissions.

@@ -2269,3 +2269,27 @@ This pins the next integration's schema/API target to the observed installation,
 rather than assuming an older template. Actual custom-panel loading, admin denial
 and integration behavior in HA remain unverified; a future Core update requires
 compatibility review again.
+
+### Server-owned admin controller boundary
+
+`cloud_rollout_admin.RolloutAdminController` joins the existing journal, durable
+consent and executor for a future authenticated HA bridge. Trusted initialization
+binds the exact approval object, plan, adapter and consent store. There is no
+memory-only fallback. It does not register a WebSocket, HTTP or MCP endpoint and
+has not been installed in HA.
+
+The future HA command handler must enforce `require_admin` on every command and
+derive `actor_id` from the authenticated connection. The library checks identifier
+shape only; supplying a string is not authentication. The browser's action payload
+contains exactly `plan_fingerprint` and `approval_id`; actor/scope/window/recovery
+or health fields are rejected. Review/status calls expose redacted version/action
+and journal-state facts without raw slugs, job receipts, configuration hashes,
+recovery references or administrator identities.
+
+Available internal actions are `approve`, `revoke`, `advance`, `reconcile`.
+Approve only persists consent; it never dispatches. Advance performs at most one
+existing executor step, with fresh checks and durable consent. Reconcile remains
+explicit and evidence-dependent. Restart reopens the journal rather than repeating
+an uncertain submission. Storage failure never falls back to in-memory approval.
+The controller's review is a bound proposal, not fresh account-health evidence.
+Trusted collector and authenticated Core integration wiring remain required.

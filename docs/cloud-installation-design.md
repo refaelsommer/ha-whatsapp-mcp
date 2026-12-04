@@ -1817,3 +1817,23 @@ or privileged gateway deployment is assumed by this decision.
 Official ingress rules were rechecked:
 [Home Assistant ingress](https://contributors.home-assistant.io/apps/guides/ingress/).
 Ingress authenticates access to a panel; it does not itself authorize app updates.
+
+
+### Ingress HTTP presentation boundary implemented
+
+`candidates/setup_ingress.py` now provides the read-only HTTP surface. It accepts
+only the actual `172.30.32.2` TCP peer before request parsing; forwarded/user headers
+do not grant access. Only GET/HEAD `/` serves the immutable caller-supplied view.
+Other paths, request bodies and mutation methods are rejected. The server never
+loads files, reads options, discovers credentials, proxies requests or evaluates
+templates. It emits no request logs, returns no-store/CSP headers and imposes a
+two-second whole-request deadline as well as a socket timeout.
+
+The trusted caller must supply an already redacted UTF-8 HTML page, at most
+256 KiB. This transport does not establish that page's provenance or redact
+arbitrary supplied HTML. There is no remote page replacement/upload endpoint.
+Five socket tests cover peer/header spoofing, GET/HEAD and response controls,
+paths/methods/bodies, size/encoding rejection and incomplete-request recovery.
+The server is not yet wired into candidate startup, packaged, exposed by HA
+metadata or visually validated as an installed panel. Presentation process
+supervision, trusted report provenance and UI/ingress acceptance remain next.

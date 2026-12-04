@@ -4385,3 +4385,8 @@ Full filesystem credential isolation and installed HA acceptance remain open.
 
 Presentation identity local regression: 603 tests, **602 passed and one Linux-only
 skip**; `git diff --check` passed. Native identity verification remains pending.
+
+Native identity run `47438218861` is active on exact source
+`66da6ad54969e521f9b7b2402c02267ca8f58eb6`. Prior optional packaging run
+`47437836684` remains active; neither is claimed complete. No publication,
+deployment, live permission changes or Home Assistant notifications occurred.

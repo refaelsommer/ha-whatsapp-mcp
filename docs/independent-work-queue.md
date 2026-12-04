@@ -79,6 +79,10 @@ no questions or blocked status while independent work remains.
 - [ ] Prepare automated direct-test tooling with exact marker/source binding,
   bounded observation and no response loops. Distinguish direct delivery from
   owner-authored invocation and from Dot cloud execution provenance.
+  The direct-delivery CLI now binds exact marker/account/receipt/window and
+  reuses the persistent send ledger. Six synthetic tests cover both directions,
+  retries, uncertain restart outcomes and negative observations. Paired real TLS
+  fixture integration and separately approved live execution remain pending.
 - [ ] Complete operator/account-portability instructions and synchronize HA
   Documentation tabs and release notes with the final candidate.
   Generic A/B HA documentation entry points now exist; Dot and gateway guides

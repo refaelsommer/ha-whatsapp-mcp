@@ -140,6 +140,10 @@ to make the check pass. The checker provides no automatic remediation.
 
 ## Direct automated acceptance boundaries
 
+The [direct delivery probe](direct-delivery-probe.md) now provides a bounded
+operator CLI using exact grants and the existing persistent send ledger. Its
+synthetic tests are not live acceptance; its direct route cannot prove Dot use.
+
 The owner requested direct A/B tests to reduce manual Dot handoffs. A direct
 send/receipt check can prove transport under its approved route and source scope.
 It cannot by itself prove Dot discovered or used the cloud plugin. A reply may

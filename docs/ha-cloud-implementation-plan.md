@@ -2186,3 +2186,18 @@ installer UI and approved HA failure/retry acceptance remain unfinished.
 
 Validation: all 228 local Python tests passed after the rollout planner addition.
 The published runtime source is unchanged; this is operator-side planning only.
+
+### Bounded direct-delivery probe implementation
+
+Added `scripts/direct_delivery_probe.py` with an operator CLI using the existing
+bounded HTTPS adapters and persistent send ledger. Exact A/B identity, bot-prefixed
+unique marker, quote, read window and receipt/direction must match. It performs
+at most 12 reads and never auto-replies or resends an uncertain intent. Reports
+cannot claim owner invocation, Slack wake, Dot cloud execution or reply evidence.
+Six synthetic tests pass for both directions, stable-key retries, unknown outcome
+across ledger restart, expiration, duplicate/truncated/wrong-receipt observations,
+and invalid CLI redaction. Real paired TLS fixture and approved live acceptance
+remain pending; no connections, messages or permissions were changed.
+
+Complete local validation after this operator-tool addition: 234 Python tests pass.
+Published images and HA version metadata remain unchanged.

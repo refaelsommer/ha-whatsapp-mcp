@@ -29,6 +29,15 @@ account's token, aliases or approvals.
 - Server capability, local command availability, recipient eligibility and user
   approval are distinct. A successful `tools/list` proves only server capability.
 
+## Direct test reports are not Dot execution evidence
+
+An operator may use the [direct delivery probe](direct-delivery-probe.md) to
+verify one exact A/B transfer independently. Its success does not prove you were
+woken, used a cloud plugin or replied. Do not infer execution from a receipt or
+from tools merely being listed. Report your actual called tool names, timestamps
+and results, and distinguish them from operator-provided evidence. Never rerun
+an expired test prompt or send another marker to resolve an uncertain outcome.
+
 ## 1. Locate the execution environment
 
 For cloud execution, select the correct private Person A/B plugin and use only

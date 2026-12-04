@@ -216,3 +216,11 @@ Native CI now covers Go read/write TLS integration and explicitly checks clean
 container termination. Native results are pending. Forced termination or HA's
 external stop deadline can still interrupt a send; the durable unknown-outcome
 recovery remains required. No live update or scope change has been performed.
+
+Native runs launched for source `4474b81b8ed9259545e4f288ef85c264573ec9b4`:
+- [Gateway test/build](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47311623394).
+- [Account candidate 0.1.28 builds](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47311627704).
+
+Both were queued at the initial check. These are candidate artifacts only;
+installed versions and HA version manifests remain unchanged. Verify all native
+jobs, anonymous artifact pulls and provenance before advancing a release manifest.

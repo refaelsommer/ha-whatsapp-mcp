@@ -3,7 +3,9 @@
 Shared Person A/B archive extension; not included in any published image or live
 cloud scope. `store.patch` adds the table and deletion/expiration cleanup to the
 pinned, account-patched upstream. The Go files add latest-observed reaction state
-and tests. Run with `tests/integration/run_cloud_read.py --reactions`.
+and tests. `events.patch` and `wa/` wire live reaction messages and explicit
+reaction-message entries from history sync into that archive. Run with
+`tests/integration/run_cloud_read.py --reactions`.
 
 Implemented storage behavior:
 
@@ -20,8 +22,12 @@ Implemented storage behavior:
 
 Remaining before release:
 
-- WhatsApp live/history reaction event extraction, identity canonicalization,
-  timestamp provenance and an explicit bounded missing-target/gap strategy.
+- Embedded historical reaction snapshots (distinct from reaction-message events)
+  and an explicit bounded missing-target/gap strategy. History-batch reaction
+  entries are applied after base messages and deletions; missing targets outside
+  that batch are still ignored and must be represented as coverage limitations.
+- Define handling for events without sender timestamps; current extraction rejects
+  these rather than substituting receipt time and corrupting ordering.
 - Canonical JID migration/merging for both chat and reactor identities.
 - MCP output with source/message authorization, coverage metadata and documented
   event-time semantics; do not silently expose reactions outside approved scope.
@@ -35,3 +41,8 @@ reopening, Unicode, chat isolation, deleted-target rejection and expiration row
 cleanup. This evidence does not establish live reaction ingestion or Dot access.
 The full five-package patched upstream suites also pass with this candidate
 applied (MCP server, aliases, archive, WhatsApp adapter and command startup).
+
+Event adapter tests additionally pass for canonical LID/device-to-phone identity,
+live add/remove/older replay, same-chat key validation, unknown sender timestamp
+rejection, and a history reaction appearing before its target within one batch.
+These are synthetic events; no WhatsApp account was contacted by the tests.

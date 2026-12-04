@@ -107,8 +107,9 @@ Required implementation and acceptance gates (not yet complete):
 
 An unshipped shared [storage candidate](../candidates/reactions/README.md) now
 implements latest-observed state, removal tombstones and deletion/expiration
-cleanup. Targeted SQLite tests pass. Event ingestion, canonical identity migration,
-MCP exposure and independent cloud acceptance remain pending; the checklist below
+cleanup, with synthetic live/history reaction-message ingestion tests passing.
+Embedded history snapshots, canonical identity migration, MCP exposure and
+independent cloud acceptance remain pending; the checklist below
 is intentionally not marked complete on storage-only evidence.
 
 - [ ] Preserve exact Unicode text and captions through archive, MCP JSON and Dot:

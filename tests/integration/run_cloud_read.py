@@ -50,8 +50,11 @@ def main():
             subprocess.run(['patch','-p1','-i',str(repo/'candidates/media-download-cleanup.patch')],cwd=tree,check=True,stdout=subprocess.DEVNULL)
         if args.reactions:
             subprocess.run(['patch','-p1','-i',str(repo/'candidates/reactions/store.patch')],cwd=tree,check=True,stdout=subprocess.DEVNULL)
+            subprocess.run(['patch','-p1','-i',str(repo/'candidates/reactions/events.patch')],cwd=tree,check=True,stdout=subprocess.DEVNULL)
             for source in (repo/'candidates/reactions').glob('*.go'):
                 shutil.copy(source,tree/'internal/store'/source.name)
+            for source in (repo/'candidates/reactions/wa').glob('*.go'):
+                shutil.copy(source,tree/'internal/wa'/source.name)
         if args.cloud_scope:
             for source in (repo/'candidates/cloud-scope').glob('*.go'):
                 shutil.copy(source,tree/'internal/mcpserver'/source.name)

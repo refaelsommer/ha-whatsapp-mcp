@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: MPL-2.0
+package wa
+
+import (
+	"context"
+	"go.mau.fi/whatsmeow/proto/waCommon"
+	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/proto/waHistorySync"
+	"go.mau.fi/whatsmeow/types"
+	"google.golang.org/protobuf/proto"
+	"testing"
+)
+
+func reactionPayload(target, emoji string, at int64) *waE2E.Message {
+	return &waE2E.Message{ReactionMessage: &waE2E.ReactionMessage{Key: &waCommon.MessageKey{ID: proto.String(target)}, Text: proto.String(emoji), SenderTimestampMS: proto.Int64(at)}}
+}
+
+func TestReactionLiveIngestion(t *testing.T) {
+	c, _, _, _ := newTestClient(t)
+	ctx := context.Background()
+	c.onMessage(liveMessage(alicePN, alicePN, "target", false, "", text("hello")))
+	device := types.JID{User: aliceLID.User, Server: types.HiddenUserServer, Device: 3}
+	e := liveMessage(aliceLID, device, "reaction", false, "", reactionPayload("target", "👍🏽", 100000))
+	c.onMessage(e)
+	c.onMessage(e)
+	rows, err := c.store.MessageReactions(ctx, alicePN.String(), "target")
+	if err != nil || len(rows) != 1 || rows[0].Emoji != "👍🏽" || rows[0].ReactorJID != alicePN.String() {
+		t.Fatalf("reaction not canonicalized: %v", err)
+	}
+	c.onMessage(liveMessage(alicePN, alicePN, "remove", false, "", reactionPayload("target", "", 200000)))
+	c.onMessage(e)
+	rows, err = c.store.MessageReactions(ctx, alicePN.String(), "target")
+	if err != nil || len(rows) != 0 {
+		t.Fatal("replayed reaction resurrected")
+	}
+}
+
+func TestReactionCrossChatAndUnknownTimeRejected(t *testing.T) {
+	e := liveMessage(alicePN, alicePN, "event", false, "", reactionPayload("target", "👍", 100000))
+	e.Message.ReactionMessage.Key.RemoteJID = proto.String(testGroup.String())
+	if _, ok := reactionEvent(e, types.JID.ToNonAD); ok {
+		t.Fatal("cross-chat reference accepted")
+	}
+	e.Message.ReactionMessage.Key.RemoteJID = nil
+	e.Message.ReactionMessage.SenderTimestampMS = nil
+	if _, ok := reactionEvent(e, types.JID.ToNonAD); ok {
+		t.Fatal("unknown timestamp synthesized")
+	}
+}
+
+func TestReactionHistoryBeforeTargetInSameBatch(t *testing.T) {
+	c, _, _, _ := newTestClient(t)
+	c.onHistorySync(historySync(waHistorySync.HistorySync_ON_DEMAND,
+		&waHistorySync.Conversation{ID: proto.String(alicePN.String()), Messages: []*waHistorySync.HistorySyncMsg{
+			webMsg("reaction", false, 101, "", reactionPayload("target", "❤️", 101000)),
+			webMsg("target", false, 100, "", text("original")),
+		}}))
+	rows, err := c.store.MessageReactions(context.Background(), alicePN.String(), "target")
+	if err != nil || len(rows) != 1 || rows[0].Emoji != "❤️" {
+		t.Fatalf("history reaction missing: %v", err)
+	}
+}

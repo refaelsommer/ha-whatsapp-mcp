@@ -2881,3 +2881,7 @@ Native run `47399026450` passed all four jobs for `ab73a2e`, covering the gate
 core including abrupt controller exit. Participant-IPC run `47399596365` has
 passed both PostgreSQL jobs; architecture test/build jobs remain running. Neither
 run includes this newer worker-client implementation.
+
+Native run `47400020997` is queued for
+`615e892ada89d52edf6314b30b8de6b9b0a2ddd8`, including the worker-side maintenance
+client and lost-confirmation fixtures. Result pending; no publication or deployment.

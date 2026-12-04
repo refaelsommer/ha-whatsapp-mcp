@@ -1022,3 +1022,13 @@ No installed images, active grants, plugins or recipient permissions changed.
 Validation: all five patched Go suites passed with `--cloud-scope --reactions`
 (MCP server, aliases, store, WhatsApp adapter and command startup). Native image
 and independent cloud reaction acceptance remain future gates.
+
+### Isolated reaction image assembly
+
+Added the explicit `--reactions` build-context option for both account candidates.
+Default image assembly remains unchanged. Candidate assembly copies non-test Go
+sources into the store, WA and MCP packages and applies all three reviewed
+reaction patches. Tests verify that runtime entrypoint/HA config do not change,
+no reaction sources enter default builds, and no test sources enter candidate
+images. Four release-context tests pass. Native image builds and operator
+activation remain pending; the active media pilot has not changed.

@@ -27,6 +27,25 @@ class CloudReleaseConfigTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ensure_config_fields(source, 'options', '  cloud_endpoint_enabled: false\n')
 
+    def test_opt_in_reaction_build_isolated_from_release_context(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for account in ('a', 'b'):
+                default = Path(directory) / (account + '-default')
+                candidate = Path(directory) / (account + '-reactions')
+                prepare(REPO, default, account, 'a' * 40)
+                prepare(REPO, candidate, account, 'a' * 40, reactions=True)
+                self.assertFalse((default / 'reaction_source').exists())
+                self.assertEqual((default / 'run.py').read_bytes(), (candidate / 'run.py').read_bytes())
+                self.assertEqual((default / 'config.yaml').read_bytes(), (candidate / 'config.yaml').read_bytes())
+                docker = (candidate / 'Dockerfile').read_text()
+                for name in ('store', 'events', 'mcp'):
+                    self.assertTrue((candidate / ('reaction-' + name + '.patch')).is_file())
+                    self.assertIn('patch -p1 < /tmp/reaction-' + name + '.patch', docker)
+                files = list((candidate / 'reaction_source').rglob('*.go'))
+                self.assertTrue(files)
+                self.assertFalse(any(p.name.endswith('_test.go') for p in files))
+                self.assertEqual({p.parent.name for p in files}, {'store', 'wa', 'mcpserver'})
+
     def test_only_default_disabled_media_fields_added_to_accounts(self):
         with tempfile.TemporaryDirectory() as directory:
             for account, folder in [('a', 'whatsapp_mcp_refael'), ('b', 'whatsapp_mcp_ortal')]:

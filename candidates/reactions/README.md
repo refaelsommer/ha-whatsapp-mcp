@@ -94,3 +94,18 @@ identities. An absent snapshot entry never means removal. Explicit empty emoji
 entries use the same removal-tombstone path as live events. Older history cannot
 resurrect a newer live removal. This is synthetic protobuf/SQLite evidence only;
 real history payload acceptance and deployment remain pending.
+
+## Isolated image preparation
+
+`scripts/prepare_cloud_account_candidate.py --reactions --account a|b
+--revision <reviewed-commit> --output <new-directory>` adds the reaction storage,
+WhatsApp adapter and MCP source patches to an isolated build context. Without
+`--reactions`, assembly is unchanged. Neither path changes release metadata,
+installed apps, HA options, credentials or cloud grants. Runtime entrypoint and
+HA configuration are identical; this build switch does not enable reaction reads.
+
+In a reaction-enabled build, archive ingestion code is present; read-tool
+registration still requires `HA_DOT_REACTION_READ=true`. There is no published
+operator activation option yet. Native image validation, reviewed catalog hashes,
+explicit source grants and owner-approved installation remain required. Do not
+use this preparation command as evidence of a deployed feature.

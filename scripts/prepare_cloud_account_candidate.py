@@ -40,7 +40,7 @@ def ensure_config_fields(text, section, fields):
     return text[:start] + ''.join(missing) + text[start:]
 
 
-def prepare(repo, output, account, revision):
+def prepare(repo, output, account, revision, *, reactions=False):
     if account not in ('a', 'b') or not re.fullmatch(r'[a-f0-9]{40}', revision):
         raise ValueError('Invalid candidate build identity')
     source = repo / ('whatsapp_mcp_refael' if account == 'a' else 'whatsapp_mcp_ortal')
@@ -72,6 +72,20 @@ def prepare(repo, output, account, revision):
     dockerfile = replace_once(dockerfile, '-X main.version=0.6.1-ha-${APP_VERSION}',
         '-X main.version=0.6.1-ha-${APP_VERSION} -X github.com/StephanMeijer/whatsapp-mcp/internal/mcpserver.CloudBuildRevision=${CLOUD_BUILD_REVISION}')
     dockerfile = replace_once(dockerfile, 'COPY run.py /run.py', 'COPY cloud_provision.py /cloud_provision.py\nCOPY cloud_media/ /\nCOPY run.py /run.py')
+    if reactions:
+        reaction_root = repo / 'candidates' / 'reactions'
+        for component, source_subdir in [('store', ''), ('wa', 'wa'), ('mcpserver', 'mcpserver')]:
+            destination = output / 'reaction_source' / component
+            destination.mkdir(parents=True)
+            for path in (reaction_root / source_subdir).glob('*.go'):
+                if not path.name.endswith('_test.go'):
+                    shutil.copy(path, destination / path.name)
+        for name in ('store', 'events', 'mcp'):
+            shutil.copy(reaction_root / (name + '.patch'), output / ('reaction-' + name + '.patch'))
+        dockerfile = replace_once(dockerfile, 'COPY cloud_scope/ /src/internal/mcpserver/',
+            'COPY reaction_source/ /src/internal/\nCOPY reaction-*.patch /tmp/\nCOPY cloud_scope/ /src/internal/mcpserver/')
+        dockerfile = replace_once(dockerfile, ' && rm /tmp/media-download-cleanup.patch',
+            ' && patch -p1 < /tmp/reaction-store.patch && patch -p1 < /tmp/reaction-events.patch && patch -p1 < /tmp/reaction-mcp.patch && rm /tmp/reaction-*.patch && rm /tmp/media-download-cleanup.patch')
     (output / 'Dockerfile').write_text(dockerfile)
     entrypoint = (output / 'run.py').read_text()
     entrypoint = replace_once(entrypoint, 'from slack_signal import run as run_slack_signal',
@@ -111,5 +125,6 @@ if __name__ == '__main__':
     parser.add_argument('--account', choices=['a', 'b'], required=True)
     parser.add_argument('--revision', required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--reactions', action='store_true', help='Include unshipped reaction archive/read candidate; does not enable read exposure')
     args = parser.parse_args()
-    prepare(Path(__file__).resolve().parents[1], args.output, args.account, args.revision)
+    prepare(Path(__file__).resolve().parents[1], args.output, args.account, args.revision, reactions=args.reactions)

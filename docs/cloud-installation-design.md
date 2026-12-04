@@ -1961,9 +1961,13 @@ file owner and explicit optional flag. There is no built-in inventory, path
 search, credential discovery, chmod/chown or configuration repair. The result can
 serve as the private `protected_state` input to the Supervisor provider.
 
-Directories must be private and owned by the root/file owner; paths are traversed
-with directory descriptors and no symlink following. Present files must be private,
-regular, single-link files with the expected owner. FIFOs are opened nonblocking
+Directories must be owned by the root/file owner; by default they must be private.
+An explicitly reviewed `traversable_directories=True` profile permits read/search
+bits while still rejecting group/other writes. Paths use directory descriptors
+and no symlink following. Present files must be regular, single-link files with
+the expected owner. Secrets remain private. An entry explicitly marked `public`
+may permit read bits for public TLS material, but never write or execute bits
+outside the owner; execute bits are rejected on all configuration files. FIFOs are opened nonblocking
 and rejected. Missing required files and permission errors fail; only filesystem
 not-found for an explicitly optional path records absence. Byte reads are limited
 to 1 MiB per file and 4 MiB total, with a 30-second checked elapsed-time budget.
@@ -1982,3 +1986,35 @@ queues and payloads. No current deployment inventory or live filesystem access
 is established by this module. Tests cover content/account/mode changes, optional
 absence, missing/oversized files, unsafe ownership/permissions, symbolic/hard links,
 FIFOs, traversal and concurrent file/directory replacement.
+
+
+### Source-layout protected inventory
+
+`scripts/cloud_protected_inventory.py` now enumerates files written by the current
+account/gateway provisioning code. Person A/B share the layout while the reader's
+HMAC binds the selected account. The caller must supply all effective boolean
+features: generated legacy token, TLS, cloud, download, media, archive, managed
+runtime and publisher. Inconsistent dependencies are rejected. This is a source
+contract, not automatic detection of an installed artifact or effective settings.
+
+Account inventory includes effective `options.json`, generated MCP token, TLS
+certificate/key/host marker, legacy and migrated alias registries plus migration
+metadata, cloud token/policy, download/media/archive configuration, and maintenance
+manifest/participant credentials. Expected owners follow the source: root for
+startup settings/token/TLS; UID 65532 for runtime-owned state. Only certificate
+and host marker are public entries. Gateway inventory includes effective options;
+its temporary CA material is derived from those settings, not a persistent state
+source. A missing secret file is never reclassified as public to make checks pass.
+
+Disabled features retain optional inventory entries: a present leftover is still
+fingerprinted, and a missing path is explicitly recorded. Enabled/effective
+features require their files. No database, queue, ledger, socket or media payload
+is included; session/archive recovery, runtime uncertainty and cleanup require
+separate evidence. Alias registries can change during normal use and therefore
+require stopped writers and the real maintenance barrier before comparison.
+
+The operator must verify the exact image/source layout, profile, canonical root,
+file ownership/modes and inventory completeness before using it as rollout
+preservation evidence. Existing HA modes are not repaired or changed. Effective
+options containing secrets must remain private; an exposed options file fails
+rather than being silently accepted. No live inventory has yet been collected.

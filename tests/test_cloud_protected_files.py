@@ -81,3 +81,20 @@ class ProtectedFilesTests(unittest.TestCase):
             with patch('cloud_protected_files.os.read',side_effect=read):
                 with self.assertRaises(ProtectedFilesError):
                     self.collect(root,{'token':{'path':'nested/token','owner':os.getuid(),'optional':False}})
+
+    def test_explicit_public_certificate_and_traversable_directory_preserve_modes(self):
+        with tempfile.TemporaryDirectory() as root:
+            cert=Path(root)/'cert.pem';cert.write_text('PUBLIC_FIXTURE_CERT');cert.chmod(0o644);os.chmod(root,0o755)
+            inventory={'certificate':{'path':'cert.pem','owner':os.getuid(),'optional':False,'public':True}}
+            with self.assertRaises(ProtectedFilesError):self.collect(root,inventory)
+            result=fingerprint_files(root,'person-a',inventory,KEY,root_owner=os.getuid(),traversable_directories=True)
+            self.assertEqual(result['files']['certificate']['mode'],0o644)
+            self.assertEqual(cert.stat().st_mode&0o777,0o644);self.assertEqual(Path(root).stat().st_mode&0o777,0o755)
+            del inventory['certificate']['public']
+            with self.assertRaises(ProtectedFilesError):
+                fingerprint_files(root,'person-a',inventory,KEY,root_owner=os.getuid(),traversable_directories=True)
+            inventory['certificate']['public']=True
+            for directory_mode,file_mode in ((0o777,0o644),(0o755,0o666),(0o755,0o755)):
+                os.chmod(root,directory_mode);cert.chmod(file_mode)
+                with self.assertRaises(ProtectedFilesError):
+                    fingerprint_files(root,'person-a',inventory,KEY,root_owner=os.getuid(),traversable_directories=True)

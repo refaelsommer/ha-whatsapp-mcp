@@ -1,0 +1,36 @@
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
+from cloud_protected_inventory import source_inventory,FEATURES
+
+
+class ProtectedInventoryTests(unittest.TestCase):
+    def test_accounts_share_layout_and_disabled_files_remain_in_inventory(self):
+        off=dict.fromkeys(FEATURES,False);on=dict.fromkeys(FEATURES,True)
+        a=source_inventory('person-a',off);b=source_inventory('person-b',off)
+        self.assertEqual(a,b);self.assertEqual(set(a),set(source_inventory('person-a',on)))
+        self.assertTrue(a['cloud_token']['optional']);self.assertFalse(source_inventory('person-a',on)['cloud_token']['optional'])
+        self.assertTrue(a['maintenance_cloud']['optional']);self.assertFalse(source_inventory('person-a',on)['maintenance_cloud']['optional'])
+        self.assertEqual({name for name,v in a.items() if v['public']},{'tls_certificate','tls_host'})
+        self.assertFalse(a['effective_options']['public']);self.assertFalse(a['effective_options']['optional'])
+        self.assertLessEqual(len(a),32)
+        self.assertFalse(any(v['path'].endswith(('.db','.sqlite','.sock')) for v in a.values()))
+
+    def test_gateway_only_effective_options_and_no_implicit_profile(self):
+        self.assertEqual(list(source_inventory('gateway',{})),['effective_options'])
+        for account,profile in [('gateway',dict.fromkeys(FEATURES,False)),('person-a',{}),('other',{})]:
+            with self.assertRaises(ValueError):source_inventory(account,profile)
+        for updates in ({'cloud':1},{'media':True},{'download':True},{'archive':True}):
+            profile=dict.fromkeys(FEATURES,False);profile.update(updates)
+            with self.assertRaises(ValueError):source_inventory('person-a',profile)
+
+    def test_managed_base_and_optional_components(self):
+        profile=dict.fromkeys(FEATURES,False);profile['managed']=True
+        result=source_inventory('person-a',profile)
+        for name in ('managed_aliases','registry_migration','maintenance_manifest','maintenance_legacy','maintenance_http'):
+            self.assertFalse(result[name]['optional'])
+        self.assertTrue(result['maintenance_publisher']['optional'])
+        profile['publisher']=True
+        self.assertFalse(source_inventory('person-a',profile)['maintenance_publisher']['optional'])

@@ -1,0 +1,40 @@
+"""Reviewed source-layout inventory; not automatic deployed-profile discovery.
+
+Caller must bind the exact candidate artifact, account and effective feature
+profile. Existing optional files are always fingerprinted, even when disabled.
+Mutable databases/queues/payloads need separate recovery and quiescence evidence.
+"""
+FEATURES=('generated_token','tls','cloud','download','media','archive','managed','publisher')
+
+
+def source_inventory(account,features):
+    if account not in ('person-a','person-b','gateway') or type(features) is not dict:
+        raise ValueError('Invalid protected inventory profile')
+    result={}
+    def add(alias,path,owner,required,public=False):
+        result[alias]=dict(path=path,owner=owner,optional=not required,public=public)
+    add('effective_options','options.json',0,True)
+    if account=='gateway':
+        if features:raise ValueError('Gateway profile has no account feature switches')
+        return result
+    if set(features)!=set(FEATURES) or any(type(v) is not bool for v in features.values()):
+        raise ValueError('Explicit account feature profile required')
+    if ((features['download'] or features['media']) and not features['cloud']) or (features['archive'] and not features['media']):
+        raise ValueError('Inconsistent account feature profile')
+    add('legacy_token','mcp-token',0,features['generated_token'])
+    add('tls_certificate','tls-cert.pem',0,features['tls'],True)
+    add('tls_key','tls-key.pem',0,features['tls'])
+    add('tls_host','tls-host',0,features['tls'],True)
+    add('legacy_aliases','slack-watch-chats.json',65532,False)
+    add('managed_aliases','store/invocation-registry/slack-watch-chats.json',65532,features['managed'])
+    add('registry_migration','store/invocation-registry/migration.json',65532,features['managed'])
+    add('cloud_token','cloud/token',65532,features['cloud'])
+    add('cloud_policy','cloud/policy.json',65532,features['cloud'])
+    add('download_config','cloud-download/download.json',65532,features['download'])
+    add('media_config','cloud-media/media.json',65532,features['media'])
+    add('archive_config','cloud-media/archive.json',65532,features['archive'])
+    add('maintenance_manifest','cloud-maintenance/complete.json',65532,features['managed'])
+    for component,enabled in (('legacy',True),('http',True),('cloud',features['cloud']),
+                              ('media',features['media']),('publisher',features['publisher'])):
+        add('maintenance_'+component,'cloud-maintenance/'+component+'/participants.json',65532,features['managed'] and enabled)
+    return result

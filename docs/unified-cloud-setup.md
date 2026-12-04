@@ -5,6 +5,9 @@ gateway. Use this as one setup entry point while keeping account credentials,
 archives, recipients and approvals separate. A single installer UI and automatic
 coordinated upgrades are not implemented yet.
 
+See the [supported installation design and rollout planner](cloud-installation-design.md)
+for API limits, exact-version checks and partial-failure handling.
+
 ## Installation order
 
 1. Review the supported release and its native test evidence in the

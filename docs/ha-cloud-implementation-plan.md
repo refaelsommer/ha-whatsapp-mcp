@@ -2166,3 +2166,23 @@ The unified setup command passes its three subprocess tests; the complete local
 Python suite now passes 224 tests. This operator-only addition is outside the
 published runtime snapshot. The combined report does not attest actual HA images
 or grant permission for rollout.
+
+### Supported installation research and offline rollout planner
+
+Official HA documentation confirms install/update select the store's latest
+version even when a version suffix is supplied, background operations return
+job IDs, and an app cannot update itself. Other-app administration would require
+broader Supervisor privileges; the existing gateway must not acquire them just
+to conceal installation steps. Recorded sources and the proposed unified flow
+in `docs/cloud-installation-design.md`.
+
+Added `scripts/cloud_rollout_plan.py`, a non-mutating planner tied to the reviewed
+bundle catalog. It rejects mismatched store offers, unavailable updates,
+unreviewed installed versions and downgrade attempts, suppressing the entire
+step list on a failure. Fresh installs, upgrades and partial-resume verification
+are covered by four subprocess/unit tests. It never accepts credentials or
+claims execution/installed-image/live-scope authorization. An actual executor,
+installer UI and approved HA failure/retry acceptance remain unfinished.
+
+Validation: all 228 local Python tests passed after the rollout planner addition.
+The published runtime source is unchanged; this is operator-side planning only.

@@ -72,6 +72,8 @@ no questions or blocked status while independent work remains.
   now identify mixed reviewed bundles without claiming live compatibility.
   `scripts/cloud_setup_report.py` combines both snapshots into one readable
   A/B/gateway report, with secret-free output and independent failure gates.
+  Supported Supervisor behavior is now documented; the offline rollout planner
+  rejects store-version mismatches and unsafe downgrade assumptions.
   Installer UI, coordinated upgrade execution and live partial-upgrade recovery
   remain unfinished.
 - [ ] Prepare automated direct-test tooling with exact marker/source binding,

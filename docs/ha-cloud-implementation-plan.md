@@ -2301,3 +2301,10 @@ All 252 local Python tests passed after the journal addition. Native run
 passed 245 Python tests, the Go/TLS suite and image builds; both PostgreSQL jobs
 also passed. This validates the extended media runtime candidate, not the newer
 operator-only journal or live WhatsApp delivery. No HA configuration was changed.
+
+Publication of accounts 0.1.33 / gateway 0.0.11 is queued in
+[47383492521](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47383492521),
+using exact validated runtime source `df97487f6b3beddd8416926a8246e0a794a107b8`.
+The [candidate record](cloud-candidate-0.1.33.md) separates this pending build
+from the earlier verified bundle. Registry verification and catalog admission
+remain pending; root HA version metadata is unchanged.

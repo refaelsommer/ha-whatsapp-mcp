@@ -27,6 +27,8 @@ no questions or blocked status while independent work remains.
   distinguish upstream writes from dedicated job-based writes.
   V2 now durably blocks matching replacement keys after an unknown send and
   prevents matching simultaneous claims. Verified reconciliation remains open.
+  An account-filtered, read-only offline review command and evidence runbook are
+  implemented; they cannot change outcomes or clear resend guards.
 - [ ] Define and implement safe metadata retention/compaction without erasing
   retry tombstones while replay remains possible.
 - [ ] Complete optional capability/recipient/source authorization cases and

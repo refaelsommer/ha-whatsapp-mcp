@@ -1681,3 +1681,23 @@ bug, not evidence of a successful storage test. The fixture now retains both
 objects until child exit. A local regression calls the same spawn/crash helper,
 observes at least 8 MiB allocated, kills the child and verifies no named payload
 remains. Native free-space restoration still requires the corrected run.
+
+### Read-only uncertain-outcome review
+
+Added `media_review.py`, an operator-only offline inspection command. It requires
+a private, quiescent ledger, acquires a shared ownership lock and opens SQLite
+read-only; it never instantiates the restart-mutating ledger class. Reports are
+account-filtered, bounded and explicitly prohibit automatic resend. No table,
+file, outcome or permission is changed. Tests verify live-owner rejection,
+account isolation, truncation, unchanged database/file bytes, permission checks
+and no file creation for a missing database. Both targeted tests passed locally.
+
+The [review runbook](media-outcome-review.md) distinguishes provider receipts from
+supporting archive evidence, explains ambiguity and retention, and separates
+dedicated media-job behavior from ordinary upstream writes. Verified-outcome
+mutation remains pending; the report cannot clear uncertainty or its guards.
+
+During run 47361167499, the corrected bounded-storage fixture passed on both
+ARM64 and AMD64; account-image builds were still running at inspection. Do not
+treat that partial result as final image acceptance or actual Pi cleanup proof.
+The complete local Python suite passes 193 tests after the review-command change.

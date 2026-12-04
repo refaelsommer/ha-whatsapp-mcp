@@ -8,7 +8,7 @@ from unittest.mock import patch
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).parents[1] / 'candidates'))
-from media_payload import PayloadPool, PayloadError
+from media_payload import PayloadPool, PayloadError, PayloadLost
 
 
 class MediaPayloadTests(unittest.TestCase):
@@ -91,6 +91,30 @@ os._exit(0)
         subprocess.run([sys.executable, '-c', code,
                         str(Path(__file__).parents[1] / 'candidates'), self.temp.name], check=True)
         self.assertEqual(list(Path(self.temp.name).iterdir()), [])
+
+    def test_truncated_spool_is_terminal_on_retry_and_download(self):
+        for operation in ('retry', 'download'):
+            with self.subTest(operation=operation):
+                self.begin(b'abc'); self.upload(b'abc')
+                self.pool.commit('a', 'job')
+                stream = self.pool.jobs[('a', 'job')]['file']
+                stream.truncate(1)
+                with self.assertRaises(PayloadLost):
+                    if operation == 'retry':
+                        self.upload(b'abc')
+                    else:
+                        self.pool.download('a', 'job', 0)
+                self.assertTrue(stream.closed)
+                with self.assertRaises(PayloadError):
+                    self.pool.status('a', 'job')
+                self.assertEqual(list(Path(self.temp.name).iterdir()), [])
+
+    def test_end_offset_returns_valid_empty_eof(self):
+        self.begin(b'abc'); self.upload(b'abc'); self.pool.commit('a', 'job')
+        result = self.pool.download('a', 'job', 3)
+        self.assertEqual(result['data'], b'')
+        self.assertEqual(result['next_offset'], 3)
+        self.assertTrue(result['eof'])
 
 
 if __name__ == '__main__': unittest.main()

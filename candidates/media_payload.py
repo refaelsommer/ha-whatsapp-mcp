@@ -83,8 +83,7 @@ class PayloadPool:
             job = self._job(account, job_id)
             end = offset + len(data)
             if end <= job['received']:
-                job['file'].seek(offset)
-                if job['file'].read(len(data)) != data:
+                if self._read_exact(account, job_id, job, offset, len(data)) != data:
                     raise PayloadError('Conflicting payload retry')
                 return self.status(account, job_id)
             if job['ready'] or offset != job['received'] or end > job['size']:
@@ -106,6 +105,19 @@ class PayloadPool:
             job['received'] = end
             return self.status(account, job_id)
 
+    def _read_exact(self, account, job_id, job, offset, length):
+        # Called under the pool lock. A truncated/unreadable private spool is
+        # terminal payload loss, not a valid empty chunk or retry conflict.
+        try:
+            job['file'].seek(offset)
+            data = job['file'].read(length)
+            if len(data) != length:
+                raise OSError()
+            return data
+        except OSError:
+            self.release(account, job_id)
+            raise PayloadLost('Payload storage failed') from None
+
     def commit(self, account, job_id):
         with self.lock:
             job = self._job(account, job_id)
@@ -124,8 +136,7 @@ class PayloadPool:
             job = self._job(account, job_id)
             if not job['ready'] or offset > job['size']:
                 raise PayloadError('Payload not ready or range unavailable')
-            job['file'].seek(offset)
-            data = job['file'].read(min(limit, job['size'] - offset))
+            data = self._read_exact(account, job_id, job, offset, min(limit, job['size'] - offset))
             return dict(data=data, sha256=hashlib.sha256(data).hexdigest(),
                         next_offset=offset + len(data), eof=offset + len(data) == job['size'])
 

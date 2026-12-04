@@ -1421,3 +1421,13 @@ grants and live authorization. Export requires the actual inventory test, and
 native CI now compares the generated catalog/reference to the checked-in docs
 to catch drift. No live tools or credentials were accessed. The earlier native
 run `47352494646` does not cover this later documentation/export change.
+
+### Full-suite catalog check and terminal storage-read failures
+
+The full five-package Go suite passed with catalog export; both generated JSON
+and Markdown exactly match the checked-in reference. Separately corrected the
+payload pool to close/release on short reads or read/seek I/O errors, returning
+terminal payload loss rather than partial/empty non-EOF data. Eight targeted
+payload tests pass, including truncated real spools on identical upload retry
+and provider download, plus valid empty EOF at the declared boundary. Candidate
+changes only: no live storage, permissions or integrations were modified.

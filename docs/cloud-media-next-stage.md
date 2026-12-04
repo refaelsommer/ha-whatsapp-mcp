@@ -35,6 +35,14 @@ The single-use fix also rejects a different request key for the same file grant.
 
 ## Account-local coordinator connection
 
+Candidate storage reads now require the exact requested bytes from the private
+spool. A short read or I/O failure closes and removes the payload from the pool
+and raises terminal payload loss. Retry verification cannot misclassify a truncated
+spool as a caller conflict; provider reads cannot return empty non-EOF chunks
+indefinitely. A read exactly at the declared end remains a valid empty EOF.
+Eight payload tests pass, including real-file truncation for retries and reads.
+This change is uninstalled; it does not change the earlier live pilot evidence.
+
 For an opt-in local storage-only size measurement, run
 `python3 tests/integration/measure_media_payload.py --bytes 2000000000`.
 It allocates real temporary disk space, uses bounded chunks, verifies bytes/hash,

@@ -33,7 +33,7 @@ Historical entries below retain their original dates and do not renew grants.
 | Runtime candidate | 0.1.33 / 0.0.11 images published and registry-verified, source `df97487`; scoped original tools, candidate reactions and v2 media/recovery code. | Installation and account-specific production acceptance. Publishing operator code does not rebuild these images. |
 | Tool transport/permissions | Original catalog/schema preservation plus A/B synthetic TLS coverage for messages, mutations, groups, metadata, listings and original media. Native run `47396246193` passed all four jobs. | Every production parity-matrix row still requires appropriately scoped independent Dot evidence. |
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
-| Unpublished managed-runtime source | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest local Python suite: 580 passed, 1 Linux-only skip; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Latest native result, complete lifecycle fault acceptance, reviewed publication/cutover and actual Pi/runtime coverage before claiming a held live barrier. These changes are not in published 0.1.33 images. |
+| Unpublished managed-runtime source | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest local Python suite: 584 passed, 1 Linux-only skip; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Latest native result, complete lifecycle fault acceptance, reviewed publication/cutover and actual Pi/runtime coverage before claiming a held live barrier. These changes are not in published 0.1.33 images. |
 | Unpublished recovery source | Authenticated ticket origin, bounded correlated inspection, explicit unknown/terminal invocation review, saved exact requests and offline resume command. The preceding native runs through `47427562450` passed; no automatic replay or admission release. | Trusted supervisor/runtime-outcome review, orphan/unattributed ticket procedures, operational recovery UI and actual Pi failure/recovery evidence. |
 | Media/storage | Synthetic round trips, local/native storage and recovery fixtures; historical 35-byte live round trips. | Progressive actual cloud transfer measurements, Pi physical cleanup/resource inspection and approved fault/restart recovery. No two-way 2 GB claim. |
 | Invocation/reply | Owner/new-message/edit routing and account-local alias implementation; prepared direct probe. | Owner-context invocation → Slack wake → Dot authorized read/reply with physical Mac-off proof. Direct probes do not substitute. |
@@ -4257,3 +4257,25 @@ Native status refresh: prior audit run `47433767396` passed on source
 `5be346200fe117b625d3f3e435d61d04d154dbe8`. Run `47434017333` is terminal
 failure from the recorded AMD64 oversized-request fixture race; the corrected
 source run `47434506298` remains active. No failed run is counted as full acceptance.
+
+
+### One command for bound setup preparation
+
+Added `cloud_prepare_setup.py`, wiring private bounded stdin credentials/bindings
+and target into the exact-route Supervisor inventory transport and reviewed rollout
+planner. It prints redacted combined preparation results, never raw options or
+tokens. No write transport, discovery, mutation, implicit credential loading or
+execution approval is available. Four focused tests passed for complete six-read
+preparation, offer mismatch, invalid/unknown input before reads and failed-read
+redaction/no retry. The operator guide documents required execution environment
+and input schema. This improves preparation usability; installed ingress and
+approved rollout wiring remain unfinished.
+
+Corrected native run `47434506298` passed on exact source
+`e1237a732198c0b8368f15a7f0a3995baf3b11e9`. Both ARM64/AMD64 Python logs show
+581 tests and OK without skips, including the real Linux unlinked-descriptor
+fixture. All four workflow jobs passed. This proves fixture behavior on native
+Linux, not actual HA/Pi cleanup or renewed WhatsApp access.
+
+Setup preparation local suite: 585 tests, **584 passed and 1 Linux-only skip**;
+`git diff --check` passed. No HA changes or notifications.

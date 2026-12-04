@@ -38,6 +38,38 @@ For account/workspace changes, follow the
 [portability section](ha-cloud-implementation-plan.md#account-portability). Credentials
 belong in protected configuration, never in prompts or public documentation.
 
+## Prepare directly from authorized Supervisor reads
+
+An operator already authorized to inspect the three apps can run one preparation
+command inside HA's trusted internal administration environment:
+
+```sh
+python3 scripts/cloud_prepare_setup.py < /private/path/setup-request.json
+```
+
+The private stdin request contains exactly `supervisor_token`, `bindings` and
+`target_bundle`. `bindings` maps exactly `person-a`, `person-b`, and `gateway` to
+objects with `slug` and `repository`. Use verified installed/store identities and
+a reviewed target bundle from `docs/reviewed-artifact-bundles.json`. The token
+must already have permission for those reads; this command grants nothing and
+does not discover or copy credentials. Never put the token in argv, Git, a Dot
+prompt or shared output. Protect/remove the private input according to the
+administration environment's credential-handling procedure.
+
+This wires the existing exact-route read transport, inventory and rollout planner
+into one command. It contacts only the fixed internal Supervisor origin and the
+six bound app/store GET routes; it does not work as a public remote client or
+assume a Mac can reach that internal address. Raw app options are discarded.
+There are no installs, updates, backups, restarts, discovery or write retries.
+
+Exit 0 means a plan was prepared from current reads; exit 2 means the offers need
+attention or preparation failed. An unavailable/mismatched app or store offer
+never produces partial executable steps. A passing plan still has
+`execution_authorized=false` and lacks image provenance, preservation/recovery,
+held maintenance and owner approval. The command is not an installed ingress UI
+or the rollout executor. It must not cause manager authority to be added to the
+running gateway merely for convenience.
+
 ## One combined setup report
 
 Use `scripts/cloud_setup_report.py` as the single offline review command for all

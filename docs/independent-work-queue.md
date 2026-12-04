@@ -14,7 +14,7 @@ completion handshake. Invocation recovery has correlated inspection, exact saved
 review requests and an offline resume command. These changes are not included in
 the published 0.1.33 / 0.0.11 images or the last verified installed 0.1.30 / 0.0.8.
 
-The latest full Python suite ran 581 tests: 580 passed and 1 Linux-only skip. Integrated lifecycle native run
+The latest full Python suite ran 585 tests: 584 passed and 1 Linux-only skip. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
 on ARM64 and AMD64. Offline runtime-review run `47429463688` also passed. Container-exit observation run `47430139661` passed on `1308e06`. Keep the active
 [source/deployment status table](ha-cloud-implementation-plan.md#current-engineering-and-remaining-gates)
@@ -632,3 +632,10 @@ at A/B 0.1.30 and gateway 0.0.8, with protection on and Docker/Supervisor/Core A
 access off. A/B auto-update remains enabled; gateway auto-update is disabled and
 it has no ingress panel. No live settings changed. This closes stale inventory
 uncertainty, not image provenance, account health or installer acceptance.
+
+
+Read-only setup preparation now has one operator command, `cloud_prepare_setup.py`,
+using the existing restricted inventory transport/planner. Live installer UI,
+trusted complete evidence and approved execution remain unfinished. Corrected
+native run `47434506298` passed all jobs, including 581 tests without skips on
+both architectures; real Linux descriptor acceptance is now verified in CI.

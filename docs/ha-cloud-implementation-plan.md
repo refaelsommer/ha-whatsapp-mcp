@@ -1902,3 +1902,8 @@ passed with cloud scope and reactions. Exact parser parity covers both accounts;
 disabled lifecycle does not touch configuration and expired scopes create no
 socket. Native validation of this newer source remains pending. No installed
 versions, live grants, recipient lists or HA notifications changed.
+
+Native run [47368600724](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47368600724)
+was dispatched for exact source `e7a6fc991a4df9f778a1f2b777bc60e221f630fd`,
+reactions enabled, large payload disabled. Last observed queued; no success
+claim yet. This workflow tests/builds candidates without publishing or deploying.

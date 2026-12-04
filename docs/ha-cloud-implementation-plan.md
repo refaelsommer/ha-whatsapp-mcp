@@ -4651,3 +4651,8 @@ No credentials, mutation API or automatic retry. Bounded deadlines, overlap
 refusal and immutable scalar snapshots are tested. Eight Node tests passed;
 Python runtime is unchanged from the existing 629-test regression. Added the
 Node suite to both native CI jobs. No visible UI or live HA call was introduced.
+
+Frontend read adapter native run `47444226640` is active on exact source
+`105644164edc853d8ca504369dc4b0692c41c78a`, including the new Node suite on
+both architecture runners. No result is assumed before completion. No live
+administrative calls, publication, deployment or HA notifications occurred.

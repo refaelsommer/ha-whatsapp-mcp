@@ -72,7 +72,16 @@ HTTP endpoint or a replacement for cloud authorization.
   jobs become interrupted; dispatching jobs become unknown_outcome. Inspect and
   reconcile unknown outcomes before authorizing any replacement send.
 - Multiple managers in one process may share one payload pool and its combined
-  quota. This does not reserve storage across independent container processes.
+  quota. V2 additionally reserves real filesystem blocks before accepting bytes,
+  using Linux `posix_fallocate` (or Darwin's all-or-none preallocation in local
+  tests). Independent containers on the same filesystem therefore contend for
+  kernel-accounted space, without sharing private account metadata. Sparse-only
+  or unsupported reservations fail admission. The free-space reserve is checked
+  again after allocation, and failed admission closes the descriptor.
+- This is not a global quota for unrelated HA applications. Other writers,
+  filesystem faults and copy-on-write behavior can still cause later failure;
+  existing terminal payload-loss handling remains required. V1's allocation
+  behavior is unchanged. Descriptor closure releases the reserved blocks.
 - The provider must recheck its own current permissions. Admission is not proof
   of delivery authorization at dispatch time.
 
@@ -131,7 +140,13 @@ the real Python daemon and MCP SDK. Same-key/chunk/commit retries preserve one
 send; lost receipt remains `unknown_outcome`. V2 can admit a separate new intent,
 which the fixture cancels without sending. Shutdown leaves only the ledger.
 
-Still required: cross-process storage budgeting, uncertainty reconciliation,
+The native workflow now includes a dedicated 12 MiB tmpfs contention fixture:
+two separate processes each request 8 MiB, exactly one must succeed, and both
+normal release and forced death must restore free space. This fixture is pending
+native execution; local reservation and configured-flow tests passed. It does
+not inspect actual Pi storage or establish 2 GB transfer performance.
+
+Still required: native cross-process reservation acceptance, uncertainty reconciliation,
 native validation of this revision, and
 owner-approved rollout followed by independent Dot acceptance. Do not configure
 the installed older images to use this contract.

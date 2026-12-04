@@ -35,7 +35,7 @@ class MediaService:
             provider = (AdmissionWhatsAppProvider(root/'provider.sock', grant) if protocol == 'v2'
                         else LocalWhatsAppProvider(root/'provider.sock'))
             self.ledger = MediaLedger(root/'ledger')
-            self.payloads = PayloadPool(root, quota, reserve=reserve)
+            self.payloads = PayloadPool(root, quota, reserve=reserve, reserve_storage=(protocol == 'v2'))
             controller_type = MediaManager if protocol == 'v2' else MediaController
             self.controller = controller_type(grant, self.ledger, self.payloads, provider)
             self.workers = MediaWorkers([self.controller])

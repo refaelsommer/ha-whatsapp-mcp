@@ -26,7 +26,7 @@ The single-use fix also rejects a different request key for the same file grant.
 
 | Evidence | Proven scope |
 | --- | --- |
-| Latest local candidate tests (through `eb07917`) | 151 Python tests; five pinned-source Go package suites, including unshipped reactions, recovery, authorization-status integration, poll scope checks and unique-payload accounting. Fake WhatsApp only. |
+| Latest local candidate tests | 187 Python tests; eight configured A/B × v1/v2 × success/unknown-outcome cases. Five pinned-source Go package suites passed before the latest reservation-only change; the eight configured cases passed again afterward. Fake WhatsApp only. See the main plan for revision-specific native evidence. |
 | [Native run 47349198746](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47349198746), source `0e390cf` | ARM64 and AMD64 passed with reactions enabled: 151 Python tests each, patched Go suites, account/gateway candidate images and tunnel/TLS checks. Later account-TMPDIR inspector correction is covered only by four local audit tests. No publication or deployment. |
 | [Native run 47330612157](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47330612157), source `b3f2425` | ARM64 and AMD64 passed, including both account images, gateway, real tunnel integration and TLS route checks. Predates the single-use fix. |
 | [Native run 47331551494](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47331551494), source `19bd206` | ARM64 and AMD64 passed: single-use fix, both account images and media-sized/interrupted TLS upload checks. |

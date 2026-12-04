@@ -1,0 +1,76 @@
+"""Run ONLY on a dedicated 12 MiB tmpfs, e.g. the CI container mount.
+
+Two separate processes simultaneously request 8 MiB. Kernel allocation must
+admit exactly one, and closing that descriptor must restore the mount's space.
+No network, WhatsApp, shared account metadata or persistent payload files.
+"""
+import hashlib
+import multiprocessing
+import os
+from pathlib import Path
+import shutil
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]/'candidates'))
+from media_payload import PayloadPool, PayloadError
+
+
+def attempt(directory, account, barrier, release, output):
+    pool = PayloadPool(directory, 8*1024*1024, reserve=0, reserve_storage=True)
+    try:
+        barrier.wait(timeout=5)
+        try:
+            pool.begin(account, 'job', 8*1024*1024, 'a'*64, 300)
+            stream = pool.jobs[(account,'job')]['file']
+            # Verify writes within the reserved extent and independent hashing.
+            data = b'x'*262144
+            pool.upload(account,'job',0,data,hashlib.sha256(data).hexdigest())
+            output.put(('admitted', os.fstat(stream.fileno()).st_blocks*512))
+        except PayloadError:
+            output.put(('denied',0))
+        if not release.wait(10): raise RuntimeError('fixture release timeout')
+    finally:
+        pool.close()
+
+
+def main():
+    root = Path(sys.argv[1])
+    before = shutil.disk_usage(root)
+    # Refuse to simulate pressure on an arbitrary host disk.
+    if sys.platform != 'linux' or before.total != 12*1024*1024 or list(root.iterdir()):
+        raise RuntimeError('Dedicated empty 12 MiB Linux tmpfs required')
+    ctx = multiprocessing.get_context('spawn')
+    barrier, release, output = ctx.Barrier(2), ctx.Event(), ctx.Queue()
+    workers = [ctx.Process(target=attempt,args=(root,account,barrier,release,output))
+               for account in ('person-a','person-b')]
+    try:
+        for worker in workers: worker.start()
+        results = [output.get(timeout=10) for _ in workers]
+        assert sorted(value[0] for value in results) == ['admitted','denied'], results
+        assert max(value[1] for value in results) >= 8*1024*1024
+        assert not list(root.iterdir())
+    finally:
+        release.set()
+        for worker in workers:
+            worker.join(10)
+            if worker.is_alive(): worker.kill(); worker.join()
+    assert all(worker.exitcode == 0 for worker in workers)
+    assert shutil.disk_usage(root).free == before.free
+    assert not list(root.iterdir())
+    # OS cleanup must also work when no Python finally block can execute.
+    crash_output = ctx.Queue()
+    crash = ctx.Process(target=attempt, args=(root,'person-a',ctx.Barrier(1),ctx.Event(),crash_output))
+    crash.start()
+    try:
+        assert crash_output.get(timeout=10)[0] == 'admitted'
+        assert shutil.disk_usage(root).free <= before.free-8*1024*1024
+    finally:
+        if crash.is_alive(): crash.kill()
+        crash.join(10)
+    assert crash.exitcode is not None and crash.exitcode != 0
+    assert shutil.disk_usage(root).free == before.free
+    assert not list(root.iterdir())
+    print('PASS: two-process reservation, bounded upload, graceful/crash release, free-space restoration')
+
+
+if __name__ == '__main__': main()

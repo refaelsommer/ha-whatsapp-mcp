@@ -16,19 +16,13 @@ no questions or blocked status while independent work remains.
   a verifiable image feature label; artifact publication/verification is pending.
 - [ ] Complete production media authorization beyond single-file pilot grants,
   including scoped admission, bounded concurrency and cross-account disk admission.
-  A pure, unwired admission-policy candidate now validates account-bound recipients,
-  metadata and deadlines. Atomic ledger admission persists first acceptance and
-  enforces per-account active-job caps under concurrency. Coordinator/provider
-  integration and live enforcement remain open. The unwired multi-file manager
-  now shares a process-local payload quota across A/B and has tested retry,
-  terminal cleanup, expiry and restart behavior. Separate-process disk budgeting
-  remains open. The versioned Python/Go provider and explicit v2 service lifecycle
-  now pass fake-backend integration. Trusted provisioning, daemon selection and
-  matching MCP schemas are wired in the candidate, with eight A/B protocol/outcome
-  acceptance cases. Native validation and approved rollout remain open.
-  Strict v2 configuration parsers now agree across Python/Go, and the v2 provider
-  uses its real bounded private listener in integration tests. The candidate
-  explicitly selects versioned configuration; installed images remain unchanged.
+  The candidate now wires account-bound policy, atomic admission, per-account
+  concurrency, private provider, daemon and matching MCP schemas. Eight A/B
+  protocol/outcome cases pass locally, including retries, unknown outcomes and
+  cleanup. V2 now reserves actual filesystem blocks across independent processes;
+  native bounded-filesystem contention/crash acceptance is pending. Configuration
+  and catalog binding preserve separate account authorization. Approved rollout
+  and actual Pi storage measurements remain external gates.
 - [ ] Complete durable uncertain-write reconciliation without automatic resends;
   distinguish upstream writes from dedicated job-based writes.
 - [ ] Define and implement safe metadata retention/compaction without erasing

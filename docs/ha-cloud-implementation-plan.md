@@ -1627,3 +1627,22 @@ The latter verifies v2 changes the digest, an old v1 manifest cannot approve it,
 read-only configuration is denied and legacy/default catalogs remain unchanged.
 This is candidate-only work: no HA installation, scope renewal or live send.
 The targeted catalog-binding test also passed after its addition.
+
+### Filesystem-backed v2 payload reservation
+
+V2 now reserves real blocks on the private, unlinked payload descriptor before
+admission completes. Linux uses `posix_fallocate`; local Darwin validation uses
+the SDK's all-or-none `F_PREALLOCATE`. Logical sparse length alone is rejected.
+After allocation the free-space reserve is rechecked, and every failed admission
+closes the descriptor. Uploads do not charge reserved extents a second time.
+V1 remains unchanged. This coordinates physical capacity through the filesystem
+without creating shared account/recipient metadata or a second payload copy.
+It is not a guarantee against unrelated HA writers, disk faults or copy-on-write
+overhead; later write failures still cancel/reconcile the job.
+
+All 187 local Python tests and all eight configured MCP/daemon outcome cases
+passed with this change. Added a network-disabled native fixture using an empty
+12 MiB tmpfs: two processes requesting 8 MiB must admit exactly one, allow a
+bounded chunk write, and restore space on graceful release and forced death.
+That fixture has not yet run on native CI or HA. Existing run 47359523907 remains
+the validation handle for the preceding source, not evidence for this change.

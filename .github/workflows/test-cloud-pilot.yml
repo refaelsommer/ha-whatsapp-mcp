@@ -36,6 +36,11 @@ jobs:
         run: python3 tests/integration/measure_media_payload.py --bytes 2000000000
       - name: Build pilot
         run: docker build --build-arg TARGETARCH=${{ matrix.arch }} --tag wa-cloud-pilot:test whatsapp_mcp_gateway
+      - name: Verify cross-process payload reservations on bounded storage
+        run: >-
+          docker run --rm --network none --tmpfs /reservation:rw,size=12m
+          --volume "${{ github.workspace }}:/src:ro" --entrypoint python3
+          wa-cloud-pilot:test /src/tests/integration/check_media_reservations.py /reservation
       - name: Verify pinned tunnel executable
         run: docker run --rm --entrypoint /usr/local/bin/tunnel-client wa-cloud-pilot:test run --help
       - name: Real Go MCP and direct tunnel integration over TLS

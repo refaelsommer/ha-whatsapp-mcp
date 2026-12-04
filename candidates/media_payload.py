@@ -11,6 +11,7 @@ import shutil
 import tempfile
 import threading
 import time
+from media_reservation import reserve_payload
 
 
 class PayloadError(ValueError):
@@ -25,11 +26,14 @@ class PayloadPool:
     MAX_DOCUMENT = 2_000_000_000
     MAX_CHUNK = 256 * 1024
 
-    def __init__(self, directory, quota, reserve=64 * 1024 * 1024, clock=time.monotonic):
+    def __init__(self, directory, quota, reserve=64 * 1024 * 1024, clock=time.monotonic, *, reserve_storage=False):
         if type(quota) is not int or not 0 < quota <= 2 * self.MAX_DOCUMENT:
             raise PayloadError('Invalid payload quota')
         if type(reserve) is not int or reserve < 0:
             raise PayloadError('Invalid storage reserve')
+        if type(reserve_storage) is not bool:
+            raise PayloadError('Invalid reservation mode')
+        self.reserve_storage = reserve_storage
         self.directory, self.quota, self.reserve = directory, quota, reserve
         self.clock, self.lock, self.jobs = clock, threading.RLock(), {}
 
@@ -64,10 +68,20 @@ class PayloadPool:
                 return self.status(account, job_id)  # Never extend expiry on retry.
             if len(self.jobs) >= 64 or sum(j['size'] for j in self.jobs.values()) + size > self.quota:
                 raise PayloadError('Payload capacity unavailable')
-            pending = sum(j['size'] - j['received'] for j in self.jobs.values())
+            pending = 0 if self.reserve_storage else sum(j['size'] - j['received'] for j in self.jobs.values())
             if shutil.disk_usage(self.directory).free < self.reserve + pending + size:
                 raise PayloadError('Payload capacity unavailable')
             stream = tempfile.TemporaryFile(mode='w+b', dir=self.directory)
+            if self.reserve_storage:
+                try:
+                    reserve_payload(stream, size)
+                    # Recheck after allocation; another process may have won
+                    # admission concurrently. Closing rolls back our blocks.
+                    if shutil.disk_usage(self.directory).free < self.reserve:
+                        raise OSError()
+                except OSError:
+                    stream.close()
+                    raise PayloadError('Payload reservation unavailable') from None
             self.jobs[key] = dict(file=stream, size=size, sha=sha256, received=0,
                                   digest=hashlib.sha256(), ready=False,
                                   expires=self.clock() + ttl)
@@ -90,9 +104,10 @@ class PayloadPool:
                 raise PayloadError('Invalid payload offset or size')
             job['file'].seek(offset)
             try:
-                # Space may have been consumed by another container since begin.
-                # This is a last-moment check, not a cross-container reservation.
-                if shutil.disk_usage(self.directory).free < self.reserve + len(data):
+                # V2 has already reserved this extent; v1 needs new space for
+                # the chunk. Neither mode can reserve space for unrelated apps.
+                required = self.reserve + (0 if self.reserve_storage else len(data))
+                if shutil.disk_usage(self.directory).free < required:
                     raise OSError()
                 written = job['file'].write(data)
                 job['file'].flush()

@@ -411,3 +411,13 @@ halt and restart without resending unknown outcomes. Gateway startup/HTTP wiring
 and protected configuration remain pending. Live status check confirmed both
 account apps running at 0.1.27 and gateway at 0.0.5; local candidate changes have
 not replaced the existing working integrations.
+
+
+## Text startup and configuration candidate — 2026-12-04
+
+Wired protected per-account grants, durable workers and bounded send/status into
+candidate gateway startup and dispatch. Both account apps have an optional
+preflight flag, disabled by default. Full Python suite: 85 tests pass. No live
+install or configuration changes. Next: native builds, lifecycle validation,
+final policy parity review and explicit owner activation approval. Operator guide:
+[text configuration](cloud-text-configuration.md).

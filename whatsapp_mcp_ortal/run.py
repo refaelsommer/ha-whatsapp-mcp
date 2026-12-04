@@ -61,6 +61,7 @@ def main():
         HA_DOT_WATCH_REGISTRY=str(registry_path),
         HA_DOT_INVOCATION_SEND="true",
         HA_DOT_CLOUD_READ_IDENTITY="true" if cfg.get("cloud_read_identity", False) is True else "false",
+        HA_DOT_CLOUD_WRITE_PREFLIGHT="true" if cfg.get("cloud_write_preflight", False) is True else "false",
         WHATSAPP_MCP_TOKEN=token,
         HA_DOT_INVOCATION_NAMES=cfg.get("invocation_names", "העוזר האישי שלי,דוט שלי"),
         WHATSAPP_MCP_ADDR="127.0.0.1:8080",

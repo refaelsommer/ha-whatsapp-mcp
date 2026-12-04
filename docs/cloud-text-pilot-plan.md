@@ -187,3 +187,19 @@ one delayed account, shutdown during
 preflight, storage failure and restart with queued versus ambiguous intents.
 No live gateway wiring or deployment was performed. HA options, HTTP integration,
 worker-health handling, process lifecycle and native build checks remain.
+
+## Gateway configuration and dispatch wiring — 2026-12-04
+
+Candidate startup now loads strict per-account write options, constructs durable
+state only when configured, starts the background workers and exposes the bounded
+send/status routes. Worker health gates new sends. Disabled defaults preserve the
+existing seven-tool synthetic catalog (plus separately approved read tools).
+SIGTERM stops the listener and drains workers within the bounded shutdown period.
+Both account apps now offer the optional, default-false preflight flag.
+
+The full Python suite passes 85 tests, including configured-account separation,
+async dispatch/status, worker-stop denial and invalid-config sanitization before
+storage recovery. Python compilation and diff checks pass. Configuration and
+operator semantics: [text configuration](cloud-text-configuration.md). Native
+builds, deployed lifecycle checks, final permission review and owner approval
+remain pending. No live configuration or versions were changed.

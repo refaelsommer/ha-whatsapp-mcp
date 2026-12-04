@@ -587,3 +587,12 @@ https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/cloud-read-activa
 It lists every HA option, tool contract, limit, owner approval and rollback step.
 Do not enter upstream credentials or enable scopes until the candidate build
 and the owner-approved activation stage are ready.
+
+
+## Unreleased text pilot candidate
+
+Source now includes disabled-by-default text approval options and durable send
+jobs. This is not enabled by the installed 0.0.5 deployment. Read the
+[text configuration guide](../docs/cloud-text-configuration.md) for exact fields,
+retry/unknown-outcome semantics and rollback. Live activation requires separate
+owner approval after candidate validation; no recipient permissions are added.

@@ -35,6 +35,7 @@ schema:
   tls_host: str?
   allow_send: bool
   cloud_read_identity: bool?
+  cloud_write_preflight: bool?
   allowed_recipients: str?
   slack_webhook: password?
   slack_watch_chat: str?

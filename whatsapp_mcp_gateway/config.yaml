@@ -16,6 +16,8 @@ options:
   person_b_runtime_key: ""
   person_a_read_enabled: false
   person_b_read_enabled: false
+  person_a_write_enabled: false
+  person_b_write_enabled: false
 schema:
   person_a_tunnel_id: str
   person_a_runtime_key: password
@@ -39,3 +41,25 @@ schema:
   person_b_read_since: str?
   person_b_read_until: str?
   person_b_read_expires_at: str?
+  person_a_write_enabled: bool?
+  person_a_write_approval_id: str?
+  person_a_write_chat_ref: str?
+  person_a_write_canonical_jid: str?
+  person_a_write_text: str?
+  person_a_write_reply_to: str?
+  person_a_write_starts_at: str?
+  person_a_write_expires_at: str?
+  person_a_write_upstream_url: str?
+  person_a_write_token: password?
+  person_a_write_ca_pem: str?
+  person_b_write_enabled: bool?
+  person_b_write_approval_id: str?
+  person_b_write_chat_ref: str?
+  person_b_write_canonical_jid: str?
+  person_b_write_text: str?
+  person_b_write_reply_to: str?
+  person_b_write_starts_at: str?
+  person_b_write_expires_at: str?
+  person_b_write_upstream_url: str?
+  person_b_write_token: password?
+  person_b_write_ca_pem: str?

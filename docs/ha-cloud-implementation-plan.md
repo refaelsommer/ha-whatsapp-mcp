@@ -4229,3 +4229,7 @@ without sending the body and require exactly 413; malformed bodies require 400.
 All nine focused maintenance RPC tests passed after that test-only correction.
 No server limit, rejection or permission behavior was relaxed. The earlier full
 local suite predates this final test-fixture edit; new native validation follows.
+
+Process-coverage/fixed-fixture native run `47434506298` queued for exact source
+`e1237a732198c0b8368f15a7f0a3995baf3b11e9`. This is new source validation, not
+a restart or inferred pass of the earlier run. No live deployment occurred.

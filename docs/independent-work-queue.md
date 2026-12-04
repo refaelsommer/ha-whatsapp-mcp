@@ -14,7 +14,7 @@ completion handshake. Invocation recovery has correlated inspection, exact saved
 review requests and an offline resume command. These changes are not included in
 the published 0.1.33 / 0.0.11 images or the last verified installed 0.1.30 / 0.0.8.
 
-The latest full Python suite passed 576 tests. Integrated lifecycle native run
+The latest full Python suite passed 578 tests. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
 on ARM64 and AMD64. Offline runtime-review run `47429463688` also passed. Container-exit observation run `47430139661` passed on `1308e06`. Keep the active
 [source/deployment status table](ha-cloud-implementation-plan.md#current-engineering-and-remaining-gates)
@@ -600,3 +600,8 @@ New managed reservations now record an atomic durable per-ledger `run_sequence`;
 old records remain unsequenced. This supplies reservation order, not HA container
 identity or successful startup. Operator command native run `47432295384` passed
 on `d1c305a`; history native run `47432935191` is still active.
+
+
+Cleanup audit now covers nested deleted payload handles consistently with named
+file recursion and rejects symlinked audit directory entries. Local fixtures
+passed; actual Pi storage/process inspection remains an external acceptance gate.

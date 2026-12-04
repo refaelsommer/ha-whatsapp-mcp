@@ -583,3 +583,20 @@ one unique payload and one payload size, not three copies. A regression test ver
 this without reading file contents during the audit. Counts remain a non-atomic,
 point-in-time observation; run after jobs have stopped and do not infer host-wide
 cleanup or physical erasure from these selected container paths.
+
+
+### Payload audit scope consistency
+
+The metadata-only audit now recognizes open deleted payload descriptors below
+nested payload directories, matching its existing recursive named-file scan.
+This applies to non-metadata children of `/data/cloud-media` and descendants of
+`wa-media-*` / `wa-upload-*` entries in both temporary directories. Retained ledger
+metadata remains excluded. Device/inode deduplication still counts bytes once.
+
+Media, temporary and proxy audit directory entries must be actual directories;
+a symlink at an inspected directory entry makes the report inconclusive rather
+than following an alternate empty tree. These checks improve point-in-time audit
+coverage; they do not prove no future writes, absence outside declared paths,
+complete process visibility or physical erasure. Actual Pi inspection with the
+correct runtime/proxy directories remains required. No payload bytes are read or
+removed by this audit.

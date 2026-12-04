@@ -48,6 +48,9 @@ def audit(root=Path('/'), proc=Path('/proc'), proxy_dirs=()):
 
     for directory in [media, *temporary_dirs]:
         try:
+            if not stat.S_ISDIR(directory.lstat().st_mode):
+                result['inspection_errors'] += 1
+                continue
             children = list(directory.iterdir())
         except FileNotFoundError:
             result['inspection_errors'] += 1
@@ -62,18 +65,25 @@ def audit(root=Path('/'), proc=Path('/proc'), proxy_dirs=()):
             elif child.name.startswith(('wa-media-', 'wa-upload-')):
                 regular_count(child)
     for directory in proxies:
-        if not directory.is_dir():
+        # regular_count uses lstat and refuses symlinks instead of following an
+        # alternate tree that could produce a misleading clean result.
+        try:
+            if not stat.S_ISDIR(directory.lstat().st_mode):
+                result['inspection_errors'] += 1
+                continue
+        except OSError:
             result['inspection_errors'] += 1
-        else:
-            regular_count(directory)
+            continue
+        regular_count(directory)
 
     def is_payload(target):
         clean = target.removesuffix(' (deleted)')
         path = Path(clean)
-        if path.parent == media and path.name not in metadata:
+        if media in path.parents and path.relative_to(media).parts[0] not in metadata:
             return True
-        if path.parent in temporary_dirs and path.name.startswith(('wa-media-', 'wa-upload-')):
-            return True
+        for directory in temporary_dirs:
+            if directory in path.parents and path.relative_to(directory).parts[0].startswith(('wa-media-', 'wa-upload-')):
+                return True
         return any(path == p or p in path.parents for p in proxies)
 
     try:

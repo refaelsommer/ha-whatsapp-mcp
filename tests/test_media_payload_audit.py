@@ -2,6 +2,7 @@ import importlib.util
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location('audit', Path(__file__).parents[1]/'scripts/audit_media_payloads.py')
 audit_module = importlib.util.module_from_spec(spec)
@@ -77,3 +78,33 @@ class PayloadAuditTests(unittest.TestCase):
             self.assertEqual(audit_module.audit(root, root/'proc', ['/proxy'])['result'], 'clean')
             (root/'data/store/media-tmp').rmdir()
             self.assertEqual(audit_module.audit(root, root/'proc', ['/proxy'])['result'], 'inconclusive')
+
+
+    def test_nested_deleted_handles_match_recursive_named_scope(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            for relative in ('data/cloud-media','tmp','data/store/media-tmp','proxy','proc/123/fd'):
+                (root/relative).mkdir(parents=True)
+            backing=root/'private-backing';backing.write_bytes(b'1234567')
+            fd=root/'proc/123/fd/7';fd.symlink_to(backing)
+            for target in ('data/cloud-media/job/payload', 'tmp/wa-media-job/payload',
+                           'data/store/media-tmp/wa-upload-job/payload'):
+                with patch.object(audit_module.os,'readlink',return_value=str(root/target)+' (deleted)'):
+                    report=audit_module.audit(root,root/'proc',['/proxy'])
+                self.assertEqual(report['named_payloads'],0)
+                self.assertEqual(report['open_payload_descriptors'],1)
+                self.assertEqual(report['payload_bytes'],7)
+                self.assertEqual(report['result'],'payload_present')
+                self.assertNotIn('private',str(report))
+
+    def test_symlinked_inspection_roots_are_inconclusive(self):
+        for redirected in ('data/cloud-media','tmp','data/store/media-tmp','proxy'):
+            with tempfile.TemporaryDirectory() as directory:
+                root=Path(directory)
+                for relative in ('data/cloud-media','tmp','data/store/media-tmp','proxy','proc/123/fd'):
+                    (root/relative).mkdir(parents=True)
+                empty=root/'alternate';empty.mkdir()
+                path=root/redirected;path.rmdir();path.symlink_to(empty,target_is_directory=True)
+                report=audit_module.audit(root,root/'proc',['/proxy'])
+                self.assertEqual(report['result'],'inconclusive')
+                self.assertGreater(report['inspection_errors'],0)

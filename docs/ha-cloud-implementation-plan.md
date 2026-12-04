@@ -1793,3 +1793,21 @@ receipt verification and separately authorized archive reconciliation remain
 open; older jobs must not receive retroactive identities. The recovery runbook
 records these requirements. Published 0.1.31/0.0.9 images remain unchanged. No live
 tools, grants, installations, restarts or HA notifications were used.
+
+### Durable dispatch identity reservation (send path still disabled)
+
+Added a separate ledger table and explicit opt-in claim mode that atomically
+reserves the planned message ID with the dispatch state. A unique account/ID
+constraint rejects collisions. The trusted lookup checks account and immutable
+grant fingerprint; it never calculates a missing historical binding. The
+unchanged default claim mode and all current controllers do not enable this
+option. No receipt or delivery claim is inferred from the stored ID.
+
+The local Python suite passed 199 tests, then the five-test dispatch-ledger suite
+passed after adding a transaction-failure injection case. Evidence covers one
+winner among concurrent claims, account/policy mismatch denial, unknown outcome
+after restart with retained identity, compaction, collision rollback, failed
+state-write rollback, historical non-backfill and rejection of unadmitted jobs.
+Provider integration, archive reconciliation and native integration acceptance
+remain pending. This source is newer than published 0.1.31/0.0.9 and is not
+installed. No live configuration, permission or notification changed.

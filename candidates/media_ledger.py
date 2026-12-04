@@ -16,6 +16,8 @@ import sqlite3
 import threading
 import time
 
+from media_dispatch_identity import planned_message_id
+
 
 class TransferError(ValueError):
     pass
@@ -57,6 +59,10 @@ class MediaLedger:
                 accepted_at INTEGER NOT NULL)''')
             self.db.execute('''CREATE TABLE IF NOT EXISTS media_intents (
                 job TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)''')
+            self.db.execute('''CREATE TABLE IF NOT EXISTS dispatch_identities (
+                job TEXT PRIMARY KEY, account TEXT NOT NULL,
+                message_id TEXT NOT NULL, fingerprint TEXT NOT NULL,
+                UNIQUE(account,message_id))''')
             with self.db:
                 self.db.execute("UPDATE transfers SET state='interrupted' WHERE state IN ('receiving','verified')")
                 self.db.execute("UPDATE transfers SET state='unknown_outcome' WHERE state='dispatching'")
@@ -222,7 +228,29 @@ class MediaLedger:
                 raise TransferError('Payload is not eligible for verification')
             self.db.execute("UPDATE transfers SET state='verified' WHERE job=?", (job,))
 
-    def claim(self, account, job, fingerprint):
+    def dispatch_identity(self, account, job, fingerprint):
+        """Trusted metadata lookup, not delivery evidence or permission to read.
+
+        Historical jobs return None. Never derive or backfill their identity.
+        This API is not exposed through MCP or the coordinator RPC.
+        """
+        with self.lock:
+            row = self._row(account, job)
+            if row['fingerprint'] != fingerprint:
+                raise TransferError('Transfer policy changed')
+            identity = self.db.execute('SELECT * FROM dispatch_identities WHERE job=? AND account=?',
+                                       (job, account)).fetchone()
+            if identity is None:
+                return None
+            if identity['fingerprint'] != fingerprint:
+                raise TransferError('Dispatch binding changed')
+            return identity['message_id']
+
+    def claim(self, account, job, fingerprint, *, bind_dispatch_identity=False):
+        # Opt-in is reserved for a provider that actually uses and verifies this
+        # message ID. Existing controllers deliberately do not enable it yet.
+        if type(bind_dispatch_identity) is not bool:
+            raise TransferError('Invalid dispatch binding mode')
         with self.lock, self.db:
             self._expire(); row = self._row(account, job)
             if row['fingerprint'] != fingerprint: raise TransferError('Transfer policy changed')
@@ -237,6 +265,15 @@ class MediaLedger:
                 AND (i.fingerprint=? OR i.fingerprint IS NULL) LIMIT 1''',
                 (account, intent['fingerprint'])).fetchone() is not None:
                 return False
+            if bind_dispatch_identity:
+                if intent is None or self.db.execute('SELECT 1 FROM admissions WHERE job=?', (job,)).fetchone() is None:
+                    raise TransferError('Dispatch binding requires admitted job')
+                message_id = planned_message_id(fingerprint)
+                try:
+                    self.db.execute('INSERT INTO dispatch_identities VALUES (?,?,?,?)',
+                                    (job, account, message_id, fingerprint))
+                except sqlite3.IntegrityError:
+                    raise TransferError('Dispatch identity already reserved') from None
             self.db.execute("UPDATE transfers SET state='dispatching' WHERE job=?", (job,))
             return True
 

@@ -33,7 +33,8 @@ no questions or blocked status while independent work remains.
   An account-filtered, read-only offline review command and evidence runbook are
   implemented; they cannot change outcomes or clear resend guards.
   A shared Python/Go planned-message-ID primitive passes local parity tests.
-  It is deliberately unwired: durable pre-dispatch binding, provider use and
+  An opt-in atomic ledger claim/ID reservation now passes concurrency, restart,
+  collision and rollback tests. The send path remains unwired: provider use and
   independently authorized archive reconciliation are still required. It is not
   included in the already-published 0.1.31 images.
 - [ ] Define and implement safe metadata retention/compaction without erasing

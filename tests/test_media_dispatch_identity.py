@@ -6,7 +6,6 @@ import unittest
 sys.path.insert(0,str(Path(__file__).parents[1]/'candidates'))
 from media_controller import MediaGrant
 from media_dispatch_identity import planned_message_id
-from media_ledger import TransferError
 
 
 class DispatchIdentityTests(unittest.TestCase):
@@ -22,7 +21,7 @@ class DispatchIdentityTests(unittest.TestCase):
 
     def test_invalid_fingerprints_are_not_normalized(self):
         for value in (None,True,'','a'*63,'A'*64,'a'*64+'\n'):
-            with self.assertRaises(TransferError):planned_message_id(value)
+            with self.assertRaises(ValueError):planned_message_id(value)
 
 
 if __name__ == '__main__':unittest.main()

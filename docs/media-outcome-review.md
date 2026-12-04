@@ -71,10 +71,19 @@ unwired Python/Go helper calculates the same `3EB0`-prefixed ID from an immutabl
 grant fingerprint. Local parity and invalid-input tests pass. This helper is not
 in the published 0.1.31 candidate and changes no dispatch or recovery behavior.
 
+The candidate ledger now provides an opt-in atomic claim/ID reservation and a
+trusted account-bound lookup. Its separate companion table preserves the existing
+transfer table layout. Existing controllers do not enable the option, so neither
+new nor historical jobs acquire this binding through the current send path.
+Concurrent claims, collision rejection, transaction rollback, restart and
+compaction preservation, and refusal to backfill historical claims are tested
+locally. The lookup is not exposed through MCP or RPC.
+
 Before using this for reconciliation, implementation must:
 
 1. Persist an account-bound ID before dispatch, atomically with the claim; reject
-   collisions and preserve the binding through restart and compaction.
+   collisions and preserve the binding through restart and compaction. The
+   ledger primitive is implemented; controller/provider integration is pending.
 2. Make the media provider pass that exact ID to WhatsApp and verify the returned
    receipt. A calculated or stored ID alone is never evidence of a send.
 3. Keep historical jobs without this binding distinguishable. Never assign a

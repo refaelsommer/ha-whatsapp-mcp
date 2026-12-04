@@ -1831,3 +1831,12 @@ is code-path evidence, not new live WhatsApp or Dot evidence. Native validation
 is the next check. Source is newer than published 0.1.31/0.0.9; no images, live
 versions, grants, recipient permissions or notifications changed. Verified
 archive reconciliation remains open.
+
+Native validation started for exact source
+`a6fb7d43ee35ec711953ff8d137aa86c0096144b` in
+[run 47366353148](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47366353148),
+reactions enabled and large-payload benchmark disabled (unchanged storage path).
+The run is confirmed in progress, not passed. It builds/tests both architectures
+and does not publish or deploy. Patch-file whitespace checks report the ordinary
+unified-diff context marker before Go tabs; patch application and all Go tests
+succeeded without changing that required context.

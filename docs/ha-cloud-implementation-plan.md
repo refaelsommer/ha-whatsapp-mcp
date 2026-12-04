@@ -235,3 +235,9 @@ execution is pending. No live WhatsApp routes or permission changes were made.
 
 Independent Dot synthetic results, then explicit owner approval for live access,
 remain required gates. Local HTTP tests do not establish cloud acceptance.
+
+Native CI verification for commit `684e14c` passed on both ARM64 and AMD64:
+[run 47301126143](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47301126143).
+Each runner passed the 35 tests, container build, pinned tunnel executable check
+and container MCP health probe. This is build/runtime evidence only; it does
+not replace Dot's independent tunnel/file tests. No deployment was performed.

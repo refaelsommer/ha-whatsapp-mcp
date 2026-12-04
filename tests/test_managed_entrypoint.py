@@ -1,0 +1,103 @@
+import importlib.util
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import Mock,patch
+import hashlib
+
+ROOT=Path(__file__).parents[1]
+sys.path.insert(0,str(ROOT/'scripts'));sys.path.insert(0,str(ROOT/'candidates'))
+from prepare_cloud_account_candidate import prepare
+from invocation_registry import migrate_registry
+
+
+class ManagedEntrypointTests(unittest.TestCase):
+    def run_parent(self,account,enabled=True,publisher_failure=False,stop_during_start=False):
+        with tempfile.TemporaryDirectory(prefix='entry-',dir='/tmp') as directory:
+            root=Path(directory).resolve();context=root/'context';prepare(ROOT,context,account,'a'*40)
+            paths=[str(context),str(context/'cloud_media')]
+            sys.path[:0]=paths
+            try:
+                spec=importlib.util.spec_from_file_location('managed_parent_'+account,context/'run.py')
+                module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+            finally:
+                for path in paths:sys.path.remove(path)
+            data=root/'data';data.mkdir(mode=0o700);store=data/'store';store.mkdir(mode=0o700)
+            legacy=data/'slack-watch-chats.json';legacy.write_bytes(b'{}');legacy.chmod(0o600)
+            destination=store/'invocation-registry'
+            migrate_registry(legacy,destination,'person-'+account,hashlib.sha256(b'{}').hexdigest(),os.getuid(),os.getgid())
+            module.DATA=data;module.UID=os.getuid();module.GID=os.getgid()
+            order=[];controller,publisher,media,owner=[Mock() for _ in range(4)]
+            controller.request_stop.side_effect=lambda:order.append('drain')
+            controller.stop.side_effect=lambda:order.append('controller-exit') or True
+            publisher.stop.side_effect=lambda:order.append('publisher-exit') or True
+            media.stop.side_effect=lambda:order.append('media-exit')
+            owner.close.side_effect=lambda:order.append('owner-release')
+            backend=Mock();backend.returncode=0;backend.poll.side_effect=[None,0,0];backend.wait.return_value=0
+            handlers={}
+            def controller_start(*args,**kwargs):
+                order.append('controller-start')
+                if stop_during_start:handlers[module.signal.SIGTERM]()
+                return controller
+            def publisher_start(*args,**kwargs):
+                order.append('publisher-start')
+                if publisher_failure:raise ValueError('synthetic publisher startup failure')
+                args[-1].close();return publisher
+            def media_start(*args,**kwargs):order.append('media-start');return media
+            def backend_start(*args,**kwargs):order.append('backend-start');return backend
+            cfg={'mcp_token':'fixture-token-'*4,'account_label':'PERSON_'+account.upper(),
+                 'slack_webhook':'https://hooks.slack.com/services/T/B/fixture'}
+            with patch.dict(os.environ,{'HA_DOT_MAINTENANCE_ENABLED':'true' if enabled else 'false'}), \
+                 patch.object(module,'options',return_value=cfg), \
+                 patch.object(module,'configure_cloud',return_value=True), \
+                 patch.object(module,'configure_download',return_value=True), \
+                 patch.object(module,'configure_media',return_value=owner), \
+                 patch.object(module,'configure_archive'), \
+                 patch.object(module,'MaintenanceChild',side_effect=controller_start) as controller_factory, \
+                 patch.object(module,'InvocationChild',side_effect=publisher_start) as publisher_factory, \
+                 patch.object(module,'MediaChild',side_effect=media_start), \
+                 patch.object(module.subprocess,'Popen',side_effect=backend_start) as spawn, \
+                 patch.object(module.http.server,'ThreadingHTTPServer'), \
+                 patch.object(module.threading.Thread,'start'),patch.object(module.signal,'signal',side_effect=lambda event,handler:handlers.__setitem__(event,handler)):
+                if publisher_failure:
+                    with self.assertRaisesRegex(ValueError,'synthetic publisher'):module.main()
+                    spawn.assert_not_called();controller.stop.assert_called_once()
+                    self.assertEqual(order,['controller-start','publisher-start','drain','controller-exit','owner-release'])
+                    return
+                self.assertEqual(module.main(),0)
+                if stop_during_start:
+                    spawn.assert_not_called();publisher_factory.assert_not_called()
+                    self.assertEqual(order,['controller-start','drain','controller-exit','owner-release'])
+                    return
+                runtime_env=spawn.call_args.kwargs['env']
+                expected=destination/'slack-watch-chats.json' if enabled else legacy
+                self.assertEqual(runtime_env['HA_DOT_WATCH_REGISTRY'],str(expected))
+                if enabled:
+                    self.assertEqual(runtime_env['HA_DOT_MAINTENANCE_ACCOUNT'],'person-'+account)
+                    self.assertEqual(order[:4],['controller-start','publisher-start','media-start','backend-start'])
+                    self.assertEqual(order[-5:],['drain','publisher-exit','media-exit','controller-exit','owner-release'])
+                    controller.check.assert_called_once();publisher.check.assert_called_once()
+                    self.assertEqual(controller_factory.call_args.args[0],'person-'+account)
+                    self.assertEqual(publisher_factory.call_args.args[0],'person-'+account)
+                else:
+                    controller_factory.assert_not_called();publisher_factory.assert_not_called()
+                    self.assertEqual(order[:2],['media-start','backend-start'])
+                    self.assertEqual(order[-1],'owner-release')
+                self.assertEqual(legacy.read_bytes(),b'{}')
+
+    def test_both_accounts_start_and_stop_managed_children_in_order(self):
+        for account in ('a','b'):self.run_parent(account)
+
+    def test_disabled_parent_preserves_existing_registry_and_process_path(self):
+        for account in ('a','b'):self.run_parent(account,enabled=False)
+
+    def test_stop_during_controller_start_prevents_remaining_children(self):
+        for account in ('a','b'):self.run_parent(account,stop_during_start=True)
+
+    def test_partial_startup_never_launches_backend_and_closes_controller(self):
+        for account in ('a','b'):self.run_parent(account,publisher_failure=True)
+
+
+if __name__=='__main__':unittest.main()

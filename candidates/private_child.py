@@ -19,6 +19,7 @@ class PrivateChild:
     def __init__(self):
         self.process = None
         self._lock = threading.RLock()
+        self._stop_requested = False
         self._stopped = False
         self._clean = False
 
@@ -47,6 +48,13 @@ class PrivateChild:
             if self._stopped or self.process is None or self.process.poll() is not None:
                 raise MaintenanceError('Private worker unavailable; stop dependent work')
 
+    def request_stop(self):
+        """Begin graceful drain without waiting; retain ownership until stop()."""
+        with self._lock:
+            if not self._stop_requested and not self._stopped and self.process is not None:
+                if self.process.poll() is None:self.process.terminate()
+                self._stop_requested = True
+
     def stop(self, timeout=45):
         _timeout(timeout,65,zero=True)
         with self._lock:
@@ -54,7 +62,7 @@ class PrivateChild:
             forced = False
             if self.process is not None:
                 if self.process.poll() is None:
-                    self.process.terminate()
+                    self.request_stop()
                     try: self.process.wait(timeout=timeout)
                     except subprocess.TimeoutExpired:
                         forced = True

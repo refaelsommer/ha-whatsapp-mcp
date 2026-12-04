@@ -33,6 +33,7 @@ Historical entries below retain their original dates and do not renew grants.
 | Runtime candidate | 0.1.33 / 0.0.11 images published and registry-verified, source `df97487`; scoped original tools, candidate reactions and v2 media/recovery code. | Installation and account-specific production acceptance. Publishing operator code does not rebuild these images. |
 | Tool transport/permissions | Original catalog/schema preservation plus A/B synthetic TLS coverage for messages, mutations, groups, metadata, listings and original media. Native run `47396246193` passed all four jobs. | Every production parity-matrix row still requires appropriately scoped independent Dot evidence. |
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; journal, transport, coordinator and explicit outcome reconciliation. Inventory native run `47396794368` passed all four jobs; combined planning has 329 local Python passes and native run `47397259608` passed all four jobs. | Installed setup/consent UI, trusted credential/collector wiring, immutable images, complete preserved-state snapshots, usable recovery verification and a held maintenance barrier. |
+| Maintenance candidate | Generated A/B parents compose controller, publisher, media and backend lifecycle; migrated registry selection and synthetic failure/stop coverage. 488 local Python tests pass. | Native candidate validation, approved state cutover, actual Pi UID/filesystem/recovery acceptance and all background/pairing paths before claiming a held live barrier. |
 | Media/storage | Synthetic round trips, local/native storage and recovery fixtures; historical 35-byte live round trips. | Progressive actual cloud transfer measurements, Pi physical cleanup/resource inspection and approved fault/restart recovery. No two-way 2 GB claim. |
 | Invocation/reply | Owner/new-message/edit routing and account-local alias implementation; prepared direct probe. | Owner-context invocation → Slack wake → Dot authorized read/reply with physical Mac-off proof. Direct probes do not substitute. |
 
@@ -3538,3 +3539,32 @@ Full Python suite: **479 passed**, including both isolated candidate imports.
 Native run `47416488098` is queued for
 `5b3ce62689cf1aa64725a2e0b375c94b146603fa`, including private publisher
 supervision and shared process handling. Result pending; no publication or deployment.
+
+
+### Assembled managed parent integration — December 4
+
+Publisher process native run `47415825040` passed. Publisher supervisor run
+`47416488098` was still running at this check.
+
+Both generated candidate main programs now load the pre-migrated registry for the
+runtime UID and pass that same path to the backend; select their fixed account;
+start controller, publisher, media and backend in order; monitor controller/publisher
+while waiting; and handle early stop signals without launching remaining children.
+The original default-off registry/thread path remains. Root validation may name
+only the trusted runtime UID; ordinary non-root loaders cannot delegate identity.
+No automatic migration/provisioning/release is performed.
+
+Added ordered cleanup with asynchronous controller drain request, publisher stop,
+media/backend stop, controller exit and owner release last. Cleanup attempts all
+children despite failure and does not explicitly release ownership after unclean
+results. Controller launch uses a 60-second drain budget; timeout/forced exits still
+require durable review and do not establish a held live barrier.
+
+Nine new orchestration/generated-parent tests pass for A/B enabled/default paths,
+startup cancellation/failure, dependency monitoring and cleanup ordering. Full
+Python suite: **488 passed**, including real child fixtures and candidate imports.
+`git diff --check` passed. Tests of generated main use synthetic process/network
+substitutes; they do not claim actual HA privilege switching or live operation.
+Approved cutover, full background/pairing coverage, recovery and Pi acceptance
+remain unfinished. No HA install, runtime grant, credential, live send or notification
+changed, and root published versions remain unchanged.

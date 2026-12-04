@@ -1,0 +1,58 @@
+import sys
+from pathlib import Path
+import unittest
+from unittest.mock import Mock
+sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'));sys.path.insert(0,str(Path(__file__).parents[1]/'candidates'))
+from managed_runtime import finish_managed_children,wait_managed_backend
+from cloud_maintenance_gate import MaintenanceError
+
+
+class ManagedRuntimeTests(unittest.TestCase):
+    def fixture(self):
+        order=[]
+        controller,publisher,media,backend,owner=[Mock() for _ in range(5)]
+        controller.request_stop.side_effect=lambda:order.append('drain')
+        controller.stop.side_effect=lambda:order.append('controller') or True
+        publisher.stop.side_effect=lambda:order.append('publisher') or True
+        media.stop.side_effect=lambda:order.append('media')
+        backend.poll.return_value=None
+        backend.terminate.side_effect=lambda:order.append('backend')
+        backend.wait.side_effect=lambda **kw:order.append('backend-exited')
+        owner.close.side_effect=lambda:order.append('owner')
+        return order,controller,publisher,media,backend,owner
+
+    def test_drain_first_controller_wait_and_owner_release_last(self):
+        order,c,p,m,b,o=self.fixture();finish_managed_children(c,p,m,b,o)
+        self.assertEqual(order,['drain','publisher','media','backend','backend-exited','controller','owner'])
+
+    def test_failed_worker_cleanup_does_not_skip_other_workers_or_release_owner(self):
+        for failure in ('publisher','media','controller'):
+            order,c,p,m,b,o=self.fixture()
+            if failure=='publisher':p.stop.side_effect=lambda:False
+            elif failure=='media':m.stop.side_effect=OSError('synthetic worker failure')
+            else:c.stop.side_effect=lambda:False
+            with self.assertRaises(MaintenanceError):finish_managed_children(c,p,m,b,o)
+            b.terminate.assert_called_once();c.stop.assert_called_once();o.close.assert_not_called()
+
+    def test_failed_drain_request_still_stops_dependents_without_releasing_owner(self):
+        order,c,p,m,b,o=self.fixture();c.request_stop.side_effect=OSError('synthetic controller loss')
+        with self.assertRaises(MaintenanceError):finish_managed_children(c,p,m,b,o)
+        p.stop.assert_called_once();m.stop.assert_called_once();c.stop.assert_called_once();o.close.assert_not_called()
+
+    def test_disabled_path_keeps_existing_media_backend_ownership_order(self):
+        order,c,p,m,b,o=self.fixture();finish_managed_children(None,None,m,b,o)
+        self.assertEqual(order,['media','backend','backend-exited','owner'])
+
+    def test_wait_checks_dependencies_and_propagates_failure(self):
+        backend,controller,publisher,stop=[Mock() for _ in range(4)]
+        backend.poll.side_effect=[None,None,0];backend.returncode=0;stop.is_set.return_value=False
+        self.assertEqual(wait_managed_backend(backend,controller,publisher,stop),0)
+        self.assertEqual(controller.check.call_count,2);self.assertEqual(publisher.check.call_count,2)
+        backend.poll.side_effect=None;backend.poll.return_value=None
+        controller.check.side_effect=MaintenanceError('fixture loss')
+        with self.assertRaises(MaintenanceError):wait_managed_backend(backend,controller,publisher,stop)
+        stop.is_set.return_value=True
+        self.assertEqual(wait_managed_backend(backend,controller,publisher,stop),0)
+
+
+if __name__=='__main__':unittest.main()

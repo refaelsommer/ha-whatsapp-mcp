@@ -60,7 +60,7 @@ def prepare(repo, output, account, revision, *, reactions=False):
     media_dir.mkdir()
     for path in (repo / 'candidates').glob('media_*.py'):
         shutil.copy(path, media_dir / path.name)
-    for name in ('private_child.py', 'invocation_supervisor.py', 'invocation_daemon.py', 'invocation_registry.py', 'invocation_queue.py', 'invocation_dispatch.py', 'invocation_lifecycle.py', 'maintenance_daemon.py', 'maintenance_supervisor.py'):
+    for name in ('managed_runtime.py', 'private_child.py', 'invocation_supervisor.py', 'invocation_daemon.py', 'invocation_registry.py', 'invocation_queue.py', 'invocation_dispatch.py', 'invocation_lifecycle.py', 'maintenance_daemon.py', 'maintenance_supervisor.py'):
         shutil.copy(repo / 'candidates' / name, media_dir / name)
     for name in ('cloud_maintenance_gate.py', 'cloud_maintenance_client.py', 'cloud_maintenance_config.py',
                  'cloud_maintenance_rpc.py', 'cloud_maintenance_controller.py', 'cloud_maintenance_provision.py'):
@@ -120,6 +120,43 @@ def prepare(repo, output, account, revision, *, reactions=False):
             'from cloud_provision import configure_cloud, cloud_nginx_location\nfrom reaction_provision import configure_reactions')
         entrypoint = replace_once(entrypoint, '    # Local event datagrams',
             '    configure_reactions(cfg, cloud_ready, env)\n    # Local event datagrams')
+    entrypoint = replace_once(entrypoint, 'from media_supervisor import MediaChild, finish_media_children',
+        'from media_supervisor import MediaChild, finish_media_children\nfrom maintenance_supervisor import MaintenanceChild\nfrom invocation_supervisor import InvocationChild\nfrom invocation_registry import load_registry\nfrom managed_runtime import wait_managed_backend, finish_managed_children')
+    entrypoint = replace_once(entrypoint, '    cfg = options()',
+        "    cfg = options()\n    maintenance_enabled = os.environ.get('HA_DOT_MAINTENANCE_ENABLED') == 'true'")
+    entrypoint = replace_once(entrypoint, '    registry_path = DATA / "slack-watch-chats.json"',
+        f"    registry_path = load_registry(DATA / 'store' / 'invocation-registry', 'person-{account}', uid=UID) if maintenance_enabled else DATA / 'slack-watch-chats.json'")
+    entrypoint = replace_once(entrypoint, '    # Local event datagrams',
+        f"    if maintenance_enabled: env['HA_DOT_MAINTENANCE_ACCOUNT'] = 'person-{account}'\n    # Local event datagrams")
+    entrypoint = replace_once(entrypoint, '    media_child = proc = None',
+        '    controller_child = publisher_child = media_child = proc = None\n    managed_stop = threading.Event()')
+    entrypoint = replace_once(entrypoint, '        media_child = MediaChild(',
+        f"""        if maintenance_enabled:
+            signal.signal(signal.SIGTERM, lambda *_: managed_stop.set())
+            signal.signal(signal.SIGINT, lambda *_: managed_stop.set())
+            controller_child = MaintenanceChild('person-{account}', UID, GID,
+                cloud=cloud_ready, download=env.get('HA_DOT_DOWNLOAD_ENABLED') == 'true',
+                media=media_owner is not None, archive=env.get('HA_DOT_ARCHIVE_ENABLED') == 'true',
+                publisher=bool(webhook or bot_token))
+            if managed_stop.is_set(): return 0
+            if event_socket is not None:
+                publisher_child = InvocationChild('person-{account}', UID, GID, {{
+                    'webhook': webhook, 'bot_token': bot_token,
+                    'channel': cfg.get('slack_channel', '').strip(), 'watch_chat': watch_jid,
+                    'watch_map': watch_map, 'account_label': cfg.get('account_label', 'PERSONAL_{account.upper()}')
+                }}, event_socket)
+            if managed_stop.is_set(): return 0
+        media_child = MediaChild(""")
+    entrypoint = replace_once(entrypoint, '        proc = subprocess.Popen(',
+        '        if maintenance_enabled and managed_stop.is_set(): return 0\n        proc = subprocess.Popen(')
+    entrypoint = replace_once(entrypoint, '        if webhook or bot_token:\n            threading.Thread(target=run_slack_signal',
+        '        if (webhook or bot_token) and not maintenance_enabled:\n            threading.Thread(target=run_slack_signal')
+    entrypoint = replace_once(entrypoint, '            media_child.stop()\n            proc.terminate()',
+        '            if maintenance_enabled:\n                managed_stop.set()\n                return\n            media_child.stop()\n            proc.terminate()')
+    entrypoint = replace_once(entrypoint, '        code = proc.wait()\n        media_child.stop()',
+        '        code = wait_managed_backend(proc, controller_child, publisher_child, managed_stop) if maintenance_enabled else proc.wait()\n        if not maintenance_enabled: media_child.stop()')
+    entrypoint = replace_once(entrypoint, '        finish_media_children(media_child, proc, media_owner)',
+        '        try:\n            finish_managed_children(controller_child, publisher_child, media_child, proc, media_owner)\n        finally:\n            if event_socket is not None: event_socket.close()')
     compile(entrypoint, str(output / 'run.py'), 'exec')
     (output / 'run.py').write_text(entrypoint)
     config = (output / 'config.yaml').read_text()

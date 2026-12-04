@@ -7,6 +7,12 @@ no questions or blocked status while independent work remains.
 
 ## Engineering that can proceed without Dot
 
+Latest candidate integration: both generated parents now compose controller,
+publisher, media and backend startup/monitoring/shutdown behind the default-off
+maintenance switch, using pre-migrated account-bound registry state. Older notes
+below record the incremental stages. Approved cutover, full runtime coverage,
+recovery and Pi acceptance remain unfinished; installed apps are unchanged.
+
 - [ ] Resolve the large-file timing budget across admission, transport and
   cleanup. Current 256 KiB chunks require 7,630 sequential calls for 2 GB.
   Published candidates through 0.1.32 cap jobs at one hour; 0.1.33 permits an

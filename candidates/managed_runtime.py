@@ -1,0 +1,39 @@
+"""Parent polling and ordered shutdown for explicitly enabled maintenance."""
+from cloud_maintenance_gate import MaintenanceError
+from media_supervisor import finish_media_children
+
+
+def wait_managed_backend(backend, controller, publisher, stop):
+    while backend.poll() is None:
+        if stop.is_set(): return 0
+        controller.check()
+        if publisher is not None: publisher.check()
+        stop.wait(.25)
+    return backend.returncode
+
+
+def finish_managed_children(controller, publisher, media, backend, owner):
+    """Request drain first; stop workers before waiting for controller exit.
+
+    Never release parent media ownership after unconfirmed/unclean cleanup.
+    Attempt all cleanup paths even if another child reports failure.
+    """
+    if controller is None and publisher is None:
+        return finish_media_children(media,backend,owner)
+    failures=[]
+    if controller is not None:
+        try:controller.request_stop()
+        except Exception:failures.append('controller drain')
+    if publisher is not None:
+        try:
+            if not publisher.stop():failures.append('publisher exit')
+        except Exception:failures.append('publisher exit')
+    try:finish_media_children(media,backend,None)
+    except Exception:failures.append('media/backend exit')
+    if controller is not None:
+        try:
+            if not controller.stop():failures.append('controller exit')
+        except Exception:failures.append('controller exit')
+    if failures:
+        raise MaintenanceError('Managed shutdown requires review; ownership not released')
+    if owner is not None:owner.close()

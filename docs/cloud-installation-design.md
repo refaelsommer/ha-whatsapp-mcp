@@ -1032,8 +1032,9 @@ untracked media execution. The child environment remains minimal and contains no
 maintenance credentials.
 
 These hooks are not exposed as an HA option, and no running app was changed.
-Controller provisioning/startup/readiness, publisher startup ownership, graceful
-parent shutdown ordering and remaining background paths still need integration.
+Generated candidate parents now wire controller/publisher startup and ordered
+shutdown. Approved provisioning/cutover and remaining background-path coverage
+still need integration and acceptance.
 Do not activate the environment switch as a substitute for that work, or interpret
 these entrypoint hooks as verified full-process maintenance coverage.
 
@@ -1057,12 +1058,11 @@ to success or releasing admission; reopening the ledger classifies unfinished
 work as unknown. Stale socket files after an uncertain exit are deliberately not
 removed by automatic startup and require trusted recovery inspection.
 
-The parent must still start/check this process before dependent workers, monitor
-unexpected exit, coordinate worker shutdown, and keep it alive until workers
-finish. These parent integration and recovery steps remain incomplete; the daemon
-is packaged but is not launched by the current HA entrypoint. Local subprocess
-fixtures prove the lifecycle behavior, not live maintenance coverage or Pi storage
-cleanup.
+The generated candidate parent starts/checks this process before dependent
+workers and requests drain before stopping them. Its controller launch selects
+a 60-second drain budget; exceeding it preserves uncertainty. The installed HA
+entrypoint is unchanged. Local subprocess fixtures prove lifecycle behavior,
+not live maintenance coverage, recovery completion or Pi storage cleanup.
 
 
 ### Parent-side controller ownership
@@ -1084,9 +1084,9 @@ Readiness remains transport-only and does not release a held gate.
 Both candidate images package this helper. Local tests execute real controller
 children under the test runner identity, with the expected su-exec command shape
 checked by the launcher adapter; they do not prove deployed UID/GID changes.
-The generated HA parent has not yet instantiated this helper or connected its
-periodic check and ordered shutdown. Publisher privilege/ownership integration
-and remaining runtime coverage are still required before activation.
+The generated candidate parent now instantiates the helper and connects periodic
+checks and ordered shutdown behind the existing explicit default-off switch.
+Deployed privilege/ownership and remaining runtime coverage still need acceptance.
 
 
 ### Publisher storage ownership and alias durability
@@ -1197,5 +1197,35 @@ Five parent-launch fixtures execute actual publisher children with fake Slack
 sinks for both accounts, validate socket handoff, blocked input/readiness cleanup
 and unexpected exit, and assert the production command/environment shape. They
 run under the test UID, not a deployed su-exec identity change. Both candidate
-images package the helper. The generated HA parent still needs the actual calls,
-registry-path cutover, monitoring and ordered drain before activation.
+build contexts package the helper. The generated parent now wires the calls,
+selects a pre-migrated registry, monitors the child and orders shutdown. Approved
+state migration/cutover and actual Pi acceptance remain required before activation.
+
+
+### Assembled candidate parent startup and shutdown
+
+When the existing trusted `HA_DOT_MAINTENANCE_ENABLED=true` switch is explicitly
+selected, both generated parents validate the pre-migrated registry under the
+runtime UID, select that exact path for the backend, and fix the maintenance
+account to their build identity. Root startup may validate files owned by the
+specified runtime UID; unprivileged callers cannot select another UID. Startup
+never migrates or provisions state, releases admission, or changes recipients.
+The default path remains the existing registry and legacy publisher thread.
+
+Managed startup orders controller readiness, publisher readiness (when Slack is
+configured), media child, then backend. Early termination signals prevent remaining
+children from starting; any startup failure runs cleanup. While waiting for the
+backend, the parent checks controller/publisher liveness. Shutdown requests controller
+drain without waiting, stops the publisher, stops media before the backend, waits
+for controller exit, and releases media-owner state last. All cleanup paths are
+attempted after a child failure; unconfirmed/unclean cleanup prevents explicit owner
+release and raises a review-required error. Controller drain and process waits
+remain bounded, so slow/failed workers may still require durable recovery.
+
+Nine new orchestration/generated-parent fixtures cover both accounts, enabled and
+disabled paths, actual generated main execution with synthetic process/network
+substitutes, startup interruption, partial failure, monitoring and cleanup order.
+Combined with real local child-process fixtures, this verifies composition locally;
+it does not prove installed HA behavior, full background/pairing coverage, usable
+backup recovery or a live maintenance barrier. No new HA option or live activation
+was added. The next native candidate build and approved Pi acceptance remain gates.

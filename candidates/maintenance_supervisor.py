@@ -21,7 +21,7 @@ class MaintenanceChild(PrivateChild):
         component_roles(cloud=cloud,download=download,media=media,archive=archive,publisher=publisher)
         flags = {'cloud':cloud,'download':download,'media':media,'archive':archive,'publisher':publisher}
         super().__init__()
-        command = ['su-exec',f'{uid}:{gid}','python3','/maintenance_daemon.py','--account',account]
+        command = ['su-exec',f'{uid}:{gid}','python3','/maintenance_daemon.py','--account',account,'--drain-timeout','60']
         command += ['--'+name for name,enabled in flags.items() if enabled]
         try:
             self.process = subprocess.Popen(command, stdin=subprocess.DEVNULL,

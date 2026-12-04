@@ -109,16 +109,20 @@ def migrate_registry(source, destination, account, expected_sha256, uid, gid):
         raise MaintenanceError('Registry migration unavailable; preserve existing state for review') from None
 
 
-def load_registry(directory, account):
-    """Validate an already migrated registry under the runtime identity."""
+def load_registry(directory, account, *, uid=None):
+    """Validate migrated state; trusted root startup may specify runtime UID."""
     try:
-        _id(account); root = Path(directory); _directory(root,os.geteuid())
-        manifest = json.loads(_read(root/'migration.json',{os.geteuid()},4096),object_pairs_hook=_pairs)
+        _id(account)
+        uid = os.geteuid() if uid is None else uid
+        if type(uid) is not int or not 0 <= uid <= 2147483647: raise ValueError()
+        if uid != os.geteuid() and os.geteuid() != 0: raise ValueError()
+        root = Path(directory); _directory(root,uid)
+        manifest = json.loads(_read(root/'migration.json',{uid},4096),object_pairs_hook=_pairs)
         if (type(manifest) is not dict or set(manifest) != {'version','account','source_sha256','source_missing'}
                 or type(manifest['version']) is not int or manifest['version'] != 1
                 or manifest['account'] != account or type(manifest['source_missing']) is not bool): raise ValueError()
         _evidence(manifest['source_sha256'])
-        target = root/'slack-watch-chats.json'; _map(_read(target,{os.geteuid()}))
+        target = root/'slack-watch-chats.json'; _map(_read(target,{uid}))
         return target
     except Exception:
         raise MaintenanceError('Migrated registry unavailable') from None

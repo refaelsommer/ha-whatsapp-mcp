@@ -303,3 +303,5 @@ Dot to refresh its tools. A real 2 GB transfer and HAOS storage observation rema
 unverified. Existing recipient approval rules remain unchanged.
 
 Synthetic cloud test schemas and Dot handoff: [acceptance guide](docs/synthetic-cloud-acceptance.md). No live WhatsApp access is enabled by this pilot.
+
+Account migration / new Dot setup: [end-to-end account migration](docs/cloud-account-migration.md).

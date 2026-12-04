@@ -254,3 +254,9 @@ the user to relay generic permission prompts.
 > message ID on success. Reconcile uncertain delivery before retrying. If blocked,
 > report the exact failing layer, command name and sanitized error once. Do not
 > change unrelated permissions, delete messages for cleanup, or send test files.
+
+## Connecting a different ChatGPT account
+
+Use the [account migration runbook](cloud-account-migration.md). ChatGPT ownership
+and Person A/B WhatsApp identities are separate. Preserve server permissions and
+verify the new Dot independently before switching invocation automations.

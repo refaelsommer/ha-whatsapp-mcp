@@ -210,3 +210,11 @@ Synthetic stage deployment: 2026-12-04, pilot 0.0.4. All 33 local tests and
 both native container builds passed. Existing tunnel identities are unchanged.
 ChatGPT catalog refresh succeeded for both plugins; independent Dot synthetic
 execution is pending. No live WhatsApp routes or permission changes were made.
+
+## Account portability
+
+- [x] Document fresh-account setup, ownership choices, private recovery state,
+  target Dot tests, invocation cutover and rollback in [account migration](cloud-account-migration.md).
+- [x] Audit current local-client authorization guard shapes without publishing identifiers.
+- [ ] At any requested account migration, verify target eligibility and obtain
+  target Dot evidence independently. No account migration has been executed.

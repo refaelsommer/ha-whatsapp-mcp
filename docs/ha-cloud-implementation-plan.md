@@ -1470,3 +1470,15 @@ wrong-profile, wrong-revision, failed and incomplete run records. Both workflow
 YAML files parse successfully. Anonymous image verification can require the
 expected profile using `--reactions true` or `false`. No publication, HA version
 manifest update or installation was performed in this change.
+
+### Schema/spool native acceptance and publication-gate local suite
+
+[Run 47353493062](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47353493062)
+passed ARM64/AMD64 at `36c8e9c`: 161 Python tests per architecture, five patched Go
+suites, exact generated catalog/reference comparison, account/gateway images,
+tunnel/TLS and 2 GB payload-pool measurements. ARM64: 7.130 seconds and 17,879,040
+peak RSS bytes; AMD64: 10.360 seconds and 19,152,896 bytes. Hash/release matched.
+This validates the truncated-spool changes, not actual Pi/network performance.
+The newer local suite passes 164 tests including ledger compaction and the
+publication-profile evidence gate. Those newer changes require their own native
+run with the new profile-bearing title before candidate publication.

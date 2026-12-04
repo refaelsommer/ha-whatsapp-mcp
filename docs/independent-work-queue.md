@@ -639,3 +639,10 @@ using the existing restricted inventory transport/planner. Live installer UI,
 trusted complete evidence and approved execution remain unfinished. Corrected
 native run `47434506298` passed all jobs, including 581 tests without skips on
 both architectures; real Linux descriptor acceptance is now verified in CI.
+
+
+Next setup implementation: bounded Supervisor-only ingress review surface, then
+separate presentation-process supervision and candidate metadata, with native/UI
+verification. Keep operator execution external to the gateway and its self-update;
+full consent/provenance/rollout wiring remains required. See the selected boundary
+in `cloud-installation-design.md`; this is not an installed panel.

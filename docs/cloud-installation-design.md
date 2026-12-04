@@ -1778,3 +1778,42 @@ Primary source:
 [app stop](https://github.com/home-assistant/supervisor/blob/0097bc7b2f85e953202f4274b3e033706cc08f64/supervisor/apps/app.py),
 [Docker app naming and stop](https://github.com/home-assistant/supervisor/blob/0097bc7b2f85e953202f4274b3e033706cc08f64/supervisor/docker/app.py),
 [base stop behavior](https://github.com/home-assistant/supervisor/blob/0097bc7b2f85e953202f4274b3e033706cc08f64/supervisor/docker/interface.py).
+
+
+### Setup panel execution boundary selected
+
+Use gateway ingress for the setup/review presentation, with no Supervisor/Core
+API token and no Docker socket in the panel or cloud tool process. The existing
+redacted report/preparation output is the presentation model; raw options and
+credentials must never become panel data. Keep installation authority in the
+separately authorized operator coordinator, which can supervise all three apps
+including a gateway update. The gateway cannot update itself through Supervisor;
+a panel process in that container is not an independent rollout owner.
+
+Concrete panel implementation sequence:
+
+1. Add a bounded read-only HTTP surface accepting only the actual Supervisor peer
+   `172.30.32.2`, never trusting a forwarded-source header to satisfy this check.
+   Serve only the prepared review view with relative asset/link paths, no write
+   API, credential endpoint, arbitrary file access or proxy behavior.
+2. Run it as a separately supervised presentation process with a minimal
+   environment. Keep tunnel/runtime credentials out of its environment and
+   startup arguments. Failures must be visible without granting additional access.
+3. Add ingress metadata only to the reviewed gateway candidate, with no host port
+   mapping and no manager/admin/Docker permissions. Preserve root installed
+   metadata until a deployment is explicitly approved.
+4. Exercise source-address denial, hostile paths/methods, report redaction,
+   startup/stop behavior, narrow-screen rendering and relative ingress routing in
+   local/native fixtures. Do not call fixture passes installed HA acceptance.
+5. Complete authenticated operator-to-panel snapshot provenance and the external
+   coordinator/consent flow before calling the combined experience an installer.
+   A displayed review or button cannot manufacture a maintenance grant.
+
+This is a selected implementation boundary, not an implemented/installed panel.
+It deliberately leaves the full one-installation goal open until the presentation,
+trusted operator execution and live acceptance are connected. No new fourth app
+or privileged gateway deployment is assumed by this decision.
+
+Official ingress rules were rechecked:
+[Home Assistant ingress](https://contributors.home-assistant.io/apps/guides/ingress/).
+Ingress authenticates access to a panel; it does not itself authorize app updates.

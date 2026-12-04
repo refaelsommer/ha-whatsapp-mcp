@@ -4283,3 +4283,15 @@ Setup preparation local suite: 585 tests, **584 passed and 1 Linux-only skip**;
 Setup preparation native run `47435394849` is active on exact source
 `0cadebca4b051c9061fac2a54fa832b8a848423b`; result pending. No images were
 published or deployed by this change.
+
+
+### Unified panel boundary selected after installed-state review
+
+Gateway startup and candidate assembly currently supervise only the pilot and
+tunnels; they have no setup server. Selected ingress for a separate read-only
+review surface without manager/Core/Docker authority. Installation remains with
+an external authorized coordinator because the gateway cannot own its own update.
+The concrete implementation/testing sequence is in `cloud-installation-design.md`.
+This decision does not narrow the goal to a static panel: authenticated snapshot
+provenance, consent, full coordinated execution and installed acceptance remain
+required. No live configuration or permission change occurred.

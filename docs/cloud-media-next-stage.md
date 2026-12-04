@@ -2,11 +2,19 @@
 
 ## Current status
 
-**Candidate only; no live cloud media permission or deployment.** Both account
-build contexts include the same opt-in implementation. Installed accounts remain
-0.1.29 with gateway 0.0.7. The separately approved original-tool read window was
-renewed by the owner for 2026-12-04T12:18:18Z–13:18:18Z. It grants no media access.
-Do not infer media authorization from installation, discovery or this document.
+**Bounded pilot installed, not general production access.** Person A/B **0.1.30**
+and gateway **0.0.8** were installed under owner approval. Both exact 35-byte
+cloud uploads passed independent Dot acceptance. Uploads are now disabled; the
+receipt-bound download phase is authorized only until **2026-12-04T14:02:47Z**.
+Both download descriptions subsequently matched in Codex's runtime; independent
+Dot download execution and native payload-cleanup inspection remain pending.
+See [recorded evidence](cloud-media-results-2026-12-04.md) and
+[the download handoff](dot-media-download-acceptance.md). These are fixed historical
+window dates, not permission to run after expiry or renew access automatically.
+
+The contracts below describe the implementation available in the bounded pilot.
+Later changes explicitly labeled unshipped remain candidates. Neither installation,
+discovery nor this document grants general media access.
 
 The candidate's complete local path passes for Person A and Person B: real MCP
 client → Go tool bridge → Python coordinator/ledger/worker → private Go provider
@@ -17,13 +25,13 @@ The single-use fix also rejects a different request key for the same file grant.
 
 | Evidence | Proven scope |
 | --- | --- |
-| Current local tests | 144 Python tests; five pinned-source Go package suites. Fake WhatsApp only. |
+| Latest local candidate tests | 149 Python tests; five pinned-source Go package suites, including unshipped reactions/error improvements. Fake WhatsApp only. |
 | [Native run 47330612157](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47330612157), source `b3f2425` | ARM64 and AMD64 passed, including both account images, gateway, real tunnel integration and TLS route checks. Predates the single-use fix. |
 | [Native run 47331551494](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47331551494), source `19bd206` | ARM64 and AMD64 passed: single-use fix, both account images and media-sized/interrupted TLS upload checks. |
-| Independent Dot media acceptance | Not performed. Previous synthetic 31-byte/12,288-byte tests do not prove this media path. |
-| Live delivery / large files / HA-wide cleanup | Not proved by local or native fake-provider tests. |
+| Independent Dot media acceptance | Both 35-byte uploads passed; exact receipts, retries and foreign-job rejection recorded. Download acceptance pending. |
+| Live delivery / large files / HA-wide cleanup | Two bounded uploads succeeded. Large files and HA-wide payload cleanup remain unverified. |
 
-## Account-local coordinator connection (offline)
+## Account-local coordinator connection
 
 Each existing account container owns its Go WhatsApp process and one unprivileged
 Python media process. The gateway continues supervising the existing private
@@ -90,7 +98,7 @@ report expiry instead of renewing access or changing credentials yourself.
 
 ## Exact-file approval and HA configuration
 
-Candidate-only options:
+Installed opt-in options (currently disabled for uploads):
 
 - `cloud_media_enabled`: defaults to `false`.
 - `cloud_media_config`: defaults to an empty string; contains the exact version-1
@@ -150,9 +158,9 @@ cleanup must inspect account/gateway/HA storage and proxy temporary paths.
 | Path | Current source behavior | Remaining gap |
 | --- | --- | --- |
 | Legacy `send_media(source_url=...)` | Public HTTPS; documents up to 2,000,000,000 bytes, other kinds 16 MiB; synchronous, one stream/account, one-hour bound; encrypted spool immediately unlinked. | Dot has not verified an eligible direct HTTPS Library URL. No production async outcome tracking on this legacy call. |
-| Legacy incoming `/media-download` | Authenticated exact archived message; up to 800 MiB, 20-minute bound, one download/account. | Existing deployed temporary download file has a name until completion/restart cleanup. |
-| Incoming cleanup candidate | `candidates/media-download-cleanup.patch` immediately unlinks before writing; descriptor/failure/process-death tests pass. | Not packaged/deployed; no cloud download job API yet. |
-| New outgoing job candidate | Bounded MCP chunks, durable jobs, single-use exact-file approval, private streaming provider. | Independent Dot transport, native storage checks and live delivery pending. |
+| Legacy incoming `/media-download` | Authenticated exact archived message; up to 800 MiB, 20-minute bound, one download/account. Installed cleanup patch unlinks the payload before writing. | Physical HA storage verification remains pending. |
+| Incoming cleanup patch | `candidates/media-download-cleanup.patch` is packaged in installed 0.1.30; descriptor/failure/process-death tests pass. | Independent receipt-bound cloud download acceptance and native cleanup inspection pending. |
+| Outgoing job path | Bounded MCP chunks, durable jobs, single-use exact-file approval, private streaming provider. Both approved small-file sends passed. | Native storage checks, larger files and production authorization/reconciliation pending. |
 
 Do not advertise symmetric 2 GB support. At 256 KiB, a 2 GB file needs roughly
 7,630 upload calls, excluding retries/control calls. Tool overhead, model/runtime
@@ -167,20 +175,20 @@ accounts, current free space and the configured reserve. This remains open.
 
 ## Next acceptance gates
 
-1. Select and verify immutable release artifacts from the tested source before
-   deployment. Native 256 KiB TLS chunk integrity, oversized declaration rejection
-   and interrupted-upload temporary-file cleanup passed for both account images
-   on ARM64 and AMD64; these are disposable-container tests, not live HA inspection.
-2. Obtain the outstanding independent Dot original-tool read result (or explicitly
-   approve a new bounded window if it expired). Do not reuse expired approval.
-3. Before enabling live media, agree exact harmless fixture bytes/hash, account,
-   recipient, caption, expiry and rollback. Verify Dot can produce and upload the
-   bounded bytes through its actual cloud runtime. No personal document needed.
-4. Under explicit owner approval, deploy tested images and matching catalog/file
-   policies; discover the five exact runtime tools; test one small document per
-   account, retries, isolation, receipts and cleanup. No broader recipients.
-5. Implement and independently test incoming download jobs, authenticated chunks,
-   release/expiry and hashes. Keep current 800 MiB incoming bound explicit.
+1. Completed bounded deployment: immutable artifacts verified; A/B 0.1.30 and
+   gateway 0.0.8 installed with approval. Disposable native TLS/chunk/cleanup tests
+   passed; they do not substitute for live HA storage inspection.
+2. Completed independent original-tool reads for both accounts, followed by
+   independent exact-file uploads. Their prior grants do not authorize new calls.
+3. Confirm Dot's runtime metadata identifies the current DOWNLOAD phase and exact
+   receipts before execution. No additional publication or scope expansion is needed
+   merely because this guide was corrected.
+4. Complete [independent download acceptance](dot-media-download-acceptance.md)
+   within the approved window, or obtain a fresh explicit approval if it expires.
+   No new sends, alternative receipts or broader sources are authorized.
+5. Inspect actual payload descriptors/temp paths after release and expiration.
+   Implement durable interruption reporting for process-local download jobs before
+   claiming restart-safe production transfers. Keep the 800 MiB incoming bound explicit.
 6. Test restart, process/network interruption, revocation, expired grants and
    reconciliation. Inspect all native storage/temp paths, including proxy buffers.
 7. Measure progressively larger files and the requested 2 GB outgoing document,
@@ -198,7 +206,7 @@ python3 -m unittest discover -s tests -q
 None of these offline/native checks authorizes a live send or marks the overall
 migration complete. Earlier implementation history remains in Git.
 
-## Incoming attachment fetcher candidate
+## Incoming attachment fetcher
 
 `candidates/media-bridge/media_download.go` now provides an offline-tested
 background fetcher bound to an account, exact archived chat/message, expiry and
@@ -206,7 +214,7 @@ size ceiling (at most the existing 800 MiB incoming limit). It validates the
 source before and after fetching, computes SHA-256, and accepts only an unlinked
 regular temporary file. Failures close the descriptor and clean an owned legacy
 temporary pathname. Successful callers must close the descriptor on release or
-expiry. This is not yet an exposed MCP download job API.
+expiry. The installed bounded cloud job API owns these descriptors.
 
 Targeted pinned-upstream Go tests passed for both account configurations: fixture
 bytes/hash, wrong-account rejection, missing/disappeared source, corrupt hash,
@@ -237,9 +245,9 @@ and automatic expiry cleanup.
 These are direct candidate API tests; they do not prove authenticated remote MCP
 exposure. Jobs are process-local and cannot be recovered after restart.
 
-Pending: HA provisioning and native startup validation,
-durable interruption reporting, packaging the incoming cleanup patch, native validation, and explicitly approved
-independent Dot acceptance. No live download access was enabled.
+HA provisioning, cleanup-patch packaging and native startup validation were
+completed for the installed bounded pilot. Durable interruption reporting,
+independent Dot download acceptance and live storage inspection remain pending.
 
 ## Storage-pressure handling (offline candidate)
 
@@ -258,11 +266,11 @@ containers and cannot prevent another process from consuming space between the
 check and write. Shared storage budgeting and encrypted upload spool headroom
 remain production gates before large-file acceptance.
 
-## Candidate MCP download interface (not live)
+## Installed bounded MCP download interface
 
 `RegisterDownloadJobTools` adds four tools only when explicitly passed an
-approved job manager. A nil manager leaves the catalog unchanged. The future
-startup path must register these only on the authenticated cloud server before
+approved job manager. A nil manager leaves the catalog unchanged. The managed
+startup path registers these only on the authenticated cloud server before
 exact catalog/policy binding. Registration itself supplies no authentication.
 `NewApprovedCloudEndpointWithDownloads` now constructs the source from the exact
 endpoint backend/store and an account-matched grant, registers the tools before
@@ -274,7 +282,8 @@ opts in with `HA_DOT_DOWNLOAD_ENABLED=true` and uses the fixed directory
 `/data/cloud-download`; it defers worker shutdown with a five-second deadline.
 The environment flag is disabled by default. Generated HA candidates now expose
 `cloud_download_enabled: false` and `cloud_download_config: ""` with account-bound
-private provisioning. No live service uses this path.
+private provisioning. The installed receipt-bound download pilot uses this path;
+that does not grant general attachment access.
 
 | Tool | Required arguments | Result/use |
 | --- | --- | --- |
@@ -293,8 +302,8 @@ Dot should poll until ready, verify each decoded chunk hash, append in offset
 order, follow `next_offset`, and verify full size/hash against ready metadata at
 EOF. Release after verification, or on abandonment. Treat failed, revoked,
 expired, released or missing jobs as unavailable; do not infer completion or
-start a replacement silently. These names are candidate names, not a claim that
-Dot can currently discover them in either private plugin.
+start a replacement silently. Codex subsequently verified these names in both private-plugin runtime catalogs.
+Dot must still inspect its own inventory and scope before calling them.
 
 Full pinned Go integration passed with SDK discovery of exactly these four tools
 and a multi-chunk base64/hash round trip for both account configurations. Tests
@@ -309,10 +318,11 @@ begin/status, identical begin/chunk retries, per-chunk and complete SHA-256,
 double release, and descriptor cleanup with exactly one backend fetch.
 The full pinned Go suite passed. This uses a local TLS server and fake WhatsApp
 backend; it does not prove HA tunnel transport or independent Dot access.
-Remote tunnel discovery, native deployment and restart reconciliation remain
+Native deployment and remote discovery have since been verified for the bounded
+pilot. Independent Dot download execution and restart reconciliation remain
 unverified for this interface.
 
-## Protected download configuration (offline candidate)
+## Protected download configuration
 
 `LoadDownloadConfiguration(directory, account)` reads only `download.json` from
 a process-owned directory with mode 0700. The file must be process-owned,
@@ -331,8 +341,8 @@ fields are rejected. Keep real source identifiers in protected runtime files,
 not source control, logs or Dot prompts.
 
 Both account parsers and protected-file checks passed, along with the full pinned
-Go integration suite. This is configuration-validation evidence, not a deployed
-download grant. `MountManagedCloudEndpoint` returns the job manager to its
+Go integration suite. These tests alone establish configuration validation; the
+separate deployment evidence records the two installed exact-receipt grants. `MountManagedCloudEndpoint` returns the job manager to its
 caller for shutdown; the older unmanaged mount refuses enabled download
 configuration to avoid dropping lifecycle ownership. Disabled startup does no
 file or backend work. Missing/invalid download configuration exposes no cloud
@@ -352,8 +362,8 @@ automatically applies the same cleanup patch, so its default path matches this
 packaging order. This unlinks the incoming temporary file before receiving its
 bytes while retaining the readable descriptor. Tests for failure and abrupt
 process exit are included by the patch. All 140 Python tests and the full pinned
-Go suite pass. Native image rebuild and HA storage inspection remain pending;
-existing deployed images were not changed.
+Go suite passed before the native build/deployment recorded below. The installed
+0.1.30 images include this patch; HA storage inspection remains pending.
 
 ## HA download provisioning and read milestone
 
@@ -365,12 +375,13 @@ A requested invalid configuration clears cloud activation too; no fallback to a
 different cloud catalog is allowed. Existing recipient/tunnel settings are not
 modified, and download provisioning does not require or grant send permission.
 144 Python tests pass, including A/B private files, disabled behavior, invalid
-source/limits/intervals and symlink protection. Native builds remain pending.
+source/limits/intervals and symlink protection. Native builds subsequently passed
+at the release revision recorded below.
 
 Dot independently passed the separately approved original-tool read acceptance
 at 12:43:53–12:44:22 UTC for both accounts, including emoji preservation and four
-server-side scope denials. This closes the read handoff only; media remains
-unshipped and requires its own explicit owner-approved acceptance stage.
+server-side scope denials. Media was subsequently approved as a separate bounded
+stage and both uploads passed; download acceptance is still pending.
 
 ## Abrupt outgoing-worker exit evidence
 
@@ -396,11 +407,14 @@ pinned Go/direct-tunnel integration suite, both generated account image builds,
 packaged provisioning imports, gateway builds and all four account/architecture
 Nginx TLS checks (256 KiB chunk integrity, oversized requests and interrupted
 upload temporary-file cleanup). The later abrupt-process ledger regression test
-is local-only and not part of this source snapshot.
+was not part of this source snapshot; later validation is tracked in the main
+implementation plan.
 
-This run built disposable images; it did not publish immutable release artifacts
-or deploy HA. The proposed live fixture/recipient scope is in
-[the acceptance proposal](cloud-media-acceptance-proposal.md) and is not approved.
+This run itself built disposable images. Subsequent publication run 47338125192
+produced the verified artifacts installed as A/B 0.1.30 and gateway 0.0.8 under
+explicit approval. The [acceptance proposal](cloud-media-acceptance-proposal.md)
+records the bounded scope; [actual results](cloud-media-results-2026-12-04.md)
+distinguish completed uploads from pending downloads and cleanup.
 
 ## Read-only runtime payload audit
 

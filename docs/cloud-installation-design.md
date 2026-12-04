@@ -170,7 +170,8 @@ journal fingerprint, named recovery reference and UTC Unix-second maintenance
 window (at most one hour). Constructing a Python object is not evidence of that
 consent. The grant does not enable any WhatsApp tool or recipient.
 
-Each `advance()` performs at most one submission, status poll or verification.
+Each `advance()` performs one submission, status poll, verification step or final
+read-only installation audit.
 There is no retry loop or sleep. The shared journal lock serializes coordinators
 using that journal; the journal's owner lock excludes another process. The next
 component remains blocked until the previous component verifies. Finished
@@ -323,3 +324,26 @@ A running container or Docker health result alone cannot set the coordinator's
 `healthy` field. The parser has no socket access, CLI or permission configuration.
 All four reviewed bundles now have configuration-digest records after registry
 verification. Future bundles without those records remain ineligible for a match.
+
+
+## Final verification requires current maintenance evidence
+
+The coordinator now requires fresh recovery/quiescence preflight before verifying
+an updated component or an already-installed target (`verify_existing`). It checks
+preflight age again after observation. Losing the recovery point or maintenance
+barrier leaves the step unverified; it never repeats an install to compensate.
+
+When all journal rows are verified, a later `advance()` no longer reports
+completion solely from those saved rows. It freshly preflights and observes all
+three components, checking target images, configuration fingerprints and health
+within a 30-second total observation chain and the active approval window.
+Failure leaves historical verification records intact but does not return
+`installation_observations_complete`. Successful audit is current installation
+evidence only, never independent Dot/cloud acceptance. If approval has expired,
+no adapter calls occur and no new successful completion report is issued.
+
+Six additional fixture tests cover lost recovery/quiescence, already-target
+installations, image/configuration drift after completion, stale preflight,
+slow final chains and expiry during inspection. This closes a coordinator gap;
+it does not implement or attest the still-missing live maintenance barrier or
+recovery verifier. The adapter must keep that barrier throughout the rollout.

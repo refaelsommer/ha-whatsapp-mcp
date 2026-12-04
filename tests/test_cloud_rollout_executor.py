@@ -279,3 +279,82 @@ class RolloutExecutorTests(unittest.TestCase):
         self.assertEqual(self.executor.advance()['result'],'component_verification_unavailable')
         self.assertEqual(self.journal.status()['components'][1]['state'],'verify')
         self.assertEqual(len(self.submissions()),2)
+
+
+    def test_completed_operation_cannot_verify_without_recovery_and_quiescence(self):
+        self.executor.advance();self.executor.advance()
+        for attribute in ('quiet','backup'):
+            setattr(self.adapter,attribute,False)
+            before=len(self.adapter.calls)
+            self.assertEqual(self.executor.advance()['result'],'maintenance_preconditions_unverified')
+            self.assertEqual(self.adapter.calls[before:],[('preflight','fixture_person_a')])
+            self.assertEqual(self.journal.status()['components'][0]['state'],'verify')
+            setattr(self.adapter,attribute,True)
+        self.assertEqual(self.executor.advance()['result'],'component_verified')
+        self.assertEqual(len(self.submissions()),1)
+
+    def test_verify_existing_also_requires_maintenance_conditions(self):
+        self.journal.close()
+        self.path=Path(self.temp.name)/'already-target'
+        for item in self.snapshot['components'].values():
+            item['installed_version']=item['store_version']
+        self.journal=self.open()
+        self.approval=replace(self.approval,plan_fingerprint=self.journal.fingerprint)
+        self.adapter=FakeHA(self.journal,self.now);self.executor=self.make()
+        self.adapter.quiet=False
+        self.assertEqual(self.executor.advance()['result'],'maintenance_preconditions_unverified')
+        self.assertEqual(self.journal.status()['components'][0]['state'],'pending')
+        self.adapter.quiet=True
+        self.assertEqual(self.executor.advance()['result'],'component_verified')
+        self.assertFalse(self.submissions())
+
+    def test_completion_rechecks_all_artifacts_and_configuration(self):
+        for _ in range(9): self.executor.advance()
+        self.adapter.current['person-b']=self.journal.expected['person-b']['before']
+        self.assertEqual(self.executor.advance()['result'],'component_verification_unavailable')
+        self.adapter.current['person-b']=self.journal.expected['person-b']['after']
+        self.adapter.config_changed=True
+        self.assertEqual(self.executor.advance()['result'],'component_verification_unavailable')
+        self.adapter.config_changed=False
+        before=len(self.adapter.calls)
+        self.assertEqual(self.executor.advance()['result'],'installation_observations_complete')
+        self.assertEqual(self.adapter.calls[before:],[(action,self.bindings[role]['slug'])
+            for role in COMPONENTS for action in ('preflight','observe')])
+        self.assertEqual(len(self.submissions()),3)
+
+    def test_completion_requires_current_maintenance_and_bounded_chain(self):
+        for _ in range(9): self.executor.advance()
+        for attribute in ('quiet','backup'):
+            setattr(self.adapter,attribute,False)
+            self.assertEqual(self.executor.advance()['result'],'maintenance_preconditions_unverified')
+            setattr(self.adapter,attribute,True)
+        self.adapter.observe_delay=11
+        self.assertEqual(self.executor.advance()['result'],'maintenance_preconditions_unverified')
+        self.adapter.observe_delay=0
+        self.assertEqual(self.executor.advance()['result'],'installation_observations_complete')
+        self.now[0]=self.approval.expires
+        before=len(self.adapter.calls)
+        self.assertEqual(self.executor.advance()['result'],'maintenance_approval_inactive')
+        self.assertEqual(len(self.adapter.calls),before)
+        self.assertEqual(len(self.submissions()),3)
+
+    def test_completion_expiring_during_observation_is_not_reported_successful(self):
+        for _ in range(9): self.executor.advance()
+        self.adapter.observe_delay=501
+        self.assertEqual(self.executor.advance()['result'],'maintenance_approval_inactive')
+        self.assertEqual(len(self.submissions()),3)
+        self.assertFalse(self.journal.status()['cloud_acceptance_verified'])
+
+
+    def test_verification_rechecks_preflight_age_after_observation(self):
+        self.executor.advance();self.executor.advance()
+        original=self.adapter.preflight
+        def slow_preflight(slug, recovery_reference):
+            result=original(slug,recovery_reference)
+            self.now[0]+=28
+            return result
+        self.adapter.preflight=slow_preflight
+        self.adapter.observe_delay=3
+        self.assertEqual(self.executor.advance()['result'],'maintenance_preconditions_unverified')
+        self.assertEqual(self.journal.status()['components'][0]['state'],'verify')
+        self.assertEqual(len(self.submissions()),1)

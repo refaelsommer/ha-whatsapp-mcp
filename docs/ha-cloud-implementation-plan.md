@@ -2672,3 +2672,24 @@ Native run `47395387144` is queued for
 flows. Earlier run `47394884543` has passed both PostgreSQL jobs; its ARM64/AMD64
 test/build jobs were still running at this check. Neither unfinished run is
 claimed as a native pass. No live service or permission changes were made.
+
+
+### Fresh verification and final rollout audit — December 4
+
+Review found that verification and final completion could rely on weaker evidence
+than submission: no fresh maintenance preflight for verification, and completed
+rows alone for the final report. The coordinator now requires recovery/quiescence
+checks for verification (including already-target installs) and re-observes all
+three components before reporting installation observations complete. Exact
+artifacts, preserved configuration and health must match under active approval
+and a bounded fresh chain. No automatic update or recovery is introduced.
+Six regression fixtures cover these paths; all 25 focused coordinator tests pass.
+All 316 tests in the complete local Python suite also passed.
+The live adapter/barrier/recovery verifier remain unimplemented, and no deployment
+or live grant was changed. HA notifications remain off.
+
+Native run `47394884543` passed all four jobs for `9a119a3`: ARM64/AMD64
+Python and Go/TLS/build checks plus PostgreSQL on both architectures. This covers
+the identity and attachment/receipt/history flows, but predates directory/activity
+coverage and the new rollout verification fix. Run `47395387144` has passed both
+PostgreSQL jobs; its architecture test/build jobs remain in progress.

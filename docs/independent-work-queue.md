@@ -144,6 +144,10 @@ no questions or blocked status while independent work remains.
   Earlier verified components are now rechecked before later submission,
   verification and reconciliation. Five drift/freshness fixtures prevent stale
   historical verification from allowing progress through a mixed installation.
+  Verification now requires fresh maintenance preflight, including already-target
+  components. Final completion rechecks all three current artifacts/configurations
+  and health instead of trusting persisted verified rows. Six new fixtures cover
+  lost recovery/quiescence, drift, stale checks and expiry.
   Installer UI, coordinated upgrade execution and live partial-upgrade recovery
   remain unfinished.
 - [x] Prepare automated direct-test tooling with exact marker/source binding,

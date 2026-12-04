@@ -83,14 +83,31 @@ class RolloutExecutor:
         return dict(result=result, component=role, journal=self.journal.status())
 
     def advance(self):
-        """Perform at most one submit, poll or verify step; never sleep/retry."""
+        """Perform one rollout step or a final fresh audit; never sleep/retry."""
         # Shared journal lock also serializes multiple executor instances using
         # this owner. Adapter operations must have short transport timeouts.
         with self.journal.lock:
             if not self._active(): return self._report('maintenance_approval_inactive')
             rows = self.journal.status()['components']
             row = next((row for row in rows if row['state'] != 'verified'), None)
-            if row is None: return self._report('installation_observations_complete')
+            if row is None:
+                # Completed rows are historical. Recheck the entire installation
+                # under fresh maintenance conditions before reporting completion.
+                try:
+                    started = self._now()
+                    for completed in rows:
+                        slug = self.journal.spec['bindings'][completed['role']]['slug']
+                        if not self._active(): return self._report('maintenance_approval_inactive')
+                        preflight = self._preflight(slug)
+                        if preflight is None: return self._report('maintenance_preconditions_unverified', completed['role'])
+                        observation = self._observe(slug)
+                        if not self._active(): return self._report('maintenance_approval_inactive')
+                        if not self._fresh(preflight['observed_at']) or not 0 <= self._now()-started <= 30:
+                            return self._report('maintenance_preconditions_unverified', completed['role'])
+                        self.journal.verify(completed['role'], observation)
+                except Exception:
+                    return self._report('component_verification_unavailable')
+                return self._report('installation_observations_complete')
             role, state = row['role'], row['state']
             slug = self.journal.spec['bindings'][role]['slug']
             if state in ('unknown', 'claimed', 'failed'):
@@ -110,10 +127,13 @@ class RolloutExecutor:
             action = next(step['proposed_action'] for step in self.journal.spec['steps'] if step['component']==role)
             if state == 'verify' or (state == 'pending' and action == 'verify_existing'):
                 try:
+                    preflight = self._preflight(slug)
+                    if preflight is None: return self._report('maintenance_preconditions_unverified', role)
                     checked = self._verify_previous(role)
                     observation = self._observe(slug)
                     if not 0 <= self._now()-checked <= 30: raise ValueError('Component checks became stale')
                     if not self._active(): return self._report('maintenance_approval_inactive', role)
+                    if not self._fresh(preflight['observed_at']): return self._report('maintenance_preconditions_unverified', role)
                     self.journal.verify(role, observation)
                 except Exception:
                     return self._report('component_verification_unavailable', role)

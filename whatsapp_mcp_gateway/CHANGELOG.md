@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add offline bounded HTTPS read transport with JSON/SSE and local TLS tests; single-chat identity endpoint and startup integration remain pending.
+
 - Add an offline read-policy module and nine tests. It is not wired into the pilot or included in the image; live access remains unavailable.
 
 - Return a structured invalid-tool error for non-string tool names instead of disconnecting the HTTP request.

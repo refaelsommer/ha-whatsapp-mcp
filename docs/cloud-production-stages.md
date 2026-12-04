@@ -1,6 +1,6 @@
 # Production cloud migration: scope, approval and recovery
 
-Status: **offline read policy implemented; authenticated adapter and live wiring pending**. Applies separately
+Status: **offline read policy implemented; HTTPS transport implemented offline; identity endpoint and live wiring pending**. Applies separately
 to Person A and Person B. Synthetic cloud acceptance passed on 2026-12-04; see
 [the evidence](cloud-synthetic-results-2026-12-04.md). No approval to read or write
 WhatsApp is inferred from those tests or from permission-free synthetic writes.
@@ -234,3 +234,23 @@ identity must still select the account; this does not authorize a shared tunnel
 or allow a caller-controlled account field to expand access. Current two tunnels
 remain in place. A future shared tunnel needs a separately reviewed authenticated
 account-access design and new isolation acceptance tests.
+
+## HTTPS transport checkpoint
+
+`upstream.py` now implements a fixed-read-tool HTTPS transport, with trusted CA
+verification and IP SAN checking, separate injected bearer credentials, no proxy
+or redirect following, a shared per-operation deadline, 4 KiB requests and
+64 KiB responses. It initializes MCP sessions, handles JSON/SSE responses and
+attempts session deletion within the remaining deadline. It never automatically
+retries reads or exposes upstream error bodies. A timed-out server session may
+require upstream idle cleanup when no deadline remains for DELETE.
+
+Five local TLS fixture-server tests pass (49 total local tests), including
+JSON/SSE, invalid credentials, untrusted certificates, disallowed tools/URLs,
+redirects, size limits, response IDs, upstream tool errors and timeout. No live
+upstream was called. The transport is not yet startup-wired or packaged.
+
+`resolve_chat_reference` is the proposed upstream single-reference identity tool;
+it does not yet exist in the deployed WhatsApp servers. Implement and test it
+without broad chat searches before using this adapter. Verify against the real
+pinned Go MCP server in an isolated fixture before preparing a release.

@@ -282,3 +282,8 @@ This is requested future scope, not a prerequisite for the current A/B rollout.
 - [ ] Prepare exact activation scope and rollback for owner approval before live access.
 
 The policy module is not deployed or wired into the pilot; no live calls occurred.
+
+HTTPS adapter progress: bounded verified-TLS MCP transport is implemented offline
+with five TLS fixture tests; all 49 local tests pass. The authoritative identity
+endpoint, real pinned-server compatibility tests, packaging and live wiring are
+still pending. No deployment or credential/configuration changes occurred.

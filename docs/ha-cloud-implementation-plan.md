@@ -874,3 +874,14 @@ No authorization window extension or permission change was made.
 
 The original-tool read handoff is complete. No new user approval or media access
 is implied by that result; the overall migration remains in progress.
+
+### Native validation submitted — source b2d9f03
+
+- [x] Push candidate source `b2d9f0370b7edecd0642759c582eba74d34c911d` to Git.
+- [x] Dispatch native ARM64/AMD64 [run 47337364666](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47337364666).
+- [ ] Inspect completion and build/test logs; queued at the initial 12:46 UTC check.
+
+The workflow builds/tests both account candidates and the gateway, including
+packaged download provisioning imports, pinned Go suites, direct tunnel/TLS
+checks and cleanup tests. It does not publish releases or deploy HA images.
+The requested critical push notification was sent.

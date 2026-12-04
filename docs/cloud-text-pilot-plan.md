@@ -1,7 +1,7 @@
 # Next candidate: one approved self-chat text per account
 
 Status: durable ledger and bounded write policy implemented and tested offline;
-real backend preflight/transport, worker scheduling, startup wiring and activation
+Python preflight/transport adapter, worker scheduling, startup wiring and activation
 remain pending. Scoped read
 acceptance passed for both accounts. It grants no permission to send messages.
 
@@ -110,9 +110,36 @@ queued job. Backend exceptions before dispatch fail without sending; exceptions
 or malformed receipts after dispatch become unknown outcomes and are not retried.
 Ten policy tests pass for both accounts; the full Python suite passes 73 tests.
 
-The backend contract is **not implemented against WhatsApp yet**. Fixture evidence
-must not be mistaken for a live permission check. Real preflight must derive
+The backend contract has a Go preflight implementation tested against synthetic
+archives; the Python adapter remains pending. Fixture evidence must not be
+mistaken for a live permission check. Preflight must derive
 allow_send, recipient eligibility and quoted-message identity from authenticated
 upstream state, and the actual send must retain its own authorization checks.
 This still needs integration tests against the real Go handler, scheduling,
 configuration, builds and owner-approved activation. No live tools were added.
+
+## Go server preflight evidence — 2026-12-04
+
+Both build contexts now apply the identical `cloud-write-preflight.patch` after
+the existing read-identity patch. `check_text_send` registers only when the new
+`HA_DOT_CLOUD_WRITE_PREFLIGHT` environment flag is exactly true. No HA configuration
+or startup code enables this flag yet, and no new release has been deployed.
+
+Inputs are one chat reference, its expected canonical JID and a quote ID. The
+handler explicitly rejects read-only mode, resolves the existing account-local
+alias, checks canonical identity, calls the existing recipient authorization
+policy and retrieves that exact quote in that chat. It returns permission and
+identity evidence only, never quote text. Missing, deleted or cross-chat quotes
+are denied. It sends no WhatsApp message and does not grant write authorization.
+
+The audit confirmed that existing allow_send maps to the server read-only option;
+the server ordinarily hides write tools in that mode. Existing recipient checks
+retain their self-chat exception and invocation registry behavior. The gateway
+must still enforce its additional owner grant and account-specific restrictions.
+
+A fresh pinned-source extraction applied both accounts' identical patch sets and
+passed all five Go package suites, including the Python-over-TLS read integration
+and new preflight tests. Tests cover default-hidden discovery, read-only mode,
+denied recipients, valid quoted destination, alias remapping and missing/deleted/
+cross-chat quotes. This is offline evidence with a fake WhatsApp transport; live
+preflight and delivery remain untested. No existing integration was modified.

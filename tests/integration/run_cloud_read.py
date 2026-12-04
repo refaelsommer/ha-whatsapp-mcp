@@ -21,7 +21,7 @@ def main():
     args=parser.parse_args()
     repo=Path(__file__).resolve().parents[2]
     patches=['media-stream','activity-events','edit-events','invocation-events',
-             'chat-aliases','typing','media-limit-fix','reply-context','large-media-send','cloud-read-identity']
+             'chat-aliases','typing','media-limit-fix','reply-context','large-media-send','cloud-read-identity','cloud-write-preflight']
     with tempfile.TemporaryDirectory(prefix='wa-cloud-read-test-') as directory:
         root=Path(directory)
         with urlopen('https://codeload.github.com/StephanMeijer/whatsapp-mcp/tar.gz/cae6b92eb3d750957beebf4b7d7f64c8033f9097',timeout=30) as response:

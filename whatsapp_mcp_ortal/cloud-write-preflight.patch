@@ -1,0 +1,134 @@
+--- a/internal/mcpserver/tools.go
++++ b/internal/mcpserver/tools.go
+@@ -23,6 +23,12 @@
+ 
+ func registerTools(s *mcp.Server, t *tools) {
+ 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true}
++
++	if os.Getenv("HA_DOT_CLOUD_WRITE_PREFLIGHT") == "true" {
++		mcp.AddTool(s, &mcp.Tool{Name: "check_text_send",
++			Description: "Check one exact recipient and archived quote against current write policy without sending. Does not grant permission.",
++			Annotations: readOnly}, t.checkTextSend)
++	}
+ 
+ 	// Only an explicitly configured future cloud-read deployment exposes this tool.
+ 	if os.Getenv("HA_DOT_CLOUD_READ_IDENTITY") == "true" {
+--- /dev/null
++++ b/internal/mcpserver/write_preflight.go
+@@ -0,0 +1,48 @@
++// SPDX-License-Identifier: MPL-2.0
++package mcpserver
++
++import (
++	"context"
++	"errors"
++	"github.com/StephanMeijer/whatsapp-mcp/internal/chatalias"
++	"github.com/modelcontextprotocol/go-sdk/mcp"
++	"regexp"
++)
++
++type CheckTextSendIn struct {
++	ChatRef      string `json:"chat_ref"`
++	CanonicalJID string `json:"canonical_jid"`
++	ReplyTo      string `json:"reply_to"`
++}
++type CheckTextSendOut struct {
++	JID              string `json:"jid"`
++	ReplyChatJID     string `json:"reply_chat_jid"`
++	ReplyID          string `json:"reply_id"`
++	AllowSend        bool   `json:"allow_send"`
++	RecipientAllowed bool   `json:"recipient_allowed"`
++}
++
++var quoteID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
++
++func (t *tools) checkTextSend(ctx context.Context, _ *mcp.CallToolRequest, in CheckTextSendIn) (*mcp.CallToolResult, CheckTextSendOut, error) {
++	var empty CheckTextSendOut
++	denied := errors.New("text send preflight denied")
++	if t.policy.readOnly || len(in.ChatRef) == 0 || len(in.ChatRef) > 128 ||
++		!identityJID.MatchString(in.CanonicalJID) || !quoteID.MatchString(in.ReplyTo) {
++		return nil, empty, denied
++	}
++	resolved, err := chatalias.Resolve(in.ChatRef)
++	if err != nil || !identityJID.MatchString(resolved) || t.canonicalChat(ctx, resolved) != in.CanonicalJID {
++		return nil, empty, denied
++	}
++	to, err := t.policy.checkRecipient(ctx, t.wa, in.CanonicalJID)
++	if err != nil || to.String() != in.CanonicalJID {
++		return nil, empty, denied
++	}
++	quote, err := t.archivedMessage(ctx, to, in.ReplyTo)
++	if err != nil || quote.ChatJID != in.CanonicalJID || quote.MessageID != in.ReplyTo {
++		return nil, empty, denied
++	}
++	return nil, CheckTextSendOut{JID: to.String(), ReplyChatJID: quote.ChatJID,
++		ReplyID: quote.MessageID, AllowSend: true, RecipientAllowed: true}, nil
++}
+--- /dev/null
++++ b/internal/mcpserver/write_preflight_test.go
+@@ -0,0 +1,65 @@
++// SPDX-License-Identifier: MPL-2.0
++package mcpserver
++
++import (
++	"context"
++	"github.com/StephanMeijer/whatsapp-mcp/internal/store"
++	"github.com/StephanMeijer/whatsapp-mcp/internal/storetest"
++	"testing"
++)
++
++func TestTextPreflightPolicyAndQuote(t *testing.T) {
++	t.Setenv("HA_DOT_CLOUD_WRITE_PREFLIGHT", "true")
++	st := storetest.New(t)
++	const other = "31600000099@s.whatsapp.net"
++	if err := st.Save(context.Background(), nil, []store.Message{
++		{ChatJID: alice, MessageID: "quote", Timestamp: 1, Text: "fixture"},
++		{ChatJID: other, MessageID: "other_quote", Timestamp: 2, Text: "other"},
++	}); err != nil {
++		t.Fatal(err)
++	}
++	path := aliasRegistry(t, alice)
++	args := map[string]any{"chat_ref": testAlias, "canonical_jid": alice, "reply_to": "quote"}
++	for _, opts := range []Options{{ReadOnly: true}, {AllowRecipients: []string{other}}} {
++		cs := connect(t, &fakeWA{}, st, opts)
++		if !call(t, cs, "check_text_send", args, nil).IsError {
++			t.Fatal("permission bypass")
++		}
++	}
++	cs := connect(t, &fakeWA{}, st, Options{AllowRecipients: []string{alice}})
++	var out CheckTextSendOut
++	if call(t, cs, "check_text_send", args, &out).IsError || !out.AllowSend || !out.RecipientAllowed || out.JID != alice || out.ReplyID != "quote" {
++		t.Fatal("valid preflight failed")
++	}
++	for _, quote := range []string{"other_quote", "missing", ""} {
++		args["reply_to"] = quote
++		if !call(t, cs, "check_text_send", args, nil).IsError {
++			t.Fatal("invalid quote accepted")
++		}
++	}
++	args["reply_to"] = "quote"
++	writeAlias(t, path, other)
++	if !call(t, cs, "check_text_send", args, nil).IsError {
++		t.Fatal("remapped alias accepted")
++	}
++	args["chat_ref"] = alice
++	if _, err := st.MarkDeleted(context.Background(), alice, "quote"); err != nil {
++		t.Fatal(err)
++	}
++	if !call(t, cs, "check_text_send", args, nil).IsError {
++		t.Fatal("deleted quote accepted")
++	}
++}
++func TestTextPreflightHiddenByDefault(t *testing.T) {
++	t.Setenv("HA_DOT_CLOUD_WRITE_PREFLIGHT", "false")
++	cs := connect(t, &fakeWA{}, storetest.New(t), Options{})
++	catalog, err := cs.ListTools(context.Background(), nil)
++	if err != nil {
++		t.Fatal(err)
++	}
++	for _, tool := range catalog.Tools {
++		if tool.Name == "check_text_send" {
++			t.Fatal("unexpected preflight exposure")
++		}
++	}
++}

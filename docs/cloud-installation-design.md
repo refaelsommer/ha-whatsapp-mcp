@@ -1,7 +1,8 @@
 # Unified HA installation and upgrade design
 
-Status: supported-API research, offline rollout planning and durable operation
-journaling implemented. The installer UI and live adapter remain unfinished. This does not authorize an
+Status: supported-API research, offline rollout planning, durable operation
+journaling and an adapter-based coordinator are implemented. The installer UI
+and live HA adapter remain unfinished. This does not authorize an
 installation, restart, backup restore, permission change or cloud access.
 
 ## Supported platform boundaries
@@ -113,9 +114,54 @@ No automatic restore, uninstall, tunnel recreation or WhatsApp retry exists.
 Eight local tests cover ordered completion, receipt loss/restart, known-job
 recovery, observation mismatch, failure, no-op verification, immutable binding,
 exclusive ownership, abrupt process exit without closing the journal and fresh installation. They use supplied fixture
-observations only. A live Supervisor adapter, permission/maintenance enforcement,
+observations only. A live Supervisor adapter, actual owner-consent integration,
 recovery-point verification, supported job-state translation and HA acceptance
 remain to implement and verify.
+
+## Bounded coordinator
+
+`scripts/cloud_rollout_executor.py` supplies `RolloutExecutor`, an internal
+library with an injected adapter, no CLI, MCP registration or HA connection.
+Its `MaintenanceApproval` is disabled by default. Trusted operator code may
+construct an enabled approval only after actual owner consent for the exact
+journal fingerprint, named recovery reference and UTC Unix-second maintenance
+window (at most one hour). Constructing a Python object is not evidence of that
+consent. The grant does not enable any WhatsApp tool or recipient.
+
+Each `advance()` performs at most one submission, status poll or verification.
+There is no retry loop or sleep. The shared journal lock serializes coordinators
+using that journal; the journal's owner lock excludes another process. The next
+component remains blocked until the previous component verifies. Finished
+installation observations never imply cloud acceptance.
+
+The injected adapter contract is deliberately small:
+
+| Method | Required result | Obligation of the future live adapter |
+| --- | --- | --- |
+| `preflight(slug, recovery_reference)` | `observed_at`, matching `recovery_reference`, `recovery_verified: true`, `jobs_quiescent: true` | Verify the actual recovery point and active jobs; implement any necessary maintenance barrier to avoid new work racing an app restart. |
+| `observe(slug)` | `observed_at`, `observation` in the journal schema above | Inspect current store offer, installed artifact, configuration preservation and health through authenticated interfaces. |
+| `submit(slug, action)` | Exactly `job_id` | Submit one approved install/update with a bounded transport timeout; never internally retry a request after a timeout. |
+| `poll(job_id)` | Matching `job_id`, `state` equal to `running`, `succeeded` or `failed` | Read that exact Supervisor operation and translate verified job state without guessing from app version. |
+
+Preflight and observation timestamps must be whole UTC Unix seconds, not in the
+future and at most 30 seconds old. Approval and preflight freshness are rechecked
+after inspection and again after the durable claim, before submission. If a
+check fails after claiming, the journal remains non-retryable for review even
+though this coordinator did not submit. A lost/invalid submission receipt is
+unknown; a poll failure preserves the known job for a later poll. Backend error
+strings and response bodies are not included in user-facing coordinator results.
+
+After expiry, a new `advance()` makes no adapter call. An already-started poll or
+submission may finish recording its returned job/outcome after expiry; recording
+that evidence does not authorize another operation. Fresh approval is needed
+for further execution. No automatic approval renewal exists.
+
+Ten local fixture tests exercise ordered A/B/gateway completion, receipt loss
+with a simulated app mutation followed by restart, repeated polling of the same
+job, disabled/mismatched/expired grants, expiry during inspection, stale job
+checks, configuration drift, missing recovery evidence and failed operations.
+This does not prove live Supervisor behavior, backup usability, atomic job
+quiescence, physical Pi restart recovery or owner-consent UI enforcement.
 
 ## Executor requirements still to implement and accept
 
@@ -135,7 +181,8 @@ remain to implement and verify.
 7. Keep new live scopes disabled until the approved acceptance stage. Refresh
    plugin metadata, then obtain independent Dot evidence for both accounts.
 
-A guided user experience can coordinate these stages; the current offline
-planner/journal is not the executor, an atomic installation or proof of a safe rollback.
+A guided user experience can coordinate these stages; the current
+planner/journal/coordinator has no live HA adapter and is neither an atomic
+installation nor proof of a safe rollback.
 The remaining UI, operation tracking, approved HA failure/retry tests and physical
 Mac-off acceptance stay in the main plan.

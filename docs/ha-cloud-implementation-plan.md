@@ -2331,3 +2331,28 @@ Pi power-loss or live Supervisor test. No HA calls or notifications occurred.
 
 Full local validation after the new catalog entry and verifier tests: 257 Python
 tests passed. Operator-only changes do not alter the published runtime source.
+
+### Bounded rollout coordinator
+
+Added `scripts/cloud_rollout_executor.py`, an internal adapter-based coordinator
+that requires an enabled exact-plan maintenance grant, bound recovery reference
+and at-most-one-hour window. The grant object is not proof of owner consent and
+is not exposed as an MCP tool or CLI. There is no live HA adapter.
+
+Each call performs at most one submit, poll or verification step. Fresh
+preconditions/observations are checked before the journal claim; approval and
+preflight freshness are rechecked before dispatch. Unknown submission outcomes
+cannot be resubmitted, known job IDs survive poll failures/restart, and artifact
+or configuration mismatches block the next component. Adapter errors are
+redacted. A completed installation never claims Dot/cloud acceptance.
+
+Ten stateful fixture tests pass, including an app mutation whose receipt is
+lost, expiry during inspection, stale quiescence observations and failed jobs.
+Actual owner-consent UI, Supervisor transport, recovery-point verification and
+maintenance barriers remain unfinished. No live calls, grants or HA notifications
+were made; published images and HA version metadata are unchanged.
+
+Validation: the full 266-test Python suite passed, followed by all ten focused
+coordinator tests after adding the expiry-during-durable-claim case. That case
+proves no submission occurs even when approval expires during the database
+commit; a renewed grant alone cannot clear the recorded uncertain claim.

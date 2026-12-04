@@ -91,7 +91,10 @@ no questions or blocked status while independent work remains.
   A durable rollout journal now records intent before an operation, preserves
   known job IDs, and makes lost receipts/restarts non-retryable. Eight local
   fixture tests cover sequential verification, partial failure and immutable
-  bindings. There is no connected Supervisor executor yet.
+  bindings. An adapter-based coordinator now requires a disabled-by-default,
+  exact-plan maintenance grant and fresh recovery/job/store checks. Ten fixture
+  tests cover timeout/restart/expiry and drift. There is no connected Supervisor
+  adapter or actual consent UI yet.
   Installer UI, coordinated upgrade execution and live partial-upgrade recovery
   remain unfinished.
 - [x] Prepare automated direct-test tooling with exact marker/source binding,

@@ -14,8 +14,9 @@ completion handshake. Invocation recovery has correlated inspection, exact saved
 review requests and an offline resume command. These changes are not included in
 the published 0.1.33 / 0.0.11 images or the last verified installed 0.1.30 / 0.0.8.
 
-The full Python suite passed 544 tests on integration source `96127db`. Native run
-`47428393294` is pending; earlier component/native runs passed. Keep the active
+The latest full Python suite passed 548 tests. Integrated lifecycle native run
+`47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
+on ARM64 and AMD64. Later offline runtime-review native validation is pending. Keep the active
 [source/deployment status table](ha-cloud-implementation-plan.md#current-engineering-and-remaining-gates)
 current. Entries below are implementation history unless explicitly identified as
 remaining work; older phrases such as “unwired” describe their original stage.
@@ -529,3 +530,10 @@ exceptions skip completion. Unconfirmed termination persists runtime responsibil
 for unknown-on-reopen review; confirmation never releases admission. Three new
 tests, updated ordering fixtures and the full 544-test Python suite pass. Integration remains
 default-off and requires native real-UID plus actual Pi acceptance.
+
+
+Interrupted managed runtime records now have an explicit offline snapshot/evidence
+review path, separate from invocation review. The CLI omits/rejects queue scope
+for maintenance-only actions and leaves unrelated unknowns/admission unchanged.
+Four new tests and the full 548-test Python suite pass. Actual process/container exit evidence must
+still be collected independently; the command is not a verifier or live approval.

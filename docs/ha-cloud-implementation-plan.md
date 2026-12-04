@@ -33,7 +33,7 @@ Historical entries below retain their original dates and do not renew grants.
 | Runtime candidate | 0.1.33 / 0.0.11 images published and registry-verified, source `df97487`; scoped original tools, candidate reactions and v2 media/recovery code. | Installation and account-specific production acceptance. Publishing operator code does not rebuild these images. |
 | Tool transport/permissions | Original catalog/schema preservation plus A/B synthetic TLS coverage for messages, mutations, groups, metadata, listings and original media. Native run `47396246193` passed all four jobs. | Every production parity-matrix row still requires appropriately scoped independent Dot evidence. |
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
-| Unpublished managed-runtime source | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Full Python suite: 544 passed on integration source `96127db`; native integration run `47428393294` pending. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Latest native result, complete lifecycle fault acceptance, reviewed publication/cutover and actual Pi/runtime coverage before claiming a held live barrier. These changes are not in published 0.1.33 images. |
+| Unpublished managed-runtime source | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest local Python suite: 548 passed; later offline runtime-review validation is pending. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Latest native result, complete lifecycle fault acceptance, reviewed publication/cutover and actual Pi/runtime coverage before claiming a held live barrier. These changes are not in published 0.1.33 images. |
 | Unpublished recovery source | Authenticated ticket origin, bounded correlated inspection, explicit unknown/terminal invocation review, saved exact requests and offline resume command. The preceding native runs through `47427562450` passed; no automatic replay or admission release. | Trusted supervisor/runtime-outcome review, orphan/unattributed ticket procedures, operational recovery UI and actual Pi failure/recovery evidence. |
 | Media/storage | Synthetic round trips, local/native storage and recovery fixtures; historical 35-byte live round trips. | Progressive actual cloud transfer measurements, Pi physical cleanup/resource inspection and approved fault/restart recovery. No two-way 2 GB claim. |
 | Invocation/reply | Owner/new-message/edit routing and account-local alias implementation; prepared direct probe. | Owner-context invocation → Slack wake → Dot authorized read/reply with physical Mac-off proof. Direct probes do not substitute. |
@@ -3967,3 +3967,24 @@ successfully. The new daemon/parent integration is later source and needs its ow
 Managed runtime handshake native run `47428393294` dispatched for
 `96127dbf5a8135f191a4b93ebbfab274ab6a443c`. Result pending, including actual
 runtime-UID A/B container lifecycle checks. No publication or deployment.
+
+
+### Explicit offline recovery of an interrupted runtime record
+
+Added a separate maintenance-only inspection/review action for generated runtime
+supervision records. Review is bound to account, exact ticket/snapshot and retained
+evidence digest, with closed admission and zero active work required. It does not
+open the invocation journal, clear unrelated uncertainty, release admission or
+verify external worker exit on the operator's behalf.
+
+Four new tests pass for A/B subprocess review/retry, untouched invocation bytes,
+unrelated unknown retention, mixed-scope refusal and account/snapshot/outcome
+binding. The operator guide now includes the exact separate command/schema and
+evidence prerequisites. Full Python suite: **548 passed**; `git diff --check`
+passed. No HA commands, live
+grants or notifications changed.
+
+Managed runtime handshake native run `47428393294` passed all four jobs on
+`96127db`. Logs explicitly confirm A/B real runtime UID, held queue, migrated
+registry and shutdown PASS on ARM64 and AMD64. This is container fixture evidence,
+not actual HA/Pi recovery or independent Dot production acceptance.

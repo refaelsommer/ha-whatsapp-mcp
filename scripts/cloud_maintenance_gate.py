@@ -207,6 +207,30 @@ class MaintenanceGate:
                 raise MaintenanceError('Unresolved work review unavailable')
             self.db.execute("UPDATE work SET state='done',evidence=? WHERE id=?",(evidence_digest,work_id))
 
+    def reconcile_supervision(self,work_id,*,expected_snapshot,evidence_digest):
+        """Offline trusted review of stopped workers, never account outcomes.
+
+        Caller must verify actual dependent/container exit and retain evidence.
+        Digests bind the review; they do not establish that exit or permission.
+        """
+        _evidence(expected_snapshot);_evidence(evidence_digest)
+        if type(work_id) is not str or re.fullmatch(r'runtime_[a-f0-9]{32}',work_id) is None:
+            raise MaintenanceError('Invalid supervised runtime identity')
+        with self.lock:
+            state=self.status()
+            if state['phase'] not in ('held','draining') or state['active']:
+                raise MaintenanceError('Supervision review requires closed inactive ownership')
+            ticket=self.review_work(work_id)
+            if (ticket['kind']!='supervisor' or ticket.get('participant') is not None
+                    or ticket.get('local_work_id') is not None or ticket['snapshot']!=expected_snapshot):
+                raise MaintenanceError('Supervision review binding changed')
+            record=dict(account=self.account,work_id=work_id,snapshot=expected_snapshot,
+                evidence=evidence_digest,outcome='workers_stopped')
+            binding=hashlib.sha256(json.dumps(record,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+            self.reconcile(work_id,binding)
+            return dict(account=self.account,work_id=work_id,state='reviewed_workers_stopped',
+                execution_authorized=False)
+
     def drain(self,maintenance_id):
         _id(maintenance_id)
         with self.lock,self.db:

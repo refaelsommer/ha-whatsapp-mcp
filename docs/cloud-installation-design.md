@@ -1590,3 +1590,21 @@ unknown records, missing/wrong completion acknowledgements, and parent exception
 cleanup ordering. Existing successful lifecycle tests now explicitly confirm clean
 worker exit. The native real-UID container fixture exercises this new handshake;
 its result and actual Pi acceptance must be tracked separately.
+
+
+### Offline reviewed runtime recovery without invocation mutation
+
+`MaintenanceGate.reconcile_supervision` binds worker-exit review to the exact
+account, generated runtime ticket, observation snapshot and evidence digest. It
+requires closed admission/no active work and an unattributed `supervisor` ticket.
+Only that record is reconciled; unrelated uncertain account operations remain
+unchanged. Identical retries are accepted and conflicting evidence is rejected.
+No admission release, new runtime launch, queue update or external operation occurs.
+
+The offline command now provides `inspect-ledger` and `review-runtime`, explicitly
+without a queue directory. The [operator guide](cloud-invocation-recovery.md)
+documents the exact input and prerequisites. The command does not establish actual
+worker/container exit; the trusted operator must verify and retain that evidence.
+It does not fabricate missing origin or classify orphan invocation outcomes.
+Four added gate/subprocess tests cover account/snapshot/scope boundaries, repeat
+review and byte-for-byte preservation of the untouched invocation database.

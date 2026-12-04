@@ -23,12 +23,13 @@ def _unique(pairs):
     return result
 
 
-def _review_input(stream):
+def _review_input(stream,*,runtime=False):
     raw=stream.read(2049)
     if len(raw)>2048:raise ValueError()
     value=json.loads(raw,object_pairs_hook=_unique)
-    required={'work_id','batch_id','outcome','maintenance_snapshot','queue_snapshot','evidence_digest','recorded'}
-    if type(value) is not dict or set(value)!=required or type(value['recorded']) is not bool:raise ValueError()
+    required=({'work_id','expected_snapshot','evidence_digest'} if runtime else
+        {'work_id','batch_id','outcome','maintenance_snapshot','queue_snapshot','evidence_digest','recorded'})
+    if type(value) is not dict or set(value)!=required or (not runtime and type(value['recorded']) is not bool):raise ValueError()
     return value
 
 
@@ -36,22 +37,29 @@ def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--account',required=True,choices=('person-a','person-b'))
     parser.add_argument('--gate-directory',required=True)
-    parser.add_argument('--queue-directory',required=True)
+    parser.add_argument('--queue-directory',help='Required for invocation operations; omitted for ledger-only operations')
     parser.add_argument('--offline-reviewed',action='store_true',required=True,
         help='Assert all account participants stopped and recovery evidence reviewed; this does not establish approval')
     actions=parser.add_subparsers(dest='action',required=True)
     inspect=actions.add_parser('inspect');inspect.add_argument('--limit',type=int,default=20);inspect.add_argument('--after')
+    ledger=actions.add_parser('inspect-ledger');ledger.add_argument('--limit',type=int,default=20);ledger.add_argument('--after')
     actions.add_parser('review',help='Read one exact reviewed request JSON from stdin')
+    actions.add_parser('review-runtime',help='Review a stopped runtime only; no invocation journal is opened')
     resume=actions.add_parser('resume');resume.add_argument('request_id')
     saved=actions.add_parser('saved');saved.add_argument('batch_id');saved.add_argument('--limit',type=int,default=20);saved.add_argument('--after')
     args=parser.parse_args(argv)
     gate=queue=None
     try:
         # Reject malformed review input before opening/migrating either journal.
-        request=_review_input(sys.stdin.buffer) if args.action=='review' else None
+        runtime=args.action=='review-runtime'
+        ledger_only=args.action in ('review-runtime','inspect-ledger')
+        if (ledger_only and args.queue_directory) or (not ledger_only and not args.queue_directory):raise ValueError()
+        request=_review_input(sys.stdin.buffer,runtime=runtime) if args.action in ('review','review-runtime') else None
         gate=MaintenanceGate(args.gate_directory,args.account)
-        queue=InvocationQueue(args.queue_directory,args.account)
-        if args.action=='inspect':
+        if not ledger_only:queue=InvocationQueue(args.queue_directory,args.account)
+        if runtime:result=gate.reconcile_supervision(**request)
+        elif args.action=='inspect-ledger':result=dict(gate.unknown_work(limit=args.limit,after=args.after),observation_only=True)
+        elif args.action=='inspect':
             result=inspect_invocation_recovery(gate,queue,limit=args.limit,after=args.after)
         elif args.action=='review':result=reconcile_invocation(gate,queue,**request)
         elif args.action=='resume':result=resume_invocation_review(gate,queue,args.request_id)

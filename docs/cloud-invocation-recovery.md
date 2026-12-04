@@ -1,4 +1,4 @@
-# Offline invocation recovery
+# Offline invocation and runtime recovery
 
 This internal operator command is for the default-off maintenance candidate. It
 is not installed on HA, exposed to Dot, or a replacement for deployment approval.
@@ -98,5 +98,49 @@ physical Pi recovery acceptance remain unfinished.
 A `supervisor` ticket with a `runtime_` ID records an interrupted managed process
 lifetime. It is intentionally not mapped to an invocation queue batch. Establish
 actual worker/container shutdown and review account-operation uncertainty before
-resolving it through the trusted controller recovery procedure. Do not submit it
-to this invocation review command or infer a Slack outcome from its presence.
+resolving it through the separate runtime review procedure below. Do not submit it
+to the invocation `review` action or infer a Slack outcome from its presence.
+
+
+## Review an interrupted runtime separately
+
+After independently verifying that all dependent workers and the relevant account
+container are stopped, use maintenance-only inspection. Omit `--queue-directory`;
+the command rejects mixed scope and never opens an invocation journal in these
+actions. Account selection, existing journal ownership, offline assertion and
+restart classification rules above still apply.
+
+```sh
+wa_runtime_recovery() {
+  python3 scripts/cloud_invocation_recovery_cli.py \
+    --account person-a \
+    --gate-directory /data/cloud-maintenance/gate \
+    --offline-reviewed "$@"
+}
+wa_runtime_recovery inspect-ledger --limit 20
+```
+
+Select the exact unknown `supervisor` record whose ID has the generated
+`runtime_` format. Retain the independently reviewed evidence and a private JSON
+request with exactly these fields:
+
+```json
+{
+  "work_id": "<exact runtime record ID>",
+  "expected_snapshot": "<64-character snapshot from maintenance inspection>",
+  "evidence_digest": "<64-character digest of reviewed worker-exit evidence>"
+}
+```
+
+```sh
+wa_runtime_recovery review-runtime < /private/runtime-review.json
+```
+
+The gate must have closed admission and no active work. The operation records only
+`reviewed_workers_stopped`, bound to the selected account/record/snapshot/evidence.
+An identical retry is accepted; conflicting evidence or another account's snapshot
+is rejected. Other unknown work remains unknown and admission remains closed.
+A digest is an audit reference, not proof that a worker stopped. The command does
+not inspect or stop processes itself and cannot authorize a restart or new live
+scope. Old supervisor records without the generated runtime identity need manual
+investigation; this action does not guess their purpose.

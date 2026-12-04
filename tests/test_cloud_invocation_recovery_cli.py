@@ -29,9 +29,10 @@ class RecoveryCommandTests(unittest.TestCase):
         gate.close();queue.close()
         return root
 
-    def run_command(self,root,action,*,account='person-a',raw=None,offline=True):
+    def run_command(self,root,action,*,account='person-a',raw=None,offline=True,queue=True):
         command=[sys.executable,str(ROOT/'scripts/cloud_invocation_recovery_cli.py'),
-            '--account',account,'--gate-directory',str(root/'gate'),'--queue-directory',str(root/'queue')]
+            '--account',account,'--gate-directory',str(root/'gate')]
+        if queue:command+=['--queue-directory',str(root/'queue')]
         if offline:command.append('--offline-reviewed')
         result=subprocess.run(command+action,input=raw,text=True,capture_output=True,cwd=root,timeout=10)
         self.assertNotIn('@',result.stdout);self.assertNotIn('Traceback',result.stderr)
@@ -81,6 +82,39 @@ class RecoveryCommandTests(unittest.TestCase):
         self.assertEqual(report['phase'],'draining');self.assertEqual(report['active'],0)
         self.assertEqual(report['unknown'],1);self.assertEqual(report['items'][0]['queue']['state'],'unknown')
         self.assertFalse(report['execution_authorized'])
+
+    def test_runtime_review_both_accounts_never_opens_queue_or_clears_other_work(self):
+        for account in ('person-a','person-b'):
+            root=self.fixture(account)
+            gate=MaintenanceGate(root/'gate',account)
+            ticket='runtime_'+'a'*32;gate.begin_supervision(ticket);gate.close()
+            queue_before=(root/'queue'/'invocations.sqlite3').read_bytes()
+            result=self.run_command(root,['inspect-ledger'],account=account,queue=False)
+            self.assertEqual(result.returncode,0)
+            row=next(item for item in json.loads(result.stdout)['items'] if item['kind']=='supervisor')
+            request=dict(work_id=ticket,expected_snapshot=row['snapshot'],evidence_digest='b'*64)
+            for _ in range(2):
+                result=self.run_command(root,['review-runtime'],account=account,queue=False,raw=json.dumps(request))
+                self.assertEqual(result.returncode,0,result.stdout)
+                self.assertFalse(json.loads(result.stdout)['execution_authorized'])
+            bad=self.run_command(root,['review-runtime'],account=account,queue=False,
+                raw=json.dumps(request|{'evidence_digest':'c'*64}))
+            self.assertEqual(bad.returncode,2)
+            self.assertEqual((root/'queue'/'invocations.sqlite3').read_bytes(),queue_before)
+            gate=MaintenanceGate(root/'gate',account)
+            try:
+                self.assertEqual(gate.status()['unknown'],1);self.assertEqual(gate.status()['phase'],'draining')
+            finally:gate.close()
+
+    def test_ledger_scope_requires_omitted_queue_and_rejects_invocation_ticket(self):
+        root=self.fixture()
+        self.assertEqual(self.run_command(root,['inspect-ledger']).returncode,2)
+        self.assertEqual(self.run_command(root,['inspect'],queue=False).returncode,2)
+        result=self.run_command(root,['inspect-ledger'],queue=False)
+        row=json.loads(result.stdout)['items'][0]
+        request=dict(work_id=row['work_id'],expected_snapshot=row['snapshot'],evidence_digest='a'*64)
+        result=self.run_command(root,['review-runtime'],queue=False,raw=json.dumps(request))
+        self.assertEqual(result.returncode,2)
 
 
 if __name__=='__main__':unittest.main()

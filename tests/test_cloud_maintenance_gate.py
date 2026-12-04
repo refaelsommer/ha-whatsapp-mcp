@@ -52,6 +52,35 @@ class MaintenanceGateTests(unittest.TestCase):
         with self.assertRaises(MaintenanceError):self.gate.begin_supervision('runtime_two')
         self.assertEqual(self.gate.status()['completed'],1)
 
+    def test_supervision_review_binding_and_closed_scope(self):
+        ticket='runtime_'+'a'*32
+        self.gate.begin_supervision(ticket);self.gate.finish(ticket,unknown=True)
+        snapshot=self.gate.review_work(ticket)['snapshot']
+        args=dict(expected_snapshot=snapshot,evidence_digest='b'*64)
+        for bad in ({'expected_snapshot':'c'*64},{'evidence_digest':True}):
+            with self.assertRaises(MaintenanceError):self.gate.reconcile_supervision(ticket,**(args|bad))
+        for column,value,restore in (('state','active','unknown'),('kind','invocation','supervisor')):
+            with self.gate.db:self.gate.db.execute('UPDATE work SET '+column+'=?',(value,))
+            with self.assertRaises(MaintenanceError):self.gate.reconcile_supervision(ticket,**args)
+            with self.gate.db:self.gate.db.execute('UPDATE work SET '+column+'=?',(restore,))
+        with self.gate.db:self.gate.db.execute("UPDATE gate SET phase='open'")
+        with self.assertRaises(MaintenanceError):self.gate.reconcile_supervision(ticket,**args)
+        with self.gate.db:self.gate.db.execute("UPDATE gate SET phase='held'")
+        result=self.gate.reconcile_supervision(ticket,**args)
+        self.assertEqual(result,self.gate.reconcile_supervision(ticket,**args))
+        self.assertFalse(result['execution_authorized']);self.assertEqual(self.gate.status()['phase'],'held')
+        with self.assertRaises(MaintenanceError):self.gate.reconcile_supervision(ticket,**(args|{'evidence_digest':'c'*64}))
+
+    def test_supervision_review_is_account_bound(self):
+        ticket='runtime_'+'a'*32
+        self.gate.begin_supervision(ticket);self.gate.finish(ticket,unknown=True)
+        snapshot=self.gate.review_work(ticket)['snapshot']
+        other=MaintenanceGate(self.path.parent/'other','person-b',initialize=True);self.addCleanup(other.close)
+        other.begin_supervision(ticket);other.finish(ticket,unknown=True)
+        with self.assertRaises(MaintenanceError):
+            other.reconcile_supervision(ticket,expected_snapshot=snapshot,evidence_digest='b'*64)
+        self.assertEqual(other.status()['unknown'],1)
+
     def test_new_gate_is_closed_and_draining_precedes_held(self):
         with self.assertRaises(MaintenanceError):self.gate.admit('job','upload')
         self.start();self.gate.admit('job','upload')

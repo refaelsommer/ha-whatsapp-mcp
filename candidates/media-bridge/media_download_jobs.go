@@ -10,6 +10,7 @@ import (
 	"os"
 	"regexp"
 	"sync"
+	"time"
 )
 
 // DownloadJobs owns one exact-source approval. Account identity is supplied by
@@ -17,15 +18,48 @@ import (
 // payload survives restart. Managed startup enables durable reconciliation metadata;
 // interrupted jobs cannot refetch under the same approval.
 type DownloadJobs struct {
-	mu                      sync.Mutex
-	source                  *ApprovedMediaDownload
-	account, key, id, state string
-	file                    *os.File
-	metadata                DownloadMetadata
-	cancel                  context.CancelFunc
-	done                    chan struct{}
-	closed                  bool
-	ledger                  *downloadLedger
+	mu                                                 sync.Mutex
+	source                                             *ApprovedMediaDownload
+	account, key, id, state                            string
+	file                                               *os.File
+	metadata                                           DownloadMetadata
+	cancel                                             context.CancelFunc
+	done                                               chan struct{}
+	closed                                             bool
+	ledger                                             *downloadLedger
+	maintenance                                        downloadMaintenanceParticipant
+	maintenanceActive, fetchActive, maintenanceUnknown bool
+}
+
+// Internal optional dependency. Trusted startup must configure this before Begin.
+// It is deliberately independent of cloud-only files so legacy builds still compile.
+type downloadMaintenanceParticipant interface {
+	Admit(context.Context, string, string) error
+	Finish(context.Context, string, bool) error
+}
+
+func (j *DownloadJobs) enableMaintenance(p downloadMaintenanceParticipant) error {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if p == nil || j.id != "" || j.closed || j.maintenance != nil {
+		return errors.New("download maintenance configuration denied")
+	}
+	j.maintenance = p
+	return nil
+}
+
+// Called with mu held. The ticket covers both the fetch worker and the ready
+// payload lifetime. A terminal state alone does not prove that fetch has stopped.
+func (j *DownloadJobs) finishMaintenance() {
+	if !j.maintenanceActive || j.fetchActive || j.state == "queued" || j.state == "ready" {
+		return
+	}
+	j.maintenanceActive = false // one attempt only; a lost acknowledgement needs review
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if j.maintenance.Finish(ctx, j.id, j.maintenanceUnknown) != nil {
+		j.maintenanceUnknown = true
+	}
 }
 
 type DownloadJobStatus struct {
@@ -59,17 +93,21 @@ func (j *DownloadJobs) snapshot() DownloadJobStatus {
 
 func (j *DownloadJobs) terminal(state string) {
 	if j.file != nil {
-		closeDownloadFile(j.file)
+		if closeDownloadFile(j.file) != nil {
+			j.maintenanceUnknown = true
+		}
 		j.file = nil
 	}
 	j.metadata = DownloadMetadata{}
 	j.state = state
 	if j.persist() != nil {
 		j.state = "interrupted"
+		j.maintenanceUnknown = true
 	}
 	if j.cancel != nil {
 		j.cancel()
 	}
+	j.finishMaintenance()
 }
 
 func (j *DownloadJobs) validate(account, id string) error {
@@ -111,6 +149,19 @@ func (j *DownloadJobs) Begin(account, requestKey string) (DownloadJobStatus, err
 		j.state = "interrupted"
 		return DownloadJobStatus{}, errors.New("download recovery unavailable")
 	}
+	if j.maintenance != nil {
+		admitCtx, admitCancel := context.WithTimeout(context.Background(), 2*time.Second)
+		err := j.maintenance.Admit(admitCtx, j.id, "download")
+		admitCancel()
+		if err != nil {
+			// Admission may have committed. Never dispatch or invent another ticket.
+			j.state = "interrupted"
+			_ = j.persist()
+			return DownloadJobStatus{}, errors.New("download maintenance confirmation unavailable")
+		}
+		j.maintenanceActive = true
+	}
+	j.fetchActive = true
 	ctx, cancel := context.WithDeadline(context.Background(), j.source.grant.ExpiresAt)
 	j.cancel, j.done = cancel, make(chan struct{})
 	context.AfterFunc(ctx, func() {
@@ -125,9 +176,15 @@ func (j *DownloadJobs) Begin(account, requestKey string) (DownloadJobStatus, err
 		file, metadata, err := j.source.Fetch(ctx)
 		j.mu.Lock()
 		defer j.mu.Unlock()
+		defer func() { j.fetchActive = false; j.finishMaintenance() }()
+		if err != nil {
+			j.maintenanceUnknown = true
+		}
 		if j.closed || j.state != "queued" || ctx.Err() != nil {
 			if file != nil {
-				closeDownloadFile(file)
+				if closeDownloadFile(file) != nil {
+					j.maintenanceUnknown = true
+				}
 			}
 			if j.state == "queued" {
 				j.terminal("expired")

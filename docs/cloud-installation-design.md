@@ -634,3 +634,26 @@ endpoint, and checks admission/drain/known/unknown state against SQLite. It also
 checks cross-account credentials and participant isolation. The inherited stdin
 control pipe belongs only to this test fixture; it is not an admin API or runtime
 configuration path. Lifecycle wiring remains required before deployment.
+
+### Optional Go download lifecycle accounting
+
+`DownloadJobs.enableMaintenance` is an internal startup-only dependency hook; it
+cannot be called after a job exists and is not a public MCP action or a new HA
+option. Existing startup does not enable it yet. When supplied, Begin records its
+stable job identity and obtains admission before fetching any bytes. Missing
+admission confirmation makes that approval interrupted; an identical request
+cannot dispatch again and a different key cannot replace it.
+
+An admitted ticket remains active through fetch and the entire ready-payload
+lifetime. Release, expiry or shutdown can cancel a worker but cannot finish its
+ticket until that worker actually exits and any returned descriptor is closed.
+Successful cleanup finishes once. Fetch errors, cleanup errors or uncertain
+persistence produce an unknown outcome, requiring review; a missing finish
+acknowledgement is never automatically retried. The controller therefore retains
+an active or unknown ticket rather than assuming the container can be stopped.
+
+The file close helper now reports cleanup errors while retaining exact-inode
+pathname checks. Existing callers still close files as before; maintenance uses
+the error to avoid claiming a safe stop. No physical Pi cleanup is proven by this
+hook. Controller provisioning, recovery reconciliation and full startup wiring
+remain required, alongside original MCP calls and other participants.

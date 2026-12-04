@@ -187,7 +187,8 @@ no questions or blocked status while independent work remains.
   A Go participant client now implements bounded private-socket admit/finish
   for future original-call/download coverage, with real Unix HTTP fixtures.
   Cross-language interoperability now passes against the actual Python controller;
-  actual Go lifecycle wiring remains pending.
+  optional download lifecycle accounting is implemented; actual startup wiring
+  and original-call accounting remain pending.
   Installer UI, coordinated upgrade execution and live partial-upgrade recovery
   remain unfinished.
 - [x] Prepare automated direct-test tooling with exact marker/source binding,
@@ -241,3 +242,7 @@ The Go client and actual Python maintenance controller now pass a joint
 subprocess/Unix-socket test for both synthetic accounts, including draining,
 unknown outcomes and account/participant isolation. Download and original-call
 lifecycle wiring remains unfinished; this test does not close those queue items.
+
+The optional download hook now tracks fetch plus ready-file lifetime and refuses
+to treat cancellation as a drained worker. Startup activation and durable unknown
+reconciliation remain pending, so the production maintenance barrier stays open.

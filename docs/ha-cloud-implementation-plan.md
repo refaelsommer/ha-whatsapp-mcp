@@ -2972,3 +2972,21 @@ Native validation run `47402412449` is queued for exact source
 `ca26939a58fa794e995cdedbfcefc12d521152d1`, covering the Go/Python interoperability
 fixture alongside both architecture suites and PostgreSQL. Result pending;
 no candidate publication or deployment was requested.
+
+### Optional download lifecycle maintenance hook — December 4
+
+Added the internal Go DownloadJobs hook described in the installation design.
+Admission precedes fetching; its stable ticket covers both asynchronous fetching
+and the ready file lifetime. Cancellation and timed-out shutdown cannot finish a
+ticket while the backend is still running. Lost admission prevents dispatch and
+replacement, and lost finish acknowledgement is attempted only once. Cleanup and
+fetch uncertainty remain review-required rather than allowing a maintenance hold.
+
+Targeted existing download-job tests and the first four new maintenance tests
+passed. Added terminal-path cases for expiry, shutdown and cleanup error, and
+completed the full five-package Go suite including them: all packages passed.
+The hook is optional and not enabled by existing startup; no live deployment,
+permissions, notifications or HA version changes occurred.
+
+Earlier native run `47402412449` has passed both PostgreSQL jobs; both architecture
+jobs remain running. That run covers interoperability, not this newer hook.

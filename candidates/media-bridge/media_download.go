@@ -195,14 +195,24 @@ func (r downloadContextReader) Read(p []byte) (int, error) {
 	return r.reader.Read(p)
 }
 
-func closeDownloadFile(file *os.File) {
-	// Clean a legacy named temp only if this exact descriptor still owns that
-	// regular pathname; never unlink a substituted entry.
-	info, err := file.Stat()
-	if err == nil && info.Mode().IsRegular() {
-		if current, e := os.Lstat(file.Name()); e == nil && os.SameFile(info, current) {
-			os.Remove(file.Name())
+func closeDownloadFile(file *os.File) error {
+	// Remove only the exact regular pathname still owned by this descriptor.
+	// Report uncertainty to maintenance accounting; never delete a replacement.
+	info, statErr := file.Stat()
+	var cleanupErr error
+	if statErr == nil && info.Mode().IsRegular() {
+		current, err := os.Lstat(file.Name())
+		if err == nil {
+			if os.SameFile(info, current) {
+				cleanupErr = os.Remove(file.Name())
+			} else {
+				cleanupErr = errors.New("download pathname changed")
+			}
+		} else if !os.IsNotExist(err) {
+			cleanupErr = err
 		}
+	} else {
+		cleanupErr = statErr
 	}
-	file.Close()
+	return errors.Join(cleanupErr, file.Close())
 }

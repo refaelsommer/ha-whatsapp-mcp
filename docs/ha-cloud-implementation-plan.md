@@ -4601,3 +4601,8 @@ successful fingerprint/output checks, overlapping-root rejection before API read
 and absent-key failure without regeneration. Existing per-role drift/journal
 checks remain. Local syntax/diff checks passed; production Python is unchanged
 from the 629-test local run. This additional native fixture result is pending.
+
+Operator entry-point fixture native run `47442672862` is active on exact source
+`df6855c8058553ac58ad99020775edb5655fbeeb`. Operator implementation run
+`47442373200` remains active. Pending results are not inferred from earlier
+library-only acceptance. No live HA operations or notifications occurred.

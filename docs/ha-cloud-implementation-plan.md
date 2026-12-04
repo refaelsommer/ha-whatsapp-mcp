@@ -2274,3 +2274,9 @@ Actual large-file cloud throughput and physical cleanup remain external gates.
 Final local Python validation: 245 tests pass, including absolute provider
 deadline tests and unchanged default ledger/payload one-hour limits. HA version
 fields remain accounts 0.1.30 and gateway 0.0.8. No notifications were sent.
+
+Native ARM64/AMD64 and PostgreSQL validation is queued in
+[run 47382569621](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47382569621)
+for exact source `df97487f6b3beddd8416926a8246e0a794a107b8`, reactions enabled.
+This workflow builds/tests without publication or deployment. Success remains
+unverified until the run finishes.

@@ -391,3 +391,13 @@ Fresh pinned-source builds passed all five Go package suites, including real MCP
 handler preflight tests and the existing HTTPS read integration. Python write
 transport, scheduling, configuration and deployment remain pending. No live send
 or permission changes occurred. Details: [text pilot plan](cloud-text-pilot-plan.md).
+
+
+## HTTPS text integration — 2026-12-04
+
+The bounded write adapter now passes local end-to-end tests through two real Go
+MCP handlers over verified TLS and separate bearer credentials. Synthetic archives
+and fake senders prove exact message/quote dispatch once per account, retry reuse,
+preflight denials and account-isolated status. All five Go package suites and 76
+Python tests pass. No live WhatsApp calls occurred. Worker scheduling, protected
+configuration, builds and owner-approved deployment/acceptance are still pending.

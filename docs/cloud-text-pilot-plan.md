@@ -1,7 +1,7 @@
 # Next candidate: one approved self-chat text per account
 
 Status: durable ledger and bounded write policy implemented and tested offline;
-Python preflight/transport adapter, worker scheduling, startup wiring and activation
+worker scheduling, startup wiring, native builds and activation
 remain pending. Scoped read
 acceptance passed for both accounts. It grants no permission to send messages.
 
@@ -111,12 +111,12 @@ or malformed receipts after dispatch become unknown outcomes and are not retried
 Ten policy tests pass for both accounts; the full Python suite passes 73 tests.
 
 The backend contract has a Go preflight implementation tested against synthetic
-archives; the Python adapter remains pending. Fixture evidence must not be
+archives; the Python adapter now passes local HTTPS integration. Fixture evidence must not be
 mistaken for a live permission check. Preflight must derive
 allow_send, recipient eligibility and quoted-message identity from authenticated
 upstream state, and the actual send must retain its own authorization checks.
-This still needs integration tests against the real Go handler, scheduling,
-configuration, builds and owner-approved activation. No live tools were added.
+Real Go handler HTTPS integration has passed. Scheduling, configuration,
+native builds and owner-approved activation remain. No live tools were added.
 
 ## Go server preflight evidence — 2026-12-04
 
@@ -143,3 +143,26 @@ and new preflight tests. Tests cover default-hidden discovery, read-only mode,
 denied recipients, valid quoted destination, alias remapping and missing/deleted/
 cross-chat quotes. This is offline evidence with a fake WhatsApp transport; live
 preflight and delivery remain untested. No existing integration was modified.
+
+## HTTPS write adapter evidence — 2026-12-04
+
+`WriteTransport` uses the verified TLS/bearer transport with a closed allowlist:
+`check_text_send` and `send_message`, with exact argument keys. The separate read
+adapter still rejects both. The write adapter permits requests up to 16 KiB,
+retains the 64 KiB response cap and operation deadline, and performs no automatic
+retries. Returned send evidence must match the exact recipient and text, contain
+from_me true and a valid receipt ID; only that ID reaches the job ledger.
+
+The fresh-source Go integration runner now starts two write-enabled real MCP
+handlers over TLS, backed only by fake WhatsApp senders and synthetic archives.
+Python executes preflight and the full policy/ledger/send path for both accounts.
+It checks wrong credentials, wrong quote ownership, identity mismatch, receipt
+projection, retry deduplication and cross-account job denial. The Go harness
+independently asserts each fake sender received exactly one expected message and
+quote. Both accounts deliberately reuse the same alias/JID fixture to prove that
+route-selected credentials/archive state, rather than labels alone, isolate them.
+
+All five Go package suites pass with this integration. The Python suite passes
+76 tests. No real WhatsApp call, HA install, permission change or plugin refresh
+was performed. Async worker scheduling, protected options, packaging, native
+builds, final policy review and explicit activation approval remain required.

@@ -17,7 +17,9 @@ class UpstreamError(ValueError):
 class ReadTransport:
     MAX_RESPONSE = 65536
     MAX_REQUEST = 4096
-    TOOLS = frozenset(('recent_messages', 'resolve_chat_reference'))
+    ARGUMENTS = {'resolve_chat_reference': {'chat_ref'},
+                 'recent_messages': {'chat_jid','since','until','limit','include_from_me'}}
+    TOOLS = frozenset(ARGUMENTS)
 
     def __init__(self, url, token, ca_pem, timeout=15):
         try:
@@ -113,8 +115,8 @@ class ReadTransport:
     def call(self, tool, arguments):
         if not isinstance(tool, str) or tool not in self.TOOLS or not isinstance(arguments, dict):
             raise UpstreamError('Upstream tool unavailable')
-        # Only these two fixed read contracts may reach the server.
-        required = {'chat_ref'} if tool == 'resolve_chat_reference' else {'chat_jid','since','until','limit','include_from_me'}
+        # Subclasses define their own closed tool/argument contracts.
+        required = self.ARGUMENTS[tool]
         if set(arguments) != required:
             raise UpstreamError('Invalid upstream arguments')
         deadline = time.monotonic()+self._timeout
@@ -129,7 +131,7 @@ class ReadTransport:
             result, _ = self._post({'jsonrpc':'2.0','id':2,'method':'tools/call',
                 'params':{'name':tool,'arguments':arguments}}, deadline, session)
             if result.get('isError', False) is not False or not isinstance(result.get('structuredContent'),dict):
-                raise UpstreamError('Upstream read failed')
+                raise UpstreamError('Upstream operation failed')
             return result['structuredContent']
         finally:
             if session is not None and time.monotonic() < deadline:
@@ -141,3 +143,25 @@ class ReadTransport:
 
     def recent(self, **query):
         return self.call('recent_messages', query)
+
+
+class WriteTransport(ReadTransport):
+    """Private worker adapter; never expose this raw tool dispatcher to clients."""
+    MAX_REQUEST = 16384
+    ARGUMENTS = {'check_text_send': {'chat_ref','canonical_jid','reply_to'},
+                 'send_message': {'recipient','text','reply_to'}}
+    TOOLS = frozenset(ARGUMENTS)
+
+    def preflight(self, **query):
+        return self.call('check_text_send', query)
+
+    def send_text(self, **query):
+        result = self.call('send_message', query)
+        # A response is evidence only for the exact dispatched destination/body.
+        # Anything else is ambiguous to the worker, which will not resend it.
+        if (result.get('chat_jid') != query['recipient'] or
+                result.get('from_me') is not True or result.get('text') != query['text'] or
+                not isinstance(result.get('id'), str) or
+                not re.fullmatch(r'[A-Za-z0-9_-]{1,128}', result['id'])):
+            raise UpstreamError('Invalid upstream send receipt')
+        return {'message_id': result['id']}

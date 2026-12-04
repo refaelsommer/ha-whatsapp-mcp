@@ -48,3 +48,39 @@ func TestPythonCloudReadOverTLS(t *testing.T) {
     if err != nil { t.Fatalf("Python integration failed: %v\n%s",err,output) }
     t.Log(string(output))
 }
+
+
+func TestPythonCloudWriteOverTLS(t *testing.T) {
+    repo := os.Getenv("CLOUD_READ_TEST_REPO")
+    if repo == "" { t.Fatal("CLOUD_READ_TEST_REPO required") }
+    t.Setenv("HA_DOT_CLOUD_WRITE_PREFLIGHT","true")
+    aliasRegistry(t,alice)
+    fixtures := map[string]any{}
+    senders := map[string]*fakeWA{}
+    for _, account := range []string{"a","b"} {
+        st := storetest.New(t)
+        if err := st.Save(context.Background(), []store.Chat{{JID:alice,Name:"Fixture "+account}}, []store.Message{
+            {ChatJID:alice,MessageID:"quote-"+account,SenderJID:alice,Timestamp:1796376600,Text:"fixture "+account},
+        }); err != nil { t.Fatal(err) }
+        sender := &fakeWA{}
+        senders[account] = sender
+        server,err := New("write-fixture",sender,st,Options{AllowRecipients:[]string{alice},Logger:slog.New(slog.DiscardHandler)})
+        if err != nil { t.Fatal(err) }
+        token := strings.Repeat(account,32)
+        httpServer := httptest.NewTLSServer(httpx.RequireBearer(token,Handler(server,HandlerOptions{})))
+        t.Cleanup(httpServer.Close)
+        cert := pem.EncodeToMemory(&pem.Block{Type:"CERTIFICATE",Bytes:httpServer.Certificate().Raw})
+        fixtures[account] = map[string]string{"url":httpServer.URL+"/mcp","token":token,"ca_pem":string(cert),"jid":alice,"alias":testAlias}
+    }
+    encoded,err := json.Marshal(fixtures)
+    if err != nil { t.Fatal(err) }
+    cmd := exec.Command("python3",filepath.Join(repo,"tests/integration/check_cloud_write.py"))
+    cmd.Stdin = strings.NewReader(string(encoded))
+    output,err := cmd.CombinedOutput()
+    if err != nil { t.Fatalf("Python write integration failed: %v\n%s",err,output) }
+    for account,sender := range senders {
+        expected := alice+": 🤖 Fixture "+account+" (reply to quote-"+account+")"
+        if len(sender.sent)!=1 || sender.sent[0]!=expected { t.Fatalf("wrong dispatch count/content for %s",account) }
+    }
+    t.Log(string(output))
+}

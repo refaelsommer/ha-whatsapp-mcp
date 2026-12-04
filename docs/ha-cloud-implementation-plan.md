@@ -2666,3 +2666,9 @@ arguments and expiry. Dot guidance now documents all four input/result shapes
 and prohibits substituting broad listings for narrowly approved reads.
 All five local Go package suites passed. Native validation of these newest
 listing cases is pending. No live grants or runtime changes were made.
+
+Native run `47395387144` is queued for
+`5459b20d2765da083bb2560efd680beaa78c31a1`, including the new directory/activity
+flows. Earlier run `47394884543` has passed both PostgreSQL jobs; its ARM64/AMD64
+test/build jobs were still running at this check. Neither unfinished run is
+claimed as a native pass. No live service or permission changes were made.

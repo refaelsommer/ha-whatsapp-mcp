@@ -28,7 +28,7 @@ def finish_managed_children(controller, publisher, media, backend, owner):
         try:
             if not publisher.stop():failures.append('publisher exit')
         except Exception:failures.append('publisher exit')
-    try:finish_media_children(media,backend,None)
+    try:finish_media_children(media,backend,None,require_clean=True)
     except Exception:failures.append('media/backend exit')
     if controller is not None:
         try:

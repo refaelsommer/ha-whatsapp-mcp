@@ -483,3 +483,11 @@ until dependent processes stop, including when tracked work is already empty.
 Three real-child supervisor tests, existing parent ordering tests and the full
 529-test Python suite pass. No live coverage/release claim or deployment is implied. Full
 background coverage and trusted container-exit evidence remain required.
+
+
+Managed cleanup now treats forced/nonzero media/backend exit as unclean, while
+still attempting controller cleanup and retaining explicit parent ownership on
+failure. Legacy cleanup keeps its default behavior. Four new tests include real
+SIGTERM/SIGKILL child outcomes; full 533-test Python suite passed. External delivery/physical Pi
+cleanup remain unproven by process exit. Offline-command native run `47424904612`
+passed; acknowledged-shutdown native validation remains pending.

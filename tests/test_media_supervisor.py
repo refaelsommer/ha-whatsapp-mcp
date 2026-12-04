@@ -53,3 +53,49 @@ class MediaSupervisorTests(unittest.TestCase):
             spawn.return_value=process
             child=MediaChild(object(),'person-a',65532,65532);child.stop()
             process.kill.assert_called_once();self.assertEqual(spawn.call_count,1)
+
+    def test_clean_status_is_sticky_and_missing_required_child_is_not_clean(self):
+        for code in (0,1,-9):
+            process=Mock();process.poll.return_value=code;process.returncode=code
+            with patch('media_supervisor.subprocess.Popen',return_value=process),patch('media_supervisor.threading.Thread.start'):
+                child=MediaChild(object(),'person-a',65532,65532)
+            self.assertEqual(child.stop(),code==0);self.assertEqual(child.stop(),code==0)
+            process.terminate.assert_not_called()
+        with patch('media_supervisor.subprocess.Popen',side_effect=OSError('fixture')):
+            self.assertFalse(MediaChild(object(),'person-b',65532,65532).stop())
+        self.assertTrue(MediaChild(None,'person-a',65532,65532).stop())
+
+    def test_strict_cleanup_rejects_nonzero_and_forced_exit_but_still_stops_backend(self):
+        for failure in ('media','backend','forced'):
+            child=Mock();child.stop.return_value=failure!='media'
+            backend=Mock();backend.poll.return_value=None;backend.returncode=1 if failure=='backend' else 0
+            backend.wait.side_effect=[subprocess.TimeoutExpired('fixture',10),0] if failure=='forced' else None
+            owner=Mock()
+            with self.assertRaises(RuntimeError):finish_media_children(child,backend,owner,require_clean=True)
+            backend.terminate.assert_called_once();owner.close.assert_not_called()
+            if failure=='forced':backend.kill.assert_called_once()
+        child.stop.return_value=False;backend.poll.return_value=0;backend.returncode=0
+        finish_media_children(child,backend,owner)
+        owner.close.assert_called_once()
+
+    def test_real_child_clean_signal_and_forced_kill_outcomes(self):
+        spawn=subprocess.Popen
+        for forced in (False,True):
+            fixture=("import signal,time,sys\n"
+                +("signal.signal(signal.SIGTERM,signal.SIG_IGN)\n" if forced else
+                  "signal.signal(signal.SIGTERM,lambda *args:sys.exit(0))\n")
+                +"print('ready',flush=True)\ntime.sleep(10)")
+            def launch(command,**kwargs):return spawn([sys.executable,'-c',fixture],stdout=subprocess.PIPE,**kwargs)
+            with patch('media_supervisor.subprocess.Popen',side_effect=launch),patch('media_supervisor.threading.Thread.start'):
+                child=MediaChild(object(),'person-a',65532,65532)
+            process=child.process
+            try:
+                self.assertEqual(process.stdout.readline(),b'ready\n')
+                wait=process.wait
+                with patch.object(process,'wait',side_effect=lambda timeout:wait(timeout=.05 if timeout==35 else timeout)):
+                    self.assertEqual(child.stop(),not forced)
+                self.assertEqual(child.stop(),not forced)
+                self.assertEqual(process.returncode,-9 if forced else 0)
+            finally:
+                if process.poll() is None:process.kill()
+                process.wait(timeout=5);process.stdout.close()

@@ -8,6 +8,10 @@ class MediaChild:
     def __init__(self, owner, account, uid, gid, *, archive_enabled=False, maintenance_enabled=False):
         self.process = None
         self.stopping = threading.Event()
+        self._required=owner is not None
+        self._stop_lock=threading.RLock()
+        self._clean=None
+        self._forced=False
         if owner is None:return
         try:
             self.process = subprocess.Popen(
@@ -27,25 +31,38 @@ class MediaChild:
                 return
 
     def stop(self):
-        self.stopping.set()
-        if self.process is None or self.process.poll() is not None:return
-        self.process.terminate()
-        try:self.process.wait(timeout=35)
-        except subprocess.TimeoutExpired:
-            self.process.kill()
-            self.process.wait(timeout=5)
+        with self._stop_lock:
+            self.stopping.set()
+            if self._clean is not None:return self._clean
+            if self.process is None:
+                self._clean=not self._required
+                return self._clean
+            if self.process.poll() is None:
+                self.process.terminate()
+                try:self.process.wait(timeout=35)
+                except subprocess.TimeoutExpired:
+                    self._forced=True
+                    self.process.kill()
+                    self.process.wait(timeout=5)
+            self._clean=not self._forced and self.process.returncode==0
+            return self._clean
 
 
-def finish_media_children(child, backend, owner):
-    """Release supervisor ownership only after both subprocesses have exited."""
+def finish_media_children(child, backend, owner, *, require_clean=False):
+    """Release ownership after exit; managed callers also require clean outcomes."""
+    if type(require_clean) is not bool:raise ValueError('Invalid shutdown policy')
+    clean=True
     try:
-        if child is not None:child.stop()
+        if child is not None:clean=child.stop() is True
     finally:
         if backend is not None and backend.poll() is None:
             backend.terminate()
             try:backend.wait(timeout=10)
             except subprocess.TimeoutExpired:
+                clean=False
                 backend.kill();backend.wait(timeout=5)
+        if backend is not None and backend.returncode!=0:clean=False
     # An exception above leaves ownership held until this parent exits; do not
     # deliberately release it while a failed cleanup may still have a child.
+    if require_clean and not clean:raise RuntimeError('Media/backend shutdown requires review')
     if owner is not None:owner.close()

@@ -33,7 +33,7 @@ class ManagedEntrypointTests(unittest.TestCase):
             controller.request_drain.side_effect=lambda:order.append('drain')
             controller.stop.side_effect=lambda:order.append('controller-exit') or True
             publisher.stop.side_effect=lambda:order.append('publisher-exit') or True
-            media.stop.side_effect=lambda:order.append('media-exit')
+            media.stop.side_effect=lambda:order.append('media-exit') or True
             owner.close.side_effect=lambda:order.append('owner-release')
             backend=Mock();backend.returncode=0;backend.poll.side_effect=[None,0,0];backend.wait.return_value=0
             handlers={}

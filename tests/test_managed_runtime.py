@@ -14,7 +14,8 @@ class ManagedRuntimeTests(unittest.TestCase):
         controller.request_drain.side_effect=lambda:order.append('drain')
         controller.stop.side_effect=lambda:order.append('controller') or True
         publisher.stop.side_effect=lambda:order.append('publisher') or True
-        media.stop.side_effect=lambda:order.append('media')
+        media.stop.side_effect=lambda:order.append('media') or True
+        backend.returncode=0
         backend.poll.return_value=None
         backend.terminate.side_effect=lambda:order.append('backend')
         backend.wait.side_effect=lambda **kw:order.append('backend-exited')
@@ -38,6 +39,14 @@ class ManagedRuntimeTests(unittest.TestCase):
         order,c,p,m,b,o=self.fixture();c.request_drain.side_effect=OSError('synthetic controller loss')
         with self.assertRaises(MaintenanceError):finish_managed_children(c,p,m,b,o)
         p.stop.assert_called_once();m.stop.assert_called_once();c.stop.assert_called_once();o.close.assert_not_called()
+
+    def test_unclean_media_or_backend_never_releases_owner_and_stops_controller(self):
+        for failure in ('media','backend'):
+            order,c,p,m,b,o=self.fixture()
+            if failure=='media':m.stop.side_effect=lambda:False
+            else:b.returncode=1
+            with self.assertRaises(MaintenanceError):finish_managed_children(c,p,m,b,o)
+            b.terminate.assert_called_once();c.stop.assert_called_once();o.close.assert_not_called()
 
     def test_disabled_path_keeps_existing_media_backend_ownership_order(self):
         order,c,p,m,b,o=self.fixture();finish_managed_children(None,None,m,b,o)

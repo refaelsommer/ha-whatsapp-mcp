@@ -3859,3 +3859,21 @@ offline-command run `47424904612` remains in progress.
 Acknowledged-shutdown native run `47425705427` dispatched for source
 `c6ff85a44b2d6cfe002101b7442fd05923985e89`. Result pending; includes the
 real runtime-UID A/B container shutdown fixture. No publication or deployment.
+
+
+### Reject forced or nonzero dependent shutdown as clean maintenance
+
+Inspection found that media/backend forced exits were previously swallowed by the
+shared cleanup helper. The managed path now requires clean outcomes; the legacy
+path keeps its prior default behavior. Media stop results are sticky, required
+launch failure is unclean, and forced/nonzero backend exit cannot authorize clean
+parent ownership release. Controller cleanup is still attempted after failures.
+
+Four additional tests pass, including actual clean SIGTERM and forced SIGKILL
+child processes, absent/nonzero media outcomes, backend kill handling and managed
+parent failure propagation. Full Python suite: **533 passed**;
+`git diff --check` passed. No HA deployment,
+permission change, live message or notification was performed.
+
+Offline recovery command native run `47424904612` completed successfully.
+Acknowledged-shutdown run `47425705427` remains in progress.

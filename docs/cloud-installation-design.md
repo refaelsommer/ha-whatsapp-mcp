@@ -1480,3 +1480,22 @@ invalid timeout handling. Existing parent ordering tests now require acknowledge
 drain before workers stop. Full backend callback coverage, trusted container-exit
 observation and physical Pi shutdown/recovery acceptance remain separate gaps;
 this change alone does not set `coverage_verified` or `execution_authorized` true.
+
+
+### Preserve forced/nonzero media and backend shutdown outcomes
+
+Managed cleanup now calls `finish_media_children(..., require_clean=True)`.
+`MediaChild.stop()` returns and retains a clean/unclean result: a required child
+that never launched, nonzero exit, or forced kill cannot become clean on retry.
+Backend forced termination or nonzero exit similarly fails that managed cleanup.
+All remaining cleanup paths, including controller termination, are still attempted;
+the parent does not explicitly close media ownership after an unclean result.
+An eventual parent process exit releases OS locks, so this is not a persistent
+lock guarantee or evidence that unknown external operations did not happen.
+
+The default `require_clean=False` path preserves the existing legacy cleanup
+behavior. No runtime option or deployment changed. Four new tests cover real child
+clean SIGTERM/forced SIGKILL, sticky outcome/missing launch, strict backend/media
+failure handling and parent ownership retention. Process exit is distinct from
+verified external delivery and durable storage cleanup; full Pi fault/recovery
+acceptance remains required.

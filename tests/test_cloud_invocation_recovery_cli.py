@@ -38,6 +38,21 @@ class RecoveryCommandTests(unittest.TestCase):
         self.assertNotIn('@',result.stdout);self.assertNotIn('Traceback',result.stderr)
         return result
 
+    def test_supervision_inspection_is_ledger_only_for_both_accounts(self):
+        for account in ('person-a','person-b'):
+            root=self.fixture(account)
+            gate=MaintenanceGate(root/'gate',account)
+            gate.begin_supervision('runtime_'+'d'*32);gate.finish('runtime_'+'d'*32);gate.close()
+            before=(root/'queue'/'invocations.sqlite3').read_bytes()
+            result=self.run_command(root,['inspect-supervision'],account=account,queue=False)
+            self.assertEqual(result.returncode,0,result.stdout)
+            report=json.loads(result.stdout)
+            self.assertEqual(report['items'][0]['outcome'],'recorded_completion')
+            self.assertEqual(report['unknown'],1)
+            self.assertFalse(report['container_binding_verified'])
+            self.assertEqual(self.run_command(root,['inspect-supervision'],account=account).returncode,2)
+            self.assertEqual((root/'queue'/'invocations.sqlite3').read_bytes(),before)
+
     def test_both_accounts_inspect_review_saved_resume_without_release(self):
         for account in ('person-a','person-b'):
             root=self.fixture(account)

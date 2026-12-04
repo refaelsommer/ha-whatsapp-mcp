@@ -144,3 +144,33 @@ A digest is an audit reference, not proof that a worker stopped. The command doe
 not inspect or stop processes itself and cannot authorize a restart or new live
 scope. Old supervisor records without the generated runtime identity need manual
 investigation; this action does not guess their purpose.
+
+## Inspect retained runtime history
+
+After verifying that the account runtime is stopped, an operator can inspect the
+retained supervision records without opening its invocation queue:
+
+```sh
+python3 scripts/cloud_invocation_recovery_cli.py \
+  --account person-a --gate-directory /private/person-a/gate \
+  --offline-reviewed inspect-supervision --limit 20
+```
+
+Use the corresponding account/path for Person B. Do not supply `--queue-directory`.
+Use `--after` with `next_after` to page by work ID. This ordering is lexical,
+**not chronological**: neither the last row nor a matching `runtime_` format proves
+which container run it represents. Opening the existing gate retains its standard
+restart classification (active work becomes unknown); this is not a read-only
+SQLite connection and still requires exclusive offline ownership.
+
+Each item distinguishes `active`, `unknown`, `recorded_completion` (done without
+review evidence), or `reviewed_completion` (done with a retained review digest).
+The latter must not be reported as an observed clean runtime shutdown. Digests
+record caller review, not independent evidence that the review's claims are true.
+Older IDs remain visible with `managed_identity=false`; no identity is invented.
+
+Account totals include unrelated unresolved work. This action never reconciles,
+releases, restarts or sends anything. `container_binding_verified`,
+`live_barrier_verified` and `execution_authorized` remain false. Correlating exact
+pre-stop Supervisor/container identity with these records is still required;
+normal HA container removal does not supply that correlation automatically.

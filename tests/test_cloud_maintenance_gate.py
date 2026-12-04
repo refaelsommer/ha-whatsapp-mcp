@@ -22,6 +22,43 @@ class MaintenanceGateTests(unittest.TestCase):
 
     def start(self):self.gate.release_after_review('initial_setup','a'*64)
 
+    def test_supervision_history_distinguishes_completion_and_review(self):
+        first='runtime_'+'a'*32;second='runtime_'+'b'*32
+        self.gate.begin_supervision(first);self.gate.finish(first)
+        self.gate.begin_supervision(second);self.gate.finish(second,unknown=True)
+        before=self.gate.supervision_work()
+        self.assertEqual([item['outcome'] for item in before['items']],['recorded_completion','unknown'])
+        ticket=self.gate.review_work(second)
+        self.gate.reconcile_supervision(second,expected_snapshot=ticket['snapshot'],evidence_digest='a'*64)
+        result=self.gate.supervision_work()
+        self.assertEqual([item['outcome'] for item in result['items']],['recorded_completion','reviewed_completion'])
+        self.assertIsNone(result['items'][0]['review_evidence'])
+        self.assertIsNotNone(result['items'][1]['review_evidence'])
+        for key in ('chronological_order','container_binding_verified','live_barrier_verified','execution_authorized'):
+            self.assertFalse(result[key])
+        self.assertEqual(result['phase'],'held')
+
+    def test_supervision_history_paginates_without_guessing_latest(self):
+        for ticket in ('runtime_z','runtime_a','runtime_m'):
+            self.gate.begin_supervision(ticket);self.gate.finish(ticket)
+        first=self.gate.supervision_work(limit=2)
+        self.assertEqual([item['work_id'] for item in first['items']],['runtime_a','runtime_m'])
+        self.assertEqual(first['next_after'],'runtime_m')
+        last=self.gate.supervision_work(limit=2,after=first['next_after'])
+        self.assertEqual([item['work_id'] for item in last['items']],['runtime_z'])
+        self.assertIsNone(last['next_after'])
+        self.assertFalse(last['items'][0]['managed_identity'])
+        for limit in (0,101,True):
+            with self.assertRaises(MaintenanceError):self.gate.supervision_work(limit=limit)
+
+    def test_supervision_history_after_reopen_retains_unknown(self):
+        self.gate.begin_supervision('runtime_'+'c'*32);self.gate.close()
+        self.gate=MaintenanceGate(self.path,'person-a')
+        result=self.gate.supervision_work()
+        self.assertEqual(result['items'][0]['outcome'],'unknown')
+        self.assertEqual(result['unknown'],1)
+        self.assertTrue(result['items'][0]['managed_identity'])
+
     def test_supervision_can_reserve_held_state_without_authorizing_operations(self):
         self.gate.begin_supervision('runtime_one')
         self.assertEqual(self.gate.status()['phase'],'held')

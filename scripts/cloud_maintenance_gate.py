@@ -171,6 +171,39 @@ class MaintenanceGate:
                 'next_after':rows[limit-1]['id'] if len(rows)>limit else None,
                 'execution_authorized':False}
 
+    def supervision_work(self,*,limit=20,after=None):
+        """Bounded retained runtime history, never a latest-run or exit claim.
+
+        Done with review evidence differs from ordinary recorded completion.
+        Opening the gate classifies previously active work as unknown first.
+        Lexical cursors enumerate IDs, not chronological container starts.
+        """
+        if type(limit) is not int or not 1<=limit<=100:
+            raise MaintenanceError('Invalid supervision inventory limit')
+        if after is not None:_id(after)
+        with self.lock:
+            rows=self.db.execute("SELECT * FROM work WHERE kind='supervisor' AND id>? ORDER BY id LIMIT ?",
+                (after or '',limit+1)).fetchall()
+            items=[]
+            for row in rows[:limit]:
+                _id(row['id'])
+                if (row['state'] not in ('active','unknown','done') or row['participant'] is not None
+                        or row['local_id'] is not None):
+                    raise MaintenanceError('Invalid supervision inventory state')
+                if row['evidence'] is not None:
+                    _evidence(row['evidence'])
+                    if row['state']!='done':raise MaintenanceError('Invalid supervision review state')
+                outcome=('recorded_completion' if row['evidence'] is None else 'reviewed_completion') if row['state']=='done' else row['state']
+                items.append(dict(work_id=row['id'],state=row['state'],outcome=outcome,
+                    managed_identity=bool(re.fullmatch(r'runtime_[a-f0-9]{32}',row['id'])),
+                    review_evidence=row['evidence']))
+            state=self.status()
+            return dict(account=self.account,phase=state['phase'],maintenance_id=state['maintenance_id'],
+                active=state['active'],unknown=state['unknown'],items=items,
+                next_after=rows[limit-1]['id'] if len(rows)>limit else None,
+                chronological_order=False,container_binding_verified=False,
+                live_barrier_verified=False,execution_authorized=False)
+
     def review_work(self,work_id):
         """Trusted-local recovery view; a completed review retains its binding.
 

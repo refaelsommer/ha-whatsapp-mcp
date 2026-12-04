@@ -14,7 +14,7 @@ completion handshake. Invocation recovery has correlated inspection, exact saved
 review requests and an offline resume command. These changes are not included in
 the published 0.1.33 / 0.0.11 images or the last verified installed 0.1.30 / 0.0.8.
 
-The latest full Python suite passed 569 tests. Integrated lifecycle native run
+The latest full Python suite passed 573 tests. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
 on ARM64 and AMD64. Offline runtime-review run `47429463688` also passed. Container-exit observation run `47430139661` passed on `1308e06`. Keep the active
 [source/deployment status table](ha-cloud-implementation-plan.md#current-engineering-and-remaining-gates)
@@ -588,3 +588,9 @@ yet verified. Missing objects remain errors, never automatic clean-exit evidence
 Combined collector native run `47431706953` passed on `a6e963f`. The operator
 command run `47432295384` is still active; latest removed-object regression
 passed all five focused transport tests locally.
+
+
+Durable supervision history is now available through ledger-only
+`inspect-supervision`, with recorded/reviewed/unresolved outcomes kept distinct.
+Exact Supervisor/container-run correlation remains unfinished; random runtime IDs
+and lexical pagination do not establish chronological identity.

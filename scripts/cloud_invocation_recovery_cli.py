@@ -43,6 +43,7 @@ def main(argv=None):
     actions=parser.add_subparsers(dest='action',required=True)
     inspect=actions.add_parser('inspect');inspect.add_argument('--limit',type=int,default=20);inspect.add_argument('--after')
     ledger=actions.add_parser('inspect-ledger');ledger.add_argument('--limit',type=int,default=20);ledger.add_argument('--after')
+    supervision=actions.add_parser('inspect-supervision');supervision.add_argument('--limit',type=int,default=20);supervision.add_argument('--after')
     actions.add_parser('review',help='Read one exact reviewed request JSON from stdin')
     actions.add_parser('review-runtime',help='Review a stopped runtime only; no invocation journal is opened')
     resume=actions.add_parser('resume');resume.add_argument('request_id')
@@ -52,12 +53,13 @@ def main(argv=None):
     try:
         # Reject malformed review input before opening/migrating either journal.
         runtime=args.action=='review-runtime'
-        ledger_only=args.action in ('review-runtime','inspect-ledger')
+        ledger_only=args.action in ('review-runtime','inspect-ledger','inspect-supervision')
         if (ledger_only and args.queue_directory) or (not ledger_only and not args.queue_directory):raise ValueError()
         request=_review_input(sys.stdin.buffer,runtime=runtime) if args.action in ('review','review-runtime') else None
         gate=MaintenanceGate(args.gate_directory,args.account)
         if not ledger_only:queue=InvocationQueue(args.queue_directory,args.account)
         if runtime:result=gate.reconcile_supervision(**request)
+        elif args.action=='inspect-supervision':result=gate.supervision_work(limit=args.limit,after=args.after)
         elif args.action=='inspect-ledger':result=dict(gate.unknown_work(limit=args.limit,after=args.after),observation_only=True)
         elif args.action=='inspect':
             result=inspect_invocation_recovery(gate,queue,limit=args.limit,after=args.after)

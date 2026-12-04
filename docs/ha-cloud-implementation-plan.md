@@ -923,3 +923,18 @@ postdates its source snapshot. No live access or deployment was changed.
 
 No HA deployment or broader access occurred. Earlier queued/in-progress entries
 above describe historical observations; this is the completed run result.
+
+### Immutable artifact preparation — in progress
+
+- [x] Verify the proposed 0.1.30 account and 0.0.8 gateway tags, including both
+  architecture variants, are absent in GHCR (all nine manifest HEAD checks 404).
+  The GitHub package-list endpoint lacked read:packages scope; no new credential
+  scope was requested. Public registry pull discovery supplied the evidence.
+- [x] Dispatch [candidate run 47338125192](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47338125192)
+  using exact native-tested source b2d9f0370b7edecd0642759c582eba74d34c911d.
+- [ ] Await all builds/manifests, inspect immutable image digests and verify
+  labels/catalogs/rollback before asking for live media approval.
+
+This artifact workflow checks successful native evidence and refuses existing
+tags. It does not edit HA release configuration, install images, restart apps or
+activate grants. Accounts remain on 0.1.29 and the gateway on 0.0.7.

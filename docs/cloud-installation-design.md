@@ -293,3 +293,33 @@ remain missing; never derive it from a version label or substitute a platform
 manifest digest. A live authenticated collector, exact container/image binding
 and runtime health verification remain required before installed provenance can
 be reported. No Docker socket access or HA privileges were added by this work.
+
+
+## Parse installed image observations without exposing private inspection data
+
+`scripts/cloud_image_observation.py` accepts bounded raw JSON objects from a
+container inspection and an image inspection, plus independently bound container
+ID/name, component and platform. It follows Docker's documented relationship:
+container `Image` references the image ID; image `Id` is the configuration digest,
+not an index or platform manifest digest. See the official
+[container schema](https://docs.docker.com/reference/api/engine/version/v1.57/schemas/ContainerInspectResponse/)
+and [image schema](https://docs.docker.com/reference/api/engine/version/v1.57/schemas/ImageInspect/).
+These references do not establish the API version installed on the user's Pi.
+
+The parser matches the exact supplied container ID/name, image ID, Linux platform,
+reviewed configuration digest and corresponding source/version labels. It rejects
+missing or ambiguous catalog evidence instead of using a tag. The result maps
+that observed configuration identity to the reviewed platform manifest. Six
+fixture tests cover all three components/both architectures, swapped identities,
+forged labels, digest-type confusion, missing records, malformed input and Docker
+state reporting. Environment variables, mounts and health-log output never appear
+in the result or error message.
+
+This is an offline parser, not a Docker client or evidence collector. Callers must
+still authenticate the inspection source, independently bind the container to the
+HA app, collect fresh observations and prevent races. `source_authenticated`,
+`runtime_health_verified` and `configuration_preservation_verified` remain false.
+A running container or Docker health result alone cannot set the coordinator's
+`healthy` field. The parser has no socket access, CLI or permission configuration.
+Only the latest bundle currently has configuration-digest records; older bundles
+must be enriched from verified registry evidence before they can match.

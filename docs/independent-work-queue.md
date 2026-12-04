@@ -111,7 +111,9 @@ no questions or blocked status while independent work remains.
   actual installer provisioning and protected recovery still need wiring.
   Native run 47389721298 passed all four jobs, covering key storage and partial
   rollout drift checks. The latest candidate now also has verified per-platform
-  image config digests; authenticated installed-image collection remains missing.
+  image config digests. A bounded inspection parser now binds supplied container
+  ID/name and image ID to those records, with six fixture tests and no private
+  inspection data in output. Authenticated installed-image collection remains missing.
   A fixed-internal-origin HTTP transport now has six loopback fixture tests,
   including whole-request deadlines and lost confirmations with no retry.
   Explicit credential injection remains unwired; no HA permissions were added.

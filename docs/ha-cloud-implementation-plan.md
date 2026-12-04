@@ -2504,3 +2504,19 @@ six 0.1.33 / 0.0.11 platform images, and the reviewed catalog now records their
 config digests after confirming all pre-existing manifest/index/source values
 match. No image payloads or credentials were saved; no installed state was read.
 Live immutable-image collection and older-bundle config records remain pending.
+
+
+### Installed image inspection parser — December 4
+
+Implemented a bounded offline parser for container/image inspection objects. It
+binds supplied container ID/name and image ID to the reviewed component/platform
+configuration digest, checks source/version labels, and returns only reviewed
+artifact fields plus separate Docker state. Six fixtures pass, covering both
+platforms/all components, wrong bindings/digest types, forged labels, missing
+catalog entries, malformed input and health reporting. Private environment,
+mounts and health logs are excluded. The caller still needs authenticated fresh
+collection, independent HA app binding and MCP readiness; the parser explicitly
+leaves these unverified. No Docker/HA access or privileges were introduced.
+
+The full local Python suite passes all 309 tests. Native validation of the newer
+image-report/parser additions remains pending; prior native results predate them.

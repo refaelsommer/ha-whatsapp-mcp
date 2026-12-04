@@ -296,5 +296,12 @@ also rejected injected account fields, nulls, duplicate keys and reads after
 release. Local TLS tests now verify credential rejection, account/grant matching, stale
 catalog rejection, status-only discovery and denial of ungranted begin without
 a backend fetch, for both accounts. They also verify the default/legacy catalog
-is unchanged. Remote tunnel discovery, authorized file transfer through that
-endpoint and restart reconciliation remain unverified for this interface.
+is unchanged. Authorized transfers now also pass through the candidate HTTPS
+endpoint using the real MCP SDK and scoped manifest for both account
+configurations: a 352,000-byte synthetic fixture, four-tool discovery, async
+begin/status, identical begin/chunk retries, per-chunk and complete SHA-256,
+double release, and descriptor cleanup with exactly one backend fetch.
+The full pinned Go suite passed. This uses a local TLS server and fake WhatsApp
+backend; it does not prove HA tunnel transport or independent Dot access.
+Remote tunnel discovery, native deployment and restart reconciliation remain
+unverified for this interface.

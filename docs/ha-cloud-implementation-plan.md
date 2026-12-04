@@ -801,9 +801,19 @@ registration, plugin refresh, installation or permission change was performed.
   status-only manifest exposes only status and performs no attachment fetch.
 - [x] Full pinned Go suite passed with media bridge and incoming cleanup enabled.
 - [ ] Integrate protected startup configuration, lifecycle cleanup and mounting;
-  verify authorized transfers through the endpoint, native images and independent
+  verify native images and independent
   Dot acceptance after explicit owner approval. Durable interruption reporting
   remains pending.
 
 This constructor is not invoked by either live service; no runtime permissions
 or existing tunnel identities changed.
+
+### Authorized incoming HTTPS round trip — offline acceptance
+
+- [x] Both account configurations passed a real SDK → TLS → scoped endpoint →
+  fake WhatsApp download → chunk → release round trip for 352,000 synthetic
+  bytes. Verified four-tool discovery, ready polling, identical begin/chunk
+  retries, per-chunk/full SHA-256, exact size, one backend fetch and descriptor
+  cleanup after double release. Full pinned Go suite passed.
+- [ ] Repeat through native HA/tunnel/plugin layers after startup integration and
+  explicit owner approval; do not substitute local TLS evidence for Dot proof.

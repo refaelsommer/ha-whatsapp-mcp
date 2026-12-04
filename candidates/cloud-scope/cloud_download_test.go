@@ -1,8 +1,12 @@
 package mcpserver
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +19,17 @@ import (
 	"github.com/StephanMeijer/whatsapp-mcp/internal/wa"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
+
+type downloadBearerTransport struct {
+	base  http.RoundTripper
+	token string
+}
+
+func (t downloadBearerTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	copy := request.Clone(request.Context())
+	copy.Header.Set("Authorization", "Bearer "+t.token)
+	return t.base.RoundTrip(copy)
+}
 
 type cloudDownloadBackend struct {
 	fakeWA
@@ -135,6 +150,103 @@ func TestCloudDownloadAuthorizationAndCatalog(t *testing.T) {
 			}
 			if backend.download.calls != 0 {
 				t.Fatal("unauthorized backend fetch")
+			}
+			// Exercise the authorized endpoint using the real SDK over TLS.
+			fixture := bytes.Repeat([]byte("download fixture"), 22000)
+			backend.download.data = fixture
+			grant.MaxBytes = 1000000
+			if err := st.Save(ctx, nil, []store.Message{{ChatJID: alice, MessageID: "fixture", Timestamp: now.Unix(), MediaType: store.MediaDocument, MediaRef: []byte("fixture-reference")}}); err != nil {
+				t.Fatal(err)
+			}
+			manifest.Grants = nil
+			for _, name := range []string{"media_download_begin", "media_download_status", "media_download_chunk", "media_download_release"} {
+				manifest.Grants = append(manifest.Grants, CloudManifestGrant{Tool: name, StartsAt: grant.StartsAt, ExpiresAt: grant.ExpiresAt, ArgumentScope: "all_arguments"})
+			}
+			fullHandler, fullJobs, err := construct(extended, &grant)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer fullJobs.Shutdown(ctx)
+			fullServer := httptest.NewTLSServer(fullHandler)
+			defer fullServer.Close()
+			httpClient := fullServer.Client()
+			httpClient.Transport = downloadBearerTransport{httpClient.Transport, cloudToken}
+			transport := &mcp.StreamableClientTransport{Endpoint: fullServer.URL, HTTPClient: httpClient, MaxRetries: -1, DisableStandaloneSSE: true}
+			callCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			defer cancel()
+			client, err := mcp.NewClient(&mcp.Implementation{Name: "download-https-fixture"}, nil).Connect(callCtx, transport, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer client.Close()
+			catalog, err := client.ListTools(callCtx, nil)
+			if err != nil || len(catalog.Tools) != 4 {
+				t.Fatal("HTTPS discovery failed")
+			}
+			invoke := func(name string, args map[string]any) map[string]any {
+				t.Helper()
+				result, err := client.CallTool(callCtx, &mcp.CallToolParams{Name: name, Arguments: args})
+				if err != nil || result.IsError {
+					t.Fatalf("HTTPS %s failed: %v", name, err)
+				}
+				encoded, _ := json.Marshal(result.StructuredContent)
+				var out map[string]any
+				if json.Unmarshal(encoded, &out) != nil {
+					t.Fatal("bad structured result")
+				}
+				return out
+			}
+			job := invoke("media_download_begin", map[string]any{"request_key": "https_fixture"})["job"].(string)
+			var ready map[string]any
+			for {
+				ready = invoke("media_download_status", map[string]any{"job": job})
+				if ready["state"] != "queued" {
+					break
+				}
+				select {
+				case <-callCtx.Done():
+					t.Fatal("HTTPS download timed out")
+				case <-time.After(time.Millisecond):
+				}
+			}
+			if ready["state"] != "ready" {
+				t.Fatal("HTTPS job failed")
+			}
+			if invoke("media_download_begin", map[string]any{"request_key": "https_fixture"})["job"] != job {
+				t.Fatal("HTTPS begin retry duplicated job")
+			}
+			var output []byte
+			for offset := 0; ; {
+				args := map[string]any{"job": job, "offset": offset, "limit": 262144}
+				chunk := invoke("media_download_chunk", args)
+				retry := invoke("media_download_chunk", args)
+				if chunk["data_base64"] != retry["data_base64"] {
+					t.Fatal("HTTPS chunk retry mismatch")
+				}
+				data, err := base64.StdEncoding.DecodeString(chunk["data_base64"].(string))
+				if err != nil || chunk["sha256"] != fmt.Sprintf("%x", sha256.Sum256(data)) {
+					t.Fatal("HTTPS chunk integrity")
+				}
+				output = append(output, data...)
+				offset = int(chunk["next_offset"].(float64))
+				if chunk["eof"] == true {
+					break
+				}
+			}
+			metadata := ready["metadata"].(map[string]any)
+			if !bytes.Equal(output, fixture) || metadata["size"] != float64(len(output)) || metadata["sha256"] != fmt.Sprintf("%x", sha256.Sum256(output)) {
+				t.Fatal("HTTPS full-file integrity")
+			}
+			for i := 0; i < 2; i++ {
+				if invoke("media_download_release", map[string]any{"job": job})["state"] != "released" {
+					t.Fatal("HTTPS release failed")
+				}
+			}
+			if _, err := backend.download.file.Stat(); err == nil {
+				t.Fatal("HTTPS release retained descriptor")
+			}
+			if backend.download.calls != 1 {
+				t.Fatal("HTTPS retry fetched twice")
 			}
 			if digest(nil) != baseline {
 				t.Fatal("legacy/default catalog changed")

@@ -3677,3 +3677,7 @@ acceptance is inferred from disposable container tests.
 
 The new explicit-recovery source passed **499 local Python tests** and git diff
 --check; it still requires its own native validation before candidate acceptance.
+
+Native run `47420624134` is queued for
+`a1f671ae15b7c037ead5cf465ef1353c618aede7`, including explicit closed-gate
+socket recovery and the corrected real-UID fixture. Result pending; no publication or deployment.

@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Python tests
         run: python3 -m unittest discover -s tests -q
-      - name: Real pinned Go MCP read integration over TLS
+      - name: Real pinned Go MCP read/write integration over TLS
         run: python3 tests/integration/run_cloud_read.py
       - name: Build pilot
         run: docker build --build-arg TARGETARCH=${{ matrix.arch }} --tag wa-cloud-pilot:test whatsapp_mcp_gateway
@@ -30,3 +30,6 @@ jobs:
           docker run -d --name pilot-test --entrypoint python3 wa-cloud-pilot:test /app/pilot.py
           trap 'docker rm -f pilot-test' EXIT
           docker exec pilot-test python3 -c 'import json,time,urllib.request; time.sleep(1); req=urllib.request.Request("http://127.0.0.1:8090/person-b/mcp",data=json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"connection_health","arguments":{"nonce":"ci"}}}).encode(),headers={"Content-Type":"application/json"}); r=json.load(urllib.request.urlopen(req)); assert r["result"]["structuredContent"]=={"account":"Person B","status":"ok","mode":"pilot_read_only","whatsapp_access":False,"nonce":"ci"}'
+
+          docker stop --time 40 pilot-test
+          test "$(docker inspect --format '{{.State.ExitCode}}' pilot-test)" = 0

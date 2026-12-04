@@ -97,6 +97,7 @@ if __name__=='__main__':
     except (ValueError,OSError):
         raise SystemExit('Invalid live configuration; routes were not started') from None
     def terminate(signum, frame):
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
         raise KeyboardInterrupt()
     signal.signal(signal.SIGTERM, terminate)
     server=make_server()

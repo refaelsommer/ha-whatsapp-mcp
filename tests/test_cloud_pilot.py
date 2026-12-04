@@ -52,6 +52,20 @@ class PilotTests(unittest.TestCase):
             children[i].terminate.assert_called_once()
             children[i].wait.assert_called_once()
 
+    def test_shutdown_signal_is_not_repeated_and_prevents_tunnel_start(self):
+        options={f'person_{a}_{k}':v for a in ('a','b') for k,v in [('tunnel_id','tunnel_'+a*32),('runtime_key','test-key')]}
+        child=MagicMock();child.poll.return_value=None
+        handlers={}
+        def register(sig,callback):handlers[sig]=callback
+        def shutdown(child):
+            handlers[runner.signal.SIGTERM]()
+            handlers[runner.signal.SIGTERM]()
+        with patch.object(runner.Path,'read_text',return_value=json.dumps(options)), patch.object(runner.signal,'signal',side_effect=register), patch.object(runner,'wait_for_server',side_effect=shutdown), patch.object(runner.subprocess,'Popen',return_value=child) as spawn:
+            self.assertEqual(runner.main(),0)
+            self.assertEqual(spawn.call_count,1)
+        child.terminate.assert_called_once()
+        child.wait.assert_called_once_with(timeout=35)
+
     def test_wait_for_server_retries_and_fails_on_exit(self):
         child=MagicMock();child.poll.return_value=None
         response=MagicMock();response.__enter__.return_value.read.return_value=b'{"status":"local_server_running"}'

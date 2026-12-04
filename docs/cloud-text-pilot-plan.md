@@ -203,3 +203,16 @@ storage recovery. Python compilation and diff checks pass. Configuration and
 operator semantics: [text configuration](cloud-text-configuration.md). Native
 builds, deployed lifecycle checks, final permission review and owner approval
 remain pending. No live configuration or versions were changed.
+
+## Shutdown review and native validation candidate
+
+The supervisor now sends each child one termination signal, including repeated
+owner/system stop requests, and waits up to 35 seconds for the gateway before
+forced termination. Gateway SIGTERM is ignored after shutdown begins so cleanup
+is not interrupted by a second signal. Shutdown during readiness does not launch
+tunnels. A new regression test passes; full Python suite: 86 tests pass.
+
+Native CI now covers Go read/write TLS integration and explicitly checks clean
+container termination. Native results are pending. Forced termination or HA's
+external stop deadline can still interrupt a send; the durable unknown-outcome
+recovery remains required. No live update or scope change has been performed.

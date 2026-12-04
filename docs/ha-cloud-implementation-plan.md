@@ -421,3 +421,11 @@ preflight flag, disabled by default. Full Python suite: 85 tests pass. No live
 install or configuration changes. Next: native builds, lifecycle validation,
 final policy parity review and explicit owner activation approval. Operator guide:
 [text configuration](cloud-text-configuration.md).
+
+## Text candidate shutdown review
+
+Fixed repeated termination signals and increased the supervisor's gateway drain
+budget to 35 seconds. Shutdown during readiness prevents tunnel launch. All 86
+Python tests pass. Native CI now includes both read/write Go TLS integration and
+clean container shutdown. Native validation is the next gate; no version manifest
+or live HA configuration has changed.

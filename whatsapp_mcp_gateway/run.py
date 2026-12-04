@@ -33,14 +33,21 @@ def main():
         print('Pilot requires separate valid tunnel IDs and runtime keys for both accounts; configure the HA app options.',flush=True)
         return 1
     children=[]
+    stopping=False
+    signalled=set()
     def stop(*_):
+        nonlocal stopping
+        stopping=True
         for child in children:
-            if child.poll() is None:child.terminate()
+            if id(child) not in signalled and child.poll() is None:
+                signalled.add(id(child))
+                child.terminate()
     signal.signal(signal.SIGTERM,stop);signal.signal(signal.SIGINT,stop)
     try:
         children.append(subprocess.Popen([sys.executable,'/app/pilot.py']))
         wait_for_server(children[0])
         for account,tunnel,key in accounts:
+            if stopping:return 0
             env=dict(os.environ,CONTROL_PLANE_API_KEY=key)
             children.append(subprocess.Popen(['/usr/local/bin/tunnel-client','run',
                 '--control-plane.tunnel-id',tunnel,'--mcp.server-url','http://127.0.0.1:8090/person-'+account+'/mcp',
@@ -54,7 +61,7 @@ def main():
     finally:
         stop()
         for child in children:
-            try:child.wait(timeout=10)
+            try:child.wait(timeout=35 if child is children[0] else 10)
             except subprocess.TimeoutExpired:child.kill();child.wait()
 
 if __name__=='__main__':sys.exit(main())

@@ -282,3 +282,8 @@ An optional legacy MCP constructor now loads protected account credentials and
 attaches ordinary-call maintenance tracking. Original catalog/recipient/read-only
 behavior passed A/B synthetic TLS cases. Main entrypoint activation, direct HTTP
 paths and background work remain unfinished; the working Mac route is intact.
+
+An optional direct HTTP media wrapper now covers handler/stream lifetime and
+observable response failures. Real route activation, cleanup evidence, pairing,
+background and invocation paths still need integration before maintenance is
+complete. The existing working route remains unchanged.

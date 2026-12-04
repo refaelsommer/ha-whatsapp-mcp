@@ -3155,3 +3155,20 @@ Native run `47406876470` is queued for
 `a6d4c33a7fa7320c1b010b5d06f93d3212595c5c`, covering the optional legacy
 constructor. Go startup run `47406273557` has passed ARM64 and both PostgreSQL
 jobs; AMD64 remains running. No publication, installation or permission changes.
+
+### Optional direct HTTP media maintenance wrapper — December 4
+
+Added protected construction and full handler-lifetime accounting for the direct
+HTTP media path, which bypasses MCP middleware. Exact streaming bytes/status are
+preserved, with ResponseController deadline/flush support and explicit denial of
+connection hijacking. Observable write errors, short bodies, cancellation and
+panics remain unknown; missing admission never invokes the handler.
+
+Initial focused A/B TLS, error and cancellation cases passed. Added write/flush
+failure and configured authentication-order fixtures; the complete five-package
+Go suite passed all packages. No actual HTTP route or main-process option changed. This
+is not proof of physical Pi cleanup or a complete stop barrier. No live calls,
+permissions, deployments or HA notifications occurred.
+
+Native protected Go startup run `47406273557` passed all jobs. Legacy constructor
+run `47406876470` remains running at this check.

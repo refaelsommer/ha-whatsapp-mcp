@@ -803,3 +803,26 @@ The command entrypoint still uses the original constructor. Selecting the new
 constructor, private participant provisioning, direct HTTP media/pairing routes,
 background work, invocation buffering and controller supervision remain open.
 No HA flag or live legacy route has been changed by adding this dependency.
+
+### Direct media HTTP handler accounting
+
+`NewMaintainedMediaHTTPHandler` is an optional constructor for a direct streaming
+handler. It loads only an account-bound `download` participant; empty directory
+preserves the original handler and invalid requested configuration returns no
+handler. Authentication must wrap this layer, as verified by a configured fixture.
+No route is mounted or activated by this constructor.
+
+Admission precedes the handler. Its ticket remains active until ServeHTTP returns,
+including deferred work; client cancellation alone never records a drained
+handler. Write errors, short writes, failed flushes, HTTP error status, panic,
+cancellation and declared-length mismatch produce an unknown outcome. A lost
+finish acknowledgement cannot change delivered bytes/status or repeat the stream.
+ResponseController deadlines/flushes delegate to the underlying writer. Connection
+hijacking is denied because its lifetime would escape this ticket.
+
+A/B loopback TLS fixtures verify exact synthetic bytes with streaming flushes.
+Other fixtures check cancellation, denied admission, incomplete/error responses,
+write/flush faults and authenticated configuration. This tracks handler lifetime
+and observable transport errors; it does not independently prove physical payload
+cleanup inside the existing handler or on the Pi. The real /media-download route
+still needs startup wiring, and pairing/background/invocation paths remain open.

@@ -3763,3 +3763,25 @@ Native run `47423183056` was dispatched for terminal-receipt recovery source
 `8bc97122c66432a8d7a96c3e13b9cc3cb3b5c54a`. Result pending. Earlier
 unknown-review run `47422699836` remains in progress, not failed or restarted.
 No publication or deployment.
+
+
+### Correlated recovery inspection, no mutation
+
+Added an internal bounded inspection step for existing same-account maintenance
+and invocation journals. It distinguishes uncertain batches, terminal receipts,
+retained interrupted reviews and cases requiring manual investigation. Missing
+batches never imply no dispatch. Other components/unattributed tickets are not
+silently mapped. Output omits JIDs, message text and credentials; it does not clear
+or send anything and always reports execution authorization false.
+
+Four additional tests cover both accounts/modes, exact no-change database dumps,
+interrupted-review observation, orphan/foreign/unattributed cases, cursor/limit
+validation, account mismatch and corrupted-review rejection. All 14 focused tests
+pass, as does the full **517-test Python suite** and `git diff --check`.
+Existing native runs remain tracked;
+this later change requires its own native check. No live configuration changes.
+
+Cross-journal unknown-review native run `47422699836` completed successfully:
+all four ARM64/AMD64 account/container and PostgreSQL jobs passed on source
+`65f825d71a9d39ee0085e269e7bab0e7db6f7980`. Terminal-receipt run
+`47423183056` is still in progress.

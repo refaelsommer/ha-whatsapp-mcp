@@ -449,3 +449,11 @@ is unchanged. Four additional focused tests include real dispatcher/Unix IPC
 lost-finish recovery for A/B without another post. Ten focused tests and the
 full 513-test Python suite pass; new native validation pending. Orphan-ticket recovery, operator integration and actual Pi/Slack/
 Dot acceptance remain open. No deployed changes or HA notifications.
+
+
+Recovery now has a bounded correlated inspection library: unknown, recorded,
+retry-original or manual-investigation paths, without JIDs or state mutations.
+Four new tests verify both accounts, no-change snapshots, interrupted review,
+unattributed/orphan cases and malformed scope. Fourteen focused tests and the
+full 517-test Python suite pass. This supplies the inspection step for future operator integration,
+not permission to clear outcomes or reopen admission.

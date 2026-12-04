@@ -8,7 +8,7 @@ from unittest.mock import patch
 ROOT=Path(__file__).parents[1]
 sys.path.insert(0,str(ROOT/'scripts'));sys.path.insert(0,str(ROOT/'candidates'))
 from cloud_maintenance_gate import MaintenanceGate,MaintenanceError
-from cloud_invocation_recovery import reconcile_invocation
+from cloud_invocation_recovery import reconcile_invocation,inspect_invocation_recovery
 from invocation_queue import InvocationQueue,InvocationQueueError
 from invocation_dispatch import InvocationDispatcher,InvocationDispatchError
 from cloud_maintenance_rpc import MaintenanceSocket
@@ -175,6 +175,54 @@ class InvocationRecoveryTests(unittest.TestCase):
                 self.assertEqual(gate.status()['phase'],'draining')
                 self.assertIsNone(queue.claim());self.assertEqual(len(sent),1)
                 gate.close();queue.close()
+
+    def test_inspection_matches_modes_without_changing_either_journal(self):
+        for account in ('person-a','person-b'):
+            for terminal in (None,'delivered','not_sent'):
+                gate,queue,args,_=self.fixture(account,terminal=terminal)
+                before=(list(gate.db.iterdump()),list(queue.db.iterdump()))
+                report=inspect_invocation_recovery(gate,queue)
+                item=report['items'][0]
+                self.assertEqual(item['work_id'],args['work_id'])
+                self.assertEqual(item['review_mode'],'recorded' if terminal else 'unknown')
+                self.assertEqual(item['queue']['snapshot'],args['queue_snapshot'])
+                self.assertTrue(report['observation_only']);self.assertFalse(report['execution_authorized'])
+                self.assertNotIn('@',repr(report))
+                self.assertEqual(before,(list(gate.db.iterdump()),list(queue.db.iterdump())))
+
+    def test_inspection_exposes_retained_review_for_exact_retry_only(self):
+        for terminal in (None,'delivered'):
+            gate,queue,args,_=self.fixture(terminal=terminal)
+            with patch.object(gate,'reconcile',side_effect=OSError('fixture')):
+                with self.assertRaises(OSError):reconcile_invocation(gate,queue,**args)
+            item=inspect_invocation_recovery(gate,queue)['items'][0]
+            self.assertEqual(item['review_mode'],'retry_original')
+            self.assertEqual(item['queue']['state'],'review_recorded')
+            self.assertEqual(item['queue']['snapshot'],args['queue_snapshot'])
+            self.assertEqual(gate.status()['unknown'],1)
+
+    def test_inspection_does_not_infer_orphan_or_foreign_origin_outcomes(self):
+        gate,queue,args,_=self.fixture()
+        with queue.db:
+            queue.db.execute('DELETE FROM items');queue.db.execute('DELETE FROM batches')
+        item=inspect_invocation_recovery(gate,queue)['items'][0]
+        self.assertEqual(item['queue']['state'],'not_found');self.assertIsNone(item['review_mode'])
+        for participant in ('cloud_original','publisher_signal'):
+            gate,queue,args,_=self.fixture(participant=participant)
+            item=inspect_invocation_recovery(gate,queue)['items'][0]
+            self.assertIsNone(item['queue']);self.assertIsNone(item['review_mode'])
+        with gate.db:gate.db.execute('UPDATE work SET participant=NULL,local_id=NULL')
+        self.assertIsNone(inspect_invocation_recovery(gate,queue)['items'][0]['review_mode'])
+
+    def test_inspection_bounds_account_and_corrupt_review_rejection(self):
+        gate,queue,args,_=self.fixture()
+        for limit in (0,101,True):
+            with self.assertRaises(MaintenanceError):inspect_invocation_recovery(gate,queue,limit=limit)
+        self.assertEqual(inspect_invocation_recovery(gate,queue,after=args['work_id'])['items'],[])
+        other,_,_,_=self.fixture('person-b')
+        with self.assertRaises(MaintenanceError):inspect_invocation_recovery(other,queue)
+        with queue.db:queue.db.execute('INSERT INTO reviews VALUES (?,?,?,?)',(args['batch_id'],'delivered','b'*64,'c'*64))
+        with self.assertRaises(InvocationQueueError):inspect_invocation_recovery(gate,queue)
 
 
 if __name__=='__main__':unittest.main()

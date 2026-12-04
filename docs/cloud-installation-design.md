@@ -1381,3 +1381,30 @@ This closes the known-terminal queue recovery gap described above. Admissions
 without a queue batch, historical unattributed tickets, non-invocation signals,
 trusted evidence acquisition, operator UI and physical Pi acceptance remain open.
 The helper is still offline-only and is not a cloud tool or startup operation.
+
+
+#### Inspect a recovery page before selecting an operation
+
+`inspect_invocation_recovery(gate, queue, limit=20, after=None)` takes existing,
+owned same-account journals and returns a bounded maintenance page correlated with
+queue observations. It does not open files, clear work, send, register recipients
+or release admission. Opening/reopening either journal separately still has its
+documented restart semantics; do not describe that operation as read-only.
+
+Each item keeps the authenticated maintenance origin/snapshot and, only for the
+publisher invocation component, a queue observation. `review_mode` is one of:
+
+- `unknown`: an uncertain batch snapshot; independent outcome review is required.
+- `recorded`: an existing terminal receipt; use the explicit recorded-review path.
+- `retry_original`: an audit review already exists; recover the exact original
+  request and evidence. The audit digest cannot reconstruct or replace that evidence.
+- null: no supported reconciliation path has been established. Missing batches,
+  claimed work, historical unattributed tickets and other components require manual
+  investigation; absence is never converted into a `not_sent` conclusion.
+
+Output contains no JIDs, message contents or credentials. It reports current phase,
+active/unknown counts and a continuation cursor, always with `observation_only=true`
+and `execution_authorized=false`. Pages are bounded to 100 tickets. Refresh from
+the beginning before final review because concurrent unknown transitions can sort
+before the previous cursor. A matching record is not proof of remote Slack or Dot
+execution. Operator integration and actual Pi recovery remain pending.

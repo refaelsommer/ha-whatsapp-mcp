@@ -142,6 +142,29 @@ class InvocationQueue:
         with self.lock:
             return dict(self.db.execute('SELECT state,COUNT(*) FROM chats GROUP BY state').fetchall())
 
+    def recovery_observation(self,batch):
+        """Bounded operator observation; absence alone never proves no dispatch."""
+        _id(batch)
+        with self.lock:
+            row=self.db.execute('SELECT state FROM batches WHERE id=?',(batch,)).fetchone()
+            if row is None:
+                return dict(account=self.account,batch=batch,state='not_found',review_mode=None)
+            review=self.db.execute('SELECT outcome,evidence,snapshot FROM reviews WHERE batch=?',(batch,)).fetchone()
+            if review is not None:
+                if (review['outcome'] not in ('delivered','not_sent')
+                        or row['state'] not in (review['outcome'],'reviewed_'+review['outcome'])
+                        or any(type(review[key]) is not str or re.fullmatch(r'[a-f0-9]{64}',review[key]) is None
+                               for key in ('evidence','snapshot'))):
+                    raise InvocationQueueError('Invalid recorded invocation review')
+                return dict(account=self.account,batch=batch,state='review_recorded',review_mode='retry_original',
+                    outcome=review['outcome'],evidence=review['evidence'],snapshot=review['snapshot'])
+            if row['state']=='unknown':return dict(self.review_snapshot(batch),review_mode='unknown')
+            if row['state'] in ('delivered','not_sent'):
+                return dict(self.terminal_snapshot(batch),review_mode='recorded')
+            if row['state']=='claimed':
+                return dict(account=self.account,batch=batch,state='claimed',review_mode=None)
+            raise InvocationQueueError('Invalid invocation recovery state')
+
     def _unknown_snapshot(self,batch):
         row=self.db.execute('SELECT state FROM batches WHERE id=?',(batch,)).fetchone()
         if row is None or row['state']!='unknown':raise InvocationQueueError('Unknown invocation batch required')

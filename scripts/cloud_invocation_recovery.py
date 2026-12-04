@@ -8,6 +8,27 @@ import json
 from cloud_maintenance_gate import MaintenanceError, _evidence
 
 
+def inspect_invocation_recovery(gate,queue,*,limit=20,after=None):
+    """Observe one bounded page without resolving, sending or opening anything.
+
+    Use already-owned journals; opening them has separate restart semantics.
+    A reported review mode identifies a path, never authority or outcome evidence.
+    """
+    with gate.lock,queue.lock:
+        if gate.account!=queue.account:
+            raise MaintenanceError('Invocation recovery account mismatch')
+        inventory=gate.unknown_work(limit=limit,after=after)
+        items=[]
+        for ticket in inventory['items']:
+            item=dict(ticket,review_mode=None,queue=None)
+            if ticket['kind']=='invocation' and ticket['participant']=='publisher_invocation':
+                observation=queue.recovery_observation(ticket['local_work_id'])
+                item.update(queue=observation,review_mode=observation['review_mode'])
+            items.append(item)
+        return dict(inventory,items=items,active=gate.status()['active'],
+            observation_only=True,execution_authorized=False)
+
+
 def reconcile_invocation(gate,queue,*,work_id,batch_id,outcome,
                          maintenance_snapshot,queue_snapshot,evidence_digest,recorded=False):
     """Commit queue review before clearing its matching maintenance uncertainty.

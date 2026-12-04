@@ -232,3 +232,30 @@ account-local deployment packaging, and scoped download jobs. The socket is not
 currently installed or exposed to Dot. No deployed tool catalog or live permission
 changed. Socket permissions isolate processes by OS identity, not hostile code
 already running as the same account-container user.
+
+### Go MCP bridge tested against the real local coordinator
+
+`candidates/media-bridge/media_jobs.go` now registers the five job tools on an
+explicitly supplied MCP server. An empty socket setting registers nothing. The
+bridge verifies owner-only socket/directory permissions, uses Unix transport only
+(no proxy or TCP fallback), applies a five-second request deadline, rejects
+redirects, and limits status responses to 16 KiB. Errors omit coordinator details
+and advise checking status before retrying a committed job. Only `media_status`
+is marked read-only; the other operations are mutations, even before dispatch.
+
+A fresh pinned-source Go test used the actual MCP SDK client, the Go bridge and a
+real Python coordinator subprocess. Discovery, upload, identical retry, commit,
+status, cancellation, unknown-job denial and extra-account-field rejection pass.
+A second test verifies disabled registration and rejection of relative paths and
+regular files posing as sockets. Reproduce with:
+
+```sh
+python3 tests/integration/run_cloud_read.py --media-bridge --go /path/to/go --test-pattern '^TestMediaJobBridge'
+```
+
+This tests the local MCP-to-coordinator path, not Secure MCP Tunnel or WhatsApp.
+The bridge is deliberately not registered by the deployed server constructor or
+packaged in an image yet. It must be attached only to the cloud server **before**
+full-catalog policy binding; the legacy catalog must stay unchanged. Supervisor
+wiring, provider transport, manifest support for bounded job arguments, download
+jobs, deployment and independent Dot acceptance remain open.

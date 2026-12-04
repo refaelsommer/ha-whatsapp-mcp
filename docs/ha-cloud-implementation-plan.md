@@ -646,3 +646,9 @@ publication, anonymous pulls and the deployment proposal remain pending.
 Placement and remaining acceptance gates are documented in
 [the media stage plan](cloud-media-next-stage.md#account-local-coordinator-connection-offline).
 This is unshipped work; the approved original-tool read scope is unchanged.
+
+- [x] Offline Go MCP bridge reaches the real Python media coordinator over a
+  private Unix socket. Two pinned-source integration tests pass: complete job
+  control flow/negative requests and disabled/unsafe-path registration.
+- [ ] Register the bridge on the cloud-only server before catalog binding and
+  package supervisor/provider wiring. Current deployed catalogs are unchanged.

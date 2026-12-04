@@ -23,6 +23,7 @@ def main():
     parser.add_argument('--test-pattern',help='Run only matching Go tests, with verbose evidence')
     parser.add_argument('--cloud-scope',action='store_true',help='Test the unshipped generic cloud permission middleware')
     parser.add_argument('--reactions',action='store_true',help='Test the unshipped reaction storage candidate')
+    parser.add_argument('--media-bridge',action='store_true',help='Test the unshipped account-local media MCP bridge')
     args=parser.parse_args()
     repo=Path(__file__).resolve().parents[2]
     patches=['media-stream','activity-events','edit-events','invocation-events',
@@ -57,6 +58,9 @@ def main():
             for source in (repo/'candidates/reactions/wa').glob('*.go'):
                 shutil.copy(source,tree/'internal/wa'/source.name)
             for source in (repo/'candidates/reactions/mcpserver').glob('*.go'):
+                shutil.copy(source,tree/'internal/mcpserver'/source.name)
+        if args.media_bridge:
+            for source in (repo/'candidates/media-bridge').glob('*.go'):
                 shutil.copy(source,tree/'internal/mcpserver'/source.name)
         if args.cloud_scope:
             for source in (repo/'candidates/cloud-scope').glob('*.go'):

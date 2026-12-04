@@ -112,7 +112,7 @@ Research: [architecture research](ha-always-on-research.md).
 - [x] Run separate tunnel processes for Person A and Person B; tunnel IDs must differ.
 - [x] Validate local protocol, account routing, invalid inputs and supervisor shutdown.
 - [x] Build both container architectures and verify executable/container health (CI run 47290594234).
-- [ ] Publish prebuilt release images if selected; pilot currently uses HA source builds.
+- [x] Publish and verify prebuilt release images (installed gateway 0.0.8 and accounts 0.1.30; later candidates remain uninstalled).
 - [x] Provision two tunnel identities and restricted runtime credentials (Tunnels Read/Use only).
 - [x] Install the isolated HA pilot with boot/watchdog enabled.
 - [x] Deploy 0.0.3 startup readiness and non-OAuth pilot configuration; both MCP sessions initialize.
@@ -150,7 +150,7 @@ This stage supersedes any earlier ordering that put live reads before synthetic 
 ## Phase 3 — text and media
 
 - [x] Test one explicitly authorized text send for each account (independent Dot acceptance recorded).
-- [ ] Verify cloud file bytes both ways using harmless fixtures and hashes.
+- [x] Verify cloud file bytes both ways using harmless fixtures and hashes (both accounts, 35-byte approved media fixture).
 - [ ] Correct the nginx 1 MiB request cap and prevent request-body spill retention.
 - [ ] Add bounded media transport compatible with actual Dot cloud capabilities.
 - [ ] Add start/status/cancel jobs for long operations, plus deduplication keys.
@@ -174,9 +174,9 @@ This stage supersedes any earlier ordering that put live reads before synthetic 
 Owner requirement (2026-12-04): keep three isolated containers, but present one
 end-to-end product/setup experience. One Git repository owns the full system.
 
-- [ ] Provide one setup entry point covering Person A, Person B and the cloud gateway.
+- [x] Provide one documented setup entry point covering Person A, Person B and the cloud gateway (`docs/unified-cloud-setup.md`); installer UI remains outstanding.
 - [ ] Detect/report missing components, versions and configuration without displaying secrets.
-- [ ] Present a single readiness checklist with separate account results and actionable next steps.
+- [x] Present a single offline configuration checklist with separate account results and actionable next steps (`scripts/cloud_readiness.py`); it does not prove live readiness.
 - [ ] Coordinate compatible updates and rollback; distinguish required updates from optional ones.
 - [ ] Test fresh installation and upgrade instructions on HA, including partial failure and retry.
 - [ ] Document which steps HA or ChatGPT requires the owner to approve manually.

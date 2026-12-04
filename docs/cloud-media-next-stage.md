@@ -194,7 +194,7 @@ cleanup must inspect account/gateway/HA storage and proxy temporary paths.
 | --- | --- | --- |
 | Legacy `send_media(source_url=...)` | Public HTTPS; documents up to 2,000,000,000 bytes, other kinds 16 MiB; synchronous, one stream/account, one-hour bound; encrypted spool immediately unlinked. | Dot has not verified an eligible direct HTTPS Library URL. No production async outcome tracking on this legacy call. |
 | Legacy incoming `/media-download` | Authenticated exact archived message; up to 800 MiB, 20-minute bound, one download/account. Installed cleanup patch unlinks the payload before writing. | Physical HA storage verification remains pending. |
-| Incoming cleanup patch | `candidates/media-download-cleanup.patch` is packaged in installed 0.1.30; descriptor/failure/process-death tests pass. | Independent receipt-bound cloud download acceptance and native cleanup inspection pending. |
+| Incoming cleanup patch | `candidates/media-download-cleanup.patch` is packaged in installed 0.1.30; descriptor/failure/process-death tests and independent receipt-bound cloud downloads pass. | Physical HA cleanup inspection pending. |
 | Outgoing job path | Bounded MCP chunks, durable jobs, single-use exact-file approval, private streaming provider. Both approved small-file sends passed. | Native storage checks, larger files and production authorization/reconciliation pending. |
 
 Do not advertise symmetric 2 GB support. At 256 KiB, a 2 GB file needs roughly

@@ -54,11 +54,30 @@ func TestCloudEndpointCredentialAndSessionIsolation(t *testing.T) {
 	mux.Handle("/legacy/mcp", httpx.RequireBearer(legacyToken, Handler(legacy, HandlerOptions{})))
 	for account, token := range tokens {
 		// Each endpoint captures its own backend, policy and MCP session store.
-		handler, err := NewCloudEndpoint("cloud-"+account, &fakeWA{}, storetest.New(t), opts, token, legacyToken, grants, func() time.Time { return now })
+		accountStore := storetest.New(t)
+		catalogSession := connect(t, &fakeWA{}, accountStore, opts)
+		catalog, err := catalogSession.ListTools(ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		digest, err := CloudCatalogDigest(catalog.Tools)
+		if err != nil {
+			t.Fatal(err)
+		}
+		manifest := CloudManifest{Version: 1, Account: "person-" + account, ApprovalID: "synthetic-endpoint", BackendRevision: strings.Repeat("a", 40), CatalogSHA256: digest,
+			Grants: []CloudManifestGrant{{Tool: grants[0].Tool, StartsAt: grants[0].StartsAt, ExpiresAt: grants[0].ExpiresAt, ArgumentScope: "all_arguments"}}}
+		data, err := json.Marshal(manifest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		handler, err := NewApprovedCloudEndpoint("cloud-"+account, &fakeWA{}, accountStore, opts, token, legacyToken, "person-"+account, manifest.BackendRevision, data, func() time.Time { return now })
 		if err != nil {
 			t.Fatal(err)
 		}
 		mux.Handle("/"+account+"/mcp", handler)
+		if rejected, err := NewApprovedCloudEndpoint("fixture", &fakeWA{}, accountStore, opts, token, legacyToken, "person-wrong", manifest.BackendRevision, data, nil); err == nil || rejected != nil {
+			t.Fatal("manifest from another account returned a handler")
+		}
 	}
 	server := httptest.NewTLSServer(mux)
 	t.Cleanup(server.Close)

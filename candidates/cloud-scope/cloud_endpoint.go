@@ -2,6 +2,7 @@
 package mcpserver
 
 import (
+	"context"
 	"crypto/subtle"
 	"errors"
 	"net/http"
@@ -10,7 +11,76 @@ import (
 
 	"github.com/StephanMeijer/whatsapp-mcp/internal/httpx"
 	"github.com/StephanMeijer/whatsapp-mcp/internal/store"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
+
+// NewApprovedCloudEndpoint checks the manifest against this exact server's
+// complete catalog before returning any HTTP handler. The temporary local MCP
+// session performs discovery only; it never calls a WhatsApp tool.
+func NewApprovedCloudEndpoint(version string, whatsapp WhatsApp, st *store.Store, opts Options,
+	cloudToken, legacyToken, account, revision string, manifest []byte, clock func() time.Time,
+) (http.Handler, error) {
+	if err := validateCloudCredentials(cloudToken, legacyToken); err != nil {
+		return nil, err
+	}
+	server, err := New(version, whatsapp, st, opts)
+	if err != nil {
+		return nil, errors.New("cloud backend configuration is invalid")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	serverT, clientT := mcp.NewInMemoryTransports()
+	ss, err := server.Connect(ctx, serverT, nil)
+	if err != nil {
+		return nil, errors.New("cloud catalog validation failed")
+	}
+	defer ss.Close()
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "cloud-policy-validation"}, nil).Connect(ctx, clientT, nil)
+	if err != nil {
+		return nil, errors.New("cloud catalog validation failed")
+	}
+	defer cs.Close()
+	catalog := []*mcp.Tool{}
+	params := &mcp.ListToolsParams{}
+	cursors := map[string]bool{}
+	for {
+		page, err := cs.ListTools(ctx, params)
+		if err != nil {
+			return nil, errors.New("cloud catalog validation failed")
+		}
+		catalog = append(catalog, page.Tools...)
+		if len(catalog) > 1024 {
+			return nil, errors.New("cloud catalog validation failed")
+		}
+		if page.NextCursor == "" {
+			break
+		}
+		if cursors[page.NextCursor] {
+			return nil, errors.New("cloud catalog validation failed")
+		}
+		cursors[page.NextCursor] = true
+		params.Cursor = page.NextCursor
+	}
+	grants, err := ParseCloudManifest(manifest, account, revision, catalog)
+	if err != nil {
+		return nil, err
+	}
+	scope, err := CloudScope(grants, clock)
+	if err != nil {
+		return nil, err
+	}
+	server.AddReceivingMiddleware(scope)
+	return httpx.RequireBearer(cloudToken, Handler(server, HandlerOptions{})), nil
+}
+
+func validateCloudCredentials(cloudToken, legacyToken string) error {
+	tokenPattern := regexp.MustCompile(`^[A-Za-z0-9_-]{32,512}$`)
+	if !tokenPattern.MatchString(cloudToken) || !tokenPattern.MatchString(legacyToken) ||
+		subtle.ConstantTimeCompare([]byte(cloudToken), []byte(legacyToken)) == 1 {
+		return errors.New("separate valid cloud credentials are required")
+	}
+	return nil
+}
 
 // NewCloudEndpoint constructs a separate MCP server/session namespace using the
 // same account backend and its existing policy. It never modifies a legacy
@@ -20,10 +90,8 @@ import (
 func NewCloudEndpoint(version string, whatsapp WhatsApp, st *store.Store, opts Options,
 	cloudToken, legacyToken string, grants []CloudGrant, clock func() time.Time,
 ) (http.Handler, error) {
-	tokenPattern := regexp.MustCompile(`^[A-Za-z0-9_-]{32,512}$`)
-	if !tokenPattern.MatchString(cloudToken) || !tokenPattern.MatchString(legacyToken) ||
-		subtle.ConstantTimeCompare([]byte(cloudToken), []byte(legacyToken)) == 1 {
-		return nil, errors.New("separate valid cloud credentials are required")
+	if err := validateCloudCredentials(cloudToken, legacyToken); err != nil {
+		return nil, err
 	}
 	scope, err := CloudScope(grants, clock)
 	if err != nil {

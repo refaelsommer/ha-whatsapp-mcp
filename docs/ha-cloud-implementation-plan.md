@@ -539,3 +539,11 @@ the actual local tunnel runtime fixture, including TLS rejection and uncertain
 send behavior. Native CI now includes this candidate when dispatched; the earlier
 green native run predates it. Live route mounting, protected secret provisioning,
 policy manifest validation and owner/Dot acceptance are still pending.
+
+Implemented strict approval-manifest validation and a manifest-based cloud
+endpoint factory. Tests verify account/build/catalog binding, explicit argument
+scope, duplicate/unknown-field rejection and actual HTTPS endpoint isolation.
+Metadata-only local discovery validates the manifest against the constructed
+server before returning an HTTP handler. Trusted build/account identity wiring,
+configuration/secret provisioning, restart/revocation handling and deployment
+approval are still required; this candidate remains outside release builds.

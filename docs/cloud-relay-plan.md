@@ -225,3 +225,13 @@ secret provisioning, approved policy manifests and upgrade validation remain
 unimplemented, so this is still not a deployable live configuration. Native CI is
 configured to include the candidate on its next run; previous native CI evidence
 does not cover this newer endpoint implementation.
+
+The candidate now validates a strict versioned approval manifest before creating
+an exposed handler. It binds account, full reviewed build revision and a digest of
+the actual full tool catalog; constrained versus all-argument grants must be
+explicit. Duplicate/unknown JSON fields, invalid windows, missing tools and scope
+mismatches fail closed. `NewApprovedCloudEndpoint` performs metadata-only local
+catalog discovery and applies that manifest before returning a handler. HTTPS
+isolation tests now use this constructor. Live mount/provisioning and trusted
+build identity wiring are still pending; the manifest must not supply its own
+expected account/revision.

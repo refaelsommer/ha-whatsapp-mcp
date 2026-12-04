@@ -11,6 +11,14 @@ requires a separate cloud credential and rejects reuse of the legacy token. The
 factory does not mount an HTTP route or provision credentials. Its caller must
 configure HTTPS and route registration; account selection is never a tool argument.
 
+`NewApprovedCloudEndpoint` is the intended deployment constructor. It creates the
+server, discovers its full catalog through a temporary in-memory MCP session,
+validates a manifest against that actual catalog and the server-supplied account
+and revision, then installs the restrictions before returning an HTTP handler.
+The local validation session calls no WhatsApp tools. `NewCloudEndpoint` remains
+a lower-level fixture/helper API; production route wiring must use the manifest
+constructor. Nothing currently mounts either factory in a release.
+
 Each explicit `CloudGrant` names one tool, a start/expiry time and optional exact
 JSON argument constraints. Every constrained argument must be supplied and match
 one permitted value. A grant with no constraints deliberately permits the tool's
@@ -57,8 +65,9 @@ python3 tests/integration/run_cloud_read.py --go /path/to/go \
   constrain both source and destination. Broad list/search/status/contact tools
   need appropriate account-wide approval or a deliberately limited equivalent;
   a write-recipient list is not read authorization.
-- Pin the approved upstream catalog/version and detect schema/semantic changes
-  before upgrades. Listing the same tool name does not prove unchanged scope.
+- Wire the manifest's account/revision checks to trusted build/runtime identity.
+  Never obtain the expected account or revision from the manifest itself. Use the
+  full reviewed project build revision, including patches, not only upstream SHA.
 - Add separate authenticated credential provisioning, policy validation and
   revocation/reload. This candidate compiles immutable grants at construction;
   expiry stops new dispatches but cannot undo an operation already in flight.
@@ -78,3 +87,27 @@ Run all scope/endpoint cases with a verified native tunnel binary:
 python3 tests/integration/run_cloud_read.py --go /path/to/go \
   --cloud-scope --tunnel-binary /path/to/tunnel-client --test-pattern '^TestCloud'
 ```
+
+## Manifest format and validation
+
+Version 1 contains `version`, `account`, `approval_id`, `backend_revision`,
+`catalog_sha256` and `grants`. Each grant contains `tool`, `starts_at`, `expires_at`,
+`argument_scope` and `arguments`. Exact times use RFC 3339. Each constrained
+argument maps to an array of permitted JSON values.
+
+`argument_scope: constrained` requires a nonempty constraints map. Account-wide
+arguments require explicit `argument_scope: all_arguments` and no constraints;
+omitting constraints alone never grants broad access. The grant must name an
+actual tool in the current backend catalog. Empty grants provide no tool access.
+
+The parser rejects unknown fields, duplicate keys at every nesting level,
+trailing JSON, oversized/deeply nested input, duplicate tools, invalid windows,
+account/build mismatches and catalog changes. The catalog digest includes complete
+tool definitions sorted by name, so schema, annotation, description and enabled
+feature changes require review. A manifest records an approval decision; it is
+not itself proof of owner approval and contains no authentication credentials.
+
+Tests pass for manifest binding, explicit scope, ambiguity rejection and catalog
+drift, plus HTTPS credential/session isolation through the manifest-based factory.
+Changing permissions/revision requires a new reviewed manifest and restart until
+an explicitly tested reload/revocation mechanism is implemented.

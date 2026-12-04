@@ -19,7 +19,7 @@ WhatsApp features or unrestricted access.
 emojis in text/captions, same-chat quoted replies, and message reactions to Dot.
 Incoming reaction storage/read support is a required project extension: the
 pinned upstream can send reactions but intentionally does not archive them.
-Implementation and independent cloud acceptance remain pending; see the
+Candidate implementation and local tests are complete; installation and independent cloud acceptance remain pending. See the
 [message fidelity gates](cloud-capability-parity.md#emojis-quoted-replies-and-reactions).
 
 ## Status
@@ -1240,3 +1240,14 @@ counts while preserving separate open-descriptor and pathname counters. This avo
 misreporting one file with several handles as multiple payload copies. All three
 audit tests pass. This is local inspector validation, not physical HA cleanup proof;
 the live inspection and independent Dot download results remain pending.
+
+### Consolidated local validation through `eb07917`
+
+Re-ran the complete Python suite: **151 tests passed**. Re-ran the pinned upstream
+integration runner with `--cloud-scope --reactions`: all five Go package suites
+passed. This covers the latest optional authorization-status startup integration,
+poll scope tests and unique payload accounting as well as earlier candidates.
+No live WhatsApp calls, deployment, restarts or permission changes were made.
+The native ARM64/AMD64 evidence remains at `83fc965`; later changes still require
+native validation before a release proposal. Independent Dot download acceptance,
+physical HA cleanup inspection and production capability acceptance remain open.

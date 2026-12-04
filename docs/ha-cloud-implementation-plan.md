@@ -1670,3 +1670,14 @@ API is introduced; verified outcome reconciliation remains an independent task.
 All 190 Python tests and eight configured coordinator/MCP cases passed locally,
 including replacement-key rejection after a lost receipt. No live sends or
 configuration changes occurred.
+
+### Reservation fixture process-lifetime correction
+
+Native run [47360780628](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47360780628)
+passed the contention portion but failed when spawning its uncontended crash
+probe: inline temporary Barrier/Event objects could be collected before the
+child rebuilt their semaphores (`FileNotFoundError`). This was a fixture-lifetime
+bug, not evidence of a successful storage test. The fixture now retains both
+objects until child exit. A local regression calls the same spawn/crash helper,
+observes at least 8 MiB allocated, kills the child and verifies no named payload
+remains. Native free-space restoration still requires the corrected run.

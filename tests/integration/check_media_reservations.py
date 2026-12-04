@@ -34,6 +34,26 @@ def attempt(directory, account, barrier, release, output):
         pool.close()
 
 
+def crash_probe(root, ctx):
+    # Retain synchronization objects until the child exits. Passing temporary
+    # Event/Barrier objects can unlink their semaphores before spawn unpickles.
+    output = ctx.Queue()
+    barrier, release = ctx.Barrier(1), ctx.Event()
+    worker = ctx.Process(target=attempt, args=(root,'person-a',barrier,release,output))
+    worker.start()
+    try:
+        result = output.get(timeout=10)
+        assert result[0] == 'admitted', result
+        assert result[1] >= 8*1024*1024
+        assert not list(Path(root).iterdir())
+    finally:
+        if worker.is_alive(): worker.kill()
+        worker.join(10)
+        output.close()
+    assert worker.exitcode is not None and worker.exitcode != 0
+    return result[1]
+
+
 def main():
     root = Path(sys.argv[1])
     before = shutil.disk_usage(root)
@@ -63,16 +83,7 @@ def main():
     # An uncontended retry must admit; OS cleanup must also work when no Python
     # finally block can execute. This prevents an always-deny implementation
     # from passing the concurrent overcommit test above.
-    crash_output = ctx.Queue()
-    crash = ctx.Process(target=attempt, args=(root,'person-a',ctx.Barrier(1),ctx.Event(),crash_output))
-    crash.start()
-    try:
-        assert crash_output.get(timeout=10)[0] == 'admitted'
-        assert shutil.disk_usage(root).free <= before.free-8*1024*1024
-    finally:
-        if crash.is_alive(): crash.kill()
-        crash.join(10)
-    assert crash.exitcode is not None and crash.exitcode != 0
+    crash_probe(root, ctx)
     assert shutil.disk_usage(root).free == before.free
     assert not list(root.iterdir())
     print('PASS: two-process reservation, bounded upload, graceful/crash release, free-space restoration')

@@ -1,0 +1,124 @@
+name: Build verified cloud candidate images
+on:
+  workflow_dispatch:
+    inputs:
+      source_revision:
+        description: Exact source SHA with successful native cloud tests
+        required: true
+        type: string
+      account_version:
+        description: Unused account candidate version
+        required: true
+        type: string
+      gateway_version:
+        description: Unused gateway candidate version
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+  packages: write
+concurrency:
+  group: cloud-candidates-${{ inputs.account_version }}-${{ inputs.gateway_version }}
+  cancel-in-progress: false
+jobs:
+  evidence:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require exact successful native test evidence
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE_REVISION: ${{ inputs.source_revision }}
+          ACCOUNT_VERSION: ${{ inputs.account_version }}
+          GATEWAY_VERSION: ${{ inputs.gateway_version }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_REVISION" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$ACCOUNT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$GATEWAY_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test-cloud-pilot.yml/runs?head_sha=$SOURCE_REVISION&status=success" |
+            jq -e --arg sha "$SOURCE_REVISION" '.workflow_runs | any(.head_sha == $sha and .conclusion == "success" and .status == "completed")'
+  build:
+    needs: evidence
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [a, b, gateway]
+        include:
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            platform: linux/arm64
+          - arch: amd64
+            runner: ubuntu-24.04
+            platform: linux/amd64
+        arch: [aarch64, amd64]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.source_revision }}
+      - name: Assemble and publish immutable candidate
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE_REVISION: ${{ inputs.source_revision }}
+          ACCOUNT_VERSION: ${{ inputs.account_version }}
+          GATEWAY_VERSION: ${{ inputs.gateway_version }}
+          COMPONENT: ${{ matrix.component }}
+          ARCH: ${{ matrix.arch }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_REVISION"
+          context="$RUNNER_TEMP/cloud-context"
+          case "$COMPONENT" in
+            a) suffix=refael; version="$ACCOUNT_VERSION" ;;
+            b) suffix=ortal; version="$ACCOUNT_VERSION" ;;
+            gateway) suffix=gateway; version="$GATEWAY_VERSION" ;;
+          esac
+          if [[ "$COMPONENT" == gateway ]]; then
+            python3 scripts/prepare_cloud_gateway_candidate.py --output "$context"
+          else
+            python3 scripts/prepare_cloud_account_candidate.py --account "$COMPONENT" --revision "$SOURCE_REVISION" --output "$context"
+          fi
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          image="ghcr.io/$owner/ha-whatsapp-mcp-$suffix:$version-$ARCH"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if docker manifest inspect "$image" >/dev/null 2>&1; then
+            echo 'Candidate tag already exists; refusing overwrite'
+            exit 1
+          fi
+          docker build --platform "$PLATFORM" --build-arg "APP_VERSION=$version" --build-arg "TARGETARCH=$ARCH" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$SOURCE_REVISION" \
+            --label "org.opencontainers.image.version=$version" \
+            --label "io.hass.type=addon" --label "io.hass.arch=$ARCH" --label "io.hass.version=$version" \
+            --tag "$image" "$context"
+          docker push "$image"
+  manifest:
+    needs: build
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        component: [refael, ortal, gateway]
+    steps:
+      - name: Publish immutable platform manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACCOUNT_VERSION: ${{ inputs.account_version }}
+          GATEWAY_VERSION: ${{ inputs.gateway_version }}
+          COMPONENT: ${{ matrix.component }}
+        run: |
+          set -euo pipefail
+          version="$ACCOUNT_VERSION"
+          if [[ "$COMPONENT" == gateway ]]; then version="$GATEWAY_VERSION"; fi
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          image="ghcr.io/$owner/ha-whatsapp-mcp-$COMPONENT:$version"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if docker manifest inspect "$image" >/dev/null 2>&1; then
+            echo 'Candidate manifest already exists; refusing overwrite'
+            exit 1
+          fi
+          docker buildx imagetools create --tag "$image" "$image-aarch64" "$image-amd64"
+          docker buildx imagetools inspect "$image"

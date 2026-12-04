@@ -87,3 +87,7 @@ Both `chat_ref` identity lookup and message addressing resolve AUTO aliases befo
 scope checks; remapping an alias to a different source loses access. Generic JSON
 number constraints preserve exact values instead of rounding through float64.
 The test does not itself authorize the equivalent live one-minute read.
+
+Candidate publication and anonymous verification are described in
+`cloud-candidate-artifacts.md`. The new workflow requires successful native tests
+for the exact checked-out source and does not modify HA's update manifests.

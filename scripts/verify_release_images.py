@@ -1,7 +1,7 @@
-"""Verify public A/B release manifests, provenance labels and streamed payload hashes.
+"""Verify public component manifests, provenance labels and streamed payload hashes.
 
 Uses only anonymous GHCR pull tokens. No image payloads are saved to disk.
-Run after build-images.yml completes, before changing HA version manifests.
+Run after the release/candidate image workflow, before changing HA version manifests.
 """
 import argparse
 import hashlib
@@ -19,11 +19,14 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('version')
     parser.add_argument('--revision',required=True,help='Expected full Git commit SHA')
+    parser.add_argument('--components',nargs='+',choices=('person-a','person-b','gateway'),
+        default=['person-a','person-b'],help='Components sharing the supplied version')
     args=parser.parse_args()
     if not re.fullmatch(r'\d+\.\d+\.\d+',args.version) or not re.fullmatch(r'[a-f0-9]{40}',args.revision):
         parser.error('Invalid version or revision')
     seen=set()
-    for account in ('refael','ortal'):
+    for component in args.components:
+        account={'person-a':'refael','person-b':'ortal','gateway':'gateway'}[component]
         repo='refaelsommer/ha-whatsapp-mcp-'+account
         with urlopen('https://ghcr.io/token?service=ghcr.io&scope=repository:'+repo+':pull',timeout=30) as response:
             token=json.load(response)['token']
@@ -67,7 +70,7 @@ def main():
                 if 'sha256:'+sha.hexdigest()!=digest or total!=blob['size']:
                     raise RuntimeError('Layer size/hash mismatch')
                 seen.add(digest)
-            print(('Person A' if account=='refael' else 'Person B'),arch,
+            print({'person-a':'Person A','person-b':'Person B','gateway':'Gateway'}[component],arch,
                   'anonymous manifest/config/layer integrity and provenance PASS',flush=True)
         if architectures!={'arm64','amd64'}:raise RuntimeError('Incomplete platform manifest')
     print('Release verified; no credentials or image payload files were persisted.',flush=True)

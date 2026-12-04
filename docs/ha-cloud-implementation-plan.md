@@ -602,3 +602,10 @@ and exclusive upper time boundaries, and no unrelated source data. Fixed the
 candidate's identity alias handling so `chat_ref` is resolved before constraints;
 alias remapping loses access. Numeric constraints also retain exact JSON values.
 These newer changes still need native validation and verified release artifacts.
+
+Started native revalidation of the scope fixes at `f9b4b26` (run `47320709493`).
+Added a gated candidate image workflow for all three components and both native
+architectures, plus gateway support in the anonymous artifact verifier. It checks
+exact source test evidence, refuses tag overwrite and leaves HA metadata/live
+configuration untouched. YAML/publication dependency checks pass; candidate
+publication, anonymous pulls and the deployment proposal remain pending.

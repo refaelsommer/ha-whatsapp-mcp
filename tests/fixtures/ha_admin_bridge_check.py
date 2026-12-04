@@ -8,6 +8,12 @@ import threading
 from types import SimpleNamespace
 
 sys.path[:0] = ['/verification/scripts','/verification/tests','/verification/bridge']
+from aiohttp import web
+from aiohttp.test_utils import TestClient, TestServer
+from homeassistant.auth import auth_manager_from_config
+from homeassistant.auth.const import GROUP_ID_ADMIN
+from homeassistant.components.http import KEY_HASS
+from homeassistant.components.websocket_api.http import WebsocketAPIView
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import Unauthorized
 from homeassistant.const import __version__
@@ -51,6 +57,7 @@ async def main():
             return observe(slug)
         adapter.observe=worker_observe
         controller=RolloutAdminController(journal,approval,adapter,consent,clock=lambda:now[0])
+        client = None
         try:
             ha_bridge.register(hass,controller)
             handlers=hass.data['websocket_api']
@@ -85,11 +92,58 @@ async def main():
             assert (await call('approve',extra={'actor_id':'forged'}))['success'] is False
             assert (await call('review',extra={'secret':'PRIVATE'}))['success'] is False
             assert not consent.is_active(approval) and not adapter.calls
+            # Real loopback HTTP upgrade, HA token validation, ActiveConnection and
+            # command dispatch. No patched authentication and no external network.
+            hass.auth = await auth_manager_from_config(hass, [], [])
+            owner = await hass.auth.async_create_user('Fixture owner', group_ids=[GROUP_ID_ADMIN])
+            admin = await hass.auth.async_create_user('Fixture admin', group_ids=[GROUP_ID_ADMIN])
+            member = await hass.auth.async_create_user('Fixture member')
+            assert owner.is_owner and not admin.is_owner and not member.is_admin
+            app = web.Application()
+            app[KEY_HASS] = hass
+            app.router.add_get('/api/websocket', WebsocketAPIView().get)
+            client = TestClient(TestServer(app, host='127.0.0.1'))
+            await client.start_server()
+
+            async def connect(user):
+                refresh = await hass.auth.async_create_refresh_token(user, client_id='http://fixture.invalid')
+                token = hass.auth.async_create_access_token(refresh)
+                ws = await client.ws_connect('/api/websocket')
+                assert (await ws.receive_json(timeout=5))['type'] == 'auth_required'
+                await ws.send_json({'type':'auth','access_token':token})
+                assert (await ws.receive_json(timeout=5))['type'] == 'auth_ok'
+                return ws
+
+            counter = 0
+            async def wire_call(ws, action, extra=None):
+                nonlocal counter
+                counter += 1
+                msg = dict(id=counter,type=ha_bridge.DOMAIN+'/'+action)
+                if action in ha_bridge.WRITES:
+                    msg.update(plan_fingerprint=journal.fingerprint,approval_id=approval.approval_id)
+                if extra: msg.update(extra)
+                await ws.send_json(msg)
+                result = await ws.receive_json(timeout=5)
+                assert result['id'] == counter and result['type'] == 'result'
+                assert 'PRIVATE' not in json.dumps(result)
+                return result
+
+            for user in (admin, member):
+                ws = await connect(user)
+                assert (await wire_call(ws,'review'))['success'] == user.is_admin
+                assert not (await wire_call(ws,'approve'))['success']
+                await ws.close()
+            ws = await connect(owner)
+            assert not (await wire_call(ws,'approve',{'actor_id':'forged'}))['success']
+            assert not (await wire_call(ws,'review',{'secret':'PRIVATE'}))['success']
+            assert not consent.is_active(approval) and not adapter.calls
+            async def call(action):
+                return await wire_call(ws, action)
             result=await call('approve')
             assert result['success'] and result['result']['result']=='consent_recorded'
             assert not adapter.calls
             row=journal.db.execute('SELECT actor_id FROM maintenance_consents').fetchone()
-            assert row['actor_id']=='authenticated_owner'
+            assert row['actor_id']==owner.id
             adapter.lost_receipt=True
             assert (await call('advance'))['result']['result']=='operation_outcome_unknown'
             assert (await call('advance'))['result']['result']=='operation_requires_review'
@@ -97,8 +151,11 @@ async def main():
             assert (await call('revoke'))['result']['result']=='consent_revoked'
             assert (await call('advance'))['result']['result']=='maintenance_approval_inactive'
             assert not (await call('approve'))['success']
-            print('Pinned HA Core admin bridge: real schema/admin/owner gates, executor thread, durable consent, unknown retry and revocation PASS')
+            await ws.close()
+            print('Pinned HA Core authenticated WebSocket bridge: real schema/admin/owner gates, executor thread, durable consent, unknown retry and revocation PASS')
         finally:
+            if client is not None:
+                await client.close()
             journal.close()
             await hass.async_stop(force=True)
 

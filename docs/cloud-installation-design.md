@@ -2105,3 +2105,30 @@ unchanged. Installed Core/frontend compatibility has not been inspected for this
 route, and no custom panel, Core change, restart or live administrative call has
 been made. Next: prototype only a bound read adapter, then design durable consent
 handoff before any write controls.
+
+
+### Bound HA frontend read adapter
+
+`candidates/setup-admin/supervisor-read.mjs` implements the first frontend data
+boundary. A future registered admin panel supplies its bound `hass.callWS` and
+exact Person A/B/gateway slug/repository map. Construction copies those bindings;
+there is no token input, network-origin argument or arbitrary operation method.
+The only exposed operation collects each bound store record and, when installed,
+its matching app-info record via `supervisor/api` GETs. Core's existing admin
+check remains authoritative; an injected callback alone proves no authority.
+
+Only validated installed/store versions, availability and state leave the adapter.
+Options and other raw fields are discarded; public scalars are copied before
+further asynchronous calls. Mismatched or malformed later responses fail the
+whole review without a partial inventory. It bounds each read to ten seconds and
+the collection to thirty, rejects overlapping refreshes and disables that reader
+on failure. A timeout cannot cancel work already accepted by Core; the adapter
+never retries it or continues through that failed reader.
+
+The output preserves the backend inventory's explicit unverified flags for
+source authenticity, immutable images, configuration preservation, runtime health
+and execution. No install/update/write route, consent control or storage exists.
+Eight local Node tests cover exact requests, redaction, copied bindings/scalars,
+absent apps, failures, timeout and concurrency. Native CI now runs these tests on
+both architecture runners. No panel was registered, rendered or connected to HA;
+actual browser/admin behavior and durable consent/coordinator wiring remain open.

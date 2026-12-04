@@ -4640,3 +4640,14 @@ pipeline steps passed, including real key loading, stdin redaction, overlap
 rejection and missing-key non-regeneration. All four jobs passed. The source
 research/documentation changes in this turn require no new runtime build.
 No live HA operations, permission changes or notifications occurred.
+
+
+### HA frontend read boundary implemented
+
+Added a pure frontend adapter for the supported admin `hass.callWS` route. It
+accepts exactly three copied account/repository bindings, issues only bound GETs,
+checks matching store/app versions and returns disclosure-limited public facts.
+No credentials, mutation API or automatic retry. Bounded deadlines, overlap
+refusal and immutable scalar snapshots are tested. Eight Node tests passed;
+Python runtime is unchanged from the existing 629-test regression. Added the
+Node suite to both native CI jobs. No visible UI or live HA call was introduced.

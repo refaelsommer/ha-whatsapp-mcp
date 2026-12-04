@@ -29,6 +29,8 @@ jobs:
       TEST_REACTIONS: ${{ inputs.reactions }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Bound frontend read adapter tests
+        run: node --test tests/js/*.test.mjs
       - name: Python tests
         run: python3 -m unittest discover -s tests -q
       - name: Measure 2 GB reserved local payload storage

@@ -16,7 +16,7 @@ the published 0.1.33 / 0.0.11 images or the last verified installed 0.1.30 / 0.0
 
 The latest full Python suite passed 553 tests. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
-on ARM64 and AMD64. Later recovery/observation native validation is pending. Keep the active
+on ARM64 and AMD64. Offline runtime-review run `47429463688` also passed. Container-exit observation run `47430139661` passed on `1308e06`. Keep the active
 [source/deployment status table](ha-cloud-implementation-plan.md#current-engineering-and-remaining-gates)
 current. Entries below are implementation history unless explicitly identified as
 remaining work; older phrases such as “unwired” describe their original stage.
@@ -544,3 +544,12 @@ state, zero-exit, nanosecond timestamp and freshness checks. Five focused tests
 pass, as does the full 553-test Python suite. It consumes supplied bounded bytes only and explicitly
 does not authenticate them or verify a live barrier. Trusted HA/Docker collection,
 restart exclusion and integration with held recovery evidence remain open.
+
+
+### Collector authority decision recorded
+
+Official-source review is recorded under “Collector privilege boundary” in
+`cloud-installation-design.md`. Keep Docker/manager authority outside cloud tools
+and WhatsApp workers. A restricted operator-side collector and isolated transport
+fixtures remain to implement; no live privileges or extra service were added.
+Runtime-review native run `47429463688` passed all four jobs on `d894cc3`.

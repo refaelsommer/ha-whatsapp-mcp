@@ -1636,3 +1636,53 @@ prove external WhatsApp outcomes or verify payload cleanup. The future trusted
 collector must authenticate the source, bind the HA app and run, prevent concurrent
 restart under held maintenance, and combine fresh runtime/journal/recovery evidence.
 This helper has no Docker access, credentials, CLI or rollout preflight wiring.
+
+
+### Collector privilege boundary (official-source review)
+
+Research on December 4, 2026 used Supervisor source revision
+`0097bc7b2f85e953202f4274b3e033706cc08f64`; this is upstream evidence, **not**
+a verification of the installed Supervisor version or its effective policy.
+
+- HA protection mode blocks `docker_api`. The upstream implementation mounts
+  `/run/docker.sock` with `read_only=True` when protection is disabled and the
+  option is requested. This filesystem mount flag does not establish a
+  method-filtered Docker HTTP API. Do not describe it as an authenticated,
+  exact-three-container inspection service or grant it to WhatsApp workers.
+- Supervisor's Docker API module exposes configuration/registry/storage actions,
+  not a general container-inspect relay. `/docker/info` cannot replace exact
+  container ID, image ID, run start and exit evidence.
+- The default Supervisor role supports info endpoints. The manager role covers
+  substantially more than these three apps. A local allowlist in our transport
+  limits our code's requests; it does not narrow the credential's server-side
+  authority. Keep management credentials outside cloud tools and account workers.
+- Raw app info and Docker inspections can contain private options/environment.
+  Collect privately, extract only approved evidence fields, and never return raw
+  responses through MCP, logs, setup HTML or the rollout journal.
+
+Implementation direction: keep the existing three service containers and their
+permissions unchanged. Build an operator-side, exact-binding collector behind
+injected authenticated transport first. Test against an isolated Docker fixture;
+then select the actual HA-supported execution boundary in the reviewed deployment
+plan. Do not silently add a fourth privileged service, expose a socket over the
+cloud tunnel, or turn off protection mode. A future persistent installer needs a
+separate documented authority decision, even if its UI appears as one setup.
+
+Remaining acceptance for that collector:
+
+1. Pin the installed Supervisor/Engine versions and bind all three approved app
+   slugs to exact container/run/image identities through a trusted local source.
+2. Reject substituted identities, stale observations, malformed/oversized replies,
+   redirects and unsupported routes; redact all raw private fields.
+3. Distinguish authenticated collection from independent approval. Never promote
+   caller-supplied inspection JSON or a boolean to authenticated evidence.
+4. Hold admission closed and exclude concurrent restarts for the entire reviewed
+   maintenance operation. A stopped-container snapshot alone cannot provide this.
+5. Verify preservation, backup/recovery and actual Pi cleanup independently;
+   container exit is not proof of those outcomes.
+
+Sources: [HA protection and API roles](https://contributors.home-assistant.io/apps/guides/security/),
+[Supervisor socket mounting](https://github.com/home-assistant/supervisor/blob/0097bc7b2f85e953202f4274b3e033706cc08f64/supervisor/docker/app.py),
+[socket mount definition](https://github.com/home-assistant/supervisor/blob/0097bc7b2f85e953202f4274b3e033706cc08f64/supervisor/docker/const.py),
+[Supervisor Docker endpoints](https://github.com/home-assistant/supervisor/blob/0097bc7b2f85e953202f4274b3e033706cc08f64/supervisor/api/docker.py),
+[Docker daemon authority](https://docs.docker.com/engine/security/#docker-daemon-attack-surface).

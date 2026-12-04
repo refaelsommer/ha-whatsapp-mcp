@@ -1551,3 +1551,29 @@ runs in the request handler. The service does not select v2 yet.
 See [the candidate contract](multi-file-media-candidate.md) for exact fields,
 retry rules, cleanup behavior and remaining integration gates.
 The full local Python suite passes 180 tests after this change.
+
+### Multi-file private provider and lifecycle integration
+
+Native [run 47357023324](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47357023324)
+passed both architectures at `0b5d82f`, validating the admission manager and v2
+RPC candidate before the provider changes below.
+
+Added an explicit v2 Python streaming client and Go private provider handler.
+The Go side independently checks the trusted policy fingerprint, account,
+recipient, size, caption prefix and derived expiry, then reuses existing hash,
+receipt and backend-allowlist enforcement. A shared dispatch lock serializes
+different grants for the same account. The original v1 provider remains intact.
+The service lifecycle now accepts explicit v2 policy selection and rejects
+protocol/scope mismatches; the installed daemon still selects only v1.
+
+Local fake-backend integration passes for A/B: multiple file streams, matching
+cross-language Unicode fingerprints, same-key retry behavior, socket admission,
+background send, receipt status, payload release and graceful socket cleanup.
+Malformed declarations, unauthorized scope, wrong policy/protocol and concurrent
+provider dispatch are rejected. These are local synthetic backend results, not
+live WhatsApp or Pi acceptance. Native validation of this newer revision,
+trusted v2 provisioning, MCP schema integration and production rollout remain.
+Validation: 181 local Python tests pass. All five patched Go package suites
+passed after adding the provider; the later service-path fixture passed in the
+targeted A/B provider integration run. A native run will cover the final combined
+revision, including image packaging.

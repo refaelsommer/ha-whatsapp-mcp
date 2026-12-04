@@ -161,6 +161,10 @@ func mediaGrantFingerprint(g MediaProviderGrant) (string, error) {
 		return "", errors.New("invalid media binding")
 	}
 	fields := map[string]any{"account": g.Account, "approval": g.Approval, "recipient": g.Recipient, "filename": g.Filename, "mime_type": g.MIMEType, "caption": g.Caption, "size": g.Size, "sha256": g.SHA256, "starts": g.StartsAt.Unix(), "expires": g.ExpiresAt.Unix()}
+	return mediaCanonicalFingerprint(fields)
+}
+
+func mediaCanonicalFingerprint(fields any) (string, error) {
 	var encoded bytes.Buffer
 	encoder := json.NewEncoder(&encoded)
 	encoder.SetEscapeHTML(false)

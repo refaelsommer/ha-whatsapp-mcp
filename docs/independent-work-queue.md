@@ -22,7 +22,9 @@ no questions or blocked status while independent work remains.
   integration and live enforcement remain open. The unwired multi-file manager
   now shares a process-local payload quota across A/B and has tested retry,
   terminal cleanup, expiry and restart behavior. Separate-process disk budgeting
-  and the versioned Go/provider contract remain open.
+  remains open. The versioned Python/Go provider and explicit v2 service lifecycle
+  now pass fake-backend integration; trusted provisioning, daemon selection and
+  matching MCP schemas remain open.
 - [ ] Complete durable uncertain-write reconciliation without automatic resends;
   distinguish upstream writes from dedicated job-based writes.
 - [ ] Define and implement safe metadata retention/compaction without erasing

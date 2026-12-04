@@ -3,6 +3,8 @@
 Provider HTTP failures after dispatch are ambiguous. The controller records them
 as unknown_outcome and never automatically repeats a send.
 """
+import base64
+from dataclasses import asdict
 import hashlib
 import http.client
 import json
@@ -28,6 +30,7 @@ class _UnixHTTP(http.client.HTTPConnection):
 
 
 class LocalWhatsAppProvider:
+    ROUTE_PREFIX = ''
     def __init__(self, path, clock=time.time):
         self.path, self.clock = Path(path), clock
         if not self.path.is_absolute():
@@ -59,11 +62,13 @@ class LocalWhatsAppProvider:
             raise TransferError('Invalid provider response')
         return value
 
+    def _headers(self, grant):
+        return {'X-Media-Grant': grant.fingerprint(), 'Content-Type': 'application/octet-stream'}
+
     def preflight(self, grant):
         connection = self._connection(grant, 5)
         try:
-            connection.request('POST', '/preflight', body=b'', headers={
-                'X-Media-Grant': grant.fingerprint(), 'Content-Type': 'application/octet-stream'})
+            connection.request('POST', self.ROUTE_PREFIX+'/preflight', body=b'', headers=self._headers(grant))
             return self._result(connection) == {'allowed': True}
         finally:
             connection.close()
@@ -71,9 +76,10 @@ class LocalWhatsAppProvider:
     def send(self, grant, read_chunk):
         connection = self._connection(grant, 3600)
         try:
-            connection.putrequest('POST', '/send')
-            connection.putheader('X-Media-Grant', grant.fingerprint())
-            connection.putheader('Content-Type', 'application/octet-stream')
+            headers = self._headers(grant)
+            connection.putrequest('POST', self.ROUTE_PREFIX+'/send')
+            for name, value in headers.items():
+                connection.putheader(name, value)
             connection.putheader('Content-Length', str(grant.size))
             connection.endheaders()
             offset = 0; digest = hashlib.sha256()
@@ -107,3 +113,24 @@ class LocalWhatsAppProvider:
             return result['receipt']
         finally:
             connection.close()
+
+
+class AdmissionWhatsAppProvider(LocalWhatsAppProvider):
+    """Opt-in v2 client. No fallback to the single-file provider protocol."""
+    ROUTE_PREFIX = '/v2'
+
+    def __init__(self, path, policy, clock=time.time):
+        self.policy = policy
+        self.policy_fingerprint = policy.fingerprint()
+        super().__init__(path, clock)
+
+    def _headers(self, grant):
+        if grant.account != self.policy.account:
+            raise TransferError('Provider account mismatch')
+        raw = json.dumps(asdict(grant), sort_keys=True, separators=(',', ':')).encode('ascii')
+        if len(raw) > 16384:
+            raise TransferError('Provider declaration too large')
+        return dict(super()._headers(grant), **{
+            'X-Media-Policy': self.policy_fingerprint,
+            'X-Media-Declaration': base64.b64encode(raw).decode('ascii'),
+        })

@@ -8,16 +8,22 @@ import os
 from pathlib import Path
 import stat
 
-from media_controller import MediaController
+from media_admission import MediaAdmissionPolicy
+from media_controller import MediaController, MediaGrant
+from media_manager import MediaManager
 from media_ledger import MediaLedger, TransferError
 from media_payload import PayloadPool
-from media_provider import LocalWhatsAppProvider
+from media_provider import LocalWhatsAppProvider, AdmissionWhatsAppProvider
 from media_rpc import MediaSocket
 from media_workers import MediaWorkers
 
 
 class MediaService:
-    def __init__(self, root, grant, quota, reserve=64*1024*1024):
+    def __init__(self, root, grant, quota, reserve=64*1024*1024, *, protocol='v1'):
+        if ((protocol == 'v1' and not isinstance(grant, MediaGrant))
+                or (protocol == 'v2' and not isinstance(grant, MediaAdmissionPolicy))
+                or protocol not in ('v1', 'v2')):
+            raise TransferError('Media service protocol and scope mismatch')
         root = Path(root)
         info = root.lstat()
         if (not root.is_absolute() or not stat.S_ISDIR(info.st_mode)
@@ -26,12 +32,14 @@ class MediaService:
         self.ledger = self.payloads = self.listener = self.workers = None
         self.closed = self.started = False
         try:
-            provider = LocalWhatsAppProvider(root/'provider.sock')
+            provider = (AdmissionWhatsAppProvider(root/'provider.sock', grant) if protocol == 'v2'
+                        else LocalWhatsAppProvider(root/'provider.sock'))
             self.ledger = MediaLedger(root/'ledger')
             self.payloads = PayloadPool(root, quota, reserve=reserve)
-            self.controller = MediaController(grant, self.ledger, self.payloads, provider)
+            controller_type = MediaManager if protocol == 'v2' else MediaController
+            self.controller = controller_type(grant, self.ledger, self.payloads, provider)
             self.workers = MediaWorkers([self.controller])
-            self.listener = MediaSocket(root/'rpc.sock', self.controller)
+            self.listener = MediaSocket(root/'rpc.sock', self.controller, protocol=protocol)
         except Exception:
             self.close()
             raise TransferError('Media service configuration unavailable') from None

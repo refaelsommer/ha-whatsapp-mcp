@@ -62,14 +62,36 @@ HTTP endpoint or a replacement for cloud authorization.
 
 ## Validation and remaining integration
 
+The v2 private provider uses `/v2/preflight` and `/v2/send`, with a bounded
+Base64 declaration header, the exact grant fingerprint and a separately checked
+policy fingerprint. It independently checks account, allowed recipient, file
+size, caption prefix and the derived deadline, then reuses the original provider
+integrity and receipt validation. The backend's recipient allowlist remains an
+additional requirement. One account-wide dispatch lock covers all file grants.
+The provider does not implement durable idempotency: only the coordinator may
+dispatch, after claiming its ledger job. Never call this private provider as a
+retry shortcut.
+
+`MediaService(..., protocol='v2')` now explicitly binds an admission policy,
+manager, v2 socket, background worker and v2 provider client. Protocol/scope
+mismatches are rejected; the default is still v1. This lifecycle is tested with
+a fake Go WhatsApp backend, but HA provisioning and the production daemon do not
+select it yet.
+
 Local tests exercise A/B socket requests, same-key/chunk retries, simultaneous
 file admission caps, shared pool limits, foreign-job rejection, policy changes,
 hash failure, expiry, lost responses, restart reconciliation and status calls
 while provider I/O is blocked. RPC tests inject a provider that must never run
 synchronously. Existing v1 socket tests also pass.
+Cross-language tests run for A/B and check Python/Go policy and Unicode grant
+fingerprints, two file streams with same-key retries, a third file through the
+service socket and worker, release of payload handles and socket shutdown.
+Go tests also deny malformed declarations, policy mismatch, wrong protocol,
+foreign account, unauthorized recipient, excessive size/deadline, wrong caption
+prefix and simultaneous dispatch across different grants.
 
-Still required: trusted v2 configuration/provisioning, matching Go provider
-validation and MCP schemas, service lifecycle integration, cross-process storage
+Still required: trusted v2 configuration/provisioning, matching MCP schemas,
+production daemon selection, cross-process storage
 budgeting, uncertainty reconciliation, native validation of this revision, and
 owner-approved rollout followed by independent Dot acceptance. Do not configure
 the installed v1 service to use this contract until those components are ready.

@@ -9,11 +9,21 @@ import unittest
 
 sys.path.insert(0,str(Path(__file__).parents[1]/'candidates'))
 from media_controller import MediaGrant
-from media_ledger import MediaLedger
+from media_admission import MediaAdmissionPolicy
+from media_ledger import MediaLedger, TransferError
 from media_service import MediaService
 
 
 class MediaServiceTests(unittest.TestCase):
+    def test_scope_cannot_implicitly_upgrade_or_downgrade_protocol(self):
+        grant = MediaGrant('person-a', 'fixture', '31600000001@s.whatsapp.net', 'fixture.bin',
+                           'application/octet-stream', '', 1, hashlib.sha256(b'x').hexdigest(), 1000, 1100)
+        policy = MediaAdmissionPolicy('person-a', 'approved', (grant.recipient,), 1000, 2000, 1000, 2, 300)
+        for scope, protocol in ((grant, 'v2'), (policy, 'v1'), (policy, 'v3')):
+            with self.subTest(protocol=protocol):
+                with self.assertRaises(TransferError):
+                    MediaService('/nonexistent-fixture', scope, 1000, reserve=0, protocol=protocol)
+
     def test_undrained_shutdown_preserves_active_state_then_releases_payload(self):
         import time
         with tempfile.TemporaryDirectory(prefix='mservice-') as directory:

@@ -37,13 +37,13 @@ and the two bounded 35-byte media uploads. Download execution and physical paylo
 cleanup verification remain **pending**. See [media evidence](cloud-media-results-2026-12-04.md)
 and [the exact download handoff](dot-media-download-acceptance.md).
 
-**Current blocker:** saved plugin descriptions and published versions identify
-the DOWNLOAD phase, but Dot still reports an embedded upload-only paragraph.
-A metadata-only inspection in this Codex conversation found an even older
-three-read-tool inventory, with expiry 12:12:53 UTC and no `media_download_begin`.
-This is evidence of stale metadata in this conversation, not proof that a new
-Dot conversation fixes discovery. Do not bypass conflicting authorization prose,
-repeat blind publication, or infer download success from upload receipts.
+**Metadata update:** this conversation initially exposed the old read-only
+catalog, but a later dynamic inventory refresh exposed both download tools with
+the correct DOWNLOAD phase, receipt IDs and unchanged expiry. Both descriptions
+now MATCH here. Dot must independently verify its own current descriptions before
+execution; download and cleanup acceptance remain pending. No WhatsApp calls
+were made during these metadata inspections. Do not infer download success from
+metadata propagation or upload receipts.
 
 Historical acceptance records (these grants do not authorize current calls):
 

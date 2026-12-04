@@ -91,3 +91,16 @@ This observation is specific to this existing Codex conversation. It does not
 verify a fresh Dot conversation, change the server grant, or establish the cause
 of metadata propagation delays. No live call, download, or permission change
 was performed.
+
+### Runtime metadata subsequently refreshed in this Codex conversation
+
+After the earlier stale observation, the tool inventory was dynamically updated.
+A fresh metadata-only lookup found `media_download_begin` in both namespaces.
+Both descriptions explicitly identify DOWNLOAD, the unchanged 13:02:47Z–14:02:47Z
+window, and their correct authorized receipts: Person A
+`3EB031A2E351EBCD56C676`, Person B `3EB0985FF1225B6A7C2755`. Both now MATCH
+in this conversation. No WhatsApp tool was executed during this check.
+
+This proves metadata propagation here; it does not establish which prior UI
+action caused it, what Dot currently sees, or any download execution outcome.
+Independent Dot acceptance remains pending within the original window.

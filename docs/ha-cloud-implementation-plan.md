@@ -4486,3 +4486,8 @@ The provider never expands app permissions or claims complete state on its own.
 Supervisor preservation provider local regression: **616 tests, 615 passed and
 one Linux-only skip**. Diff whitespace checks passed. Exact-source native
 verification remains pending; no live HA or WhatsApp operations were performed.
+
+Supervisor preservation native run `47440202688` is queued for exact source
+`c2c93483a1e060ad9c2527efeebbac29cb20c7ba`. Prior bound-collector run
+`47439755306` remains active; no native result is presumed for either.
+No publication, deployment, permission changes or HA notifications occurred.

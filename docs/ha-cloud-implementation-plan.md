@@ -3219,3 +3219,8 @@ Slack sends, WhatsApp calls, runtime activation or HA notifications occurred.
 
 Native direct-HTTP run `47407398741` passed all jobs. Invocation-journal run
 `47408152337` was still running at the earlier check; result must be reverified.
+
+Native run `47408741770` is queued for
+`80142ebdbcfa6972234e374bea360336b132c32b`, including invocation dispatch ordering.
+Result pending. Journal run `47408152337` remains running on its own source.
+No publication or live activation occurred.

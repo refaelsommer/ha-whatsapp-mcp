@@ -1,6 +1,6 @@
 # Candidate bundle: accounts 0.1.32 and gateway 0.0.10
 
-Status: publication running. Not yet registry-verified, installed or approved
+Status: published and independently registry-verified. Not installed or approved
 for live access. HA version fields remain accounts 0.1.30 / gateway 0.0.8.
 The existing published candidate 0.1.31 / 0.0.9 remains separately documented.
 Do not infer a new live grant from either candidate.
@@ -12,7 +12,10 @@ Build profile: reactions included, with runtime activation still default-off.
 Native run [47374825551](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47374825551)
 passed all four architecture/PostgreSQL jobs for that exact source and profile.
 Publication run [47375461452](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47375461452)
-is in progress; its result and registry verification are pending. Subsequent poll case-spelling tests change test coverage only and
+completed successfully. Anonymous verification independently checked both
+platforms for all three components: manifest/configuration/layer SHA-256 and
+length, source/version/profile labels, and index response digest equality.
+No credentials or image payload files were persisted. Subsequent poll case-spelling tests change test coverage only and
 are not part of this source snapshot.
 
 The earlier retirement source `79d1bce` passed all four native jobs in run
@@ -70,13 +73,23 @@ images. API release and synthetic cleanup do not replace physical HA inspection.
 - [x] Exact-source native validation passed on ARM64 and AMD64.
 - [x] All candidate tags verified absent with baseline registry access working
       (both account 0.1.32 tags, gateway 0.0.10, and all architecture suffixes).
-- [ ] Candidate publication completed without changing HA version fields.
-- [ ] Independently hash all platform manifests, configurations and layers;
+- [x] Candidate publication completed without changing HA version fields.
+- [x] Independently hash all platform manifests, configurations and layers;
       verify source/version/profile labels and both architectures.
-- [ ] Record immutable digests in this document and the reviewed bundle catalog.
+- [x] Record immutable digests in this document and the reviewed bundle catalog.
 - [ ] Obtain explicit owner approval for concrete deployment and live scopes.
 - [ ] Complete the remaining independent Dot and HA acceptance gates.
 
 These images are not a claim of production readiness, full upstream capability
 acceptance or 2 GB cloud transfers. The complete goal and remaining engineering
 are tracked in the implementation plan and independent work queue.
+
+## Verified immutable artifacts
+
+| Component | Index | ARM64 platform | AMD64 platform |
+| --- | --- | --- | --- |
+| Person A | `sha256:568c5aa8148022014be801ca0a96c6fa3b1e178e7d47987f0cd6e9134675b46a` | `sha256:52a67d1d1e4676a47e85c6361e740e01df1a8133b06abae5e6aafc15bac4591f` | `sha256:339001e2ce82ae10e8897a7b40cd79ef402588803df0b5abb0d07ceae8b84d20` |
+| Person B | `sha256:a00eeb10e118f806beb45d426e38ab75f6b37edb1a0d7fd7d0693752f9337c3e` | `sha256:3149a8c6923b45d47516491e7335449a137cdaf5411b9ac0d44baa11adcad4b0` | `sha256:ddcfad62fdae9ec6d565307a97da76de5efe0bd0fea4ee9ebff36a3df08c6df4` |
+| Gateway | `sha256:4f1f1aebfe1e50a7b89e178529e4a151ac27807c0e160eef0ab4e4cfe1bfdbb9` | `sha256:aa2efe1db36ca02341d5eee0b30475d048dcd6d372c807167b0c0f480d331cfb` | `sha256:15941ad252e457414a5a9dd6e57630db2b55ade79f922952d423618fa368c511` |
+
+These are published candidate identities, not evidence of installed HA images.

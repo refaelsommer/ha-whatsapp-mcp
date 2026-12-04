@@ -2139,3 +2139,30 @@ not an HA rollout. Wait for publication completion, then independently verify
 all platform manifests/configurations/layers before adding the bundle catalog.
 Root HA version fields, permissions, tunnel identities and existing deployments
 remain unchanged. No notifications were sent.
+
+### Single offline setup report
+
+Added `scripts/cloud_setup_report.py`: one private input combines configuration
+and artifact snapshots, producing a readable three-component checklist or JSON.
+Both existing checks must pass independently; mixed bundles and missing accounts
+remain failures. No network or mutations, and no snapshot secret values are
+included in output. Three subprocess tests cover combined results, credential
+redaction, mixed upgrades, malformed/oversized input and exit behavior. This is
+a setup entry point, not the unfinished installer UI or live upgrade executor.
+It is operator tooling and does not change the candidate runtime source.
+
+### Updated candidate publication and independent integrity verification PASS
+
+Publication run 47375461452 completed successfully for source
+`1ac89620d92a0a199fab9fc21ee2d6dd4f80b839`, accounts 0.1.32 and gateway 0.0.10.
+Anonymous registry verification passed all six platform images, streaming every
+unique payload layer through SHA-256 without persisting image payloads. Index
+response digests matched independently computed hashes; manifests, configurations,
+source/version/reaction labels and both platform identities matched expectations.
+Immutable digests are recorded in the new bundle document and reviewed inventory.
+HA version fields remain 0.1.30 / 0.0.8. No installation or live grants changed.
+
+The unified setup command passes its three subprocess tests; the complete local
+Python suite now passes 224 tests. This operator-only addition is outside the
+published runtime snapshot. The combined report does not attest actual HA images
+or grant permission for rollout.

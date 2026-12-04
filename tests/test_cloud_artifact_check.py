@@ -33,12 +33,17 @@ class ArtifactCheckTests(unittest.TestCase):
                     self.assertFalse(report[field])
 
     def test_partial_upgrade_is_not_a_compatibility_pass(self):
-        value=snapshot()
-        value['components']['person-a']=snapshot(1)['components']['person-a']
-        report=module.review(value)
-        self.assertEqual(report['result'],'mixed_reviewed_bundles')
-        self.assertIsNone(report['bundle'])
-        self.assertTrue(all(row['result']=='recognized' for row in report['checks']))
+        for platform in ('arm64','amd64'):
+            for old in range(len(CATALOG['bundles'])):
+                for new in range(len(CATALOG['bundles'])):
+                    if old == new: continue
+                    for component in ('person-a','person-b','gateway'):
+                        value=snapshot(old,platform)
+                        value['components'][component]=snapshot(new,platform)['components'][component]
+                        report=module.review(value)
+                        self.assertEqual(report['result'],'mixed_reviewed_bundles')
+                        self.assertIsNone(report['bundle'])
+                        self.assertTrue(all(row['result']=='recognized' for row in report['checks']))
 
     def test_swapped_accounts_wrong_platform_tags_and_source_are_unrecognized(self):
         original=snapshot(1)

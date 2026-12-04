@@ -15,7 +15,10 @@ no questions or blocked status while independent work remains.
   Publication now requires matching reaction-profile native evidence and carries
   a verifiable image feature label. Accounts 0.1.31 / gateway 0.0.9 are published
   and fully registry-verified; exact source, digests and rollback boundaries are
-  recorded in [the bundle record](cloud-candidate-0.1.31.md). Not installed.
+  recorded in [the earlier bundle record](cloud-candidate-0.1.31.md). The updated
+  [0.1.32 / 0.0.10 bundle](cloud-candidate-0.1.32.md) is also published and fully
+  registry-verified, including recovery, retention and parser fixes. Neither
+  candidate is installed.
 - [ ] Complete production media authorization beyond single-file pilot grants,
   including scoped admission, bounded concurrency and cross-account disk admission.
   The candidate now wires account-bound policy, atomic admission, per-account
@@ -67,6 +70,8 @@ no questions or blocked status while independent work remains.
 - [ ] Complete one setup experience, compatibility checks and partial-upgrade
   recovery. Separate static configuration and immutable artifact snapshot checks
   now identify mixed reviewed bundles without claiming live compatibility.
+  `scripts/cloud_setup_report.py` combines both snapshots into one readable
+  A/B/gateway report, with secret-free output and independent failure gates.
   Installer UI, coordinated upgrade execution and live partial-upgrade recovery
   remain unfinished.
 - [ ] Prepare automated direct-test tooling with exact marker/source binding,

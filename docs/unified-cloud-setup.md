@@ -28,6 +28,29 @@ For account/workspace changes, follow the
 [portability section](ha-cloud-implementation-plan.md#account-portability). Credentials
 belong in protected configuration, never in prompts or public documentation.
 
+## One combined setup report
+
+Use `scripts/cloud_setup_report.py` as the single offline review command for all
+three components. Supply a private JSON object with exactly two fields:
+`configuration` contains the configuration snapshot described below; `artifacts`
+contains the artifact snapshot described below. Keep credentials in the input
+pipe or a protected temporary file, never command-line arguments or Git.
+
+```sh
+python3 scripts/cloud_setup_report.py < /private/path/combined-snapshot.json
+```
+
+The default output is a readable Person A / Person B / Gateway checklist. Add
+`--json` for the combined machine-readable report. Exit 0 means both supplied
+snapshots pass their static checks; exit 2 means attention is needed or input is
+invalid. A mixed artifact bundle cannot become a pass merely because credentials
+and configuration match. Output omits snapshot credentials, recipients, policy
+contents, private endpoint addresses and tunnel identifiers.
+
+This entry point runs the existing checks together; it does not install apps,
+contact HA, inspect live permissions or run WhatsApp calls. An installer UI and
+coordinated approved upgrade execution remain separate unfinished work.
+
 ## Offline configuration report
 
 `scripts/cloud_readiness.py` reads a private JSON snapshot from standard input
@@ -73,7 +96,7 @@ The report never recommends widening recipient permissions to make a check pass.
 Run the separate `scripts/cloud_artifact_check.py` against a private artifact
 snapshot. It compares exact account roles, versions, source revisions and Linux
 platform manifest digests with `docs/reviewed-artifact-bundles.json`. That catalog
-contains the recorded 0.1.30/0.0.8 and 0.1.31/0.0.9 bundles, with links to their
+contains the recorded 0.1.30/0.0.8, 0.1.31/0.0.9 and 0.1.32/0.0.10 bundles, with links to their
 existing evidence documents. Newer source-only work is deliberately not listed.
 Do not add an artifact merely because a tag exists or a build passed.
 

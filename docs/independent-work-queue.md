@@ -176,6 +176,11 @@ no questions or blocked status while independent work remains.
   with bounded I/O and no retries; nine fixtures cover lost/malformed responses
   and private-path checks. It intentionally has no auto-finish execution wrapper.
   Original Go callers and full async ticket lifetimes still require integration.
+  MediaWorkers now accepts an optional exact-account participant map and holds
+  a provider ticket through dispatch/cleanup; eight integrated fixtures cover
+  real worker/socket/ledger lifetimes and unknown outcomes. Default behavior
+  and installed daemon wiring are unchanged. Upload/download/original-call and
+  other background coverage remain required before claiming live quiescence.
   Installer UI, coordinated upgrade execution and live partial-upgrade recovery
   remain unfinished.
 - [x] Prepare automated direct-test tooling with exact marker/source binding,

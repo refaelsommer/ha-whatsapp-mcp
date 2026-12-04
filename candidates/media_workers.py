@@ -9,13 +9,17 @@ import time
 
 
 class MediaWorkers:
-    def __init__(self, controllers, interval=0.25):
+    def __init__(self, controllers, interval=0.25, *, maintenance=None):
         if type(interval) not in (float, int) or not 0 < interval <= 5:
             raise ValueError('Invalid worker interval')
         self.controllers = tuple(controllers)
         accounts = [c.account for c in self.controllers]
         if len(set(accounts)) != len(accounts):
             raise ValueError('Duplicate worker account')
+        if maintenance is not None and (type(maintenance) is not dict or set(maintenance)!=set(accounts)
+                or any(not callable(getattr(client,method,None)) for client in maintenance.values() for method in ('admit','finish'))):
+            raise ValueError('Maintenance participants must match worker accounts')
+        self.maintenance = dict(maintenance) if maintenance is not None else {}
         self.interval = interval
         self.stopping, self.failed = threading.Event(), threading.Event()
         self.threads = []
@@ -38,11 +42,32 @@ class MediaWorkers:
                 controller.payloads.sweep()
                 for job in controller.pending():
                     if self.stopping.is_set(): return
-                    controller.execute(job, should_stop=self.stopping.is_set)
+                    self._execute(controller, job)
                 self.stopping.wait(self.interval)
         except Exception:
             # Storage/policy faults halt dispatch; never log private provider data.
             self.failed.set(); self.stopping.set()
+
+    def _execute(self, controller, job):
+        participant = self.maintenance.get(controller.account)
+        if participant is None:
+            return controller.execute(job, should_stop=self.stopping.is_set)
+        # Stable job identity, committed admission before any provider preflight
+        # or send. A missing confirmation halts the worker without dispatch.
+        participant.admit(job, 'provider')
+        try:
+            result = controller.execute(job, should_stop=self.stopping.is_set)
+        except Exception:
+            try: participant.finish(job, unknown=True)
+            except Exception: pass  # Keep the admitted ticket unresolved.
+            raise
+        known = type(result) is dict and result.get('state') in ('succeeded','cancelled','expired','interrupted')
+        participant.finish(job, unknown=not known)
+        if not known:
+            # Includes an interrupted pre-claim/competing-worker return. Do not
+            # silently recycle an admitted ticket or resume under a new ID.
+            raise RuntimeError('Media dispatch requires maintenance review')
+        return result
 
     def stop(self, timeout=30):
         if type(timeout) not in (float, int) or timeout < 0: raise ValueError('Invalid stop timeout')

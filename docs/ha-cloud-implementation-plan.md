@@ -2885,3 +2885,22 @@ run includes this newer worker-client implementation.
 Native run `47400020997` is queued for
 `615e892ada89d52edf6314b30b8de6b9b0a2ddd8`, including the worker-side maintenance
 client and lost-confirmation fixtures. Result pending; no publication or deployment.
+
+
+### Optional provider-worker maintenance participation — December 4
+
+MediaWorkers now optionally requires an exact per-account participant map. It
+admits the stable job before preflight/send, retains the ticket through the full
+controller dispatch/cleanup and records only known terminal results as known.
+Uncertain/nonterminal results, missing admission confirmation or failed finish
+recording halt the worker without automatic resend/replacement IDs. Eight
+integrated fixtures pass with actual ledger/payload/controller and socket I/O,
+including both accounts and drain while a fake provider is running.
+All 362 local Python tests passed. This optional hook is not supplied by the
+installed service, and the published 0.1.33 runtime predates it. It covers provider
+dispatch only; other media stages, original calls, reconciliation/invocations and
+Supervisor coverage remain unfinished. No live quiescence or deployment is claimed.
+
+Native run `47399596365` passed all four jobs for `3c89ac9`, validating the
+participant IPC on both architectures. It predates the worker client and this
+provider-worker hook; those need their own native evidence.

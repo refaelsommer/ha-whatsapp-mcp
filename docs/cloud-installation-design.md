@@ -536,3 +536,41 @@ wrong credentials/kinds, lost admission/finish replies, malformed and ambiguous
 responses, private-path checks and delayed confirmation. No live caller uses this
 client yet. Original Go MCP participation, async worker ticket lifetimes,
 controller provisioning/recovery and invocation deferral remain unfinished.
+
+
+## Optional media-provider worker participation
+
+`MediaWorkers(..., maintenance={account: participant_client})` now supports an
+explicit per-account participant map. If supplied, it must cover exactly the
+worker accounts and provide admit/finish methods for every account. There is no
+automatic discovery or partial fallback. The default `None` preserves existing
+worker behavior; the installed daemon/service does not supply this option.
+
+For each pending verified job, the worker admits the stable job ID as `provider`
+before provider preflight or dispatch. The ticket spans the complete
+`controller.execute` call and its payload cleanup. Known terminal ledger states
+(succeeded, cancelled, expired, interrupted) record a known finish. Exceptions,
+unknown outcomes or nonterminal returns record unknown where possible and halt
+the worker. Lost admission confirmation prevents dispatch; failed finish recording
+leaves the ticket active. Neither path automatically creates a new ticket or
+repeats the send. Existing durable media claims remain the send-idempotency
+boundary; the maintenance ticket is additional lifecycle accounting.
+
+A stop occurring after admission but before claim can leave a verified media job
+and an unknown maintenance ticket. This deliberately requires review rather than
+silently recycling its ID. The controller supervisor must distinguish planned
+maintenance from service failure and resume only through the approved procedure;
+that lifecycle integration is not implemented by this hook.
+
+Eight fixtures combine the real ledger/payload/controller, background worker,
+Unix-socket server/client and fake provider. They cover both account labels,
+closed admission before preflight, drain during a blocked provider call, uncertain
+send, lost admission/outcome recording, nonterminal stop and incorrect bindings.
+The gate is held only after the known outcome is recorded in the successful drain
+case. None sends to WhatsApp or measures physical Pi cleanup.
+
+This is **provider dispatch participation only**. Receiving uploads, download
+jobs, original/legacy Go MCP calls, reconciliation workers, invocation deferral
+and Supervisor operations are not all covered. It cannot support a true live
+quiescence claim yet. No daemon option, credential provisioning or startup wiring
+activates the hook; published 0.1.33 images predate this optional source change.

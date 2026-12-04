@@ -778,3 +778,15 @@ No download tools have been enabled on either live cloud endpoint.
 
 This protects changes already observed in the archive; it cannot discover edits
 that WhatsApp has not yet delivered to the local archive. No live scope changed.
+
+### Incoming MCP interface — offline candidate
+
+- [x] Define begin/status/chunk/release tools with exact arguments, bounded
+  base64 chunks and a server-bound account/source. Nil registration is disabled.
+- [x] Pass SDK discovery and multi-chunk file integrity tests for Person A/B,
+  including invalid-argument and post-release denial checks; full Go suite passed.
+- [ ] Integrate authenticated cloud routing/startup and approval/catalog binding,
+  durable interruption reporting, native builds and owner-approved Dot tests.
+
+The tool contract is documented in `cloud-media-next-stage.md`; no live endpoint
+registration, plugin refresh, installation or permission change was performed.

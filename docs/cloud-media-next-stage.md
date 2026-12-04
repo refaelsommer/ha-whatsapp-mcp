@@ -237,7 +237,7 @@ and automatic expiry cleanup.
 These are direct candidate API tests; they do not prove authenticated remote MCP
 exposure. Jobs are process-local and cannot be recovered after restart.
 
-Pending: MCP schema/route registration with authentication and approval binding,
+Pending: authenticated route/startup integration and approval binding,
 durable interruption reporting, packaging the incoming cleanup patch, native validation, and explicitly approved
 independent Dot acceptance. No live download access was enabled.
 
@@ -257,3 +257,37 @@ zero provider sends. These checks do not reserve disk blocks across separate
 containers and cannot prevent another process from consuming space between the
 check and write. Shared storage budgeting and encrypted upload spool headroom
 remain production gates before large-file acceptance.
+
+## Candidate MCP download interface (not live)
+
+`RegisterDownloadJobTools` adds four tools only when explicitly passed an
+approved job manager. A nil manager leaves the catalog unchanged. The future
+startup path must register these only on the authenticated cloud server before
+exact catalog/policy binding. Registration itself supplies no authentication;
+no production startup path invokes it yet.
+
+| Tool | Required arguments | Result/use |
+| --- | --- | --- |
+| `media_download_begin` | `request_key`: 1–128 letters, digits, `_` or `-` | `{job, state:"queued"}`; keep key and job for retries |
+| `media_download_status` | `job` | `{job,state}`; ready also includes `metadata` with size, SHA-256, filename and MIME type |
+| `media_download_chunk` | `job`, integer `offset` ≥ 0, integer `limit` 1–262144 | `data_base64`, chunk `sha256`, `next_offset`, `eof` |
+| `media_download_release` | `job` | Terminal job state; repeated release is safe |
+
+All arguments are required as shown. Extra fields, nulls and duplicate JSON keys
+are rejected. Account, chat, message, URL, path and credentials are never caller
+arguments. The account and exact archived source are bound by trusted server
+configuration. Job IDs have the form `download_` followed by 32 lowercase hex
+characters. Chunk offset must not exceed the verified file size.
+
+Dot should poll until ready, verify each decoded chunk hash, append in offset
+order, follow `next_offset`, and verify full size/hash against ready metadata at
+EOF. Release after verification, or on abandonment. Treat failed, revoked,
+expired, released or missing jobs as unavailable; do not infer completion or
+start a replacement silently. These names are candidate names, not a claim that
+Dot can currently discover them in either private plugin.
+
+Full pinned Go integration passed with SDK discovery of exactly these four tools
+and a multi-chunk base64/hash round trip for both account configurations. Tests
+also rejected injected account fields, nulls, duplicate keys and reads after
+release. Remote tunnel discovery, authentication and restart reconciliation remain
+unverified for this interface.

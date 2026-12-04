@@ -15,6 +15,13 @@ This candidate additionally supports explicitly configured v2 upload jobs
 up to 24 hours; existing v1 limits and live policies are unchanged. See the
 [large-file timing gate](docs/media-transfer-budget.md) before selecting limits.
 
+Newer **unpublished source** adds optional managed shutdown, durable supervision
+records and offline invocation recovery. It is default-off and has not been
+installed on HA or included in that published bundle. Git updates alone do not
+update HA images or Dot's approved tool inventory. The
+[operator-only recovery guide](docs/cloud-invocation-recovery.md) is an offline
+maintenance reference, not a set of cloud tools or permission for Dot to run them.
+
 Experimental HAOS wrapper for [Stephan Meijer's whatsapp-mcp](https://github.com/StephanMeijer/whatsapp-mcp), pinned to 0.6.1. For authorized personal accounts only. Unofficial companion protocol may cause WhatsApp account restriction. No affiliation with WhatsApp or upstream.
 
 ## Start here — current behavior

@@ -7,11 +7,23 @@ no questions or blocked status while independent work remains.
 
 ## Engineering that can proceed without Dot
 
-Latest candidate integration: both generated parents now compose controller,
-publisher, media and backend startup/monitoring/shutdown behind the default-off
-maintenance switch, using pre-migrated account-bound registry state. Older notes
-below record the incremental stages. Approved cutover, full runtime coverage,
-recovery and Pi acceptance remain unfinished; installed apps are unchanged.
+Current unpublished source: both generated parents supervise controller,
+publisher, media and backend behind the default-off maintenance switch. Shutdown
+uses acknowledged admission closure, clean-exit checks and a durable runtime
+completion handshake. Invocation recovery has correlated inspection, exact saved
+review requests and an offline resume command. These changes are not included in
+the published 0.1.33 / 0.0.11 images or the last verified installed 0.1.30 / 0.0.8.
+
+The full Python suite passed 544 tests on integration source `96127db`. Native run
+`47428393294` is pending; earlier component/native runs passed. Keep the active
+[source/deployment status table](ha-cloud-implementation-plan.md#current-engineering-and-remaining-gates)
+current. Entries below are implementation history unless explicitly identified as
+remaining work; older phrases such as “unwired” describe their original stage.
+
+Next independent work is latest native/fault acceptance, trusted runtime/orphan
+recovery, complete preservation/image/health/recovery collectors, and the unified
+setup/consent/rollout experience. Approved cutover, actual Pi evidence, production
+Dot parity and Mac-off invocation/reply acceptance remain unfinished.
 
 - [ ] Resolve the large-file timing budget across admission, transport and
   cleanup. Current 256 KiB chunks require 7,630 sequential calls for 2 GB.

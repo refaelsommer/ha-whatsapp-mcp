@@ -32,8 +32,9 @@ Historical entries below retain their original dates and do not renew grants.
 | Installed services | Last verified account 0.1.30 / gateway 0.0.8; expired bounded pilots passed independently through Dot. | Fresh inspection; approved maintenance and new live scopes. |
 | Runtime candidate | 0.1.33 / 0.0.11 images published and registry-verified, source `df97487`; scoped original tools, candidate reactions and v2 media/recovery code. | Installation and account-specific production acceptance. Publishing operator code does not rebuild these images. |
 | Tool transport/permissions | Original catalog/schema preservation plus A/B synthetic TLS coverage for messages, mutations, groups, metadata, listings and original media. Native run `47396246193` passed all four jobs. | Every production parity-matrix row still requires appropriately scoped independent Dot evidence. |
-| Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; journal, transport, coordinator and explicit outcome reconciliation. Inventory native run `47396794368` passed all four jobs; combined planning has 329 local Python passes and native run `47397259608` passed all four jobs. | Installed setup/consent UI, trusted credential/collector wiring, immutable images, complete preserved-state snapshots, usable recovery verification and a held maintenance barrier. |
-| Maintenance candidate | Generated A/B parents compose controller, publisher, media and backend lifecycle; migrated registry selection and synthetic failure/stop coverage. 499 local Python tests pass; assembled parent run `47417926995` and corrected real-UID container run `47419576903` passed. | Latest ticket-origin native validation, approved state cutover, actual Pi UID/filesystem/recovery acceptance and all background/pairing paths before claiming a held live barrier. |
+| Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
+| Unpublished managed-runtime source | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Full Python suite: 544 passed on integration source `96127db`; native integration run `47428393294` pending. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Latest native result, complete lifecycle fault acceptance, reviewed publication/cutover and actual Pi/runtime coverage before claiming a held live barrier. These changes are not in published 0.1.33 images. |
+| Unpublished recovery source | Authenticated ticket origin, bounded correlated inspection, explicit unknown/terminal invocation review, saved exact requests and offline resume command. The preceding native runs through `47427562450` passed; no automatic replay or admission release. | Trusted supervisor/runtime-outcome review, orphan/unattributed ticket procedures, operational recovery UI and actual Pi failure/recovery evidence. |
 | Media/storage | Synthetic round trips, local/native storage and recovery fixtures; historical 35-byte live round trips. | Progressive actual cloud transfer measurements, Pi physical cleanup/resource inspection and approved fault/restart recovery. No two-way 2 GB claim. |
 | Invocation/reply | Owner/new-message/edit routing and account-local alias implementation; prepared direct probe. | Owner-context invocation → Slack wake → Dot authorized read/reply with physical Mac-off proof. Direct probes do not substitute. |
 
@@ -41,6 +42,24 @@ Use the [independent work queue](independent-work-queue.md) for unfinished
 engineering and the [consolidated acceptance handoff](cloud-remaining-acceptance.md)
 for unavoidable owner/Dot steps. The full goal remains active; preparation and
 native tests alone do not complete it. No HA notifications while the mute remains.
+
+The latest source integrates managed runtime responsibility, but the integration
+is **default-off, unpublished and uninstalled**. The 0.1.33 / 0.0.11 bundle row
+refers only to its immutable published source. An implementation note or Git push
+must never be read as a new image, deployed feature or renewed live grant.
+
+Immediate independent engineering priorities:
+
+1. Complete latest native acceptance and test interrupted managed lifecycle paths,
+   including retained runtime uncertainty and account-specific recovery.
+2. Finish trusted recovery and preserved-state/image/health collectors; join them
+   to the reviewed rollout coordinator without replacing observations with flags.
+3. Complete the one-installation setup/consent and recovery experience, account
+   extension path, reviewed candidate publication and consolidated instructions.
+
+Fresh deployment/live grants, physical Pi inspection/fault tests, production tool
+parity, large cloud transfers and Mac-off invocation/reply acceptance remain
+external gates. None is waived by the local shutdown/recovery implementation.
 
 ## Status
 

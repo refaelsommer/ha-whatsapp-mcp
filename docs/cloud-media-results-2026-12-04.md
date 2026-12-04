@@ -76,3 +76,18 @@ Do not repeat blind refresh/publication attempts. Next diagnostic: a fresh Dot
 conversation with the same two plugins, checking tool descriptions before any
 call. This is a hypothesis about runtime metadata lifetime, not a verified fix.
 Server grants and expiry stay unchanged; no permission conflict is bypassed.
+
+### Codex conversation metadata-only observation (13:25 UTC)
+
+Inspection of the available tool metadata, without executing any WhatsApp tool,
+found only `connection_status`, `resolve_chat_reference` and `recent_messages`
+for each account. Neither namespace exposed `media_download_begin`. Their scope
+paragraphs still specified the original read expiry `2026-12-04T12:12:53Z` and
+"No cloud writes or media." Neither contained the DOWNLOAD phase, either approved
+receipt, or the expected `14:02:47Z` expiry. Both were reported STALE, with the
+qualification that the requested download tool itself was absent.
+
+This observation is specific to this existing Codex conversation. It does not
+verify a fresh Dot conversation, change the server grant, or establish the cause
+of metadata propagation delays. No live call, download, or permission change
+was performed.

@@ -24,41 +24,39 @@ Implementation and independent cloud acceptance remain pending; see the
 
 ## Status
 
-Gateway **0.0.8** and both account apps **0.1.30** are installed and started.
-The bounded media download pilot is active until **14:02:47Z** on Dec 4.
-Independent Dot upload acceptance passed for both accounts; uploads are disabled.
-Direct five-tool download discovery and health pass; independent download and
-cleanup acceptance remain pending.
-The following original-read window is historical and has been replaced:
-The renewed owner-approved original-tool read window is
-**2026-12-04T12:18:18Z through 13:18:18Z** (exclusive; 14:18:18–15:18:18 local).
-The prior window expired correctly; Dot confirmed it was not run. This renewal
-changes only the protected policy dates/approval IDs and briefly restarted A/B.
-Both cloud status calls and direct TLS scope/isolation checks pass. Independent
-Dot original-tool acceptance **passed for both accounts at 12:43:53–12:44:22 UTC**:
-paired identity, exact scoped fixtures and emoji preservation, no truncation,
-and four server-side negative scope checks. See the recorded
-[execution evidence](dot-original-read-acceptance.md#independent-execution-evidence--renewed-window-pass).
-Both existing tunnels now route to separate authenticated `/cloud/mcp` endpoints.
-Each refreshed private plugin exposes exactly `connection_status`,
-`resolve_chat_reference`, and `recent_messages`. Reads are restricted to the
-verified self-chat and the fixed 10:46–10:47 UTC minute containing the completed
-text fixtures. Existing recipients, backend flags, Mac endpoints and tunnel
-identities are preserved. No cloud writes or media are enabled.
+As of **2026-12-04 13:25 UTC**, gateway **0.0.8** and both account apps
+**0.1.30** remain the last verified deployment. The approved receipt-bound
+media download window ends at **14:02:47 UTC** today; no renewal is implied.
+Uploads are disabled. Direct server discovery previously verified only
+`connection_status` and `media_download_begin/status/chunk/release` for this phase.
+This does not establish the tool inventory visible in a particular cloud client.
 
-Independent Dot text acceptance previously **passed for both accounts**; see
-[text evidence](cloud-text-results-2026-12-04.md). Those pilot write grants are now
-disabled and their receipt ledger retained. Independent acceptance on the new
-original-tool route was **not run** in the first window. The owner approved the
-renewed window above; independent Dot results passed as recorded above. Use the exact
-[Dot read handoff](dot-original-read-acceptance.md); no grant renewal is implied.
+Independent Dot evidence has passed synthetic transport, bounded live reads,
+bounded text sends, original-tool reads (including exact text emoji preservation),
+and the two bounded 35-byte media uploads. Download execution and physical payload
+cleanup verification remain **pending**. See [media evidence](cloud-media-results-2026-12-04.md)
+and [the exact download handoff](dot-media-download-acceptance.md).
 
-Synthetic transfers and scoped cloud reads previously passed; see
-[synthetic evidence](cloud-synthetic-results-2026-12-04.md) and
-[read evidence](cloud-read-results-2026-12-04.md). Text candidate validation passed
-86 Python tests, five Go package suites, both native architectures and anonymous
-release artifact integrity/provenance checks. Media and full capability parity
-remain incomplete; physical Mac-off/restart/Slack-wake acceptance remains pending.
+**Current blocker:** saved plugin descriptions and published versions identify
+the DOWNLOAD phase, but Dot still reports an embedded upload-only paragraph.
+A metadata-only inspection in this Codex conversation found an even older
+three-read-tool inventory, with expiry 12:12:53 UTC and no `media_download_begin`.
+This is evidence of stale metadata in this conversation, not proof that a new
+Dot conversation fixes discovery. Do not bypass conflicting authorization prose,
+repeat blind publication, or infer download success from upload receipts.
+
+Historical acceptance records (these grants do not authorize current calls):
+
+- [Synthetic transport](cloud-synthetic-results-2026-12-04.md).
+- [Scoped reads](cloud-read-results-2026-12-04.md).
+- [Bounded text sends](cloud-text-results-2026-12-04.md).
+- [Original-tool reads](dot-original-read-acceptance.md#independent-execution-evidence--renewed-window-pass):
+  both accounts passed at 12:43:53–12:44:22 UTC under the renewed read grant.
+
+Existing account recipients, legacy Mac endpoints and separate tunnel identities
+are preserved. Full capability parity, production storage/recovery gates and
+physical Mac-off/restart/Slack-wake acceptance remain incomplete. No current
+small-file result establishes 2 GB transfer support.
 
 **Architecture correction:** ordinary upstream tools will use a thin authenticated
 MCP relay, preserving upstream discovery/schemas and existing implementations.
@@ -76,7 +74,7 @@ configuration and layer-integrity checks all passed. Actual A/B catalog snapshot
 each contain 34 tools. Inactive private three-tool manifests passed the production
 Go parser against those catalogs. Owner approval was received and the verified images/configurations were deployed.
 Both account endpoints and refreshed private plugin catalogs passed deployment
-checks; independent Dot execution is pending.
+checks; independent original-tool read acceptance subsequently passed as recorded above.
 See [candidate artifacts](cloud-candidate-artifacts.md) and
 [the scoped cutover proposal](cloud-direct-cutover-plan.md).
 Research: [architecture research](ha-always-on-research.md).
@@ -1080,3 +1078,13 @@ retry or foreign-job existence disclosure. Targeted real-coordinator/Unix HTTP
 bridge tests pass. Live release unchanged. Dot reports runtime metadata still
 stale after version publication; fresh-conversation discovery is the next
 diagnostic, not yet verified.
+
+### Combined local regression verification after metadata observation
+
+At candidate revision `2470874`, all 148 Python tests passed and the synthetic
+cloud-scope integration runner with `--reactions` passed all five patched Go
+packages (MCP server, aliases, store, WhatsApp event handling and server startup).
+This jointly covers the newer structured media errors and foreign-parent reaction
+regression at the local test level. It is not a native ARM64/AMD64 image run,
+live WhatsApp call, download acceptance result or storage cleanup proof.
+No deployment or permission change accompanied these tests.

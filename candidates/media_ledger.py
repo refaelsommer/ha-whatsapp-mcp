@@ -111,6 +111,13 @@ class MediaLedger:
                 raise TransferError('Transfer policy changed')
             return self._view(row)
 
+    def pending(self, account, fingerprint):
+        with self.lock, self.db:
+            self._expire()
+            rows = self.db.execute("SELECT job FROM transfers WHERE account=? AND fingerprint=? AND state='verified' ORDER BY rowid LIMIT 64",
+                                   (identifier(account), fingerprint)).fetchall()
+            return [row['job'] for row in rows]
+
     def verified(self, account, job, size, sha256):
         with self.lock, self.db:
             self._expire(); row = self._row(account, job)

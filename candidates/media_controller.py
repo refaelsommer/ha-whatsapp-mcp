@@ -91,7 +91,7 @@ class MediaController:
         if result['state'] != 'dispatching': self.payloads.release(self.grant.account, job)
         return result
 
-    def execute(self, job):
+    def execute(self, job, should_stop=lambda: False):
         g = self.grant
         status = self.status(job)
         if status['state'] != 'verified': return status
@@ -103,8 +103,13 @@ class MediaController:
             if not self.payloads.status(g.account, job)['ready']:
                 raise TransferError('Payload unavailable')
         except Exception:
+            # Another worker may have claimed/completed this same job while
+            # preflight was running and already released its payload.
+            current = self.status(job)
+            if current['state'] != 'verified': return current
             self.cancel(job)
             raise TransferError('Media dispatch preflight failed') from None
+        if should_stop(): return self.status(job)
         if not self.ledger.claim(g.account, job, self.fingerprint): return self.status(job)
         try:
             def read_chunk(offset, limit):

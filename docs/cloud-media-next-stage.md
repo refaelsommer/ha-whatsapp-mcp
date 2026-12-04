@@ -181,6 +181,19 @@ A/B jobs and changed-policy denial, and expiry without a send. All 17 matching
 Python media tests pass. No WhatsApp account or cloud transport was used.
 
 The exact-file grant is acceptance scaffolding, not the eventual full media API.
-Still required: authenticated MCP schemas/routing, worker scheduling, actual
+Still required: authenticated MCP schemas/routing, production worker wiring, actual
 provider transport, cancellation/claim races and crash-injection, incoming media
 jobs, cleanup checks on HA, measured tunnel ceilings and owner-approved Dot tests.
+
+`candidates/media_workers.py` now provides the offline scheduler: one worker per
+immutable account binding, bounded polling, periodic payload expiry sweeps, and
+stop/drain reporting. Status calls do not wait for provider completion. A stop
+request prevents new claims; an in-flight send must finish or be reconciled after
+process death. A failed ledger/policy operation halts dispatch rather than retrying
+uncertain work. Production providers must enforce network deadlines.
+
+Two additional integration tests cover simultaneous executions producing one
+provider call, and a blocked fake provider while status/cancel remain responsive.
+Cancellation during dispatch does not claim the message was unsent; stop reports
+an undrained worker until the provider completes. All 19 matching Python media
+tests pass. Worker scheduling is not yet connected to any live MCP endpoint.

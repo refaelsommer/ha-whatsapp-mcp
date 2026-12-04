@@ -4,11 +4,14 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, str(Path(__file__).parents[1] / 'candidates'))
 from media_controller import MediaController, MediaGrant
 from media_ledger import MediaLedger, TransferError
 from media_payload import PayloadPool, PayloadError
+from media_workers import MediaWorkers
 
 
 class FakeProvider:
@@ -78,6 +81,37 @@ class MediaControllerTests(unittest.TestCase):
         self.assertEqual(self.controller.execute(job)['state'],'expired')
         self.assertEqual(self.provider.calls,0)
         with self.assertRaises(PayloadError):self.pool.status('person-a',job)
+
+    def test_simultaneous_execution_claims_once(self):
+        job=self.ready();barrier=threading.Barrier(2)
+        def preflight(grant):
+            barrier.wait(timeout=2)
+            return True
+        self.provider.preflight=preflight
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            results=list(executor.map(lambda _:self.controller.execute(job),range(2)))
+        self.assertEqual(self.provider.calls,1)
+        self.assertEqual(self.controller.status(job)['state'],'succeeded')
+
+    def test_background_send_keeps_status_responsive_and_drains(self):
+        job=self.ready();entered=threading.Event();release=threading.Event()
+        original=self.provider.send
+        def send(grant,read_chunk):
+            entered.set()
+            if not release.wait(2):raise RuntimeError('fake provider timeout')
+            return original(grant,read_chunk)
+        self.provider.send=send
+        workers=MediaWorkers([self.controller],interval=0.01)
+        try:
+            workers.start();self.assertTrue(entered.wait(2))
+            self.assertEqual(self.controller.status(job)['state'],'dispatching')
+            self.assertEqual(self.controller.cancel(job)['state'],'dispatching')
+            self.assertFalse(workers.stop(timeout=0))
+            release.set();self.assertTrue(workers.stop(timeout=2))
+            self.assertEqual(self.controller.status(job)['state'],'succeeded')
+            self.assertEqual(self.provider.calls,1)
+        finally:
+            release.set();workers.stop(timeout=2)
 
 
 if __name__ == '__main__':unittest.main()

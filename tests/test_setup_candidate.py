@@ -58,6 +58,7 @@ class SetupCandidateTests(unittest.TestCase):
                 self.assertEqual(module.main(),1)
             self.assertEqual(len(children),3)
             self.assertNotIn(b'PRIVATE',panel.call_args.args[0])
+            self.assertTrue(panel.call_args.kwargs['drop_privileges'])
             children.clear()
             with patch.object(module.Path,'read_text',return_value=json.dumps(options)),patch.object(module.signal,'signal'),\
                  patch.object(module,'wait_for_server'),patch.object(module.subprocess,'Popen',side_effect=launch),\

@@ -47,7 +47,7 @@ def prepare_gateway(repo, output, *, setup_panel=False):
             'from gateway_routes import gateway_routes\nfrom setup_supervisor import SetupChild\nfrom setup_view import gateway_page\nfrom cloud_maintenance_gate import MaintenanceError')
         source=replace_once(source,'    children=[]','    panel=None\n    children=[]')
         source=replace_once(source,"        children.append(subprocess.Popen([sys.executable,'/app/pilot.py']))", """        try:
-            panel=SetupChild(gateway_page({'person-'+a:options.get('person_'+a+'_route_mode','pilot') for a in ('a','b')}))
+            panel=SetupChild(gateway_page({'person-'+a:options.get('person_'+a+'_route_mode','pilot') for a in ('a','b')}),drop_privileges=True)
         except MaintenanceError:
             print('Setup review unavailable; cloud routes remain independent.',flush=True)
         children.append(subprocess.Popen([sys.executable,'/app/pilot.py']))""")

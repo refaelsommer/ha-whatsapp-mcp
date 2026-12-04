@@ -1862,3 +1862,21 @@ presentation UID/filesystem permissions. Nothing is yet wired into gateway
 startup, copied into a published image or exposed by HA ingress metadata. Trusted
 redacted view production, candidate wiring and visual/live routing acceptance
 remain required before the setup panel is usable.
+
+
+### Optional panel identity boundary
+
+The optional gateway setup profile now requests UID/GID 65531 using subprocess
+identity parameters (no shell or threaded `preexec_fn`), clears supplementary
+groups, sets umask 0077, closes inherited descriptors and starts from `/`.
+Selection requires a Linux root parent; unsupported/non-root launch fails closed
+for the panel while existing gateway routes continue. No root fallback is used.
+The generic launcher retains its unchanged non-privileged fixture mode when the
+explicit option is omitted; the assembled gateway always selects the dropped
+identity. Native CI verifies actual process UID/GID, empty groups, zero effective
+capabilities, readiness and graceful shutdown inside the candidate image.
+
+This does not yet guarantee all gateway credentials are inaccessible: filesystem
+modes, shared process/network namespace and deployed HA options must be reviewed
+separately. It grants no Supervisor, Core or Docker permissions. No installed
+runtime identity has changed.

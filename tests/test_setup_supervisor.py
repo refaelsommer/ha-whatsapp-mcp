@@ -45,3 +45,19 @@ class SetupSupervisorTests(unittest.TestCase):
                 with self.assertRaises(MaintenanceError):SetupChild(page)
             with self.assertRaises(MaintenanceError):SetupChild(b'x',port=True)
             launch.assert_not_called()
+
+    def test_privileged_profile_fails_closed_before_launch(self):
+        with patch('setup_supervisor.subprocess.Popen') as launch:
+            with self.assertRaises(MaintenanceError):SetupChild(b'x',drop_privileges=1)
+            with patch('setup_supervisor.sys.platform','linux'),patch('setup_supervisor.os.geteuid',return_value=501):
+                with self.assertRaises(MaintenanceError):SetupChild(b'x',drop_privileges=True)
+            launch.assert_not_called()
+
+    def test_privileged_profile_sets_identity_without_inherited_groups(self):
+        class StopFixture(Exception):pass
+        with patch('setup_supervisor.sys.platform','linux'),patch('setup_supervisor.os.geteuid',return_value=0),\
+             patch('setup_supervisor.subprocess.Popen',side_effect=StopFixture()) as launch:
+            with self.assertRaises(MaintenanceError):SetupChild(b'x',drop_privileges=True)
+        kw=launch.call_args.kwargs
+        self.assertEqual((kw['user'],kw['group'],kw['extra_groups'],kw['umask']),(65531,65531,(),0o077))
+        self.assertTrue(kw['close_fds']);self.assertEqual(kw['cwd'],'/')

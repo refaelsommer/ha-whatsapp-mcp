@@ -14,7 +14,7 @@ completion handshake. Invocation recovery has correlated inspection, exact saved
 review requests and an offline resume command. These changes are not included in
 the published 0.1.33 / 0.0.11 images or the last verified installed 0.1.30 / 0.0.8.
 
-The latest full Python suite ran 598 tests: 597 passed and 1 Linux-only skip. Integrated lifecycle native run
+The latest full Python suite ran 603 tests: 602 passed and 1 Linux-only skip. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
 on ARM64 and AMD64. Offline runtime-review run `47429463688` also passed. Container-exit observation run `47430139661` passed on `1308e06`. Keep the active
 [source/deployment status table](ha-cloud-implementation-plan.md#current-engineering-and-remaining-gates)
@@ -665,3 +665,9 @@ fixed route review; default profile is unchanged. Desktop/mobile visual review
 passed. CI now builds the optional image and exercises its actual child without
 network. Next: verify native profile results, presentation OS/filesystem isolation,
 full trusted setup observations and external approved coordinator/consent flow.
+
+
+Optional setup profile now requests a dedicated unprivileged presentation UID/GID,
+clears supplementary groups and inherited descriptors, and fails closed without
+root fallback. Local focused/full tests passed. Native actual identity checks are
+pending; filesystem credential isolation and live ingress remain separate gates.

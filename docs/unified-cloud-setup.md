@@ -259,8 +259,19 @@ Panel startup failure does not prevent tunnel startup; a failed presentation
 child is stopped without automatically restarting it. Parent shutdown reaps the
 panel and cleans route certificate files.
 
-This is a gateway route review, not the completed installer. Presentation OS
-identity/filesystem restrictions, trusted full setup observations, external
+The optional profile requires a Linux root parent to launch presentation with
+UID/GID 65531, no supplementary groups, restrictive umask, closed inherited file
+descriptors and working directory `/`. Failure to establish that identity disables
+the panel; it never falls back to a root presentation process. Other gateway
+services retain their existing identities. The page still receives only HTML
+through stdin and a minimal environment.
+
+This identity change is not a filesystem sandbox: world-readable container files
+and shared networking remain accessible to that UID. Full credential-file
+permissions, process visibility and actual HA deployment still need review.
+
+This is a gateway route review, not the completed installer. Presentation
+filesystem restrictions, trusted full setup observations, external
 coordinator/consent wiring and actual HA ingress acceptance remain unfinished.
 Local visual checks passed at 1280px and 390px; native profile build/runtime
 verification is tracked in the implementation plan. Do not install this profile

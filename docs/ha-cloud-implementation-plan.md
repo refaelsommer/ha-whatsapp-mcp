@@ -3568,3 +3568,7 @@ substitutes; they do not claim actual HA privilege switching or live operation.
 Approved cutover, full background/pairing coverage, recovery and Pi acceptance
 remain unfinished. No HA install, runtime grant, credential, live send or notification
 changed, and root published versions remain unchanged.
+
+Native run `47417926995` is queued for
+`572735cf2a84437edc6a0860e119109703f7b2ef`, including assembled A/B managed
+startup/shutdown and generated-parent tests. Result pending; no publication or deployment.

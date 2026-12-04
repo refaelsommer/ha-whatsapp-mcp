@@ -50,6 +50,15 @@ class MediaControllerTests(unittest.TestCase):
         self.assertEqual(self.provider.calls,1)
         with self.assertRaises(PayloadError):self.pool.status('person-a',job)
 
+    def test_new_request_key_cannot_duplicate_exact_file_approval(self):
+        job=self.ready()
+        with self.assertRaises(TransferError):self.controller.begin('different_key')
+        self.provider.lose_response=True
+        self.assertEqual(self.controller.execute(job)['state'],'unknown_outcome')
+        with self.assertRaises(TransferError):self.controller.begin('another_key')
+        self.assertEqual(self.controller.begin('request')['job'],job)
+        self.assertEqual(self.provider.calls,1)
+
     def test_lost_response_is_unknown_and_never_replayed(self):
         job=self.ready();self.provider.lose_response=True
         self.assertEqual(self.controller.execute(job)['state'],'unknown_outcome')

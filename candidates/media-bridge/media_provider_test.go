@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -26,6 +27,7 @@ type streamProviderFake struct {
 	uploaded     []byte
 	delivered    int
 	wrongReceipt bool
+	loseResponse bool
 }
 
 func (f *streamProviderFake) SendMedia(ctx context.Context, recipient string, media wa.OutgoingMedia) (store.Message, error) {
@@ -35,6 +37,9 @@ func (f *streamProviderFake) SendMedia(ctx context.Context, recipient string, me
 	}
 	f.uploaded = data
 	f.delivered++
+	if f.loseResponse {
+		return store.Message{}, errors.New("fixture: accepted send lost receipt")
+	}
 	if f.wrongReceipt {
 		return store.Message{MessageID: "wrong", ChatJID: "other", FromMe: true}, nil
 	}

@@ -62,7 +62,7 @@ class MediaController:
 
     def begin(self, request_key):
         self._active(); g = self.grant
-        status = self.ledger.begin(g.account, request_key, self.fingerprint, g.size, g.sha256, g.expires)
+        status = self.ledger.begin(g.account, request_key, self.fingerprint, g.size, g.sha256, g.expires, single_use=True)
         if status['state'] == 'receiving':
             try:
                 self.payloads.begin(g.account, status['job'], g.size, g.sha256,

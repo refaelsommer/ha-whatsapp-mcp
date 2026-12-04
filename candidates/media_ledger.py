@@ -76,8 +76,9 @@ class MediaLedger:
         # Never erase or rewrite evidence of a dispatched/uncertain send.
         self.db.execute("UPDATE transfers SET state='expired' WHERE expires<=? AND state IN ('receiving','verified')", (self.clock(),))
 
-    def begin(self, account, request_key, fingerprint, size, sha256, expires):
+    def begin(self, account, request_key, fingerprint, size, sha256, expires, *, single_use=False):
         identifier(account); identifier(request_key)
+        if type(single_use) is not bool: raise TransferError('Invalid transfer scope')
         if (any(not isinstance(v, str) or not re.fullmatch(r'[a-f0-9]{64}', v) for v in (fingerprint, sha256))
                 or type(size) is not int or not 0 <= size <= 2_000_000_000
                 or type(expires) not in (int, float) or not math.isfinite(expires)):
@@ -89,6 +90,10 @@ class MediaLedger:
                 if any(old[k] != v for k, v in [('fingerprint', fingerprint), ('size', size), ('sha256', sha256), ('expires', expires)]):
                     raise TransferError('Conflicting transfer retry')
                 return self._view(old)
+            if single_use and self.db.execute(
+                    'SELECT 1 FROM transfers WHERE account=? AND fingerprint=? LIMIT 1',
+                    (account, fingerprint)).fetchone() is not None:
+                raise TransferError('Exact-file approval already has a job; reuse its request key')
             if not 0 < expires - self.clock() <= 3600:
                 raise TransferError('Transfer grant expired or invalid')
             if self.db.execute('SELECT count(*) FROM transfers').fetchone()[0] >= self.capacity:

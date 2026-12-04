@@ -698,3 +698,9 @@ This is unshipped work; the approved original-tool read scope is unchanged.
   and gateway metadata are preserved. Child gets no MCP/tunnel credentials.
 - [ ] Run native ARM64/AMD64 candidate image checks, review rollback/grant proposal,
   then request owner approval before any live media deployment or send.
+
+- [x] Both-account complete-flow lost-confirmation tests preserve unknown outcomes,
+  return no receipt and do not resend on retries. Exact-file acceptance grants now
+  allow one job even if the caller changes request key. Local tests pass.
+- [ ] Re-run native CI at the single-use-fix revision before selecting release
+  artifacts. Run 47330612157 is for earlier source b3f2425, not this later change.

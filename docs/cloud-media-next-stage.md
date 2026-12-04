@@ -438,3 +438,26 @@ provisioning/build-context tests and metadata-preservation tests pass. CI import
 all packaged media startup modules in each native image to catch packaging gaps.
 Native image builds, deployment, scoped media approval and independent Dot tests
 remain pending. This is a source candidate, not a claim of live media availability.
+
+## Ambiguous delivery and single-use acceptance approval
+
+The complete local test now runs success **and** lost-confirmation scenarios for
+both accounts. The fake WhatsApp backend accepts the bytes but fails to return a
+receipt in the latter case. The controller reports `unknown_outcome`, returns no
+invented receipt, and repeated begin/commit calls do not dispatch another send.
+Both scenarios retain exactly one fake delivery and release payloads on shutdown.
+
+An exact-file acceptance grant now permits only one job per account/fingerprint.
+Changing the request key cannot create another copy, including after an uncertain
+outcome. The ledger applies this rule atomically when the controller begins a job;
+identical retries return the original job. A new intended transfer after a failed,
+cancelled or interrupted job requires a separately approved grant, rather than
+circumventing the one-file acceptance bound with a new key. This is the bounded
+pilot contract; the eventual general media API still needs explicit operation
+scope and reconciliation semantics.
+
+All 35 Python media tests and five pinned Go package suites pass locally with
+this change. It is newer than native run `47330612157`, which tests pushed commit
+`b3f2425`: ARM64 completed successfully while AMD64 was still building account
+images at the last check. That run cannot prove native validation of this newer
+single-use change; a new exact-revision run is required before release.

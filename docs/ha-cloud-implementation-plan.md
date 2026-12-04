@@ -1069,3 +1069,8 @@ open/unlinked payload detection, retained metadata exclusion and inconclusive
 missing inspection surfaces. Live storage verification is still pending: HA's
 SSH/Web Terminal app currently reports error. Dot download acceptance is pending;
 no further attention notification duplicates the existing request.
+
+Metadata recovery: published private plugin metadata-only versions A 1.0.2 and
+B 1.0.1 using the existing editor after repeated tool refreshes left stale runtime
+paragraphs. Installed versions and correct download descriptions verified.
+Dot must confirm propagation; no scope/expiry extension or HA restart occurred.

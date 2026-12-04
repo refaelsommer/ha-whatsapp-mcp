@@ -58,3 +58,15 @@ server-generated, read-only authorization-status contract (no credentials or
 unrelated source identifiers). Stable plugin descriptions should point clients to
 that contract. This is a future reviewed change, not a claim that such a tool is
 currently deployed or permission to ignore a client-side authorization conflict.
+
+### Metadata-only plugin publication
+
+After repeated tool refreshes, Dot identified the stale scope paragraph inside
+individual tool descriptions. The plugin editor exposed a separate Save and
+publish workflow. Both plugin manifests already contained the correct download
+scope and app binding. Only manifest version changed: Person A 1.0.1 → 1.0.2;
+Person B 1.0.0 → 1.0.1. Both publication dialogs reported "New version published",
+and installed settings show those versions with the exact download receipts.
+No app/tunnel identity, permissions, credentials, server image or expiry changed.
+Runtime propagation and download acceptance still require Dot's independent check;
+do not claim publication itself fixed the runtime descriptions.

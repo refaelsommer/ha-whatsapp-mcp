@@ -1279,3 +1279,19 @@ deduplicated bytes, clean after removal and inconclusive when the account temp
 directory is absent. This correction is later than native run `47349198746`'s
 source revision; that run does not validate it. No inspection on HA or cleanup
 claim is implied by these synthetic tests.
+
+### Native candidate validation PASS through `0e390cf`
+
+[Run 47349198746](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47349198746)
+completed successfully on ARM64 and AMD64 with reactions enabled. Logs confirm
+151 Python tests per architecture and all five patched Go package suites; both
+account candidate images, the gateway candidate, pinned tunnel/TLS integration,
+container isolation and Nginx checks completed successfully. This includes the
+authorization-status startup integration and poll scope tests. The later account
+TMPDIR audit correction has four passing local tests but is outside this run.
+No images were published or installed and no live grants were changed.
+
+The Dot guide now includes proposed stable plugin wording and an exact-policy
+fingerprint handoff. This remains an uninstalled candidate workflow and still
+requires explicit activation and independent Dot acceptance. Download results
+and physical HA cleanup remain unverified; native builds do not replace them.

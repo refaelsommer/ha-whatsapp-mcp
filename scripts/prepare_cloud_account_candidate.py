@@ -121,7 +121,7 @@ def prepare(repo, output, account, revision, *, reactions=False):
         entrypoint = replace_once(entrypoint, '    # Local event datagrams',
             '    configure_reactions(cfg, cloud_ready, env)\n    # Local event datagrams')
     entrypoint = replace_once(entrypoint, 'from media_supervisor import MediaChild, finish_media_children',
-        'from media_supervisor import MediaChild, finish_media_children\nfrom maintenance_supervisor import MaintenanceChild\nfrom invocation_supervisor import InvocationChild\nfrom invocation_registry import load_registry\nfrom managed_runtime import wait_managed_backend, finish_managed_children')
+        'import sys\nfrom media_supervisor import MediaChild, finish_media_children\nfrom maintenance_supervisor import MaintenanceChild\nfrom invocation_supervisor import InvocationChild\nfrom invocation_registry import load_registry\nfrom managed_runtime import wait_managed_backend, finish_managed_children')
     entrypoint = replace_once(entrypoint, '    cfg = options()',
         "    cfg = options()\n    maintenance_enabled = os.environ.get('HA_DOT_MAINTENANCE_ENABLED') == 'true'")
     entrypoint = replace_once(entrypoint, '    registry_path = DATA / "slack-watch-chats.json"',
@@ -156,7 +156,7 @@ def prepare(repo, output, account, revision, *, reactions=False):
     entrypoint = replace_once(entrypoint, '        code = proc.wait()\n        media_child.stop()',
         '        code = wait_managed_backend(proc, controller_child, publisher_child, managed_stop, media_child) if maintenance_enabled else proc.wait()\n        if not maintenance_enabled: media_child.stop()')
     entrypoint = replace_once(entrypoint, '        finish_media_children(media_child, proc, media_owner)',
-        '        try:\n            finish_managed_children(controller_child, publisher_child, media_child, proc, media_owner)\n        finally:\n            if event_socket is not None: event_socket.close()')
+        '        try:\n            finish_managed_children(controller_child, publisher_child, media_child, proc, media_owner, failure_pending=sys.exc_info()[0] is not None)\n        finally:\n            if event_socket is not None: event_socket.close()')
     compile(entrypoint, str(output / 'run.py'), 'exec')
     (output / 'run.py').write_text(entrypoint)
     config = (output / 'config.yaml').read_text()

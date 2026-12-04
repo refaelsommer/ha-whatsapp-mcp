@@ -32,6 +32,7 @@ class ManagedEntrypointTests(unittest.TestCase):
             module.DATA=data;module.UID=os.getuid();module.GID=os.getgid()
             order=[];controller,publisher,media,owner=[Mock() for _ in range(4)]
             controller.request_drain.side_effect=lambda:order.append('drain')
+            controller.confirm_workers_stopped.side_effect=lambda:order.append('confirmed')
             controller.stop.side_effect=lambda:order.append('controller-exit') or True
             publisher.stop.side_effect=lambda:order.append('publisher-exit') or True
             media.stop.side_effect=lambda:order.append('media-exit') or True
@@ -67,21 +68,23 @@ class ManagedEntrypointTests(unittest.TestCase):
                  patch.object(module.http.server,'ThreadingHTTPServer'), \
                  patch.object(module.threading.Thread,'start'),patch.object(module.signal,'signal',side_effect=lambda event,handler:handlers.__setitem__(event,handler)):
                 if publisher_failure:
-                    with self.assertRaisesRegex(ValueError,'synthetic publisher'):module.main()
+                    with self.assertRaises(MaintenanceError):module.main()
                     spawn.assert_not_called();controller.stop.assert_called_once()
-                    self.assertEqual(order,['controller-start','publisher-start','drain','controller-exit','owner-release'])
+                    self.assertEqual(order,['controller-start','publisher-start','drain','controller-exit'])
+                    controller.confirm_workers_stopped.assert_not_called();owner.close.assert_not_called()
                     return
                 if media_failure:
                     with self.assertRaises(MaintenanceError):module.main()
                     self.assertEqual(spawn.call_count,1 if media_failure=='runtime' else 0)
                     controller.request_drain.assert_called_once();publisher.stop.assert_called_once()
                     media.stop.assert_called_once();controller.stop.assert_called_once();owner.close.assert_not_called()
+                    controller.confirm_workers_stopped.assert_not_called()
                     self.assertEqual(media.check.call_count,2 if media_failure=='runtime' else 1)
                     return
                 self.assertEqual(module.main(),0)
                 if stop_during_start:
                     spawn.assert_not_called();publisher_factory.assert_not_called()
-                    self.assertEqual(order,['controller-start','drain','controller-exit','owner-release'])
+                    self.assertEqual(order,['controller-start','drain','confirmed','controller-exit','owner-release'])
                     return
                 runtime_env=spawn.call_args.kwargs['env']
                 expected=destination/'slack-watch-chats.json' if enabled else legacy
@@ -89,7 +92,7 @@ class ManagedEntrypointTests(unittest.TestCase):
                 if enabled:
                     self.assertEqual(runtime_env['HA_DOT_MAINTENANCE_ACCOUNT'],'person-'+account)
                     self.assertEqual(order[:4],['controller-start','publisher-start','media-start','backend-start'])
-                    self.assertEqual(order[-5:],['drain','publisher-exit','media-exit','controller-exit','owner-release'])
+                    self.assertEqual(order[-6:],['drain','publisher-exit','media-exit','confirmed','controller-exit','owner-release'])
                     controller.check.assert_called_once();publisher.check.assert_called_once()
                     self.assertEqual(media.check.call_count,2)
                     self.assertEqual(controller_factory.call_args.args[0],'person-'+account)

@@ -93,3 +93,10 @@ and investigate; errors do not echo private request values. Do not reset/delete
 state, repeatedly resend an unknown outcome, or release maintenance merely
 because reconciliation succeeded. Operator UI, full maintenance coverage and
 physical Pi recovery acceptance remain unfinished.
+
+
+A `supervisor` ticket with a `runtime_` ID records an interrupted managed process
+lifetime. It is intentionally not mapped to an invocation queue batch. Establish
+actual worker/container shutdown and review account-operation uncertainty before
+resolving it through the trusted controller recovery procedure. Do not submit it
+to this invocation review command or infer a Slack outcome from its presence.

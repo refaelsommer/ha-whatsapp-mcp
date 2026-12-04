@@ -15,6 +15,7 @@ from cloud_maintenance_provision import open_controller
 
 READY = 'maintenance_controller_ready'
 DRAINED = 'maintenance_admission_closed'
+WORKERS_STOPPED = 'maintenance_workers_stopped'
 
 
 def component_roles(*, cloud=False, download=False, media=False, archive=False, publisher=False):
@@ -30,11 +31,15 @@ def component_roles(*, cloud=False, download=False, media=False, archive=False, 
 
 
 def run(directory, account, components, stop, ready, *, drain_timeout=30, recover_stale=False,
-        drain_requested=None,drained=None):
+        drain_requested=None,drained=None,track_runtime=False,workers_stopped=None,confirmed=None):
     if type(drain_timeout) not in (int, float) or not math.isfinite(drain_timeout) or not 0 <= drain_timeout <= 60:
         raise MaintenanceError('Invalid maintenance drain deadline')
+    if type(track_runtime) is not bool or (track_runtime and
+            (drain_requested is None or workers_stopped is None or not callable(confirmed))):
+        raise MaintenanceError('Invalid supervision confirmation channel')
     controller = open_controller(directory, account, components, recover_stale=recover_stale)
     try:
+        if track_runtime:controller.begin_supervision()
         ready()
         if drain_requested is None:stop.wait()
         else:
@@ -43,8 +48,14 @@ def run(directory, account, components, stop, ready, *, drain_timeout=30, recove
                     drain_requested.clear()
                     controller.begin_drain()
                     drained()
+                if track_runtime and workers_stopped.is_set():
+                    workers_stopped.clear()
+                    controller.confirm_workers_stopped()
+                    confirmed()
     finally:
-        drained = controller.close(drain_timeout)
+        # Tracked parent shutdown either confirmed every dependent stopped or
+        # cannot become clean by waiting. Never auto-finish its runtime ticket.
+        drained = controller.close(0 if track_runtime else drain_timeout)
     # If work cannot drain, do not rewrite outcomes or release admission. Process
     # exit leaves durable work for review; stale sockets are not auto-replaced.
     return 0 if drained else 1
@@ -58,17 +69,21 @@ def main():
         parser.add_argument('--'+capability, action='store_true')
     parser.add_argument('--drain-timeout', type=float, default=30)
     parser.add_argument('--recover-stale', action='store_true', help='Explicitly recover refused private sockets only while admission is closed')
+    parser.add_argument('--track-runtime',action='store_true')
     args = parser.parse_args()
-    stop = threading.Event();drain_requested=threading.Event()
+    stop = threading.Event();drain_requested=threading.Event();workers_stopped=threading.Event()
     for event in (signal.SIGTERM, signal.SIGINT):
         signal.signal(event, lambda *_: stop.set())
     signal.signal(signal.SIGUSR1,lambda *_:drain_requested.set())
+    signal.signal(signal.SIGUSR2,lambda *_:workers_stopped.set())
     try:
         roles = component_roles(cloud=args.cloud, download=args.download,
             media=args.media, archive=args.archive, publisher=args.publisher)
         result = run(args.directory, args.account, roles, stop,
             lambda: print(READY, flush=True), drain_timeout=args.drain_timeout, recover_stale=args.recover_stale,
-            drain_requested=drain_requested,drained=lambda:print(DRAINED,flush=True))
+            drain_requested=drain_requested,drained=lambda:print(DRAINED,flush=True),
+            track_runtime=args.track_runtime,workers_stopped=workers_stopped,
+            confirmed=lambda:print(WORKERS_STOPPED,flush=True))
         if result:
             print('Maintenance controller stopped with unresolved work; review required.', file=sys.stderr, flush=True)
         return result

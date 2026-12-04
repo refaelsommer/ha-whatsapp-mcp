@@ -3925,3 +3925,22 @@ run `47426877067` also passed. No deployment or live permission changes.
 Durable supervision contract native run `47427562450` dispatched for
 `27fbb29c60c813b22ebb081aaa7c12549f6cc175`. Result pending; the new lifecycle
 is not yet selected by the daemon/parent. No publication or deployment.
+
+
+### Wire durable runtime responsibility into managed startup/shutdown
+
+The managed controller now reserves its runtime ticket before readiness and
+requires a separate acknowledged worker-exit confirmation after clean dependent
+shutdown. Both generated parents pass pending exceptions into cleanup so failed
+startup/runtime paths cannot falsely confirm completion. Tracked termination
+without completion returns failure and leaves durable work for restart review.
+The standalone untracked daemon remains available; integration stays default-off.
+
+Three new tests pass for A/B unconfirmed termination/unknown restart state,
+missing/wrong completion acknowledgements and parent failure propagation. Existing
+lifecycle/entrypoint tests were updated to verify completion ordering. Full Python
+suite: **544 passed**; `git diff --check` passed. Native real-UID acceptance is next. No deployment, live
+scope expansion, process restart on HA or notification was performed.
+
+Controller-layer supervision contract native run `47427562450` completed
+successfully. The new daemon/parent integration is later source and needs its own run.

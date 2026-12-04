@@ -1552,3 +1552,41 @@ candidate startup does not gain durable runtime coverage from their presence.
 The next integration must reserve before readiness/dependent launch and require
 an acknowledged clean-exit assertion before final controller close. Missing or
 unclean completion must remain unknown, not be automatically finished on SIGTERM.
+
+
+### Managed runtime record activation and clean-exit acknowledgement
+
+The generated managed parent now launches its controller with `--track-runtime`.
+The daemon reserves durable supervision responsibility before printing readiness,
+so dependents are not launched before that record commits. Ordinary standalone
+controller mode remains untracked unless explicitly selected; neither mode is a
+claim of complete runtime/physical storage acceptance.
+
+Shutdown closes admission via the existing acknowledged SIGUSR1 stage, stops
+publisher/media/backend, then calls `confirm_workers_stopped` only if no parent
+exception or cleanup failure is pending. That method sends SIGUSR2 and waits for
+an exact private stdout acknowledgement after durable runtime completion. The
+controller is terminated last. A partial-startup exception is passed into cleanup
+and cannot silently authorize runtime completion merely because a failed child
+constructor did not return an object.
+
+Tracked SIGTERM does not auto-complete supervision and does not wait for a parent
+confirmation that can no longer arrive. It attempts close immediately and exits
+unsuccessfully if work remains. Unfinished runtime responsibility becomes unknown
+on journal reopen and blocks another supervision reservation until trusted review.
+Unresolved account work remains separately retained. If completion committed but
+its acknowledgement was lost, the parent still reports failure; inspect the
+retained ledger instead of assuming the acknowledgement or repeating effects.
+
+Clean-exit acknowledgement neither releases admission nor authorizes live work.
+A held bootstrap with an active runtime cannot be released; use a reviewed
+stop/verify/release/start sequence, not an exemption from the active-record check.
+Old controller/parent combinations do not support this handshake and must not be
+mixed. No new public admin endpoint, HA option, credential or deployed grant was
+introduced. The existing maintenance integration remains default-off.
+
+Three additional tests cover actual A/B termination without completion, retained
+unknown records, missing/wrong completion acknowledgements, and parent exception/
+cleanup ordering. Existing successful lifecycle tests now explicitly confirm clean
+worker exit. The native real-UID container fixture exercises this new handshake;
+its result and actual Pi acceptance must be tracked separately.

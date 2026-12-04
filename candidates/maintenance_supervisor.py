@@ -8,7 +8,7 @@ import os
 import signal
 import subprocess
 from cloud_maintenance_gate import MaintenanceError, _id
-from maintenance_daemon import READY,DRAINED,component_roles
+from maintenance_daemon import READY,DRAINED,WORKERS_STOPPED,component_roles
 from private_child import PrivateChild, _timeout
 
 
@@ -23,7 +23,8 @@ class MaintenanceChild(PrivateChild):
         flags = {'cloud':cloud,'download':download,'media':media,'archive':archive,'publisher':publisher}
         super().__init__()
         self._drain_confirmed=False
-        command = ['su-exec',f'{uid}:{gid}','python3','/maintenance_daemon.py','--account',account,'--drain-timeout','60']
+        self._workers_confirmed=False
+        command = ['su-exec',f'{uid}:{gid}','python3','/maintenance_daemon.py','--account',account,'--drain-timeout','60','--track-runtime']
         command += ['--'+name for name,enabled in flags.items() if enabled]
         try:
             self.process = subprocess.Popen(command, stdin=subprocess.DEVNULL,
@@ -45,6 +46,17 @@ class MaintenanceChild(PrivateChild):
             self.process.send_signal(signal.SIGUSR1)
             self._ready(timeout,DRAINED)
             self._drain_confirmed=True
+
+    def confirm_workers_stopped(self,timeout=5):
+        """Call only after all dependent exits were confirmed clean by parent."""
+        _timeout(timeout,10)
+        with self._lock:
+            self.check()
+            if not self._drain_confirmed:raise MaintenanceError('Admission closure must be acknowledged first')
+            if self._workers_confirmed:return
+            self.process.send_signal(signal.SIGUSR2)
+            self._ready(timeout,WORKERS_STOPPED)
+            self._workers_confirmed=True
 
     def stop(self,timeout=45):
         _timeout(timeout,65,zero=True)

@@ -509,3 +509,11 @@ next integration; no active runtime coverage is claimed yet. Strict-exit native
 run `47426354681` passed.
 
 Required-media supervision native run `47426877067` also completed successfully.
+
+
+The supervision contract is now wired into managed controller startup before
+readiness and parent shutdown after all clean dependent exits. Pending parent
+exceptions skip completion. Unconfirmed termination persists runtime responsibility
+for unknown-on-reopen review; confirmation never releases admission. Three new
+tests, updated ordering fixtures and the full 544-test Python suite pass. Integration remains
+default-off and requires native real-UID plus actual Pi acceptance.

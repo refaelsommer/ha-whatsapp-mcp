@@ -12,6 +12,7 @@ class ManagedRuntimeTests(unittest.TestCase):
         order=[]
         controller,publisher,media,backend,owner=[Mock() for _ in range(5)]
         controller.request_drain.side_effect=lambda:order.append('drain')
+        controller.confirm_workers_stopped.side_effect=lambda:order.append('confirmed')
         controller.stop.side_effect=lambda:order.append('controller') or True
         publisher.stop.side_effect=lambda:order.append('publisher') or True
         media.stop.side_effect=lambda:order.append('media') or True
@@ -24,7 +25,7 @@ class ManagedRuntimeTests(unittest.TestCase):
 
     def test_drain_first_controller_wait_and_owner_release_last(self):
         order,c,p,m,b,o=self.fixture();finish_managed_children(c,p,m,b,o)
-        self.assertEqual(order,['drain','publisher','media','backend','backend-exited','controller','owner'])
+        self.assertEqual(order,['drain','publisher','media','backend','backend-exited','confirmed','controller','owner'])
 
     def test_failed_worker_cleanup_does_not_skip_other_workers_or_release_owner(self):
         for failure in ('publisher','media','controller'):
@@ -34,6 +35,7 @@ class ManagedRuntimeTests(unittest.TestCase):
             else:c.stop.side_effect=lambda:False
             with self.assertRaises(MaintenanceError):finish_managed_children(c,p,m,b,o)
             b.terminate.assert_called_once();c.stop.assert_called_once();o.close.assert_not_called()
+            if failure!='controller':c.confirm_workers_stopped.assert_not_called()
 
     def test_failed_drain_request_still_stops_dependents_without_releasing_owner(self):
         order,c,p,m,b,o=self.fixture();c.request_drain.side_effect=OSError('synthetic controller loss')
@@ -47,6 +49,16 @@ class ManagedRuntimeTests(unittest.TestCase):
             else:b.returncode=1
             with self.assertRaises(MaintenanceError):finish_managed_children(c,p,m,b,o)
             b.terminate.assert_called_once();c.stop.assert_called_once();o.close.assert_not_called()
+            c.confirm_workers_stopped.assert_not_called()
+
+    def test_parent_failure_and_lost_worker_ack_preserve_uncertain_shutdown(self):
+        for failure in ('parent','confirmation'):
+            order,c,p,m,b,o=self.fixture()
+            if failure=='confirmation':c.confirm_workers_stopped.side_effect=RuntimeError('fixture acknowledgement loss')
+            with self.assertRaises(MaintenanceError):
+                finish_managed_children(c,p,m,b,o,failure_pending=failure=='parent')
+            c.stop.assert_called_once();o.close.assert_not_called()
+            if failure=='parent':c.confirm_workers_stopped.assert_not_called()
 
     def test_disabled_path_keeps_existing_media_backend_ownership_order(self):
         order,c,p,m,b,o=self.fixture();finish_managed_children(None,None,m,b,o)

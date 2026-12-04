@@ -48,6 +48,7 @@ class MaintenanceSupervisorTests(unittest.TestCase):
             child.check()
             client=load_participants(directory/'legacy',account,('original',))['original']
             with self.assertRaises(MaintenanceError):client.admit('held','original_call')
+            child.request_drain();child.confirm_workers_stopped();child.confirm_workers_stopped()
             self.assertTrue(child.stop());self.assertTrue(child.stop())
             with self.assertRaises(MaintenanceError):child.check()
             gate=MaintenanceGate(directory/'gate',account)
@@ -87,7 +88,7 @@ class MaintenanceSupervisorTests(unittest.TestCase):
         client.admit('active','original_call')
         self.assertFalse(child.stop(timeout=.05));self.assertFalse(child.stop())
         gate=MaintenanceGate(directory/'gate','person-a')
-        self.assertEqual(gate.status()['unknown'],1)
+        self.assertEqual(gate.status()['unknown'],2)
         self.assertEqual(gate.status()['phase'],'draining');gate.close()
 
     def test_invalid_configuration_does_not_spawn(self):
@@ -113,6 +114,7 @@ class MaintenanceSupervisorTests(unittest.TestCase):
                 time.sleep(.15);child.check()
                 with self.assertRaises(MaintenanceError):MaintenanceGate(directory/'gate',account)
                 self.assertTrue((directory/'legacy'/'controller.sock').exists())
+                child.confirm_workers_stopped()
                 self.assertTrue(child.stop());self.assertTrue(child.process.stdout.closed)
                 gate=MaintenanceGate(directory/'gate',account)
                 self.assertEqual(gate.status()['phase'],'held');self.assertEqual(gate.status()['unknown'],0)
@@ -134,7 +136,39 @@ class MaintenanceSupervisorTests(unittest.TestCase):
             child=MaintenanceChild('person-a',65532,65532)
         with self.assertRaises(MaintenanceError):child.stop(timeout=-1)
         self.assertFalse(child.process.stdout.closed);child.check()
-        child.request_drain();self.assertTrue(child.stop())
+        child.request_drain();child.confirm_workers_stopped();self.assertTrue(child.stop())
+
+    def test_stop_without_worker_confirmation_retains_durable_runtime_uncertainty(self):
+        for account in ('person-a','person-b'):
+            directory=self.root/account;initialize(directory,account,component_roles())
+            with patch('maintenance_supervisor.subprocess.Popen',side_effect=self.launcher(directory)):
+                child=MaintenanceChild(account,65532,65532)
+            with self.assertRaises(MaintenanceError):child.confirm_workers_stopped()
+            child.request_drain()
+            self.assertFalse(child.stop(timeout=5));self.assertEqual(child.process.returncode,1)
+            gate=MaintenanceGate(directory/'gate',account)
+            try:
+                self.assertEqual(gate.status()['unknown'],1)
+                item=gate.unknown_work()['items'][0]
+                self.assertEqual(item['kind'],'supervisor');self.assertTrue(item['work_id'].startswith('runtime_'))
+                with self.assertRaises(MaintenanceError):gate.begin_supervision('next_runtime')
+                with self.assertRaises(MaintenanceError):gate.hold(gate.status()['maintenance_id'])
+            finally:gate.close()
+
+    def test_worker_completion_ack_must_match_and_never_implies_release(self):
+        for acknowledgement in ('pass',"print('unexpected',flush=True)"):
+            fixture=("import signal,time,sys\n"
+                "signal.signal(signal.SIGUSR1,lambda *a:print('maintenance_admission_closed',flush=True))\n"
+                "def confirm(*args): "+acknowledgement+"\n"
+                "signal.signal(signal.SIGUSR2,confirm)\n"
+                "signal.signal(signal.SIGTERM,lambda *a:sys.exit(0))\n"
+                "print('maintenance_controller_ready',flush=True)\ntime.sleep(10)")
+            with patch('maintenance_supervisor.subprocess.Popen',side_effect=self.launcher(self.root,fixture)):
+                child=MaintenanceChild('person-a',65532,65532)
+            child.request_drain()
+            with self.assertRaises(MaintenanceError):child.confirm_workers_stopped(timeout=.1)
+            self.assertFalse(child._workers_confirmed)
+            self.assertTrue(child.stop())
 
 
 if __name__=='__main__':unittest.main()

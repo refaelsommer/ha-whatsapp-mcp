@@ -13,7 +13,7 @@ def wait_managed_backend(backend, controller, publisher, stop, media=None):
     return backend.returncode
 
 
-def finish_managed_children(controller, publisher, media, backend, owner):
+def finish_managed_children(controller, publisher, media, backend, owner, *, failure_pending=False):
     """Request drain first; stop workers before waiting for controller exit.
 
     Never release parent media ownership after unconfirmed/unclean cleanup.
@@ -21,7 +21,7 @@ def finish_managed_children(controller, publisher, media, backend, owner):
     """
     if controller is None and publisher is None:
         return finish_media_children(media,backend,owner)
-    failures=[]
+    failures=['parent failure'] if failure_pending else []
     if controller is not None:
         try:controller.request_drain()
         except Exception:failures.append('controller drain')
@@ -32,6 +32,9 @@ def finish_managed_children(controller, publisher, media, backend, owner):
     try:finish_media_children(media,backend,None,require_clean=True)
     except Exception:failures.append('media/backend exit')
     if controller is not None:
+        if not failures:
+            try:controller.confirm_workers_stopped()
+            except Exception:failures.append('worker confirmation')
         try:
             if not controller.stop():failures.append('controller exit')
         except Exception:failures.append('controller exit')

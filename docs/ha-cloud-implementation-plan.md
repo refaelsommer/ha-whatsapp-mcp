@@ -33,7 +33,7 @@ Historical entries below retain their original dates and do not renew grants.
 | Runtime candidate | 0.1.33 / 0.0.11 images published and registry-verified, source `df97487`; scoped original tools, candidate reactions and v2 media/recovery code. | Installation and account-specific production acceptance. Publishing operator code does not rebuild these images. |
 | Tool transport/permissions | Original catalog/schema preservation plus A/B synthetic TLS coverage for messages, mutations, groups, metadata, listings and original media. Native run `47396246193` passed all four jobs. | Every production parity-matrix row still requires appropriately scoped independent Dot evidence. |
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
-| Unpublished managed-runtime source | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest local Python suite: 602 passed, 1 Linux-only skip; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Latest native result, complete lifecycle fault acceptance, reviewed publication/cutover and actual Pi/runtime coverage before claiming a held live barrier. These changes are not in published 0.1.33 images. |
+| Unpublished managed-runtime source | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest local Python suite: 605 passed, 1 Linux-only skip; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Latest native result, complete lifecycle fault acceptance, reviewed publication/cutover and actual Pi/runtime coverage before claiming a held live barrier. These changes are not in published 0.1.33 images. |
 | Unpublished recovery source | Authenticated ticket origin, bounded correlated inspection, explicit unknown/terminal invocation review, saved exact requests and offline resume command. The preceding native runs through `47427562450` passed; no automatic replay or admission release. | Trusted supervisor/runtime-outcome review, orphan/unattributed ticket procedures, operational recovery UI and actual Pi failure/recovery evidence. |
 | Media/storage | Synthetic round trips, local/native storage and recovery fixtures; historical 35-byte live round trips. | Progressive actual cloud transfer measurements, Pi physical cleanup/resource inspection and approved fault/restart recovery. No two-way 2 GB claim. |
 | Invocation/reply | Owner/new-message/edit routing and account-local alias implementation; prepared direct probe. | Owner-context invocation → Slack wake → Dot authorized read/reply with physical Mac-off proof. Direct probes do not substitute. |
@@ -4390,3 +4390,22 @@ Native identity run `47438218861` is active on exact source
 `66da6ad54969e521f9b7b2402c02267ca8f58eb6`. Prior optional packaging run
 `47437836684` remains active; neither is claimed complete. No publication,
 deployment, live permission changes or Home Assistant notifications occurred.
+
+
+### Optional panel storage prerequisite
+
+Added a read-only private `/data`/`options.json` metadata check before panel launch.
+Root ownership, no group/other access, regular single-link options, and no followed
+symlinks are required. No credential reads or permission repairs. Rejection leaves
+the panel unavailable and existing routes independent. Focused setup suite passed
+21 tests before the additional assembled-parent rejection branch was added; full
+regression below verifies that branch. Full filesystem sandboxing and actual HA
+provisioning remain open, and no live app was modified.
+
+
+Storage prerequisite full regression: **606 tests, 605 passed and one Linux-only
+skip**, including assembled route continuity on storage rejection; diff whitespace
+check passed. Optional packaging native run `47437836684` completed successfully
+on source `b1ffb61ea679efa2236e70dc6fa97be494811387` on both architectures and
+both PostgreSQL jobs. Identity run `47438218861` is still active; the subsequent
+storage prerequisite changes need their own exact-source native evidence.

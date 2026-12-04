@@ -33,7 +33,7 @@ class SetupCandidateTests(unittest.TestCase):
             self.assertIn('ingress: true',config);self.assertIn('panel_admin: true',config)
             for forbidden in ('hassio_api: true','docker_api: true','homeassistant_api: true','ports:'):
                 self.assertNotIn(forbidden,config)
-            for name in ('setup_daemon.py','setup_view.py','setup_supervisor.py','private_child.py','cloud_maintenance_gate.py'):
+            for name in ('setup_daemon.py','setup_view.py','setup_supervisor.py','setup_storage.py','private_child.py','cloud_maintenance_gate.py'):
                 self.assertTrue((root/'panel'/name).is_file())
                 self.assertIn(name,(root/'panel/Dockerfile').read_text())
 
@@ -53,7 +53,7 @@ class SetupCandidateTests(unittest.TestCase):
             def launch(*args,**kw):
                 child=Child();children.append(child);return child
             with patch.object(module.Path,'read_text',return_value=json.dumps(options)),patch.object(module.signal,'signal'),\
-                 patch.object(module,'wait_for_server'),patch.object(module.subprocess,'Popen',side_effect=launch),\
+                 patch.object(module,'check_private_storage'),patch.object(module,'wait_for_server'),patch.object(module.subprocess,'Popen',side_effect=launch),\
                  patch.object(module,'SetupChild',side_effect=MaintenanceError('fixture')) as panel:
                 self.assertEqual(module.main(),1)
             self.assertEqual(len(children),3)
@@ -61,7 +61,16 @@ class SetupCandidateTests(unittest.TestCase):
             self.assertTrue(panel.call_args.kwargs['drop_privileges'])
             children.clear()
             with patch.object(module.Path,'read_text',return_value=json.dumps(options)),patch.object(module.signal,'signal'),\
-                 patch.object(module,'wait_for_server'),patch.object(module.subprocess,'Popen',side_effect=launch),\
+                 patch.object(module,'check_private_storage'),patch.object(module,'wait_for_server'),patch.object(module.subprocess,'Popen',side_effect=launch),\
                  patch.object(module,'SetupChild') as panel:
                 self.assertEqual(module.main(),1)
                 panel.return_value.stop.assert_called_once_with(timeout=5)
+
+            children.clear()
+            with patch.object(module.Path,'read_text',return_value=json.dumps(options)),patch.object(module.signal,'signal'),\
+                 patch.object(module,'check_private_storage',side_effect=MaintenanceError('fixture')),\
+                 patch.object(module,'wait_for_server'),patch.object(module.subprocess,'Popen',side_effect=launch),\
+                 patch.object(module,'SetupChild') as panel:
+                self.assertEqual(module.main(),1)
+                panel.assert_not_called()
+            self.assertEqual(len(children),3)

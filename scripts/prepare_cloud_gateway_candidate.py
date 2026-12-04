@@ -37,16 +37,17 @@ def prepare_gateway(repo, output, *, setup_panel=False):
     source = replace_once(source, '            except subprocess.TimeoutExpired:child.kill();child.wait()',
         '            except subprocess.TimeoutExpired:child.kill();child.wait()\n        certificates.cleanup()')
     if setup_panel:
-        for name in ('setup_ingress.py','setup_daemon.py','setup_supervisor.py','setup_view.py','private_child.py'):
+        for name in ('setup_ingress.py','setup_daemon.py','setup_supervisor.py','setup_view.py','setup_storage.py','private_child.py'):
             shutil.copy(repo/'candidates'/name,output/name)
         shutil.copy(repo/'scripts/cloud_maintenance_gate.py',output/'cloud_maintenance_gate.py')
         dockerfile=(output/'Dockerfile').read_text()
-        dockerfile += '\nCOPY setup_ingress.py setup_daemon.py setup_supervisor.py setup_view.py private_child.py cloud_maintenance_gate.py /app/\n'
+        dockerfile += '\nCOPY setup_ingress.py setup_daemon.py setup_supervisor.py setup_view.py setup_storage.py private_child.py cloud_maintenance_gate.py /app/\n'
         (output/'Dockerfile').write_text(dockerfile)
         source=replace_once(source,'from gateway_routes import gateway_routes',
-            'from gateway_routes import gateway_routes\nfrom setup_supervisor import SetupChild\nfrom setup_view import gateway_page\nfrom cloud_maintenance_gate import MaintenanceError')
+            'from gateway_routes import gateway_routes\nfrom setup_supervisor import SetupChild\nfrom setup_view import gateway_page\nfrom setup_storage import check_private_storage\nfrom cloud_maintenance_gate import MaintenanceError')
         source=replace_once(source,'    children=[]','    panel=None\n    children=[]')
         source=replace_once(source,"        children.append(subprocess.Popen([sys.executable,'/app/pilot.py']))", """        try:
+            check_private_storage()
             panel=SetupChild(gateway_page({'person-'+a:options.get('person_'+a+'_route_mode','pilot') for a in ('a','b')}),drop_privileges=True)
         except MaintenanceError:
             print('Setup review unavailable; cloud routes remain independent.',flush=True)

@@ -266,9 +266,18 @@ the panel; it never falls back to a root presentation process. Other gateway
 services retain their existing identities. The page still receives only HTML
 through stdin and a minimal environment.
 
-This identity change is not a filesystem sandbox: world-readable container files
-and shared networking remain accessible to that UID. Full credential-file
-permissions, process visibility and actual HA deployment still need review.
+Before launching presentation, the optional profile checks `/data` without
+following a directory symlink and inspects `options.json` metadata without reading
+it. Both must be root-owned with no group/other permission bits; options must be
+a regular file with one hard link. The check never changes ownership or modes.
+An existing HA installation that does not satisfy this prerequisite keeps its
+tunnels running but reports the setup review unavailable. Permission preparation
+belongs to the separately reviewed deployment, not an automatic startup repair.
+
+This is not a filesystem sandbox: other world-readable container files and shared
+networking remain accessible to that UID. Other credential locations, process
+visibility and actual HA deployment still need review. The check is a startup
+observation, not a guarantee against a privileged process changing modes later.
 
 This is a gateway route review, not the completed installer. Presentation
 filesystem restrictions, trusted full setup observations, external

@@ -1880,3 +1880,19 @@ This does not yet guarantee all gateway credentials are inaccessible: filesystem
 modes, shared process/network namespace and deployed HA options must be reviewed
 separately. It grants no Supervisor, Core or Docker permissions. No installed
 runtime identity has changed.
+
+
+### Private gateway storage prerequisite
+
+The optional presentation profile now checks the root-owned `/data` directory
+and its regular, single-link `options.json` before launching the unprivileged
+child. Group/other permissions on either are rejected. Directory open uses
+`O_DIRECTORY|O_NOFOLLOW`; options metadata uses `dir_fd` and no link following.
+No file contents are read and no chmod/chown/repair is performed. Failure prevents
+panel launch while the assembled gateway still launches its existing routes.
+Tests cover permissive modes, wrong owner, missing/non-regular options, symbolic
+and hard links, unchanged metadata/content, and route continuity on rejection.
+
+This covers that declared startup storage boundary only. It does not inventory
+all credential locations or protect against later privileged modifications.
+Actual HA provisioning/permissions and ingress acceptance are still unverified.

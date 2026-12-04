@@ -1935,3 +1935,8 @@ Native run 47368600724 completed successfully on ARM64 and AMD64 for
 `e7a6fc991a4df9f778a1f2b777bc60e221f630fd`, including the protected archive
 configuration, private round trips and no-follow loader fix. It predates the
 new HA provisioning/worker wiring; those changes need their own native run.
+
+Native [run 47369548283](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47369548283)
+is confirmed in progress for exact wiring source
+`9fe8b490b81203510eb7f4078adb167c5a6924f0` with reactions enabled and the
+unchanged large-payload benchmark disabled. No native success claim yet.

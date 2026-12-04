@@ -55,7 +55,7 @@ Research and constraints: [architecture research](ha-always-on-research.md).
 - [x] Build both architectures (CI 47299592593), deploy pilot 0.0.4 and refresh both plugin catalogs.
 - [x] Verify ChatGPT shows four synthetic write tools and three read tools for each account; permission remains Allow low-risk actions.
 - [ ] Dot proves synthetic write availability and round trips for both accounts.
-- [ ] Dot verifies 30-byte and multi-chunk files, hashes and account isolation.
+- [ ] Dot verifies 31-byte and multi-chunk files, hashes and account isolation.
 - [ ] Dot verifies expiration on a later wake; verify restart behavior separately.
 - [ ] Review exact private permission parity and obtain owner approval before live access.
 

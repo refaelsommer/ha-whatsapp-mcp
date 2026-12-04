@@ -3789,3 +3789,25 @@ all four ARM64/AMD64 account/container and PostgreSQL jobs passed on source
 Native recovery-inspection run `47423671633` dispatched for
 `51c3cccd3ef8863765cc074c8a058f73c1ebea4e`; result pending. This workflow
 does not publish images or deploy to HA.
+
+
+### Retain exact recovery requests before outcome commits
+
+Invocation review now persists its exact account-bound request before changing
+queue or maintenance outcomes. The request ID equals the existing review binding;
+resume loads and validates original inputs, preserving prior uncertain/terminal
+review digest compatibility. Saved proposals are discoverable in bounded pages,
+including failure before the queue outcome commit. They never imply approval or
+success. A stale snapshot requires a fresh immutable proposal; no overwrite,
+automatic replay, release or retention pruning was added.
+
+Five new tests cover A/B and both modes across restart, storage failure ordering,
+stale proposals/fresh review, pagination, account/integrity/capacity checks and
+additive migration preserving historical reviews without fabricating requests.
+The first full suite passed 521 tests before the final pagination/migration work;
+the expanded full suite passed **522 tests**, followed by all **19 focused
+recovery tests** after the final stored-batch integrity guard. `git diff --check`
+passed. Live setup remains unchanged.
+
+Native terminal-receipt run `47423183056` passed on both architectures and both
+PostgreSQL jobs. Recovery-inspection run `47423671633` also completed successfully.

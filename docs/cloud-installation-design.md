@@ -1408,3 +1408,31 @@ and `execution_authorized=false`. Pages are bounded to 100 tickets. Refresh from
 the beginning before final review because concurrent unknown transitions can sort
 before the previous cursor. A matching record is not proof of remote Slack or Dot
 execution. Operator integration and actual Pi recovery remain pending.
+
+
+#### Durable original review requests and resume
+
+New reviews now save an immutable, account-bound request in the queue's private
+SQLite database before either outcome journal changes. It contains only the exact
+review parameters and evidence digest, never raw evidence, message content or
+credentials. Its SHA-256 ID matches the review binding retained by both journals.
+`resume_invocation_review(gate, queue, request_id)` reloads those exact parameters
+and repeats all current scope, account, outcome and snapshot checks. It cannot
+send, infer approval, replace evidence or reopen admission.
+
+The inspection report supplies a retained request ID for interrupted applied
+reviews. It also includes up to five saved proposals per matching ticket, so a
+failure before the first outcome commit can be investigated without database
+queries. `saved_recovery_requests(batch, limit=20, after=None)` supplies bounded
+pagination (maximum 100). A saved proposal is not an applied review: never select
+or resume one automatically. An obsolete snapshot is rejected; a separately
+reviewed fresh proposal gets its own immutable ID, leaving the old record intact.
+
+A request-write failure prevents outcome changes. Identical requests are reused,
+conflicting proposals never overwrite each other, and retained request count is
+bounded by the configured batch capacity. Exhaustion requires review, not pruning.
+The additive request table/index is created only after account validation. Older
+reviews without a saved request retain a null request ID; original inputs/evidence
+must still be recovered independently and are never synthesized from a hash.
+This is an internal offline recovery API; no production UI, MCP admin route or
+automatic startup recovery has been enabled.

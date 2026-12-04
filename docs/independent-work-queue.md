@@ -457,3 +457,13 @@ Four new tests verify both accounts, no-change snapshots, interrupted review,
 unattributed/orphan cases and malformed scope. Fourteen focused tests and the
 full 517-test Python suite pass. This supplies the inspection step for future operator integration,
 not permission to clear outcomes or reopen admission.
+
+
+Recovery review requests now persist before outcome commits and can resume from
+an exact request ID after restart. Inspection exposes bounded saved proposals;
+missing historical inputs remain missing, stale snapshots require fresh review,
+and no state is automatically released/replayed. Five new fixtures cover request
+storage/restart/integrity/migration boundaries. Expanded full suite: 522 passed;
+all 19 focused recovery tests passed after the final integrity guard.
+Terminal-receipt native run `47423183056` passed all four jobs; inspection run
+`47423671633` also passed.

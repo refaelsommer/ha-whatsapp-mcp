@@ -1,5 +1,6 @@
 from pathlib import Path
 import hashlib
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -8,7 +9,7 @@ from unittest.mock import patch
 ROOT=Path(__file__).parents[1]
 sys.path.insert(0,str(ROOT/'scripts'));sys.path.insert(0,str(ROOT/'candidates'))
 from cloud_maintenance_gate import MaintenanceGate,MaintenanceError
-from cloud_invocation_recovery import reconcile_invocation,inspect_invocation_recovery
+from cloud_invocation_recovery import reconcile_invocation,inspect_invocation_recovery,resume_invocation_review
 from invocation_queue import InvocationQueue,InvocationQueueError
 from invocation_dispatch import InvocationDispatcher,InvocationDispatchError
 from cloud_maintenance_rpc import MaintenanceSocket
@@ -223,6 +224,81 @@ class InvocationRecoveryTests(unittest.TestCase):
         with self.assertRaises(MaintenanceError):inspect_invocation_recovery(other,queue)
         with queue.db:queue.db.execute('INSERT INTO reviews VALUES (?,?,?,?)',(args['batch_id'],'delivered','b'*64,'c'*64))
         with self.assertRaises(InvocationQueueError):inspect_invocation_recovery(gate,queue)
+
+    def test_retained_request_resumes_after_restart_for_both_modes_and_accounts(self):
+        for account in ('person-a','person-b'):
+            for terminal in (None,'delivered','not_sent'):
+                gate,queue,args,root=self.fixture(account,terminal=terminal)
+                with patch.object(gate,'reconcile',side_effect=OSError('fixture')):
+                    with self.assertRaises(OSError):reconcile_invocation(gate,queue,**args)
+                request=inspect_invocation_recovery(gate,queue)['items'][0]['queue']['request_id']
+                gate.close();queue.close()
+                gate=MaintenanceGate(root/'gate',account);queue=InvocationQueue(root/'queue',account)
+                self.addCleanup(gate.close);self.addCleanup(queue.close)
+                result=resume_invocation_review(gate,queue,request)
+                self.assertEqual(result,resume_invocation_review(gate,queue,request))
+                self.assertEqual(result['request_id'],request)
+                self.assertEqual(gate.status()['unknown'],0)
+                self.assertEqual(gate.status()['phase'],'draining')
+
+    def test_request_persistence_failure_precedes_outcome_changes(self):
+        gate,queue,args,_=self.fixture()
+        before=(list(gate.db.iterdump()),list(queue.db.iterdump()))
+        with patch.object(queue,'remember_recovery_request',side_effect=OSError('fixture')):
+            with self.assertRaises(OSError):reconcile_invocation(gate,queue,**args)
+        self.assertEqual(before,(list(gate.db.iterdump()),list(queue.db.iterdump())))
+
+    def test_stale_saved_proposal_does_not_block_a_new_review(self):
+        gate,queue,args,_=self.fixture()
+        with patch.object(queue,'resolve_unknown',side_effect=OSError('fixture')):
+            with self.assertRaises(OSError):reconcile_invocation(gate,queue,**args)
+        request=inspect_invocation_recovery(gate,queue)['items'][0]['saved_requests']['items'][0]['request_id']
+        queue.accept('1@s.whatsapp.net')
+        with self.assertRaises(InvocationQueueError):resume_invocation_review(gate,queue,request)
+        args['queue_snapshot']=queue.review_snapshot(args['batch_id'])['snapshot']
+        result=reconcile_invocation(gate,queue,**args)
+        self.assertNotEqual(result['request_id'],request)
+        self.assertEqual(queue.counts(),{'pending':1})
+        self.assertEqual(queue.db.execute('SELECT count(*) FROM recovery_requests').fetchone()[0],2)
+        first=queue.saved_recovery_requests(args['batch_id'],limit=1)
+        second=queue.saved_recovery_requests(args['batch_id'],limit=1,after=first['next_cursor'])
+        self.assertEqual(len(first['items']),1);self.assertEqual(len(second['items']),1)
+        self.assertNotEqual(first['items'],second['items']);self.assertIsNone(second['next_cursor'])
+
+    def test_missing_corrupt_foreign_and_capacity_requests_fail_closed(self):
+        gate,queue,args,_=self.fixture()
+        with self.assertRaises(InvocationQueueError):resume_invocation_review(gate,queue,'a'*64)
+        with patch.object(queue,'resolve_unknown',side_effect=OSError('fixture')):
+            with self.assertRaises(OSError):reconcile_invocation(gate,queue,**args)
+        request=queue.db.execute('SELECT id FROM recovery_requests').fetchone()[0]
+        packet=queue.recovery_request(request)
+        other,other_queue,_,_=self.fixture('person-b')
+        with self.assertRaises(InvocationQueueError):other_queue.remember_recovery_request(packet)
+        with self.assertRaises(MaintenanceError):resume_invocation_review(other,queue,request)
+        queue.batch_capacity=1
+        self.assertEqual(queue.remember_recovery_request(packet),request)
+        with self.assertRaises(InvocationQueueError):queue.remember_recovery_request(packet|{'evidence':'c'*64})
+        with queue.db:queue.db.execute("UPDATE recovery_requests SET batch='wrong'")
+        with self.assertRaises(InvocationQueueError):queue.remember_recovery_request(packet)
+        with self.assertRaises(InvocationQueueError):resume_invocation_review(gate,queue,request)
+        with queue.db:queue.db.execute("UPDATE recovery_requests SET packet='{}'")
+        with self.assertRaises(InvocationQueueError):resume_invocation_review(gate,queue,request)
+        self.assertEqual(gate.status()['unknown'],1)
+
+    def test_additive_request_storage_preserves_historical_review(self):
+        gate,queue,args,root=self.fixture()
+        reconcile_invocation(gate,queue,**args)
+        with queue.db:queue.db.execute('DROP TABLE recovery_requests')
+        queue.close()
+        with self.assertRaises(InvocationQueueError):InvocationQueue(root/'queue','person-b')
+        with sqlite3.connect(root/'queue'/'invocations.sqlite3') as db:
+            self.assertIsNone(db.execute("SELECT 1 FROM sqlite_master WHERE name='recovery_requests'").fetchone())
+        queue=InvocationQueue(root/'queue','person-a');self.addCleanup(queue.close)
+        observation=queue.recovery_observation(args['batch_id'])
+        self.assertEqual(observation['state'],'review_recorded')
+        self.assertIsNone(observation['request_id'])
+        self.assertEqual(queue.saved_recovery_requests(args['batch_id'])['items'],[])
+        self.assertEqual(queue.counts(),{'delivered':1})
 
 
 if __name__=='__main__':unittest.main()

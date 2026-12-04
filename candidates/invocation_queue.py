@@ -72,6 +72,8 @@ class InvocationQueue:
                 # Additive audit-table migration after account validation. Never
                 # clears existing pending, claimed or unknown work.
                 self.db.execute('CREATE TABLE IF NOT EXISTS reviews (batch TEXT PRIMARY KEY, outcome TEXT NOT NULL, evidence TEXT NOT NULL, snapshot TEXT NOT NULL)')
+                self.db.execute('CREATE TABLE IF NOT EXISTS recovery_requests (id TEXT PRIMARY KEY, batch TEXT NOT NULL, packet TEXT NOT NULL)')
+                self.db.execute('CREATE INDEX IF NOT EXISTS recovery_requests_batch ON recovery_requests(batch,id)')
                 self.db.execute("UPDATE chats SET state='unknown' WHERE state='claimed'")
                 self.db.execute("UPDATE batches SET state='unknown' WHERE state='claimed'")
         except Exception:
@@ -142,6 +144,68 @@ class InvocationQueue:
         with self.lock:
             return dict(self.db.execute('SELECT state,COUNT(*) FROM chats GROUP BY state').fetchall())
 
+    def _recovery_packet(self,packet):
+        required={'account','work_id','batch_id','outcome','maintenance_snapshot','queue_snapshot','evidence'}
+        if (type(packet) is not dict or set(packet) not in (required,required|{'source'})
+                or packet['account']!=self.account or packet['outcome'] not in ('delivered','not_sent')
+                or ('source' in packet and packet['source']!='terminal_receipt')):
+            raise InvocationQueueError('Invalid invocation recovery request')
+        _id(packet['batch_id'])
+        for key in ('work_id','maintenance_snapshot','queue_snapshot','evidence'):
+            if type(packet[key]) is not str or re.fullmatch(r'[a-f0-9]{64}',packet[key]) is None:
+                raise InvocationQueueError('Invalid invocation recovery request')
+        raw=json.dumps(packet,sort_keys=True,separators=(',',':'))
+        return hashlib.sha256(raw.encode()).hexdigest(),raw
+
+    def remember_recovery_request(self,packet):
+        """Persist exact review inputs before either outcome journal changes.
+
+        Multiple immutable proposals may exist after a stale observation. A
+        stored proposal is not an applied review, outcome proof or permission.
+        """
+        request,raw=self._recovery_packet(packet)
+        with self.lock,self.db:
+            previous=self.db.execute('SELECT batch,packet FROM recovery_requests WHERE id=?',(request,)).fetchone()
+            if previous is not None:
+                if previous['packet']!=raw or previous['batch']!=packet['batch_id']:
+                    raise InvocationQueueError('Recovery request integrity mismatch')
+                return request
+            if self.db.execute('SELECT count(*) FROM recovery_requests').fetchone()[0]>=self.batch_capacity:
+                raise InvocationQueueError('Recovery request capacity requires review')
+            self.db.execute('INSERT INTO recovery_requests VALUES (?,?,?)',(request,packet['batch_id'],raw))
+        return request
+
+    def recovery_request(self,request):
+        """Load an exact retained proposal, never invent inputs for old reviews."""
+        if type(request) is not str or re.fullmatch(r'[a-f0-9]{64}',request) is None:
+            raise InvocationQueueError('Invalid invocation recovery request')
+        with self.lock:
+            row=self.db.execute('SELECT batch,packet FROM recovery_requests WHERE id=?',(request,)).fetchone()
+            if row is None:raise InvocationQueueError('Invocation recovery request unavailable')
+            try:
+                if type(row['packet']) is not str or len(row['packet'])>2048:raise ValueError()
+                packet=json.loads(row['packet']);actual,raw=self._recovery_packet(packet)
+                if actual!=request or raw!=row['packet'] or packet['batch_id']!=row['batch']:raise ValueError()
+            except (ValueError,TypeError,KeyError,RecursionError):
+                raise InvocationQueueError('Invocation recovery request integrity mismatch') from None
+            return packet
+
+    def saved_recovery_requests(self,batch,*,limit=20,after=None):
+        """Find proposals saved before an interrupted outcome commit; no replay."""
+        _id(batch)
+        if type(limit) is not int or not 1<=limit<=100:
+            raise InvocationQueueError('Invalid recovery request page limit')
+        if after is not None and (type(after) is not str or re.fullmatch(r'[a-f0-9]{64}',after) is None):
+            raise InvocationQueueError('Invalid recovery request cursor')
+        with self.lock:
+            rows=self.db.execute('SELECT id FROM recovery_requests WHERE batch=? AND id>? ORDER BY id LIMIT ?',
+                (batch,after or '',limit+1)).fetchall()
+            items=[]
+            for row in rows[:limit]:
+                packet=self.recovery_request(row['id'])
+                items.append(dict(request_id=row['id'],outcome=packet['outcome'],queue_snapshot=packet['queue_snapshot']))
+            return dict(items=items,next_cursor=rows[limit-1]['id'] if len(rows)>limit else None)
+
     def recovery_observation(self,batch):
         """Bounded operator observation; absence alone never proves no dispatch."""
         _id(batch)
@@ -156,8 +220,11 @@ class InvocationQueue:
                         or any(type(review[key]) is not str or re.fullmatch(r'[a-f0-9]{64}',review[key]) is None
                                for key in ('evidence','snapshot'))):
                     raise InvocationQueueError('Invalid recorded invocation review')
+                request=None
+                if self.db.execute('SELECT 1 FROM recovery_requests WHERE id=?',(review['evidence'],)).fetchone():
+                    self.recovery_request(review['evidence']);request=review['evidence']
                 return dict(account=self.account,batch=batch,state='review_recorded',review_mode='retry_original',
-                    outcome=review['outcome'],evidence=review['evidence'],snapshot=review['snapshot'])
+                    outcome=review['outcome'],evidence=review['evidence'],snapshot=review['snapshot'],request_id=request)
             if row['state']=='unknown':return dict(self.review_snapshot(batch),review_mode='unknown')
             if row['state'] in ('delivered','not_sent'):
                 return dict(self.terminal_snapshot(batch),review_mode='recorded')

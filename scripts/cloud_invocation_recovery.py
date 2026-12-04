@@ -24,6 +24,7 @@ def inspect_invocation_recovery(gate,queue,*,limit=20,after=None):
             if ticket['kind']=='invocation' and ticket['participant']=='publisher_invocation':
                 observation=queue.recovery_observation(ticket['local_work_id'])
                 item.update(queue=observation,review_mode=observation['review_mode'])
+                item['saved_requests']=queue.saved_recovery_requests(ticket['local_work_id'],limit=5)
             items.append(item)
         return dict(inventory,items=items,active=gate.status()['active'],
             observation_only=True,execution_authorized=False)
@@ -56,10 +57,23 @@ def reconcile_invocation(gate,queue,*,work_id,batch_id,outcome,
         binding=hashlib.sha256(json.dumps(record,sort_keys=True,separators=(',',':')).encode()).hexdigest()
         if ticket['state']=='done' and ticket['evidence']!=binding:
             raise MaintenanceError('Invocation recovery conflicts with recorded review')
+        # Keep original inputs before the first outcome commit. The request ID
+        # equals the retained review digest, including for interrupted retries.
+        request=queue.remember_recovery_request(record)
+        if request!=binding:raise MaintenanceError('Invocation recovery request binding changed')
         review=queue.record_terminal_review if recorded else queue.resolve_unknown
         review(batch_id,outcome,evidence_digest=binding,expected_snapshot=queue_snapshot)
         # Separate durable commits deliberately leave maintenance closed if the
         # second fails. Queue's exact review receipt makes recovery idempotent.
         gate.reconcile(work_id,binding)
         return dict(account=gate.account,batch=batch_id,state='reviewed_'+outcome,
-            maintenance_reconciled=True,execution_authorized=False)
+            request_id=request,maintenance_reconciled=True,execution_authorized=False)
+
+
+def resume_invocation_review(gate,queue,request_id):
+    """Retry retained exact inputs; current scope/snapshot checks still apply."""
+    packet=queue.recovery_request(request_id)
+    return reconcile_invocation(gate,queue,work_id=packet['work_id'],batch_id=packet['batch_id'],
+        outcome=packet['outcome'],maintenance_snapshot=packet['maintenance_snapshot'],
+        queue_snapshot=packet['queue_snapshot'],evidence_digest=packet['evidence'],
+        recorded=packet.get('source')=='terminal_receipt')

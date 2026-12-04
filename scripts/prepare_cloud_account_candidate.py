@@ -148,13 +148,13 @@ def prepare(repo, output, account, revision, *, reactions=False):
             if managed_stop.is_set(): return 0
         media_child = MediaChild(""")
     entrypoint = replace_once(entrypoint, '        proc = subprocess.Popen(',
-        '        if maintenance_enabled and managed_stop.is_set(): return 0\n        proc = subprocess.Popen(')
+        '        if maintenance_enabled and managed_stop.is_set(): return 0\n        if maintenance_enabled: media_child.check()\n        proc = subprocess.Popen(')
     entrypoint = replace_once(entrypoint, '        if webhook or bot_token:\n            threading.Thread(target=run_slack_signal',
         '        if (webhook or bot_token) and not maintenance_enabled:\n            threading.Thread(target=run_slack_signal')
     entrypoint = replace_once(entrypoint, '            media_child.stop()\n            proc.terminate()',
         '            if maintenance_enabled:\n                managed_stop.set()\n                return\n            media_child.stop()\n            proc.terminate()')
     entrypoint = replace_once(entrypoint, '        code = proc.wait()\n        media_child.stop()',
-        '        code = wait_managed_backend(proc, controller_child, publisher_child, managed_stop) if maintenance_enabled else proc.wait()\n        if not maintenance_enabled: media_child.stop()')
+        '        code = wait_managed_backend(proc, controller_child, publisher_child, managed_stop, media_child) if maintenance_enabled else proc.wait()\n        if not maintenance_enabled: media_child.stop()')
     entrypoint = replace_once(entrypoint, '        finish_media_children(media_child, proc, media_owner)',
         '        try:\n            finish_managed_children(controller_child, publisher_child, media_child, proc, media_owner)\n        finally:\n            if event_socket is not None: event_socket.close()')
     compile(entrypoint, str(output / 'run.py'), 'exec')

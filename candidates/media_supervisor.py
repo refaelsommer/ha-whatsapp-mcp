@@ -9,6 +9,7 @@ class MediaChild:
         self.process = None
         self.stopping = threading.Event()
         self._required=owner is not None
+        self._managed=maintenance_enabled is True
         self._stop_lock=threading.RLock()
         self._clean=None
         self._forced=False
@@ -22,13 +23,21 @@ class MediaChild:
                      'PYTHONUNBUFFERED':'1'})
             threading.Thread(target=self._monitor,daemon=True).start()
         except OSError:
-            print('Media coordinator unavailable; existing WhatsApp service retained.',flush=True)
+            print('Media coordinator unavailable; managed parent shutdown required.' if self._managed else
+                'Media coordinator unavailable; existing WhatsApp service retained.',flush=True)
 
     def _monitor(self):
         while not self.stopping.wait(0.5):
             if self.process.poll() is not None:
-                print('Media coordinator exited; media jobs unavailable. Existing WhatsApp service retained.',flush=True)
+                print('Media coordinator exited; managed parent shutdown required.' if self._managed else
+                    'Media coordinator exited; media jobs unavailable. Existing WhatsApp service retained.',flush=True)
                 return
+
+    def check(self):
+        """Required-process liveness only, not coordinator readiness or health."""
+        with self._stop_lock:
+            if self._required and (self.stopping.is_set() or self.process is None or self.process.poll() is not None):
+                raise RuntimeError('Required media worker unavailable; stop dependent work')
 
     def stop(self):
         with self._stop_lock:

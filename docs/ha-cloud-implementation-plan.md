@@ -3881,3 +3881,19 @@ Acknowledged-shutdown run `47425705427` remains in progress.
 Strict dependent-exit native run `47426354681` dispatched for
 `e88ad8bb9d5be25d33d49dd97a1cce03a7aac0a4`. Result pending; no image
 publication, HA deployment, permission change or notification.
+
+
+### Detect required media dependency loss in managed parents
+
+The managed wait loop previously monitored controller/publisher but not the media
+worker. Both generated account parents now validate media-process liveness before
+backend launch and during polling. Missing, stopping or exited required media
+causes ordered shutdown; optional disabled media and legacy behavior are preserved.
+This checks process existence, not readiness or successful transfer completion.
+
+Three new tests pass for liveness states, polling failure and generated A/B startup/
+runtime failure cleanup without restart or explicit owner release. Full Python
+suite: **536 passed**; `git diff --check` passed. No live HA paths or grants changed.
+
+Acknowledged-shutdown native run `47425705427` completed successfully. Strict-exit
+run `47426354681` remains in progress.

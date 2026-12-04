@@ -3,11 +3,12 @@ from cloud_maintenance_gate import MaintenanceError
 from media_supervisor import finish_media_children
 
 
-def wait_managed_backend(backend, controller, publisher, stop):
+def wait_managed_backend(backend, controller, publisher, stop, media=None):
     while backend.poll() is None:
         if stop.is_set(): return 0
         controller.check()
         if publisher is not None: publisher.check()
+        if media is not None:media.check()
         stop.wait(.25)
     return backend.returncode
 

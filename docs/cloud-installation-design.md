@@ -1499,3 +1499,25 @@ clean SIGTERM/forced SIGKILL, sticky outcome/missing launch, strict backend/medi
 failure handling and parent ownership retention. Process exit is distinct from
 verified external delivery and durable storage cleanup; full Pi fault/recovery
 acceptance remains required.
+
+
+### Supervise required media-process liveness in managed accounts
+
+Both generated managed parents now check the configured media child before
+starting the backend and on each existing managed polling iteration. A required
+media process that never launched, exited (including exit code 0), or is stopping
+raises a dependency failure and enters the same ordered drain/cleanup path.
+Disabled media has no required process and remains valid. There is no automatic
+worker restart, request replay or permission change.
+
+`MediaChild.check()` establishes process liveness only. It does not establish
+coordinator readiness, socket health, WhatsApp connectivity, job outcome or cleanup.
+Managed diagnostic messages now say parent shutdown is required; legacy mode
+retains its existing degraded-service behavior and does not call this check.
+The normal polling interval is 250 ms, not an instantaneous or durable detector.
+
+Three new tests cover missing/exited/stopping media, failure propagation out of
+managed polling, and actual generated A/B entrypoints under launch/runtime loss.
+They verify dependent cleanup and no explicit ownership release after unclean
+media exit. Container/Pi fault acceptance and durable supervisor-failure evidence
+remain separate requirements before claiming complete maintenance coverage.

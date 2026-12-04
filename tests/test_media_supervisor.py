@@ -99,3 +99,18 @@ class MediaSupervisorTests(unittest.TestCase):
             finally:
                 if process.poll() is None:process.kill()
                 process.wait(timeout=5);process.stdout.close()
+
+    def test_liveness_rejects_missing_exited_and_stopping_required_worker(self):
+        disabled=MediaChild(None,'person-a',65532,65532);disabled.check();disabled.stop();disabled.check()
+        with patch('media_supervisor.subprocess.Popen',side_effect=OSError('fixture')):
+            missing=MediaChild(object(),'person-a',65532,65532,maintenance_enabled=True)
+        with self.assertRaises(RuntimeError):missing.check()
+        process=Mock();process.poll.return_value=None
+        with patch('media_supervisor.subprocess.Popen',return_value=process),patch('media_supervisor.threading.Thread.start'):
+            child=MediaChild(object(),'person-b',65532,65532,maintenance_enabled=True)
+        child.check()
+        for code in (0,1,-9):
+            process.poll.return_value=code
+            with self.assertRaises(RuntimeError):child.check()
+        process.poll.return_value=None;child.stopping.set()
+        with self.assertRaises(RuntimeError):child.check()

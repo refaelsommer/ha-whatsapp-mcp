@@ -63,5 +63,14 @@ class ManagedRuntimeTests(unittest.TestCase):
         stop.is_set.return_value=True
         self.assertEqual(wait_managed_backend(backend,controller,publisher,stop),0)
 
+    def test_media_loss_ends_wait_without_restarting_or_releasing(self):
+        backend,controller,publisher,stop,media=[Mock() for _ in range(5)]
+        backend.poll.return_value=None;stop.is_set.return_value=False
+        media.check.side_effect=RuntimeError('fixture media exit')
+        with self.assertRaisesRegex(RuntimeError,'fixture media exit'):
+            wait_managed_backend(backend,controller,publisher,stop,media)
+        controller.check.assert_called_once();publisher.check.assert_called_once()
+        stop.wait.assert_not_called();backend.terminate.assert_not_called()
+
 
 if __name__=='__main__':unittest.main()

@@ -11,10 +11,11 @@ ROOT=Path(__file__).parents[1]
 sys.path.insert(0,str(ROOT/'scripts'));sys.path.insert(0,str(ROOT/'candidates'))
 from prepare_cloud_account_candidate import prepare
 from invocation_registry import migrate_registry
+from cloud_maintenance_gate import MaintenanceError
 
 
 class ManagedEntrypointTests(unittest.TestCase):
-    def run_parent(self,account,enabled=True,publisher_failure=False,stop_during_start=False):
+    def run_parent(self,account,enabled=True,publisher_failure=False,stop_during_start=False,media_failure=None):
         with tempfile.TemporaryDirectory(prefix='entry-',dir='/tmp') as directory:
             root=Path(directory).resolve();context=root/'context';prepare(ROOT,context,account,'a'*40)
             paths=[str(context),str(context/'cloud_media')]
@@ -34,6 +35,10 @@ class ManagedEntrypointTests(unittest.TestCase):
             controller.stop.side_effect=lambda:order.append('controller-exit') or True
             publisher.stop.side_effect=lambda:order.append('publisher-exit') or True
             media.stop.side_effect=lambda:order.append('media-exit') or True
+            if media_failure:
+                media.check.side_effect=([None,RuntimeError('fixture media loss')] if media_failure=='runtime'
+                    else RuntimeError('fixture media launch'))
+                media.stop.side_effect=lambda:order.append('media-exit') or False
             owner.close.side_effect=lambda:order.append('owner-release')
             backend=Mock();backend.returncode=0;backend.poll.side_effect=[None,0,0];backend.wait.return_value=0
             handlers={}
@@ -66,6 +71,13 @@ class ManagedEntrypointTests(unittest.TestCase):
                     spawn.assert_not_called();controller.stop.assert_called_once()
                     self.assertEqual(order,['controller-start','publisher-start','drain','controller-exit','owner-release'])
                     return
+                if media_failure:
+                    with self.assertRaises(MaintenanceError):module.main()
+                    self.assertEqual(spawn.call_count,1 if media_failure=='runtime' else 0)
+                    controller.request_drain.assert_called_once();publisher.stop.assert_called_once()
+                    media.stop.assert_called_once();controller.stop.assert_called_once();owner.close.assert_not_called()
+                    self.assertEqual(media.check.call_count,2 if media_failure=='runtime' else 1)
+                    return
                 self.assertEqual(module.main(),0)
                 if stop_during_start:
                     spawn.assert_not_called();publisher_factory.assert_not_called()
@@ -79,10 +91,12 @@ class ManagedEntrypointTests(unittest.TestCase):
                     self.assertEqual(order[:4],['controller-start','publisher-start','media-start','backend-start'])
                     self.assertEqual(order[-5:],['drain','publisher-exit','media-exit','controller-exit','owner-release'])
                     controller.check.assert_called_once();publisher.check.assert_called_once()
+                    self.assertEqual(media.check.call_count,2)
                     self.assertEqual(controller_factory.call_args.args[0],'person-'+account)
                     self.assertEqual(publisher_factory.call_args.args[0],'person-'+account)
                 else:
                     controller_factory.assert_not_called();publisher_factory.assert_not_called()
+                    media.check.assert_not_called()
                     self.assertEqual(order[:2],['media-start','backend-start'])
                     self.assertEqual(order[-1],'owner-release')
                 self.assertEqual(legacy.read_bytes(),b'{}')
@@ -92,6 +106,10 @@ class ManagedEntrypointTests(unittest.TestCase):
 
     def test_disabled_parent_preserves_existing_registry_and_process_path(self):
         for account in ('a','b'):self.run_parent(account,enabled=False)
+
+    def test_media_launch_and_runtime_loss_stop_both_managed_parents(self):
+        for account in ('a','b'):
+            for failure in ('startup','runtime'):self.run_parent(account,media_failure=failure)
 
     def test_stop_during_controller_start_prevents_remaining_children(self):
         for account in ('a','b'):self.run_parent(account,stop_during_start=True)

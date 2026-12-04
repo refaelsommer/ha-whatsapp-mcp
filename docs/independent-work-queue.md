@@ -491,3 +491,11 @@ failure. Legacy cleanup keeps its default behavior. Four new tests include real
 SIGTERM/SIGKILL child outcomes; full 533-test Python suite passed. External delivery/physical Pi
 cleanup remain unproven by process exit. Offline-command native run `47424904612`
 passed; acknowledged-shutdown native validation remains pending.
+
+
+Managed A/B parents now supervise required media-process liveness before backend
+start and during polling. Dependency failure triggers ordered cleanup; default
+legacy behavior remains unchanged. Three new tests and the full 536-test Python
+suite pass.
+This is not coordinator readiness, durable process-failure evidence or actual Pi
+fault acceptance. Acknowledged-shutdown native run `47425705427` passed.

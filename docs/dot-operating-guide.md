@@ -281,3 +281,28 @@ verify the new Dot independently before switching invocation automations.
 ## Cloud migration checkpoint
 
 The private cloud pilot passed [synthetic acceptance](cloud-synthetic-results-2026-12-04.md) for both accounts. It still has no WhatsApp access. Follow the [staged production plan](cloud-production-stages.md); do not use the synthetic plugins to bypass existing recipient approvals or infer that live media sending is available.
+
+## Stale plugin descriptions in Dot
+
+After an approved server/tool change, refresh the existing plugin connection and
+verify its actual runtime tool descriptions before executing the new scope. Saved
+settings, a published plugin version and another client's tool inventory are not
+proof that Dot has received the same metadata. Keep account, phase, source/receipt
+and expiry explicit in a bounded acceptance handoff. Do not create new tunnels,
+expand recipient permissions or extend a grant to fix descriptive metadata.
+
+In the Dec 4, 2026 pilot, Dot kept an upload-only paragraph after the server and
+saved plugin descriptions changed to receipt-bound downloads. Codex's inventory
+updated before Dot's. The owner subsequently paused and resumed Dot, then repeated
+the metadata-only check in the same conversation; both descriptions matched.
+Pause/resume is therefore an **observed possible workaround**, not a verified
+cache-reset mechanism or guaranteed fix. Delayed propagation may also explain the
+change. There is no verified requirement or control to create a new Dot conversation.
+
+If the owner chooses to try pause/resume, first preserve existing account-qualified
+job IDs and request keys. Resuming Dot does not imply cancellation, completion or
+permission renewal on the server. Check metadata only first, then reconcile any
+existing jobs within the authorized window; never create replacement keys merely
+because Dot was paused. If metadata still conflicts, report the exact paragraph
+and stop the affected operation. Do not uninstall the plugin or delete the dot as
+an automatic recovery step.

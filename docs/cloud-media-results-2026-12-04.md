@@ -145,3 +145,9 @@ The metadata blocker is resolved for this reported runtime. A new conversation
 was not necessary. The causal refresh mechanism/delay is not established. Actual
 download execution, hashes, release and physical cleanup remain pending; continue
 only the existing receipt-bound handoff within the unchanged window.
+
+The owner later reported pausing and resuming Dot before repeating the same prompt
+that returned MATCH. This is a temporal association, not causal proof: delayed
+propagation is another possible explanation. The operating guide records
+pause/resume as an optional operator workaround with metadata-only verification
+and preservation of any existing job IDs, not a guaranteed reset or a new grant.

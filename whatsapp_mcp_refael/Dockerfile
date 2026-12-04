@@ -16,6 +16,7 @@ COPY chat-aliases.patch /tmp/chat-aliases.patch
 COPY typing.patch /tmp/typing.patch
 COPY media-limit-fix.patch /tmp/media-limit-fix.patch
 COPY reply-context.patch /tmp/reply-context.patch
+COPY large-media-send.patch /tmp/large-media-send.patch
 RUN patch -p1 < /tmp/media-stream.patch \
  && patch -p1 < /tmp/activity-events.patch \
  && patch -p1 < /tmp/edit-events.patch \
@@ -24,7 +25,8 @@ RUN patch -p1 < /tmp/media-stream.patch \
  && patch -p1 < /tmp/typing.patch \
  && patch -p1 < /tmp/media-limit-fix.patch \
  && patch -p1 < /tmp/reply-context.patch \
- && rm /tmp/reply-context.patch /tmp/media-limit-fix.patch /tmp/typing.patch /tmp/chat-aliases.patch /tmp/media-stream.patch /tmp/activity-events.patch /tmp/edit-events.patch /tmp/invocation-events.patch \
+ && patch -p1 < /tmp/large-media-send.patch \
+ && rm /tmp/large-media-send.patch /tmp/reply-context.patch /tmp/media-limit-fix.patch /tmp/typing.patch /tmp/chat-aliases.patch /tmp/media-stream.patch /tmp/activity-events.patch /tmp/edit-events.patch /tmp/invocation-events.patch \
  && gofmt -w internal/wa/changes.go internal/wa/events.go internal/wa/media.go cmd/whatsapp-mcp/main.go \
  && CGO_ENABLED=0 go test ./internal/wa ./internal/store ./internal/chatalias ./internal/mcpserver ./cmd/whatsapp-mcp \
  && CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags "-s -w -X main.version=0.6.1-ha-${APP_VERSION}" -o /whatsapp-mcp ./cmd/whatsapp-mcp

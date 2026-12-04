@@ -44,8 +44,8 @@ def main():
     media_tmp.mkdir(mode=0o700, exist_ok=True)
     os.chown(media_tmp, UID, GID)
     os.chmod(media_tmp, 0o700)
-    # Clean only our prior temporary downloads after a restart.
-    for stale in media_tmp.glob("wa-media-*"):
+    # Clean only our temporary transfer files after a restart.
+    for stale in list(media_tmp.glob("wa-media-*")) + list(media_tmp.glob("wa-upload-*")):
         if stale.is_file() and not stale.is_symlink():
             stale.unlink()
     allow_send = cfg.get("allow_send", False) is True
@@ -126,7 +126,9 @@ http {
             proxy_set_header Host 127.0.0.1:8080;
             proxy_set_header Connection "";
             proxy_buffering off;
-            proxy_read_timeout 90s;
+            proxy_read_timeout 3700s;
+            proxy_send_timeout 3700s;
+            send_timeout 3700s;
         }
         location = /media-download {
             proxy_pass http://127.0.0.1:8080;

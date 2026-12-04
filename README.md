@@ -264,3 +264,16 @@ Release order:
    Never reuse an existing image tag for different code.
 
 Official reference: https://contributors.home-assistant.io/apps/guides/publishing/
+
+### Large outgoing documents — next release
+
+Both Personal A and Personal B now include a source-level `send_media.source_url`
+implementation for documents up to 2,000,000,000 bytes. Large photos/videos use
+`kind: "document"`; inline sends and native media retain their 16 MiB limit.
+The HTTPS source streams into an immediately unlinked encrypted temporary file,
+with no retained upload payload in the container or HA storage after completion,
+failure, cancellation or process termination. Message metadata remains archived.
+
+See [the tool contract, storage details and ready-to-paste Dot prompt](docs/large-media-send.md).
+Release images and live HA verification are pending; installed 0.1.25 images do
+not expose this option yet. Existing recipient approval rules remain unchanged.

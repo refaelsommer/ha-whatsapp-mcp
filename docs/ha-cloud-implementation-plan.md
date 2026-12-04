@@ -32,7 +32,7 @@ Historical entries below retain their original dates and do not renew grants.
 | Installed services | Last verified account 0.1.30 / gateway 0.0.8; expired bounded pilots passed independently through Dot. | Fresh inspection; approved maintenance and new live scopes. |
 | Runtime candidate | 0.1.33 / 0.0.11 images published and registry-verified, source `df97487`; scoped original tools, candidate reactions and v2 media/recovery code. | Installation and account-specific production acceptance. Publishing operator code does not rebuild these images. |
 | Tool transport/permissions | Original catalog/schema preservation plus A/B synthetic TLS coverage for messages, mutations, groups, metadata, listings and original media. Native run `47396246193` passed all four jobs. | Every production parity-matrix row still requires appropriately scoped independent Dot evidence. |
-| Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; journal, transport, coordinator and explicit outcome reconciliation. Inventory native run `47396794368` passed all four jobs; combined planning has 329 local Python passes and native run `47397259608` pending. | Installed setup/consent UI, trusted credential/collector wiring, immutable images, complete preserved-state snapshots, usable recovery verification and a held maintenance barrier. |
+| Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; journal, transport, coordinator and explicit outcome reconciliation. Inventory native run `47396794368` passed all four jobs; combined planning has 329 local Python passes and native run `47397259608` passed all four jobs. | Installed setup/consent UI, trusted credential/collector wiring, immutable images, complete preserved-state snapshots, usable recovery verification and a held maintenance barrier. |
 | Media/storage | Synthetic round trips, local/native storage and recovery fixtures; historical 35-byte live round trips. | Progressive actual cloud transfer measurements, Pi physical cleanup/resource inspection and approved fault/restart recovery. No two-way 2 GB claim. |
 | Invocation/reply | Owner/new-message/edit routing and account-local alias implementation; prepared direct probe. | Owner-context invocation → Slack wake → Dot authorized read/reply with physical Mac-off proof. Direct probes do not substitute. |
 
@@ -2802,3 +2802,21 @@ remains running at this check. No deployment or permission changes occurred.
 The documentation edit briefly replaced this plan with the work queue in commit
 `8d05f27`; it was immediately restored from the preceding commit with the intended
 summary and link correction reapplied. Historical plan evidence is preserved.
+
+
+### Native preparation milestone and installer boundary audit — December 4
+
+Run `47397259608` passed all four jobs for
+`9746e5b0a69d3aef13ce56a1b15fff4e4aeb87d8`: ARM64/AMD64 Python and Go/TLS/build
+checks plus PostgreSQL on both architectures. The combined inventory/planning
+library is natively validated; later commits update documentation only.
+
+Repository inspection confirms root versions remain account 0.1.30 / gateway
+0.0.8 and the gateway has no Supervisor/Docker administration permissions.
+`SupervisorRolloutAdapter` still requires injected observation and preflight
+providers. Inventory reports do not supply immutable images, protected-state
+preservation, recovery verification or maintenance ownership. No live installer
+can be claimed from the passing fixtures. The remaining maintenance contract now
+explicitly includes legacy/original MCP calls, asynchronous workers and invocation
+routing, so an empty media queue cannot be mistaken for a safe restart boundary.
+All live acceptance gates and the full goal remain open; notifications stay off.

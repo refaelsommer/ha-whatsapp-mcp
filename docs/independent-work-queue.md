@@ -159,6 +159,10 @@ no questions or blocked status while independent work remains.
   Inventory and reviewed planning are now composed into one read-only preparation
   library, with five fixtures for mixed install/update/verify states, mismatched
   offers, unknown targets and stale inventory. It still authorizes no execution.
+  Combined preparation passed native run 47397259608 on both architectures
+  and both PostgreSQL jobs. The remaining maintenance-barrier contract now
+  explicitly covers legacy/original calls, accepted async jobs, invocation
+  deferral and recovery ownership; an empty media queue is insufficient.
   Installer UI, coordinated upgrade execution and live partial-upgrade recovery
   remain unfinished.
 - [x] Prepare automated direct-test tooling with exact marker/source binding,

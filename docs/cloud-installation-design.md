@@ -370,3 +370,44 @@ conditions. Five fixtures cover three-role updates, mixed missing/already-target
 components, offer mismatch, unknown target before requests, redacted failures
 and stale inventory. This remains read-only preparation with no live startup
 wiring, owner-consent UI or execution authorization.
+
+
+## Maintenance barrier implementation obligations
+
+The remaining barrier must cover more than the media-job queue. Before connecting
+the executor to live mutations, its implementation and tests must establish:
+
+1. **Admission closes before draining.** Stop admission of new affected original
+   MCP calls, media jobs and background dispatch. Include legacy connections;
+   closing only the cloud route cannot protect an account used by a Mac client.
+   Return a clear temporary maintenance response without leaking credentials.
+2. **Accepted work is accounted for.** Track active original calls and async
+   upload/download/provider/reconciliation workers separately. An accepted job
+   must not disappear because a polling request ended. Do not cancel an uncertain
+   send and report it as safely unsent; preserve its durable outcome and send ID.
+3. **Drain evidence is live and held.** Only the process that owns the admission
+   barrier can attest quiescence. A sampled empty list, caller-supplied boolean or
+   expired lease is insufficient. Include active Supervisor update/install jobs
+   through a supported authenticated observation path.
+4. **Failures do not reopen work during an unknown update.** Loss of the operator,
+   barrier owner, network or response must preserve review-required state. A
+   time-based lease expiry alone must not resume sends while a Supervisor update
+   may still be running. Persist maintenance ownership/recovery evidence without
+   storing runtime credentials in reports.
+5. **Invocation events remain reconcilable.** Preserve owner new/edited invocation
+   records and existing account-qualified aliases while work is deferred. Resume
+   routing without duplicate registration or Slack wakes; do not drop events or
+   mark Dot execution successful merely because a webhook was queued.
+6. **Release follows verified recovery.** Reopen only after exact image,
+   configuration, account health and known/unknown operation checks pass under
+   the approved recovery procedure. A restart, matching version or healthy
+   process alone is insufficient. Keep an explicit path for owner-reviewed
+   recovery when the normal coordinator cannot prove a safe state.
+
+Required acceptance includes an original call racing admission closure, a queued
+media dispatch, an already-running send losing confirmation, deferred invocation
+edits, operator/barrier restart, a lost Supervisor receipt and release after
+partial rollout. Use synthetic fixtures first, then separately approved Pi fault
+tests. This is the contract for unfinished implementation, not evidence that the
+current gateway or account apps already have this barrier. No new management
+endpoint, filesystem mount or administration permission is enabled by this plan.

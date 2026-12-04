@@ -344,3 +344,30 @@ configuration directory. The fixture supplies synthetic `hass` data; it is not
 a production HA entry point. Actual registration needs an approved HA custom
 panel with administrator-only access and compatibility verification. Do not
 inject this module into the gateway's static ingress page.
+
+#### Reproducible offline review bundle
+
+Run `python3 scripts/build_cloud_admin_panel.py --output /private/path/review.zip`
+with the exact three bindings JSON object on stdin (no token, options or other
+fields). Each role maps to `{"slug":"…","repository":"…"}`. Use verified
+local bindings, not example identities. The builder makes no network calls.
+It refuses an existing output file or symlink and creates the ZIP with mode 0600.
+
+The ZIP contains both modules beneath a full-content-digest directory under
+`www/whatsapp-cloud-review/`, `configuration-snippet.yaml` and `manifest.json`.
+The snippet uses JSON syntax, valid YAML, with `require_admin: true`; bindings
+remain in HA configuration, not the publicly served modules. The module URL
+changes when module contents change, avoiding reuse of old imported code.
+Manifest SHA-256 values detect corruption; they are not a signature or proof of
+trusted provenance. Obtain the bundle from the reviewed source revision.
+
+During a separately approved deployment, merge the snippet's `panel_custom`
+entry into the existing configuration without replacing other panels or keys.
+Copy only the ZIP's `www` contents to HA's configured `www` directory; never
+place bindings, the snippet, manifest or private configuration under `/local`.
+Validate HA configuration before the approved restart. Confirm non-admin denial,
+admin discovery, exact bound reads and no requests before refresh in actual HA.
+Rollback removes only this panel entry and its exact digest directory, preserving
+other panels/files, followed by the approved configuration reload/restart.
+This process has not been performed against live HA. The bundle provides review
+UI installation inputs, not a full installer, maintenance grant or rollout backend.

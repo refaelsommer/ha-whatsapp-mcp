@@ -14,7 +14,7 @@ completion handshake. Invocation recovery has correlated inspection, exact saved
 review requests and an offline resume command. These changes are not included in
 the published 0.1.33 / 0.0.11 images or the last verified installed 0.1.30 / 0.0.8.
 
-The latest full Python suite ran 629 tests: 628 passed and 1 Linux-only skip. Integrated lifecycle native run
+The latest full Python suite ran 632 tests: 631 passed and 1 Linux-only skip. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
 on ARM64 and AMD64. Offline runtime-review run `47429463688` also passed. Container-exit observation run `47430139661` passed on `1308e06`. Keep the active
 [source/deployment status table](ha-cloud-implementation-plan.md#current-engineering-and-remaining-gates)
@@ -774,3 +774,7 @@ or cloud-visible management method exists.
 - [ ] Validate custom-panel registration against the actual HA frontend during
   approved deployment; add durable consent/rollout integration before exposing
   installation or upgrade controls. Candidate has no mutation controls.
+- [x] Package the admin review UI reproducibly with exact A/B/gateway bindings,
+  admin-only configuration snippet and module checksums. Three local builder
+  tests pass, including refusal to overwrite an existing output or symlink.
+  Approved HA registration and durable rollout backend remain pending.

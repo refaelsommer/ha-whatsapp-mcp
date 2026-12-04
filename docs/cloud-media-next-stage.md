@@ -43,6 +43,22 @@ production transfer benchmark; those acceptance gates remain open.
 The manual native workflow accepts `large_payload=true` to repeat this measurement
 on both ARM64 and AMD64. It is off by default and never sends data to WhatsApp.
 
+[Native run 47350076043](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47350076043)
+passed at `3891779`, including 152 Python tests per architecture, both account
+candidate images, gateway and tunnel/TLS checks. Its 2,000,000,000-byte storage
+measurements used 262,144-byte chunks and matched the independently generated
+fixture digest on both architectures:
+
+| Linux runner | Upload seconds | Upload/read/release seconds | Peak process RSS bytes |
+| --- | ---: | ---: | ---: |
+| ARM64 | 3.550 | 7.870 | 17,883,136 |
+| AMD64 | 3.778 | 8.171 | 18,833,408 |
+
+Both reported release success and zero named payload files. These are GitHub
+runner measurements, not Raspberry Pi measurements. Fixture digest preparation
+is excluded from the elapsed times; provider encryption, MCP/tunnel round trips,
+network delivery and live WhatsApp are excluded entirely. No images were deployed.
+
 Each existing account container owns its Go WhatsApp process and one unprivileged
 Python media process. The gateway continues supervising the existing private
 tunnels. This adds **no container, public port or separate cloud connection**.

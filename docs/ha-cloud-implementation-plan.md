@@ -1322,3 +1322,20 @@ the real 2 GB storage-only test on both native architectures. It uses synthetic
 data and no WhatsApp or HA endpoints. The complete local Python suite now passes
 152 tests, including the account TMPDIR inspection correction. Native measurement
 results must be recorded separately from end-to-end transfer acceptance.
+
+### Native validation and 2 GB storage measurements PASS
+
+[Run 47350076043](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47350076043)
+completed successfully at `3891779` on ARM64 and AMD64. Both ran 152 Python tests,
+the Go/tunnel/TLS suites and account/gateway image checks. The real 2 GB synthetic
+payload-pool round trip passed with matching full hashes, release and zero named
+payloads: ARM64 7.870 seconds / 17,883,136-byte peak process RSS; AMD64 8.171
+seconds / 18,833,408-byte peak process RSS. These timings exclude fixture hash
+preparation and all provider/network/MCP work. They prove bounded local storage
+behavior on CI Linux runners, not production Pi or end-to-end WhatsApp performance.
+The account TMPDIR audit correction is included in this native run.
+
+The expired pilot's historical Dot download report was requested from the owner
+with a no-new-calls prompt and a single attention notification. Until received,
+download execution remains unverified. Existing integrations and grants were not
+changed; no new live scope is authorized by these tests.

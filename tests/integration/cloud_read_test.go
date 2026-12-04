@@ -3,10 +3,13 @@
 package mcpserver
 
 import (
+    "bytes"
     "context"
     "encoding/json"
     "encoding/pem"
     "log/slog"
+    "io"
+    "net/http"
     "net/http/httptest"
     "os"
     "os/exec"
@@ -62,7 +65,24 @@ func TestDirectTunnelTransportOverTLS(t *testing.T) {
         server,err := New("direct-fixture",sender,st,Options{AllowRecipients:[]string{alice},Logger:slog.New(slog.DiscardHandler)})
         if err != nil { t.Fatal(err) }
         token := strings.Repeat(account,32)
-        httpServer := httptest.NewTLSServer(httpx.RequireBearer(token,Handler(server,HandlerOptions{})))
+        handler := Handler(server,HandlerOptions{})
+        fault := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+            body, err := io.ReadAll(r.Body)
+            if err != nil { t.Error(err); return }
+            r.Body = io.NopCloser(bytes.NewReader(body))
+            if bytes.Contains(body, []byte("synthetic lost response")) {
+                // Execute the real MCP handler/fake WhatsApp send, then lose its
+                // entire response. A retry here would duplicate the fake send.
+                recorded := httptest.NewRecorder()
+                handler.ServeHTTP(recorded,r)
+                conn, _, err := w.(http.Hijacker).Hijack()
+                if err != nil { t.Error(err); return }
+                conn.Close()
+                return
+            }
+            handler.ServeHTTP(w,r)
+        })
+        httpServer := httptest.NewTLSServer(httpx.RequireBearer(token,fault))
         t.Cleanup(httpServer.Close)
         cert := pem.EncodeToMemory(&pem.Block{Type:"CERTIFICATE",Bytes:httpServer.Certificate().Raw})
         fixtures[account] = map[string]string{"url":httpServer.URL+"/mcp","token":token,"ca_pem":string(cert),"jid":alice}
@@ -74,7 +94,8 @@ func TestDirectTunnelTransportOverTLS(t *testing.T) {
     output,err := cmd.CombinedOutput()
     if err != nil { t.Fatalf("Direct tunnel integration failed: %v\n%s",err,output) }
     for account,sender := range senders {
-        if len(sender.sent)!=1 || sender.sent[0]!=alice+": synthetic direct "+account {
+        if len(sender.sent)!=2 || sender.sent[0]!=alice+": synthetic direct "+account ||
+            sender.sent[1]!=alice+": synthetic lost response "+account {
             t.Fatalf("wrong fake dispatch count/content for %s: %v",account,sender.sent)
         }
     }

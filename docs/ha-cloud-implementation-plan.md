@@ -508,3 +508,10 @@ rejection. This verifies reuse of ordinary upstream tools through generic
 transport without new individual adapters. Hosted-cloud/Dot acceptance and the
 remaining transport failure tests are still required. Details and reproduction
 command are in `docs/cloud-relay-plan.md`; nothing was deployed or enabled live.
+
+Added real-runtime failure tests for both synthetic routes: untrusted TLS rejects
+MCP initialization, and losing the response after a fake send produces an error
+with exactly one backend dispatch. Targeted direct-transport tests pass. Local
+control-plane readiness alone is not proof of backend connectivity, and the
+single lost-response case is not a blanket exactly-once guarantee. Preserve
+unknown-outcome reconciliation requirements and the live pilot's send ledger.

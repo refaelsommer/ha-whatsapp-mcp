@@ -1,7 +1,7 @@
 """Real pinned tunnel runtime + real Go MCP, loopback synthetic fixtures only.
 
 No hosted OpenAI control plane, HA connection, or WhatsApp access is used.
-The Go driver verifies one and only one fake send per account.
+The Go driver verifies exactly one normal and one lost-response fake send per account.
 """
 import http.client
 import json
@@ -72,6 +72,39 @@ with tempfile.TemporaryDirectory(prefix='direct-transport-fixtures-') as directo
                'MCP_EXTRA_HEADERS':'Authorization: env:FIXTURE_AUTHORIZATION',
                'FIXTURE_AUTHORIZATION':'Bearer ' + fixture['token'],
                'MCP_OAUTH_DISCOVERY':'disabled'}
+        untrusted_env = dict(env)
+        untrusted_env.pop('CA_BUNDLE')
+        untrusted_info = root / (account + '-untrusted.json')
+        with (root / (account + '-untrusted.log')).open('w+') as log:
+            untrusted = subprocess.Popen([binary,'dev','proxy','--backend','go',
+                '--mcp-server-url',fixture['url'],'--readiness-timeout','2s',
+                '--url-file',str(untrusted_info),'--response-timeout','3s',
+                '--listen','127.0.0.1:0','--duration','10s'], env=untrusted_env,
+                stdout=log,stderr=log)
+            try:
+                deadline = time.monotonic() + 4
+                while not untrusted_info.exists() and untrusted.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                # Local control-plane readiness does not establish backend TLS
+                # connectivity. Explicitly attempt an MCP initialization.
+                assert untrusted_info.exists(), 'Untrusted fixture ingress did not start'
+                failed = Client(json.loads(untrusted_info.read_text())['mcp_url'])
+                try:
+                    failed.initialize()
+                except (AssertionError, http.client.HTTPException, OSError):
+                    pass
+                else:
+                    raise AssertionError('Untrusted backend certificate accepted')
+                log.flush()
+                log.seek(0)
+                assert 'x509' in log.read().lower(), 'Missing certificate rejection evidence'
+            finally:
+                untrusted.terminate()
+                try:
+                    untrusted.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    untrusted.kill()
+                    untrusted.wait()
         with (root / (account + '.log')).open('w+') as log:
             process = subprocess.Popen([binary, 'dev', 'proxy', '--backend', 'go',
                 '--mcp-server-url', fixture['url'], '--url-file', str(info),
@@ -116,6 +149,16 @@ with tempfile.TemporaryDirectory(prefix='direct-transport-fixtures-') as directo
                 finally:
                     tunnel.headers.pop('Authorization')
                 assert tunnel.rpc('tools/list')['result'] == baseline
+                try:
+                    uncertain = tunnel.rpc('tools/call', {'name':'send_message','arguments':{
+                        'recipient':fixture['jid'],'text':'synthetic lost response ' + account}})
+                except (AssertionError, http.client.HTTPException, OSError):
+                    pass
+                else:
+                    assert 'error' in uncertain or uncertain.get('result',{}).get('isError'), 'Lost response falsely reported success'
+                # A later independent request must work. Never retry the uncertain
+                # send. Go verifies that the runtime itself dispatched it once.
+                assert tunnel.rpc('tools/list')['result'] == baseline
             finally:
                 process.terminate()
                 try:
@@ -123,4 +166,4 @@ with tempfile.TemporaryDirectory(prefix='direct-transport-fixtures-') as directo
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait()
-print('A/B direct tunnel: catalog equality, read results, fake send, recipient denial, unknown-tool and cross-account bearer rejection passed.')
+print('A/B direct tunnel: catalog/read preservation, fake send, recipient/unknown-tool/cross-account denial, untrusted TLS rejection and no duplicate after lost write response passed.')

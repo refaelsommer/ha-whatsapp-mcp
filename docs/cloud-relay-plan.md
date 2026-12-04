@@ -166,8 +166,28 @@ python3 tests/integration/run_cloud_read.py \
   --test-pattern '^TestDirect'
 ```
 
-Remaining acceptance includes failed-certificate behavior, stream cancellation,
+Remaining acceptance includes stream cancellation,
 session termination/isolation, paginated catalogs, redirects, interrupted writes
 and retry behavior, plus native HA architectures and independent Dot calls through
 the hosted service. Catalog exposure alone does not test each tool's operation or
 grant permission for it. No production routing change is implied by these tests.
+
+### Certificate and uncertain-write fault injection
+
+The same real-runtime integration now also passes these cases for both accounts:
+
+- Without the fixture CA, MCP initialization fails with certificate-validation
+  evidence (`x509`). The local control plane may still report itself ready; its
+  readiness alone is therefore **not** backend connectivity evidence.
+- The backend executes a synthetic `send_message` and then forcibly closes the
+  TLS connection before sending any response. The client observes failure, never
+  success. The Go fake records exactly one dispatch of that uncertain send; a
+  subsequent independent discovery request succeeds. No application resend is
+  attempted.
+
+This demonstrates no duplicate dispatch in this specific local lost-response
+case. It does not establish exactly-once delivery across hosted queue replay,
+runtime restart, every HTTP failure or caller retries. Treat such real write
+outcomes as unknown and reconcile before resending. The existing bounded text
+pilot's durable ledger is still needed for its one-send grant. Further interrupted
+write/restart scenarios remain acceptance requirements.

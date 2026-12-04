@@ -1074,3 +1074,9 @@ Metadata recovery: published private plugin metadata-only versions A 1.0.2 and
 B 1.0.1 using the existing editor after repeated tool refreshes left stale runtime
 paragraphs. Installed versions and correct download descriptions verified.
 Dot must confirm propagation; no scope/expiry extension or HA restart occurred.
+
+Prepared candidate structured media denial/unavailability errors with no automatic
+retry or foreign-job existence disclosure. Targeted real-coordinator/Unix HTTP
+bridge tests pass. Live release unchanged. Dot reports runtime metadata still
+stale after version publication; fresh-conversation discovery is the next
+diagnostic, not yet verified.

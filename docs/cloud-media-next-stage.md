@@ -422,3 +422,18 @@ A terminal error means cleanup has not yet been physically verified.
 At the current pilot, HA reports its installed SSH/Web Terminal app in `error`
 state, so direct container inspection is not yet available through that app.
 No permission weakening, shell repair or additional app startup has been performed.
+
+## Candidate media error taxonomy (not installed)
+
+The Go upload bridge now returns structured `REQUEST_DENIED` for bounded HTTP 400
+responses from the private coordinator, and `COORDINATOR_UNAVAILABLE` for transport,
+server, malformed or oversized response failures. Both set `isError=true` and
+`automatic_retry=false`; coordinator bodies are never forwarded. Unknown and
+foreign-job lookups deliberately share the same denial, preventing an existence
+oracle. Neither code settles the outcome of an earlier commit. Keep the same
+account/job/key, reconcile status and never send again with a replacement key.
+
+Real Python-coordinator rejection tests and private Unix HTTP fixtures cover
+400/503/malformed/oversized responses, sensitive error-body suppression and retry
+flags. Current installed 0.1.30 still uses the generic error seen during the
+independent media upload test. Deployment requires a later reviewed release.

@@ -70,3 +70,9 @@ and installed settings show those versions with the exact download receipts.
 No app/tunnel identity, permissions, credentials, server image or expiry changed.
 Runtime propagation and download acceptance still require Dot's independent check;
 do not claim publication itself fixed the runtime descriptions.
+
+Dot confirmed metadata publication did not fix its current runtime descriptions.
+Do not repeat blind refresh/publication attempts. Next diagnostic: a fresh Dot
+conversation with the same two plugins, checking tool descriptions before any
+call. This is a hypothesis about runtime metadata lifetime, not a verified fix.
+Server grants and expiry stay unchanged; no permission conflict is bypassed.

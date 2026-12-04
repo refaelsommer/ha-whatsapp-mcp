@@ -76,7 +76,7 @@ func RegisterMediaJobTools(s *mcp.Server, socket string) error {
 			Annotations: &mcp.ToolAnnotations{ReadOnlyHint: name == "media_status", IdempotentHint: true}},
 			func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 				denied := func() (*mcp.CallToolResult, error) {
-					return nil, errors.New("media coordinator request failed; query status before retrying a committed job")
+					return mediaJobFailure("COORDINATOR_UNAVAILABLE", "Media coordinator response unavailable. Query the same job status before retrying a commit; never create a replacement request key."), nil
 				}
 				body, err := json.Marshal(struct {
 					Tool      string          `json:"tool"`
@@ -96,7 +96,15 @@ func RegisterMediaJobTools(s *mcp.Server, socket string) error {
 				}
 				defer response.Body.Close()
 				raw, err := io.ReadAll(io.LimitReader(response.Body, 16385))
-				if err != nil || response.StatusCode != 200 || len(raw) > 16384 {
+				if err != nil || len(raw) > 16384 {
+					return denied()
+				}
+				if response.StatusCode == http.StatusBadRequest {
+					// Never distinguish an unknown job from a foreign account's job,
+					// and never forward coordinator internals or request contents.
+					return mediaJobFailure("REQUEST_DENIED", "Media request denied. Do not change account, recipient or request key to bypass this rejection."), nil
+				}
+				if response.StatusCode != http.StatusOK {
 					return denied()
 				}
 				var envelope struct {
@@ -113,4 +121,13 @@ func RegisterMediaJobTools(s *mcp.Server, socket string) error {
 			})
 	}
 	return nil
+}
+
+// Structured errors are client guidance, not permission to replay an operation.
+// An HTTP rejection says nothing about the outcome of an earlier commit.
+func mediaJobFailure(code, message string) *mcp.CallToolResult {
+	value := map[string]any{"error_code": code, "message": message, "automatic_retry": false}
+	encoded, _ := json.Marshal(value)
+	return &mcp.CallToolResult{IsError: true, StructuredContent: value, Content: []mcp.Content{&mcp.TextContent{Text: string(encoded)}}}
+
 }

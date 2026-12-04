@@ -2820,3 +2820,19 @@ can be claimed from the passing fixtures. The remaining maintenance contract now
 explicitly includes legacy/original MCP calls, asynchronous workers and invocation
 routing, so an empty media queue cannot be mistaken for a safe restart boundary.
 All live acceptance gates and the full goal remain open; notifications stay off.
+
+
+### Durable maintenance admission/drain core — December 4
+
+Added an unconnected single-controller maintenance state machine with private
+SQLite persistence and exclusive ownership. Initial setup is held/closed;
+accepted work commits before dispatch, admission closure is serialized with
+racing tickets, and active/unknown work blocks held/release transitions. Restart
+converts active tickets to unknown and closes previously open admission. Cycles
+and completed tickets are retained so old release/work IDs cannot be reused.
+No lease timeout reopens the gate. Reconciliation/release evidence digests record
+trusted caller review, not proof of external approval or recovery.
+Eight targeted fixtures pass, including an abrupt child-process exit. All 337
+local Python tests passed. MCP/worker participation, authenticated controller
+IPC, Supervisor observations and invocation buffering are still unfinished; this
+library neither controls live services nor establishes a real maintenance barrier.

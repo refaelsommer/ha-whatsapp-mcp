@@ -411,3 +411,49 @@ partial rollout. Use synthetic fixtures first, then separately approved Pi fault
 tests. This is the contract for unfinished implementation, not evidence that the
 current gateway or account apps already have this barrier. No new management
 endpoint, filesystem mount or administration permission is enabled by this plan.
+
+
+## Durable admission/drain core
+
+`scripts/cloud_maintenance_gate.py` implements the first maintenance component,
+not a live barrier. `MaintenanceGate` has one exclusively locked controller
+process, a private SQLite database with full synchronous commits, and serialized
+thread-safe operations. Every future participant must call that controller; the
+library does not independently detect network calls, processes or Supervisor jobs.
+
+Explicit initialization creates a **held** gate owned by `initial_setup`.
+Ordinary reopen never creates a missing database or silently reinitializes it.
+An existing database is account-bound. After trusted initial review, explicit
+`release_after_review` opens admission. Neither a Python call nor its evidence
+digest proves owner consent; actual approval/evidence verification belongs in
+the future trusted controller integration.
+
+`admit(work_id, kind)` commits before the caller may start work. Work IDs cannot
+be reused, even after completion. Kinds distinguish original calls, upload,
+download, provider, reconciliation, invocation and Supervisor work. A ticket
+must span the full accepted operation, not just the lifetime of a status poll.
+The default retained-work cap is 100,000; completed records are not deleted to
+make room or permit replay. Maintenance cycle identities are also retained and
+bounded, preventing a stale release from matching a reused cycle.
+
+`drain(maintenance_id)` closes admission atomically with respect to concurrent
+admission; an operation racing it is either rejected or included in the drain.
+`hold` requires no active or unknown tickets. `finish(..., unknown=True)` retains
+an uncertain outcome, and ordinary finish cannot turn it into a known result.
+Explicit reconciliation records a review-evidence digest before clearing that
+unknown ticket. It does not modify the media/send ledger or prove delivery.
+
+On controller restart, active tickets become unknown. If the gate had been open,
+it enters draining with a fresh recovery-cycle identity. Draining/held states stay
+closed across restart and have no automatic timeout/release. An explicit held
+release requires the matching cycle and review digest. Existing work and cycle
+records remain. A lost controller never provides proof that work safely stopped.
+
+Eight fixtures cover initial closure, racing admission, unknown outcomes,
+restart persistence, stale-cycle rejection, account/owner/storage isolation,
+capacity, and a real child process exiting abruptly after admission. These tests
+establish the local state machine only. Required next implementation remains:
+controller IPC/authentication, participation by both original/legacy MCP and
+async workers, actual Supervisor observation, invocation deferral/replay, trusted
+recovery/approval checks and safe release integration. No HA mount, management
+endpoint, privilege, runtime image or deployment includes this library yet.

@@ -163,6 +163,11 @@ no questions or blocked status while independent work remains.
   and both PostgreSQL jobs. The remaining maintenance-barrier contract now
   explicitly covers legacy/original calls, accepted async jobs, invocation
   deferral and recovery ownership; an empty media queue is insufficient.
+  A durable admission/drain core now persists accepted work, closes admission
+  before drain and retains unknown outcomes after abrupt controller exit. Eight
+  local fixtures cover racing calls, restarts, stale cycles and ownership. It is
+  not wired to live calls/workers or Supervisor; controller IPC, approval/recovery
+  verification and invocation deferral/replay remain to implement.
   Installer UI, coordinated upgrade execution and live partial-upgrade recovery
   remain unfinished.
 - [x] Prepare automated direct-test tooling with exact marker/source binding,

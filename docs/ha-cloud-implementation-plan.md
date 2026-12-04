@@ -2412,4 +2412,6 @@ retry. All five local Go package suites pass with cloud scope and reactions
 included. The test initially assumed the edit result used `message_id`; pinned
 upstream returns `id`, and the assertion and Dot guide now reflect that contract.
 No runtime implementation, deployment, live grants or WhatsApp data changed.
-Native revalidation is pending. General independent cloud acceptance stays open.
+Native ARM64/AMD64 revalidation is queued in run `47387869069` for source
+`23d651d23ad7abd64f4d3529daf87dffd8d51730`; no result is claimed yet.
+General independent cloud acceptance stays open.

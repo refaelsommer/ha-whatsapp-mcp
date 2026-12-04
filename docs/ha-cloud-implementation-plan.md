@@ -25,10 +25,12 @@ Implementation and independent cloud acceptance remain pending; see the
 ## Status
 
 Gateway **0.0.7** and both account apps **0.1.29** are installed and started.
-The owner-approved original-tool read cutover window **expired** at
-**2026-12-04T12:12:53Z** (it began at 11:12:53Z; end exclusive).
-Post-expiry cloud `connection_status` calls made by Codex were denied for both
-accounts with “Operation is outside the approved cloud scope”. No renewal occurred.
+The renewed owner-approved original-tool read window is
+**2026-12-04T12:18:18Z through 13:18:18Z** (exclusive; 14:18:18–15:18:18 local).
+The prior window expired correctly; Dot confirmed it was not run. This renewal
+changes only the protected policy dates/approval IDs and briefly restarted A/B.
+Both cloud status calls and direct TLS scope/isolation checks pass. Independent
+Dot execution for the renewed window remains pending.
 Both existing tunnels now route to separate authenticated `/cloud/mcp` endpoints.
 Each refreshed private plugin exposes exactly `connection_status`,
 `resolve_chat_reference`, and `recent_messages`. Reads are restricted to the
@@ -39,8 +41,8 @@ identities are preserved. No cloud writes or media are enabled.
 Independent Dot text acceptance previously **passed for both accounts**; see
 [text evidence](cloud-text-results-2026-12-04.md). Those pilot write grants are now
 disabled and their receipt ledger retained. Independent acceptance on the new
-original-tool route is **not run**, confirmed by Dot’s execution-history review.
-A fresh bounded window requires owner approval. Use the exact
+original-tool route was **not run** in the first window. The owner approved the
+renewed window above; independent Dot results remain pending. Use the exact
 [Dot read handoff](dot-original-read-acceptance.md); no grant renewal is implied.
 
 Synthetic transfers and scoped cloud reads previously passed; see

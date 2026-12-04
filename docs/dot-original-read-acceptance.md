@@ -1,29 +1,18 @@
-# Dot handoff — original MCP route acceptance
+# Dot handoff — renewed original MCP read acceptance
 
-**Expired:** the approved window ended at 2026-12-04T12:12:53Z. Do not run
-the historical prompt below now or renew it without new owner approval. Codex
-subsequently called each cloud `connection_status`; both returned `isError=true`,
-“Operation is outside the approved cloud scope”. This confirms expiry denial,
-not independent Dot acceptance of the earlier read window.
-
-**Dot report received:** “Not run.” Dot found no original-tool execution records
-for either account before expiry; discovery alone was not execution. Earlier
-text-send/archive results do not verify this separate route. Identity, emoji and
-negative-query acceptance remain unverified. Dot made no new calls after expiry.
-
-Owner-approved activation: **2026-12-04T11:12:53Z–12:12:53Z**, end exclusive
-(13:12:53–14:12:53 local). No automatic renewal. A/B 0.1.29 and gateway 0.0.7
-are installed. Existing private plugins were refreshed and each visibly exposes
-only `connection_status`, `resolve_chat_reference`, and `recent_messages`.
-Independent Dot execution on this new route is still pending.
+**Owner-approved renewal:** 2026-12-04T12:18:18Z–13:18:18Z, end exclusive
+(14:18:18–15:18:18 local). Person A/B 0.1.29 and gateway 0.0.7 remain installed.
+Only protected policy dates/approval IDs changed. Both account apps restarted;
+all three apps are started. No new images, sends, media, recipients or tunnels.
+Independent Dot execution for this renewed window is pending.
 
 ## Prompt to paste to Dot
 
 Run the approved original-tool cloud read acceptance for both Person A and Person B.
 Use only their existing private cloud plugins, never the Mac, local clients or
 legacy WhatsApp tools. Do not send messages, use media, alter permissions, or
-repeat the completed text-send pilot. Access expires **2026-12-04T12:12:53Z**
-(14:12:53 local). If already expired, report that and stop; do not renew it.
+repeat the completed text-send pilot. Access expires **2026-12-04T13:18:18Z**
+(15:18:18 local). If already expired, report that and stop; do not renew it.
 
 1. Discover the actual runtime tools. Expected prefixes are
    `mcp__codex_apps__person_a_connectivity_pilot_` and
@@ -74,31 +63,22 @@ If a later wake is available, after expiry call `connection_status` once per
 plugin and record denial or expired-tool absence. Do not wait in a long-running
 call, extend access, or interpret an expired grant as an integration failure.
 
-## Codex deployment evidence
+## Renewal verification
 
-- Installed A/B 0.1.29 and gateway 0.0.7; all three started after configuration.
-- Existing account options other than new cloud fields compare unchanged.
-- Existing tunnel IDs/runtime keys compare unchanged; both routes are `direct`.
-- Both previous pilot write grants are disabled; their ledger was not removed.
-- Separate cloud credentials and build/catalog-bound policies were provisioned
-  through HA app options. No credentials are included in this document.
-- Each live endpoint exposes exactly three tools. Direct TLS checks verify
-  paired self identity, other-account identity denial, missing-scope denial and
-  rejection of the other account's credential with HTTP 401.
-- Both private plugin catalogs visibly show **Read 3**, with the three original
-  tool names above and no write tools. UI refresh needed a page reload to discard
-  stale client-side inventory. Plugin identities were retained.
-- These are deployment checks, not independent Dot cloud acceptance. No live
-  WhatsApp messages or media were sent by this deployment.
+- HA readback confirms only `cloud_endpoint_policy` changed on A/B; gateway
+  options are identical. Existing credentials and recipient lists are unchanged.
+- Both cloud `connection_status` calls succeed: connected=true, logged_in=true,
+  pairing=false. Codex did not query live message contents during renewal.
+- Direct TLS checks pass for both: exactly three tools, paired self identity,
+  cross-account identity denial, missing-scope denial and wrong-account token 401.
+- Both private plugin descriptions visibly show the renewed interval. Their
+  permission setting remains Allow low-risk; no tools or permission settings changed.
+- Runtime source/build/catalog bindings remain those of installed 0.1.29.
 
-## Renewal proposal — awaiting owner approval
+## Previous window — historical evidence
 
-Re-use installed Person A/B 0.1.29 and gateway 0.0.7 (all inspected started).
-No new images, media tools, sends, recipients, credentials or tunnel identities.
-Reissue only the three original read grants for one hour after activation, with
-exactly the same verified self-chat and 2026-12-04T10:46:00Z–10:47:00Z interval,
-limit 20 and include_from_me=true. Briefly restart the two account apps to load
-the protected manifests; retain the gateway routes and all legacy options.
-Update the handoff/expiry metadata for the fresh window, then let Dot execute the
-same positive/negative checks. Rollback restores the expired manifests and
-restarts the account apps. No renewal occurs until explicitly approved.
+The first window was 2026-12-04T11:12:53Z–12:12:53Z. Dot explicitly reported
+**Not run**: discovery was not execution. After expiry, Codex called each cloud
+`connection_status`; both returned isError=true and “Operation is outside the
+approved cloud scope”. Earlier text-send/archive tests do not verify the original
+route. The owner subsequently approved this renewal; no automatic renewal occurred.

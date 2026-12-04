@@ -4,8 +4,8 @@
 
 **Candidate only; no live cloud media permission or deployment.** Both account
 build contexts include the same opt-in implementation. Installed accounts remain
-0.1.29 with gateway 0.0.7. The separately approved read policy expired at
-2026-12-04T12:12:53Z; both cloud status calls now deny access as expected.
+0.1.29 with gateway 0.0.7. The separately approved original-tool read window was
+renewed by the owner for 2026-12-04T12:18:18Z–13:18:18Z. It grants no media access.
 Do not infer media authorization from installation, discovery or this document.
 
 The candidate's complete local path passes for Person A and Person B: real MCP

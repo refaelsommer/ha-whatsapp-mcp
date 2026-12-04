@@ -8,8 +8,8 @@ account's token, aliases or approvals.
 ## Current implementation and status
 
 - Installed migration release: **0.1.29** for both accounts, gateway **0.0.7**.
-  Credentials, sessions, archives and registries remain separate. The last approved
-  original-tool cloud read window ends **2026-12-04T12:12:53Z**; do not renew it or
+  Credentials, sessions, archives and registries remain separate. The renewed approved
+  original-tool cloud read window ends **2026-12-04T13:18:18Z**; do not renew it or
   assume it authorizes writes/media. See [the exact read scope](dot-original-read-acceptance.md).
 - Prefer the account's private cloud plugin when its runtime tools and current
   authorization cover the task. Discover actual tools; never fall back silently

@@ -4558,3 +4558,8 @@ building the optional gateway image. Only the native test/workflow and docs
 changed; production Python is unchanged from the preceding 626-test regression.
 Local syntax and diff checks passed. This new fixture has not yet run; no native
 pass or live preservation evidence is claimed.
+
+Full preservation pipeline native run `47441785459` is active on exact source
+`1824b0e5ef6d8740a870154a8c567005451e91b8`. Source-inventory run
+`47441369218` remains active; no result is inferred for either. No live HA
+operations, permission changes, publication or notifications occurred.

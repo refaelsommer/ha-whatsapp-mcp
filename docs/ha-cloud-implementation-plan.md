@@ -7,6 +7,14 @@ Dot must handle authorized WhatsApp invocations, reads, replies and media for
 disconnected. Accounts, aliases, credentials and approvals stay isolated.
 No completed media payload may remain in the MCP/HA storage.
 
+**Required scope expansion:** provide the complete pinned upstream MCP capability
+set for both accounts through the HA cloud gateway, including `send_poll` and
+`poll_results`, with operation-specific permissions, independent acceptance and
+Dot documentation. Track every tool in [the capability parity matrix](cloud-capability-parity.md).
+The goal is not complete after text/media alone; full supported-tool parity is
+required. “All protocols” here means the supported MCP operations, not unsupported
+WhatsApp features or unrestricted access.
+
 ## Status
 
 Gateway **0.0.5** and both account apps **0.1.27** are deployed with the
@@ -456,3 +464,12 @@ Owner explicitly approved A/B 0.1.28 and tested gateway rollout with brief resta
 exact self-chat texts and marker quotes, and one-hour send/verification-read grants.
 Preserve recipient lists, tunnels and existing integrations. Media remains excluded.
 The separate media cleanup patch is not applied by release Dockerfiles.
+
+
+## Full capability requirement added by owner
+
+Owner explicitly requested all supported upstream operations as part of the
+end-to-end goal. Added a per-tool A/B acceptance matrix, poll priority and final
+completion gates in `docs/cloud-capability-parity.md`. The already approved
+bounded text activation remains unchanged; broader live tests require their
+concrete operation/recipient scope.

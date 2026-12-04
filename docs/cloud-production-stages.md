@@ -258,3 +258,12 @@ The account-policy registry is independent of display labels/tunnel count. It
 does not authorize caller-controlled account switching. Current separate tunnels
 remain in place; a shared tunnel requires a separate authenticated-account design
 and new isolation acceptance tests.
+
+
+## Required full-capability finish line
+
+The owner requires every supported upstream MCP operation through the HA cloud
+gateway for both accounts. Text/media pilots are stages, not the final scope.
+Use [the per-tool parity matrix](cloud-capability-parity.md), including polls,
+status, message actions, contacts, calls and optional group administration.
+Retain operation-specific permissions and independently verify Dot access.

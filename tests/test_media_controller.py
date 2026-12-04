@@ -96,6 +96,35 @@ class MediaControllerTests(unittest.TestCase):
         self.assertEqual(self.provider.calls,1)
         with self.assertRaises(PayloadError):self.pool.status('person-a',job)
 
+    def test_truncated_spool_reconciles_without_resend_for_both_accounts(self):
+        for account in ('person-a', 'person-b'):
+            for phase in ('retry', 'dispatch'):
+                with self.subTest(account=account, phase=phase):
+                    provider = FakeProvider()
+                    grant = replace(self.grant, account=account, approval=phase)
+                    controller = MediaController(grant, self.ledger, self.pool, provider, clock=lambda:self.now)
+                    key = account+'-'+phase
+                    job = controller.begin(key)['job']
+                    controller.upload(job, 0, self.data, grant.sha256)
+                    controller.commit(job)
+                    stream = self.pool.jobs[(account, job)]['file']
+                    stream.truncate(1)
+                    if phase == 'retry':
+                        with self.assertRaises(TransferError):
+                            controller.upload(job, 0, self.data, grant.sha256)
+                        expected, calls = 'cancelled', 0
+                    else:
+                        expected, calls = 'unknown_outcome', 1
+                    self.assertEqual(controller.execute(job)['state'], expected)
+                    self.assertEqual(controller.execute(job)['state'], expected)
+                    self.assertEqual(controller.begin(key)['job'], job)
+                    self.assertEqual(controller.status(job)['state'], expected)
+                    with self.assertRaises(TransferError):
+                        controller.begin(key+'-replacement')
+                    self.assertEqual(provider.calls, calls)
+                    self.assertTrue(stream.closed)
+                    with self.assertRaises(PayloadError): self.pool.status(account, job)
+
     def test_revoked_provider_permission_prevents_dispatch(self):
         job=self.ready();self.provider.allowed=False
         with self.assertRaises(TransferError):self.controller.execute(job)

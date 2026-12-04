@@ -1431,3 +1431,12 @@ terminal payload loss rather than partial/empty non-EOF data. Eight targeted
 payload tests pass, including truncated real spools on identical upload retry
 and provider download, plus valid empty EOF at the declared boundary. Candidate
 changes only: no live storage, permissions or integrations were modified.
+
+### Truncated-payload durable outcome checks
+
+All 11 controller tests pass, including four new subcases across Person A/B and
+pre-dispatch retry versus provider-read failure. Real spool truncation cancels
+the retry case with zero provider calls. Once dispatch is claimed, a failed read
+records `unknown_outcome` with one provider attempt. Identical begin/execution
+retries preserve the job/state; replacement keys are denied and descriptors are
+closed. These are synthetic coordinator/ledger checks, not live delivery claims.

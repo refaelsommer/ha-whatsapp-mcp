@@ -1,0 +1,120 @@
+"""Offline approved-upload controller. Provider is injected; no live adapter.
+
+One immutable exact-file grant binds an account-specific controller. execute is
+for a background worker, not a long-running MCP handler. No credentials or file
+paths are accepted from tool callers. A shared PayloadPool enforces global quota.
+"""
+from dataclasses import dataclass, asdict
+import hashlib
+import json
+import math
+import re
+import time
+
+from media_ledger import TransferError, identifier
+
+
+@dataclass(frozen=True, repr=False)
+class MediaGrant:
+    account: str
+    approval: str
+    recipient: str
+    filename: str
+    mime_type: str
+    caption: str
+    size: int
+    sha256: str
+    starts: int
+    expires: int
+
+    def __post_init__(self):
+        identifier(self.account); identifier(self.approval)
+        if (not isinstance(self.recipient, str) or not re.fullmatch(r'[0-9]+(?:-[0-9]+)?@(s\.whatsapp\.net|g\.us)', self.recipient)
+                or not isinstance(self.filename, str) or not re.fullmatch(r'[A-Za-z0-9_.-]{1,128}', self.filename)
+                or self.filename in ('.', '..')
+                or not isinstance(self.mime_type, str) or not re.fullmatch(r'[a-z0-9.+-]+/[a-z0-9.+-]+', self.mime_type)
+                or not isinstance(self.caption, str) or len(self.caption.encode()) > 2048
+                or type(self.size) is not int or not 0 <= self.size <= 2_000_000_000
+                or not isinstance(self.sha256, str) or not re.fullmatch(r'[a-f0-9]{64}', self.sha256)
+                or type(self.starts) is not int or type(self.expires) is not int
+                or not 0 < self.expires - self.starts <= 3600):
+            raise TransferError('Invalid media grant')
+
+    def fingerprint(self):
+        return hashlib.sha256(json.dumps(asdict(self), sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+class MediaController:
+    def __init__(self, grant, ledger, payloads, provider, clock=time.time):
+        self.grant, self.ledger, self.payloads, self.provider = grant, ledger, payloads, provider
+        self.clock, self.fingerprint = clock, grant.fingerprint()
+
+    def _active(self):
+        if not self.grant.starts <= self.clock() < self.grant.expires:
+            raise TransferError('Media grant inactive')
+
+    def status(self, job):
+        g = self.grant
+        status = self.ledger.bound_status(g.account, job, self.fingerprint)
+        if status['state'] in ('expired', 'cancelled', 'interrupted', 'succeeded', 'unknown_outcome'):
+            self.payloads.release(g.account, job)
+        return status
+
+    def begin(self, request_key):
+        self._active(); g = self.grant
+        status = self.ledger.begin(g.account, request_key, self.fingerprint, g.size, g.sha256, g.expires)
+        if status['state'] == 'receiving':
+            try:
+                self.payloads.begin(g.account, status['job'], g.size, g.sha256,
+                                    max(1, math.floor(g.expires - self.clock())))
+            except Exception:
+                self.ledger.cancel(g.account, status['job'])
+                raise TransferError('Payload allocation unavailable') from None
+        return status
+
+    def upload(self, job, offset, data, sha256):
+        self._active()
+        if self.status(job)['state'] not in ('receiving', 'verified'):
+            raise TransferError('Transfer cannot receive data')
+        return self.payloads.upload(self.grant.account, job, offset, data, sha256)
+
+    def commit(self, job):
+        self._active(); status = self.status(job)
+        if status['state'] != 'receiving': return status
+        self.payloads.commit(self.grant.account, job)
+        self.ledger.verified(self.grant.account, job, self.grant.size, self.grant.sha256)
+        return self.status(job)
+
+    def cancel(self, job):
+        self.status(job)
+        result = self.ledger.cancel(self.grant.account, job)
+        if result['state'] != 'dispatching': self.payloads.release(self.grant.account, job)
+        return result
+
+    def execute(self, job):
+        g = self.grant
+        status = self.status(job)
+        if status['state'] != 'verified': return status
+        try:
+            self._active()
+            if self.provider.preflight(g) is not True:
+                raise TransferError('Provider authorization denied')
+            self._active()
+            if not self.payloads.status(g.account, job)['ready']:
+                raise TransferError('Payload unavailable')
+        except Exception:
+            self.cancel(job)
+            raise TransferError('Media dispatch preflight failed') from None
+        if not self.ledger.claim(g.account, job, self.fingerprint): return self.status(job)
+        try:
+            def read_chunk(offset, limit):
+                return self.payloads.download(g.account, job, offset, limit)
+            # Provider must enforce its current recipient policy too and return
+            # a verified receipt for this exact dispatch, never infer success.
+            receipt = self.provider.send(g, read_chunk)
+            identifier(receipt)
+            return self.ledger.finish(g.account, job, receipt)
+        except Exception:
+            return self.ledger.finish(g.account, job)
+        finally:
+            self.payloads.release(g.account, job)

@@ -1,0 +1,83 @@
+import hashlib
+from dataclasses import replace
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).parents[1] / 'candidates'))
+from media_controller import MediaController, MediaGrant
+from media_ledger import MediaLedger, TransferError
+from media_payload import PayloadPool, PayloadError
+
+
+class FakeProvider:
+    def __init__(self): self.calls = 0; self.allowed = True; self.lose_response = False
+    def preflight(self, grant): return self.allowed
+    def send(self, grant, read_chunk):
+        self.calls += 1
+        self.data = read_chunk(0, 256 * 1024)['data']
+        if self.lose_response: raise RuntimeError('simulated provider response loss')
+        return 'fixture_receipt'
+
+
+class MediaControllerTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(); self.now = 1000
+        root = Path(self.temp.name); (root/'payload').mkdir()
+        self.ledger = MediaLedger(root/'ledger', clock=lambda:self.now)
+        self.pool = PayloadPool(root/'payload', 1000000, reserve=0, clock=lambda:self.now)
+        self.provider = FakeProvider(); self.data = b'%PDF-harmless-fixture'
+        self.grant = MediaGrant('person-a','fixture','31600000001@s.whatsapp.net','fixture.pdf','application/pdf','',len(self.data),hashlib.sha256(self.data).hexdigest(),900,1100)
+        self.controller = MediaController(self.grant,self.ledger,self.pool,self.provider,clock=lambda:self.now)
+        self.addCleanup(self.temp.cleanup); self.addCleanup(self.ledger.close); self.addCleanup(self.pool.close)
+
+    def ready(self):
+        job = self.controller.begin('request')['job']
+        self.controller.upload(job,0,self.data,self.grant.sha256)
+        self.controller.commit(job)
+        return job
+
+    def test_success_retry_and_payload_release(self):
+        job=self.ready()
+        self.assertEqual(self.controller.execute(job)['state'],'succeeded')
+        self.assertEqual(self.provider.data,self.data)
+        self.assertEqual(self.controller.begin('request')['job'],job)
+        self.controller.execute(job)
+        self.assertEqual(self.provider.calls,1)
+        with self.assertRaises(PayloadError):self.pool.status('person-a',job)
+
+    def test_lost_response_is_unknown_and_never_replayed(self):
+        job=self.ready();self.provider.lose_response=True
+        self.assertEqual(self.controller.execute(job)['state'],'unknown_outcome')
+        self.controller.execute(job)
+        self.assertEqual(self.provider.calls,1)
+        with self.assertRaises(PayloadError):self.pool.status('person-a',job)
+
+    def test_revoked_provider_permission_prevents_dispatch(self):
+        job=self.ready();self.provider.allowed=False
+        with self.assertRaises(TransferError):self.controller.execute(job)
+        self.assertEqual(self.provider.calls,0)
+        self.assertEqual(self.controller.status(job)['state'],'cancelled')
+        with self.assertRaises(PayloadError):self.pool.status('person-a',job)
+
+    def test_second_account_and_policy_change_cannot_reuse_job(self):
+        job=self.ready()
+        other=MediaController(replace(self.grant,account='person-b'),self.ledger,self.pool,FakeProvider(),clock=lambda:self.now)
+        with self.assertRaises(TransferError):other.status(job)
+        changed=MediaController(replace(self.grant,recipient='31600000002@s.whatsapp.net'),self.ledger,self.pool,FakeProvider(),clock=lambda:self.now)
+        with self.assertRaises(TransferError):changed.execute(job)
+        other_job=other.begin('request')['job']
+        self.assertNotEqual(other_job,job)
+        other.upload(other_job,0,self.data,self.grant.sha256);other.commit(other_job)
+        self.assertEqual(other.execute(other_job)['state'],'succeeded')
+        self.assertEqual(self.controller.status(job)['state'],'verified')
+
+    def test_expiry_status_releases_payload_without_sending(self):
+        job=self.ready();self.now=1100
+        self.assertEqual(self.controller.execute(job)['state'],'expired')
+        self.assertEqual(self.provider.calls,0)
+        with self.assertRaises(PayloadError):self.pool.status('person-a',job)
+
+
+if __name__ == '__main__':unittest.main()

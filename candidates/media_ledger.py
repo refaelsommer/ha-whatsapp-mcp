@@ -103,6 +103,14 @@ class MediaLedger:
             self._expire()
             return self._view(self._row(account, job))
 
+    def bound_status(self, account, job, fingerprint):
+        with self.lock, self.db:
+            self._expire()
+            row = self._row(account, job)
+            if row['fingerprint'] != fingerprint:
+                raise TransferError('Transfer policy changed')
+            return self._view(row)
+
     def verified(self, account, job, size, sha256):
         with self.lock, self.db:
             self._expire(); row = self._row(account, job)

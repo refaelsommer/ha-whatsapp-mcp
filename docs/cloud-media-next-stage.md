@@ -153,7 +153,34 @@ does not itself constitute an authorization layer or a network API.
 
 Four focused tests pass for restart reconciliation, exact retry/receipt retention,
 account isolation, conflicting retry, cancellation, expiry, private database mode
-and exclusive process ownership. The ledger and payload pool are not yet joined
-by a controller or provider worker. Download jobs, explicit uncertain-outcome
+and exclusive process ownership. The ledger and payload pool are now joined by
+the offline controller below; no production provider worker is wired. Download jobs, explicit uncertain-outcome
 reconciliation, crash-injection at dispatch boundaries, a metadata retention
 policy, native Pi tests and independent Dot media acceptance remain pending.
+
+## Offline outgoing controller
+
+`candidates/media_controller.py` binds one exact-file grant to an account,
+destination, filename/MIME/caption, size/hash and activation interval. A job's
+fingerprint covers all those fields; changing the policy prevents reusing the
+job. Both account controllers share the bounded payload pool while their ledger
+keys and grants remain separate.
+
+Begin/upload/commit/status/cancel are bounded operations. `execute` is intended
+for a future background worker: revalidate grant activity and current provider
+recipient eligibility, confirm a verified payload is available, commit the ledger
+claim, and only then dispatch. The injected provider reads bounded chunks and
+must retain original WhatsApp authorization/size checks and return a verified
+receipt for that exact send. Response loss becomes unknown, never an automatic
+retry. Payload descriptors close on success, uncertainty and pre-dispatch
+cancellation/expiry. Polling terminal status also releases any remaining payload.
+
+Five controller tests pass with an in-memory fake provider: success and identical
+retry, response loss without replay, revoked destination eligibility, independent
+A/B jobs and changed-policy denial, and expiry without a send. All 17 matching
+Python media tests pass. No WhatsApp account or cloud transport was used.
+
+The exact-file grant is acceptance scaffolding, not the eventual full media API.
+Still required: authenticated MCP schemas/routing, worker scheduling, actual
+provider transport, cancellation/claim races and crash-injection, incoming media
+jobs, cleanup checks on HA, measured tunnel ceilings and owner-approved Dot tests.

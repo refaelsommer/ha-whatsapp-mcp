@@ -33,7 +33,7 @@ Historical entries below retain their original dates and do not renew grants.
 | Runtime candidate | 0.1.33 / 0.0.11 images published and registry-verified, source `df97487`; scoped original tools, candidate reactions and v2 media/recovery code. | Installation and account-specific production acceptance. Publishing operator code does not rebuild these images. |
 | Tool transport/permissions | Original catalog/schema preservation plus A/B synthetic TLS coverage for messages, mutations, groups, metadata, listings and original media. Native run `47396246193` passed all four jobs. | Every production parity-matrix row still requires appropriately scoped independent Dot evidence. |
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
-| Unpublished managed-runtime source | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest local Python suite: 548 passed; later offline runtime-review validation is pending. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Latest native result, complete lifecycle fault acceptance, reviewed publication/cutover and actual Pi/runtime coverage before claiming a held live barrier. These changes are not in published 0.1.33 images. |
+| Unpublished managed-runtime source | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest local Python suite: 553 passed; later recovery/observation native validation is pending. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Latest native result, complete lifecycle fault acceptance, reviewed publication/cutover and actual Pi/runtime coverage before claiming a held live barrier. These changes are not in published 0.1.33 images. |
 | Unpublished recovery source | Authenticated ticket origin, bounded correlated inspection, explicit unknown/terminal invocation review, saved exact requests and offline resume command. The preceding native runs through `47427562450` passed; no automatic replay or admission release. | Trusted supervisor/runtime-outcome review, orphan/unattributed ticket procedures, operational recovery UI and actual Pi failure/recovery evidence. |
 | Media/storage | Synthetic round trips, local/native storage and recovery fixtures; historical 35-byte live round trips. | Progressive actual cloud transfer measurements, Pi physical cleanup/resource inspection and approved fault/restart recovery. No two-way 2 GB claim. |
 | Invocation/reply | Owner/new-message/edit routing and account-local alias implementation; prepared direct probe. | Owner-context invocation → Slack wake → Dot authorized read/reply with physical Mac-off proof. Direct probes do not substitute. |
@@ -3992,3 +3992,19 @@ not actual HA/Pi recovery or independent Dot production acceptance.
 Offline runtime-review native run `47429463688` dispatched for source
 `d894cc3abc833a61624d54fa2e37c7592b84f704`. Result pending; no publication,
 HA deployment, permission change or notification.
+
+
+### Exact stopped-container observation preparation
+
+Added a separate bounded validator for supplied container-exit inspections,
+binding component/container/image and exact expected start time. It rejects
+running/paused/restarting/dead/OOM, nonzero exit, nonzero PID, inconsistent or stale
+time data and run substitution, including nanosecond differences. Official Docker
+Engine v1.47 field definitions were checked; installed HA Engine behavior was not.
+
+Five focused tests pass for all components, identity/run/state/time boundaries,
+redaction and malformed inputs. Full Python suite: **553 passed**;
+`git diff --check` passed. The result
+remains unauthenticated observation-only, not a live barrier or permission; trusted
+collector, restart exclusion and HA evidence wiring remain unfinished. No Docker
+socket, HA service, live message or permission change was used.

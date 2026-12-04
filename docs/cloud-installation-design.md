@@ -1608,3 +1608,31 @@ worker/container exit; the trusted operator must verify and retain that evidence
 It does not fabricate missing origin or classify orphan invocation outcomes.
 Four added gate/subprocess tests cover account/snapshot/scope boundaries, repeat
 review and byte-for-byte preservation of the untouched invocation database.
+
+
+### Container-exit observation is separate from image identity
+
+`cloud_container_exit.observe_container_exit` validates supplied Docker inspection
+bytes against an exact component/container ID/name/image and the expected run's
+start timestamp. It requires an exited, non-running/non-paused/non-restarting/
+non-dead/non-OOM state, PID zero, zero exit code and empty error. Started/finished
+UTC timestamps are parsed without losing nanosecond precision; sentinel/unstarted,
+reversed, future or mismatched-run timestamps are rejected. Observation age is
+bounded to 30 seconds using explicit integer nanosecond clock values.
+
+The field contract was checked against Docker's official
+[Engine API v1.47 ContainerState specification](https://docs.docker.com/reference/api/engine/version/v1.47.yaml).
+This is a parser/reference version, not a claim about the installed HA Engine
+version. The validator accepts bounded inspection objects, rejects duplicate keys,
+invalid types and non-finite JSON, and omits environment/mount/error/health-log
+contents from results and errors. Five fixtures cover all three components,
+state combinations, exact run binding, time/freshness boundaries and malformed data.
+
+The result is only `matches_stopped_container_snapshot`. It explicitly leaves
+source authentication, live barrier verification and execution authorization false.
+A supplied/stale-forged clock or snapshot has no proven provenance. Even a genuine
+observation does not keep a container stopped, prove another container stopped,
+prove external WhatsApp outcomes or verify payload cleanup. The future trusted
+collector must authenticate the source, bind the HA app and run, prevent concurrent
+restart under held maintenance, and combine fresh runtime/journal/recovery evidence.
+This helper has no Docker access, credentials, CLI or rollout preflight wiring.

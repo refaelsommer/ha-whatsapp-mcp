@@ -14,9 +14,9 @@ completion handshake. Invocation recovery has correlated inspection, exact saved
 review requests and an offline resume command. These changes are not included in
 the published 0.1.33 / 0.0.11 images or the last verified installed 0.1.30 / 0.0.8.
 
-The latest full Python suite passed 548 tests. Integrated lifecycle native run
+The latest full Python suite passed 553 tests. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
-on ARM64 and AMD64. Later offline runtime-review native validation is pending. Keep the active
+on ARM64 and AMD64. Later recovery/observation native validation is pending. Keep the active
 [source/deployment status table](ha-cloud-implementation-plan.md#current-engineering-and-remaining-gates)
 current. Entries below are implementation history unless explicitly identified as
 remaining work; older phrases such as “unwired” describe their original stage.
@@ -537,3 +537,10 @@ review path, separate from invocation review. The CLI omits/rejects queue scope
 for maintenance-only actions and leaves unrelated unknowns/admission unchanged.
 Four new tests and the full 548-test Python suite pass. Actual process/container exit evidence must
 still be collected independently; the command is not a verifier or live approval.
+
+
+Container-exit observations now have a separate exact-run validator with strict
+state, zero-exit, nanosecond timestamp and freshness checks. Five focused tests
+pass, as does the full 553-test Python suite. It consumes supplied bounded bytes only and explicitly
+does not authenticate them or verify a live barrier. Trusted HA/Docker collection,
+restart exclusion and integration with held recovery evidence remain open.

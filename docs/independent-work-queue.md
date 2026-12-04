@@ -734,3 +734,9 @@ command, with existing key loading and canonical separate account roots. Local
 composition/refusal/redaction tests passed. The command is not a cloud tool or
 live authorization; exact deployed profile/root/authority, maintenance and
 recovery evidence still need integration with the rollout coordinator.
+
+
+The native preservation fixture now covers the operator entry point, real key
+loading, root-binding failure and missing-key non-regeneration, with private
+stdin/output checks. Its exact-source run must pass before claiming those added
+checks verified. No live environment configuration is implied.

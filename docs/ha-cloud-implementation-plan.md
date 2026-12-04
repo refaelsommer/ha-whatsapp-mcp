@@ -4590,3 +4590,14 @@ source `1824b0e5ef6d8740a870154a8c567005451e91b8`, including both real-file
 pipeline/journal refusal fixtures. Operator command native run `47442373200`
 is queued on exact source `838dc88b4159d11c836c3d47c5432ab61a355e0b`.
 No live file collection, app mutation, deployment or notifications occurred.
+
+
+### Native operator entry-point acceptance prepared
+
+Extended the native preservation pipeline to use `cloud_collect_preservation`
+for real root-bound file collection and to invoke its actual stdin/key-loading
+entry point. Synthetic transport replaces only Supervisor network I/O. Added
+successful fingerprint/output checks, overlapping-root rejection before API reads,
+and absent-key failure without regeneration. Existing per-role drift/journal
+checks remain. Local syntax/diff checks passed; production Python is unchanged
+from the 629-test local run. This additional native fixture result is pending.

@@ -2058,3 +2058,11 @@ maintenance/execution flags. The command connects data collection, not proof of
 operator authority, actual image/profile matching or safe rollout. See the exact
 stdin contract in `unified-cloud-setup.md`. Live environment/root binding and
 trusted coordinator observations remain pending.
+
+
+The native preservation fixture now uses the operator command's bound collection
+path and invokes its private-stdin entry point with a synthetic Supervisor
+transport. It loads a real pre-created private key, compares CLI fingerprints to
+the direct result, checks redacted output, rejects overlapping roots without API
+reads, and verifies missing-key failure does not regenerate a key. All key/root
+files are temporary fixtures; this adds no live credential or network access.

@@ -62,6 +62,28 @@ class MediaLedger:
             if self.db is not None: self.db.close(); self.db = None
             if self.owner is not None: os.close(self.owner); self.owner = None
 
+    def compact(self):
+        """Trusted offline maintenance; preserve every retry/outcome record.
+
+        Never delete expired keys to gain capacity: that can turn an old intent
+        into a fresh send. Compaction only reclaims unused SQLite pages and is
+        refused while any transfer is receiving, verified or dispatching.
+        """
+        with self.lock:
+            with self.db:
+                self._expire()
+            if self.db.execute("SELECT 1 FROM transfers WHERE state IN ('receiving','verified','dispatching') LIMIT 1").fetchone():
+                raise TransferError('Ledger maintenance requires quiescent transfers')
+            count = self.db.execute('SELECT count(*) FROM transfers').fetchone()[0]
+            before = self.db.execute('PRAGMA page_count').fetchone()[0] * self.db.execute('PRAGMA page_size').fetchone()[0]
+            try:
+                self.db.execute('VACUUM')
+            except sqlite3.Error:
+                raise TransferError('Ledger compaction unavailable; records retained') from None
+            after = self.db.execute('PRAGMA page_count').fetchone()[0] * self.db.execute('PRAGMA page_size').fetchone()[0]
+            return dict(records_retained=count, capacity=self.capacity,
+                        database_bytes_before=before, database_bytes_after=after)
+
     def _row(self, account, job):
         row = self.db.execute('SELECT * FROM transfers WHERE account=? AND job=?',
                               (identifier(account), identifier(job))).fetchone()

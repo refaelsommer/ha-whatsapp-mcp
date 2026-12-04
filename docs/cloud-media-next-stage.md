@@ -490,6 +490,24 @@ independent media upload test. Deployment requires a later reviewed release.
 
 ## Durable download reconciliation candidate (not installed)
 
+### Retention and maintenance policy
+
+Payload bytes are temporary; retry/outcome metadata is intentionally retained.
+The upload ledger retains all terminal records, including expired, cancelled,
+interrupted, succeeded and unknown outcomes. Expiry does not make a request key
+safe to reuse. At its configured record capacity (default 10,000) it rejects new
+jobs rather than silently evicting deduplication history. Download reconciliation
+files likewise must not be removed while an approval could be replayed.
+
+An uninstalled trusted `MediaLedger.compact()` maintenance API runs SQLite VACUUM
+only with no receiving, verified or dispatching transfers. It deletes no records,
+exposes no account/job/receipt values, and does not increase the record limit.
+Seven ledger tests pass, including preserved success/unknown/cancel/expiry records
+and identical retries after compaction and reopen. It is not exposed as a Dot
+tool or called automatically. Metadata retirement requires a separately designed
+approval-epoch cutoff that permanently rejects retired intents; that is still a
+production follow-up. Never delete the ledger or old job files to clear an error.
+
 The newer managed startup enables `DownloadJobs.EnablePersistence` before mounting
 its cloud route. A private account-directory lock permits one manager. Each
 approval retains a separate 0600 JSON record containing only version, full-grant

@@ -22,6 +22,37 @@ class MediaLedgerTests(unittest.TestCase):
 
     def verify(self, job): self.ledger.verified('a', job, 31, 'b'*64)
 
+    def test_compaction_preserves_outcomes_and_retry_keys(self):
+        jobs = {}
+        for key in ('success', 'unknown', 'cancelled', 'expired'):
+            job = self.begin(key)['job']; jobs[key] = job
+            if key in ('success', 'unknown'):
+                self.verify(job)
+                self.assertTrue(self.ledger.claim('a', job, 'a'*64))
+                self.ledger.finish('a', job, 'receipt' if key == 'success' else None)
+            elif key == 'cancelled':
+                self.ledger.cancel('a', job)
+        self.now = 1100
+        before = {key:self.ledger.status('a', job) for key, job in jobs.items()}
+        report = self.ledger.compact()
+        self.assertEqual(report['records_retained'], 4)
+        self.assertNotIn('receipt', json.dumps(report))
+        self.ledger.close()
+        self.ledger = MediaLedger(self.temp.name, clock=lambda:self.now)
+        for key, job in jobs.items():
+            self.assertEqual(self.begin(key), before[key])
+            self.assertFalse(self.ledger.claim('a', job, 'a'*64))
+
+    def test_compaction_rejects_each_active_state(self):
+        job = self.begin()['job']
+        with self.assertRaises(TransferError): self.ledger.compact()
+        self.verify(job)
+        with self.assertRaises(TransferError): self.ledger.compact()
+        self.assertTrue(self.ledger.claim('a', job, 'a'*64))
+        with self.assertRaises(TransferError): self.ledger.compact()
+        self.ledger.finish('a', job)
+        self.assertEqual(self.ledger.compact()['records_retained'], 1)
+
     def test_restart_loses_payload_but_never_retries_uncertain_send(self):
         receiving = self.begin('receiving')['job']
         ready = self.begin('ready')['job']; self.verify(ready)

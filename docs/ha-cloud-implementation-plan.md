@@ -1446,3 +1446,13 @@ completed successfully on ARM64 and AMD64 at `59afe6e`, covering the optional
 cloud capability wiring, forwarding scope checks and unified readiness checker.
 The later schema-export CI comparison and truncated-spool fixes are not covered
 by that revision and still need native validation. No images were deployed.
+
+### Ledger retention and non-destructive compaction
+
+Added trusted offline upload-ledger compaction that reclaims SQLite free pages
+without deleting any retry/outcome row and rejects active transfers. Seven ledger
+tests pass: terminal states and exact retry keys survive compaction/reopen;
+uncertain sends remain unclaimable. Documented retention and fail-closed capacity
+limits for upload/download metadata. Safe retirement across permanently revoked
+approval epochs remains a production task; compaction is not permission to purge
+history. No maintenance was run on live HA storage.

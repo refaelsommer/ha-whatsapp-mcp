@@ -30,6 +30,7 @@ def unique_object(pairs):
 
 
 class MediaRPC:
+    PATH = '/call'
     FIELDS = {
         'media_begin': {'request_key'},
         'media_upload_chunk': {'job', 'offset', 'data_base64', 'sha256'},
@@ -41,6 +42,9 @@ class MediaRPC:
     def __init__(self, controller):
         self.controller = controller
 
+    def begin(self, args):
+        return self.controller.begin(args['request_key'])
+
     def call(self, envelope):
         if type(envelope) is not dict or set(envelope) != {'tool', 'arguments'}:
             raise TransferError('Invalid media request')
@@ -48,9 +52,8 @@ class MediaRPC:
         if (not isinstance(tool, str) or tool not in self.FIELDS
                 or type(args) is not dict or set(args) != self.FIELDS[tool]):
             raise TransferError('Invalid media request')
-        # No caller-selectable account, recipient, grant, URL or local path.
         if tool == 'media_begin':
-            return self.controller.begin(args['request_key'])
+            return self.begin(args)
         job = args['job']
         if not isinstance(job, str) or not 1 <= len(job) <= 128:
             raise TransferError('Invalid media request')
@@ -69,6 +72,20 @@ class MediaRPC:
                 raise TransferError('Invalid media chunk')
             return self.controller.upload(job, args['offset'], data, args['sha256'])
         return getattr(self.controller, tool.removeprefix('media_'))(job)
+
+
+class MediaAdmissionRPC(MediaRPC):
+    """Explicit v2 boundary; no automatic upgrade of exact-file pilot sockets.
+
+    The manager checks the declared recipient against trusted account policy.
+    Caller input never selects an account, policy, path, URL or deadline.
+    """
+    PATH = '/v2/call'
+    FIELDS = dict(MediaRPC.FIELDS, media_begin={
+        'request_key', 'recipient', 'filename', 'mime_type', 'caption', 'size', 'sha256'})
+
+    def begin(self, args):
+        return self.controller.begin(args)
 
 
 class _Server(socketserver.UnixStreamServer):
@@ -93,7 +110,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             lengths = self.headers.get_all('Content-Length', [])
-            if (self.path != '/call' or len(lengths) != 1
+            if (self.path != self.server.rpc.PATH or len(lengths) != 1
                     or not lengths[0].isascii() or not lengths[0].isdigit()
                     or self.headers.get('Transfer-Encoding') is not None
                     or self.headers.get('Content-Type') != 'application/json'):
@@ -129,7 +146,10 @@ class MediaSocket:
     Refuse existing sockets rather than unlinking a potentially live listener.
     Crash recovery/removal must be done by the supervisor after ownership checks.
     """
-    def __init__(self, path, controller):
+    def __init__(self, path, controller, *, protocol='v1'):
+        rpc_type = {'v1': MediaRPC, 'v2': MediaAdmissionRPC}.get(protocol)
+        if rpc_type is None:
+            raise TransferError('Unsupported media socket protocol')
         self.path = Path(path)
         parent = self.path.parent.lstat()
         if (not stat.S_ISDIR(parent.st_mode) or parent.st_uid != os.geteuid()
@@ -140,7 +160,7 @@ class MediaSocket:
             self.server.server_bind()
             os.chmod(self.path, 0o600)
             self.inode = self.path.lstat().st_ino
-            self.server.rpc = MediaRPC(controller)
+            self.server.rpc = rpc_type(controller)
             self.server.server_activate()
         except Exception:
             self.server.server_close()

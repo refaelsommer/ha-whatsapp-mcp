@@ -1538,3 +1538,16 @@ replace a key to retry an uncertain send.
 The manager is not yet connected to the socket RPC, Go provider contract, HA
 service lifecycle or MCP schemas. No deployment, live call, grant renewal or
 notification was performed. Production rollout remains gated separately.
+
+### Versioned multi-file socket candidate
+
+Added an explicitly selected v2 private socket route (`/v2/call`) and exact
+declaration schema for multi-file admission. The v1 `/call` route and fixed-file
+begin contract remain unchanged. Two real Unix-socket tests exercise both account
+managers, upload retries, queued commit, foreign-job denial and cancellation,
+plus rejection of legacy payloads, wrong routes, unauthorized recipients and
+caller-supplied account/path/URL/approval/deadline fields. No provider dispatch
+runs in the request handler. The service does not select v2 yet.
+See [the candidate contract](multi-file-media-candidate.md) for exact fields,
+retry rules, cleanup behavior and remaining integration gates.
+The full local Python suite passes 180 tests after this change.

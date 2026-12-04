@@ -84,7 +84,49 @@ helpers rather than substitutes for the capabilities above.
 - [ ] Test both accounts and obtain approval for concrete live poll fixtures.
 - [ ] Give Dot actual discovered tool names and examples; no Mac Python allowlist dependency.
 
-## Additional completion gates
+## Emojis, quoted replies and reactions
+
+Required for Person A and Person B, added at the owner's request on 2026-12-04.
+Source inspection of the pinned upstream and both account patch sets establishes:
+
+- Message `text` carries Unicode; the independent bounded cloud text tests already
+  preserved `🤖` in both sent and archived messages. This is not yet coverage of
+  every multi-code-point emoji or caption path.
+- The project's identical `reply-context.patch` exposes `reply_to`, the original
+  message ID in the same chat. Dot can retrieve an archived, permitted original
+  with `message_context`. Missing/deleted originals must be reported as unavailable;
+  quoted text must not bypass source or time-window authorization.
+- Upstream `react` sends an emoji, or removes the account's reaction with an empty
+  emoji. Sending remains subject to write permissions.
+- Incoming reactions are deliberately not archived in pinned upstream
+  `internal/wa/events.go` and `internal/store/models.go`; the exclusion is tested
+  in `internal/wa/actions_client_test.go:TestOnMessage`. No current account patch
+  adds reaction reads. Generic relay exposure alone cannot fill this gap.
+
+Required implementation and acceptance gates (not yet complete):
+
+- [ ] Preserve exact Unicode text and captions through archive, MCP JSON and Dot:
+      ordinary emoji, skin-tone modifiers, variation selectors, flags, ZWJ family
+      sequences and mixed RTL text; include edited messages and quoted replies.
+- [ ] Add shared A/B reaction ingestion/storage and structured read output linked
+      to the original chat/message, with reactor identity, emoji and available
+      event time/provenance. Keep reactions separate from ordinary message text.
+- [ ] Handle reaction addition, replacement and removal, replay deduplication,
+      out-of-order delivery and account/JID normalization. Test restart persistence
+      and deletion/expiration cleanup without resurrecting removed content.
+- [ ] Enforce the original message's account/source/read scope on reaction reads;
+      define event-time versus message-time filtering explicitly. Do not expose
+      unrelated chats or imply that unknown historical reactions mean no reactions.
+- [ ] Verify permitted sending/removing reactions through `react`, separately from
+      reaction reads; no new live write scope is granted by this requirement.
+- [ ] Independently test both cloud plugins with owner-approved fixtures covering
+      incoming reactions, replacement/removal, emoji-only replies and quoted text.
+- [ ] Document actual output schemas and Dot usage: read reactions as metadata,
+      follow permitted `reply_to` references, and distinguish unavailable history
+      from an empty verified reaction set. Stickers/custom image content are media,
+      not Unicode emoji, and follow the separate media acceptance gates.
+
+## Other completion gates
 
 - [ ] Inventory comparison catches added/removed upstream tools at upgrades.
 - [ ] Broad read tools are restricted to approved sources; no accidental global history disclosure.

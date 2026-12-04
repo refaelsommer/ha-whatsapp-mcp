@@ -9,7 +9,7 @@ Independent Dot connectivity, synthetic transfer, bounded reads and bounded text
 sends have passed for both accounts. Native A/B candidate images and their Nginx
 TLS route passed. The new route exposes the original Go MCP tools through the
 existing tunnel, with a separate credential and a generic server-side scope.
-The gateway selector's native image check is pending. Ordinary operations do not
+The gateway selector's native image check passed on ARM64 and AMD64. Ordinary operations do not
 need separate Python adapters; media transport remains a later, distinct gate.
 
 ## Proposed bounded operation
@@ -66,8 +66,9 @@ credentials only as an explicit cleanup decision, not by rotating legacy keys.
 
 - [x] Native gateway candidate image/supervisor acceptance (run 47320210157, ARM64/AMD64).
 - [ ] Complete candidate artifact version/provenance verification and release wiring.
+- [x] Publish and anonymously verify A/B 0.1.29 and gateway 0.0.7 on both architectures (run 47321298964; source `f9b4b267017ec545ae8ff40152c26eab9ea8d53e`). Release wiring remains pending.
 - [x] Review actual schemas and test required source/time/limit constraints for the three selected tools.
-- [ ] Assemble exact per-account manifests without exposing private values.
+- [x] Assemble and offline-validate inactive per-account draft manifests against actual catalogs; activation timestamps/approval IDs remain pending owner approval.
 - [ ] Prepare a filled owner approval proposal with versions, scope and rollback.
 - [ ] Obtain approval before provisioning/installing/switching any live route.
 
@@ -91,3 +92,25 @@ The test does not itself authorize the equivalent live one-minute read.
 Candidate publication and anonymous verification are described in
 `cloud-candidate-artifacts.md`. The new workflow requires successful native tests
 for the exact checked-out source and does not modify HA's update manifests.
+
+On 2026-12-04, metadata-only `tools/list` checks of both existing account endpoints
+returned 34 tools each, with no pagination. Both actual catalogs confirm the
+three selected input schemas, including `recent_messages` optional upstream
+fields which the cloud grant must make mandatory and exact. Catalog snapshots
+are stored privately outside the repository for manifest preparation. This check
+did not call any WhatsApp read/write tool and does not prove cloud cutover.
+
+Both catalogs have Go SDK canonical digest
+`dd913f9301a8421b8424ae4f2863d24d1940333eab199613ecdda0737bb715c7`.
+Private draft manifests use the verified self-chat identifiers from local reading
+state, the exact candidate build revision and three grants above. A temporary
+Go test exercised the actual `ParseCloudManifest` against each captured catalog:
+both passed account/build/catalog validation. All draft grants deliberately use
+an already-expired placeholder window and `draft_not_approved` approval IDs.
+They cannot authorize current calls and must not be installed as active approvals.
+
+All three proposed HA configuration files were assembled outside the repository
+from the exact tested source, with the published candidate versions/image names
+and new optional schema fields. YAML parsing passed. These drafts do not alter
+the HA store or installed configuration. Release integration review and the
+explicit owner approval remain required before installation or route changes.

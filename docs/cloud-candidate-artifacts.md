@@ -31,7 +31,25 @@ verification or put registry credentials into a Dot prompt. Fix package
 availability through the authorized repository/package controls before announcing
 the HA update. Preserve the tested prior image references for rollback.
 
-Current status: publication workflow added and YAML/gates checked; no cloud
-candidate release version has been published with this workflow yet. Final
-native validation of the latest scope fixes is running. Artifact checks and the
-filled approval proposal remain pending.
+## Verified candidate publication — 2026-12-04
+
+Publication run [47321298964](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47321298964)
+completed successfully after exact-source native acceptance run 47320709493.
+Runtime source revision: `f9b4b267017ec545ae8ff40152c26eab9ea8d53e`.
+
+| Component | Candidate version | Anonymous ARM64 verification | Anonymous AMD64 verification |
+| --- | --- | --- | --- |
+| Person A | 0.1.29 | PASS | PASS |
+| Person B | 0.1.29 | PASS | PASS |
+| Gateway | 0.0.7 | PASS | PASS |
+
+The verifier fetched each platform manifest and image configuration and checked
+all unique layer hashes/sizes, expected revision/version labels, and the exact
+two-platform set. Shared layers were additionally checked for anonymous access
+in each repository. No runtime credentials or image payload files were persisted.
+The new gateway package is anonymously pullable; no registry credential setup is
+needed for these verified tags.
+
+These are published preparation artifacts, not an installed migration. HA release
+wiring, account approval manifests and the filled owner approval proposal remain
+pending; existing live routes and permissions have not changed.

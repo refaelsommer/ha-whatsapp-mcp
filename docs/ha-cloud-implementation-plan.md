@@ -15,6 +15,13 @@ The goal is not complete after text/media alone; full supported-tool parity is
 required. “All protocols” here means the supported MCP operations, not unsupported
 WhatsApp features or unrestricted access.
 
+**Message fidelity requirement (2026-12-04):** both accounts must expose Unicode
+emojis in text/captions, same-chat quoted replies, and message reactions to Dot.
+Incoming reaction storage/read support is a required project extension: the
+pinned upstream can send reactions but intentionally does not archive them.
+Implementation and independent cloud acceptance remain pending; see the
+[message fidelity gates](cloud-capability-parity.md#emojis-quoted-replies-and-reactions).
+
 ## Status
 
 Gateway **0.0.6** and both account apps **0.1.28** are installed and running.
@@ -43,6 +50,17 @@ required where existing server permissions do not capture the approved scope.
 Specialized jobs/transfer handling is for real needs such as cloud-local files,
 long-running transfers and uncertain outcomes. See [relay plan](cloud-relay-plan.md).
 Runtime keys expire on 2027-01-03; renew securely before then if still used.
+
+**Next-route preparation (2026-12-04):** A/B candidate 0.1.29 and gateway candidate
+0.0.7 were published from tested revision
+`f9b4b267017ec545ae8ff40152c26eab9ea8d53e`; anonymous ARM64/AMD64 manifest,
+configuration and layer-integrity checks all passed. Actual A/B catalog snapshots
+each contain 34 tools. Inactive private three-tool manifests passed the production
+Go parser against those catalogs. Proposed HA configuration files are staged
+offline only. Release wiring review and explicit owner approval remain pending;
+no candidate was installed and no route or permission was changed by this work.
+See [candidate artifacts](cloud-candidate-artifacts.md) and
+[the scoped cutover proposal](cloud-direct-cutover-plan.md).
 Research: [architecture research](ha-always-on-research.md).
 
 ## Phase 1 — cloud connectivity pilot

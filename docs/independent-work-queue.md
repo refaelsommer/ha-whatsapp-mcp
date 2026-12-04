@@ -44,8 +44,10 @@ no questions or blocked status while independent work remains.
   retry tombstones while replay remains possible.
   Non-destructive compaction and bounded account-local audit review are tested,
   including old schemas and retained reconciliation history. Safe retirement
-  still requires a durable retired-approval boundary; capacity currently fails
-  closed rather than deleting retry records.
+  now retains all evidence while removing completed jobs from admission counting
+  30 days after grant expiry. Unknown outcomes never retire; a separate total
+  retained-record cap fails closed. Deleting metadata remains unsupported and
+  needs durable replacement tombstones; native validation of this change remains.
 - [ ] Complete optional capability/recipient/source authorization cases and
   message-fidelity coverage for text, captions, quotes, edits and reactions.
   Identical reaction event identities with conflicting payloads now converge to

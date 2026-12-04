@@ -30,10 +30,13 @@ def identifier(value):
 
 
 class MediaLedger:
-    def __init__(self, directory, clock=time.time, capacity=10000):
+    def __init__(self, directory, clock=time.time, capacity=10000, retained_capacity=100000):
         if type(capacity) is not int or not 1 <= capacity <= 100000:
             raise TransferError('Invalid ledger capacity')
+        if type(retained_capacity) is not int or not capacity <= retained_capacity <= 1000000:
+            raise TransferError('Invalid retained ledger capacity')
         self.clock, self.capacity = clock, capacity
+        self.retained_capacity = retained_capacity
         self.lock, self.db, self.owner = threading.RLock(), None, None
         path = Path(directory)
         try:
@@ -66,6 +69,8 @@ class MediaLedger:
             self.db.execute('''CREATE TABLE IF NOT EXISTS archive_reconciliations (
                 job TEXT PRIMARY KEY, previous_state TEXT NOT NULL,
                 evidence TEXT NOT NULL, recorded_at INTEGER NOT NULL)''')
+            self.db.execute('''CREATE TABLE IF NOT EXISTS retired_transfers (
+                job TEXT PRIMARY KEY, retired_at REAL NOT NULL)''')
             with self.db:
                 self.db.execute("UPDATE transfers SET state='interrupted' WHERE state IN ('receiving','verified')")
                 self.db.execute("UPDATE transfers SET state='unknown_outcome' WHERE state='dispatching'")
@@ -137,7 +142,18 @@ class MediaLedger:
             raise TransferError('Exact-file approval already has a job; reuse its request key')
         if not 0 < expires - self.clock() <= 3600:
             raise TransferError('Transfer grant expired or invalid')
-        if self.db.execute('SELECT count(*) FROM transfers').fetchone()[0] >= self.capacity:
+        total = self.db.execute('SELECT count(*) FROM transfers').fetchone()[0]
+        if total >= self.retained_capacity:
+            raise TransferError('Media ledger retained capacity unavailable')
+        # Retire only admission accounting; never remove keys or send evidence.
+        # Unknown/in-flight outcomes remain counted regardless of age.
+        self.db.execute("""INSERT OR IGNORE INTO retired_transfers
+            SELECT job, ? FROM transfers WHERE expires<=? AND
+            state IN ('succeeded','cancelled','expired','interrupted')""",
+            (self.clock(), self.clock() - 30 * 86400))
+        counted = self.db.execute("""SELECT count(*) FROM transfers t
+            LEFT JOIN retired_transfers r ON r.job=t.job WHERE r.job IS NULL""").fetchone()[0]
+        if counted >= self.capacity:
             raise TransferError('Media ledger capacity unavailable')
         job = 'media_' + secrets.token_hex(16)
         self.db.execute('INSERT INTO transfers VALUES (?,?,?,?,?,?,?,?,NULL)',

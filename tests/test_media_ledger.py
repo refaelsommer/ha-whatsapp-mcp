@@ -22,6 +22,47 @@ class MediaLedgerTests(unittest.TestCase):
 
     def verify(self, job): self.ledger.verified('a', job, 31, 'b'*64)
 
+    def test_retirement_preserves_retry_receipt_and_hard_capacity(self):
+        self.ledger.capacity = 1
+        self.ledger.retained_capacity = 2
+        job = self.begin()['job']
+        self.verify(job)
+        self.ledger.claim('a', job, 'a'*64)
+        self.ledger.finish('a', job, 'receipt')
+        def fresh(key):
+            return self.ledger.begin('b', key, 'c'*64, 31, 'b'*64, self.now + 100)
+        self.now = 1100 + 30 * 86400 - 1
+        with self.assertRaises(TransferError): fresh('new')
+        self.now += 1
+        second = fresh('new')
+        self.assertEqual(self.begin()['receipt'], 'receipt')
+        self.ledger.cancel('b', second['job'])
+        self.now += 31 * 86400
+        with self.assertRaisesRegex(TransferError, 'retained capacity'): fresh('third')
+        self.ledger.compact()
+        self.ledger.close()
+        self.ledger = MediaLedger(self.temp.name, clock=lambda:self.now,
+                                  capacity=1, retained_capacity=2)
+        self.assertEqual(self.begin()['job'], job)
+        self.assertEqual(self.begin()['receipt'], 'receipt')
+        self.assertEqual(self.ledger.db.execute('SELECT count(*) FROM transfers').fetchone()[0], 2)
+        self.assertEqual(self.ledger.db.execute('SELECT count(*) FROM retired_transfers').fetchone()[0], 1)
+        with self.assertRaises(TransferError):
+            self.ledger.begin('a', 'replacement', 'a'*64, 31, 'b'*64,
+                              self.now + 100, single_use=True)
+
+    def test_uncertain_outcomes_never_retire(self):
+        self.ledger.capacity = 1
+        job = self.begin()['job']
+        self.verify(job)
+        self.ledger.claim('a', job, 'a'*64)
+        self.ledger.finish('a', job)
+        self.now += 100 * 86400
+        with self.assertRaisesRegex(TransferError, 'capacity'):
+            self.ledger.begin('b', 'new', 'c'*64, 31, 'b'*64, self.now + 100)
+        self.assertEqual(self.ledger.db.execute('SELECT count(*) FROM retired_transfers').fetchone()[0], 0)
+        self.assertEqual(self.begin()['state'], 'unknown_outcome')
+
     def test_compaction_preserves_outcomes_and_retry_keys(self):
         jobs = {}
         for key in ('success', 'unknown', 'cancelled', 'expired'):

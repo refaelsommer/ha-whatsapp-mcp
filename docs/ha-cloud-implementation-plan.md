@@ -2061,3 +2061,14 @@ ten PostgreSQL reaction subtests passing on AMD64 and ARM64, including conflict
 convergence and concurrent deletion/expiration; these were not skipped. This
 source predates the new TLS message-fidelity test, which has local evidence only.
 No publication, installation or live acceptance follows from these CI results.
+
+### Candidate metadata accounting retirement
+
+Added a separate retirement marker for completed jobs at least 30 days beyond
+expiry, preserving all transfer/retry/receipt/audit rows. Unknown outcomes remain
+counted. Default admission capacity is 10,000 and total retained capacity is
+100,000; both fail closed and do not grant send access. Local Python suite:
+220 tests passed. Restart/compaction retain retry identities. This change is
+source-only, not deployed or included in the published candidate. Actual metadata
+deletion, native validation and production retention sizing remain open.
+No HA notifications, live calls, permissions or installations were performed.

@@ -235,12 +235,20 @@ identity/audit tables report no planned identity and an empty reconciliation
 list. Tests verify unchanged database bytes, account isolation, output limits
 and retained audit evidence after compaction.
 
-Payload release and metadata retention are separate. The ledger intentionally
-retains retry keys, scope fingerprints, reserved IDs, outcome receipts and audit
-evidence beyond grant expiry. Non-destructive compaction preserves every record
-and does not recover admission capacity. At the default 10,000-record capacity,
-new admissions fail closed rather than evicting old retry keys. Safe automatic
-retirement is still unfinished: it needs a durable retired-approval boundary
-that prevents old keys or declarations from becoming fresh sends after their
-full records are removed. Do not delete the ledger or its companion tables to
-clear capacity. This operational limit remains an open production requirement.
+Payload release and metadata retention are separate. The candidate ledger retains
+retry keys, fingerprints, reserved IDs, receipts and audit evidence beyond expiry.
+Completed jobs whose grant expired at least 30 days ago are marked in a separate
+retirement table on new admission. They stop counting against the default 10,000
+admission records, but remain readable and preserve exact retry protection.
+Unknown and in-flight outcomes never retire. The separate default 100,000 total
+retained-record cap still fails closed; retries are checked before either cap.
+Both limits are global to that ledger, not per account.
+
+This is accounting retirement, not deletion or disk-space recovery. Compaction
+preserves all records. Older binaries ignore the retirement table and enforce
+their original total-row admission cap, failing closed. Tests cover the age
+boundary, unknown outcomes, successful retry receipts, restart, compaction,
+single-use approval protection and the hard retained cap. Automatic deletion
+remains unsupported: it would require durable replacement tombstones. Never
+remove the ledger or companion tables to recover capacity. This source change
+is not in the published 0.1.31 images and has not been deployed to HA.

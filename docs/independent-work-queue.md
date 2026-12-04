@@ -337,3 +337,11 @@ propagates a fixed maintenance directory through the existing protected loader.
 All five Go suites passed with the entrypoint patch. Controller startup/readiness,
 publisher ownership, shutdown ordering and complete background coverage remain
 unfinished; no HA option or live activation has been added.
+
+
+The maintenance controller now has a packaged process entrypoint with a readiness
+line, explicit component profile and bounded signal-driven drain. Five actual
+subprocess fixtures passed, including A/B held readiness/clean restart, completion
+IPC during shutdown and retained uncertainty after timeout. Parent readiness and
+exit monitoring, worker shutdown ordering and trusted stale-socket recovery remain
+open. No HA process or grant was changed.

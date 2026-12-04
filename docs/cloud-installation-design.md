@@ -1036,3 +1036,30 @@ Controller provisioning/startup/readiness, publisher startup ownership, graceful
 parent shutdown ordering and remaining background paths still need integration.
 Do not activate the environment switch as a substitute for that work, or interpret
 these entrypoint hooks as verified full-process maintenance coverage.
+
+
+### Controller process lifecycle
+
+The packaged `maintenance_daemon.py` process opens only pre-provisioned state.
+Its explicit profile flags select cloud/download, media/archive and publisher
+participants alongside legacy and direct HTTP participants. Invalid dependency
+combinations fail before opening state. `--account` binds the ledger; the default
+root is `/data/cloud-maintenance`. No flags initialize credentials, release a
+held gate or reconcile unknown work.
+
+The process emits exactly `maintenance_controller_ready` on stdout after its
+participant sockets start. This means transport readiness only, including when
+the gate is held; it is not permission to resume writes. SIGTERM/SIGINT requests
+admission drain while keeping completion IPC available. The default drain wait
+is 30 seconds (explicit test/operator bounds 0–60). A clean drain exits zero and
+removes owned sockets. A timeout exits nonzero without changing unfinished work
+to success or releasing admission; reopening the ledger classifies unfinished
+work as unknown. Stale socket files after an uncertain exit are deliberately not
+removed by automatic startup and require trusted recovery inspection.
+
+The parent must still start/check this process before dependent workers, monitor
+unexpected exit, coordinate worker shutdown, and keep it alive until workers
+finish. These parent integration and recovery steps remain incomplete; the daemon
+is packaged but is not launched by the current HA entrypoint. Local subprocess
+fixtures prove the lifecycle behavior, not live maintenance coverage or Pi storage
+cleanup.

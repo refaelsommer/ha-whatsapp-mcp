@@ -3370,3 +3370,25 @@ actual patch application plus all five Go suites.
 Native run `47412772766` is queued for
 `274b4fefa52f9dc911af4af6938bf6b76f38f7f4`, including backend/media entrypoint
 wiring. Result pending; no candidate publication or live activation requested.
+
+
+### Maintenance controller process lifecycle — December 4
+
+Provisioning native run `47412264930` passed. Backend/media entrypoint native run
+`47412772766` was still running at this check.
+
+Added packaged `maintenance_daemon.py`: exact existing account/profile loading,
+transport-only readiness, SIGTERM/SIGINT drain, bounded wait and explicit nonzero
+exit for unresolved work. It cannot initialize, release, reconcile or replace stale
+sockets. Five real subprocess fixtures passed with actual private Unix clients,
+including both accounts' held readiness and orderly restart, finish calls during
+shutdown, and timeout followed by durable unknown state and denied restart.
+Missing/wrong-account state emits no readiness and creates no replacement state.
+
+This does not launch a controller on HA or complete parent supervision. Parent
+startup readiness checks, unexpected-exit handling, coordinated worker drain and
+trusted recovery remain independent work. No live messages, permissions, runtime
+credentials, app restarts or notifications occurred.
+
+Full Python suite: **452 passed**, including A/B isolated candidate imports.
+`git diff --check` passed.

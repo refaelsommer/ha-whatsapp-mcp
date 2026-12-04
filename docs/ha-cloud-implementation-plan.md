@@ -660,3 +660,10 @@ This is unshipped work; the approved original-tool read scope is unchanged.
 - [ ] Add coordinator supervision and actual WhatsApp provider, then prepare a new
   exact media acceptance manifest and owner approval. Existing manifests cannot
   authorize the extended catalog.
+
+- [x] Offline private Go provider reuses WhatsApp `SendMedia` streaming and original
+  recipient policy; Python worker client streams with chunk/full integrity and
+  verified receipt handling. Real local cross-language 512 KiB fixture passes
+  against a fake WhatsApp backend, including Unicode grant fingerprint agreement.
+- [ ] Mount the provider only on a private Unix listener, provision matching grants,
+  supervise/drain both account coordinators and test the complete combined flow.

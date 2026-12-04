@@ -53,7 +53,9 @@ def prepare(repo, output, account, revision):
     for path in candidate.glob('*.go'):
         if not path.name.endswith('_test.go'):
             shutil.copy(path, go_dir / path.name)
-    shutil.copy(repo / 'candidates/media-bridge/media_jobs.go', go_dir / 'media_jobs.go')
+    for path in (repo / 'candidates/media-bridge').glob('*.go'):
+        if not path.name.endswith('_test.go'):
+            shutil.copy(path, go_dir / path.name)
     shutil.copy(candidate / 'main.patch', output / 'cloud-main.patch')
     shutil.copy(candidate / 'cloud_provision.py', output / 'cloud_provision.py')
     dockerfile = (output / 'Dockerfile').read_text()

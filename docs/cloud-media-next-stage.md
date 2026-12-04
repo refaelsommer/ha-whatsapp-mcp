@@ -282,3 +282,35 @@ or reuse an old manifest to activate an incomplete coordinator.
 Full fresh pinned-source validation with `--cloud-scope --media-bridge` passes
 all five Go package suites. This is local fake-provider evidence, not live media
 acceptance.
+
+## Private WhatsApp streaming provider candidate
+
+`candidates/media-bridge/media_provider.go` provides an account-local HTTP handler
+intended exclusively for an owner-only Unix listener. It is **not mounted** on
+any listener or public route yet. `/preflight` checks the active exact-file grant
+and original recipient policy without sending. `/send` repeats those checks,
+requires exact content length, validates SHA-256 while streaming into the existing
+`WhatsApp.SendMedia` reader path, and checks the returned receipt's chat and
+`from_me` flag. One send runs at a time with a deadline bounded by grant expiry.
+The Go grant recomputes the coordinator fingerprint over all approved fields;
+a mismatched recipient/file configuration cannot reuse the supplied fingerprint.
+The existing WhatsApp implementation retains its own media limits, encrypted
+unlinked spool and archive behavior.
+
+`candidates/media_provider.py` is the worker's matching client. It connects only
+to an owner-only Unix socket, posts bounded chunks without creating a payload
+file, verifies source offsets/chunk hashes/final hash and parses a small receipt.
+An absolute grant deadline bounds the stream. Any uncertain response is left to
+the durable controller's `unknown_outcome` handling, never blindly resent.
+
+Tests exercise recipient denial, wrong grant, expiry, read-only mode, size/hash
+mismatch, short source and wrong-chat receipt. A real Python client streamed a
+512 KiB fixture through the Go handler into a fake WhatsApp implementation; bytes
+and receipt matched. The fixture also uses Hebrew, an emoji and JSON-sensitive
+caption characters to verify matching Python/Go grant fingerprints. This is local
+provider-interface evidence, not a live WhatsApp send or cloud size benchmark.
+
+Remaining integration: private listener/supervisor lifecycle, immutable grant
+provisioning, full MCP-to-worker-to-provider test, crash/response-loss injection,
+account-specific deployment and owner-approved cloud media acceptance. No live
+socket, media grant, recipient change or WhatsApp message was created by this work.

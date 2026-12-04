@@ -234,3 +234,52 @@ func TestDownloadJobsReadyCleanup(t *testing.T) {
 		})
 	}
 }
+
+func TestDownloadJobsEditRevokesFetchedVersion(t *testing.T) {
+	for _, account := range []string{"person-a", "person-b"} {
+		t.Run(account, func(t *testing.T) {
+			st := interactStore(t)
+			now := time.Now()
+			message := store.Message{ChatJID: alice, MessageID: "fixture", Timestamp: now.Unix(), MediaType: store.MediaDocument, MediaRef: []byte("original-reference")}
+			if err := st.Save(context.Background(), nil, []store.Message{message}); err != nil {
+				t.Fatal(err)
+			}
+			backend := &downloadFake{data: []byte("original bytes"), directory: t.TempDir()}
+			source, err := NewApprovedMediaDownload(account, DownloadGrant{Account: account, Approval: "fixture", ChatJID: alice, MessageID: "fixture", MaxBytes: 100, StartsAt: now.Add(-time.Second), ExpiresAt: now.Add(time.Minute)}, backend, st, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			jobs, _ := NewDownloadJobs(source)
+			defer jobs.Shutdown(context.Background())
+			job, err := jobs.Begin(account, "request")
+			if err != nil {
+				t.Fatal(err)
+			}
+			ready := waitDownload(t, jobs, account, job.Job)
+			if ready.State != "ready" {
+				t.Fatal("not ready")
+			}
+			if _, err := jobs.Read(context.Background(), account, job.Job, 0, 3); err != nil {
+				t.Fatal(err)
+			}
+			applied, err := st.ApplyEdit(context.Background(), alice, message.MessageID, "new caption", store.MediaDocument, []byte("edited-reference"), now.Unix()+1)
+			if err != nil || !applied {
+				t.Fatal("fixture edit was not applied")
+			}
+			if _, err := jobs.Read(context.Background(), account, job.Job, 3, 3); err == nil {
+				t.Fatal("stale bytes disclosed after edit")
+			}
+			status, err := jobs.Status(account, job.Job)
+			if err != nil || status.State != "revoked" || status.Metadata != nil {
+				t.Fatal("edited job not revoked")
+			}
+			if _, err := backend.file.Stat(); err == nil {
+				t.Fatal("stale descriptor retained")
+			}
+			retry, err := jobs.Begin(account, "request")
+			if err != nil || retry.State != "revoked" || backend.calls != 1 {
+				t.Fatal("edit silently fetched replacement")
+			}
+		})
+	}
+}

@@ -1,7 +1,6 @@
 package mcpserver
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -37,11 +36,24 @@ type DownloadBackend interface {
 	OpenMedia(context.Context, store.Message, int64) (wa.Media, *os.File, error)
 }
 
+// Private source version is retained only in memory; never serialized to clients.
+type downloadSourceVersion struct {
+	reference [32]byte
+	editedAt  int64
+	expiresAt int64
+	kind      store.MediaKind
+}
+
+func downloadVersion(message store.Message) downloadSourceVersion {
+	return downloadSourceVersion{sha256.Sum256(message.MediaRef), message.EditedAt, message.ExpiresAt, message.MediaType}
+}
+
 type DownloadMetadata struct {
-	Size     int64  `json:"size"`
-	SHA256   string `json:"sha256"`
-	Filename string `json:"filename"`
-	MIMEType string `json:"mime_type"`
+	sourceVersion downloadSourceVersion
+	Size          int64  `json:"size"`
+	SHA256        string `json:"sha256"`
+	Filename      string `json:"filename"`
+	MIMEType      string `json:"mime_type"`
 }
 
 type ApprovedMediaDownload struct {
@@ -139,7 +151,7 @@ func (d *ApprovedMediaDownload) Fetch(ctx context.Context) (file *os.File, metad
 		return nil, metadata, denied
 	}
 	latest, err := d.visible(ctx)
-	if err != nil || latest.EditedAt != message.EditedAt || latest.MediaType != message.MediaType || !bytes.Equal(latest.MediaRef, message.MediaRef) {
+	if err != nil || downloadVersion(latest) != downloadVersion(message) {
 		return nil, metadata, denied
 	}
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
@@ -158,7 +170,7 @@ func (d *ApprovedMediaDownload) Fetch(ctx context.Context) (file *os.File, metad
 		mime = "application/octet-stream"
 	}
 	keep = true
-	return file, DownloadMetadata{Size: count, SHA256: sum, Filename: filename, MIMEType: mime}, nil
+	return file, DownloadMetadata{Size: count, SHA256: sum, Filename: filename, MIMEType: mime, sourceVersion: downloadVersion(message)}, nil
 }
 
 type downloadContextReader struct {

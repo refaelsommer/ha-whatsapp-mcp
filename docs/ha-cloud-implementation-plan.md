@@ -762,7 +762,19 @@ The renewed original-tool read test remains pending independent Dot evidence.
 - [x] Full pinned Go integration passed, including A/B round trips, account
   rejection, release during fetch and timer-driven expiry without status polling.
 - [ ] Register authenticated MCP download tools, add durable interruption
-  reporting and source-version checks, package cleanup, then validate native
+  reporting, package cleanup, then validate native
   images and obtain approval for independent Dot acceptance.
 
 No download tools have been enabled on either live cloud endpoint.
+
+### Incoming attachment edits — offline candidate
+
+- [x] Bind each fetched payload to a private source version and compare it before
+  every chunk read. Revoke and close the payload when the archived media
+  reference, edit timestamp, media kind or expiry changes.
+- [x] Test real archive edits between chunk reads for both account configurations:
+  old bytes denied, descriptor closed, metadata cleared, no replacement fetch on
+  retry. Full pinned Go suite passed with cloud scope/media/cleanup enabled.
+
+This protects changes already observed in the archive; it cannot discover edits
+that WhatsApp has not yet delivered to the local archive. No live scope changed.

@@ -220,7 +220,11 @@ approval. Begin returns queued immediately; a background fetch verifies the
 payload before ready. A repeated request key returns the same job; a different
 key cannot reuse the approval. Trusted routing supplies the account identity.
 Chunk reads are bounded to 256 KiB, include SHA-256, next offset and EOF, and
-recheck source deletion/disappearing-message expiry before disclosing bytes.
+recheck source deletion, disappearing-message expiry and the fetched source
+version before disclosing bytes. The private in-memory version binds the media
+reference hash, edit timestamp, media kind and expiry; it is not serialized in
+MCP metadata. A changed version revokes the job and closes its descriptor.
+Retrying that job does not silently fetch a replacement attachment.
 Release is idempotent and cancels a queued worker or closes a ready descriptor.
 Grant expiry closes ready payloads automatically without requiring a polling
 call. Shutdown closes admission, cancels work and waits up to its caller's deadline.
@@ -228,13 +232,13 @@ Terminal responses omit file metadata and never automatically fetch again.
 
 Full pinned Go integration passed with the cleanup patch: both account round
 trips, retry hashes, wrong-account begin/status/read/release rejection, source
-revocation, release during fetch, double release, and automatic expiry cleanup.
+revocation, edits between chunk reads, release during fetch, double release,
+and automatic expiry cleanup.
 These are direct candidate API tests; they do not prove authenticated remote MCP
 exposure. Jobs are process-local and cannot be recovered after restart.
 
 Pending: MCP schema/route registration with authentication and approval binding,
-durable interruption reporting, source-version checks across subsequent edits,
-packaging the incoming cleanup patch, native validation, and explicitly approved
+durable interruption reporting, packaging the incoming cleanup patch, native validation, and explicitly approved
 independent Dot acceptance. No live download access was enabled.
 
 ## Storage-pressure handling (offline candidate)

@@ -152,8 +152,9 @@ func (j *DownloadJobs) Read(ctx context.Context, account, id string, offset int6
 	if j.state != "ready" || offset < 0 || offset > j.metadata.Size || limit < 1 || limit > 256*1024 {
 		return DownloadChunk{}, denied
 	}
-	// Recheck deletion/disappearing-message expiry before every disclosure.
-	if _, err := j.source.visible(ctx); err != nil {
+	// Recheck deletion, expiry and the fetched source version before disclosure.
+	current, err := j.source.visible(ctx)
+	if err != nil || downloadVersion(current) != j.metadata.sourceVersion {
 		j.terminal("revoked")
 		return DownloadChunk{}, denied
 	}

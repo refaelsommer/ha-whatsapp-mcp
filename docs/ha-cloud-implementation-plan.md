@@ -2489,5 +2489,18 @@ operator code. No expired prompts are executable and no new approval is requeste
 Actual future packet values depend on fresh private configuration and approval;
 this document does not mark those external gates or unfinished engineering done.
 
-Native run `47389721298` is in progress for source `2b7122d`, covering the partial
-rollout drift and preservation-key additions. No result is claimed yet.
+Native run `47389721298` passed all four jobs for source `2b7122d`: ARM64/AMD64
+tests and builds plus PostgreSQL on both architectures. This includes partial
+rollout drift and preservation-key additions, with 303 Python tests per architecture.
+It predates the newer registry config-digest report change.
+
+
+### Reviewed image configuration identities — December 4
+
+Extended registry-verification reports with the configuration digest for each
+platform. The four verifier fixture tests pass, including exact digest output
+and no report on corrupt content. Fresh full anonymous verification passed all
+six 0.1.33 / 0.0.11 platform images, and the reviewed catalog now records their
+config digests after confirming all pre-existing manifest/index/source values
+match. No image payloads or credentials were saved; no installed state was read.
+Live immutable-image collection and older-bundle config records remain pending.

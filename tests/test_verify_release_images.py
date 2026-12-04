@@ -73,6 +73,14 @@ class RegistryVerificationTests(unittest.TestCase):
             result = json.loads(report.read_text())['components']['person-a']
             self.assertEqual(result['index_digest'], digest(index))
             self.assertEqual(result['platforms'], {v['platform']['architecture']:v['digest'] for v in children})
+            expected={}
+            for arch in ('arm64','amd64'):
+                raw=encode(dict(architecture=arch,config=dict(Labels={
+                    'org.opencontainers.image.revision':'a'*40,
+                    'org.opencontainers.image.version':'0.9.1',
+                    'org.opencontainers.image.whatsapp-reactions':'true'})))
+                expected[arch]=digest(raw)
+            self.assertEqual(result['config_digests'],expected)
             self.assertEqual(len([call for call in calls if call[0]=='HEAD']), 1)
             self.assertNotIn('fixture-private-token', output+report.read_text())
             self.assertEqual(list(Path(root).iterdir()), [report])

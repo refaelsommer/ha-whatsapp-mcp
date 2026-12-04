@@ -281,3 +281,15 @@ not an atomic snapshot or lock against outside HA administrators. The required
 live maintenance barrier must still prevent conflicting operations throughout
 the rollout. Restoring a matching observed state allows progress under the same
 still-active approval; this does not authorize an automatic repair or downgrade.
+
+
+## Image configuration evidence
+
+The registry verifier now emits verified configuration blob digests per platform,
+in addition to the index and platform manifests. The reviewed 0.1.33 / 0.0.11
+bundle includes these records following fresh full anonymous registry verification.
+Older bundle entries do not yet carry them. Missing configuration evidence must
+remain missing; never derive it from a version label or substitute a platform
+manifest digest. A live authenticated collector, exact container/image binding
+and runtime health verification remain required before installed provenance can
+be reported. No Docker socket access or HA privileges were added by this work.

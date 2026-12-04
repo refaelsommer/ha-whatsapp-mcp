@@ -50,7 +50,7 @@ def main():
             if size is not None and len(data)!=size:raise RuntimeError('Registry document size mismatch')
             return (json.loads(data),actual) if index else json.loads(data)
         index,index_digest=document('manifests/'+args.version,index=True)
-        records[component]=dict(version=args.version,revision=args.revision,index_digest=index_digest,platforms={})
+        records[component]=dict(version=args.version,revision=args.revision,index_digest=index_digest,platforms={},config_digests={})
         architectures=set()
         for child in index['manifests']:
             platform=child['platform'];arch=platform['architecture']
@@ -85,6 +85,7 @@ def main():
                     raise RuntimeError('Layer size/hash mismatch')
                 seen[digest]=total
             records[component]['platforms'][arch]=child['digest']
+            records[component]['config_digests'][arch]=config_ref['digest']
             print({'person-a':'Person A','person-b':'Person B','gateway':'Gateway'}[component],arch,
                   'anonymous manifest/config/layer integrity and provenance PASS',flush=True)
         if architectures!={'arm64','amd64'}:raise RuntimeError('Incomplete platform manifest')

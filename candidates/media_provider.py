@@ -15,6 +15,7 @@ import stat
 import time
 
 from media_ledger import TransferError, identifier
+from media_dispatch_identity import planned_message_id
 from media_payload import PayloadPool
 
 
@@ -118,6 +119,22 @@ class LocalWhatsAppProvider:
 class AdmissionWhatsAppProvider(LocalWhatsAppProvider):
     """Opt-in v2 client. No fallback to the single-file provider protocol."""
     ROUTE_PREFIX = '/v2'
+    requires_dispatch_identity = True
+
+    def preflight(self, grant):
+        connection = self._connection(grant, 5)
+        try:
+            connection.request('POST', self.ROUTE_PREFIX+'/preflight', body=b'', headers=self._headers(grant))
+            return self._result(connection) == {
+                'allowed': True, 'dispatch_id': planned_message_id(grant.fingerprint())}
+        finally:
+            connection.close()
+
+    def send(self, grant, read_chunk):
+        receipt = super().send(grant, read_chunk)
+        if receipt != planned_message_id(grant.fingerprint()):
+            raise TransferError('Provider dispatch receipt mismatch')
+        return receipt
 
     def __init__(self, path, policy, clock=time.time):
         self.policy = policy
@@ -132,5 +149,6 @@ class AdmissionWhatsAppProvider(LocalWhatsAppProvider):
             raise TransferError('Provider declaration too large')
         return dict(super()._headers(grant), **{
             'X-Media-Policy': self.policy_fingerprint,
+            'X-Media-Dispatch-ID': planned_message_id(grant.fingerprint()),
             'X-Media-Declaration': base64.b64encode(raw).decode('ascii'),
         })

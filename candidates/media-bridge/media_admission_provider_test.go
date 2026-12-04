@@ -50,12 +50,33 @@ func TestMediaAdmissionProviderScope(t *testing.T) {
 				req.Header.Set("X-Media-Declaration", base64.StdEncoding.EncodeToString(raw))
 				req.Header.Set("X-Media-Policy", token)
 				req.Header.Set("X-Media-Grant", grant.Fingerprint)
+				dispatchID, _ := mediaPlannedMessageID(grant.Fingerprint)
+				req.Header.Set("X-Media-Dispatch-ID", dispatchID)
 				res := httptest.NewRecorder()
 				handler.ServeHTTP(res, req)
 				return res.Code
 			}
 			if request("/v2/preflight", fields, fingerprint, "") != 200 || request("/v2/send", fields, fingerprint, data) != 200 || fake.delivered != 1 {
 				t.Fatal("valid request")
+			}
+			// Missing, duplicate or changed reserved IDs must fail before sending.
+			raw, _ := json.Marshal(fields)
+			grant, _ := parseAdmissionGrant(raw)
+			dispatchID, _ := mediaPlannedMessageID(grant.Fingerprint)
+			for _, ids := range [][]string{nil, {"wrong"}, {dispatchID, dispatchID}} {
+				req := httptest.NewRequest("POST", "/v2/send", strings.NewReader(data))
+				req.Header.Set("Content-Type", "application/octet-stream")
+				req.Header.Set("X-Media-Declaration", base64.StdEncoding.EncodeToString(raw))
+				req.Header.Set("X-Media-Policy", fingerprint)
+				req.Header.Set("X-Media-Grant", grant.Fingerprint)
+				for _, id := range ids {
+					req.Header.Add("X-Media-Dispatch-ID", id)
+				}
+				res := httptest.NewRecorder()
+				handler.ServeHTTP(res, req)
+				if res.Code != 403 || fake.delivered != 1 {
+					t.Fatal("dispatch identity bypass")
+				}
 			}
 			for _, change := range []struct {
 				key   string
@@ -77,11 +98,16 @@ func TestMediaAdmissionProviderScope(t *testing.T) {
 				t.Fatal("boundary bypass")
 			}
 			// Configured admission cannot override the original backend allowlist.
+			fake.wrongID = true
+			if request("/v2/send", fields, fingerprint, data) != 502 || fake.delivered != 2 {
+				t.Fatal("mismatched message ID accepted")
+			}
+			fake.wrongID = false
 			handler, err = NewMediaAdmissionProviderHandler(fake, Options{AllowRecipients: []string{"31600000099@s.whatsapp.net"}}, policy, func() time.Time { return now })
 			if err != nil {
 				t.Fatal(err)
 			}
-			if request("/v2/send", fields, fingerprint, data) != 403 || fake.delivered != 1 {
+			if request("/v2/send", fields, fingerprint, data) != 403 || fake.delivered != 2 {
 				t.Fatal("backend permission bypass")
 			}
 		})
@@ -124,6 +150,8 @@ func TestMediaAdmissionProviderSerializesDifferentGrants(t *testing.T) {
 		req.Header.Set("X-Media-Policy", fingerprint)
 		req.Header.Set("X-Media-Declaration", base64.StdEncoding.EncodeToString(raw))
 		req.Header.Set("X-Media-Grant", grant.Fingerprint)
+		dispatchID, _ := mediaPlannedMessageID(grant.Fingerprint)
+		req.Header.Set("X-Media-Dispatch-ID", dispatchID)
 		return req
 	}
 	done := make(chan int, 1)

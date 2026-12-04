@@ -75,6 +75,27 @@ class ManagerTests(unittest.TestCase):
             self.assertFalse(manager.controllers)
         self.assertEqual(len(self.provider.calls), 4)
 
+    def test_bound_provider_receipt_checks_committed_identity_before_send(self):
+        self.provider.requires_dispatch_identity = True
+        for manager, receipt_matches in ((self.a, True), (self.b, False)):
+            job = self.ready(manager, 'bound')
+            grant = manager.controllers[job].grant
+            def send(actual_grant, read, *, expected=grant, job=job, matches=receipt_matches):
+                self.assertEqual(actual_grant, expected)
+                self.assertEqual(self.ledger.status(expected.account, job)['state'], 'dispatching')
+                identity = self.ledger.dispatch_identity(expected.account, job, expected.fingerprint())
+                self.assertRegex(identity, r'^3EB0[A-F0-9]{18}$')
+                self.provider.calls.append(read(0, 262144)['data'])
+                return identity if matches else 'wrong_receipt'
+            self.provider.send = send
+            result = manager.execute(job)
+            self.assertEqual(result['state'], 'succeeded' if receipt_matches else 'unknown_outcome')
+            if not receipt_matches:
+                self.assertIsNone(result['receipt'])
+            self.assertEqual(manager.execute(job), result)
+            with self.assertRaises(PayloadError): self.pool.status(manager.account, job)
+        self.assertEqual(len(self.provider.calls), 2)
+
     def test_shared_quota_failure_cancels_only_new_job(self):
         job = self.a.begin(self.declaration('large', b'a'*700))['job']
         with self.assertRaises(TransferError): self.b.begin(self.declaration('large', b'b'*700))

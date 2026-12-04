@@ -1811,3 +1811,23 @@ state-write rollback, historical non-backfill and rejection of unadmitted jobs.
 Provider integration, archive reconciliation and native integration acceptance
 remain pending. This source is newer than published 0.1.31/0.0.9 and is not
 installed. No live configuration, permission or notification changed.
+
+### V2 reserved send identity wired end to end locally
+
+The v2 controller now reserves the planned ID atomically before dispatch; the
+private provider requires that same independently calculated ID, passes it into
+WhatsApp's streamed send and checks its receipt. The Python client and controller
+also reject a different receipt. A preflight acknowledgement prevents a new
+coordinator from silently using an older v2 provider; an old coordinator lacks
+the required header and is rejected by the new provider. V1 remains unchanged.
+Both account patches are identical. Historical jobs are never backfilled.
+
+Final local verification: 203 Python tests and all five patched Go package suites
+pass with cloud scope and reactions enabled. Tests cover both accounts, valid
+receipts, missing/duplicate/wrong dispatch headers, same-chat wrong receipt,
+committed identity before provider invocation, lost receipts, retries and cleanup.
+A/B configured v1/v2 service paths pass with synthetic WhatsApp backends. This
+is code-path evidence, not new live WhatsApp or Dot evidence. Native validation
+is the next check. Source is newer than published 0.1.31/0.0.9; no images, live
+versions, grants, recipient permissions or notifications changed. Verified
+archive reconciliation remains open.

@@ -34,8 +34,9 @@ no questions or blocked status while independent work remains.
   implemented; they cannot change outcomes or clear resend guards.
   A shared Python/Go planned-message-ID primitive passes local parity tests.
   An opt-in atomic ledger claim/ID reservation now passes concurrency, restart,
-  collision and rollback tests. The send path remains unwired: provider use and
-  independently authorized archive reconciliation are still required. It is not
+  collision and rollback tests. V2 now wires provider preflight, actual send-ID
+  use and receipt checks; 203 Python tests and five local Go suites pass. Native
+  validation and independently authorized archive reconciliation remain. It is not
   included in the already-published 0.1.31 images.
 - [ ] Define and implement safe metadata retention/compaction without erasing
   retry tombstones while replay remains possible.

@@ -66,26 +66,33 @@ and avoid automatic retries. This distinction must remain in Dot's instructions.
 ## Exact-attempt identity work in progress
 
 The pinned WhatsApp library accepts a caller-chosen message ID through
-`SendRequestExtra.ID`. The current upstream media path does not supply it. A new,
-unwired Python/Go helper calculates the same `3EB0`-prefixed ID from an immutable
-grant fingerprint. Local parity and invalid-input tests pass. This helper is not
-in the published 0.1.31 candidate and changes no dispatch or recovery behavior.
+`SendRequestExtra.ID`. The newer candidate v2 path now calculates a
+`3EB0`-prefixed ID from the immutable grant fingerprint, checks provider support
+in preflight, reserves that ID atomically with the dispatch claim, passes it
+through the streamed WhatsApp send, and verifies the returned receipt in both
+provider and coordinator. V1 continues using its original send behavior.
 
-The candidate ledger now provides an opt-in atomic claim/ID reservation and a
-trusted account-bound lookup. Its separate companion table preserves the existing
-transfer table layout. Existing controllers do not enable the option, so neither
-new nor historical jobs acquire this binding through the current send path.
-Concurrent claims, collision rejection, transaction rollback, restart and
-compaction preservation, and refusal to backfill historical claims are tested
-locally. The lookup is not exposed through MCP or RPC.
+The companion ledger table preserves the existing transfer layout. Historical
+jobs without a stored binding never gain one retroactively. Concurrent claims,
+collision rejection, transaction rollback, restart/compaction preservation,
+missing/duplicate/wrong provider IDs and wrong receipts are tested locally.
+The lookup is a trusted internal API, not an MCP or RPC tool. These changes are
+newer than the published 0.1.31 candidate and are not installed.
+
+A v2 provider must acknowledge the exact ID in its preflight response; older
+responses fail before dispatch. Older v2 clients omit the required header and
+are rejected by the new provider. Upgrade coordinator and provider together.
+V1 preflight and receipt schemas stay unchanged. Neither a planned ID nor a
+successful preflight is evidence of delivery.
 
 Before using this for reconciliation, implementation must:
 
 1. Persist an account-bound ID before dispatch, atomically with the claim; reject
    collisions and preserve the binding through restart and compaction. The
-   ledger primitive is implemented; controller/provider integration is pending.
+   ledger and v2 controller/provider integration are implemented locally.
 2. Make the media provider pass that exact ID to WhatsApp and verify the returned
-   receipt. A calculated or stored ID alone is never evidence of a send.
+   receipt. Implemented for v2; a calculated or stored ID alone is never evidence
+   of a send.
 3. Keep historical jobs without this binding distinguishable. Never assign a
    calculated ID retroactively to an attempt sent by older code.
 4. Use a separately approved read scope to verify the exact account, recipient,

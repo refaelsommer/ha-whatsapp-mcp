@@ -38,8 +38,11 @@ with tempfile.TemporaryDirectory() as root:
                 part = data[offset:offset+262144]
                 manager.upload(job, offset, part, hashlib.sha256(part).hexdigest())
             assert manager.commit(job)['state'] == 'verified'
+            grant = manager.controllers[job].grant
+            assert ledger.dispatch_identity(policy.account, job, grant.fingerprint()) is None
             result = manager.execute(job)
             assert result['state'] == 'succeeded'
+            assert result['receipt'] == ledger.dispatch_identity(policy.account, job, grant.fingerprint())
             assert manager.execute(job) == result
             assert manager.begin(declaration)['job'] == job
             assert not manager.controllers

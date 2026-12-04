@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Unwired primitive, not a receipt or an instruction to retry. Dispatch must
+// Identity primitive, not a receipt or an instruction to retry. Dispatch must
 // persist this identity and make the provider use it before reconciliation can
 // rely on it. Never retroactively assign identities to historical jobs.
 func mediaPlannedMessageID(fingerprint string) (string, error) {

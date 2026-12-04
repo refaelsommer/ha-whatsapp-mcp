@@ -152,7 +152,12 @@ func NewMediaAdmissionProviderHandler(backend WhatsApp, opts Options, policy Med
 			fail()
 			return
 		}
-		handler, err := NewMediaProviderHandler(backend, opts, grant, clock)
+		dispatchID, err := mediaPlannedMessageID(grant.Fingerprint)
+		if err != nil || len(r.Header.Values("X-Media-Dispatch-ID")) != 1 || r.Header.Get("X-Media-Dispatch-ID") != dispatchID {
+			fail()
+			return
+		}
+		handler, err := newMediaProviderHandler(backend, opts, grant, clock, dispatchID)
 		if err != nil {
 			fail()
 			return

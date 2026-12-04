@@ -41,6 +41,10 @@ type MediaProviderGrant struct {
 }
 
 func NewMediaProviderHandler(backend WhatsApp, opts Options, grant MediaProviderGrant, clock func() time.Time) (http.Handler, error) {
+	return newMediaProviderHandler(backend, opts, grant, clock, "")
+}
+
+func newMediaProviderHandler(backend WhatsApp, opts Options, grant MediaProviderGrant, clock func() time.Time, dispatchID string) (http.Handler, error) {
 	pol, err := newPolicy(opts)
 	validHash := regexp.MustCompile(`^[a-f0-9]{64}$`)
 	computed, fingerprintErr := mediaGrantFingerprint(grant)
@@ -79,7 +83,11 @@ func NewMediaProviderHandler(backend WhatsApp, opts Options, grant MediaProvider
 				return
 			}
 			w.Header().Set("Content-Type", "application/json")
-			io.WriteString(w, `{"allowed":true}`)
+			if dispatchID == "" {
+				io.WriteString(w, `{"allowed":true}`)
+			} else {
+				json.NewEncoder(w).Encode(map[string]any{"allowed": true, "dispatch_id": dispatchID})
+			}
 			return
 		}
 		if r.ContentLength != grant.Size || len(r.TransferEncoding) != 0 || r.Header.Get("Content-Type") != "application/octet-stream" {
@@ -105,8 +113,8 @@ func NewMediaProviderHandler(backend WhatsApp, opts Options, grant MediaProvider
 		ctx, cancel := context.WithDeadline(r.Context(), grant.ExpiresAt)
 		defer cancel()
 		checked := &verifiedMediaReader{source: r.Body, remaining: grant.Size, digest: sha256.New(), expected: grant.SHA256}
-		message, err := backend.SendMedia(ctx, grant.Recipient, wa.OutgoingMedia{Kind: store.MediaDocument, Reader: checked, Size: grant.Size, MIMEType: grant.MIMEType, Caption: grant.Caption, FileName: grant.Filename})
-		if err != nil || !checked.verified || message.MessageID == "" || message.ChatJID != grant.Recipient || !message.FromMe {
+		message, err := backend.SendMedia(ctx, grant.Recipient, wa.OutgoingMedia{Kind: store.MediaDocument, Reader: checked, Size: grant.Size, MIMEType: grant.MIMEType, Caption: grant.Caption, FileName: grant.Filename, DispatchID: dispatchID})
+		if err != nil || !checked.verified || message.MessageID == "" || message.ChatJID != grant.Recipient || !message.FromMe || (dispatchID != "" && message.MessageID != dispatchID) {
 			fail(502)
 			return
 		}

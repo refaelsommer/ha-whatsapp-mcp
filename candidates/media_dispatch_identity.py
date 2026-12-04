@@ -1,9 +1,9 @@
-"""Unwired deterministic identity primitive for future exact-send reconciliation.
+"""Deterministic identity primitive for v2 exact-send reconciliation.
 
 An identity is not a receipt and never authorizes a resend. The validated grant
 fingerprint already binds account, intent, recipient, file metadata and lifetime.
-Future dispatch must persist/check this ID before calling WhatsApp, and prove
-that the provider actually used it. Existing jobs have no such evidence.
+The v2 controller persists this ID before calling WhatsApp and checks the receipt.
+Historical jobs lacking a stored dispatch binding have no such evidence.
 """
 import hashlib
 import re

@@ -27,6 +27,7 @@ type streamProviderFake struct {
 	uploaded     []byte
 	delivered    int
 	wrongReceipt bool
+	wrongID      bool
 	loseResponse bool
 }
 
@@ -43,7 +44,14 @@ func (f *streamProviderFake) SendMedia(ctx context.Context, recipient string, me
 	if f.wrongReceipt {
 		return store.Message{MessageID: "wrong", ChatJID: "other", FromMe: true}, nil
 	}
-	return store.Message{MessageID: "fixture_receipt", ChatJID: recipient, FromMe: true}, nil
+	receipt := "fixture_receipt"
+	if media.DispatchID != "" {
+		receipt = media.DispatchID
+	}
+	if f.wrongID {
+		receipt = "different_receipt"
+	}
+	return store.Message{MessageID: receipt, ChatJID: recipient, FromMe: true}, nil
 }
 
 func TestMediaProviderPolicyIntegrityAndReceipt(t *testing.T) {

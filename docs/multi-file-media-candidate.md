@@ -161,3 +161,19 @@ Still required: uncertainty reconciliation,
 native validation of this revision, and
 owner-approved rollout followed by independent Dot acceptance. Do not configure
 the installed older images to use this contract.
+
+## Newer source: exact-attempt send binding
+
+The source after published 0.1.31 adds a durable v2 dispatch ID, acknowledged
+in provider preflight, reserved with the send claim and passed to WhatsApp.
+Both provider and coordinator verify the returned receipt against that ID.
+Old/new v2 provider pairs fail preflight instead of silently sending without
+this contract; upgrade the account coordinator and provider together. V1 stays
+compatible. A missing receipt still means unknown outcome, with no automatic
+resend. Historical jobs without bindings remain distinguishable.
+
+Local acceptance passes 203 Python tests and all five patched Go package suites,
+including A/B private provider and configured service cases. Native validation
+is pending. This is not deployed or included in published 0.1.31/0.0.9.
+[Recovery evidence and remaining reconciliation work](media-outcome-review.md)
+explain why an ID alone does not establish delivery.

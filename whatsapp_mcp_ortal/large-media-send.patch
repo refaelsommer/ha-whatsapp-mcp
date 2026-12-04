@@ -245,13 +245,14 @@ index 7b07d92..312b7d9 100644
  	"net/http"
  	"slices"
  	"strings"
-@@ -21,9 +22,11 @@ import (
+@@ -21,9 +22,12 @@ import (
  type OutgoingMedia struct {
  	Kind     store.MediaKind // image, video, audio or document
  	Data     []byte
 -	MIMEType string // optional; detected from Data when empty
 -	Caption  string // not shown for audio
 -	FileName string // documents
++	DispatchID string // internal streamed-job identity; never a public tool argument
 +	Reader   io.Reader // streamed source; mutually exclusive with Data
 +	Size     int64     // declared size, or -1 when unknown
 +	MIMEType string    // optional; detected from Data when empty
@@ -506,3 +507,35 @@ index 7bc3cd5..9e771c0 100644
  	DownloadToFile(ctx context.Context, msg whatsmeow.DownloadableMessage, file whatsmeow.File) error
  
  	GetGroupInfo(ctx context.Context, jid types.JID) (*types.GroupInfo, error)
+diff --git a/internal/wa/client.go b/internal/wa/client.go
+--- a/internal/wa/client.go
++++ b/internal/wa/client.go
+@@ -221,12 +221,17 @@
+ // sendAndArchive sends msg to a chat and archives it as sent by this
+ // account. logAttrs are added to the "sent <what>" log line.
+ func (c *Client) sendAndArchive(ctx context.Context, to types.JID, msg *waE2E.Message, what string, logAttrs ...any) (store.Message, error) {
++	return c.sendAndArchiveWithID(ctx, to, msg, "", what, logAttrs...)
++}
++
++// sendAndArchiveWithID preserves a coordinator-reserved identity for exact-attempt recovery.
++func (c *Client) sendAndArchiveWithID(ctx context.Context, to types.JID, msg *waE2E.Message, id types.MessageID, what string, logAttrs ...any) (store.Message, error) {
+ 	// In a disappearing chat the message must carry the timer itself, or it
+ 	// stays for the recipients; whatsmeow doesn't add it.
+ 	if secs := c.chatTimer(ctx, to); secs > 0 {
+ 		msg = withExpiration(msg, uint32(secs))
+ 	}
+-	resp, err := c.cli.SendMessage(ctx, to, msg)
++	resp, err := c.cli.SendMessage(ctx, to, msg, whatsmeow.SendRequestExtra{ID: id})
+ 	if err != nil {
+ 		return store.Message{}, fmt.Errorf("send: %w", err)
+ 	}
+diff --git a/internal/wa/send_stream.go b/internal/wa/send_stream.go
+--- a/internal/wa/send_stream.go
++++ b/internal/wa/send_stream.go
+@@ -101,5 +101,5 @@
+ 		return store.Message{}, errors.New("streaming upload failed before sending; source, size, disk space or connection error")
+ 	}
+ 	msg := buildMediaMessage(f.Kind, up, mime, f.Caption, f.FileName)
+-	return c.sendAndArchive(ctx, to, msg, "media", "kind", f.Kind, "bytes", up.FileLength)
++	return c.sendAndArchiveWithID(ctx, to, msg, f.DispatchID, "media", "kind", f.Kind, "bytes", up.FileLength)
+ }

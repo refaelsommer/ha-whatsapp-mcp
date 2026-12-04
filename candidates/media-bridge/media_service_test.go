@@ -151,7 +151,7 @@ func TestMediaFullCoordinatorFlow(t *testing.T) {
 							if outcome == "unknown_outcome" && status["receipt"] != nil {
 								t.Fatal("invented receipt")
 							}
-							if outcome == "succeeded" && status["receipt"] != "fixture_receipt" {
+							if outcome == "succeeded" && ((protocol == "v1" && status["receipt"] != "fixture_receipt") || (protocol == "v2" && (len(fmt.Sprint(status["receipt"])) != 22 || fmt.Sprint(status["receipt"])[:4] != "3EB0"))) {
 								t.Fatal("wrong receipt")
 							}
 							break

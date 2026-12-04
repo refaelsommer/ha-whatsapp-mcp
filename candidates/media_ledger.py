@@ -248,7 +248,7 @@ class MediaLedger:
 
     def claim(self, account, job, fingerprint, *, bind_dispatch_identity=False):
         # Opt-in is reserved for a provider that actually uses and verifies this
-        # message ID. Existing controllers deliberately do not enable it yet.
+        # message ID. The v2 provider advertises that contract; v1 stays unchanged.
         if type(bind_dispatch_identity) is not bool:
             raise TransferError('Invalid dispatch binding mode')
         with self.lock, self.db:

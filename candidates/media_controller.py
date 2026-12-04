@@ -126,7 +126,8 @@ class MediaController:
             self.cancel(job)
             raise TransferError('Media dispatch preflight failed') from None
         if should_stop(): return self.status(job)
-        if not self.ledger.claim(g.account, job, self.fingerprint): return self.status(job)
+        bind_identity = getattr(self.provider, 'requires_dispatch_identity', False)
+        if not self.ledger.claim(g.account, job, self.fingerprint, bind_dispatch_identity=bind_identity): return self.status(job)
         try:
             def read_chunk(offset, limit):
                 return self.payloads.download(g.account, job, offset, limit)
@@ -134,6 +135,8 @@ class MediaController:
             # a verified receipt for this exact dispatch, never infer success.
             receipt = self.provider.send(g, read_chunk)
             identifier(receipt)
+            if bind_identity and receipt != self.ledger.dispatch_identity(g.account, job, self.fingerprint):
+                raise TransferError('Provider dispatch receipt mismatch')
             return self.ledger.finish(g.account, job, receipt)
         except Exception:
             return self.ledger.finish(g.account, job)

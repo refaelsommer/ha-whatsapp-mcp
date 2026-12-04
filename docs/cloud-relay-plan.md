@@ -249,3 +249,12 @@ Nginx TLS route for both accounts. It does not modify release contexts. Five loc
 tests pass for private modes, disabled/failure behavior, account separation and
 source assembly. Native CI has new A/B image build steps; their first result is
 pending. No version manifests, live settings or tunnel targets have changed.
+
+[Native run 47318394365](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47318394365)
+passed on ARM64 and AMD64 at `e723685f8a754f2e42e56d17833210b9bf0e312c`:
+97 Python tests, actual Go/tunnel integration including the scoped endpoint,
+gateway health/shutdown, and both complete generated A/B account image builds.
+No images were published or installed. An additional network-isolated container
+fixture now checks the generated entrypoint's actual Nginx template for TLS,
+disabled/enabled cloud routing, legacy routing and credential forwarding; that
+new fixture has not yet run in CI and is not covered by the green build above.

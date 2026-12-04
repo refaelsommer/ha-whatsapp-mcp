@@ -562,3 +562,11 @@ route. Five local tests pass, including symlink/partial-write failure cases and
 disabled defaults. Native CI now builds both complete candidate images on each
 architecture; the new run remains pending. Release source contexts and version
 metadata are unchanged, and these build-only candidates are not HA install plans.
+
+Native run `47318394365` passed at `e723685f8a754f2e42e56d17833210b9bf0e312c`
+on ARM64 and AMD64: 97 Python tests, scoped Go/tunnel integration, gateway checks
+and complete generated Person A/B image builds. Added a further container-only
+Nginx TLS routing fixture; execution of that new fixture is pending. At 10:45 UTC
+the live text grant was rechecked unchanged and the owner received exact write
+parameters for Dot after its report repeated only the prior read milestone.
+Actual independent text execution evidence remains pending.

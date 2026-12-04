@@ -9,6 +9,15 @@ secure scope entry, then refresh of both existing private plugin catalogs.
 This records the specific owner-approved activation, not permission for future
 tests or a new validity window.
 
+At 10:45 UTC, a new owner-pasted Dot report confirmed the earlier read-only
+milestone again and explicitly stated that no text-send result was recorded.
+Codex rechecked the live gateway: version 0.0.6 started, both write grants enabled
+with the original unchanged expiry. An exact-parameter handoff was then supplied:
+Person A approval `self_text_a_20261204`, key `cloud-text-a-acceptance`; Person B
+approval `self_text_b_20261204`, key `cloud-text-b-acceptance`. No send success is
+inferred from tool discovery or the repeated read evidence. Awaiting actual jobs,
+receipts, deduplication and bounded archive verification from Dot.
+
 ## Exact approval proposal
 
 - Person A: send exactly `🤖 Cloud write test A` once to its verified self-chat,

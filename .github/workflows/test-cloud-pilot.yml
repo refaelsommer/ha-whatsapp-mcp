@@ -45,4 +45,5 @@ jobs:
             python3 scripts/prepare_cloud_account_candidate.py --account "$account" --revision "$GITHUB_SHA" --output "$context"
             docker build --tag "wa-cloud-account-candidate:$account" "$context"
             docker run --rm --entrypoint python3 "wa-cloud-account-candidate:$account" -c 'from cloud_provision import cloud_nginx_location; assert "location = /cloud/mcp" in cloud_nginx_location(True); assert cloud_nginx_location(False) == ""'
+            docker run --rm --network none --volume "$PWD/tests/integration:/fixtures:ro" --env PYTHONPATH=/ --entrypoint python3 "wa-cloud-account-candidate:$account" /fixtures/check_candidate_nginx.py
           done

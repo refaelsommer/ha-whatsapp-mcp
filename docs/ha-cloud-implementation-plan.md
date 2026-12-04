@@ -2031,3 +2031,9 @@ that digest and provides only a synthetic fixture database. These jobs never
 connect to HA or use real account data. First PostgreSQL results are pending;
 no PostgreSQL success or live behavior is inferred from SQLite. An initial
 patch hunk-count error was corrected before the successful local suite.
+
+Native [run 47372175681](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47372175681)
+is confirmed in progress for exact source
+`e1313ec87bda1ac8d3d1e33407727ffcb943fa76`. This is the first run including
+the two disposable PostgreSQL reaction jobs in addition to normal native image
+validation. It does not publish, deploy or authorize live access.

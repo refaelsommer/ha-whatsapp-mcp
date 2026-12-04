@@ -1896,3 +1896,27 @@ and hard links, unchanged metadata/content, and route continuity on rejection.
 This covers that declared startup storage boundary only. It does not inventory
 all credential locations or protect against later privileged modifications.
 Actual HA provisioning/permissions and ingress acceptance are still unverified.
+
+
+### Bound preservation collection
+
+`scripts/cloud_preservation_collection.py` now coordinates the existing keyed
+configuration digest across exactly Person A, Person B and gateway bindings.
+Trusted operator code supplies `read_snapshot(component, slug)`, explicit stable
+slug/repository bindings and the private preservation key. The provider must
+return the complete six-field private snapshot described above; no credential
+loading, remote discovery, files, CLI or live provider is added by this helper.
+
+It validates/copies all bindings before I/O, reads each account in two passes,
+checks every snapshot's component/slug/repository, and rejects observed changes.
+Each pass uses the strict canonical HMAC helper, preserving recipient-array order
+and value types. Both monotonic elapsed time and wall-clock observation must stay
+within 30 seconds. Providers must independently impose bounded I/O; checking the
+elapsed time after a callback cannot interrupt an indefinitely blocked callback.
+
+Only role-keyed digests and observation time leave the collector. Failures return
+no partial report or raw exception. `stable_across_reads` reports agreement of
+those two observations, not atomicity: authenticated source, complete snapshot,
+maintenance barrier and execution authorization remain explicitly false. The
+actual provider must account for protected files, verified absence and mutable
+state exclusions before these observations can support a reviewed rollout.

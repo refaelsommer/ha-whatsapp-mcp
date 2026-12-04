@@ -667,3 +667,12 @@ This is unshipped work; the approved original-tool read scope is unchanged.
   against a fake WhatsApp backend, including Unicode grant fingerprint agreement.
 - [ ] Mount the provider only on a private Unix listener, provision matching grants,
   supervise/drain both account coordinators and test the complete combined flow.
+
+- [x] Combined local media flow passes for both account bindings through real MCP,
+  Python coordinator/worker and private Go provider to a fake WhatsApp backend.
+  512 KiB, chunk/begin/commit retries, one send, receipt and shutdown cleanup pass.
+- [x] Coordinator shutdown stops admission and preserves handles while a send is
+  undrained; durable receipt survives final close/reopen. 24 Python media tests
+  and all five pinned Go package suites pass.
+- [ ] Production grant loading, crash-socket recovery, process-health supervision
+  and account entrypoint packaging; then native/cloud acceptance under approval.

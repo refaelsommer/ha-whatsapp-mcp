@@ -91,6 +91,13 @@ func NewMediaProviderHandler(backend WhatsApp, opts Options, grant MediaProvider
 			fail(409)
 			return
 		}
+		// Enforce the upload deadline on a blocked request-body read as well as
+		// on WhatsApp operations. Production uses the standard HTTP server.
+		controller := http.NewResponseController(w)
+		if err := controller.SetReadDeadline(grant.ExpiresAt); err != nil && !errors.Is(err, http.ErrNotSupported) {
+			fail(503)
+			return
+		}
 		// No new dispatch may start after expiry. An already started upload has a
 		// bounded deadline; interrupted/ambiguous outcomes are reconciled by ledger.
 		ctx, cancel := context.WithDeadline(r.Context(), grant.ExpiresAt)

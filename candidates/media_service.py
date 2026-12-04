@@ -1,0 +1,71 @@
+"""Account-local coordinator lifecycle; opt-in, not installed by HA entrypoint.
+
+The supervisor provisions a private root and starts Go's private provider first.
+An undrained close leaves ledger/payload handles open until completion or process
+termination, preserving restart reconciliation instead of racing an active send.
+"""
+import os
+from pathlib import Path
+import stat
+
+from media_controller import MediaController
+from media_ledger import MediaLedger, TransferError
+from media_payload import PayloadPool
+from media_provider import LocalWhatsAppProvider
+from media_rpc import MediaSocket
+from media_workers import MediaWorkers
+
+
+class MediaService:
+    def __init__(self, root, grant, quota, reserve=64*1024*1024):
+        root = Path(root)
+        info = root.lstat()
+        if (not root.is_absolute() or not stat.S_ISDIR(info.st_mode)
+                or info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o700):
+            raise TransferError('Private media service directory required')
+        self.ledger = self.payloads = self.listener = self.workers = None
+        self.closed = self.started = False
+        try:
+            provider = LocalWhatsAppProvider(root/'provider.sock')
+            self.ledger = MediaLedger(root/'ledger')
+            self.payloads = PayloadPool(root, quota, reserve=reserve)
+            self.controller = MediaController(grant, self.ledger, self.payloads, provider)
+            self.workers = MediaWorkers([self.controller])
+            self.listener = MediaSocket(root/'rpc.sock', self.controller)
+        except Exception:
+            self.close()
+            raise TransferError('Media service configuration unavailable') from None
+
+    def start(self):
+        if self.closed or self.started:
+            raise TransferError('Media service cannot restart in place')
+        self.started = True
+        try:
+            self.workers.start()
+            self.listener.start()
+        except Exception:
+            self.close()
+            raise TransferError('Media service startup failed') from None
+
+    @property
+    def healthy(self):
+        return (self.started and not self.closed and self.listener is not None
+                and self.listener.thread is not None and self.listener.thread.is_alive()
+                and self.workers.healthy)
+
+    def close(self, timeout=30):
+        if self.closed:
+            return True
+        # Stop admission before requesting a worker drain. Repeated calls may
+        # complete a previously undrained shutdown, but never reopen admission.
+        if self.listener is not None:
+            self.listener.close()
+            self.listener = None
+        if self.workers is not None and not self.workers.stop(timeout):
+            return False
+        if self.payloads is not None:
+            self.payloads.close()
+        if self.ledger is not None:
+            self.ledger.close()
+        self.closed = True
+        return True

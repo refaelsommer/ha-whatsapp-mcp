@@ -314,3 +314,34 @@ Remaining integration: private listener/supervisor lifecycle, immutable grant
 provisioning, full MCP-to-worker-to-provider test, crash/response-loss injection,
 account-specific deployment and owner-approved cloud media acceptance. No live
 socket, media grant, recipient change or WhatsApp message was created by this work.
+
+## Combined local coordinator acceptance
+
+`candidates/media_service.py` owns an account's ledger, ephemeral pool, worker and
+MCP-facing socket. Shutdown closes admission first. If a send has not drained, it
+returns false and keeps the ledger/payload handles alive; a later close can finish.
+It cannot restart in place. `StartMediaProvider` creates the separate Go provider
+socket only inside a private owner directory, refuses existing paths, and removes
+only its own socket on successful shutdown. No TCP listener is created. The Go
+HTTP server also bounds headers and body reads; upload reads use the grant expiry
+as their deadline.
+
+The complete local test now runs for **Person A and Person B**: real MCP SDK client
+→ Go media tools → Python Unix coordinator → durable job/controller/worker → Go
+private provider → fake WhatsApp `SendMedia`. Each uploads 512 KiB in two chunks,
+retries each chunk, commits, polls to success, verifies the exact receipt, and
+retries begin/commit. The fake provider receives identical bytes exactly once.
+After graceful shutdown the fixture directory contains only the metadata ledger;
+no payload pathname or socket remains.
+
+A Python lifecycle test blocks a send during shutdown: admission stops, close
+reports undrained, and active ledger/payload state remains accessible. After the
+send completes, close releases payloads, the receipt survives reopening the
+ledger, and restart-in-place is rejected. All 24 Python media tests and the full
+five-package pinned-source Go suite pass.
+
+Still unshipped: production grant loading, account entrypoint/supervisor wiring,
+crash-socket recovery, service-health monitoring, release images, native Pi cleanup
+checks and independent Dot upload/download acceptance. The combined local result
+uses a fake WhatsApp backend and does not establish delivery, tunnel throughput,
+2 GB capacity or cleanup elsewhere on Home Assistant.

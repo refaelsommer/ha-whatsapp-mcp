@@ -68,6 +68,50 @@ Do not automatically apply suggested remediation. Preserve existing working
 routes and use the explicit deployment/rollback plan for any state changes.
 The report never recommends widening recipient permissions to make a check pass.
 
+## Offline artifact and partial-upgrade check
+
+Run the separate `scripts/cloud_artifact_check.py` against a private artifact
+snapshot. It compares exact account roles, versions, source revisions and Linux
+platform manifest digests with `docs/reviewed-artifact-bundles.json`. That catalog
+contains the recorded 0.1.30/0.0.8 and 0.1.31/0.0.9 bundles, with links to their
+existing evidence documents. Newer source-only work is deliberately not listed.
+Do not add an artifact merely because a tag exists or a build passed.
+
+Input shape (placeholders below intentionally fail):
+
+```json
+{
+  "platform": "arm64",
+  "components": {
+    "person-a": {"version": "<observed>", "revision": "<observed full commit>", "manifest_digest": "<observed platform digest>"},
+    "person-b": {"version": "<observed>", "revision": "<observed full commit>", "manifest_digest": "<observed platform digest>"},
+    "gateway": {"version": "<observed>", "revision": "<observed full commit>", "manifest_digest": "<observed platform digest>"}
+  }
+}
+```
+
+Use the platform manifest digest, not the multi-platform index digest or a tag.
+An authorized operator must obtain and verify those observations; the script
+cannot attest an installed image from supplied text. It performs no network
+requests, updates, restarts or permission changes, and accepts no credentials.
+
+```sh
+python3 scripts/cloud_artifact_check.py < /private/path/artifact-snapshot.json
+```
+
+Exit 0 means `matches_reviewed_bundle`: every supplied component matches one
+recorded bundle. Exit 2 means mixed bundles, unrecognized artifacts or invalid
+input. A partial rollout of recognized images reports `mixed_reviewed_bundles`,
+not a compatible/ready state. Output never echoes arbitrary snapshot values.
+All reports keep installed-image verification, runtime compatibility, approval
+and authorization explicitly false. Keep the separate static configuration
+check and actual policy/catalog/runtime acceptance checks.
+
+During a partial upgrade, preserve account data and outcome records, reconcile
+in-flight jobs, and follow the approved completion or rollback sequence. Do not
+restore expired grants, recreate tunnels or copy another account's permissions
+to make the check pass. The checker provides no automatic remediation.
+
 ## Direct automated acceptance boundaries
 
 The owner requested direct A/B tests to reduce manual Dot handoffs. A direct

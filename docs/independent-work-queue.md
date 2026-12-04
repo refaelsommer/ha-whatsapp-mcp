@@ -37,8 +37,8 @@ no questions or blocked status while independent work remains.
   (archive configuration/private round trips) passed on both architectures.
   The newest generated HA entrypoint provisioning and bounded recovery worker
   pass 211 local Python tests and A/B worker round trips. Default-off options
-  preserve existing permissions. Native validation of the newest wiring and
-  approved live recovery acceptance remain. This work is newer than the
+  preserve existing permissions. Native lifecycle validation passed run 47369548283;
+  approved live recovery acceptance remains. This work is newer than the
   already-published 0.1.31 images.
 - [ ] Define and implement safe metadata retention/compaction without erasing
   retry tombstones while replay remains possible.
@@ -49,7 +49,10 @@ no questions or blocked status while independent work remains.
 - [ ] Complete optional capability/recipient/source authorization cases and
   message-fidelity coverage for text, captions, quotes, edits and reactions.
 - [ ] Complete one setup experience, compatibility checks and partial-upgrade
-  recovery; the existing CLI report is only static configuration inspection.
+  recovery. Separate static configuration and immutable artifact snapshot checks
+  now identify mixed reviewed bundles without claiming live compatibility.
+  Installer UI, coordinated upgrade execution and live partial-upgrade recovery
+  remain unfinished.
 - [ ] Prepare automated direct-test tooling with exact marker/source binding,
   bounded observation and no response loops. Distinguish direct delivery from
   owner-authored invocation and from Dot cloud execution provenance.

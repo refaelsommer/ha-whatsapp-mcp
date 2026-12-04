@@ -1961,3 +1961,27 @@ were involved.
 The full local Python suite also passed: 213 tests. Native lifecycle run
 47369548283 remains confirmed in progress on both architectures; no terminal
 result or new publication is claimed.
+
+### Native lifecycle validation passed; offline artifact consistency checker
+
+Run 47369548283 passed on ARM64 and AMD64 for exact source
+`9fe8b490b81203510eb7f4078adb167c5a6924f0`, including default-off HA archive
+provisioning/worker wiring, native Python/Go/TLS/catalog and image checks. This
+is candidate evidence, not installation, live recovery or Dot acceptance.
+
+Added a machine-readable inventory of the already recorded 0.1.30/0.0.8 and
+0.1.31/0.0.9 immutable artifacts, plus a bounded offline snapshot checker. It
+compares roles, versions, revisions and platform manifests; a mixed rollout is
+reported separately from unknown artifacts or a matching reviewed bundle.
+Reports never attest installed bytes, live runtime compatibility, owner approval
+or authorization and never echo arbitrary input values. No network or mutation
+occurs. Newer unpublished source is deliberately absent from the catalog.
+
+Five targeted tests pass for both bundles/platforms, evidence-document parity,
+partial upgrades, swapped roles, index-vs-platform mistakes, wrong revision,
+invalid/oversized/duplicate input, secret-free errors and CLI exit codes. The
+unified setup guide documents input/provenance limits and preserves distinct
+configuration, artifact, policy and live acceptance checks. No HA notification
+or deployment occurred.
+
+Full local Python verification for this source passed: 218 tests.

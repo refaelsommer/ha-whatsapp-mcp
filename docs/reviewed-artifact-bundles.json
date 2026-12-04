@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "bundles": [
+    {
+      "id": "accounts-0.1.30_gateway-0.0.8",
+      "evidence_document": "cloud-media-artifacts.md",
+      "components": {
+        "person-a": {
+          "version": "0.1.30",
+          "revision": "b2d9f0370b7edecd0642759c582eba74d34c911d",
+          "index_digest": "sha256:3da4ea1675cee92fcb77efff70a3cd188b5d11990dbb27d2135265ef10bb702e",
+          "platforms": {
+            "arm64": "sha256:60edc87b262b953c8c342410aef45d93ec32702123217a96e1d7e1ec0bdea9ea",
+            "amd64": "sha256:6b51486a3f064fad6aaabcded2fa52d472fa802cb4de256a023be07d3877805d"
+          }
+        },
+        "person-b": {
+          "version": "0.1.30",
+          "revision": "b2d9f0370b7edecd0642759c582eba74d34c911d",
+          "index_digest": "sha256:47c875f03e3fda0d5829a2df2d488ef984d384fcf9d8fbd8b67e2874fa4edaea",
+          "platforms": {
+            "arm64": "sha256:fdd9f5369ae6d749062986709b3e9d01b519745088095c73d7d35676ddc89943",
+            "amd64": "sha256:1d103b4c4429dfb92c628540c703f2b7c8a795d8642c1133bc8d5bb9bb3c3c43"
+          }
+        },
+        "gateway": {
+          "version": "0.0.8",
+          "revision": "b2d9f0370b7edecd0642759c582eba74d34c911d",
+          "index_digest": "sha256:184b2357d483d41b2c0bf721aea62d2db86f20565e946b200bd95697b06ca999",
+          "platforms": {
+            "arm64": "sha256:d25125594145e503da6c6bb963df71dcfcf23b747cb4527df7a71132e5a9bd4f",
+            "amd64": "sha256:254eee749451581b147368a5aa7c928ee31fe97968d5ca4344c61d339a21a5f2"
+          }
+        }
+      }
+    },
+    {
+      "id": "accounts-0.1.31_gateway-0.0.9",
+      "evidence_document": "cloud-candidate-0.1.31.md",
+      "components": {
+        "person-a": {
+          "version": "0.1.31",
+          "revision": "f529ec42e9b63bea5955d74dec4b0b4a182dc971",
+          "index_digest": "sha256:5664d98accdf3381b9bb22a7b72d288e9d075991c72e338af248b65cfdbd78cb",
+          "platforms": {
+            "arm64": "sha256:04f72de00d287ce15f40c767e35337f8fcd885bd0dc68267992e6b1b77d95bba",
+            "amd64": "sha256:070b9e1179c9c611239b5114988046f9cf6028568c222ebc2e5ba5ad936e7a04"
+          }
+        },
+        "person-b": {
+          "version": "0.1.31",
+          "revision": "f529ec42e9b63bea5955d74dec4b0b4a182dc971",
+          "index_digest": "sha256:8a8dea7fef2c8c719f05b621517dd20877721e3f54bec3db9653a4c337504774",
+          "platforms": {
+            "arm64": "sha256:12160997fdee3a4fcff79e77eb5080be58718c0453c6efa0f2b1ae5dad8561c4",
+            "amd64": "sha256:30e00dcf89c9f9f3fd5efb22ba9aeba47d210e53eb7b4ac35c4f7f5f7f2216bb"
+          }
+        },
+        "gateway": {
+          "version": "0.0.9",
+          "revision": "f529ec42e9b63bea5955d74dec4b0b4a182dc971",
+          "index_digest": "sha256:774d0d03b2cbaaa3ff046191d09d3cb2958c033015187a23bab4b9d2c9b08fcf",
+          "platforms": {
+            "arm64": "sha256:d9e15f178ece91fdaf0c352656b95246847cb997cc9b738b47d1a61886aae4e9",
+            "amd64": "sha256:71d8fb666cf033b2cde5fe2277ea8fa74852bf7c034d88a62b507cc216a8b408"
+          }
+        }
+      }
+    }
+  ]
+}

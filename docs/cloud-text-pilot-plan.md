@@ -1,6 +1,7 @@
 # Next candidate: one approved self-chat text per account
 
-Status: design only; implementation and activation are pending. Scoped read
+Status: durable ledger implemented and tested offline; policy, transport, worker,
+startup wiring and activation remain pending. Scoped read
 acceptance passed for both accounts. It grants no permission to send messages.
 
 ## Scope and proposed contract
@@ -68,3 +69,26 @@ never erase an uncertain send record and retry. Already dispatched messages cann
 be undone by rollback. Existing tunnel identities and recipient permissions stay
 unchanged. Media, large-file jobs, invocation replies and broader recipients remain
 later stages in the main implementation plan.
+
+## Offline ledger evidence — 2026-12-04
+
+`whatsapp_mcp_gateway/send_ledger.py` implements transactional SQLite metadata,
+account/approval and account/request-key uniqueness, full-sync commits, a
+single-process lifetime lock and serialized thread access. It stores no message
+body, recipient JID, media, URL or credential. Directory/database permissions are
+0700/0600. Approval fingerprints bind future policy; callers must still implement
+and recheck authorization before reserving or claiming work.
+
+A durable claim permits one dispatch. Startup changes interrupted dispatches to
+`unknown_outcome`; no terminal state can be claimed again. Cancelling or expiring
+a queued job is supported, but an in-flight send cannot be cancelled by changing
+its metadata. Successful receipt IDs survive reopening. No reconciliation method
+or retention purge is exposed yet; consumed approvals must not be erased and reused.
+
+Ten ledger tests pass, including 50 concurrent reservations/claims, conflicting
+keys, cross-account access, policy changes, invalid transitions, symlink rejection,
+permissions, persisted receipts and actual subprocess death without graceful close.
+The full Python suite passes 63 tests. This is local filesystem evidence, not
+container-restart, provider-delivery or power-loss acceptance. The module is not
+packaged into the deployed gateway and cannot contact WhatsApp. No deployment,
+permission, credential or runtime tool changes were made.

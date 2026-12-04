@@ -360,3 +360,13 @@ this is not independent cloud evidence of server-side rejection. See
 [recorded results](cloud-read-results-2026-12-04.md). Private reading checkpoints
 record only the exact approved interval reported complete by Dot. Earlier
 history remains unreviewed. Live writes and media remain unauthorized.
+
+
+## Offline text ledger — 2026-12-04
+
+Implemented durable send-intent metadata with approval/request deduplication,
+account isolation, single-owner dispatch and conservative unknown-outcome recovery.
+Ten new tests pass, including real subprocess death; the full Python suite passes
+63 tests. See [text candidate evidence](cloud-text-pilot-plan.md). Policy, transport,
+worker/startup integration, native builds and owner-approved live acceptance remain
+pending. No live write capability or access expansion has been deployed.

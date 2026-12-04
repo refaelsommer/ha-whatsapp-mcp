@@ -3263,3 +3263,7 @@ same-batch-ID cross-account case was added. Native dispatcher run `47408741770`
 passed all jobs. Publisher-loop run `47409397184` remains running at this check.
 Coordinated review with the maintenance ledger, operator UI and live evidence
 remain pending. HA notifications remain muted.
+
+Native run `47409994221` is queued for
+`d1f4cbc9c449c7652add6ee60f48e86e7e4b4934`, including invocation uncertainty review.
+Result pending; no publication, deployment or live reconciliation requested.

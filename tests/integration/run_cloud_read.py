@@ -18,6 +18,7 @@ from urllib.request import urlopen
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--go',default='go')
+    parser.add_argument('--media-cleanup',action='store_true',help='Also apply the unshipped media cleanup candidate')
     args=parser.parse_args()
     repo=Path(__file__).resolve().parents[2]
     patches=['media-stream','activity-events','edit-events','invocation-events',
@@ -41,6 +42,8 @@ def main():
             b=repo/'whatsapp_mcp_ortal'/(name+'.patch')
             if a.read_bytes()!=b.read_bytes():raise RuntimeError('Account patch parity failed: '+name)
             subprocess.run(['patch','-p1','-i',str(a)],cwd=tree,check=True,stdout=subprocess.DEVNULL)
+        if args.media_cleanup:
+            subprocess.run(['patch','-p1','-i',str(repo/'candidates/media-download-cleanup.patch')],cwd=tree,check=True,stdout=subprocess.DEVNULL)
         shutil.copy(repo/'tests/integration/cloud_read_test.go',tree/'internal/mcpserver/cloud_read_test.go')
         subprocess.run([args.go,'test','./internal/mcpserver','./internal/chatalias',
             './internal/store','./internal/wa','./cmd/whatsapp-mcp','-count=1'],cwd=tree,

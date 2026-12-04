@@ -82,3 +82,17 @@ payload expiry must not erase uncertain-send evidence.
 
 Do not enable these routes merely because text acceptance passes. Prepare schemas,
 fixtures, rollback and the exact owner approval proposal before live media testing.
+
+## Offline cleanup candidate evidence
+
+`candidates/media-download-cleanup.patch` unlinks incoming download storage before
+any payload bytes are written. The pinned downloader's File interface requires
+only descriptor operations, not a pathname. Tests verify successful descriptor
+reads with no directory entry, oversize/provider failure cleanup, and abrupt child
+process exit without deferred cleanup. Fresh pinned-source integration passed all
+five Go package suites with this optional candidate applied. Reproduce using
+`python3 tests/integration/run_cloud_read.py --media-cleanup --go /path/to/go`.
+
+This patch is deliberately absent from both Dockerfiles and is not part of the
+approved text release. Native/deployed media validation remains pending; the
+currently installed download behavior has not changed.

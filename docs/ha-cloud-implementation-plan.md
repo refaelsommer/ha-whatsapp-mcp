@@ -4721,3 +4721,25 @@ Native validation run `47445739513` passed all jobs on source `03e7493` (offline
 admin review packaging), including both ARM64/AMD64 builds and PostgreSQL jobs.
 Running-image source `942a323` is separately tracked by run `47446108753`; its
 result must not be inferred from the preceding source's pass.
+
+### Combined review continuity and native fixture
+
+The running-image collector now retains a SHA-256 comparison token covering
+container/image/start/PID, without returning the raw PID or container identity.
+The combined review compares these tokens across its complete image collections;
+a process change between those collections no longer disappears from the
+redacted comparison. Preservation timestamps must be fresh relative to each
+individual callback invocation, preventing reuse of an earlier pass's report.
+Two regression cases cover these gaps. All 44 rollout-family and 22 collection
+fixture tests passed; the two operator command tests also passed.
+
+The existing Linux preservation pipeline fixture now invokes the full joined
+operator command using actual temporary files/owners, private key loading and
+HMAC collection. Only Supervisor/Docker wire responses are mocked. It checks both
+successful redacted review and PID drift between complete image collections.
+Native execution of this expanded fixture is required; syntax validation alone
+is not a pass. No actual HA or Docker inspection was performed locally.
+
+Running-image source `942a323` passed native run `47446108753` on both
+architectures, including both PostgreSQL jobs. This precedes the joined-review
+continuity changes and must not be used as evidence for the expanded fixture.

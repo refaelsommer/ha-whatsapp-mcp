@@ -58,12 +58,12 @@ def collect_rollout_review(request, docker, bindings, image_bindings, *, platfor
             expected_bundles=expected, wall_clock=lambda:int(check()*1_000_000_000))
         check()
         def digests():
-            check()
+            requested_at = check()
             report = preservation()
             now = check()
             if (type(report) is not dict or report.get('stable_across_reads') is not True
                     or type(report.get('observed_at')) is not int
-                    or not math.floor(wall_start) <= report['observed_at'] <= now
+                    or not math.floor(requested_at) <= report['observed_at'] <= now
                     or type(report.get('components')) is not dict
                     or set(report['components']) != set(COMPONENTS)):
                 raise ValueError()

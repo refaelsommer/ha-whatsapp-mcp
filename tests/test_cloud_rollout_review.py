@@ -94,3 +94,17 @@ class RolloutReviewTests(unittest.TestCase):
             return json.dumps(value).encode()
         self.request=mismatched
         with self.assertRaises(RolloutReviewError):self.collect()
+
+    def test_pid_change_between_complete_image_collections_is_rejected(self):
+        def change():self.containers['person-a']['State']['Pid']=999
+        self.change=change
+        with self.assertRaises(RolloutReviewError):self.collect()
+
+    def test_second_preservation_cannot_reuse_first_pass_timestamp(self):
+        saved=[]
+        def cached():
+            if not saved:
+                saved.append(self.preservation())
+                self.now+=2
+            return saved[0]
+        with self.assertRaises(RolloutReviewError):self.collect(cached)

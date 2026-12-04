@@ -2165,3 +2165,10 @@ and still expects singular `expected_bundle`. Neither mode discovers containers,
 changes permissions, stops/restarts services or authorizes rollout. Existing HA
 apps have not received Docker access; trusted deployment/run binding and an
 approved inspection environment remain required before actual use.
+
+The running-image report includes a domain-separated SHA-256 `run_fingerprint`
+over container ID, image ID, expected start timestamp and PID. This is a
+comparison token, not authentication or a restart lock. Joined reviews compare
+it across complete image collections while omitting raw process identities.
+Preservation report timestamps are checked against each collection request,
+with second precision, rather than only the start of the overall review.

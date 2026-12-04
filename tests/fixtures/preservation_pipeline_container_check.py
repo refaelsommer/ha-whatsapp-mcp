@@ -14,6 +14,7 @@ from unittest.mock import patch
 sys.path.insert(0,'/verification/scripts')
 from cloud_artifact_check import CATALOG,COMPONENTS
 import cloud_collect_preservation as command
+import cloud_review_installation as review_command
 from cloud_preservation_collection import PreservationCollectionError
 from cloud_preservation_key import initialize_key
 from cloud_protected_inventory import source_inventory,FEATURES
@@ -38,12 +39,14 @@ def main(platform):
                 path=root/item['path'];path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
                 path.write_bytes(('PRIVATE_SYNTHETIC_'+role+'_'+alias).encode())
                 os.chown(path,item['owner'],item['owner']);path.chmod(0o644 if item['public'] else 0o600)
+        bundles=json.loads(CATALOG.read_text())['bundles'];target=bundles[-1]
         requests=[]
         def request(method,path,payload):
             assert method=='GET' and payload is None
-            role=next(r for r in COMPONENTS if path=='/addons/'+bindings[r]['slug']+'/info')
+            role=next(r for r in COMPONENTS if path in ('/addons/'+bindings[r]['slug']+'/info', '/store/addons/'+bindings[r]['slug']))
             requests.append(role)
-            value=dict(**bindings[role],options={'token':'PRIVATE_SYNTHETIC_OPTION_'+role,'allow_send':False},
+            value=dict(**bindings[role],installed=True,available=True,state='started',
+                version=bundles[0]['components'][role]['version'],version_latest=target['components'][role]['version'],options={'token':'PRIVATE_SYNTHETIC_OPTION_'+role,'allow_send':False},
                 **dict.fromkeys(BOOL_FIELDS,False),**dict.fromkeys(NULLABLE_FIELDS,None),boot='auto',network={})
             return json.dumps({'result':'ok','data':value}).encode()
         root_bindings={r:dict(path=str(roots[r]),owner=0) for r in COMPONENTS}
@@ -75,7 +78,46 @@ def main(platform):
             code,report=invoke(private_request)
             assert code==2 and not key_path.exists() and len(requests)==before
         finally:saved.rename(key_path)
-        bundles=json.loads(CATALOG.read_text())['bundles'];target=bundles[-1]
+        # Full operator review: actual private key/files/HMACs plus mocked wire
+        # responses. No network, credentials, real Docker or HA is involved.
+        image_bindings={};containers={};image_rows={}
+        for index,role in enumerate(COMPONENTS,1):
+            artifact=bundles[0]['components'][role]
+            item=dict(container_id=str(index)*64,container_name='/fixture_'+role,
+                image_id=artifact['config_digests'][platform],expected_started_at='2026-12-04T10:00:00Z')
+            image_bindings[role]=item
+            containers[role]=dict(Id=item['container_id'],Name=item['container_name'],Image=item['image_id'],
+                State=dict(Status='running',Running=True,Paused=False,Dead=False,Restarting=False,
+                    OOMKilled=False,Pid=index,Error='',StartedAt=item['expected_started_at']))
+            image_rows[role]=dict(Id=item['image_id'],Architecture=platform,Os='linux',Config=dict(Labels={
+                'org.opencontainers.image.version':artifact['version'],
+                'org.opencontainers.image.revision':artifact['revision']}))
+        class Inspection:
+            def __init__(self,change=False):self.count=0;self.change=change
+            def inspect_container(self,role):
+                self.count+=1
+                value=json.loads(json.dumps(containers[role]))
+                if self.change and self.count>=7 and role=='person-a':value['State']['Pid']=999
+                return json.dumps(value).encode()
+            def inspect_image(self,role):return json.dumps(image_rows[role]).encode()
+        review_request=dict(private_request,platform=platform,target_bundle=target['id'],
+            expected_bundles={r:bundles[0]['id'] for r in COMPONENTS},
+            docker=dict(socket_path='/synthetic/engine.sock',owner_uid=0,api_version='v1.47',timeout=2,
+                bindings=image_bindings))
+        for change in (False,True):
+            class Input:buffer=io.BytesIO(json.dumps(review_request).encode())
+            output=io.StringIO()
+            with patch.object(review_command.sys,'stdin',Input()),patch.object(review_command.sys,'stdout',output),\
+                 patch.object(review_command,'SupervisorInventoryTransport',return_value=request),\
+                 patch.object(review_command,'DockerInspectionTransport',return_value=Inspection(change)):
+                code=review_command.main()
+            text=output.getvalue();report=json.loads(text)
+            assert 'PRIVATE_SYNTHETIC' not in text and key.hex() not in text
+            assert code==(2 if change else 0) and not report['execution_authorized']
+            if not change:
+                assert report['result']=='rollout_review_collected'
+                assert {r:dict(configuration_digest=report['components'][r]['configuration_digest']) for r in COMPONENTS}==baseline
+                assert not report['runtime_health_verified'] and not report['source_authenticated']
         plan=dict(target_bundle=target['id'],components={r:dict(installed_version=bundles[0]['components'][r]['version'],
             store_version=target['components'][r]['version'],available=True) for r in COMPONENTS})
         journal_bindings={r:dict(slug=bindings[r]['slug'],**baseline[r]) for r in COMPONENTS}
@@ -106,7 +148,7 @@ def main(platform):
         finally:journal.close()
         for file in (base/'journal').iterdir():
             if file.is_file():assert b'PRIVATE_SYNTHETIC' not in file.read_bytes() and key not in file.read_bytes()
-    print('Three-component private-stdin/key/root preservation, drift rejection and redacted journal PASS')
+    print('Three-component private review/key/root preservation, running identity drift and redacted journal PASS')
 
 
 if __name__=='__main__':main(sys.argv[1])

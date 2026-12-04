@@ -788,3 +788,8 @@ or cloud-visible management method exists.
   passed. This connects existing collectors but does not establish source trust,
   health, recovery or maintenance authority; executor wiring remains gated on
   those independent facts.
+
+- [x] Preserve a redacted run-identity comparison token across joined image
+  collections; reject reused preservation timestamps between passes. Two new
+  regression cases pass. Expanded Linux private-file operator fixture prepared;
+  its native execution remains to verify.

@@ -4,6 +4,7 @@ Exact container identities come from a trusted operator binding, not discovery.
 Mixed reviewed versions are explicit per role during sequential upgrades. Two
 reads detect observed restarts but cannot guarantee continued process identity.
 """
+import hashlib
 import json
 import re
 import time
@@ -80,6 +81,11 @@ def collect_running_images(transport, bindings, *, platform, expected_bundles,
             image = observe_image(raw, image_raw, component=role, platform=platform,
                 container_id=item['container_id'], container_name=item['container_name'])
             if image['bundle'] != expected[role] or not image['container_running']: raise ValueError()
+            # Retain a comparison token for callers composing multiple collections.
+            # Raw PID/container identity stays out of the public report.
+            identity = [item['container_id'], item['image_id'], item['expected_started_at'], pids[role]]
+            image['run_fingerprint'] = hashlib.sha256(b'wa-running-observation-v1\0' +
+                json.dumps(identity, separators=(',', ':')).encode()).hexdigest()
             facts[role] = image
         for role in COMPONENTS:
             stamp()

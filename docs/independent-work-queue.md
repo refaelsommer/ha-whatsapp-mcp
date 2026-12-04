@@ -809,3 +809,6 @@ or cloud-visible management method exists.
   publication verification steps and managed-runtime activation/rollback limits.
 - [ ] Publish and independently registry-verify candidate 0.1.34 / 0.0.12 only after
   exact-source native run `47447304416` passes; preserve current HA version fields.
+- [x] Verify the expanded joined-review/private-file fixture natively: run
+  `47446856063` passed both architecture pipeline steps and all four jobs on
+  `ac29f77`. Publication source `3b016bf` still requires its separate run result.

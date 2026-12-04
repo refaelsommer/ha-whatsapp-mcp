@@ -4785,3 +4785,9 @@ managed activation. Native run `47447304416` must pass before publication. The
 record distinguishes standard images from optional setup/operator artifacts and
 spells out activation/rollback limits. HA advertised versions remain 0.1.30/0.0.8;
 no auto-update, restart, live grant or permission change is requested or implied.
+
+Native run `47446856063` passed all four jobs on exact source `ac29f77`. Both
+architecture jobs specifically passed `Verify protected-file preservation
+pipeline`, now including the full joined operator command, actual private files,
+key loading, HMAC agreement and cross-collection PID-drift denial. This validates
+the expanded synthetic Linux path, not actual HA source provenance or cleanup.

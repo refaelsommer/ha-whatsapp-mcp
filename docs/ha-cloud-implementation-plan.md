@@ -4466,3 +4466,7 @@ this library explicitly does not assert them or authorize an upgrade.
 Bound preservation collection full local regression: **612 tests, 611 passed and
 one Linux-only skip**; diff whitespace checks passed. Native verification of this
 new source remains pending. No live provider or permission changes were made.
+
+Bound preservation collection native run `47439755306` is active on exact source
+`d129996007363fd0c911456f32f609283dc6ecaf`. All preceding panel/storage native
+runs have completed successfully; this new collector result remains pending.

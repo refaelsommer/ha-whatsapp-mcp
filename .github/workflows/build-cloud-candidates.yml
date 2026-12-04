@@ -14,6 +14,10 @@ on:
         description: Unused gateway candidate version
         required: true
         type: string
+      reactions:
+        description: Include the reaction candidate; requires matching native test profile
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -32,13 +36,14 @@ jobs:
           SOURCE_REVISION: ${{ inputs.source_revision }}
           ACCOUNT_VERSION: ${{ inputs.account_version }}
           GATEWAY_VERSION: ${{ inputs.gateway_version }}
+          REACTIONS: ${{ inputs.reactions }}
         run: |
           set -euo pipefail
           [[ "$SOURCE_REVISION" =~ ^[a-f0-9]{40}$ ]]
           [[ "$ACCOUNT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "$GATEWAY_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test-cloud-pilot.yml/runs?head_sha=$SOURCE_REVISION&status=success" |
-            jq -e --arg sha "$SOURCE_REVISION" '.workflow_runs | any(.head_sha == $sha and .conclusion == "success" and .status == "completed")'
+            jq -e --arg sha "$SOURCE_REVISION" --arg profile "Cloud validation (reactions=$REACTIONS, " '.workflow_runs | any(.head_sha == $sha and .conclusion == "success" and .status == "completed" and (.display_title | startswith($profile)))'
   build:
     needs: evidence
     strategy:
@@ -68,6 +73,7 @@ jobs:
           COMPONENT: ${{ matrix.component }}
           ARCH: ${{ matrix.arch }}
           PLATFORM: ${{ matrix.platform }}
+          REACTIONS: ${{ inputs.reactions }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_REVISION"
@@ -80,7 +86,9 @@ jobs:
           if [[ "$COMPONENT" == gateway ]]; then
             python3 scripts/prepare_cloud_gateway_candidate.py --output "$context"
           else
-            python3 scripts/prepare_cloud_account_candidate.py --account "$COMPONENT" --revision "$SOURCE_REVISION" --output "$context"
+            candidate_args=()
+            if [[ "$REACTIONS" == "true" ]]; then candidate_args+=(--reactions); fi
+            python3 scripts/prepare_cloud_account_candidate.py --account "$COMPONENT" --revision "$SOURCE_REVISION" --output "$context" "${candidate_args[@]}"
           fi
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           image="ghcr.io/$owner/ha-whatsapp-mcp-$suffix:$version-$ARCH"
@@ -93,6 +101,7 @@ jobs:
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$SOURCE_REVISION" \
             --label "org.opencontainers.image.version=$version" \
+            --label "org.opencontainers.image.whatsapp-reactions=$REACTIONS" \
             --label "io.hass.type=addon" --label "io.hass.arch=$ARCH" --label "io.hass.version=$version" \
             --tag "$image" "$context"
           docker push "$image"

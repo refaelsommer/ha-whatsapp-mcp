@@ -1,4 +1,5 @@
 name: Test cloud connectivity pilot
+run-name: 'Cloud validation (reactions=${{ inputs.reactions }}, large_payload=${{ inputs.large_payload }})'
 on:
   workflow_dispatch:
     inputs:

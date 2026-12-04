@@ -1456,3 +1456,17 @@ uncertain sends remain unclaimable. Documented retention and fail-closed capacit
 limits for upload/download metadata. Safe retirement across permanently revoked
 approval epochs remains a production task; compaction is not permission to purge
 history. No maintenance was run on live HA storage.
+
+### Candidate publication profile binding
+
+Found and fixed a release-preparation gap: candidate publication previously
+assembled accounts without reactions even when native tests included them.
+Publication now accepts an explicit reactions profile, forwards it to the same
+context assembler and records it in each image label. The evidence gate requires
+a successful native run for the exact source SHA and matching profile-bearing
+run title. Old unlabelled runs do not satisfy the new gate; rerun the reviewed
+revision. Tests exercise the workflow's actual jq filter against matching,
+wrong-profile, wrong-revision, failed and incomplete run records. Both workflow
+YAML files parse successfully. Anonymous image verification can require the
+expected profile using `--reactions true` or `false`. No publication, HA version
+manifest update or installation was performed in this change.

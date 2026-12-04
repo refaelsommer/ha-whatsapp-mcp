@@ -19,6 +19,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('version')
     parser.add_argument('--revision',required=True,help='Expected full Git commit SHA')
+    parser.add_argument('--reactions',choices=('true','false'),help='Required candidate feature-profile label; omit only for older images')
     parser.add_argument('--components',nargs='+',choices=('person-a','person-b','gateway'),
         default=['person-a','person-b'],help='Components sharing the supplied version')
     args=parser.parse_args()
@@ -51,6 +52,8 @@ def main():
             config_ref=manifest['config']
             config=document('blobs/'+config_ref['digest'],config_ref['digest'],config_ref['size'])
             labels=config['config']['Labels']
+            if args.reactions is not None and labels.get('org.opencontainers.image.whatsapp-reactions') != args.reactions:
+                raise RuntimeError('Image reaction feature profile mismatch')
             if (labels.get('org.opencontainers.image.revision')!=args.revision
                     or labels.get('org.opencontainers.image.version')!=args.version
                     or config.get('architecture')!=arch):

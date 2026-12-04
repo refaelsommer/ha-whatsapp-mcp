@@ -11,6 +11,8 @@ no questions or blocked status while independent work remains.
   changes; keep exact source revisions with evidence.
 - [ ] Prepare a reviewed release candidate and compatibility/rollback inventory
   without installing it or changing live grants.
+  Publication now requires matching reaction-profile native evidence and carries
+  a verifiable image feature label; artifact publication/verification is pending.
 - [ ] Complete production media authorization beyond single-file pilot grants,
   including scoped admission, bounded concurrency and cross-account disk admission.
 - [ ] Complete durable uncertain-write reconciliation without automatic resends;

@@ -231,6 +231,38 @@ Provider dispatch remains bounded to one hour and temporary bytes are released
 when the job terminates; the larger ceiling is staging time, not retention after
 delivery. See the [timing calculator and limits](media-transfer-budget.md).
 
+### Original `send_media` through a cloud plugin
+
+The generic relay can expose the original `send_media` directly when explicitly
+granted. It is separate from `media_begin`/upload/commit/status jobs. Its inputs
+are `recipient`, `kind`, one of `data`/`path`/`source_url`, and optional `caption`,
+`file_name`, `mime_type`. Use the discovered schema and exact current grant;
+when the grant fixes optional fields (including empty strings), include them.
+Account-local AUTO aliases work in `recipient` before normal recipient checks.
+
+For small inline files, `data` is actual base64 generated from the bytes on the
+cloud computer. The server's inline send limit is 16 MiB, but the cloud runtime's
+request ceiling may be smaller; a server limit is not an end-to-end capacity
+measurement. Never put a cloud-computer path into `path`: that field addresses
+the server's configured media folder, which these HA apps do not configure.
+`source_url` uses the public HTTPS streaming rules below and cannot be combined
+with nonempty `data` or `path`. A Library URL requiring authentication is not a
+verified public file URL. Prefer the approved job path for bounded asynchronous
+transfers when it is available; do not manufacture a public URL or broaden scope.
+
+A successful original-tool response is a message object with `id`, `chat_jid`,
+`from_me`, `media_type` and available caption/metadata. It is not a `job_id` or
+proof the recipient read/downloaded the file. The original tool has no durable
+request key or status-poll operation. If its confirmation is lost, the send may
+already have happened: stop automatic sends and reconcile using separately
+approved exact-chat evidence. Calling it again, switching to a job upload or
+changing the caption/file name is a new send, not a safe retry.
+
+A/B synthetic TLS tests verify exact bytes, Unicode captions, file metadata,
+recipient/alias constraints, read-only rejection, malformed base64 rejection and
+a lost response after one fake dispatch. They do not establish live delivery,
+maximum cloud request size, or duplicate protection for original-tool retries.
+
 ### Legacy local client — files up to 16 MiB
 
 For a file up to **16 MiB**, use the client's `--file` adapter. This reads the

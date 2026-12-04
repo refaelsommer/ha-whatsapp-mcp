@@ -98,6 +98,9 @@ no questions or blocked status while independent work remains.
   Eight A/B directory/activity TLS flows additionally cover multiple matching
   sources, call metadata and status-author/time exclusions; listings retain their
   original read scope independently of write-recipient permission.
+  Eight original inline-media A/B TLS cases cover payload fidelity, independent
+  recipient/read-only checks and lost confirmation after a single dispatch.
+  The guide distinguishes original-tool sends from durable media jobs.
   Dot guidance now distinguishes search relevance and unbounded historical
   scope from approved time-window reads; live acceptance remains open.
 - [ ] Complete one setup experience, compatibility checks and partial-upgrade

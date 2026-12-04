@@ -222,3 +222,10 @@ Directory/activity coverage now includes eight A/B synthetic TLS flows for
 Fixtures exercise explicit listing scope independently of the write allowlist,
 multiple matches, call metadata/order, author/time exclusion, exact arguments
 and expiry. No production acceptance boxes are changed by synthetic evidence.
+
+
+Original `send_media` now has eight additional A/B synthetic TLS cases for inline
+bytes/metadata, backend recipient/read-only gates, exact cloud arguments, aliases,
+expiry and confirmation loss after dispatch. This is distinct from the durable
+job-based media protocol: no automatic retry or original-tool idempotency is
+claimed. Live full-size/cloud-provider acceptance remains open.

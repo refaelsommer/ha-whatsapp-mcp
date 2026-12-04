@@ -2698,3 +2698,20 @@ Native run `47395822077` is queued for
 `1eb8bbcb1b6427fc798b3e3fca9d0fc0ba594710`, including the new rollout
 verification/final-audit regressions. Result pending; no image publication or
 live deployment is included.
+
+
+### Original inline-media cloud route — December 4
+
+Added eight A/B synthetic TLS cases for original `send_media`, independent of the
+job upload/download API. They check exact bytes, Unicode caption/file metadata,
+recipient and alias binding, read-only mode, malformed base64 and fixed source
+fields. A fake provider can dispatch once and lose its confirmation; the test
+verifies no implicit retry, without claiming that a caller retry is idempotent.
+Dot guidance now explains the original message result, cloud request-size caveat,
+server-path semantics and uncertain-send reconciliation. All five local Go package
+suites passed. No external URLs, real files, live sends or grants were used.
+
+Native run `47395387144` passed all four jobs for `5459b20`: ARM64/AMD64
+tests/builds and both PostgreSQL jobs, including the directory/activity flows.
+It predates the rollout-completion fix and inline-media cases. Run `47395822077`
+has passed both PostgreSQL jobs; its architecture test/build jobs remain running.

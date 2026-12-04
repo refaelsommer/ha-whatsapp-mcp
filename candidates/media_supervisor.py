@@ -5,14 +5,15 @@ import threading
 
 
 class MediaChild:
-    def __init__(self, owner, account, uid, gid, *, archive_enabled=False):
+    def __init__(self, owner, account, uid, gid, *, archive_enabled=False, maintenance_enabled=False):
         self.process = None
         self.stopping = threading.Event()
         if owner is None:return
         try:
             self.process = subprocess.Popen(
                 ['su-exec',f'{uid}:{gid}','python3','/media_daemon.py','--account',account] +
-                (['--archive-reconcile'] if archive_enabled is True else []),
+                (['--archive-reconcile'] if archive_enabled is True else []) +
+                (['--maintenance'] if maintenance_enabled is True else []),
                 env={'PATH':os.environ.get('PATH','/usr/local/bin:/usr/bin:/bin'),
                      'PYTHONUNBUFFERED':'1'})
             threading.Thread(target=self._monitor,daemon=True).start()

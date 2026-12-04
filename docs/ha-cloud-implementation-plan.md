@@ -3339,3 +3339,30 @@ is still running; both PostgreSQL jobs have passed.
 Native run `47412264930` is queued for
 `f4d9ff15da769577b6c43934540364f76af0ccf0`, including explicit provisioning and
 A/B candidate packaging. Result pending; no publication or deployment requested.
+
+
+### Candidate backend/media process entrypoint wiring — December 4
+
+Controller native run `47411727831` is verified successful. Provisioning run
+`47412264930` was still running at the start of this work.
+
+Connected maintained legacy MCP and direct HTTP constructors and the cloud
+maintenance dependency in the actual Go main candidate patch. Explicit environment
+activation uses fixed private directories; no activation preserves prior behavior.
+Added media daemon `--maintenance` and supervisor boolean propagation, including
+generated A/B parent code. Missing requested media configuration fails before
+provider/service construction. No credentials are passed through process arguments
+or the media child environment.
+
+The first local patch attempt included unrelated formatting hunks from an older
+base checkout and failed application. Those hunks were removed; the checksum-pinned
+patched source then passed all five Go package suites, including command package
+compilation and existing A/B maintenance enforcement fixtures. This is not evidence
+of a live WhatsApp startup or whole-runtime coverage. Controller readiness,
+publisher startup ownership and safe parent shutdown remain to be integrated.
+No HA version, install, permission, tunnel, notification or live message changed.
+
+Full Python suite: **447 passed**, including A/B candidate generation/imports
+and new media CLI/supervisor cases. Non-patch `git diff --check` passed; unified
+patch context contains required leading space/tab markers and was verified by
+actual patch application plus all five Go suites.

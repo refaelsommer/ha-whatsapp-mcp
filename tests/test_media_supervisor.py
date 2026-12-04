@@ -16,6 +16,15 @@ class MediaSupervisorTests(unittest.TestCase):
                 self.assertEqual('--archive-reconcile' in args[0], enabled is True)
                 self.assertEqual(set(kwargs['env']),{'PATH','PYTHONUNBUFFERED'})
 
+    def test_maintenance_is_explicit_boolean_and_only_passes_fixed_flag(self):
+        with patch('media_supervisor.subprocess.Popen') as spawn,patch('media_supervisor.threading.Thread.start'):
+            for account in ('person-a','person-b'):
+                for enabled in (False,True,'true'):
+                    MediaChild(object(),account,65532,65532,maintenance_enabled=enabled)
+                    args,kwargs=spawn.call_args
+                    self.assertEqual('--maintenance' in args[0], enabled is True)
+                    self.assertEqual(set(kwargs['env']),{'PATH','PYTHONUNBUFFERED'})
+
     def test_disabled_spawns_nothing_and_enabled_child_gets_no_credentials(self):
         with patch('media_supervisor.subprocess.Popen') as spawn,patch('media_supervisor.threading.Thread.start'):
             MediaChild(None,'person-a',65532,65532).stop();spawn.assert_not_called()

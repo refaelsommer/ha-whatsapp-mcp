@@ -329,3 +329,11 @@ or incomplete roots are not regenerated. Six local A/B tests cover all eight rol
 private files, persisted credentials, exact-roster checks and interrupted setup.
 Candidate packaging includes the controller and provisioning modules. Operator
 setup/approval and actual HA entrypoint/process integration remain open.
+
+
+Candidate Go startup now connects the legacy, direct HTTP and cloud maintenance
+helpers behind an explicit default-off environment switch. Media CLI/supervision
+propagates a fixed maintenance directory through the existing protected loader.
+All five Go suites passed with the entrypoint patch. Controller startup/readiness,
+publisher ownership, shutdown ordering and complete background coverage remain
+unfinished; no HA option or live activation has been added.

@@ -1009,3 +1009,30 @@ The candidate packages these modules for both accounts. HA setup activation,
 owner consent, review-based release, process supervision and the remaining
 background-path coverage are still unfinished. Provisioning does not itself grant
 WhatsApp access or establish a verified whole-runtime maintenance barrier.
+
+
+### Candidate process entrypoint maintenance wiring
+
+The backend candidate now selects its maintained legacy MCP constructor, direct
+HTTP media wrapper and cloud startup dependency when the trusted process environment
+sets `HA_DOT_MAINTENANCE_ENABLED=true`. Paths are fixed beneath
+`/data/cloud-maintenance` (`legacy`, `http`, `cloud`); the legacy/HTTP account is
+`HA_DOT_MAINTENANCE_ACCOUNT`, while the cloud loader retains its existing exact
+cloud account binding. Empty/default configuration preserves original behavior.
+Requested invalid legacy/HTTP files fail backend construction; cloud configuration
+failure leaves the cloud route unavailable. HTTP bearer authentication stays
+outside maintenance admission. No token is passed in process arguments.
+
+The media daemon accepts an explicit `--maintenance` flag selecting only
+`/data/cloud-maintenance/media`. The media child supervisor passes that flag only
+for a boolean-true dependency; generated A/B parents propagate the same explicit
+maintenance environment switch. Participant loading still precedes provider or
+service construction, so missing requested configuration cannot fall back to
+untracked media execution. The child environment remains minimal and contains no
+maintenance credentials.
+
+These hooks are not exposed as an HA option, and no running app was changed.
+Controller provisioning/startup/readiness, publisher startup ownership, graceful
+parent shutdown ordering and remaining background paths still need integration.
+Do not activate the environment switch as a substitute for that work, or interpret
+these entrypoint hooks as verified full-process maintenance coverage.

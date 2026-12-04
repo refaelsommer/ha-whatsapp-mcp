@@ -58,12 +58,14 @@ def main():
     parser.add_argument('--account',required=True)
     parser.add_argument('--directory',default='/data/cloud-media')
     parser.add_argument('--archive-reconcile', action='store_true')
+    parser.add_argument('--maintenance', action='store_true', help='Require pre-provisioned local maintenance participation')
     args=parser.parse_args()
     stop=threading.Event()
     for event in (signal.SIGTERM,signal.SIGINT):
         signal.signal(event,lambda *_:stop.set())
     try:
-        return run(args.directory,args.account,stop,archive_enabled=args.archive_reconcile)
+        return run(args.directory,args.account,stop,archive_enabled=args.archive_reconcile,
+                   maintenance_directory='/data/cloud-maintenance/media' if args.maintenance else None)
     except Exception:
         print('Media coordinator stopped; inspect job status before retrying.',file=sys.stderr,flush=True)
         return 1

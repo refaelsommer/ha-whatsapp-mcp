@@ -100,7 +100,7 @@ def prepare(repo, output, account, revision, *, reactions=False):
     entrypoint = replace_once(entrypoint, '    # Local event datagrams',
         f"    cloud_ready = configure_cloud(cfg, DATA, 'person-{account}', token, UID, GID, env)\n    cloud_ready = configure_download(cfg, DATA, 'person-{account}', cloud_ready, UID, GID, env)\n    media_owner = configure_media(cfg, DATA, 'person-{account}', cloud_ready, UID, GID, env)\n    configure_archive(cfg, DATA, 'person-{account}', media_owner, UID, GID, env)\n    # Local event datagrams")
     entrypoint = replace_once(entrypoint, '    proc = subprocess.Popen(',
-        f"    media_child = MediaChild(media_owner, 'person-{account}', UID, GID, archive_enabled=env.get('HA_DOT_ARCHIVE_ENABLED') == 'true')\n    proc = subprocess.Popen(")
+        f"    media_child = MediaChild(media_owner, 'person-{account}', UID, GID, archive_enabled=env.get('HA_DOT_ARCHIVE_ENABLED') == 'true', maintenance_enabled=env.get('HA_DOT_MAINTENANCE_ENABLED') == 'true')\n    proc = subprocess.Popen(")
     entrypoint = replace_once(entrypoint, '        proc.terminate()', '        media_child.stop()\n        proc.terminate()')
     entrypoint = replace_once(entrypoint, '    code = proc.wait()',
         '    code = proc.wait()\n    media_child.stop()')

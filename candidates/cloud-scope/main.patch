@@ -1,8 +1,44 @@
 --- a/cmd/whatsapp-mcp/main.go
 +++ b/cmd/whatsapp-mcp/main.go
-@@ -110,5 +110,62 @@
+@@ -93,7 +93,18 @@
+ 		client.ExpireDisappearing(time.Hour)
+ 	}
+ 
+-	mcpSrv, err := mcpserver.New(version, client, st, mcpserver.Options{
++	maintenanceRoot, maintenanceAccount := "", ""
++	if os.Getenv("HA_DOT_MAINTENANCE_ENABLED") == "true" {
++		maintenanceRoot = "/data/cloud-maintenance"
++		maintenanceAccount = os.Getenv("HA_DOT_MAINTENANCE_ACCOUNT")
++	}
++	maintenanceDirectory := func(component string) string {
++		if maintenanceRoot == "" {
++			return ""
++		}
++		return maintenanceRoot + "/" + component
++	}
++	mcpSrv, err := mcpserver.NewMaintainedLegacyServer(version, client, st, mcpserver.Options{
+ 		ReadOnly:        cfg.ReadOnly,
+ 		AllowRecipients: cfg.AllowRecipients,
+ 		Logger:          log,
+@@ -101,7 +112,7 @@
+ 		GroupAdmin:      cfg.EnableGroupAdmin,
+ 		InviteLinks:     cfg.AllowInviteLinks,
+ 		AllowStatus:     cfg.AllowStatus,
+-	})
++	}, maintenanceDirectory("legacy"), maintenanceAccount)
+ 	if err != nil {
+ 		return err
+ 	}
+@@ -110,7 +121,69 @@
+ 		return err
+ 	}
  	mediaMux := http.NewServeMux()
- 	mediaMux.Handle("POST /media-download", httpx.RequireBearer(cfg.AuthToken, streamMediaHandler(client, st)))
+-	mediaMux.Handle("POST /media-download", httpx.RequireBearer(cfg.AuthToken, streamMediaHandler(client, st)))
++	mediaHandler, err := mcpserver.NewMaintainedMediaHTTPHandler(streamMediaHandler(client, st), maintenanceDirectory("http"), maintenanceAccount)
++	if err != nil {
++		return fmt.Errorf("media maintenance configuration unavailable")
++	}
++	mediaMux.Handle("POST /media-download", httpx.RequireBearer(cfg.AuthToken, mediaHandler))
 +	cloudOptions := mcpserver.Options{
 +		ReadOnly: cfg.ReadOnly, AllowRecipients: cfg.AllowRecipients, Logger: log,
 +		MediaDir: cfg.MediaDir, GroupAdmin: cfg.EnableGroupAdmin,
@@ -43,10 +79,11 @@
 +	}
 +	if !mediaFailed {
 +		downloads, err := mcpserver.MountManagedCloudEndpoint(mediaMux, mcpserver.CloudStartup{
-+			Enabled: os.Getenv("HA_DOT_CLOUD_ENABLED") == "true",
++			Enabled:   os.Getenv("HA_DOT_CLOUD_ENABLED") == "true",
 +			Directory: "/data/cloud", Account: os.Getenv("HA_DOT_CLOUD_ACCOUNT"),
 +			BuildRevision: mcpserver.CloudBuildRevision, MediaSocket: mediaRPC,
-+			DownloadDirectory: downloadDirectory,
++			DownloadDirectory:    downloadDirectory,
++			MaintenanceDirectory: maintenanceDirectory("cloud"),
 +		}, version, client, st, cloudOptions, cfg.AuthToken)
 +		if err != nil {
 +			log.Warn("cloud endpoint disabled: invalid protected configuration")

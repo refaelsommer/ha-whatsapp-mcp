@@ -2040,3 +2040,21 @@ Passing this proves composition and tested refusal behavior, not real snapshot
 completeness, approved installation, actual image/health evidence, a live
 maintenance barrier or deployed account acceptance. No executor/network mutation
 is invoked by the fixture.
+
+
+### Operator command composition
+
+`scripts/cloud_collect_preservation.py` now exposes the complete read-only
+collection composition to an already-authorized external operator environment.
+It requires explicit private stdin credentials, all role bindings, canonical
+separate roots, effective feature profiles and an existing private key. It copies
+root/profile inputs, rejects overlapping/inode-aliased roots and checks each root
+identity before and after protected-file collection. No runtime auto-discovery,
+key initialization, app mutation or cloud exposure is added. The existing key
+loader uses its private coordination lock; no app data is written.
+
+The returned report deliberately retains false authentication/completeness/
+maintenance/execution flags. The command connects data collection, not proof of
+operator authority, actual image/profile matching or safe rollout. See the exact
+stdin contract in `unified-cloud-setup.md`. Live environment/root binding and
+trusted coordinator observations remain pending.

@@ -293,3 +293,37 @@ disposable container with networking disabled. The fixture uses synthetic data
 only, tests actual presentation identity/capabilities and private-storage denial,
 and confirms clean shutdown. Consult the implementation plan for exact-source
 results; this fixture does not inspect or modify your installed HA storage.
+
+
+## Operator preservation collection (not a cloud tool)
+
+`python3 scripts/cloud_collect_preservation.py` joins the source inventory, bound
+Supervisor app-info reads, private-file fingerprints and two-pass configuration
+collection. Run only in an explicitly authorized administration environment that
+already has access to the internal Supervisor API and all three app data roots.
+This command is not installed in the gateway, exposed to Dot or a reason to grant
+the gateway management/Docker permissions.
+
+Supply one JSON object on private stdin, at most 16 KiB, with exactly these fields:
+
+| Field | Required value |
+| --- | --- |
+| `supervisor_token` | Explicit authorized credential; never put it in command arguments, logs or source control. |
+| `bindings` | Exactly `person-a`, `person-b`, `gateway`, each containing `slug` and `repository`. |
+| `roots` | The same three roles, each containing an existing absolute canonical `path` and integer owner UID in `owner`. Roots must be distinct and non-overlapping. |
+| `features` | Empty object for gateway; each account supplies all eight booleans: `generated_token`, `tls`, `cloud`, `download`, `media`, `archive`, `managed`, `publisher`. Bind these to the reviewed artifact and actual effective profile; do not disable flags to bypass missing required files. |
+| `key_directory` | Existing canonical private directory containing the separately initialized preservation key. Loading never creates/replaces the key; it uses the existing key helper's coordination lock. Keep this operator directory outside app data and source control. |
+| `traversable_directories` | Explicit boolean. False requires private directories; true permits read/search bits but still forbids group/other writes. It never relaxes secret-file permissions. |
+
+The source layout expects root-owned startup files and UID-65532 runtime files.
+The operator needs legitimate read access to them; supplying an owner number does
+not grant filesystem access. Data-root device/inode identity is checked before
+and after each collection. No app files are written or permission-repaired.
+
+Exit 0 means collection completed and its two reads matched. Output still marks
+source authentication, snapshot completeness, maintenance and execution as
+unverified. Exit 2 returns a generic error without partial fingerprints, paths,
+backend details or credentials. Compare trusted baselines through the rollout
+journal only after verifying image/profile completeness, actual maintenance and
+recovery. This command alone does not authorize an upgrade or confirm live health.
+No live execution of this command has been performed as part of implementation.

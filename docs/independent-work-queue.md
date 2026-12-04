@@ -14,7 +14,7 @@ completion handshake. Invocation recovery has correlated inspection, exact saved
 review requests and an offline resume command. These changes are not included in
 the published 0.1.33 / 0.0.11 images or the last verified installed 0.1.30 / 0.0.8.
 
-The latest full Python suite ran 626 tests: 625 passed and 1 Linux-only skip. Integrated lifecycle native run
+The latest full Python suite ran 629 tests: 628 passed and 1 Linux-only skip. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
 on ARM64 and AMD64. Offline runtime-review run `47429463688` also passed. Container-exit observation run `47430139661` passed on `1308e06`. Keep the active
 [source/deployment status table](ha-cloud-implementation-plan.md#current-engineering-and-remaining-gates)
@@ -727,3 +727,10 @@ A native integration fixture now joins source-layout files through the Superviso
 provider and HMAC collector to actual journal drift refusal for A/B/gateway.
 Verify its exact-source run before treating that composition as tested. The test
 uses synthetic health/artifact observations and is not live rollout acceptance.
+
+
+Operator preservation collection is now available as an explicit private-stdin
+command, with existing key loading and canonical separate account roots. Local
+composition/refusal/redaction tests passed. The command is not a cloud tool or
+live authorization; exact deployed profile/root/authority, maintenance and
+recovery evidence still need integration with the rollout coordinator.

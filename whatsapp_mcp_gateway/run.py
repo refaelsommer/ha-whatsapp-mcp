@@ -1,0 +1,43 @@
+"""Supervise two isolated tunnel routes; credentials travel through environment."""
+import json,os,re,signal,subprocess,sys,time
+from pathlib import Path
+
+
+def settings(options):
+    result=[]
+    for account in ('a','b'):
+        tunnel=options.get('person_'+account+'_tunnel_id','')
+        key=options.get('person_'+account+'_runtime_key','')
+        if not isinstance(tunnel,str) or not re.fullmatch(r'tunnel_[a-z0-9]{32}',tunnel) or not isinstance(key,str) or not key.strip():
+            raise ValueError('Configure the tunnel ID and runtime key for Person '+account.upper())
+        result.append((account,tunnel,key))
+    if result[0][1]==result[1][1]:raise ValueError('Person A and Person B require different tunnel IDs')
+    return result
+
+
+def main():
+    try:accounts=settings(json.loads(Path('/data/options.json').read_text()))
+    except (ValueError,OSError):
+        print('Pilot requires separate valid tunnel IDs and runtime keys for both accounts; configure the HA app options.',flush=True)
+        return 1
+    children=[]
+    def stop(*_):
+        for child in children:
+            if child.poll() is None:child.terminate()
+    signal.signal(signal.SIGTERM,stop);signal.signal(signal.SIGINT,stop)
+    try:
+        children.append(subprocess.Popen([sys.executable,'/app/pilot.py']))
+        for account,tunnel,key in accounts:
+            env=dict(os.environ,CONTROL_PLANE_API_KEY=key)
+            children.append(subprocess.Popen(['/usr/local/bin/tunnel-client','run',
+                '--control-plane.tunnel-id',tunnel,'--mcp.server-url','http://127.0.0.1:8090/person-'+account+'/mcp',
+                '--health.listen-addr','127.0.0.1:0'],env=env))
+        while all(child.poll() is None for child in children):time.sleep(1)
+        return 1
+    finally:
+        stop()
+        for child in children:
+            try:child.wait(timeout=10)
+            except subprocess.TimeoutExpired:child.kill();child.wait()
+
+if __name__=='__main__':sys.exit(main())

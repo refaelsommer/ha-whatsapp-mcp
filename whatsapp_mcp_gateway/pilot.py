@@ -1,0 +1,57 @@
+"""Read-only, stateless MCP health pilot. No WhatsApp credentials or file access."""
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+def dispatch(account, request):
+    if not isinstance(request, dict) or request.get('jsonrpc') != '2.0':
+        return {'jsonrpc':'2.0','id':None,'error':{'code':-32600,'message':'Invalid request'}}
+    identifier=request.get('id')
+    method=request.get('method')
+    if 'id' not in request:
+        return None
+    params=request.get('params',{})
+    result=None
+    if method=='initialize':
+        version=params.get('protocolVersion') if isinstance(params,dict) else None
+        result={'protocolVersion':version if version in ('2025-03-26','2025-06-18','2025-11-25') else '2025-03-26',
+                'capabilities':{'tools':{}},'serverInfo':{'name':'whatsapp-connectivity-pilot','version':'0.0.1'},
+                'instructions':'Connectivity pilot only. No WhatsApp access. Check the returned account and nonce.'}
+    elif method=='ping':result={}
+    elif method=='tools/list':
+        result={'tools':[{'name':'connection_health','description':'Read-only cloud connectivity test for '+account+'. Does not read or send WhatsApp messages.',
+            'inputSchema':{'type':'object','properties':{'nonce':{'type':'string','maxLength':64}},'additionalProperties':False},
+            'annotations':{'readOnlyHint':True,'destructiveHint':False,'idempotentHint':True,'openWorldHint':False}}]}
+    elif method=='tools/call':
+        if not isinstance(params,dict) or params.get('name')!='connection_health':
+            return {'jsonrpc':'2.0','id':identifier,'error':{'code':-32602,'message':'Only connection_health is available'}}
+        args=params.get('arguments',{})
+        if not isinstance(args,dict) or set(args)-{'nonce'} or not isinstance(args.get('nonce',''),str) or len(args.get('nonce',''))>64:
+            return {'jsonrpc':'2.0','id':identifier,'error':{'code':-32602,'message':'Invalid health arguments'}}
+        health={'account':account,'status':'ok','mode':'pilot_read_only','whatsapp_access':False,'nonce':args.get('nonce','')}
+        result={'content':[{'type':'text','text':json.dumps(health)}],'structuredContent':health,'isError':False}
+    else:return {'jsonrpc':'2.0','id':identifier,'error':{'code':-32601,'message':'Method not found'}}
+    return {'jsonrpc':'2.0','id':identifier,'result':result}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self,*args):pass
+    def respond(self,status,payload=None):
+        data=json.dumps(payload).encode() if payload is not None else b''
+        self.send_response(status);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
+    def do_GET(self):
+        self.respond(200,{'status':'local_server_running'}) if self.path=='/health' else self.respond(405)
+    def do_POST(self):
+        if self.path not in ('/person-a/mcp','/person-b/mcp'):return self.respond(404)
+        try:length=int(self.headers.get('Content-Length','0'))
+        except ValueError:return self.respond(400)
+        if not 0<length<=16384:return self.respond(413)
+        self.connection.settimeout(10)
+        try:request=json.loads(self.rfile.read(length))
+        except (ValueError,OSError):return self.respond(400)
+        result=dispatch('Person A' if self.path=='/person-a/mcp' else 'Person B',request)
+        self.respond(202 if result is None else 200,result)
+
+
+def make_server(port=8090):return ThreadingHTTPServer(('127.0.0.1',port),Handler)
+if __name__=='__main__':make_server().serve_forever()

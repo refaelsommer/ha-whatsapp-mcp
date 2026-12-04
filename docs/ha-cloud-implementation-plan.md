@@ -1,0 +1,159 @@
+# Goal and implementation plan — Person A and Person B
+
+## Goal
+
+Dot must handle authorized WhatsApp invocations, reads, replies and media for
+**both Person A and Person B** through the Raspberry Pi running HA, with the Mac
+disconnected. Accounts, aliases, credentials and approvals stay isolated.
+No completed media payload may remain in the MCP/HA storage.
+
+## Status
+
+Implementation started. No live tunnel or WhatsApp route has been deployed.
+The read-only pilot is a new HA app; it does not replace either existing app.
+Research and constraints: [architecture research](ha-always-on-research.md).
+
+## Phase 1 — cloud connectivity pilot
+
+- [x] Specify separate account connections and acceptance criteria.
+- [x] Implement a loopback-only health MCP server with no WhatsApp access.
+- [x] Package a pinned, checksum-verified Linux ARM64/AMD64 tunnel client in an HA app.
+- [x] Run separate tunnel processes for Person A and Person B; tunnel IDs must differ.
+- [ ] Validate local protocol, account routing, invalid inputs and supervisor shutdown.
+- [ ] Build both container architectures and verify release artifacts.
+- [ ] Provision two tunnel identities and restricted runtime credentials.
+- [ ] Connect two approved private plugins to the intended Dot account.
+- [ ] Dot calls each health tool from cloud with the Mac disconnected.
+- [ ] Slack wake independently calls both connections; nonce/account match.
+
+## Phase 2 — WhatsApp reads and permissions
+
+- [ ] Add explicit private routes to the existing Person A/B MCP services.
+- [ ] Preserve certificate verification and separate bearer credentials.
+- [ ] Enforce existing local restrictions server-side before permitting writes.
+- [ ] Prove same-account AUTO resolution; reject cross-account/unknown aliases.
+- [ ] Confirm authorized reads on A and B without the Mac.
+- [ ] Test denied recipients, missing credentials and disabled-send configurations.
+- [ ] Keep Dot's durable one-time recipient approval distinct from server eligibility.
+
+## Phase 3 — text and media
+
+- [ ] Test one explicitly authorized text send for each account.
+- [ ] Verify cloud file bytes both ways using harmless fixtures and hashes.
+- [ ] Correct the nginx 1 MiB request cap and prevent request-body spill retention.
+- [ ] Add bounded media transport compatible with actual Dot cloud capabilities.
+- [ ] Add start/status/cancel jobs for long operations, plus deduplication keys.
+- [ ] Do not replay uncertain sends after a timeout or restart.
+- [ ] Test small PDF, progressively larger files, and actual supported maximums.
+- [ ] Verify cleanup on success, failure, cancellation, expiry and process death.
+
+## Phase 4 — end-to-end acceptance, separately for A and B
+
+- [ ] Mac disconnected: owner invocation → Slack → Dot → correct chat reply.
+- [ ] Repeat with an edited message containing an invocation name.
+- [ ] Repeat for registered and newly invoked chats; honor one-time approval.
+- [ ] Restart Pi/gateway; reconnect automatically without duplicate messages.
+- [ ] Interrupt network and transfer; reconcile status without blind retry.
+- [ ] Verify no retained completed payload in HA/container storage.
+- [ ] Update HA Documentation tabs, generic Dot guide and release notes.
+- [ ] Retire Mac scripts as the default only after both accounts pass.
+
+## Deployment boundaries
+
+A tunnel health response proves connectivity, not WhatsApp authorization or file
+transfer. Linux ARM64 release availability does not prove a successful HA build.
+A local unit test does not prove Dot cloud access. Report each separately.
+Use HA-managed apps and outbound connections; do not expose HA administration,
+disable TLS checks or grant shell access to Dot. User plugin connection/auth
+steps remain necessary where the product requires them. Never put keys in chat.
+
+## Rollback
+
+Stop the new gateway and disable its two plugin connections. Existing Person A/B
+apps and Mac clients remain unchanged during the pilot. Tunnel credentials can
+be revoked independently. No WhatsApp sessions or message databases are migrated.
+
+## Human/Dot handoffs and continuation rules
+
+This plan covers the complete rollout, not only the health pilot. At each
+checkpoint Codex prepares the implementation and tests first, then gives the
+owner an exact prompt to paste into Dot. The owner pastes Dot's response back
+here. Codex records evidence for **both accounts**, resolves failures and proceeds
+to the next stage. A claimed success without the required result is not a pass.
+Notify the owner through the configured HA notification script when action is
+needed; use critical priority subject to the owner's quiet-hour rules. Never ask
+for credentials in a pasted response. Do not repeatedly notify an unanswered step.
+
+### Handoff 0 — provision connections
+
+When container checks pass, provide installation instructions and request the
+user-controlled tunnel/plugin provisioning steps. Keys go directly into protected
+HA options. Ask only for non-secret readiness/account-association results here.
+If eligibility or runtime auth fails, resolve that before media implementation.
+
+### Handoff 1 — Dot health evidence
+
+Prompt:
+> Use your cloud runtime and the Person A / Person B Connectivity Pilot plugins.
+> Do not use the Mac or a local task. For each plugin call connection_health with
+> a different non-sensitive nonce. Report the actual callable tool/connection,
+> returned account, nonce, status, mode and whatsapp_access. If missing, report
+> the precise error and stop. Do not call WhatsApp or send any message.
+
+After both pass: repeat after the Mac is disconnected, a gateway restart and a
+Slack wake. Then implement account-specific read routes and move the applicable
+local policy checks server-side. Keep health-only plugins separate until the new
+scope is explicitly connected/approved. Health success does not authorize reads.
+
+### Handoff 2 — read and identity evidence
+
+Prepare an owner-authorized test chat/alias per account. Prompt Dot to read only
+that source and return a minimal non-sensitive identifier/nonce summary. Test
+invalid/cross-account aliases server-side using fixtures; do not scan unrelated
+chats. After both pass, prepare one authorized text-send case per account and
+review account isolation, recipient policy and approval persistence results.
+
+### Handoff 3 — text write evidence
+
+Provide exact account, approved destination and harmless message text for user
+approval before the live test. Ask Dot for returned message IDs and execution
+location. Owner verifies receipt. Test repeat-call deduplication through mocks
+first; never cause intentional duplicate live messages. After both pass, begin
+cloud file transport validation and asynchronous media jobs.
+
+### Handoff 4 — file transport evidence
+
+Use a harmless generated fixture, not a private document. Ask Dot to provide
+file size/hash from the supported cloud transfer path and verify the file/hash
+returned by the gateway. Test both accounts independently. No WhatsApp send in
+this checkpoint. After success, choose and document the proven transport and its
+limits; implement progressive-size tests, expiry, cancellation and cleanup.
+
+### Handoff 5 — media send and recovery evidence
+
+Obtain explicit destinations for harmless live test documents. Ask Dot to start
+the transfer, retain the job ID across a turn, poll status, and report the final
+message ID. Confirm recipient-side receipt and bytes/hash where available.
+Codex checks HA payload cleanup, isolation and bounded resource usage. Repeat
+failure/restart scenarios with fixtures before live acceptance. An interrupted
+send with uncertain outcome must be reconciled, not replayed automatically.
+
+### Handoff 6 — complete workflow and retirement
+
+With the Mac disconnected, exercise each account's existing/new-chat invocation,
+an edited invocation, a read, text reply and media reply. Verify one-time Dot
+approval persistence across a later wake, Slack routing, startup recovery and
+absence of duplicate sends. Only after all required tests pass:
+
+- Publish verified production images and HA Documentation tabs for both accounts.
+- Give the owner the exact update/install and plugin-refresh steps.
+- Ask Dot to read the updated generic operating guide and verify the production
+  tool catalog for each account.
+- Switch the documented default to the Pi/cloud route; retain Mac scripts as an
+  optional fallback without running competing automations.
+- Disable unnecessary pilot connections after confirming production health.
+- Record actual media ceilings and any unresolved limitation; do not describe an
+  untested 2 GB path as proven.
+
+The goal is complete only when both production accounts pass this acceptance
+sequence. A user-input wait or successful pilot is an intermediate checkpoint.

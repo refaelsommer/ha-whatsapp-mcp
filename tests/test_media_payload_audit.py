@@ -34,6 +34,24 @@ class PayloadAuditTests(unittest.TestCase):
             self.assertEqual(report['result'], 'payload_present')
             self.assertNotIn('secret', str(report).lower())
 
+    def test_one_payload_with_multiple_handles_counts_bytes_once(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root/'data/cloud-media').mkdir(parents=True)
+            (root/'tmp').mkdir()
+            (root/'proxy').mkdir()
+            fd = root/'proc/123/fd'; fd.mkdir(parents=True)
+            payload = root/'tmp/wa-media-fixture'
+            payload.write_bytes(b'1234567')
+            (fd/'7').symlink_to(payload)
+            (fd/'8').symlink_to(payload)
+            report = audit_module.audit(root, root/'proc', ['/proxy'])
+            self.assertEqual(report['named_payloads'], 1)
+            self.assertEqual(report['open_payload_descriptors'], 2)
+            self.assertEqual(report['unique_payload_files'], 1)
+            self.assertEqual(report['payload_bytes'], 7)
+            self.assertEqual(report['result'], 'payload_present')
+
     def test_missing_inspection_surfaces_are_not_clean(self):
         with tempfile.TemporaryDirectory() as directory:
             report = audit_module.audit(Path(directory), Path(directory)/'missing', [])

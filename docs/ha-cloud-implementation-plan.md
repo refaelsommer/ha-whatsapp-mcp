@@ -1232,3 +1232,11 @@ Updated the capability matrix and Dot operating guide to distinguish generic
 upstream relay support from pending production authorization, durable uncertain-
 outcome handling and independent owner-approved live poll acceptance. The current
 media pilot still grants no poll access.
+
+### Cleanup audit accounting correction
+
+The metadata-only audit now deduplicates device/inode identities for byte/file
+counts while preserving separate open-descriptor and pathname counters. This avoids
+misreporting one file with several handles as multiple payload copies. All three
+audit tests pass. This is local inspector validation, not physical HA cleanup proof;
+the live inspection and independent Dot download results remain pending.

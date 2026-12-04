@@ -506,3 +506,11 @@ all four Nginx chunk-integrity/oversized/interrupted-upload checks passed. These
 are disposable native tests. No image was published or installed, and installed
 0.1.30 still uses process-local download jobs. Host power loss, ledger retirement,
 large-file practicality, live acceptance and HA storage inspection remain open.
+
+The payload audit now counts underlying files by device/inode when calculating
+`unique_payload_files` and `payload_bytes`, while retaining separate pathname and
+open-descriptor counts. One named file with two open descriptors therefore reports
+one unique payload and one payload size, not three copies. A regression test verifies
+this without reading file contents during the audit. Counts remain a non-atomic,
+point-in-time observation; run after jobs have stopped and do not infer host-wide
+cleanup or physical erasure from these selected container paths.

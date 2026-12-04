@@ -13,7 +13,7 @@ import stat
 
 def audit(root=Path('/'), proc=Path('/proc'), proxy_dirs=()):
     result = {'scope': 'account_container_point_in_time', 'named_payloads': 0,
-              'open_payload_descriptors': 0, 'payload_bytes': 0,
+              'open_payload_descriptors': 0, 'unique_payload_files': 0, 'payload_bytes': 0,
               'inspection_errors': 0, 'proxy_paths_supplied': len(proxy_dirs)}
     media = root / 'data/cloud-media'
     tmp = root / 'tmp'
@@ -21,12 +21,23 @@ def audit(root=Path('/'), proc=Path('/proc'), proxy_dirs=()):
     # Configuration and durable metadata are intentionally retained, never read.
     metadata = {'media.json', 'supervisor.lock', 'provider.sock', 'rpc.sock', 'ledger'}
 
+    observed_files = set()
+
+    def count_bytes_once(info):
+        # One payload can have a pathname and multiple live descriptors. Count
+        # the underlying inode once; descriptor counts still show open handles.
+        identity = (info.st_dev, info.st_ino)
+        if identity not in observed_files:
+            observed_files.add(identity)
+            result['unique_payload_files'] += 1
+            result['payload_bytes'] += info.st_size
+
     def regular_count(path):
         try:
             info = path.lstat()
             if stat.S_ISREG(info.st_mode):
                 result['named_payloads'] += 1
-                result['payload_bytes'] += info.st_size
+                count_bytes_once(info)
             elif stat.S_ISLNK(info.st_mode):
                 result['inspection_errors'] += 1
             elif stat.S_ISDIR(info.st_mode):
@@ -85,7 +96,7 @@ def audit(root=Path('/'), proc=Path('/proc'), proxy_dirs=()):
                 target = os.readlink(descriptor)
                 if is_payload(target):
                     result['open_payload_descriptors'] += 1
-                    result['payload_bytes'] += descriptor.stat().st_size
+                    count_bytes_once(descriptor.stat())
             except FileNotFoundError:
                 continue
             except OSError:

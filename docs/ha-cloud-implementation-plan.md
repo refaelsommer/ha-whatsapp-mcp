@@ -346,3 +346,17 @@ No gateway live read scope has been enabled, no message content read, and no
 WhatsApp writes performed. The one-hour grant countdown has not started.
 A critical attention notification requested the markers; do not repeat it while
 the same request is pending.
+
+## Scoped read activation — 2026-12-04 09:32:57 UTC
+
+Owner reported both self-chat markers sent. Both archived self-chat identities
+now match their respective authenticated paired-account identities. Enabled
+read scopes for exactly those two sources, preserving tunnel settings and
+existing recipient/send permissions. Window: 08:32:57–09:32:57 UTC; grant expiry
+10:32:57 UTC. Gateway restarted successfully; plugin catalogs refreshed and
+verified at five reads/four synthetic writes each. No read scope extension is
+authorized. Public docs contain no private chat IDs.
+
+Independent Dot marker reads, cross-account denial and cloud-to-upstream
+connectivity remain pending. Handoff: [Dot read acceptance](dot-read-acceptance.md).
+Local identity-only checks have not advanced any message reading checkpoint.

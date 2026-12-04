@@ -74,6 +74,7 @@ class RolloutJournal:
             with self.db:
                 self.db.execute('CREATE TABLE IF NOT EXISTS binding (id INTEGER PRIMARY KEY CHECK(id=1), spec TEXT NOT NULL)')
                 self.db.execute('CREATE TABLE IF NOT EXISTS steps (role TEXT PRIMARY KEY, state TEXT NOT NULL, job TEXT UNIQUE)')
+                self.db.execute('CREATE TABLE IF NOT EXISTS reconciliations (role TEXT PRIMARY KEY, observed_at INTEGER NOT NULL, approval_id TEXT NOT NULL, recovery_reference TEXT NOT NULL, evidence_digest TEXT NOT NULL)')
                 old = self.db.execute('SELECT spec FROM binding WHERE id=1').fetchone()
                 if old is not None and old['spec'] != encoded: raise ValueError()
                 if old is None:
@@ -160,9 +161,29 @@ class RolloutJournal:
             self._observation(role, observation, after=True)
             self.db.execute("UPDATE steps SET state='verified' WHERE role=?", (role,))
 
+    def reconcile_observed_target(self, role, observation, *, observed_at, approval_id, recovery_reference):
+        """Record verified target state after a lost receipt, never enable resend.
+
+        Trusted coordinator must enforce active consent and recovery/quiescence.
+        This is observation evidence, not a recovered Supervisor job receipt.
+        """
+        if (type(observed_at) is not int or not 0 <= observed_at <= 253402300799
+                or not identifier(approval_id) or not identifier(recovery_reference)):
+            raise RolloutError('Invalid reconciliation evidence')
+        with self.lock, self.db:
+            row = self._current(role)
+            if row['state'] != 'unknown' or row['job'] is not None:
+                raise RolloutError('Operation is not awaiting reconciliation')
+            self._observation(role, observation, after=True)
+            digest = hashlib.sha256(canonical(observation).encode()).hexdigest()
+            self.db.execute('INSERT INTO reconciliations VALUES (?,?,?,?,?)',
+                            (role, observed_at, approval_id, recovery_reference, digest))
+            self.db.execute("UPDATE steps SET state='verify' WHERE role=?", (role,))
+
     def status(self):
         with self.lock:
             rows = [dict(self._row(role)) for role in COMPONENTS]
-            return dict(plan_fingerprint=self.fingerprint, components=rows,
+            evidence = [dict(row) for row in self.db.execute('SELECT * FROM reconciliations ORDER BY role')]
+            return dict(plan_fingerprint=self.fingerprint, components=rows, reconciliations=evidence,
                         installation_observations_complete=all(row['state']=='verified' for row in rows),
                         execution_authorized=False, cloud_acceptance_verified=False)

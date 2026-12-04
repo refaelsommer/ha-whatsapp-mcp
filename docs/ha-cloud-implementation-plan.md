@@ -2429,3 +2429,17 @@ Home Assistant. The full local Python suite passes all 288 tests.
 Live wiring still requires trusted artifact/configuration
 collection, verified recovery and quiescence, owner consent and maintenance
 acceptance. Current gateway/account permissions and deployments are unchanged.
+
+
+### Explicit installer outcome reconciliation — December 4
+
+The coordinator can now reconcile an unknown update outcome through a separate
+operator action under active matching maintenance approval. Fresh verified
+recovery/quiescence and exact target-image/configuration/health observations are
+required. It atomically records bounded audit evidence and moves only to
+`verify`; it never invents a Supervisor receipt or makes an update resendable.
+The normal advance path still stops on unknown outcomes. Restart, drift,
+expiry, precondition failures and subsequent verification are covered in four
+new local fixture tests. The full Python suite passes all 292 tests.
+The live evidence collector/maintenance barrier remains
+required before this can be used on HA. No live operations were performed.

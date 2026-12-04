@@ -133,3 +133,31 @@ class RolloutExecutor:
                 self.journal.record_unknown(role)
                 return self._report('operation_outcome_unknown', role)
             return self._report('operation_submitted', role)
+
+    def reconcile_current(self):
+        """Explicit operator action; advance() never auto-reconciles unknown jobs.
+
+        Require the approved target to be independently observed, preserved and
+        healthy, plus fresh recovery/quiescence evidence. Never infer a receipt
+        or reset to pending. A subsequent advance re-verifies before continuing.
+        """
+        with self.journal.lock:
+            if not self._active(): return self._report('maintenance_approval_inactive')
+            row = next((row for row in self.journal.status()['components'] if row['state'] != 'verified'), None)
+            if row is None or row['state'] != 'unknown':
+                return self._report('reconciliation_not_applicable')
+            role = row['role']
+            slug = self.journal.spec['bindings'][role]['slug']
+            try:
+                preflight = self._preflight(slug)
+                if preflight is None: return self._report('maintenance_preconditions_unverified', role)
+                observation = self._observe(slug)
+                if not self._active(): return self._report('maintenance_approval_inactive', role)
+                if not self._fresh(preflight['observed_at']):
+                    return self._report('maintenance_preconditions_unverified', role)
+                self.journal.reconcile_observed_target(role, observation,
+                    observed_at=int(self._now()), approval_id=self.approval.approval_id,
+                    recovery_reference=self.approval.recovery_reference)
+            except Exception:
+                return self._report('reconciliation_evidence_unavailable', role)
+            return self._report('target_observation_reconciled', role)

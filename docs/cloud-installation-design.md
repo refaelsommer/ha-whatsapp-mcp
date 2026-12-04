@@ -221,3 +221,30 @@ planner/journal/coordinator has no live HA adapter and is neither an atomic
 installation nor proof of a safe rollback.
 The remaining UI, operation tracking, approved HA failure/retry tests and physical
 Mac-off acceptance stay in the main plan.
+
+
+## Lost update receipt reconciliation
+
+`advance()` still stops on an unknown update outcome. A separately invoked
+`reconcile_current()` can inspect that component under an active, matching
+maintenance approval. It requires fresh recovery and quiescence evidence and an
+independent observation of the exact reviewed target image, healthy runtime and
+unchanged configuration fingerprint. The preflight provider must hold a genuine
+maintenance barrier: include active Supervisor install/update operations as well
+as media jobs, and prevent new work until verification completes. A one-time
+empty queue check is not sufficient. That live provider remains unimplemented.
+
+On matching evidence the journal atomically records an audit row containing the
+component, inspection timestamp, approval/recovery references and observation
+hash, and changes `unknown` to `verify`. It keeps the missing job ID null. It does
+not claim Supervisor reported success, reset the step to pending, or repeat an
+install/update. The next `advance()` must freshly verify the component before
+moving to the next one. Audit evidence survives restart.
+
+Baseline/foreign images, configuration drift, stale checks, missing recovery,
+busy jobs and expired approvals cannot reconcile the step. Known failed jobs
+cannot use this path. If the target is not independently verified, the operation
+remains unknown and needs separately authorized recovery; there is no automatic
+rollback or resend. Four additional fixture tests cover these paths, restart,
+no duplicate submission and configuration drift after reconciliation. This is
+operator-library coverage, not approved live HA recovery or Dot acceptance.

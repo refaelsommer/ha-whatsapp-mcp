@@ -13,7 +13,8 @@ version. No HA permissions or connections were changed.
 - The reviewed implementation can return no job ID when the operation finishes
   before its background response. An empty successful response therefore must
   not be treated as permission to repeat the mutation. Our current flow records
-  an unknown outcome and requires reconciliation; it does not invent a receipt.
+  an unknown outcome and requires explicit target-state reconciliation under a
+  current maintenance approval; it does not invent a receipt or resubmit.
   [Store implementation](https://github.com/home-assistant/supervisor/blob/main/supervisor/api/store.py)
 - `/jobs/<job_id>` returns a tree. `done` can be true, false or null; child jobs
   and errors matter. Progress 100 alone does not prove success. Our parser waits

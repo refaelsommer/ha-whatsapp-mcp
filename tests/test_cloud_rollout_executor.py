@@ -169,3 +169,64 @@ class RolloutExecutorTests(unittest.TestCase):
         self.assertEqual(len(self.submissions()),1)
         self.adapter.config_changed=False
         self.assertEqual(self.executor.advance()['result'],'component_verified')
+
+    def test_explicit_reconciliation_after_lost_receipt_never_resends(self):
+        self.adapter.lost_receipt=True
+        self.executor.advance()
+        self.assertEqual(self.executor.advance()['result'],'operation_requires_review')
+        result=self.executor.reconcile_current()
+        self.assertEqual(result['result'],'target_observation_reconciled')
+        self.assertEqual(result['journal']['components'][0]['state'],'verify')
+        self.assertIsNone(result['journal']['components'][0]['job'])
+        self.assertFalse(result['journal']['cloud_acceptance_verified'])
+        evidence=result['journal']['reconciliations']
+        self.assertEqual(len(evidence),1)
+        self.assertEqual(evidence[0]['approval_id'],'fixture_approval')
+        self.assertEqual(len(evidence[0]['evidence_digest']),64)
+        self.assertEqual(self.executor.reconcile_current()['result'],'reconciliation_not_applicable')
+        self.journal.close();self.journal=self.open();self.executor=self.make()
+        self.assertEqual(self.journal.status()['reconciliations'],evidence)
+        self.adapter.config_changed=True
+        self.assertEqual(self.executor.advance()['result'],'component_verification_unavailable')
+        self.assertEqual(len(self.submissions()),1)
+        self.adapter.config_changed=False
+        self.assertEqual(self.executor.advance()['result'],'component_verified')
+        self.adapter.lost_receipt=False
+        self.assertEqual(self.executor.advance()['result'],'operation_submitted')
+        self.assertEqual([v[1] for v in self.submissions()],['fixture_person_a','fixture_person_b'])
+
+    def test_reconciliation_rejects_baseline_and_configuration_drift(self):
+        self.adapter.lost_receipt=True;self.executor.advance()
+        target=copy.deepcopy(self.adapter.current['person-a'])
+        self.adapter.current['person-a']=self.journal.expected['person-a']['before']
+        self.assertEqual(self.executor.reconcile_current()['result'],'reconciliation_evidence_unavailable')
+        self.adapter.current['person-a']=target;self.adapter.config_changed=True
+        self.assertEqual(self.executor.reconcile_current()['result'],'reconciliation_evidence_unavailable')
+        self.assertEqual(self.journal.status()['components'][0]['state'],'unknown')
+        self.assertEqual(self.journal.status()['reconciliations'],[])
+        self.assertEqual(len(self.submissions()),1)
+
+    def test_reconciliation_requires_active_fresh_quiescence_and_backup(self):
+        self.adapter.lost_receipt=True;self.executor.advance()
+        for attr in ['quiet','backup']:
+            setattr(self.adapter,attr,False)
+            self.assertEqual(self.executor.reconcile_current()['result'],'maintenance_preconditions_unverified')
+            setattr(self.adapter,attr,True)
+        self.adapter.observe_delay=31
+        self.assertEqual(self.executor.reconcile_current()['result'],'maintenance_preconditions_unverified')
+        self.adapter.observe_delay=501
+        self.assertEqual(self.executor.reconcile_current()['result'],'maintenance_approval_inactive')
+        count=len(self.adapter.calls)
+        self.assertEqual(self.executor.reconcile_current()['result'],'maintenance_approval_inactive')
+        self.assertEqual(len(self.adapter.calls),count)
+        self.assertEqual(self.journal.status()['components'][0]['state'],'unknown')
+        self.assertEqual(len(self.submissions()),1)
+
+    def test_reconciliation_never_bypasses_known_failure_or_pending_work(self):
+        self.assertEqual(self.executor.reconcile_current()['result'],'reconciliation_not_applicable')
+        self.assertFalse(self.adapter.calls)
+        self.executor.advance();self.adapter.job_state='failed';self.executor.advance()
+        count=len(self.adapter.calls)
+        self.assertEqual(self.executor.reconcile_current()['result'],'reconciliation_not_applicable')
+        self.assertEqual(len(self.adapter.calls),count)
+        self.assertEqual(self.journal.status()['reconciliations'],[])

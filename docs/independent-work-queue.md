@@ -110,6 +110,10 @@ no questions or blocked status while independent work remains.
   A fixed-internal-origin HTTP transport now has six loopback fixture tests,
   including whole-request deadlines and lost confirmations with no retry.
   Explicit credential injection remains unwired; no HA permissions were added.
+  An explicit lost-receipt reconciliation path now records verified target
+  observations without inventing a job ID or resetting an operation for resend.
+  Four new fixtures cover restart, drift, expiry, recovery/quiescence checks and
+  preventing the next account from advancing before another verification.
   Installer UI, coordinated upgrade execution and live partial-upgrade recovery
   remain unfinished.
 - [x] Prepare automated direct-test tooling with exact marker/source binding,

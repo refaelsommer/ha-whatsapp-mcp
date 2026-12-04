@@ -3448,3 +3448,7 @@ and complete startup/shutdown integration remain open.
 
 Full Python suite: **461 passed**. A/B publisher sources remain byte-identical;
 `git diff --check` passed.
+
+Native run `47414367164` is queued for
+`4e133b633da7baf8216c20c2d8cea8c5acd9605b`, including alias registry directory
+durability and no-publish failure tests. Result pending; no publication or deployment.

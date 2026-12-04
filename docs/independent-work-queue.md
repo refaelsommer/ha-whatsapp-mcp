@@ -475,3 +475,11 @@ input/exit semantics. Four A/B subprocess tests and the full 526-test Python sui
 pass. It does
 not initialize, manage processes, send, release or expose cloud administration.
 Operational UI, full barrier coverage and live Pi acceptance remain unfinished.
+
+
+Managed shutdown now acknowledges durable admission closure separately from
+controller termination. The controller retains its owner lock and finish IPC
+until dependent processes stop, including when tracked work is already empty.
+Three real-child supervisor tests, existing parent ordering tests and the full
+529-test Python suite pass. No live coverage/release claim or deployment is implied. Full
+background coverage and trusted container-exit evidence remain required.

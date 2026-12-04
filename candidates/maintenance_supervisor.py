@@ -5,9 +5,10 @@ and stop() only as part of coordinated worker shutdown. Readiness is transport
 readiness, never proof of permission or complete maintenance coverage.
 """
 import os
+import signal
 import subprocess
 from cloud_maintenance_gate import MaintenanceError, _id
-from maintenance_daemon import READY, component_roles
+from maintenance_daemon import READY,DRAINED,component_roles
 from private_child import PrivateChild, _timeout
 
 
@@ -21,6 +22,7 @@ class MaintenanceChild(PrivateChild):
         component_roles(cloud=cloud,download=download,media=media,archive=archive,publisher=publisher)
         flags = {'cloud':cloud,'download':download,'media':media,'archive':archive,'publisher':publisher}
         super().__init__()
+        self._drain_confirmed=False
         command = ['su-exec',f'{uid}:{gid}','python3','/maintenance_daemon.py','--account',account,'--drain-timeout','60']
         command += ['--'+name for name,enabled in flags.items() if enabled]
         try:
@@ -33,6 +35,19 @@ class MaintenanceChild(PrivateChild):
             # the child rather than leaving a controller owned by a failed setup.
             if self.process is not None: self.stop(timeout=2)
             raise MaintenanceError('Maintenance controller startup not confirmed') from None
+
+    def request_drain(self,timeout=5):
+        """Wait for durable admission closure without terminating the owner."""
+        _timeout(timeout,10)
+        with self._lock:
+            self.check()
+            if self._drain_confirmed:return
+            self.process.send_signal(signal.SIGUSR1)
+            self._ready(timeout,DRAINED)
+            self._drain_confirmed=True
+
+    def stop(self,timeout=45):
+        _timeout(timeout,65,zero=True)
+        try:return super().stop(timeout)
         finally:
-            if self.process is not None and self.process.stdout is not None:
-                self.process.stdout.close()
+            if self.process is not None and self.process.stdout is not None:self.process.stdout.close()

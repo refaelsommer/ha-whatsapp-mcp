@@ -30,7 +30,7 @@ class ManagedEntrypointTests(unittest.TestCase):
             migrate_registry(legacy,destination,'person-'+account,hashlib.sha256(b'{}').hexdigest(),os.getuid(),os.getgid())
             module.DATA=data;module.UID=os.getuid();module.GID=os.getgid()
             order=[];controller,publisher,media,owner=[Mock() for _ in range(4)]
-            controller.request_stop.side_effect=lambda:order.append('drain')
+            controller.request_drain.side_effect=lambda:order.append('drain')
             controller.stop.side_effect=lambda:order.append('controller-exit') or True
             publisher.stop.side_effect=lambda:order.append('publisher-exit') or True
             media.stop.side_effect=lambda:order.append('media-exit')

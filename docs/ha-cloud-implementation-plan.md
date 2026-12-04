@@ -3835,3 +3835,23 @@ invocation has been performed.
 Offline recovery command native run `47424904612` dispatched for
 `37102bae93c97de3142a88fb6fe6a175b1a2ec4b`. Result pending. Prior saved-request
 run `47424367938` remains in progress. No publication or deployment.
+
+
+### Keep the controller owned through dependent process shutdown
+
+Source inspection found the managed parent could terminate the controller as soon
+as tracked work drained, before confirming backend process exit. Added a separate
+SIGUSR1 admission-close request with exact bounded acknowledgement after durable
+drain. The controller retains listeners/ledger ownership until final SIGTERM after
+publisher/media/backend cleanup. Missing acknowledgements preserve failure state;
+no automatic restart, release or rollout authorization was introduced.
+
+Three new supervisor tests pass with real child processes: both accounts with
+zero/active tracked work, continued finish IPC and owner lock, lost/wrong drain
+acknowledgement and invalid-deadline pipe preservation. Existing parent ordering
+and generated-entrypoint tests pass with the two-stage sequence. Full Python suite:
+**529 passed**; `git diff --check` passed. Actual Pi/background coverage remains
+unverified; no deployment.
+
+Saved-review-request native run `47424367938` completed successfully. The newer
+offline-command run `47424904612` remains in progress.

@@ -14,6 +14,7 @@ from cloud_maintenance_gate import MaintenanceError
 from cloud_maintenance_provision import open_controller
 
 READY = 'maintenance_controller_ready'
+DRAINED = 'maintenance_admission_closed'
 
 
 def component_roles(*, cloud=False, download=False, media=False, archive=False, publisher=False):
@@ -28,13 +29,20 @@ def component_roles(*, cloud=False, download=False, media=False, archive=False, 
     return roles
 
 
-def run(directory, account, components, stop, ready, *, drain_timeout=30, recover_stale=False):
+def run(directory, account, components, stop, ready, *, drain_timeout=30, recover_stale=False,
+        drain_requested=None,drained=None):
     if type(drain_timeout) not in (int, float) or not math.isfinite(drain_timeout) or not 0 <= drain_timeout <= 60:
         raise MaintenanceError('Invalid maintenance drain deadline')
     controller = open_controller(directory, account, components, recover_stale=recover_stale)
     try:
         ready()
-        stop.wait()
+        if drain_requested is None:stop.wait()
+        else:
+            while not stop.wait(.05):
+                if drain_requested.is_set():
+                    drain_requested.clear()
+                    controller.begin_drain()
+                    drained()
     finally:
         drained = controller.close(drain_timeout)
     # If work cannot drain, do not rewrite outcomes or release admission. Process
@@ -51,14 +59,16 @@ def main():
     parser.add_argument('--drain-timeout', type=float, default=30)
     parser.add_argument('--recover-stale', action='store_true', help='Explicitly recover refused private sockets only while admission is closed')
     args = parser.parse_args()
-    stop = threading.Event()
+    stop = threading.Event();drain_requested=threading.Event()
     for event in (signal.SIGTERM, signal.SIGINT):
         signal.signal(event, lambda *_: stop.set())
+    signal.signal(signal.SIGUSR1,lambda *_:drain_requested.set())
     try:
         roles = component_roles(cloud=args.cloud, download=args.download,
             media=args.media, archive=args.archive, publisher=args.publisher)
         result = run(args.directory, args.account, roles, stop,
-            lambda: print(READY, flush=True), drain_timeout=args.drain_timeout, recover_stale=args.recover_stale)
+            lambda: print(READY, flush=True), drain_timeout=args.drain_timeout, recover_stale=args.recover_stale,
+            drain_requested=drain_requested,drained=lambda:print(DRAINED,flush=True))
         if result:
             print('Maintenance controller stopped with unresolved work; review required.', file=sys.stderr, flush=True)
         return result

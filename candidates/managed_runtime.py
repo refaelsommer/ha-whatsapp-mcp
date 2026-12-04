@@ -22,7 +22,7 @@ def finish_managed_children(controller, publisher, media, backend, owner):
         return finish_media_children(media,backend,owner)
     failures=[]
     if controller is not None:
-        try:controller.request_stop()
+        try:controller.request_drain()
         except Exception:failures.append('controller drain')
     if publisher is not None:
         try:

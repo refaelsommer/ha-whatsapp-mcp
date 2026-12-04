@@ -1449,3 +1449,34 @@ still performs restart classification/migrations; do not call the whole CLI
 read-only. Four real subprocess tests cover A/B flow, owner-lock rejection,
 missing/wrong-account state, malformed input and restart classification. This
 command is not packaged as an HA/cloud action or invoked by startup.
+
+
+### Acknowledged admission closure before dependent process shutdown
+
+The managed parent previously sent SIGTERM to the maintenance controller first.
+When the ledger had no tracked work, that controller could exit before backend
+shutdown completed. This was not complete background-process quiescence, and no
+live coverage claim was made; the parent lifecycle now separates those stages.
+
+`MaintenanceChild.request_drain` sends SIGUSR1 and waits at most five seconds for
+an exact private stdout acknowledgement. The daemon first durably closes admission
+using `begin_drain`, then acknowledges. It keeps its ledger lock and participant
+listeners until the parent performs final `stop`/SIGTERM after publisher, media
+and backend cleanup. An empty tracked ledger no longer makes the drain request
+terminate the controller. Already admitted workers can still report completion.
+Readiness/admission-closed markers contain no credentials or private account data.
+
+The signal uses the existing parent-owned process, not a remote admin endpoint.
+Missing/invalid acknowledgement is a managed-shutdown failure: dependent cleanup
+is still attempted, but parent media ownership is not explicitly released. There
+is no process restart, implicit release or fallback to unacknowledged shutdown.
+The parent and controller must come from the same reviewed candidate; older
+controllers do not implement this protocol. Direct SIGTERM still invokes bounded
+controller drain/close for cleanup and partial-startup failures.
+
+Three new tests verify actual A/B process lifetime at zero/active work, owner-lock
+retention, closed admission plus accepted finish IPC, acknowledgement failure and
+invalid timeout handling. Existing parent ordering tests now require acknowledged
+drain before workers stop. Full backend callback coverage, trusted container-exit
+observation and physical Pi shutdown/recovery acceptance remain separate gaps;
+this change alone does not set `coverage_verified` or `execution_authorized` true.

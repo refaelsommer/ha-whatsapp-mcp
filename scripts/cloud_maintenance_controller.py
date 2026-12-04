@@ -91,6 +91,16 @@ class MaintenanceController:
                 return {'closed': True, 'coverage_verified': False}
             return dict(self.gate.status(), closed=False, components=self._components, coverage_verified=False)
 
+    def begin_drain(self):
+        """Durably close admission but retain listeners and ownership until close.
+
+        Zero tracked work does not prove that backend/background processes exited.
+        """
+        with self._lock:
+            if self._closed:raise MaintenanceError('Maintenance controller already closed')
+            self._drain()
+            return self.status()
+
     def close(self, timeout=30):
         """Close admission, wait at most timeout for work, then close listeners.
 

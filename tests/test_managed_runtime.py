@@ -11,7 +11,7 @@ class ManagedRuntimeTests(unittest.TestCase):
     def fixture(self):
         order=[]
         controller,publisher,media,backend,owner=[Mock() for _ in range(5)]
-        controller.request_stop.side_effect=lambda:order.append('drain')
+        controller.request_drain.side_effect=lambda:order.append('drain')
         controller.stop.side_effect=lambda:order.append('controller') or True
         publisher.stop.side_effect=lambda:order.append('publisher') or True
         media.stop.side_effect=lambda:order.append('media')
@@ -35,7 +35,7 @@ class ManagedRuntimeTests(unittest.TestCase):
             b.terminate.assert_called_once();c.stop.assert_called_once();o.close.assert_not_called()
 
     def test_failed_drain_request_still_stops_dependents_without_releasing_owner(self):
-        order,c,p,m,b,o=self.fixture();c.request_stop.side_effect=OSError('synthetic controller loss')
+        order,c,p,m,b,o=self.fixture();c.request_drain.side_effect=OSError('synthetic controller loss')
         with self.assertRaises(MaintenanceError):finish_managed_children(c,p,m,b,o)
         p.stop.assert_called_once();m.stop.assert_called_once();c.stop.assert_called_once();o.close.assert_not_called()
 

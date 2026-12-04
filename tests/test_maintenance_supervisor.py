@@ -3,6 +3,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -95,6 +96,45 @@ class MaintenanceSupervisorTests(unittest.TestCase):
                 with self.assertRaises(MaintenanceError):MaintenanceChild('person-a',65532,65532,**kwargs)
             with self.assertRaises(MaintenanceError):MaintenanceChild('person-a',True,65532)
             spawn.assert_not_called()
+
+    def test_acknowledged_drain_retains_owner_and_finish_ipc_until_final_stop(self):
+        for account in ('person-a','person-b'):
+            for active in (False,True):
+                directory=self.root/(account+str(active));initialize(directory,account,component_roles())
+                gate=MaintenanceGate(directory/'gate',account)
+                gate.release_after_review('initial_setup','a'*64);gate.close()
+                with patch('maintenance_supervisor.subprocess.Popen',side_effect=self.launcher(directory)):
+                    child=MaintenanceChild(account,65532,65532)
+                client=load_participants(directory/'legacy',account,('original',))['original']
+                if active:client.admit('before_drain','original_call')
+                child.request_drain();child.request_drain()
+                with self.assertRaises(MaintenanceError):client.admit('after_drain','original_call')
+                if active:client.finish('before_drain',unknown=False)
+                time.sleep(.15);child.check()
+                with self.assertRaises(MaintenanceError):MaintenanceGate(directory/'gate',account)
+                self.assertTrue((directory/'legacy'/'controller.sock').exists())
+                self.assertTrue(child.stop());self.assertTrue(child.process.stdout.closed)
+                gate=MaintenanceGate(directory/'gate',account)
+                self.assertEqual(gate.status()['phase'],'held');self.assertEqual(gate.status()['unknown'],0)
+                gate.close()
+
+    def test_missing_wrong_drain_ack_fails_without_implicit_restart(self):
+        for handler in ('pass',"print('unexpected',flush=True)"):
+            fixture=("import signal,time\ndef drain(*args): "+handler+"\n"
+                "signal.signal(signal.SIGUSR1,drain)\nprint('maintenance_controller_ready',flush=True)\ntime.sleep(10)")
+            with patch('maintenance_supervisor.subprocess.Popen',side_effect=self.launcher(self.root,fixture)) as spawn:
+                child=MaintenanceChild('person-a',65532,65532)
+                with self.assertRaises(MaintenanceError):child.request_drain(timeout=.1)
+                self.assertFalse(child._drain_confirmed);self.assertEqual(spawn.call_count,1)
+                child.stop(timeout=.2)
+
+    def test_invalid_stop_timeout_preserves_control_pipe_and_process(self):
+        directory=self.root/'deadline';initialize(directory,'person-a',component_roles())
+        with patch('maintenance_supervisor.subprocess.Popen',side_effect=self.launcher(directory)):
+            child=MaintenanceChild('person-a',65532,65532)
+        with self.assertRaises(MaintenanceError):child.stop(timeout=-1)
+        self.assertFalse(child.process.stdout.closed);child.check()
+        child.request_drain();self.assertTrue(child.stop())
 
 
 if __name__=='__main__':unittest.main()

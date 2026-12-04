@@ -3877,3 +3877,7 @@ permission change, live message or notification was performed.
 
 Offline recovery command native run `47424904612` completed successfully.
 Acknowledged-shutdown run `47425705427` remains in progress.
+
+Strict dependent-exit native run `47426354681` dispatched for
+`e88ad8bb9d5be25d33d49dd97a1cce03a7aac0a4`. Result pending; no image
+publication, HA deployment, permission change or notification.

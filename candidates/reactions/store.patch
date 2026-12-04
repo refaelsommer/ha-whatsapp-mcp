@@ -19,7 +19,18 @@
  	}
  	if err := tx.Where("(chat_jid, message_id) IN (?)", deleted()).Delete(&Receipt{}).Error; err != nil {
  		return err
-@@ -485,6 +488,9 @@
+@@ -273,6 +276,10 @@
+ 	}
+ 	affected += n
+ 
++	n, err = mergeReactions(tx, oldJID, newJID)
++	if err != nil { return false, err }
++	affected += n
++
+ 	n, err = mergeChat(tx, oldJID, newJID)
+ 	if err != nil {
+ 		return false, err
+@@ -485,6 +492,9 @@
  		}
  		deleted = true
  		// Who read it and how people voted go with the message.
@@ -29,7 +40,7 @@
  		if err := tx.Where("chat_jid = ? AND message_id = ?", chatJID, messageID).Delete(&Receipt{}).Error; err != nil {
  			return err
  		}
-@@ -513,6 +519,9 @@
+@@ -513,6 +523,9 @@
  				Where("expires_at > 0 AND expires_at <= ? AND deleted = ?", now, false)
  		}
  		// Receipts and votes first: once marked deleted, the messages no longer match.

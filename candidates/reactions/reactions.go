@@ -67,3 +67,44 @@ func (s *Store) MessageReactions(ctx context.Context, chat, id string) ([]Reacti
 		Order("reactor_jid ASC").Find(&result).Error
 	return result, err
 }
+
+// mergeReactions runs after the message rows have moved, within MergeJIDs'
+// transaction. It merges both chat and reactor identities using the same event
+// ordering as ingestion, including removal tombstones.
+func mergeReactions(tx *gorm.DB, oldJID, newJID string) (int64, error) {
+	var rows []Reaction
+	if err := tx.Where("chat_jid = ? OR reactor_jid = ?", oldJID, oldJID).Find(&rows).Error; err != nil {
+		return 0, err
+	}
+	for _, r := range rows {
+		moved := r
+		if moved.ChatJID == oldJID {
+			moved.ChatJID = newJID
+		}
+		if moved.ReactorJID == oldJID {
+			moved.ReactorJID = newJID
+		}
+		var count int64
+		if err := tx.Model(&Message{}).Where("chat_jid = ? AND message_id = ? AND deleted = ?", moved.ChatJID, moved.MessageID, false).Count(&count).Error; err != nil {
+			return 0, err
+		}
+		if count == 0 {
+			continue
+		}
+		if err := tx.Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "chat_jid"}, {Name: "message_id"}, {Name: "reactor_jid"}},
+			DoUpdates: clause.AssignmentColumns([]string{"emoji", "event_at", "event_id"}),
+			Where:     clause.Where{Exprs: []clause.Expression{clause.Expr{SQL: "excluded.event_at > reactions.event_at OR (excluded.event_at = reactions.event_at AND excluded.event_id > reactions.event_id)"}}},
+		}).Create(&moved).Error; err != nil {
+			return 0, err
+		}
+	}
+	result := tx.Where("chat_jid = ? OR reactor_jid = ?", oldJID, oldJID).Delete(&Reaction{})
+	if result.Error != nil {
+		return 0, result.Error
+	}
+	if err := dropRowsOfDeleted(tx); err != nil {
+		return 0, err
+	}
+	return result.RowsAffected, nil
+}

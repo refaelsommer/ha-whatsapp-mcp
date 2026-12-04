@@ -106,3 +106,44 @@ func TestReactionExpiryPurgesRows(t *testing.T) {
 		}
 	})
 }
+
+func TestReactionIdentityMergeKeepsRemovalAndDropsDeletedTarget(t *testing.T) {
+	eachDB(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		s := openStore(t, d)
+		must(t, s.Save(ctx, nil, []store.Message{msg("old", "m", 1, "old"), msg("new", "m", 1, "new"), msg("group", "g", 1, "group"), msg("old", "deleted", 1, "old"), msg("new", "deleted", 1, "new")}))
+		for _, r := range []store.Reaction{
+			{ChatJID: "old", MessageID: "m", ReactorJID: "old", Emoji: "", EventAt: 300, EventID: "removed"},
+			{ChatJID: "new", MessageID: "m", ReactorJID: "new", Emoji: "👍", EventAt: 100, EventID: "earlier"},
+			{ChatJID: "group", MessageID: "g", ReactorJID: "old", Emoji: "❤️", EventAt: 200, EventID: "group"},
+			{ChatJID: "old", MessageID: "deleted", ReactorJID: "old", Emoji: "👍", EventAt: 100, EventID: "deleted"},
+		} {
+			_, err := s.RecordReaction(ctx, r)
+			must(t, err)
+		}
+		_, err := s.MarkDeleted(ctx, "new", "deleted")
+		must(t, err)
+		_, err = s.MergeJIDs(ctx, map[string]string{"old": "new"})
+		must(t, err)
+		rows, err := s.MessageReactions(ctx, "new", "m")
+		must(t, err)
+		if len(rows) != 0 {
+			t.Fatal("merge resurrected removed reaction")
+		}
+		rows, err = s.MessageReactions(ctx, "group", "g")
+		must(t, err)
+		if len(rows) != 1 || rows[0].ReactorJID != "new" || rows[0].Emoji != "❤️" {
+			t.Fatal("reactor migration failed")
+		}
+		var count int64
+		must(t, d.Gorm.Model(&store.Reaction{}).Where("chat_jid = ? OR reactor_jid = ? OR message_id = ?", "old", "old", "deleted").Count(&count).Error)
+		if count != 0 {
+			t.Fatal("stale or deleted reaction rows remain")
+		}
+		n, err := s.MergeJIDs(ctx, map[string]string{"old": "new"})
+		must(t, err)
+		if n != 0 {
+			t.Fatal("repeat merge changed archive")
+		}
+	})
+}

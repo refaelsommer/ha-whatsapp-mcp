@@ -108,7 +108,8 @@ Required implementation and acceptance gates (not yet complete):
 An unshipped shared [storage candidate](../candidates/reactions/README.md) now
 implements latest-observed state, removal tombstones and deletion/expiration
 cleanup, with synthetic live/history reaction-message ingestion tests passing.
-Embedded history snapshots, canonical identity migration, MCP exposure and
+Canonical chat/reactor identity migration also has a regression test covering
+removals and deleted targets. Embedded history snapshots, MCP exposure and
 independent cloud acceptance remain pending; the checklist below
 is intentionally not marked complete on storage-only evidence.
 

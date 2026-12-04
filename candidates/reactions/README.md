@@ -19,6 +19,9 @@ Implemented storage behavior:
   and startup cleanup remove reaction rows alongside message metadata.
 - Unknown targets are ignored in this initial storage layer. Empty results mean
   no active *observed* reactions, not complete historical coverage.
+- Archive identity migration merges both chat and reactor keys, retaining the
+  newest event or removal tombstone on collisions. Reactions whose canonical
+  target is deleted are dropped, and repeated identity merges are idempotent.
 
 Remaining before release:
 
@@ -28,10 +31,9 @@ Remaining before release:
   that batch are still ignored and must be represented as coverage limitations.
 - Define handling for events without sender timestamps; current extraction rejects
   these rather than substituting receipt time and corrupting ordering.
-- Canonical JID migration/merging for both chat and reactor identities.
 - MCP output with source/message authorization, coverage metadata and documented
   event-time semantics; do not silently expose reactions outside approved scope.
-- Same-timestamp/conflicting-event, concurrent cleanup, invalid-input, migration
+- Same-timestamp/conflicting-event, concurrent cleanup, invalid-input
   and missing-target tests. Postgres tests are skipped without a test database;
   its concurrent expiration behavior needs particular review before support.
 - Native A/B image acceptance and independent owner-approved cloud tests.
@@ -46,3 +48,6 @@ Event adapter tests additionally pass for canonical LID/device-to-phone identity
 live add/remove/older replay, same-chat key validation, unknown sender timestamp
 rejection, and a history reaction appearing before its target within one batch.
 These are synthetic events; no WhatsApp account was contacted by the tests.
+The identity-merge regression covers duplicate target messages, reactor renames
+in a separate group, preservation of a newer removal, deleted canonical targets,
+absence of stale identity rows, and a repeated merge producing no changes.

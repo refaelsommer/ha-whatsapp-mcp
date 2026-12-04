@@ -1,5 +1,7 @@
 from pathlib import Path
 import sys
+import subprocess
+import json
 import tempfile
 import unittest
 
@@ -31,6 +33,53 @@ class MediaLedgerTests(unittest.TestCase):
         self.assertEqual(self.ledger.status('a', sent)['state'], 'unknown_outcome')
         self.assertFalse(self.ledger.claim('a', sent, 'a'*64))
         self.assertEqual(self.begin('sent')['job'], sent)
+
+    def test_abrupt_process_exit_preserves_dispatch_boundary_and_drops_payload(self):
+        code = r"""
+import hashlib,json,os,sys
+from pathlib import Path
+sys.path.insert(0,sys.argv[1])
+from media_ledger import MediaLedger
+from media_payload import PayloadPool
+root=Path(sys.argv[2]);account=sys.argv[3];phase=sys.argv[4]
+data=b'crash-fixture';digest=hashlib.sha256(data).hexdigest()
+ledger=MediaLedger(root/'ledger',clock=lambda:1000)
+payload=root/'payload';payload.mkdir()
+pool=PayloadPool(payload,1024,reserve=0)
+job=ledger.begin(account,'request','a'*64,len(data),digest,1100,single_use=True)['job']
+pool.begin(account,job,len(data),digest,60)
+pool.upload(account,job,0,data,digest)
+if phase!='receiving':
+ pool.commit(account,job);ledger.verified(account,job,len(data),digest)
+if phase in ('dispatching','succeeded'):
+ assert ledger.claim(account,job,'a'*64)
+if phase=='succeeded':ledger.finish(account,job,'fixture_receipt')
+print(json.dumps({'job':job,'sha':digest,'size':len(data)}),flush=True)
+os._exit(0)
+"""
+        for account in ('person-a', 'person-b'):
+            for phase in ('receiving', 'verified', 'dispatching', 'succeeded'):
+                with self.subTest(account=account,phase=phase), tempfile.TemporaryDirectory() as directory:
+                    result=subprocess.run([sys.executable,'-c',code,
+                        str(Path(__file__).parents[1]/'candidates'),directory,account,phase],
+                        check=True,capture_output=True,text=True,timeout=10)
+                    record=json.loads(result.stdout)
+                    self.assertEqual(list((Path(directory)/'payload').iterdir()),[])
+                    ledger=MediaLedger(Path(directory)/'ledger',clock=lambda:1000)
+                    try:
+                        expected={'receiving':'interrupted','verified':'interrupted',
+                                  'dispatching':'unknown_outcome','succeeded':'succeeded'}[phase]
+                        status=ledger.status(account,record['job'])
+                        self.assertEqual(status['state'],expected)
+                        self.assertEqual(status['receipt'],'fixture_receipt' if phase=='succeeded' else None)
+                        retry=ledger.begin(account,'request','a'*64,record['size'],record['sha'],1100,single_use=True)
+                        self.assertEqual(retry['job'],record['job'])
+                        self.assertEqual(retry['state'],expected)
+                        self.assertFalse(ledger.claim(account,record['job'],'a'*64))
+                        with self.assertRaises(TransferError):
+                            ledger.begin(account,'new-key','a'*64,record['size'],record['sha'],1100,single_use=True)
+                        with self.assertRaises(TransferError):ledger.status('other',record['job'])
+                    finally:ledger.close()
 
     def test_receipt_and_request_survive_expiry(self):
         job = self.begin()['job']; self.verify(job)

@@ -885,3 +885,15 @@ The workflow builds/tests both account candidates and the gateway, including
 packaged download provisioning imports, pinned Go suites, direct tunnel/TLS
 checks and cleanup tests. It does not publish releases or deploy HA images.
 The requested critical push notification was sent.
+
+### Abrupt outgoing worker restart — local evidence
+
+- [x] Test real subprocess exit before payload/ledger cleanup at receiving,
+  verified, dispatching and succeeded boundaries, for both accounts.
+- [x] Verify restart states/receipt retention, stable retries, no new-key duplicate
+  approval use, no automatic dispatch, account isolation and no payload pathname.
+  Five ledger tests pass, including all eight crash scenarios.
+- [ ] Host power-loss and live network/provider reconciliation remain unverified.
+
+Native run 47337364666 remains in progress; the new subprocess test is local and
+postdates its source snapshot. No live access or deployment was changed.

@@ -371,3 +371,18 @@ Dot independently passed the separately approved original-tool read acceptance
 at 12:43:53–12:44:22 UTC for both accounts, including emoji preservation and four
 server-side scope denials. This closes the read handoff only; media remains
 unshipped and requires its own explicit owner-approved acceptance stage.
+
+## Abrupt outgoing-worker exit evidence
+
+A subprocess test now bypasses Python cleanup using `os._exit(0)` with an open
+payload descriptor and live SQLite ledger, for each account at four boundaries:
+receiving, verified, dispatching and succeeded. On reopening the ledger, the
+first two are interrupted, dispatching is unknown_outcome, and succeeded retains
+its receipt. Same-key retries preserve the job/state; a new key cannot reuse the
+exact-file grant, no recovered job can be claimed for dispatch, and wrong-account
+lookup is denied. All eight scenarios leave no payload pathname. The five-test
+ledger suite passes. This proves process-exit behavior with synthetic local
+files, not host power-loss durability or a live provider receipt.
+
+Native run 47337364666 tests the previously pushed b2d9f03 snapshot; this new
+subprocess regression test was added afterward and is not part of that run.

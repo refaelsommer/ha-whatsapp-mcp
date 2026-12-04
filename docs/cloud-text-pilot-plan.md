@@ -224,3 +224,11 @@ Native runs launched for source `4474b81b8ed9259545e4f288ef85c264573ec9b4`:
 Both were queued at the initial check. These are candidate artifacts only;
 installed versions and HA version manifests remain unchanged. Verify all native
 jobs, anonymous artifact pulls and provenance before advancing a release manifest.
+
+Native gateway run 47311623394 completed successfully for ARM64 and AMD64:
+Python tests, real Go read/write TLS integration, image build, pinned tunnel
+executable, default-disabled health and clean container termination all passed.
+All four account image builds in 47311627704 passed; manifest publication and
+anonymous full-payload verification are still pending at this checkpoint.
+The prepared owner proposal and later Dot prompt are in
+[bounded text acceptance](dot-text-acceptance.md); they are not yet activated.

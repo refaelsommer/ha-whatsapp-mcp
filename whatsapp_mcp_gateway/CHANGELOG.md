@@ -1,13 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.0.5
 
 - Add optional per-account approved read scopes, disabled by default, with startup configuration, catalog/dispatch integration and exact activation/rollback documentation.
 - Add bounded verified-TLS MCP transport, account/chat/time authorization and response validation. Include local TLS and real pinned Go MCP server integration tests.
 - Prepare the opt-in upstream single-chat identity tool in both account builds; no live activation.
 - Return a structured error for malformed tool names instead of disconnecting requests.
 - Add HTTP synthetic acceptance coverage for both routes: multi-chunk integrity, retries, isolation, release, expiration and request-size limits.
-- Not deployed; the active synthetic pilot remains 0.0.4.
+- Read scopes require explicit owner approval; defaults remain synthetic-only.
 
 ## 0.0.4
 

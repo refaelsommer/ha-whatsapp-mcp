@@ -322,3 +322,9 @@ interval ending at activation, approval expiring one hour after activation.
 Read only, at most 20 messages/call; no media or writes. Account-app updates
 briefly restart their WhatsApp sessions. Confirm own-account identity privately
 after approval; if identity is ambiguous, stop before reading messages.
+
+Owner approved the proposed self-chat read pilot on 2026-12-04, including
+installation of tested candidates and brief app restarts. Authorized scope is
+each account's self-chat, one hour before activation, expiring one hour after
+activation; no writes or media access. Release manifests now advertise account
+0.1.27 and gateway 0.0.5. Installation/configuration verification is in progress.

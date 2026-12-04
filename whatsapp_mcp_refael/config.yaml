@@ -1,5 +1,5 @@
 name: WhatsApp MCP (Personal A)
-version: "0.1.26"
+version: "0.1.27"
 image: "ghcr.io/refaelsommer/ha-whatsapp-mcp-refael"
 slug: whatsapp_mcp_refael
 description: Private read-only WhatsApp MCP test gateway using Stephan Meijer upstream.

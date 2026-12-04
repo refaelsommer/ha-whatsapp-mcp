@@ -3921,3 +3921,7 @@ by current startup, and no new runtime-coverage claim is made.
 
 Strict dependent-exit native run `47426354681` passed. Required-media supervision
 run `47426877067` also passed. No deployment or live permission changes.
+
+Durable supervision contract native run `47427562450` dispatched for
+`27fbb29c60c813b22ebb081aaa7c12549f6cc175`. Result pending; the new lifecycle
+is not yet selected by the daemon/parent. No publication or deployment.

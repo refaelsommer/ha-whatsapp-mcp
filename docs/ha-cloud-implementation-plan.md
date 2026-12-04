@@ -752,3 +752,17 @@ The renewed original-tool read test remains pending independent Dot evidence.
   independently validate actual large-file transfers before claiming 2 GB support.
 - [x] Full pinned Go integration suite passed with cloud scope, media bridge and
   incoming cleanup patch enabled (all five packages).
+
+### Incoming download job lifecycle — offline candidate
+
+- [x] Add one asynchronous job per exact-source approval, stable same-key retry,
+  bounded chunks/hashes and account-bound begin/status/read/release.
+- [x] Close unlinked payloads on release, source deletion, expiry and shutdown;
+  cancel pending workers and omit metadata from terminal responses.
+- [x] Full pinned Go integration passed, including A/B round trips, account
+  rejection, release during fetch and timer-driven expiry without status polling.
+- [ ] Register authenticated MCP download tools, add durable interruption
+  reporting and source-version checks, package cleanup, then validate native
+  images and obtain approval for independent Dot acceptance.
+
+No download tools have been enabled on either live cloud endpoint.

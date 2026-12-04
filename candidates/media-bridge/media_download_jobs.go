@@ -1,0 +1,203 @@
+package mcpserver
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"io"
+	"os"
+	"regexp"
+	"sync"
+)
+
+// DownloadJobs owns one exact-source approval. Account identity is supplied by
+// trusted routing, never from caller-selected tool arguments. No payload or job
+// survives restart; callers must not mistake a missing job for a completed one.
+type DownloadJobs struct {
+	mu                      sync.Mutex
+	source                  *ApprovedMediaDownload
+	account, key, id, state string
+	file                    *os.File
+	metadata                DownloadMetadata
+	cancel                  context.CancelFunc
+	done                    chan struct{}
+	closed                  bool
+}
+
+type DownloadJobStatus struct {
+	Job      string            `json:"job"`
+	State    string            `json:"state"`
+	Metadata *DownloadMetadata `json:"metadata,omitempty"`
+}
+
+type DownloadChunk struct {
+	Data       []byte `json:"data_base64"`
+	SHA256     string `json:"sha256"`
+	NextOffset int64  `json:"next_offset"`
+	EOF        bool   `json:"eof"`
+}
+
+func NewDownloadJobs(source *ApprovedMediaDownload) (*DownloadJobs, error) {
+	if source == nil {
+		return nil, errors.New("download source unavailable")
+	}
+	return &DownloadJobs{source: source, account: source.grant.Account}, nil
+}
+
+func (j *DownloadJobs) snapshot() DownloadJobStatus {
+	result := DownloadJobStatus{Job: j.id, State: j.state}
+	if j.state == "ready" {
+		copy := j.metadata
+		result.Metadata = &copy
+	}
+	return result
+}
+
+func (j *DownloadJobs) terminal(state string) {
+	if j.file != nil {
+		closeDownloadFile(j.file)
+		j.file = nil
+	}
+	j.metadata = DownloadMetadata{}
+	j.state = state
+	if j.cancel != nil {
+		j.cancel()
+	}
+}
+
+func (j *DownloadJobs) validate(account, id string) error {
+	if account != j.account || id == "" || id != j.id || j.closed {
+		return errors.New("download job unavailable")
+	}
+	if !j.source.clock().Before(j.source.grant.ExpiresAt) && (j.state == "queued" || j.state == "ready") {
+		j.terminal("expired")
+	}
+	return nil
+}
+
+func (j *DownloadJobs) Begin(account, requestKey string) (DownloadJobStatus, error) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.closed || account != j.account || !regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`).MatchString(requestKey) {
+		return DownloadJobStatus{}, errors.New("download request denied")
+	}
+	if j.id != "" {
+		if requestKey != j.key {
+			return DownloadJobStatus{}, errors.New("download approval already used")
+		}
+		if err := j.validate(account, j.id); err != nil {
+			return DownloadJobStatus{}, err
+		}
+		return j.snapshot(), nil
+	}
+	now := j.source.clock()
+	if now.Before(j.source.grant.StartsAt) || !now.Before(j.source.grant.ExpiresAt) {
+		return DownloadJobStatus{}, errors.New("download approval inactive")
+	}
+	var random [16]byte
+	if _, err := rand.Read(random[:]); err != nil {
+		return DownloadJobStatus{}, errors.New("download unavailable")
+	}
+	j.id, j.key, j.state = "download_"+hex.EncodeToString(random[:]), requestKey, "queued"
+	ctx, cancel := context.WithDeadline(context.Background(), j.source.grant.ExpiresAt)
+	j.cancel, j.done = cancel, make(chan struct{})
+	context.AfterFunc(ctx, func() {
+		j.mu.Lock()
+		defer j.mu.Unlock()
+		if j.state == "queued" || j.state == "ready" {
+			j.terminal("expired")
+		}
+	})
+	go func() {
+		defer close(j.done)
+		file, metadata, err := j.source.Fetch(ctx)
+		j.mu.Lock()
+		defer j.mu.Unlock()
+		if j.closed || j.state != "queued" || ctx.Err() != nil {
+			if file != nil {
+				closeDownloadFile(file)
+			}
+			if j.state == "queued" {
+				j.terminal("expired")
+			}
+			return
+		}
+		if err != nil {
+			j.terminal("failed")
+			return
+		}
+		j.file, j.metadata, j.state = file, metadata, "ready"
+	}()
+	return j.snapshot(), nil
+}
+
+func (j *DownloadJobs) Status(account, id string) (DownloadJobStatus, error) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if err := j.validate(account, id); err != nil {
+		return DownloadJobStatus{}, err
+	}
+	return j.snapshot(), nil
+}
+
+func (j *DownloadJobs) Read(ctx context.Context, account, id string, offset int64, limit int) (DownloadChunk, error) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	denied := errors.New("download chunk unavailable")
+	if err := j.validate(account, id); err != nil {
+		return DownloadChunk{}, denied
+	}
+	if j.state != "ready" || offset < 0 || offset > j.metadata.Size || limit < 1 || limit > 256*1024 {
+		return DownloadChunk{}, denied
+	}
+	// Recheck deletion/disappearing-message expiry before every disclosure.
+	if _, err := j.source.visible(ctx); err != nil {
+		j.terminal("revoked")
+		return DownloadChunk{}, denied
+	}
+	remaining := j.metadata.Size - offset
+	if int64(limit) > remaining {
+		limit = int(remaining)
+	}
+	data := make([]byte, limit)
+	count, err := j.file.ReadAt(data, offset)
+	if (err != nil && err != io.EOF) || count != limit {
+		j.terminal("failed")
+		return DownloadChunk{}, denied
+	}
+	hash := sha256.Sum256(data)
+	return DownloadChunk{Data: data, SHA256: hex.EncodeToString(hash[:]), NextOffset: offset + int64(count), EOF: offset+int64(count) == j.metadata.Size}, nil
+}
+
+func (j *DownloadJobs) Release(account, id string) (DownloadJobStatus, error) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if err := j.validate(account, id); err != nil {
+		return DownloadJobStatus{}, err
+	}
+	if j.state == "queued" || j.state == "ready" {
+		j.terminal("released")
+	}
+	return j.snapshot(), nil
+}
+
+// Shutdown closes admission and payloads, cancels the worker, and waits only as
+// long as its caller allows. A timed-out backend must be drained before unload.
+func (j *DownloadJobs) Shutdown(ctx context.Context) error {
+	j.mu.Lock()
+	j.closed = true
+	j.terminal("released")
+	done := j.done
+	j.mu.Unlock()
+	if done == nil {
+		return nil
+	}
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}

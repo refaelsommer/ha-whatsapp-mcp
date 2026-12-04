@@ -2990,3 +2990,7 @@ permissions, notifications or HA version changes occurred.
 
 Earlier native run `47402412449` has passed both PostgreSQL jobs; both architecture
 jobs remain running. That run covers interoperability, not this newer hook.
+
+Native run `47402901576` is queued for exact source
+`4d1f38dd2779ed9b7b038883de79b6c229f14d1a`, including download lifecycle accounting.
+Result pending; no images published or installed by this validation workflow.

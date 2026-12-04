@@ -3224,3 +3224,22 @@ Native run `47408741770` is queued for
 `80142ebdbcfa6972234e374bea360336b132c32b`, including invocation dispatch ordering.
 Result pending. Journal run `47408152337` remains running on its own source.
 No publication or live activation occurred.
+
+### Optional durable publisher loops for both accounts — December 4
+
+Connected optional injected invocation dispatchers to both byte-identical account
+publisher loops. Validated datagrams enter the journal, persisted work is polled
+without needing a new signal, and requested initialization/queue failure cannot
+fall back to legacy in-memory delivery. Test/activity signals obtain maintenance
+admission; ordinary activity failure no longer stalls maintained invocation
+reception for 15 seconds. Legacy mode remains the default and unchanged.
+
+Three publisher-loop fixtures passed, including real datagrams/maintenance IPC
+and no live publishing. Candidate packaging and isolated imports now include the
+invocation modules. All 415 Python tests passed; final focused invocation checks
+passed all 23 cases after strengthening activity-first deferral and probe validation.
+No live factory/configuration, Slack send, permission expansion or HA notification
+occurred. Provisioning, drain/recovery and upstream UDP-loss handling remain open.
+
+Native journal run `47408152337` passed all jobs. Dispatcher run `47408741770`
+was still running at the prior check; its final result must be verified.

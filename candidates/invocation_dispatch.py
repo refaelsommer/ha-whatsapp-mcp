@@ -65,3 +65,23 @@ class InvocationDispatcher:
                     try:self.maintenance.finish(ticket,unknown=True)
                     except Exception:pass
                 raise InvocationDispatchError('Invocation dispatch requires status review') from None
+
+    def publish_signal(self,text):
+        """Guard existing best-effort startup/activity probes; not durable invokes."""
+        if (type(text) is not str or (text not in ('DOT-HA-TEST','DOT-WA-ACTIVITY')
+                and re.fullmatch(r'DOT-WA-ACTIVITY [A-Z][A-Z0-9_-]{0,31}(?:,[A-Z][A-Z0-9_-]{0,31}){0,199}',text) is None)):
+            raise InvocationDispatchError('Invalid non-invocation signal')
+        ticket='signal_'+secrets.token_hex(16)
+        try:self.maintenance.admit(ticket,'invocation')
+        except Exception:
+            raise InvocationDispatchError('Signal admission unavailable') from None
+        unknown=True
+        try:
+            acknowledgement=self.publish(text)
+            if acknowledgement is not None and acknowledgement is not True:raise ValueError()
+            unknown=False
+        except Exception:
+            raise InvocationDispatchError('Signal delivery uncertain') from None
+        finally:
+            try:self.maintenance.finish(ticket,unknown=unknown)
+            except Exception:pass  # Never turn a confirmed probe into a retry.

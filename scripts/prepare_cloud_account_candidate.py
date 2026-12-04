@@ -60,6 +60,8 @@ def prepare(repo, output, account, revision, *, reactions=False):
     media_dir.mkdir()
     for path in (repo / 'candidates').glob('media_*.py'):
         shutil.copy(path, media_dir / path.name)
+    for name in ('invocation_queue.py', 'invocation_dispatch.py'):
+        shutil.copy(repo / 'candidates' / name, media_dir / name)
     for name in ('cloud_maintenance_gate.py', 'cloud_maintenance_client.py', 'cloud_maintenance_config.py'):
         shutil.copy(repo / 'scripts' / name, media_dir / name)
     shutil.copy(candidate / 'main.patch', output / 'cloud-main.patch')

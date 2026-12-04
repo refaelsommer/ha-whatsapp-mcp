@@ -298,3 +298,9 @@ The durable invocation dispatcher now orders maintenance admission, queue claim,
 existing alias registration, publication acknowledgement and finish. Synthetic
 integration verifies closed-gate deferral and uncertain-delivery handling. The
 actual publisher loop and recovery path remain unwired; no live trigger changed.
+
+Both publisher loops now support injected durable dispatch and guard test/activity
+signals. Candidate modules are packaged; default/live startup still supplies no
+factory. Remaining integration includes queue ownership, orderly drain, unknown
+review and upstream events lost before durable receipt. Do not equate queue
+persistence with guaranteed delivery of every WhatsApp edit.

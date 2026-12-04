@@ -139,7 +139,7 @@ def route_activity(data, lookup):
         return alias if alias in EDIT_LABELS else None
     return lookup.get(value)
 
-def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=None, account_label="", registry_path="/data/slack-watch-chats.json", registry_owner=None):
+def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=None, account_label="", registry_path="/data/slack-watch-chats.json", registry_owner=None, invocation_factory=None):
     if not (url or bot_token) or event_socket is None:
         return
     try:
@@ -155,13 +155,25 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
         print("Invocation signals disabled: invalid account label", flush=True)
         account_label = None
     lookup = registry.lookup
+    publish = lambda text: post_signal(url, text, bot_token, channel)
+    dispatcher = None
+    if invocation_factory is not None:
+        try:
+            dispatcher = invocation_factory(registry, account_label, publish)
+            if any(not callable(getattr(dispatcher, name, None)) for name in ('accept','dispatch_once','publish_signal')):
+                raise ValueError()
+        except Exception:
+            print("Durable invocation publisher unavailable; no fallback", flush=True)
+            event_socket.close()
+            return
+    signal = dispatcher.publish_signal if dispatcher is not None else publish
     pending = set()
     invocations = set()
     last_invocation = -float("inf")
     last_sent = -float("inf")
     event_socket.settimeout(0.5)
     try:
-        post_signal(url, "DOT-HA-TEST", bot_token, channel)
+        signal("DOT-HA-TEST")
         print("Slack signal test accepted", flush=True)
     except Exception:
         print("Slack signal test failed; check webhook configuration", flush=True)
@@ -171,7 +183,14 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
             # Validate without registering until the durable dispatch below.
             invocation = route_invocation(data, lookup, lambda chat: chat)
             if invocation and account_label is not None:
-                invocations.add(data)
+                if dispatcher is None:
+                    invocations.add(data)
+                else:
+                    try:
+                        dispatcher.accept(data)
+                    except Exception:
+                        print("Durable invocation queue unavailable; publisher stopped", flush=True)
+                        break
             alias = route_activity(data, lookup)
             if alias:
                 pending.add(alias)
@@ -179,7 +198,13 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
             pass
         except OSError:
             break
-        if invocations and time.monotonic() - last_invocation >= 5:
+        if dispatcher is not None and time.monotonic() - last_invocation >= 5:
+            try:
+                dispatcher.dispatch_once()
+            except Exception:
+                print("Durable invocation dispatch pending or requires review", flush=True)
+            last_invocation = time.monotonic()
+        if dispatcher is None and invocations and time.monotonic() - last_invocation >= 5:
             try:
                 batch = sorted(invocations)[:200]
                 labels = sorted({registry.register(event.decode("ascii")[7:]) for event in batch})
@@ -192,9 +217,14 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
         if pending and time.monotonic() - last_sent >= 60:
             try:
                 batch = sorted(pending)[:200]
-                post_signal(url, "DOT-WA-ACTIVITY " + ",".join(batch), bot_token, channel)
+                signal("DOT-WA-ACTIVITY " + ",".join(batch))
                 pending.difference_update(batch)
                 last_sent = time.monotonic()
             except Exception:
-                stop.wait(15)
+                if dispatcher is not None:
+                    # Keep accepting durable invocations during maintenance;
+                    # throttle only this best-effort activity probe.
+                    last_sent = time.monotonic()
+                else:
+                    stop.wait(15)
     event_socket.close()

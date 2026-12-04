@@ -881,3 +881,29 @@ confirmed identical. Queue identifiers cannot be reused and stored chat lengths
 are bounded. The original publisher loop, startup queue ownership, activity/test
 signals and operational recovery still need integration; these modules remain
 unwired and are not shipped by candidate preparation yet.
+
+### Optional durable mode in both publisher loops
+
+Both account copies of slack_signal.run now accept an optional injected
+`invocation_factory`. It receives the existing WatchRegistry, configured generic
+account label and existing publisher callback. Returned dispatchers must provide
+accept, dispatch_once and publish_signal. A requested factory failure closes the
+publisher socket and returns without legacy fallback. No factory preserves the
+existing publisher behavior, including existing routing and retry rules.
+
+Maintained mode queues validated invocation datagrams before delivery and checks
+persisted pending work every five seconds, including after restart without a new
+datagram. Queue failure stops the loop rather than dropping into in-memory mode.
+Startup and ordinary activity probes use maintenance admission too; the generic
+probe method rejects invocation text so it cannot bypass the journal. Ordinary
+activity remains best-effort and does not gain invocation deduplication guarantees.
+A failed maintained activity probe is throttled by its existing cadence without
+blocking the socket loop for 15 seconds, keeping invocation ingestion responsive.
+
+Candidate preparation packages the queue/dispatcher and isolated A/B import checks
+include them. Real account-loop fixtures use local datagram sockets, the real
+private maintenance controller and synthetic publishing. They verify persisted
+work, closed maintenance, account-qualified aliases and no fallback. Startup still
+does not supply a factory, so no installed publisher has switched modes. Queue
+ownership/provisioning, unknown review, orderly publisher drain and events lost
+before UDP reception remain open; durability begins only after queue acceptance.

@@ -96,3 +96,13 @@ class InvocationDispatchTests(unittest.TestCase):
         with self.assertRaises(InvocationDispatchError):d.dispatch_once()
         self.assertEqual(q.counts(),{'pending':1});self.assertFalse(sent)
         self.assertEqual(g.status()['unknown'],1)
+
+    def test_probe_signals_cannot_bypass_queue_for_invocations(self):
+        d,q,g,r,sent,c=self.fixture()
+        with self.assertRaises(InvocationDispatchError):d.publish_signal('DOT-WA-INVOKE PERSON_A AUTO_FIXTURE')
+        self.assertFalse(sent);self.assertEqual(g.status()['active'],0)
+        d.publish_signal('DOT-WA-ACTIVITY SELF')
+        self.assertEqual(sent,['DOT-WA-ACTIVITY SELF']);self.assertEqual(g.status()['completed'],1)
+        g.drain('maintenance')
+        with self.assertRaises(InvocationDispatchError):d.publish_signal('DOT-HA-TEST')
+        self.assertEqual(len(sent),1)

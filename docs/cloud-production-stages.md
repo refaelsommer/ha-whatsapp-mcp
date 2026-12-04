@@ -1,29 +1,27 @@
 # Production cloud migration: scope, approval and recovery
 
-Status: **scoped cloud reads and bounded cloud text sends passed for both accounts**.
-Gateway 0.0.6 and both account apps 0.1.28 were deployed after explicit approval. See
-[read evidence](cloud-read-results-2026-12-04.md) and
-[synthetic evidence](cloud-synthetic-results-2026-12-04.md).
-The newer exact-text and self-chat verification grants run from
-2026-12-04T10:10:14Z to 2026-12-04T11:10:14Z without automatic extension.
-Only the two exact approved self-chat sends are authorized; media and general
-WhatsApp access remain excluded. See the [activated handoff](dot-text-acceptance.md).
-Independent send/retry/archive/isolation evidence is in
-[the text acceptance results](cloud-text-results-2026-12-04.md).
+Status as of 2026-12-04: **scoped reads, bounded text sends, original-tool reads
+and both 35-byte media uploads passed independent Dot acceptance**. Last verified
+installation is gateway 0.0.8 and both account apps 0.1.30. Receipt-bound download
+results and physical HA cleanup remain unverified. The latest grant expired at
+14:02:47 UTC; no historical stage in this document authorizes new calls.
+See [the current implementation plan](ha-cloud-implementation-plan.md),
+[text evidence](cloud-text-results-2026-12-04.md) and
+[media evidence](cloud-media-results-2026-12-04.md).
 
 The production direction is a [direct tunnel or thin policy relay](cloud-relay-plan.md)
 that reuses upstream tools. The bounded wrappers below describe pilot safeguards,
 not a requirement to rebuild each WhatsApp operation. Direct transport has local
-synthetic evidence; it is not enabled in either live plugin. Read-source scope
+synthetic and independent bounded original-tool evidence for both accounts. Read-source scope
 must be explicit because the upstream recipient allowlist restricts only writes.
-## Implemented read stage: one approved source per account
+## Historical bounded read stage: one approved source per account
 
 Prepare and locally test a gateway with live access disabled by default. Keep the
 existing tunnel identities, account paths and working WhatsApp apps. Do not
 forward arbitrary MCP methods or expose the upstream tool catalog wholesale.
 Use an explicit server-side tool allowlist and immutable route-to-account mapping.
 
-Deployed read tools (available only during the approved grant):
+Historical pilot read tools (superseded by the original-tool route):
 
 | Tool | Inputs and boundary |
 | --- | --- |

@@ -161,6 +161,7 @@ is intentionally not marked complete on storage-only evidence.
 - [ ] Complete Mac-off invocation/edited-invocation and approved reply workflows
       without breaking existing integrations.
 
-No broad live access is granted by this roadmap. Current live activation is the
-[bounded 35-byte media pilot](dot-media-acceptance.md), ending 14:02:47Z on
-2026-12-04; prior text/read scopes are historical.
+No broad live access is granted by this roadmap. The latest
+[bounded 35-byte media pilot](dot-media-acceptance.md) expired at 14:02:47Z on
+2026-12-04; text/read scopes are also historical. Any new live scope requires
+owner approval and independent acceptance under that specific scope.

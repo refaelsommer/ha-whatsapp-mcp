@@ -1,8 +1,12 @@
 # Next owner-approved stage — scoped original-tool cloud route
 
 Status: owner explicitly approved the scoped original-tool read cutover on
-2026-12-04. Deployment is complete; independent Dot acceptance remains pending.
-Only the exact versions and one-hour self-chat read scope below are approved.
+2026-12-04. Deployment and independent Dot acceptance are complete. Both accounts
+passed original-tool reads, identity, emoji fidelity and server-side negative
+scope checks at 12:43:53–12:44:22 UTC, before the renewed 13:18:18 UTC expiry.
+See [execution evidence](dot-original-read-acceptance.md#independent-execution-evidence--renewed-window-pass).
+The scope below is historical and does not authorize new reads. The later media
+pilot is tracked in [the current plan](ha-cloud-implementation-plan.md).
 
 ## Why this stage
 

@@ -457,3 +457,51 @@ controller IPC/authentication, participation by both original/legacy MCP and
 async workers, actual Supervisor observation, invocation deferral/replay, trusted
 recovery/approval checks and safe release integration. No HA mount, management
 endpoint, privilege, runtime image or deployment includes this library yet.
+
+
+## Private participant IPC candidate
+
+`cloud_maintenance_rpc.py` adds an unconnected Unix-domain socket interface for
+workers to participate in the gate. It uses an existing owner-only mode-0700
+parent and a mode-0600 socket, refuses an existing listener, and removes only its
+own socket inode on close. The listener has no TCP port or runtime startup hook.
+A two-second whole-connection deadline covers headers and body; JSON requests
+are limited to 4 KiB with one Content-Length, no transfer encoding, duplicate-key
+rejection and no request logging or backend-error disclosure.
+
+Trusted controller configuration assigns each participant a distinct credential,
+immutable name and allowed work kinds. Bearer credentials are matched in constant
+time. Request input cannot choose an account, participant name or storage path.
+The server derives a ticket from its participant identity plus the local work ID,
+so two participants using the same ID cannot finish each other's work. Separate
+account sockets require separate credentials; existing account/cloud/tunnel
+credentials must not be reused as participant credentials.
+
+Only `POST /participant` with JSON and one Bearer header is supported:
+
+```json
+{"operation":"admit","work_id":"stable_operation_id","kind":"original_call"}
+```
+
+A successful result is `{"result":{"admitted":true}}`. The participant must
+receive this success before starting the work. On error or lost response, do not
+start or retry admission under another ID: the committed ticket may already exist
+and must remain accounted for. This is admission control, not WhatsApp permission.
+
+```json
+{"operation":"finish","work_id":"stable_operation_id","outcome":"known"}
+```
+
+Use `unknown` for an uncertain outcome. A successful response is
+`{"result":{"outcome_recorded":true}}`, not a delivery or update receipt.
+Only finish after the entire accepted operation terminates, never when a status
+poll or queued response finishes. Unknown work cannot be changed to known through
+this participant API. No drain, hold, release, reconciliation, aggregate status
+or approval operation is exposed. These remain trusted controller duties.
+
+Eight real-socket fixtures cover admission/drain, per-participant identity,
+foreign account credentials, restricted kinds/admin methods, malformed bodies,
+duplicate work, retained unknown outcomes, private socket ownership and slow
+headers. Caller wiring, credential provisioning, controller lifecycle/admin
+review, invocation deferral and actual job coverage remain unfinished. This socket
+is not installed or exposed by the current account/gateway images.

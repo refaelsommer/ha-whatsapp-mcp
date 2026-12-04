@@ -2840,3 +2840,22 @@ library neither controls live services nor establishes a real maintenance barrie
 Native run `47399026450` is queued for
 `ab73a2ec932d6d75d3d5d3d4893200e4af241d24`, including the durable maintenance
 gate fixtures. Result pending; no image publication, runtime wiring or deployment.
+
+
+### Private maintenance participant IPC — December 4
+
+Added a private Unix-socket candidate restricted to admit/finish operations.
+Credentials select fixed participant identities and allowed work kinds; ticket
+namespacing prevents cross-worker completion, and separate A/B credentials cannot
+cross sockets. No account/path override, admin operation or reconciliation is
+exposed. Duplicate admission remains denied after a lost response. Body/header
+limits and a whole-connection deadline bound request handling; socket creation
+preserves existing listeners and private permissions. Eight real-socket fixtures
+cover these boundaries, including slow headers and two account controllers.
+All 345 local Python tests passed. This is not runtime-wired, does not
+provision credentials and does not yet control original calls or async workers.
+No live endpoints, permissions or notifications were changed.
+
+Native gate-core run `47399026450` has passed ARM64 tests/build and both
+PostgreSQL jobs; AMD64 tests/build remain running. It predates the participant
+IPC implementation and does not establish its native validation.

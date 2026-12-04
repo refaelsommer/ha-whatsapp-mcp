@@ -168,6 +168,10 @@ no questions or blocked status while independent work remains.
   local fixtures cover racing calls, restarts, stale cycles and ownership. It is
   not wired to live calls/workers or Supervisor; controller IPC, approval/recovery
   verification and invocation deferral/replay remain to implement.
+  A private participant IPC candidate now exposes only namespaced admit/finish
+  calls with distinct fixed credentials and allowed kinds; eight real-socket
+  fixtures cover account/worker separation, no admin access and deadlines.
+  Runtime callers, provisioning and trusted administrative review remain unwired.
   Installer UI, coordinated upgrade execution and live partial-upgrade recovery
   remain unfinished.
 - [x] Prepare automated direct-test tooling with exact marker/source binding,

@@ -790,3 +790,20 @@ that WhatsApp has not yet delivered to the local archive. No live scope changed.
 
 The tool contract is documented in `cloud-media-next-stage.md`; no live endpoint
 registration, plugin refresh, installation or permission change was performed.
+
+### Authenticated download endpoint — offline candidate
+
+- [x] Add an explicit endpoint constructor binding downloads to the same account,
+  backend/store, complete tool catalog and scoped manifest as its cloud endpoint.
+  Preserve default constructors and legacy catalogs.
+- [x] Pass TLS boundary tests for both accounts: missing/wrong/legacy credentials,
+  wrong-account grant, stale catalog and ungranted begin all rejected. A
+  status-only manifest exposes only status and performs no attachment fetch.
+- [x] Full pinned Go suite passed with media bridge and incoming cleanup enabled.
+- [ ] Integrate protected startup configuration, lifecycle cleanup and mounting;
+  verify authorized transfers through the endpoint, native images and independent
+  Dot acceptance after explicit owner approval. Durable interruption reporting
+  remains pending.
+
+This constructor is not invoked by either live service; no runtime permissions
+or existing tunnel identities changed.

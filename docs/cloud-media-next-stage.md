@@ -237,7 +237,7 @@ and automatic expiry cleanup.
 These are direct candidate API tests; they do not prove authenticated remote MCP
 exposure. Jobs are process-local and cannot be recovered after restart.
 
-Pending: authenticated route/startup integration and approval binding,
+Pending: protected startup configuration and route mounting,
 durable interruption reporting, packaging the incoming cleanup patch, native validation, and explicitly approved
 independent Dot acceptance. No live download access was enabled.
 
@@ -263,8 +263,12 @@ remain production gates before large-file acceptance.
 `RegisterDownloadJobTools` adds four tools only when explicitly passed an
 approved job manager. A nil manager leaves the catalog unchanged. The future
 startup path must register these only on the authenticated cloud server before
-exact catalog/policy binding. Registration itself supplies no authentication;
-no production startup path invokes it yet.
+exact catalog/policy binding. Registration itself supplies no authentication.
+`NewApprovedCloudEndpointWithDownloads` now constructs the source from the exact
+endpoint backend/store and an account-matched grant, registers the tools before
+catalog validation, and applies the existing scoped manifest and distinct cloud
+bearer credential. It returns an owned job manager requiring shutdown by its
+caller. No production startup path invokes this constructor or mounts it yet.
 
 | Tool | Required arguments | Result/use |
 | --- | --- | --- |
@@ -289,5 +293,8 @@ Dot can currently discover them in either private plugin.
 Full pinned Go integration passed with SDK discovery of exactly these four tools
 and a multi-chunk base64/hash round trip for both account configurations. Tests
 also rejected injected account fields, nulls, duplicate keys and reads after
-release. Remote tunnel discovery, authentication and restart reconciliation remain
-unverified for this interface.
+release. Local TLS tests now verify credential rejection, account/grant matching, stale
+catalog rejection, status-only discovery and denial of ungranted begin without
+a backend fetch, for both accounts. They also verify the default/legacy catalog
+is unchanged. Remote tunnel discovery, authorized file transfer through that
+endpoint and restart reconciliation remain unverified for this interface.

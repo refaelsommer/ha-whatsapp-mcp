@@ -28,6 +28,44 @@ func NewApprovedCloudEndpoint(version string, whatsapp WhatsApp, st *store.Store
 func NewApprovedCloudEndpointWithMedia(version string, whatsapp WhatsApp, st *store.Store, opts Options,
 	cloudToken, legacyToken, account, revision string, manifest []byte, clock func() time.Time, mediaSocket string,
 ) (http.Handler, error) {
+	return newApprovedCloudEndpointJobs(version, whatsapp, st, opts, cloudToken, legacyToken, account, revision, manifest, clock, mediaSocket, nil)
+}
+
+// NewApprovedCloudEndpointWithDownloads binds the download source to this exact
+// account backend/store, then validates the extended catalog and manifest. It
+// never mounts a route. The caller owns Shutdown on the returned job manager.
+func NewApprovedCloudEndpointWithDownloads(version string, whatsapp WhatsApp, st *store.Store, opts Options,
+	cloudToken, legacyToken, account, revision string, manifest []byte, clock func() time.Time,
+	mediaSocket string, grant *DownloadGrant,
+) (http.Handler, *DownloadJobs, error) {
+	var jobs *DownloadJobs
+	if grant != nil {
+		backend, ok := whatsapp.(DownloadBackend)
+		if !ok {
+			return nil, nil, errors.New("download backend unavailable")
+		}
+		source, err := NewApprovedMediaDownload(account, *grant, backend, st, clock)
+		if err != nil {
+			return nil, nil, err
+		}
+		jobs, err = NewDownloadJobs(source)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	handler, err := newApprovedCloudEndpointJobs(version, whatsapp, st, opts, cloudToken, legacyToken, account, revision, manifest, clock, mediaSocket, jobs)
+	if err != nil {
+		if jobs != nil {
+			jobs.Shutdown(context.Background())
+		}
+		return nil, nil, err
+	}
+	return handler, jobs, nil
+}
+
+func newApprovedCloudEndpointJobs(version string, whatsapp WhatsApp, st *store.Store, opts Options,
+	cloudToken, legacyToken, account, revision string, manifest []byte, clock func() time.Time, mediaSocket string, downloads *DownloadJobs,
+) (http.Handler, error) {
 	if mediaSocket != "" && opts.ReadOnly {
 		return nil, errors.New("media jobs require a write-capable backend")
 	}
@@ -41,6 +79,7 @@ func NewApprovedCloudEndpointWithMedia(version string, whatsapp WhatsApp, st *st
 	if err := RegisterMediaJobTools(server, mediaSocket); err != nil {
 		return nil, err
 	}
+	RegisterDownloadJobTools(server, downloads)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	serverT, clientT := mcp.NewInMemoryTransports()

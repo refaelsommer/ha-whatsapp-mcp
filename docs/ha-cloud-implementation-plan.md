@@ -1840,3 +1840,25 @@ The run is confirmed in progress, not passed. It builds/tests both architectures
 and does not publish or deploy. Patch-file whitespace checks report the ordinary
 unified-diff context marker before Go tabs; patch application and all Go tests
 succeeded without changing that required context.
+
+### Native send-ID acceptance passed; archive reconciliation primitives added
+
+Run 47366353148 completed successfully on ARM64 and AMD64 for exact source
+`a6fb7d43ee35ec711953ff8d137aa86c0096144b`, reactions enabled. Both jobs passed,
+including their Python, Go/TLS/catalog, bounded storage and candidate image
+checks. It does not cover the newer archive-verifier work below or claim live
+WhatsApp/Pi/Dot evidence. The large-payload benchmark was deliberately disabled.
+
+The newer source adds an unexposed separately approved exact-message archive
+verifier. Its targeted Go test passed 38 A/B scenarios: exact match, missing or
+foreign message, sender ownership, send/read time boundaries, edit/deletion/
+expiry, document kind/reference and file metadata mismatches. Evidence means an
+archived outgoing attempt, not recipient delivery or downloaded-byte integrity.
+
+A trusted ledger operation records fresh matching evidence, retaining original
+unknown state and evidence in an audit table. Seven targeted ledger tests and
+the full 205-test local Python suite pass, covering restart/compaction retries,
+conflicting/stale/foreign evidence and refusal to backfill historical identities.
+Private verifier-to-ledger wiring and read-scope provisioning remain pending.
+Neither primitive is exposed by MCP/RPC or a live listener. No live scopes,
+recipient lists, installed versions or notifications changed.

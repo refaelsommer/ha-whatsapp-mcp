@@ -63,6 +63,9 @@ class MediaLedger:
                 job TEXT PRIMARY KEY, account TEXT NOT NULL,
                 message_id TEXT NOT NULL, fingerprint TEXT NOT NULL,
                 UNIQUE(account,message_id))''')
+            self.db.execute('''CREATE TABLE IF NOT EXISTS archive_reconciliations (
+                job TEXT PRIMARY KEY, previous_state TEXT NOT NULL,
+                evidence TEXT NOT NULL, recorded_at INTEGER NOT NULL)''')
             with self.db:
                 self.db.execute("UPDATE transfers SET state='interrupted' WHERE state IN ('receiving','verified')")
                 self.db.execute("UPDATE transfers SET state='unknown_outcome' WHERE state='dispatching'")
@@ -276,6 +279,43 @@ class MediaLedger:
                     raise TransferError('Dispatch identity already reserved') from None
             self.db.execute("UPDATE transfers SET state='dispatching' WHERE job=?", (job,))
             return True
+
+    def record_archive_send(self, account, job, fingerprint, evidence):
+        """Trusted internal result from a separately authorized archive verifier.
+
+        Never accept this dictionary from MCP/tool callers or operator guesses.
+        The provider wiring is not implemented yet. This records an archived
+        outgoing attempt, not recipient delivery, and cannot authorize a resend.
+        """
+        fields = {'account', 'approval', 'grant_fingerprint', 'message_id', 'sent_at', 'observed_at'}
+        if type(evidence) is not dict or set(evidence) != fields:
+            raise TransferError('Invalid archive evidence')
+        identifier(evidence['approval'])
+        if (evidence['account'] != account or evidence['grant_fingerprint'] != fingerprint
+                or type(evidence['sent_at']) is not int or type(evidence['observed_at']) is not int):
+            raise TransferError('Archive evidence binding mismatch')
+        encoded = json.dumps(evidence, sort_keys=True, separators=(',', ':'))
+        with self.lock, self.db:
+            row = self._row(account, job)
+            identity = self.dispatch_identity(account, job, fingerprint)
+            if identity is None or identity != evidence['message_id']:
+                raise TransferError('Archive evidence requires original dispatch identity')
+            previous = self.db.execute('SELECT evidence FROM archive_reconciliations WHERE job=?', (job,)).fetchone()
+            if previous is not None:
+                if previous['evidence'] != encoded or row['state'] != 'succeeded' or row['receipt'] != identity:
+                    raise TransferError('Conflicting archive reconciliation')
+                return self._view(row)
+            admission = self.db.execute('SELECT accepted_at FROM admissions WHERE job=?', (job,)).fetchone()
+            now = int(self.clock())
+            if (row['state'] != 'unknown_outcome' or admission is None
+                    or not admission['accepted_at'] <= evidence['sent_at'] <= row['expires']
+                    or not now - 60 <= evidence['observed_at'] <= now
+                    or evidence['sent_at'] > evidence['observed_at']):
+                raise TransferError('Archive evidence stale or ineligible')
+            self.db.execute('INSERT INTO archive_reconciliations VALUES (?,?,?,?)',
+                            (job, row['state'], encoded, now))
+            self.db.execute("UPDATE transfers SET state='succeeded',receipt=? WHERE job=?", (identity, job))
+            return self._view(self._row(account, job))
 
     def finish(self, account, job, receipt=None):
         if receipt is not None: identifier(receipt)

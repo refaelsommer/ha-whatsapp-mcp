@@ -103,3 +103,29 @@ Before using this for reconciliation, implementation must:
 
 The existing replacement-intent guard remains necessary until these steps are
 implemented and tested. Ordinary upstream writes remain outside this mechanism.
+
+## Unexposed archive reconciliation candidate
+
+A Go verifier now accepts a separate exact-message read grant and original send
+declaration. It checks only the account's bound recipient/message ID, sender
+ownership, original send interval, document metadata and deletion/edit/expiry.
+It requires matching archived size, SHA-256, filename, MIME type and caption.
+Missing or mismatched records return no evidence. A separate read window is
+required even when the original send grant has expired.
+
+Evidence means an archived outgoing attempt, not recipient delivery/read status
+or independently downloaded file integrity. Output contains account, approval,
+grant fingerprint, message ID and send/observation times; no recipient, media
+keys, URLs or payload. Local tests cover 19 scenarios per account.
+
+The internal `record_archive_send` ledger operation atomically records matching
+fresh evidence and the previous unknown state in an audit table, then records
+success with the original reserved ID. Identical retries survive restart and
+compaction. Foreign, conflicting, stale and historical unbound results fail.
+First recording requires evidence observed within the preceding 60 seconds.
+
+These primitives are not exposed through MCP or RPC. Never accept their evidence
+dictionary from Dot, pasted reports or tool arguments. The protected provider
+connection and operator read-scope configuration are still pending. The earlier
+read-only review command cannot perform this mutation; neither primitive is
+enabled by a live listener.

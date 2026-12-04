@@ -86,6 +86,49 @@ class DispatchLedgerTests(unittest.TestCase):
         self.assertEqual(self.ledger.status('person-a', job)['state'], 'verified')
         self.assertIsNone(self.ledger.dispatch_identity('person-a', job, 'a'*64))
 
+    def test_verified_archive_result_preserves_unknown_history_and_retry(self):
+        job, fingerprint = self.ready()
+        self.ledger.claim('person-a', job, fingerprint, bind_dispatch_identity=True)
+        self.ledger.finish('person-a', job)
+        evidence = dict(account='person-a', approval='fresh_read', grant_fingerprint=fingerprint,
+                        message_id=planned_message_id(fingerprint), sent_at=1100, observed_at=1100)
+        result = self.ledger.record_archive_send('person-a', job, fingerprint, evidence)
+        self.assertEqual(result['state'], 'succeeded')
+        self.assertEqual(result['receipt'], evidence['message_id'])
+        self.assertEqual(self.ledger.record_archive_send('person-a', job, fingerprint, evidence), result)
+        record = self.ledger.db.execute('SELECT * FROM archive_reconciliations WHERE job=?', (job,)).fetchone()
+        self.assertEqual(record['previous_state'], 'unknown_outcome')
+        self.assertEqual(record['recorded_at'], 1100)
+        self.ledger.compact()
+        self.ledger.close()
+        self.ledger = MediaLedger(self.directory, clock=lambda: 5000)
+        self.assertEqual(self.ledger.record_archive_send('person-a', job, fingerprint, evidence), result)
+        self.assertFalse(self.ledger.claim('person-a', job, fingerprint, bind_dispatch_identity=True))
+        with self.assertRaises(TransferError):
+            self.ledger.record_archive_send('person-a', job, fingerprint, dict(evidence, approval='different'))
+
+    def test_unverified_stale_foreign_and_historical_results_cannot_resolve(self):
+        job, fingerprint = self.ready()
+        self.ledger.claim('person-a', job, fingerprint, bind_dispatch_identity=True)
+        self.ledger.finish('person-a', job)
+        evidence = dict(account='person-a', approval='fresh_read', grant_fingerprint=fingerprint,
+                        message_id=planned_message_id(fingerprint), sent_at=1100, observed_at=1100)
+        for change in ({'account':'person-b'}, {'grant_fingerprint':'b'*64}, {'message_id':'wrong'},
+                       {'sent_at':1099}, {'sent_at':1401}, {'sent_at':True}, {'observed_at':1039},
+                       {'observed_at':1101}, {'extra':True}):
+            with self.assertRaises(TransferError):
+                self.ledger.record_archive_send('person-a', job, fingerprint, dict(evidence, **change))
+            self.assertEqual(self.ledger.status('person-a', job)['state'], 'unknown_outcome')
+        with self.assertRaises(TransferError):
+            self.ledger.record_archive_send('person-b', job, fingerprint, dict(evidence, account='person-b'))
+        legacy, legacy_fp = self.ready('person-b')
+        self.ledger.claim('person-b', legacy, legacy_fp)
+        self.ledger.finish('person-b', legacy)
+        with self.assertRaises(TransferError):
+            self.ledger.record_archive_send('person-b', legacy, legacy_fp,
+                dict(evidence, account='person-b', grant_fingerprint=legacy_fp, message_id=planned_message_id(legacy_fp)))
+        self.assertEqual(self.ledger.db.execute('SELECT count(*) FROM archive_reconciliations').fetchone()[0], 0)
+
 
 if __name__ == '__main__':
     unittest.main()

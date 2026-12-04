@@ -71,7 +71,8 @@ no questions or blocked status while independent work remains.
   of constrained fields before backend dispatch; all five local Go suites pass.
   Added 32 A/B synthetic dispatch/denial cases for reactions, edits, deletions
   and read receipts, including lost confirmations without automatic resends.
-  All five local Go package suites pass; native revalidation is pending.
+  All five local Go package suites pass. Native run 47387869069 passed both
+  architectures and both PostgreSQL jobs for this coverage.
   Native validation of this parser correction passed run 47374825551 on both
   architectures, including both PostgreSQL jobs.
   Identical reaction event identities with conflicting payloads now converge to

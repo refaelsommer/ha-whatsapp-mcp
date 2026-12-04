@@ -2836,3 +2836,7 @@ Eight targeted fixtures pass, including an abrupt child-process exit. All 337
 local Python tests passed. MCP/worker participation, authenticated controller
 IPC, Supervisor observations and invocation buffering are still unfinished; this
 library neither controls live services nor establishes a real maintenance barrier.
+
+Native run `47399026450` is queued for
+`ab73a2ec932d6d75d3d5d3d4893200e4af241d24`, including the durable maintenance
+gate fixtures. Result pending; no image publication, runtime wiring or deployment.

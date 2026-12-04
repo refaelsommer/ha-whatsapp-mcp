@@ -64,6 +64,26 @@ class ReadGateway:
         self._bindings = MappingProxyType(registry)
         self._clock = clock or (lambda: datetime.now(timezone.utc))
 
+    def catalog(self, account):
+        binding = self._bindings.get(account)
+        if binding is None or not binding.scope.enabled or self._clock() >= utc(binding.scope.expires_at):
+            return []
+        reference = {'type': 'string', 'enum': [binding.scope.chat_ref]}
+        tools = []
+        for name in ('approved_chat_identity', 'approved_chat_messages'):
+            properties = {'chat_ref': reference}
+            required = ['chat_ref']
+            if name == 'approved_chat_messages':
+                properties.update(since={'type': 'string', 'description': 'Whole-second UTC timestamp within approved interval'},
+                                  until={'type': 'string', 'description': 'Exclusive whole-second UTC timestamp within approved interval'},
+                                  limit={'type': 'integer', 'minimum': 1, 'maximum': 20, 'default': 5})
+                required += ['since', 'until']
+            tools.append({'name': name,
+                'description': 'Read only the explicitly approved chat. No write permission. Approval expires; account routing is server controlled.',
+                'inputSchema': {'type': 'object', 'properties': properties, 'required': required, 'additionalProperties': False},
+                'annotations': {'readOnlyHint': True, 'destructiveHint': False, 'idempotentHint': True, 'openWorldHint': False}})
+        return tools
+
     def _authorize(self, account, name, args):
         if not isinstance(account, str) or account not in self._bindings:
             raise ReadDenied('Read scope unavailable')

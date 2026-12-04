@@ -296,4 +296,9 @@ container builds, configuration wiring and owner-approved activation remain pend
 - [x] Verify Python transport/policy against two real patched Go MCP handlers
   over TLS using synthetic stores and separate bearer tokens.
 - [x] Add a reproducible pinned-source integration runner and native CI step.
-- [ ] Verify that new CI step on both runner architectures.
+- [x] Verify that new CI step on both runner architectures (47304946283).
+
+- [x] Implement disabled-by-default account read configuration, packaging and dispatch.
+- [x] Test disabled/expired grants, account isolation and sanitized config failures (53 local tests).
+- [x] Document exact activation fields and rollback in [read activation](cloud-read-activation.md).
+- [ ] Build/retest this startup-wired candidate before requesting live activation approval.

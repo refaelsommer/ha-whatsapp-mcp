@@ -14,8 +14,28 @@ options:
   person_a_runtime_key: ""
   person_b_tunnel_id: ""
   person_b_runtime_key: ""
+  person_a_read_enabled: false
+  person_b_read_enabled: false
 schema:
   person_a_tunnel_id: str
   person_a_runtime_key: password
   person_b_tunnel_id: str
   person_b_runtime_key: password
+  person_a_read_enabled: bool?
+  person_a_read_upstream_url: str?
+  person_a_read_token: password?
+  person_a_read_ca_pem: str?
+  person_a_read_chat_ref: str?
+  person_a_read_canonical_jid: str?
+  person_a_read_since: str?
+  person_a_read_until: str?
+  person_a_read_expires_at: str?
+  person_b_read_enabled: bool?
+  person_b_read_upstream_url: str?
+  person_b_read_token: password?
+  person_b_read_ca_pem: str?
+  person_b_read_chat_ref: str?
+  person_b_read_canonical_jid: str?
+  person_b_read_since: str?
+  person_b_read_until: str?
+  person_b_read_expires_at: str?

@@ -307,3 +307,5 @@ Synthetic cloud test schemas and Dot handoff: [acceptance guide](docs/synthetic-
 Account migration / new Dot setup: [end-to-end account migration](docs/cloud-account-migration.md).
 
 Cloud synthetic acceptance: [verified results](docs/cloud-synthetic-results-2026-12-04.md). Next: [production scope and recovery plan](docs/cloud-production-stages.md), requiring explicit approval before live access.
+
+Candidate read setup: [explicit approval and activation](docs/cloud-read-activation.md). Disabled by default; not deployed.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Wire optional per-account approved reads into startup, catalog and dispatch; defaults remain synthetic-only. Add exact activation/rollback documentation and four config tests.
+
 - Prepare the opt-in upstream single-chat identity patch for both account builds; not enabled or released.
 
 - Add offline bounded HTTPS read transport with JSON/SSE and local TLS tests; single-chat identity endpoint and startup integration remain pending.

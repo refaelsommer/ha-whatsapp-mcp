@@ -574,3 +574,12 @@ approved source/time interval per account, after offline implementation and test
 Do not treat synthetic writes as production authorization. Jobs currently vanish
 on restart; durable metadata, uncertain-send reconciliation and large-file
 transport require further implementation. 2 GB transfers remain unproven.
+
+## Unreleased scoped-read candidate
+
+Source now supports optional approved read scopes, disabled by default. This is
+not deployed live access. Before configuring any scope, use the complete guide:
+https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/cloud-read-activation.md
+It lists every HA option, tool contract, limit, owner approval and rollback step.
+Do not enter upstream credentials or enable scopes until the candidate build
+and the owner-approved activation stage are ready.

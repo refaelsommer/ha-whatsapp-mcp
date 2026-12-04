@@ -21,6 +21,7 @@ options:
   mcp_token: ""
   tls_host: ""
   allow_send: false
+  cloud_read_identity: false
   allowed_recipients: ""
   slack_webhook: ""
   slack_watch_chat: ""
@@ -33,6 +34,7 @@ schema:
   mcp_token: password?
   tls_host: str?
   allow_send: bool
+  cloud_read_identity: bool?
   allowed_recipients: str?
   slack_webhook: password?
   slack_watch_chat: str?

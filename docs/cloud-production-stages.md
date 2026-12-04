@@ -1,6 +1,6 @@
 # Production cloud migration: scope, approval and recovery
 
-Status: **offline read policy implemented; HTTPS transport implemented offline; identity patch added; live wiring pending**. Applies separately
+Status: **offline read policy implemented; HTTPS transport implemented offline; disabled-by-default startup wiring implemented; release/activation pending**. Applies separately
 to Person A and Person B. Synthetic cloud acceptance passed on 2026-12-04; see
 [the evidence](cloud-synthetic-results-2026-12-04.md). No approval to read or write
 WhatsApp is inferred from those tests or from permission-free synthetic writes.
@@ -288,3 +288,17 @@ and writes. No live WhatsApp session or HA connection is used.
 The integration passed locally with Go 1.27.3. It is included in the native
 ARM64/AMD64 pilot CI workflow; CI evidence will be recorded after execution.
 This verifies protocol compatibility, not live permission or deployment.
+
+## Candidate startup wiring checkpoint
+
+The gateway now packages the read policy/transport and loads optional account
+read settings from protected HA options. Defaults expose only the seven existing
+tools. Each approved active account adds two scoped read tools; other accounts
+remain unchanged. Four new configuration/dispatch tests bring the local total to
+53. The earlier real-server/native integration CI passed on both architectures
+([run 47304946283](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47304946283));
+the newer startup wiring needs its own CI run.
+
+Exact fields, schemas, limits, rollout and rollback are documented in
+[read activation](cloud-read-activation.md). Installed versions and live options
+are unchanged. No owner approval for live sources has been obtained.

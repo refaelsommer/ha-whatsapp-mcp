@@ -3897,3 +3897,7 @@ suite: **536 passed**; `git diff --check` passed. No live HA paths or grants cha
 
 Acknowledged-shutdown native run `47425705427` completed successfully. Strict-exit
 run `47426354681` remains in progress.
+
+Required-media supervision native run `47426877067` dispatched for source
+`2fa0ed6f620b309b762a996da7d137b839bea9dc`. Result pending; no publication,
+HA deployment, permission change or notification.

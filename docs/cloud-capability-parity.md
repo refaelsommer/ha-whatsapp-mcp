@@ -160,6 +160,11 @@ is intentionally not marked complete on storage-only evidence.
       matches are relevance-ranked and cannot advance a contiguous checkpoint.
       All five local Go package suites passed. Independent general cloud
       acceptance remains required.
+      Sixteen additional A/B TLS metadata cases cover contact/group identity,
+      number checks and exact profile-image bytes, alias remapping, expiry,
+      case-variant/missing constraints and blocked broad-lookup fallback.
+      Contact/profile/number recipient gates and group-info's distinct read
+      policy are tested separately; synthetic fixtures grant no live access.
 - [ ] Forwarding checks both source-read and destination-send permissions.
       Synthetic SDK acceptance now passes for both accounts: exact source chat,
       message ID and destination constraints; omitted/changed fields denied before

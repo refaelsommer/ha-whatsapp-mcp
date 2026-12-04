@@ -630,3 +630,28 @@ authorized. It does not send text or mark messages read.
 These tools do not use the media job retry protocol. A provider effect may have
 occurred before an error or archive update failure; reconcile through separately
 approved evidence rather than assuming nothing happened and repeating it.
+
+
+### Identity, group and profile reads
+
+Use an explicit read grant for the exact identity and account. The backend's
+recipient list is not a universal read-source filter:
+
+| Tool | Inputs and result | Boundary |
+| --- | --- | --- |
+| `contact_info` | `jid`; returns `contact` including available identity/profile fields. | Also enforces backend recipient policy, even in read-only mode. |
+| `get_profile_picture` | `jid`, optional boolean `preview`; returns MCP media content, including image bytes when available. | Also enforces recipient policy. Full image and preview are different argument values; do not change a granted preview choice. An unavailable/hidden picture is not permission to try other identities. |
+| `group_info` | `chat_jid`; returns `group`, which can include members and roles. | Requires an exact cloud source grant. Upstream does not apply the send-recipient allowlist to this read; do not infer safety from that list or permission from unrelated group-admin tools. |
+| `check_number` | `phones`, at most 10 verified international phone-number inputs; returns `numbers` with registration results. | Also enforces recipient policy before lookup. Exact cloud array constraints still apply before upstream normalization/deduplication. It is not a directory-enumeration tool. |
+
+AUTO references work in the supported identifier fields (`jid`, `chat_jid`) and
+remain account-local. `check_number.phones` is a phone-number input, not an alias
+field: do not insert an AUTO tag or guess a phone from a display name/LID. If the
+needed verified phone or scope is unavailable, report the limitation.
+
+`search_contacts` performs a substring search across names/push names/numbers;
+it has no exact-identity filter or result-limit input. It can return several
+contacts for one query. `list_chats` is likewise not a substitute for an exact
+identity grant. Do not broaden to either tool when an approved identity lookup
+fails. Provider identity metadata, profile bytes and group membership remain
+private even though these tools do not send messages.

@@ -2613,3 +2613,19 @@ a Unicode joiner; no runtime Unicode behavior was changed.
 Native run `47393244147` is queued for `68263bdd9d5191b52775cadceea2c6f79a220197`,
 including status/call and chat-action tests. No result is claimed yet; no image
 publication or live deployment is part of this run.
+
+
+### Identity and profile source coverage — December 4
+
+Added 16 synthetic A/B TLS cases for contact info, group info, number lookup and
+profile pictures, preserving original schemas/results. Checks include exact
+account-local aliases, recipient-policy differences, image bytes/preview flag,
+blocked directory fallback, missing/case-variant arguments and expiry. Alias
+remapping tests restore the approved mapping before expiry checks so those denials
+cannot pass merely because the alias still points elsewhere. The archive test
+uses the same stronger expiry setup. Invocation-derived recipient authorization
+is explicitly off for the static-allowlist fixture; these tests do not change
+live invocation behavior. Dot guidance documents phone-versus-AUTO fields and
+which metadata tools also apply recipient policy. All five local Go package
+suites passed after those final fixture changes. Native validation of these
+new metadata cases remains pending; no real identities were looked up.

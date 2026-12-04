@@ -148,6 +148,7 @@ func TestCloudArchivePagingAndSearchIsolation(t *testing.T) {
 			if !call(t, client, "search_messages", search, nil).IsError {
 				t.Fatal("remapped alias exposed foreign results")
 			}
+			writeAlias(t, aliasPath, alice)
 			clock.Store(start.Add(time.Minute).Unix())
 			if !call(t, client, "search_messages", search, nil).IsError {
 				t.Fatal("expired search accepted")

@@ -327,3 +327,20 @@ backend details or credentials. Compare trusted baselines through the rollout
 journal only after verifying image/profile completeness, actual maintenance and
 recovery. This command alone does not authorize an upgrade or confirm live health.
 No live execution of this command has been performed as part of implementation.
+
+### Local admin review preview (uninstalled)
+
+The candidate module `candidates/setup-admin/panel.mjs` defines
+`wa-cloud-setup-review`. It expects HA's `hass` property and
+`panel.config.bindings` with exact `person-a`, `person-b`, `gateway` keys, each
+containing `slug` and `repository`. It imports the adjacent
+`supervisor-read.mjs`. Only explicit refresh invokes read-only Supervisor calls.
+It does not install apps, modify permissions or prove WhatsApp connectivity.
+
+For local synthetic preview, copy those two modules and
+`tests/fixtures/setup-admin.html` (as `index.html`) to a temporary directory, then
+serve only that directory on loopback. Never serve the repository or private
+configuration directory. The fixture supplies synthetic `hass` data; it is not
+a production HA entry point. Actual registration needs an approved HA custom
+panel with administrator-only access and compatibility verification. Do not
+inject this module into the gateway's static ingress page.

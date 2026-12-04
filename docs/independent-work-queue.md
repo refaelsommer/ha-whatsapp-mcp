@@ -766,3 +766,11 @@ native CI wiring. Next: integrate the read review in an uninstalled local custom
 panel candidate, verify rendering and actual admin/connection behavior in a
 synthetic harness, then connect durable consent/coordinator work. No write control
 or cloud-visible management method exists.
+
+- [x] Build and locally inspect the explicit-refresh HA admin review candidate
+  with synthetic A/B/gateway data. Desktop/mobile, admin/context loss, invalid
+  binding and error-redaction checks passed; 8 adapter tests passed. Adapter
+  native run `47444226640` passed both architectures.
+- [ ] Validate custom-panel registration against the actual HA frontend during
+  approved deployment; add durable consent/rollout integration before exposing
+  installation or upgrade controls. Candidate has no mutation controls.

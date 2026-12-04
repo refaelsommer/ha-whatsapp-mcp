@@ -35,6 +35,7 @@ Historical entries below retain their original dates and do not renew grants.
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
 | Operator preservation source | Explicit source inventories, private-file HMAC reader, bound Supervisor snapshots, two-pass drift checks and private-stdin operator command. Full synthetic file-to-journal pipeline passed both architectures in `47441785459`; command implementation run `47442373200` passed; expanded private-stdin/key entry-point run `47442672862` passed both architectures. | Exact deployed source/profile/root bindings, actual private state and source authenticity, maintenance/recovery/health evidence and trusted rollout integration. No operator command has run against live HA. |
 | Unpublished managed-runtime source | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest local Python suite: 628 passed, 1 Linux-only skip; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Latest native result, complete lifecycle fault acceptance, reviewed publication/cutover and actual Pi/runtime coverage before claiming a held live barrier. These changes are not in published 0.1.33 images. |
+| HA admin review candidate | Explicit-refresh custom element and bounded Supervisor read adapter; 8 Node tests and synthetic desktop/mobile browser checks passed. Adapter native run `47444226640` passed both architectures. | Actual HA registration/compatibility, durable consent/coordinator integration and approved deployment. No install/update controls or live reads. |
 | Optional setup panel source | Explicit candidate-only ingress profile; fixed generic route view; supervised UID/GID 65531 with no supplementary groups/effective capabilities; private data/options prerequisite. Native identity run `47438218861`, storage-prerequisite run `47438620216` and actual private-file denial probe `47438969624` passed both architectures. | Trusted full setup observations, external coordinator/consent wiring and actual HA provisioning/ingress acceptance. No panel image published or installed. |
 | Unpublished recovery source | Authenticated ticket origin, bounded correlated inspection, explicit unknown/terminal invocation review, saved exact requests and offline resume command. The preceding native runs through `47427562450` passed; no automatic replay or admission release. | Trusted supervisor/runtime-outcome review, orphan/unattributed ticket procedures, operational recovery UI and actual Pi failure/recovery evidence. |
 | Media/storage | Synthetic round trips, local/native storage and recovery fixtures; historical 35-byte live round trips. | Progressive actual cloud transfer measurements, Pi physical cleanup/resource inspection and approved fault/restart recovery. No two-way 2 GB claim. |
@@ -4656,3 +4657,21 @@ Frontend read adapter native run `47444226640` is active on exact source
 `105644164edc853d8ca504369dc4b0692c41c78a`, including the new Node suite on
 both architecture runners. No result is assumed before completion. No live
 administrative calls, publication, deployment or HA notifications occurred.
+
+### HA admin review UI candidate verified locally
+
+`candidates/setup-admin/panel.mjs` presents Person A/B and the gateway using the
+bounded read adapter. No requests occur before explicit refresh. Admin/context
+loss clears observations and prevents subsequent requests or late-result display.
+Invalid bindings fail before I/O; backend errors remain generic; private options
+never enter display content. All source-derived values use textContent.
+
+Synthetic browser fixture `tests/fixtures/setup-admin.html` passed at 1280×900
+and 390×844: six exact inventory reads, admin denial, disconnection during a
+read, invalid bindings, generic errors and no secret display or horizontal
+overflow. Both layouts were visually inspected. The isolated browser/server
+were closed afterward. The only console error was the fixture's absent favicon.
+Eight adapter tests passed; preceding adapter native run `47444226640` passed.
+This is an uninstalled UI candidate, not actual HA compatibility or live health
+evidence. Registration, approved deployment and durable rollout controls remain
+separate work; existing apps, versions and permissions are unchanged.

@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Synthetic HA setup panel</title>
+<style>body{margin:0}</style><wa-cloud-setup-review></wa-cloud-setup-review>
+<script type="module">
+import '/panel.mjs';
+const panel = document.querySelector('wa-cloud-setup-review');
+const roles = ['person-a','person-b','gateway'];
+const bindings = Object.fromEntries(roles.map(role => [role,{slug:'fixture_'+role.replaceAll('-','_'),repository:'fixture_repo'}]));
+let admin = true; let connected = true;
+const fixture = window.fixture = {calls:[],fail:false,delay:0,bindings,panel};
+async function callWS(packet) {
+  fixture.calls.push(packet);
+  if (fixture.delay) await new Promise(resolve => setTimeout(resolve, fixture.delay));
+  if (fixture.fail) throw new Error('PRIVATE_BACKEND_ERROR');
+  const role = roles.find(role => packet.endpoint.includes(bindings[role].slug));
+  return {...bindings[role],installed:true,available:true,state:'started',version:role==='gateway'?'0.0.8':'0.1.30',version_latest:role==='gateway'?'0.0.11':'0.1.33',options:{token:'PRIVATE_TOKEN'}};
+}
+const apply = () => { panel.hass = {user:{id:'fixture-admin',is_admin:admin},connection:{connected},callWS}; };
+fixture.setAdmin = value => {admin=value;apply();};
+fixture.setConnected = value => {connected=value;apply();};
+fixture.resetBindings = () => {panel.panel={config:{bindings}};};
+fixture.resetBindings();apply();
+</script></html>

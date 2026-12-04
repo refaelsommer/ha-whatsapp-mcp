@@ -1,0 +1,10 @@
+# Changelog
+
+## 0.0.2
+
+- Wait for local health readiness before launching either tunnel client.
+- Fail closed and clean up if the local server exits or fails to become ready.
+
+## 0.0.1
+
+- Isolated Person A/B health-only connectivity pilot.

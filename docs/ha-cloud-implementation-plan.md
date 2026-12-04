@@ -11,7 +11,12 @@ No completed media payload may remain in the MCP/HA storage.
 
 Implementation started. ARM64/AMD64 container checks passed; the executable and
 container MCP response were verified on both architectures. Local protocol and
-supervisor tests pass. No live tunnel or WhatsApp route has been deployed.
+supervisor tests pass. Two tunnel identities and restricted runtime credentials
+were provisioned, and the separate HA pilot was installed. No WhatsApp route
+has been deployed. Initial live startup exposed a server-readiness race; 0.0.2
+waits for local health before starting either tunnel. Plugin registration and
+independent Dot cloud health calls remain unverified. Pilot runtime keys expire
+on 2027-01-03; renew securely before that date if the pilot remains in use.
 Current checkpoint: Handoff 0 — tunnel/plugin provisioning and account eligibility.
 The read-only pilot is a new HA app; it does not replace either existing app.
 Research and constraints: [architecture research](ha-always-on-research.md).
@@ -25,7 +30,9 @@ Research and constraints: [architecture research](ha-always-on-research.md).
 - [x] Validate local protocol, account routing, invalid inputs and supervisor shutdown.
 - [x] Build both container architectures and verify executable/container health (CI run 47290594234).
 - [ ] Publish prebuilt release images if selected; pilot currently uses HA source builds.
-- [ ] Provision two tunnel identities and restricted runtime credentials.
+- [x] Provision two tunnel identities and restricted runtime credentials (Tunnels Read/Use only).
+- [x] Install the isolated HA pilot with boot/watchdog enabled.
+- [ ] Deploy and verify the 0.0.2 startup-readiness correction.
 - [ ] Connect two approved private plugins to the intended Dot account.
 - [ ] Dot calls each health tool from cloud with the Mac disconnected.
 - [ ] Slack wake independently calls both connections; nonce/account match.

@@ -38,8 +38,9 @@ class PilotTests(unittest.TestCase):
         children=[MagicMock(),MagicMock(),MagicMock()]
         children[0].poll.return_value=1
         for child in children[1:]:child.poll.return_value=None
-        with patch.object(runner.Path,'read_text',return_value=json.dumps(options)), patch.object(runner.signal,'signal'), patch.object(runner.subprocess,'Popen',side_effect=children) as spawn:
+        with patch.object(runner.Path,'read_text',return_value=json.dumps(options)), patch.object(runner.signal,'signal'), patch.object(runner,'wait_for_server') as ready, patch.object(runner.subprocess,'Popen',side_effect=children) as spawn:
             self.assertEqual(runner.main(),1)
+        ready.assert_called_once_with(children[0])
         for i,account in enumerate(('a','b'),1):
             call=spawn.call_args_list[i]
             self.assertIn('http://127.0.0.1:8090/person-'+account+'/mcp',call.args[0])
@@ -47,3 +48,20 @@ class PilotTests(unittest.TestCase):
             self.assertEqual(call.kwargs['env']['CONTROL_PLANE_API_KEY'],'test-key-'+account)
             children[i].terminate.assert_called_once()
             children[i].wait.assert_called_once()
+
+    def test_wait_for_server_retries_and_fails_on_exit(self):
+        child=MagicMock();child.poll.return_value=None
+        response=MagicMock();response.__enter__.return_value.read.return_value=b'{"status":"local_server_running"}'
+        with patch.object(runner,'urlopen',side_effect=[OSError('not ready'),response]) as probe, patch.object(runner.time,'sleep'):
+            runner.wait_for_server(child)
+            self.assertEqual(probe.call_count,2)
+        child.poll.return_value=1
+        with self.assertRaises(RuntimeError):runner.wait_for_server(child)
+
+    def test_server_failure_never_starts_tunnels(self):
+        options={f'person_{a}_{k}':v for a in ('a','b') for k,v in [('tunnel_id','tunnel_'+a*32),('runtime_key','test-key')]}
+        child=MagicMock();child.poll.return_value=None
+        with patch.object(runner.Path,'read_text',return_value=json.dumps(options)), patch.object(runner.signal,'signal'), patch.object(runner,'wait_for_server',side_effect=RuntimeError), patch.object(runner.subprocess,'Popen',return_value=child) as spawn:
+            self.assertEqual(runner.main(),1)
+            self.assertEqual(spawn.call_count,1)
+        child.terminate.assert_called_once()

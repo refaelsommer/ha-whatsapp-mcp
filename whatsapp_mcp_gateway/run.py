@@ -1,5 +1,6 @@
 """Supervise two isolated tunnel routes; credentials travel through environment."""
 import json,os,re,signal,subprocess,sys,time
+from urllib.request import urlopen
 from pathlib import Path
 
 
@@ -15,6 +16,17 @@ def settings(options):
     return result
 
 
+def wait_for_server(child, timeout=30):
+    deadline=time.monotonic()+timeout
+    while child.poll() is None and time.monotonic()<deadline:
+        try:
+            with urlopen('http://127.0.0.1:8090/health',timeout=1) as response:
+                if json.load(response)=={'status':'local_server_running'}:return
+        except (OSError,ValueError):pass
+        time.sleep(0.1)
+    raise RuntimeError('Local pilot did not become ready')
+
+
 def main():
     try:accounts=settings(json.loads(Path('/data/options.json').read_text()))
     except (ValueError,OSError):
@@ -27,12 +39,16 @@ def main():
     signal.signal(signal.SIGTERM,stop);signal.signal(signal.SIGINT,stop)
     try:
         children.append(subprocess.Popen([sys.executable,'/app/pilot.py']))
+        wait_for_server(children[0])
         for account,tunnel,key in accounts:
             env=dict(os.environ,CONTROL_PLANE_API_KEY=key)
             children.append(subprocess.Popen(['/usr/local/bin/tunnel-client','run',
                 '--control-plane.tunnel-id',tunnel,'--mcp.server-url','http://127.0.0.1:8090/person-'+account+'/mcp',
                 '--health.listen-addr','127.0.0.1:0'],env=env))
         while all(child.poll() is None for child in children):time.sleep(1)
+        return 1
+    except RuntimeError:
+        print('Local pilot did not become ready; tunnel clients were not started.',flush=True)
         return 1
     finally:
         stop()

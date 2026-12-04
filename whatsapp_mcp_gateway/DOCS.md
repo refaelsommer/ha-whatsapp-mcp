@@ -61,3 +61,12 @@ Upstream licensing: https://github.com/openai/tunnel-client/blob/master/LICENSE
 Architecture and implementation tracking are in the repository's
 `docs/ha-cloud-implementation-plan.md`. This is a pilot, not a completed
 always-on WhatsApp deployment.
+
+## Startup readiness
+
+Version 0.0.2 waits up to 30 seconds for the local health server before launching
+either tunnel client. A running HA container alone does not prove connectivity.
+If logs report `startup catalog failed; control-plane polling disabled`, check
+local server readiness and update the pilot before attempting plugin registration.
+Use separate restricted runtime keys with Tunnels Read/Use only, and record their
+expiration privately. Renew before expiration; never paste keys into Dot or docs.

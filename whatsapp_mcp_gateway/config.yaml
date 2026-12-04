@@ -1,5 +1,5 @@
 name: WhatsApp MCP Cloud Pilot (Person A and Person B)
-version: "0.0.1"
+version: "0.0.2"
 slug: whatsapp_mcp_cloud_pilot
 description: Read-only private tunnel connectivity pilot; no WhatsApp access.
 arch:

@@ -19,6 +19,68 @@ import (
     "github.com/StephanMeijer/whatsapp-mcp/internal/storetest"
 )
 
+// This intentionally demonstrates the current backend scope, not a desired
+// cloud permission: a write-recipient list does not restrict archive reads.
+// Keep this evidence until a separately scoped cloud endpoint is implemented.
+func TestDirectRoutingReadScopeAudit(t *testing.T) {
+    ctx := context.Background()
+    unrelated := "31600000099@s.whatsapp.net"
+    for _, readOnly := range []bool{false, true} {
+        st := storetest.New(t)
+        if err := st.Save(ctx, []store.Chat{{JID:alice},{JID:unrelated}}, []store.Message{
+            {ChatJID:unrelated,MessageID:"scope-audit",SenderJID:unrelated,Timestamp:1796376600,Text:"synthetic scope fixture"},
+        }); err != nil { t.Fatal(err) }
+        pol, err := newPolicy(Options{ReadOnly:readOnly,AllowRecipients:[]string{alice},Logger:slog.New(slog.DiscardHandler)})
+        if err != nil { t.Fatal(err) }
+        backend := &tools{wa:&fakeWA{},store:st,policy:pol}
+        if _, err := pol.checkRecipient(ctx,backend.wa,unrelated); err == nil {
+            t.Fatal("audit fixture must deny writes to the unrelated recipient")
+        }
+        _, messages, err := backend.listMessages(ctx,nil,ListMessagesIn{ChatJID:unrelated,Limit:10})
+        if err != nil || len(messages.Messages) != 1 || messages.Messages[0].ID != "scope-audit" {
+            t.Fatalf("backend read behavior changed: review the direct-routing scope audit: %v",err)
+        }
+        _, matches, err := backend.searchMessages(ctx,nil,SearchMessagesIn{Query:"synthetic",Limit:10})
+        if err != nil || len(matches.Messages) != 1 || matches.Messages[0].ChatJID != unrelated {
+            t.Fatalf("backend global-search scope changed: review cloud policy: %v",err)
+        }
+    }
+}
+
+func TestDirectTunnelTransportOverTLS(t *testing.T) {
+    if os.Getenv("CLOUD_TEST_TUNNEL_BINARY") == "" { t.Skip("optional pinned tunnel binary not supplied") }
+    repo := os.Getenv("CLOUD_READ_TEST_REPO")
+    fixtures := map[string]any{}
+    senders := map[string]*fakeWA{}
+    for _, account := range []string{"a","b"} {
+        st := storetest.New(t)
+        if err := st.Save(context.Background(), []store.Chat{{JID:alice}}, []store.Message{
+            {ChatJID:alice,MessageID:"direct-fixture",SenderJID:alice,Timestamp:1796376600,Text:"synthetic direct fixture"},
+        }); err != nil { t.Fatal(err) }
+        sender := &fakeWA{}
+        senders[account] = sender
+        server,err := New("direct-fixture",sender,st,Options{AllowRecipients:[]string{alice},Logger:slog.New(slog.DiscardHandler)})
+        if err != nil { t.Fatal(err) }
+        token := strings.Repeat(account,32)
+        httpServer := httptest.NewTLSServer(httpx.RequireBearer(token,Handler(server,HandlerOptions{})))
+        t.Cleanup(httpServer.Close)
+        cert := pem.EncodeToMemory(&pem.Block{Type:"CERTIFICATE",Bytes:httpServer.Certificate().Raw})
+        fixtures[account] = map[string]string{"url":httpServer.URL+"/mcp","token":token,"ca_pem":string(cert),"jid":alice}
+    }
+    encoded,err := json.Marshal(fixtures)
+    if err != nil { t.Fatal(err) }
+    cmd := exec.Command("python3",filepath.Join(repo,"tests/integration/check_direct_tunnel.py"))
+    cmd.Stdin = strings.NewReader(string(encoded))
+    output,err := cmd.CombinedOutput()
+    if err != nil { t.Fatalf("Direct tunnel integration failed: %v\n%s",err,output) }
+    for account,sender := range senders {
+        if len(sender.sent)!=1 || sender.sent[0]!=alice+": synthetic direct "+account {
+            t.Fatalf("wrong fake dispatch count/content for %s: %v",account,sender.sent)
+        }
+    }
+    t.Log(string(output))
+}
+
 func TestPythonCloudReadOverTLS(t *testing.T) {
     repo := os.Getenv("CLOUD_READ_TEST_REPO")
     if repo == "" { t.Fatal("CLOUD_READ_TEST_REPO required") }

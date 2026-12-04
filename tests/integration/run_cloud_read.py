@@ -19,6 +19,8 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--go',default='go')
     parser.add_argument('--media-cleanup',action='store_true',help='Also apply the unshipped media cleanup candidate')
+    parser.add_argument('--tunnel-binary',help='Optional verified tunnel-client v0.0.22 binary for local direct-transport acceptance')
+    parser.add_argument('--test-pattern',help='Run only matching Go tests, with verbose evidence')
     args=parser.parse_args()
     repo=Path(__file__).resolve().parents[2]
     patches=['media-stream','activity-events','edit-events','invocation-events',
@@ -46,8 +48,10 @@ def main():
             subprocess.run(['patch','-p1','-i',str(repo/'candidates/media-download-cleanup.patch')],cwd=tree,check=True,stdout=subprocess.DEVNULL)
         shutil.copy(repo/'tests/integration/cloud_read_test.go',tree/'internal/mcpserver/cloud_read_test.go')
         subprocess.run([args.go,'test','./internal/mcpserver','./internal/chatalias',
-            './internal/store','./internal/wa','./cmd/whatsapp-mcp','-count=1'],cwd=tree,
-            env=dict(os.environ,CLOUD_READ_TEST_REPO=str(repo)),check=True,timeout=600)
+            './internal/store','./internal/wa','./cmd/whatsapp-mcp','-count=1'] +
+            (['-run',args.test_pattern,'-v'] if args.test_pattern else []),cwd=tree,
+            env=dict(os.environ,CLOUD_READ_TEST_REPO=str(repo),
+                     CLOUD_TEST_TUNNEL_BINARY=str(Path(args.tunnel_binary).resolve()) if args.tunnel_binary else ''),check=True,timeout=600)
 
 
 if __name__=='__main__':main()

@@ -11,6 +11,13 @@ Baseline: upstream commit `cae6b92eb3d750957beebf4b7d7f64c8033f9097` with the
 project’s account patches. Future upstream upgrades require a fresh inventory.
 Upstream capability is distinct from cloud exposure and owner permission.
 
+Local transport evidence: the actual pinned tunnel runtime now passes complete
+catalog equality against both synthetic patched Go MCP fixtures, including
+`send_poll` and `send_media`, with no per-tool adapter. A fake text send and read
+round trip pass, as do recipient and cross-account bearer rejection. See
+`cloud-relay-plan.md`. This establishes a generic transport path; the unchecked
+production/Dot acceptance columns below intentionally remain unchecked.
+
 ## Per-tool acceptance matrix
 
 Every unchecked row requires verified relay exposure (not a rewritten tool), server-side account

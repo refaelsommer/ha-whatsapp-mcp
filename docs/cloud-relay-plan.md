@@ -105,3 +105,69 @@ No HA options, tunnel identities, live plugin catalogs, or permissions were chan
 by this candidate. Direct configuration support is verified in upstream source;
 the choice between direct routing and a small policy boundary remains open until
 the authorization audit and transport acceptance pass.
+
+## Backend scope audit — verified patched source
+
+`TestDirectRoutingReadScopeAudit` in the real Go integration suite demonstrates
+that a recipient excluded by `AllowRecipients` is refused by `checkRecipient`,
+but its archived messages remain available to `list_messages` and global
+`search_messages`, with `ReadOnly` either true or false. All five patched Go
+packages pass with this synthetic fixture. No HA or WhatsApp connection is used.
+
+This is existing upstream behavior: `AllowRecipients` is documented as a write
+guard, not a read-source policy. The alias patch adds invocation recipients to
+that write policy but does not add archive read authorization. Source inspection
+also shows `forward_message` checks the destination before loading the source
+message; a separate cloud source restriction cannot be inferred from that check.
+
+Consequently a direct connection using the current backend credential cannot
+preserve the bounded pilot's read scope. Before production, either implement a
+separate cloud scope at the backend/relay or obtain explicit account-wide read
+authorization. Do not silently reinterpret the write allowlist as a read allowlist
+or modify the existing Mac integration's read behavior. Neither option requires
+reimplementing ordinary WhatsApp tools.
+
+## Real tunnel runtime acceptance — local synthetic fixtures
+
+`TestDirectTunnelTransportOverTLS` now launches the official v0.0.22 runtime in
+`dev proxy --backend go` mode against two separate real, patched Go MCP handlers.
+This uses the client's in-memory local control plane, **not** the hosted OpenAI
+service or either live account. A fake WhatsApp implementation and temporary
+synthetic archives are the only data sources. No real credentials are inherited.
+
+Verified for both fixtures:
+
+- TLS with the fixture CA and environment-resolved static bearer authorization.
+- MCP initialization and the initialized notification, then session-based calls.
+- Entire `tools/list` result equality against the backend, including descriptions,
+  schemas and annotations; `send_poll`, `send_media`, `send_message` and
+  `forward_message` are present without individual gateway adapters.
+- Exact read-result equality, including content blocks and structured output.
+- One successful fake `send_message` dispatch per account, checked by the Go fake.
+- Denial for a recipient outside the backend allowlist and an unknown tool.
+- Another account's forwarded bearer is rejected; the normal static-header route
+  works again afterward. Endpoint selection remains fixed. This does not prove
+  arbitrary caller-supplied credentials are safe if an endpoint accepts multiple
+  principals; that requires explicit credential/scope design.
+
+All five Go packages passed with the initial transport test. After adding the
+cross-account bearer case, targeted `^TestDirect` execution passed both the read
+scope audit and transport test explicitly (no skips). The tested macOS ARM64
+release archive SHA-256 is
+`85541db39120f94203903ee81dffc941d26b1d26b3106c4c0721f1e1d44f2d6a`, checked
+against the official release asset metadata before execution.
+
+Reproduce with a verified, platform-appropriate v0.0.22 binary:
+
+```sh
+python3 tests/integration/run_cloud_read.py \
+  --go /path/to/go \
+  --tunnel-binary /path/to/tunnel-client \
+  --test-pattern '^TestDirect'
+```
+
+Remaining acceptance includes failed-certificate behavior, stream cancellation,
+session termination/isolation, paginated catalogs, redirects, interrupted writes
+and retry behavior, plus native HA architectures and independent Dot calls through
+the hosted service. Catalog exposure alone does not test each tool's operation or
+grant permission for it. No production routing change is implied by these tests.

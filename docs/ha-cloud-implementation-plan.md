@@ -492,3 +492,19 @@ validation tests. It is not included in the deployed app or supervisor. See
 backend-scope/header-precedence audit. No new ordinary WhatsApp tool wrappers are
 required by this design. Live text acceptance remains pending Dot's report;
 general direct exposure and media transfer acceptance remain incomplete.
+
+The patched-backend authorization audit now has a passing synthetic Go regression
+test: existing recipient restrictions deny writes but permit unrelated archive
+reads and global search. All five Go packages pass. This rules out activating
+direct routing with the current credential under the narrow pilot approval.
+Production must enforce a separate cloud scope or receive explicit broader read
+approval. Existing integrations and permissions remain untouched.
+
+The official v0.0.22 tunnel runtime has also passed local synthetic HTTPS
+integration for both account fixtures: complete backend catalog equality,
+initialization/session calls, read-result equality, exactly one fake text send per
+account, recipient denial, unknown-tool rejection and cross-account bearer
+rejection. This verifies reuse of ordinary upstream tools through generic
+transport without new individual adapters. Hosted-cloud/Dot acceptance and the
+remaining transport failure tests are still required. Details and reproduction
+command are in `docs/cloud-relay-plan.md`; nothing was deployed or enabled live.

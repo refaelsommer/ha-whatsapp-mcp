@@ -71,13 +71,17 @@ func LoadDownloadConfiguration(directory, account string) (DownloadGrant, error)
 		return empty, denied
 	}
 	defer root.Close()
+	before, err := root.Lstat("download.json")
+	if err != nil || !before.Mode().IsRegular() || !private(before, 0600) {
+		return empty, denied
+	}
 	file, err := root.OpenFile("download.json", os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return empty, denied
 	}
 	defer file.Close()
 	info, err = file.Stat()
-	if err != nil || !info.Mode().IsRegular() || !private(info, 0600) || info.Size() > 16384 {
+	if err != nil || !os.SameFile(before, info) || !info.Mode().IsRegular() || !private(info, 0600) || info.Size() > 16384 {
 		return empty, denied
 	}
 	raw, err := io.ReadAll(io.LimitReader(file, 16385))

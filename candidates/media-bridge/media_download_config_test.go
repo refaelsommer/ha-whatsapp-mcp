@@ -103,6 +103,13 @@ func TestDownloadConfigurationPrivateFile(t *testing.T) {
 		t.Fatal("symlink accepted")
 	}
 	os.Remove(name)
+	if err := os.Symlink("target", name); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadDownloadConfiguration(root, "person-a"); err == nil {
+		t.Fatal("relative symlink accepted")
+	}
+	os.Remove(name)
 	if err := os.Mkdir(name, 0600); err != nil {
 		t.Fatal(err)
 	}

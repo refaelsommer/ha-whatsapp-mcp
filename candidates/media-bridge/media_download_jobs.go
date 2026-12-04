@@ -13,8 +13,9 @@ import (
 )
 
 // DownloadJobs owns one exact-source approval. Account identity is supplied by
-// trusted routing, never from caller-selected tool arguments. No payload or job
-// survives restart; callers must not mistake a missing job for a completed one.
+// trusted routing, never from caller-selected tool arguments. No
+// payload survives restart. Managed startup enables durable reconciliation metadata;
+// interrupted jobs cannot refetch under the same approval.
 type DownloadJobs struct {
 	mu                      sync.Mutex
 	source                  *ApprovedMediaDownload
@@ -24,6 +25,7 @@ type DownloadJobs struct {
 	cancel                  context.CancelFunc
 	done                    chan struct{}
 	closed                  bool
+	ledger                  *downloadLedger
 }
 
 type DownloadJobStatus struct {
@@ -62,6 +64,9 @@ func (j *DownloadJobs) terminal(state string) {
 	}
 	j.metadata = DownloadMetadata{}
 	j.state = state
+	if j.persist() != nil {
+		j.state = "interrupted"
+	}
 	if j.cancel != nil {
 		j.cancel()
 	}
@@ -83,8 +88,9 @@ func (j *DownloadJobs) Begin(account, requestKey string) (DownloadJobStatus, err
 	if j.closed || account != j.account || !regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`).MatchString(requestKey) {
 		return DownloadJobStatus{}, errors.New("download request denied")
 	}
+	key := downloadDigest([]byte(requestKey))
 	if j.id != "" {
-		if requestKey != j.key {
+		if key != j.key {
 			return DownloadJobStatus{}, errors.New("download approval already used")
 		}
 		if err := j.validate(account, j.id); err != nil {
@@ -100,7 +106,11 @@ func (j *DownloadJobs) Begin(account, requestKey string) (DownloadJobStatus, err
 	if _, err := rand.Read(random[:]); err != nil {
 		return DownloadJobStatus{}, errors.New("download unavailable")
 	}
-	j.id, j.key, j.state = "download_"+hex.EncodeToString(random[:]), requestKey, "queued"
+	j.id, j.key, j.state = "download_"+hex.EncodeToString(random[:]), key, "queued"
+	if j.persist() != nil {
+		j.state = "interrupted"
+		return DownloadJobStatus{}, errors.New("download recovery unavailable")
+	}
 	ctx, cancel := context.WithDeadline(context.Background(), j.source.grant.ExpiresAt)
 	j.cancel, j.done = cancel, make(chan struct{})
 	context.AfterFunc(ctx, func() {
@@ -129,6 +139,9 @@ func (j *DownloadJobs) Begin(account, requestKey string) (DownloadJobStatus, err
 			return
 		}
 		j.file, j.metadata, j.state = file, metadata, "ready"
+		if j.persist() != nil {
+			j.terminal("interrupted")
+		}
 	}()
 	return j.snapshot(), nil
 }
@@ -189,16 +202,28 @@ func (j *DownloadJobs) Release(account, id string) (DownloadJobStatus, error) {
 func (j *DownloadJobs) Shutdown(ctx context.Context) error {
 	j.mu.Lock()
 	j.closed = true
-	j.terminal("released")
+	if j.state == "queued" || j.state == "ready" {
+		j.terminal("interrupted")
+	}
 	done := j.done
+	ledger := j.ledger
 	j.mu.Unlock()
 	if done == nil {
+		if ledger != nil {
+			ledger.close()
+		}
 		return nil
 	}
 	select {
 	case <-done:
+		if ledger != nil {
+			ledger.close()
+		}
 		return nil
 	case <-ctx.Done():
+		if ledger != nil {
+			go func() { <-done; ledger.close() }()
+		}
 		return ctx.Err()
 	}
 }

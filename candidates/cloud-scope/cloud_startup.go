@@ -2,6 +2,7 @@
 package mcpserver
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -94,6 +95,12 @@ func MountManagedCloudEndpoint(mux *http.ServeMux, cfg CloudStartup, version str
 		strings.TrimSuffix(string(token), "\n"), legacyToken, cfg.Account, cfg.BuildRevision, manifest, nil, cfg.MediaSocket, grant)
 	if err != nil {
 		return nil, unavailable
+	}
+	if jobs != nil {
+		if err := jobs.EnablePersistence(cfg.DownloadDirectory); err != nil {
+			jobs.Shutdown(context.Background())
+			return nil, unavailable
+		}
 	}
 	mux.Handle("/cloud/mcp", handler)
 	return jobs, nil

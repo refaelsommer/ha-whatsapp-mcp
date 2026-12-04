@@ -451,3 +451,35 @@ Real Python-coordinator rejection tests and private Unix HTTP fixtures cover
 400/503/malformed/oversized responses, sensitive error-body suppression and retry
 flags. Current installed 0.1.30 still uses the generic error seen during the
 independent media upload test. Deployment requires a later reviewed release.
+
+## Durable download reconciliation candidate (not installed)
+
+The newer managed startup enables `DownloadJobs.EnablePersistence` before mounting
+its cloud route. A private account-directory lock permits one manager. Each
+approval retains a separate 0600 JSON record containing only version, full-grant
+fingerprint, hashed request key, job ID and state. The record filename hashes the
+account/approval identity. No payload bytes, source JIDs/message IDs, filenames,
+URLs, captions or credentials are recorded. Atomic replacement, file sync and
+directory sync precede starting the fetch; persistence failure prevents dispatch.
+
+On startup, queued/ready records become `interrupted`; terminal states survive.
+The same request key returns the same job and terminal status without fetching.
+A different key cannot reuse the approval, and changing any field under the same
+approval ID rejects startup. New approvals have separate records; old records are
+not silently deleted or overwritten. `interrupted` never means bytes were delivered
+or that a transfer can resume. Payloads remain ephemeral and reads are unavailable
+after recovery. A new transfer requires separate reviewed authorization.
+
+The supervisor releases the ledger lock only after the download worker has drained,
+including when the caller's shutdown deadline expires first. Invalid JSON, changed
+grants, unsafe permissions and symlinks fail closed. Protected download configuration
+also now checks relative symlinks explicitly before opening and verifies file identity.
+The installed 0.1.30 pilot has not received these changes.
+
+Local synthetic tests cover both account identities, normal shutdown/reopening,
+restoration of a queued claim written before any fetch, same-key/job reconciliation,
+replacement-key denial, foreign-account denial, no recovered payload metadata,
+no refetch, exclusive manager ownership and malformed/unsafe record rejection.
+These do not establish real process-kill/power-loss behavior, live provider recovery,
+native image acceptance or retention/compaction policy for expired ledger metadata.
+Those remain production gates before deployment of this candidate.

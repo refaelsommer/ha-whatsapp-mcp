@@ -1134,3 +1134,19 @@ Nginx chunk/oversize/interrupted-upload cleanup checks. This workflow published
 no images and deployed nothing. Postgres and live HA cleanup are not proved.
 The requested Git-push notification was sent. Dot's exact-receipt download
 handoff was also issued after metadata matched; independent results are pending.
+
+### Durable download reconciliation implementation — unshipped
+
+Added protected, metadata-only per-approval records and an exclusive account lock;
+managed download startup attaches recovery before exposing the route. Begin persists
+its claim before fetching. Restarted queued/ready jobs become interrupted, retain
+their job ID and reject replacement keys/refetch. Terminal records survive. Payload
+bytes never enter the ledger. Invalid/changed grants and unsafe records fail closed.
+The tests additionally exposed a relative-symlink case; record/configuration loading
+now explicitly rejects it and checks opened-file identity.
+
+Both-account recovery/isolation tests and the full five-package synthetic Go suites
+pass. Additional process-kill/power-loss and native image tests, ledger retirement,
+operator documentation acceptance and independent Dot evidence remain open. The
+previous native run at af7914c predates this change. Installed 0.1.30 behavior and
+all live permissions are unchanged. See the candidate section in the media guide.

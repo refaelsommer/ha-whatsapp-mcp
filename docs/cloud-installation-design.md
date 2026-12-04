@@ -2018,3 +2018,25 @@ file ownership/modes and inventory completeness before using it as rollout
 preservation evidence. Existing HA modes are not repaired or changed. Effective
 options containing secrets must remain private; an exposed options file fails
 rather than being silently accepted. No live inventory has yet been collected.
+
+
+### Native preservation pipeline fixture
+
+`tests/fixtures/preservation_pipeline_container_check.py` joins the source
+inventory, real filesystem reader, Supervisor snapshot provider, two-pass HMAC
+collector and rollout journal inside the disposable gateway image. CI mounts
+operator scripts/catalog read-only, disables networking and runs separately on
+ARM64/AMD64. It creates synthetic root/UID-65532 files with the reviewed private
+and public modes; no HA token, real app path or WhatsApp data is present.
+
+For each component it changes one protected file, verifies only that component's
+fingerprint changes, and confirms the journal rejects the corresponding claim
+without advancing state. It then restores the fixture and exercises the local
+journal sequence with explicitly synthetic image/health observations. A
+world-readable private token causes collection failure, and journal files are
+checked for fixture contents/key leakage. Temporary files are removed on exit.
+
+Passing this proves composition and tested refusal behavior, not real snapshot
+completeness, approved installation, actual image/health evidence, a live
+maintenance barrier or deployed account acceptance. No executor/network mutation
+is invoked by the fixture.

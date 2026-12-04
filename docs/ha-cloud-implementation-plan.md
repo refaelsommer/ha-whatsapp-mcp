@@ -4545,3 +4545,16 @@ Source inventory native run `47441369218` is queued on exact source
 `df99bbf06e75cbfe26c52bc0b78bb5c37769eec9`. Earlier preservation runs
 completed successfully; this new profile result remains pending. No live HA
 file reads, permission changes, deployment or notifications occurred.
+
+
+### Native full preservation composition prepared
+
+Added a network-disabled container fixture joining actual source-layout files,
+private-file fingerprints, Supervisor snapshots, two-pass collection and rollout
+journal checks for all three roles. It checks per-role protected-content drift
+refusal, restored comparison, private-file permission failure and no plaintext
+fixture/key persistence in the journal. CI invokes it on both architectures after
+building the optional gateway image. Only the native test/workflow and docs
+changed; production Python is unchanged from the preceding 626-test regression.
+Local syntax and diff checks passed. This new fixture has not yet run; no native
+pass or live preservation evidence is claimed.

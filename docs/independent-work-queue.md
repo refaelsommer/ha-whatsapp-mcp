@@ -721,3 +721,9 @@ remain fingerprinted. Reader supports explicitly reviewed traversable directorie
 and public TLS files without changing modes; secrets remain private. Actual image
 layout/profile/root binding and live completeness remain unverified. Supervisor
 provider native run `47440202688` passed.
+
+
+A native integration fixture now joins source-layout files through the Supervisor
+provider and HMAC collector to actual journal drift refusal for A/B/gateway.
+Verify its exact-source run before treating that composition as tested. The test
+uses synthetic health/artifact observations and is not live rollout acceptance.

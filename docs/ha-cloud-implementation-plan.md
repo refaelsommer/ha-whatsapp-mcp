@@ -2126,3 +2126,16 @@ Publication still waits for exact-source native success. HA metadata is unchange
 Additional local real-handler poll regressions pass for Person A and Person B:
 alternate recipient/question/options/multiple spellings are denied with no fake
 backend send. These are test-only additions after the intended runtime source.
+
+### Parser native acceptance and updated publication
+
+Native run 47374825551 completed successfully for exact source
+`1ac89620d92a0a199fab9fc21ee2d6dd4f80b839`: both architecture jobs and both
+PostgreSQL jobs passed; logs confirm 221 Python tests per architecture and the
+patched Go MCP suites. Candidate publication run
+[47375461452](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47375461452)
+was started for accounts 0.1.32 / gateway 0.0.10 with reactions included. This is
+not an HA rollout. Wait for publication completion, then independently verify
+all platform manifests/configurations/layers before adding the bundle catalog.
+Root HA version fields, permissions, tunnel identities and existing deployments
+remain unchanged. No notifications were sent.

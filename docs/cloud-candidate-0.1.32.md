@@ -1,6 +1,6 @@
 # Candidate bundle: accounts 0.1.32 and gateway 0.0.10
 
-Status: preparation only. Not published, registry-verified, installed or approved
+Status: publication running. Not yet registry-verified, installed or approved
 for live access. HA version fields remain accounts 0.1.30 / gateway 0.0.8.
 The existing published candidate 0.1.31 / 0.0.9 remains separately documented.
 Do not infer a new live grant from either candidate.
@@ -10,8 +10,9 @@ Do not infer a new live grant from either candidate.
 Intended runtime source: `1ac89620d92a0a199fab9fc21ee2d6dd4f80b839`.
 Build profile: reactions included, with runtime activation still default-off.
 Native run [47374825551](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47374825551)
-is pending. Publication must wait for successful completion of that exact source
-and profile. Subsequent poll case-spelling tests change test coverage only and
+passed all four architecture/PostgreSQL jobs for that exact source and profile.
+Publication run [47375461452](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47375461452)
+is in progress; its result and registry verification are pending. Subsequent poll case-spelling tests change test coverage only and
 are not part of this source snapshot.
 
 The earlier retirement source `79d1bce` passed all four native jobs in run
@@ -66,7 +67,7 @@ images. API release and synthetic cleanup do not replace physical HA inspection.
 
 ## Publication and rollout checklist
 
-- [ ] Exact-source native validation passed on ARM64 and AMD64.
+- [x] Exact-source native validation passed on ARM64 and AMD64.
 - [x] All candidate tags verified absent with baseline registry access working
       (both account 0.1.32 tags, gateway 0.0.10, and all architecture suffixes).
 - [ ] Candidate publication completed without changing HA version fields.

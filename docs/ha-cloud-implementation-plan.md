@@ -2114,3 +2114,15 @@ now validates `1ac8962` with the argument-parser correction and reactions enable
 It is pending; no publication, live scope or deployment occurred. The retention
 engineering checklist is complete for the documented bounded non-deleting
 policy. Actual HA storage sizing/cleanup and approved rollout remain external.
+
+### Updated candidate preparation
+
+Prepared [accounts 0.1.32 / gateway 0.0.10](cloud-candidate-0.1.32.md) with exact
+runtime source `1ac89620d92a0a199fab9fc21ee2d6dd4f80b839`, changes since the older
+candidate and concrete downgrade boundaries. Anonymous registry checks found all
+new version/architecture tags absent while the previous versions were accessible.
+Publication still waits for exact-source native success. HA metadata is unchanged.
+
+Additional local real-handler poll regressions pass for Person A and Person B:
+alternate recipient/question/options/multiple spellings are denied with no fake
+backend send. These are test-only additions after the intended runtime source.

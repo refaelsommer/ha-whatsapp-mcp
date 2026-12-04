@@ -83,6 +83,8 @@ helpers rather than substitutes for the capabilities above.
       No bespoke poll dispatcher is required. This is not live acceptance.
 - [x] Synthetic scope tests reject altered destination/question/options/multiple
       settings and omitted constrained fields before fake dispatch; preserve Unicode.
+      A/B regressions also reject alternate case spellings of recipient, question,
+      options and multiple-choice fields before the real tool handler runs.
 - [ ] Complete production write authorization, durable deduplication and uncertain-outcome
       handling. Upstream poll creation is not an exactly-once job API.
 - [x] Synthetic `poll_results` scope test permits only the exact chat/poll and

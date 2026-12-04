@@ -79,6 +79,8 @@ func TestCloudPollExactArgumentsAndResultScope(t *testing.T) {
 			args := map[string]any{"recipient": alice, "question": question, "options": options, "multiple": false}
 			for _, change := range []map[string]any{
 				{"recipient": "31600000099@s.whatsapp.net"}, {"question": "different"}, {"options": []string{options[1], options[0]}}, {"options": []string{options[0]}}, {"multiple": true},
+				{"Recipient": "31600000099@s.whatsapp.net"}, {"Question": "different"},
+				{"Options": []string{"unapproved", "alternatives"}}, {"Multiple": true},
 			} {
 				mutated := map[string]any{}
 				for k, v := range args {

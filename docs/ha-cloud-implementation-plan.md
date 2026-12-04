@@ -4366,3 +4366,8 @@ and `47436788948` on `d874c759edd2f83fc79ef73a52d3a227d4fc14b7`
 (presentation process). Those runs do not cover the subsequently added optional
 packaging profile; its exact-source native run must be recorded separately.
 Home Assistant notifications remain disabled at the owner's request.
+
+Optional setup profile native run `47437836684` was dispatched on exact source
+`b1ffb61ea679efa2236e70dc6fa97be494811387`; currently queued. This includes
+both architecture builds and the real presentation-child smoke test. No images
+were published and no installed HA app or permissions were changed.

@@ -2859,3 +2859,7 @@ No live endpoints, permissions or notifications were changed.
 Native gate-core run `47399026450` has passed ARM64 tests/build and both
 PostgreSQL jobs; AMD64 tests/build remain running. It predates the participant
 IPC implementation and does not establish its native validation.
+
+Native run `47399596365` is queued for
+`3c89ac9798f21ca5f73d7b588b27a92590be9247`, including maintenance participant
+IPC and account/worker isolation fixtures. Result pending; no publication or deployment.

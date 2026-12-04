@@ -9,3 +9,4 @@ options.json
 
 # Private approved-source identities and incremental reading checkpoints
 /docs/whatsapp-state.json
+/docs/cloud-text-results.private.json

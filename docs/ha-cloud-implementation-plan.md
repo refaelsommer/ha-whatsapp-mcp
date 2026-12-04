@@ -23,7 +23,10 @@ Owner-approved text/read grants run from 2026-12-04T10:10:14Z through
 checks passed without sending. Existing tunnels and recipient settings are
 preserved. Both private catalogs show approved_text_send and approved_text_status
 alongside the bounded reads and synthetic tools (11 tools/account).
-Independent Dot text acceptance is pending: [handoff](dot-text-acceptance.md).
+Independent Dot text acceptance **passed for both accounts**: exact sends,
+same-key retries, bounded archive verification and cross-account job rejection.
+See [text evidence](cloud-text-results-2026-12-04.md). Preserve the receipt ledger;
+no grant extension or broader write permission is implied.
 
 Synthetic transfers and scoped cloud reads previously passed; see
 [synthetic evidence](cloud-synthetic-results-2026-12-04.md) and
@@ -87,7 +90,7 @@ This stage supersedes any earlier ordering that put live reads before synthetic 
 
 ## Phase 3 — text and media
 
-- [ ] Test one explicitly authorized text send for each account.
+- [x] Test one explicitly authorized text send for each account (independent Dot acceptance recorded).
 - [ ] Verify cloud file bytes both ways using harmless fixtures and hashes.
 - [ ] Correct the nginx 1 MiB request cap and prevent request-body spill retention.
 - [ ] Add bounded media transport compatible with actual Dot cloud capabilities.
@@ -570,3 +573,17 @@ Nginx TLS routing fixture; execution of that new fixture is pending. At 10:45 UT
 the live text grant was rechecked unchanged and the owner received exact write
 parameters for Dot after its report repeated only the prior read milestone.
 Actual independent text execution evidence remains pending.
+
+## Bounded text acceptance completed
+
+Dot independently confirmed both exact sends, same-job/same-receipt retries,
+one matching outgoing archive message per account and cross-account job-status
+rejection. Recorded the report in `docs/cloud-text-results-2026-12-04.md` and saved
+receipt identifiers only in a mode-0600 git-ignored companion. No grant extension,
+new send, unrelated read or read-checkpoint advancement was performed.
+
+Native TLS proxy run `47319155486` also passed for all four A/B architecture
+combinations. The next transport candidate adds an independent pilot/direct
+gateway selector that retains tunnel identities and refuses a cutover while the
+account's pilot write worker is enabled. Four local route/assembly tests pass;
+native gateway candidate checks and a concrete owner-approved deployment remain.

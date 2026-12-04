@@ -2,7 +2,9 @@
 
 Activated 2026-12-04T10:10:14Z; expires 2026-12-04T11:10:14Z (13:10:14 EET).
 Both plugin catalogs verified with 11 tools, including send/status. Independent
-Dot execution remains pending. The following prerequisites were completed:
+Dot execution **passed for both accounts**; see [recorded results](cloud-text-results-2026-12-04.md).
+The prompt below is retained as historical test evidence, not a request to send
+again. The following prerequisites were completed:
 successful native candidate builds/artifact verification, explicit
 owner approval, installation of both account candidates and the gateway candidate,
 secure scope entry, then refresh of both existing private plugin catalogs.

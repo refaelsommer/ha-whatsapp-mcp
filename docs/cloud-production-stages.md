@@ -1,6 +1,6 @@
 # Production cloud migration: scope, approval and recovery
 
-Status: **scoped cloud reads passed; bounded text pilot activated, awaiting Dot evidence**.
+Status: **scoped cloud reads and bounded cloud text sends passed for both accounts**.
 Gateway 0.0.6 and both account apps 0.1.28 were deployed after explicit approval. See
 [read evidence](cloud-read-results-2026-12-04.md) and
 [synthetic evidence](cloud-synthetic-results-2026-12-04.md).
@@ -8,6 +8,8 @@ The newer exact-text and self-chat verification grants run from
 2026-12-04T10:10:14Z to 2026-12-04T11:10:14Z without automatic extension.
 Only the two exact approved self-chat sends are authorized; media and general
 WhatsApp access remain excluded. See the [activated handoff](dot-text-acceptance.md).
+Independent send/retry/archive/isolation evidence is in
+[the text acceptance results](cloud-text-results-2026-12-04.md).
 
 The production direction is a [direct tunnel or thin policy relay](cloud-relay-plan.md)
 that reuses upstream tools. The bounded wrappers below describe pilot safeguards,

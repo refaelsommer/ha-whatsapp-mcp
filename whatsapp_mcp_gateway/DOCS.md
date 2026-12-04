@@ -10,8 +10,9 @@ Synthetic writes touch only test memory. Existing recipient/send permissions
 are unchanged. Both accounts passed independent scoped cloud read acceptance;
 see [results](../docs/cloud-read-results-2026-12-04.md) and
 [scope configuration and rollback](../docs/cloud-read-activation.md).
-The approved text activation and remaining independent Dot acceptance are recorded
-in [the text handoff](../docs/dot-text-acceptance.md); see also
+The bounded text sends passed independent Dot acceptance for both accounts; see
+[results](../docs/cloud-text-results-2026-12-04.md) and
+[the historical text handoff](../docs/dot-text-acceptance.md). See also
 [text configuration](../docs/cloud-text-configuration.md).
 
 ## Required setup

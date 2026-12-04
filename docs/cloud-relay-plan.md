@@ -258,3 +258,20 @@ No images were published or installed. An additional network-isolated container
 fixture now checks the generated entrypoint's actual Nginx template for TLS,
 disabled/enabled cloud routing, legacy routing and credential forwarding; that
 new fixture has not yet run in CI and is not covered by the green build above.
+
+The additional Nginx fixture subsequently passed in native run
+`47319155486` at `5c8e2c6` for both A/B images on ARM64 and AMD64. It uses the
+assembled entrypoint's actual template and a synthetic loopback backend with no
+external network: disabled cloud routing returns 404, enabled routing preserves
+the separate credential, wrong credentials fail, legacy routing still works, and
+unknown paths remain closed. This is proxy acceptance, not live account access.
+
+The offline gateway candidate now selects `pilot` or `direct` independently per
+account while retaining existing tunnel IDs/runtime keys. Direct mode requires
+the dedicated HTTPS `/cloud/mcp` endpoint, its own token and valid CA. It refuses
+cutover while that account's pilot write worker remains enabled, preserves the
+ledger, and never falls back to legacy credentials. Certificate files are private
+and temporary; bearer credentials remain in per-child environment values.
+`scripts/prepare_cloud_gateway_candidate.py` assembles the supervisor/config
+changes outside the release tree. Four focused routing/assembly tests pass;
+native container acceptance of this newer gateway candidate is still pending.

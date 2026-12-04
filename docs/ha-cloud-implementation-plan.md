@@ -4584,3 +4584,9 @@ Operator command local regression: **629 tests, 628 passed and one Linux-only
 skip**. Diff whitespace checks passed. Full-pipeline native run `47441785459`
 has passed AMD64 and both PostgreSQL jobs; ARM64 remains active, so the entire
 run is not yet claimed complete. Operator command native evidence is pending.
+
+Full preservation pipeline native run `47441785459` completed successfully on
+source `1824b0e5ef6d8740a870154a8c567005451e91b8`, including both real-file
+pipeline/journal refusal fixtures. Operator command native run `47442373200`
+is queued on exact source `838dc88b4159d11c836c3d47c5432ab61a355e0b`.
+No live file collection, app mutation, deployment or notifications occurred.

@@ -139,7 +139,12 @@ is intentionally not marked complete on storage-only evidence.
 
 ## Other completion gates
 
-- [ ] Inventory comparison catches added/removed upstream tools at upgrades.
+- [x] Inventory comparison catches added/removed tools against the pinned full
+      39-tool profile, including polls and conditional group administration.
+      `TestPinnedFullCapabilityInventory` checks the real SDK catalog using fake
+      backends for both account labels; the integration runner verifies identical
+      A/B patches. It runs in existing native CI. This is discovery evidence,
+      not live dispatch/permission acceptance.
 - [ ] Broad read tools are restricted to approved sources; no accidental global history disclosure.
 - [ ] Forwarding checks both source-read and destination-send permissions.
 - [ ] Group administration, status audience, edits/deletes, receipts and call rejection
@@ -151,5 +156,6 @@ is intentionally not marked complete on storage-only evidence.
 - [ ] Complete Mac-off invocation/edited-invocation and approved reply workflows
       without breaking existing integrations.
 
-No broad live access is granted by this roadmap. The current approved activation
-remains the exact two self-chat text messages and one-hour verification scope.
+No broad live access is granted by this roadmap. Current live activation is the
+[bounded 35-byte media pilot](dot-media-acceptance.md), ending 14:02:47Z on
+2026-12-04; prior text/read scopes are historical.

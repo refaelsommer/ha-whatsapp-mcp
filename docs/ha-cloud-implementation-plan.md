@@ -999,3 +999,14 @@ Upload grants activated 13:02:47Z, expire 14:02:47Z, with default-off downloads.
 Each route exposes connection_status and five bounded media tools. No send made
 by Codex. All 145 Python tests passed. Dot must run [the upload handoff](dot-media-acceptance.md)
 and return receipts before the separately configured download phase.
+
+### Discovery drift guard and client metadata blocker
+
+The full 39-tool inventory now has a synthetic real-SDK comparison gate for
+both account profiles, including conditional administration tools and polls.
+Targeted test passed against pinned upstream; no runtime changes or permissions.
+Dot reports all six media tools discovered but stale read-only descriptions,
+so it has executed no media calls. Reloaded browser settings confirm both saved
+descriptions have the correct 13:02:47Z–14:02:47Z media scope. A second catalog
+refresh was submitted. Runtime metadata propagation remains to be confirmed by
+Dot; no automatic expiry extension or send is permitted.

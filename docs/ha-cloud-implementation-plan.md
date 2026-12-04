@@ -3082,3 +3082,8 @@ Docker/Nginx executables are unavailable. No deployment or notifications occurre
 
 Protected maintenance configuration loading remains the next implementation task;
 it was deferred to investigate this observed native failure first.
+
+Native run `47404938026` is queued for exact source
+`f8c06837024580bdeef7699f4c72d0b0aec6a35f`, including the fixture synchronization
+and coordinator integration. Run `47404652973` remains running on its original
+source. No jobs were restarted based on a timeout or observation failure.

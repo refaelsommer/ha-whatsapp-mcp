@@ -30,7 +30,24 @@ class CloudProvisionTests(unittest.TestCase):
             env = {'HA_DOT_CLOUD_ENABLED': 'true', 'HA_DOT_CLOUD_ACCOUNT': 'person-other'}
             self.assertFalse(self.configure({}, root, env=env))
             self.assertEqual(list(root.iterdir()), [])
-            self.assertEqual(env, {'HA_DOT_CLOUD_ENABLED': 'false', 'HA_DOT_CLOUD_ACCOUNT': 'person-a', 'HA_DOT_AUTHORIZATION_STATUS': 'false'})
+            self.assertEqual(env, {'HA_DOT_CLOUD_ENABLED': 'false', 'HA_DOT_CLOUD_ACCOUNT': 'person-a', 'HA_DOT_AUTHORIZATION_STATUS': 'false',
+                                   'HA_DOT_CLOUD_GROUP_ADMIN': 'false', 'HA_DOT_CLOUD_INVITE_LINKS': 'false', 'HA_DOT_CLOUD_STATUS': 'false'})
+
+    def test_optional_capabilities_require_boolean_and_clear_inherited_values(self):
+        for account in ('a', 'b'):
+            for value in (True, False, 'true', 1, None):
+                with tempfile.TemporaryDirectory() as tmp:
+                    opts = self.options(account)
+                    env = {}
+                    for flag in ('group_admin', 'invite_links', 'status'):
+                        opts['cloud_'+flag+'_enabled'] = value
+                        env['HA_DOT_CLOUD_'+flag.upper()] = 'true'
+                    self.assertTrue(self.configure(opts, Path(tmp), account, env))
+                    for flag in ('GROUP_ADMIN', 'INVITE_LINKS', 'STATUS'):
+                        self.assertEqual(env['HA_DOT_CLOUD_'+flag], 'true' if value is True else 'false')
+                    self.assertFalse(self.configure({}, Path(tmp), account, env))
+                    for flag in ('GROUP_ADMIN', 'INVITE_LINKS', 'STATUS'):
+                        self.assertEqual(env['HA_DOT_CLOUD_'+flag], 'false')
 
     def test_status_option_requires_explicit_boolean_and_valid_cloud(self):
         for account in ('a', 'b'):

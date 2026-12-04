@@ -365,6 +365,24 @@ without changing catalog returns the new fingerprint in Dot's existing runtime.
 
 ## Polls through the original MCP tools
 
+### Optional upstream capabilities — candidate only
+
+Uninstalled account candidates add default-off `cloud_group_admin_enabled`,
+`cloud_invite_links_enabled` and `cloud_status_enabled`. Only literal boolean
+`true` after successful cloud provisioning enables each corresponding cloud
+option. Inherited environment activation is cleared. Legacy MCP options, the
+read-only setting and recipient lists are unchanged. These switches do not create
+tool grants or authorize operations; the separately reviewed cloud policy still
+limits every call. Conditional group/invite tools change the catalog and require
+a matching reviewed catalog digest before activation. `post_status` is already
+discoverable upstream, so its switch can change execution permission without a
+catalog change: explicit operator approval is still required.
+
+Status posting follows the account's WhatsApp status audience, not a recipient
+argument. Do not treat an existing chat-send approval as status-post approval.
+Group changes and invite-link retrieval similarly require their own explicit
+scope. No such capability has been enabled on the live accounts by these changes.
+
 The generic relay preserves upstream `send_poll` and `poll_results`; no Mac-local
 Python dispatcher is required. They are not enabled by the current bounded media
 pilot. Discover their actual account-qualified names only after approved activation.

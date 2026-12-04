@@ -22,6 +22,8 @@ def configure_cloud(options, data_dir, account, legacy_token, uid, gid, env):
     """
     env['HA_DOT_CLOUD_ENABLED'] = 'false'
     env['HA_DOT_AUTHORIZATION_STATUS'] = 'false'
+    for flag in ('GROUP_ADMIN', 'INVITE_LINKS', 'STATUS'):
+        env['HA_DOT_CLOUD_' + flag] = 'false'
     env['HA_DOT_CLOUD_ACCOUNT'] = account
     if options.get('cloud_endpoint_enabled', False) is not True:
         return False
@@ -65,6 +67,8 @@ def configure_cloud(options, data_dir, account, legacy_token, uid, gid, env):
         return False
     env['HA_DOT_CLOUD_ENABLED'] = 'true'
     env['HA_DOT_AUTHORIZATION_STATUS'] = 'true' if options.get('cloud_authorization_status_enabled') is True else 'false'
+    for flag in ('GROUP_ADMIN', 'INVITE_LINKS', 'STATUS'):
+        env['HA_DOT_CLOUD_' + flag] = 'true' if options.get('cloud_' + flag.lower() + '_enabled') is True else 'false'
     return True
 
 

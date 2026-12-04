@@ -126,6 +126,9 @@ def prepare(repo, output, account, revision, *, reactions=False):
     config = ensure_config_fields(config, 'schema', '  cloud_download_enabled: bool?\n  cloud_download_config: str?\n')
     config = ensure_config_fields(config, 'options', '  cloud_authorization_status_enabled: false\n')
     config = ensure_config_fields(config, 'schema', '  cloud_authorization_status_enabled: bool?\n')
+    for capability in ('group_admin', 'invite_links', 'status'):
+        config = ensure_config_fields(config, 'options', f'  cloud_{capability}_enabled: false\n')
+        config = ensure_config_fields(config, 'schema', f'  cloud_{capability}_enabled: bool?\n')
     if reactions:
         config = ensure_config_fields(config, 'options', '  cloud_reaction_read_enabled: false\n')
         config = ensure_config_fields(config, 'schema', '  cloud_reaction_read_enabled: bool?\n')

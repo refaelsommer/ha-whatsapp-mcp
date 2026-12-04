@@ -1,6 +1,6 @@
 --- a/cmd/whatsapp-mcp/main.go
 +++ b/cmd/whatsapp-mcp/main.go
-@@ -110,5 +110,49 @@
+@@ -110,5 +110,50 @@
  	mediaMux := http.NewServeMux()
  	mediaMux.Handle("POST /media-download", httpx.RequireBearer(cfg.AuthToken, streamMediaHandler(client, st)))
 +	cloudOptions := mcpserver.Options{
@@ -8,6 +8,7 @@
 +		MediaDir: cfg.MediaDir, GroupAdmin: cfg.EnableGroupAdmin,
 +		InviteLinks: cfg.AllowInviteLinks, AllowStatus: cfg.AllowStatus,
 +	}
++	cloudOptions = mcpserver.CloudCapabilityOptions(cloudOptions)
 +	mediaRPC := ""
 +	mediaFailed := false
 +	if os.Getenv("HA_DOT_MEDIA_ENABLED") == "true" {

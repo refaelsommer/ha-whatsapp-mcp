@@ -1387,3 +1387,16 @@ does not assert live access, version compatibility or policy authorization.
 The owner-requested A/B direct-test approach is documented with source-event and
 loop-prevention boundaries; no messages were sent. The installer UI, coordinated
 update flow and live acceptance remain separate outstanding requirements.
+
+### Optional upstream capability wiring — uninstalled
+
+Added default-off cloud-only options for group administration, invite links and
+status posting. Python provisioning clears inherited activation and accepts only
+explicit booleans after successful cloud provisioning. The Go startup copies
+legacy options before applying cloud capability flags; read-only mode and
+recipient restrictions stay intact. Targeted real-SDK fake-backend tests pass for
+both accounts, including unchanged legacy catalogs and legacy status denial.
+`post_status` is always listed upstream but permission-checked on dispatch; the
+tests distinguish that from conditional group-tool discovery. Seven provisioning
+tests pass. Native image validation and explicit live activation remain pending;
+no live permissions or tools were changed.

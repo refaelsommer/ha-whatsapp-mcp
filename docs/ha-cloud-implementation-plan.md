@@ -33,7 +33,7 @@ Historical entries below retain their original dates and do not renew grants.
 | Runtime candidate | 0.1.33 / 0.0.11 images published and registry-verified, source `df97487`; scoped original tools, candidate reactions and v2 media/recovery code. | Installation and account-specific production acceptance. Publishing operator code does not rebuild these images. |
 | Tool transport/permissions | Original catalog/schema preservation plus A/B synthetic TLS coverage for messages, mutations, groups, metadata, listings and original media. Native run `47396246193` passed all four jobs. | Every production parity-matrix row still requires appropriately scoped independent Dot evidence. |
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; journal, transport, coordinator and explicit outcome reconciliation. Inventory native run `47396794368` passed all four jobs; combined planning has 329 local Python passes and native run `47397259608` passed all four jobs. | Installed setup/consent UI, trusted credential/collector wiring, immutable images, complete preserved-state snapshots, usable recovery verification and a held maintenance barrier. |
-| Maintenance candidate | Generated A/B parents compose controller, publisher, media and backend lifecycle; migrated registry selection and synthetic failure/stop coverage. 488 local Python tests pass. | Native candidate validation, approved state cutover, actual Pi UID/filesystem/recovery acceptance and all background/pairing paths before claiming a held live barrier. |
+| Maintenance candidate | Generated A/B parents compose controller, publisher, media and backend lifecycle; migrated registry selection and synthetic failure/stop coverage. 488 local Python tests pass; assembled parent native run `47417926995` passed. | New real-UID container fixture, approved state cutover, actual Pi UID/filesystem/recovery acceptance and all background/pairing paths before claiming a held live barrier. |
 | Media/storage | Synthetic round trips, local/native storage and recovery fixtures; historical 35-byte live round trips. | Progressive actual cloud transfer measurements, Pi physical cleanup/resource inspection and approved fault/restart recovery. No two-way 2 GB claim. |
 | Invocation/reply | Owner/new-message/edit routing and account-local alias implementation; prepared direct probe. | Owner-context invocation → Slack wake → Dot authorized read/reply with physical Mac-off proof. Direct probes do not substitute. |
 
@@ -3592,3 +3592,8 @@ execution remains unverified until the new native run passes. The prior 488 Pyth
 passes still cover the unchanged runtime source, not this new container fixture.
 Production installer/cutover, Pi filesystem/recovery and independent live acceptance
 remain open. No HA deployment, runtime grant, credential or notification changed.
+
+Assembled parent native run `47417926995` is now verified successful.
+Native run `47418596058` is running for
+`a0bba324bca55031e83bb1e56576d06131ab65f2`, including the new real-UID
+container fixture. Result pending; no publication or deployment.

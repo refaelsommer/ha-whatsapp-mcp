@@ -495,3 +495,14 @@ pass and leave no named payload in the inspected fixture directory. Child test
 storage is contained under the parent's temporary directory and removed afterward.
 This establishes local process-death recovery, not host power-loss, native HA
 shutdown, physical disk erasure or production transfer acceptance.
+
+### Native validation of durable download recovery — PASS
+
+[Run 47346886095](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47346886095)
+passed on ARM64 and AMD64 at source `83fc965`, with reactions enabled. Both
+architectures passed 149 Python tests and the Go suites containing the six
+force-kill recovery scenarios; both account images and the gateway built, and
+all four Nginx chunk-integrity/oversized/interrupted-upload checks passed. These
+are disposable native tests. No image was published or installed, and installed
+0.1.30 still uses process-local download jobs. Host power loss, ledger retirement,
+large-file practicality, live acceptance and HA storage inspection remain open.

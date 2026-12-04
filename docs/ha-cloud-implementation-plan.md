@@ -1170,7 +1170,7 @@ workflow exists. Do not ask for that step again without verified product support
 The remaining blocker is refreshing Dot's own runtime metadata through a supported
 path; permission changes and tunnel recreation are not solutions.
 
-### Dot metadata MATCH and recovery validation running
+### Dot metadata MATCH and recovery native validation PASS
 
 Dot independently confirmed both DOWNLOAD descriptions/receipts and unchanged
 14:02:47Z expiry in its existing conversation. The metadata blocker is resolved;
@@ -1179,5 +1179,10 @@ The previously approved exact-receipt handoff can proceed within its original wi
 
 Download recovery changes and docs were pushed through `83fc965`. Native validation
 [47346886095](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47346886095)
-was dispatched with reactions enabled; terminal results are pending. No images
+completed successfully with reactions enabled on ARM64 and AMD64 at `83fc965`.
+Logs confirm 149 Python tests on each architecture, patched Go suites including
+all six force-kill download recovery cases, the pinned tunnel/TLS checks, both
+account images, gateway images and four Nginx transfer/cleanup checks. No images
 were published and no live apps/grants changed. Git-push notification sent.
+These disposable native tests do not establish host power-loss durability, large
+file usability, live download acceptance or physical cleanup on the HA host.

@@ -911,3 +911,15 @@ postdates its source snapshot. No live access or deployment was changed.
   [the proposal](cloud-media-acceptance-proposal.md).
 - [ ] Finish native checks and immutable artifact preparation before requesting
   owner approval. No live media access is enabled by this proposal.
+
+### Native download candidate validation — PASS
+
+- [x] Run 47337364666 completed successfully for ARM64 and AMD64 at b2d9f03.
+- [x] Inspect logs: 144 Python tests, Go/direct-tunnel integration, A/B image
+  builds/provisioning imports, gateway checks and four native Nginx TLS
+  integrity/oversize/interrupted-upload cleanup passes.
+- [ ] Prepare immutable candidate artifacts and rollback identifiers, then obtain
+  explicit owner approval for the documented bounded media scope.
+
+No HA deployment or broader access occurred. Earlier queued/in-progress entries
+above describe historical observations; this is the completed run result.

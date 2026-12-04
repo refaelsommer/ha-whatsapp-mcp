@@ -386,3 +386,18 @@ files, not host power-loss durability or a live provider receipt.
 
 Native run 47337364666 tests the previously pushed b2d9f03 snapshot; this new
 subprocess regression test was added afterward and is not part of that run.
+
+## Native validation of bidirectional candidate — PASS
+
+[Run 47337364666](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47337364666)
+completed successfully on ARM64 and AMD64 at exact source
+`b2d9f0370b7edecd0642759c582eba74d34c911d`. Logs verify 144 Python tests, the
+pinned Go/direct-tunnel integration suite, both generated account image builds,
+packaged provisioning imports, gateway builds and all four account/architecture
+Nginx TLS checks (256 KiB chunk integrity, oversized requests and interrupted
+upload temporary-file cleanup). The later abrupt-process ledger regression test
+is local-only and not part of this source snapshot.
+
+This run built disposable images; it did not publish immutable release artifacts
+or deploy HA. The proposed live fixture/recipient scope is in
+[the acceptance proposal](cloud-media-acceptance-proposal.md) and is not approved.

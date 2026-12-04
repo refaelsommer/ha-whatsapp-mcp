@@ -3150,3 +3150,8 @@ complete maintenance barrier can be claimed. No notifications were sent.
 
 Protected Python startup native run `47405548754` passed all jobs. Go startup run
 `47406273557` remains running; it does not include this newer legacy constructor.
+
+Native run `47406876470` is queued for
+`a6d4c33a7fa7320c1b010b5d06f93d3212595c5c`, covering the optional legacy
+constructor. Go startup run `47406273557` has passed ARM64 and both PostgreSQL
+jobs; AMD64 remains running. No publication, installation or permission changes.

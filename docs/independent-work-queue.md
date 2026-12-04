@@ -685,3 +685,9 @@ Native panel identity run `47438218861` passed on both architectures. The next
 native fixture also tests real private synthetic storage denial under that UID;
 its result must be recorded before claiming that additional boundary verified.
 This does not replace actual HA provisioning/permission inspection.
+
+
+Storage-prerequisite native run `47438620216` passed all four jobs. The later
+actual filesystem-denial probe remains active as `47438969624`; retain that run
+and inspect its exact optional-panel step rather than treating the prior identity
+checks as proof of the new probe. No deployment or notifications occurred.

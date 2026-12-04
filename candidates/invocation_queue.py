@@ -37,6 +37,7 @@ class InvocationQueue:
             raise InvocationQueueError('Invalid invocation queue configuration')
         self.lock,self.db,self.owner=threading.RLock(),None,None
         self.capacity,self.batch_capacity=capacity,batch_capacity
+        self.account=account
         try:
             path=Path(directory)
             if not path.is_absolute() or '..' in path.parts:raise ValueError()
@@ -78,7 +79,7 @@ class InvocationQueue:
             if self.owner is not None:os.close(self.owner);self.owner=None
 
     def accept(self,chat):
-        if type(chat) is not str or re.fullmatch(r'[0-9]+(?:-[0-9]+)?@(s\.whatsapp\.net|g\.us)',chat) is None:
+        if type(chat) is not str or len(chat)>249 or re.fullmatch(r'[0-9]+(?:-[0-9]+)?@(s\.whatsapp\.net|g\.us)',chat) is None:
             raise InvocationQueueError('Invalid invocation chat')
         with self.lock,self.db:
             row=self.db.execute('SELECT generation,state FROM chats WHERE chat=?',(chat,)).fetchone()
@@ -91,18 +92,21 @@ class InvocationQueue:
                 state='pending' if row['state']=='delivered' else row['state']
                 self.db.execute('UPDATE chats SET generation=generation+1,state=? WHERE chat=?',(state,chat))
 
-    def claim(self,limit=200):
+    def claim(self,limit=200,*,batch_id=None):
         if type(limit) is not int or not 1<=limit<=200:raise InvocationQueueError('Invalid invocation batch limit')
+        if batch_id is not None:_id(batch_id)
         with self.lock,self.db:
+            if batch_id is not None and self.db.execute('SELECT 1 FROM batches WHERE id=?',(batch_id,)).fetchone():
+                raise InvocationQueueError('Invocation batch identifier already used')
             rows=self.db.execute("SELECT chat,generation FROM chats WHERE state='pending' ORDER BY chat LIMIT ?",(limit,)).fetchall()
             if not rows:return None
             for row in rows:
-                if (type(row['chat']) is not str or re.fullmatch(r'[0-9]+(?:-[0-9]+)?@(s\.whatsapp\.net|g\.us)',row['chat']) is None
+                if (type(row['chat']) is not str or len(row['chat'])>249 or re.fullmatch(r'[0-9]+(?:-[0-9]+)?@(s\.whatsapp\.net|g\.us)',row['chat']) is None
                         or type(row['generation']) is not int or not 1<=row['generation']<=2**63-1):
                     raise InvocationQueueError('Invocation state requires review')
             if self.db.execute('SELECT COUNT(*) FROM batches').fetchone()[0]>=self.batch_capacity:
                 raise InvocationQueueError('Invocation receipt capacity requires review')
-            batch='invoke_'+secrets.token_hex(16)
+            batch=batch_id if batch_id is not None else 'invoke_'+secrets.token_hex(16)
             self.db.execute("INSERT INTO batches VALUES (?,'claimed')",(batch,))
             for row in rows:
                 self.db.execute('INSERT INTO items VALUES (?,?,?)',(batch,row['chat'],row['generation']))

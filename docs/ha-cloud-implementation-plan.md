@@ -3199,3 +3199,23 @@ Native legacy-constructor run `47406876470` passed all jobs. Direct HTTP run
 Native run `47408152337` is queued for
 `10fd984680619f4d5f9d237f1ae14132407dcff8`, including the durable invocation queue
 fixtures. Result pending; no publication, runtime activation or deployment.
+
+### Durable invocation dispatch ordering — December 4
+
+Implemented the injected InvocationDispatcher with admission before claim,
+registration before publication, and acknowledged-delivery persistence before
+maintenance finish. Queue and maintenance share a durable opaque batch ID.
+Closed admission keeps pending work without consuming batch receipts or changing
+the registry. New arrivals during delivery survive; uncertain Slack outcomes do
+not replay; lost finish replies cannot repeat acknowledged signals. No networking
+or permission changes occur unless a trusted caller supplies those dependencies.
+
+All eight dispatcher tests passed using real queue/maintenance/registry components
+and a synthetic publisher. A/B publisher scripts are byte-identical. The full
+411-test Python suite passed, then all 19 invocation tests passed after the final
+batch-ID reuse/length-bound changes. Publisher-loop integration, provisioning,
+unknown recovery and independent Dot invocation acceptance remain open. No live
+Slack sends, WhatsApp calls, runtime activation or HA notifications occurred.
+
+Native direct-HTTP run `47407398741` passed all jobs. Invocation-journal run
+`47408152337` was still running at the earlier check; result must be reverified.

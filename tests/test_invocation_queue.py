@@ -97,3 +97,10 @@ class InvocationQueueTests(unittest.TestCase):
         q,_=self.fixture()
         with q.db:q.db.execute("INSERT INTO chats VALUES ('private arbitrary value',1,'pending',NULL)")
         with self.assertRaises(InvocationQueueError):q.claim()
+
+    def test_trusted_batch_identity_is_durable_and_never_reused(self):
+        q,_=self.fixture();q.accept('1@s.whatsapp.net')
+        batch=q.claim(batch_id='invoke_fixture')
+        self.assertEqual(batch.id,'invoke_fixture');q.finish(batch.id,'not_sent')
+        with self.assertRaises(InvocationQueueError):q.claim(batch_id='invoke_fixture')
+        with self.assertRaises(InvocationQueueError):q.accept('1'*250+'@s.whatsapp.net')

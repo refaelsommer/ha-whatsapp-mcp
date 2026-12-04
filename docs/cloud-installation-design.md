@@ -852,3 +852,32 @@ arrival during delivery, process exit, uncertain outcomes, capacity and unsafe
 files. Publisher integration, maintenance admission/defer semantics, recovery
 review and provisioning are still required. The existing account scripts have
 not been changed, and this module is not yet packaged into their runtime.
+
+### Optional invocation dispatch ordering
+
+`InvocationDispatcher` connects the journal to injected registration, publishing
+and maintenance dependencies. It requires an exact queue account and generic
+account label. Only bounded validated INVOKE datagrams enqueue chats. Existing
+new/edited invocation events use this same format; ordinary activity/edit notices
+are not promoted into invocation events by this dispatcher.
+
+When pending work exists, maintenance admission precedes a durable queue claim,
+registration and Slack publishing. The queue batch uses the same opaque ticket ID
+for recovery correlation. Closed admission therefore does not consume retained
+queue-batch capacity, register a chat or send a trigger. A lost admission reply
+leaves pending data intact and any accepted controller ticket unresolved.
+
+Registration reuses the existing WatchRegistry mapping; labels are validated and
+only the generic account label and aliases reach the injected publisher. Slack
+acknowledgement commits delivered state before maintenance finish. A missing
+finish acknowledgement cannot repeat that delivery. An uncertain Slack response
+quarantines the claimed chat batch. Registration failure leaves pending work but
+records uncertainty for maintenance review. No automatic unknown reconciliation
+or recipient permission expansion is provided.
+
+Eight dispatcher fixtures use the actual private SQLite/Unix maintenance stack
+and existing WatchRegistry with a synthetic publisher. A/B registry scripts were
+confirmed identical. Queue identifiers cannot be reused and stored chat lengths
+are bounded. The original publisher loop, startup queue ownership, activity/test
+signals and operational recovery still need integration; these modules remain
+unwired and are not shipped by candidate preparation yet.

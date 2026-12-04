@@ -293,3 +293,8 @@ queue now preserves chat-level generations and quarantines uncertain batches;
 ten focused fixtures pass. It is not yet packaged or connected to Slack. Publisher
 integration, maintenance deferral and review/reconciliation remain independent
 work, without requiring a new live send or notification now.
+
+The durable invocation dispatcher now orders maintenance admission, queue claim,
+existing alias registration, publication acknowledgement and finish. Synthetic
+integration verifies closed-gate deferral and uncertain-delivery handling. The
+actual publisher loop and recovery path remain unwired; no live trigger changed.

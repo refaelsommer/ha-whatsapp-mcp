@@ -40,8 +40,9 @@ and [the exact download handoff](dot-media-download-acceptance.md).
 **Metadata update:** this conversation initially exposed the old read-only
 catalog, but a later dynamic inventory refresh exposed both download tools with
 the correct DOWNLOAD phase, receipt IDs and unchanged expiry. Both descriptions
-now MATCH here. Dot must independently verify its own current descriptions before
-execution; download and cleanup acceptance remain pending. No WhatsApp calls
+now MATCH here, and Dot independently confirmed MATCH in its existing conversation
+after the owner paused/resumed it. This does not prove the refresh mechanism;
+download and cleanup acceptance remain pending. No WhatsApp calls
 were made during these metadata inspections. Do not infer download success from
 metadata propagation or upload receipts.
 

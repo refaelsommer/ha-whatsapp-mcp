@@ -4776,3 +4776,12 @@ also passed. Consent authenticating/recording UI remains unimplemented.
 Joined review source `8d59713` passed native run `47446621129` on ARM64/AMD64,
 including both PostgreSQL jobs. Expanded fixture source `ac29f77` remains tracked
 separately by `47446856063`; its pass is not inferred from the earlier run.
+
+### Next runtime publication prepared without changing HA versions
+
+Prepared [0.1.34 / 0.0.12 release record](cloud-candidate-0.1.34.md) for exact source
+`3b016bf2bab915deb852dadf254bbf7aa8ff9073`, using the reactions profile and default-off
+managed activation. Native run `47447304416` must pass before publication. The
+record distinguishes standard images from optional setup/operator artifacts and
+spells out activation/rollback limits. HA advertised versions remain 0.1.30/0.0.8;
+no auto-update, restart, live grant or permission change is requested or implied.

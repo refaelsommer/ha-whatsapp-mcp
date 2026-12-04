@@ -805,3 +805,7 @@ or cloud-visible management method exists.
   Missing/revoked/expired consent prevents dispatch; revoked claims remain
   uncertain without automatic retry. Authenticated HA endpoint/UI integration
   must still supply this store and actual owner/admin consent.
+- [x] Prepare the next runtime candidate release record with exact source/profile,
+  publication verification steps and managed-runtime activation/rollback limits.
+- [ ] Publish and independently registry-verify candidate 0.1.34 / 0.0.12 only after
+  exact-source native run `47447304416` passes; preserve current HA version fields.

@@ -1736,3 +1736,21 @@ now point to the current guides. HA-facing links use absolute repository URLs.
 Validated all 33 documentation link targets against the repository and confirmed
 the two account documentation files match. These documentation changes do not
 install candidate code, modify HA versions or grant live tools.
+
+### Reserved 2 GB native acceptance and next artifact bundle
+
+[Run 47362184807](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47362184807)
+passed at `f529ec42e9b63bea5955d74dec4b0b4a182dc971`: 193 Python tests per
+architecture, Go/TLS/catalog checks, image builds, contention/crash cleanup and
+reserved 2 GB storage measurements. ARM64 admission was 0.000975 s, total 7.812 s,
+peak RSS 17,907,712 bytes; AMD64 admission 0.001471 s, total 8.935 s, peak RSS
+18,927,616 bytes. Both hashes/releases matched. These are CI storage results,
+not Pi or end-to-end cloud transfer evidence.
+
+Confirmed unused candidate version tags through anonymous registry reads, then
+started [artifact run 47363100868](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47363100868)
+for accounts 0.1.31 / gateway 0.0.9 from that exact tested source, reactions build
+profile true. Publication and full registry verification are pending. The
+[bundle record](cloud-candidate-0.1.31.md) tracks compatibility, rollback and gates.
+HA app version fields, live settings, tunnels, credentials and grants remain
+unchanged. No notification or owner question was sent.

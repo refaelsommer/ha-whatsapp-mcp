@@ -51,14 +51,20 @@ def main():
         if args.reactions:
             subprocess.run(['patch','-p1','-i',str(repo/'candidates/reactions/store.patch')],cwd=tree,check=True,stdout=subprocess.DEVNULL)
             subprocess.run(['patch','-p1','-i',str(repo/'candidates/reactions/events.patch')],cwd=tree,check=True,stdout=subprocess.DEVNULL)
+            subprocess.run(['patch','-p1','-i',str(repo/'candidates/reactions/mcp.patch')],cwd=tree,check=True,stdout=subprocess.DEVNULL)
             for source in (repo/'candidates/reactions').glob('*.go'):
                 shutil.copy(source,tree/'internal/store'/source.name)
             for source in (repo/'candidates/reactions/wa').glob('*.go'):
                 shutil.copy(source,tree/'internal/wa'/source.name)
+            for source in (repo/'candidates/reactions/mcpserver').glob('*.go'):
+                shutil.copy(source,tree/'internal/mcpserver'/source.name)
         if args.cloud_scope:
             for source in (repo/'candidates/cloud-scope').glob('*.go'):
                 shutil.copy(source,tree/'internal/mcpserver'/source.name)
             subprocess.run(['patch','-p1','-i',str(repo/'candidates/cloud-scope/main.patch')],cwd=tree,check=True,stdout=subprocess.DEVNULL)
+            if args.reactions:
+                for source in (repo/'candidates/reactions/cloud-tests').glob('*.go'):
+                    shutil.copy(source,tree/'internal/mcpserver'/source.name)
         shutil.copy(repo/'tests/integration/cloud_read_test.go',tree/'internal/mcpserver/cloud_read_test.go')
         subprocess.run([args.go,'test','./internal/mcpserver','./internal/chatalias',
             './internal/store','./internal/wa','./cmd/whatsapp-mcp','-count=1'] +

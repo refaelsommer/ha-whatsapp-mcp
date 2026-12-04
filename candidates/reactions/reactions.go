@@ -64,7 +64,7 @@ func (s *Store) MessageReactions(ctx context.Context, chat, id string) ([]Reacti
 	// metadata after the initial existence check.
 	visible := s.db.Model(&Message{}).Select("1").Where("chat_jid = ? AND message_id = ? AND deleted = ?", chat, id, false)
 	err := s.db.WithContext(ctx).Where("chat_jid = ? AND message_id = ? AND emoji <> '' AND EXISTS (?)", chat, id, visible).
-		Order("reactor_jid ASC").Find(&result).Error
+		Order("reactor_jid ASC").Limit(MaxLimit + 1).Find(&result).Error
 	return result, err
 }
 

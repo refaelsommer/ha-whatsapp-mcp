@@ -31,6 +31,7 @@ must not be erased merely to achieve parity.
 | --- | --- | --- | --- |
 | `check_text_send` | Project extension | [ ] | [ ] |
 | `resolve_chat_reference` | Project extension | [ ] | [ ] |
+| `message_reactions` | Unshipped project extension | [ ] | [ ] |
 | `connection_status` | Pinned upstream | [ ] | [ ] |
 | `list_chats` | Pinned upstream | [ ] | [ ] |
 | `list_messages` | Pinned upstream | [ ] | [ ] |
@@ -109,7 +110,9 @@ An unshipped shared [storage candidate](../candidates/reactions/README.md) now
 implements latest-observed state, removal tombstones and deletion/expiration
 cleanup, with synthetic live/history reaction-message ingestion tests passing.
 Canonical chat/reactor identity migration also has a regression test covering
-removals and deleted targets. Embedded history snapshots, MCP exposure and
+removals and deleted targets. An opt-in `message_reactions` tool now has synthetic
+MCP/expiry/exact-message-scope tests; it is not deployed. Embedded history snapshots,
+operator activation, production MCP exposure and
 independent cloud acceptance remain pending; the checklist below
 is intentionally not marked complete on storage-only evidence.
 

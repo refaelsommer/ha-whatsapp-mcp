@@ -1,0 +1,12 @@
+--- a/internal/mcpserver/tools.go
++++ b/internal/mcpserver/tools.go
+@@ -23,6 +23,9 @@
+ 
+ func registerTools(s *mcp.Server, t *tools) {
+ 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true}
++	if os.Getenv("HA_DOT_REACTION_READ") == "true" {
++		mcp.AddTool(s, &mcp.Tool{Name: "message_reactions", Description: "Read observed reactions for one archived, permitted message. Empty results do not establish complete history. No writes.", Annotations: readOnly}, t.messageReactions)
++	}
+ 
+ 	mcp.AddTool(s, &mcp.Tool{
+ 		Name:        "connection_status",

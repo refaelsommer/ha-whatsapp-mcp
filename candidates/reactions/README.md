@@ -31,8 +31,9 @@ Remaining before release:
   that batch are still ignored and must be represented as coverage limitations.
 - Define handling for events without sender timestamps; current extraction rejects
   these rather than substituting receipt time and corrupting ordering.
-- MCP output with source/message authorization, coverage metadata and documented
-  event-time semantics; do not silently expose reactions outside approved scope.
+- Operator activation wiring for `HA_DOT_REACTION_READ` and reviewed per-message
+  cloud grants. The candidate read tool and generic scope integration are tested,
+  but neither is installed or enabled in current private plugins.
 - Same-timestamp/conflicting-event, concurrent cleanup, invalid-input
   and missing-target tests. Postgres tests are skipped without a test database;
   its concurrent expiration behavior needs particular review before support.
@@ -51,3 +52,34 @@ These are synthetic events; no WhatsApp account was contacted by the tests.
 The identity-merge regression covers duplicate target messages, reactor renames
 in a separate group, preservation of a newer removal, deleted canonical targets,
 absence of stale identity rows, and a repeated merge producing no changes.
+
+## Candidate MCP contract
+
+`message_reactions` is registered only when `HA_DOT_REACTION_READ=true`. It is a
+read-only tool, separate from the existing write tool `react`. A future cloud
+manifest must explicitly grant the exact `chat_jid`, `message_id`, and requested
+`limit`; current message-read grants do not implicitly authorize it.
+
+Input example (synthetic identifiers only):
+
+```json
+{"chat_jid":"120363000000000000@g.us","message_id":"fixture-message","limit":100}
+```
+
+Output includes `chat_jid`, `message_id`, `reactions` (reactor JID, exact Unicode
+emoji, sender `event_at` as RFC 3339), `coverage:"observed_only"`, and `truncated`.
+Limit defaults to 100, with maximum 500. Storage retrieval is capped at 501 rows
+so truncation is detectable without an unbounded result. Deleted/missing targets
+return an error; empty active results do not establish complete history. Removal
+tombstones are retained internally for replay protection and omitted from output.
+
+For Dot: use this only for an explicitly permitted message, keep account-qualified
+IDs, and report incomplete coverage honestly. Reaction event time can be later
+than the target message time; this tool returns the latest observed state rather
+than a historical snapshot at the message's timestamp. Never infer permission
+from a reaction or automatically send a reply to its reactor.
+
+The synthetic MCP tests cover emoji output, truncation, observed-only empty
+results, deleted-target rejection and hidden-by-default discovery. Combined with
+the cloud candidate, the exact-message scope test checks allowed output, rejection
+of other chats/messages and omitted required limit, and expiry denial.

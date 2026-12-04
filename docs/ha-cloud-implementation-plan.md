@@ -2739,3 +2739,7 @@ Native run `47395822077` passed all four jobs for `1eb8bbc`, including the
 fresh rollout verification/final-audit changes. It predates inventory collection
 and original inline-media coverage. Run `47396246193` has passed PostgreSQL on
 both architectures; its architecture test/build jobs are still running.
+
+Native run `47396794368` is queued for
+`7e70d42c7959bc8363a590701e0857712213f715`, including the new inventory collector
+and restricted transport. Result pending; no image publication or deployment.

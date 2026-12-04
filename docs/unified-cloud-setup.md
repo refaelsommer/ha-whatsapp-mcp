@@ -174,3 +174,28 @@ receipt after uncertainty. It must neither change invocation protections nor
 create a response loop. A successful delivery is not an invocation pass; a Slack
 wake is not a cloud-route pass. Retain separate evidence for delivery, invocation,
 wake, Dot tool execution and the reply. Existing expired grants cannot be reused.
+
+
+## Combined inventory-to-rollout preparation library
+
+For the future trusted HA setup integration,
+`supervisor_inventory.collect_rollout_plan(request, bindings, target_bundle)`
+now combines exact read-only app/store collection with the reviewed rollout
+planner. This avoids manually copying three sets of version fields. The request
+function must be authenticated private I/O, such as the explicitly credentialed
+`SupervisorInventoryTransport`; bindings contain the three role-specific slugs
+and expected repository identifiers. No credential discovery or live entry point
+is installed by this helper.
+
+It validates the target against the reviewed catalog before making requests,
+collects fresh inventory, and returns `inventory` plus `rollout`. The latter
+contains proposed install/update/verify-existing steps or an empty step list with
+issues. An unavailable or mismatched offer suppresses the entire sequence. An
+uninstalled account is distinguished from an already-targeted gateway; missing
+or denied responses never become an install recommendation. The helper performs
+no mutation and always returns `execution_authorized: false`.
+
+This is a preparation library, not the unified installer UI. The coordinator
+still needs fresh immutable-image, preservation, health, recovery and maintenance
+evidence plus owner approval before execution. Plan success cannot substitute
+for those missing checks or the independent Dot acceptance stage.

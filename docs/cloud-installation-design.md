@@ -360,3 +360,13 @@ It does not supply the complete coordinator observation: immutable image,
 configuration preservation, real health, backup verification and a held
 maintenance barrier are still required. It has no live credentials/startup
 wiring and cannot install, update, restart or expand cloud permissions.
+
+
+`collect_rollout_plan` now composes the inventory collector and reviewed planner
+without manual snapshot reconstruction. It validates a known target before
+network I/O, maps exact role observations into install/update/verify-existing
+steps, checks freshness before returning and preserves all planner refusal
+conditions. Five fixtures cover three-role updates, mixed missing/already-target
+components, offer mismatch, unknown target before requests, redacted failures
+and stale inventory. This remains read-only preparation with no live startup
+wiring, owner-consent UI or execution authorization.

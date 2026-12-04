@@ -156,6 +156,9 @@ no questions or blocked status while independent work remains.
   discard private options. Eight fixtures cover scope, races, absence, malformed
   responses and bounded reads. Live credential wiring and complete preservation,
   image, health and recovery evidence remain missing.
+  Inventory and reviewed planning are now composed into one read-only preparation
+  library, with five fixtures for mixed install/update/verify states, mismatched
+  offers, unknown targets and stale inventory. It still authorizes no execution.
   Installer UI, coordinated upgrade execution and live partial-upgrade recovery
   remain unfinished.
 - [x] Prepare automated direct-test tooling with exact marker/source binding,

@@ -2743,3 +2743,21 @@ both architectures; its architecture test/build jobs are still running.
 Native run `47396794368` is queued for
 `7e70d42c7959bc8363a590701e0857712213f715`, including the new inventory collector
 and restricted transport. Result pending; no image publication or deployment.
+
+
+### Combined read-only installation preparation — December 4
+
+Connected exact three-role inventory collection to the reviewed rollout planner.
+Known target validation precedes network requests; observed versions feed the
+existing all-or-nothing plan without manual snapshot copying. Missing accounts
+produce proposed installs only on explicit store evidence, while already-targeted
+components remain verification-only. Offer mismatch suppresses every step.
+Freshness is checked again before the combined result returns. Five integration
+fixtures pass, including stale inventory and private-error redaction. All 329
+local Python tests passed. No execution authorization, live wiring, permission
+change or deployment is included.
+
+Native run `47396246193` passed all four jobs for `e3704ef`, including original
+inline-media coverage and earlier rollout checks. It predates the inventory
+collector and combined preparation helper. Run `47396794368` passed PostgreSQL
+on both architectures; its architecture test/build jobs remain running.

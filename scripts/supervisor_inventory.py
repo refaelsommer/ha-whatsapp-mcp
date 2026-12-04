@@ -65,3 +65,29 @@ def collect_inventory(request, bindings, clock=time.time):
             runtime_health_verified=False,execution_authorized=False)
     except Exception:
         raise InventoryError('Bound app inventory unavailable or inconsistent') from None
+
+
+def collect_rollout_plan(request, bindings, target_bundle, clock=time.time):
+    """Prepare one reviewed rollout directly from fresh bound inventory.
+
+    No operations are submitted. Even a passing plan lacks immutable image,
+    preservation, recovery, maintenance and independent cloud acceptance proof.
+    """
+    from cloud_rollout_plan import plan
+    try:
+        # Validate target/catalog before any private network request. This
+        # deliberately incomplete probe never supplies an executable step.
+        plan(dict(target_bundle=target_bundle,components={role:dict(
+            installed_version=None,store_version='',available=False) for role in COMPONENTS}))
+        inventory=collect_inventory(request,bindings,clock)
+        snapshot=dict(target_bundle=target_bundle,components={role:{key:facts[key]
+            for key in ('installed_version','store_version','available')}
+            for role,facts in inventory['components'].items()})
+        prepared=plan(snapshot)
+        current=clock()
+        if (type(current) not in (int,float) or not math.isfinite(current)
+                or not 0 <= current-inventory['observed_at'] <= 30):
+            raise ValueError()
+        return dict(inventory=inventory,rollout=prepared,execution_authorized=False)
+    except Exception:
+        raise InventoryError('Bound rollout preparation unavailable') from None

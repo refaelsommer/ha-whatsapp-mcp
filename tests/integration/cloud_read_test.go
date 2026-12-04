@@ -51,6 +51,11 @@ func TestDirectRoutingReadScopeAudit(t *testing.T) {
 }
 
 func TestDirectTunnelTransportOverTLS(t *testing.T) {
+    runDirectTunnelTransport(t,nil)
+}
+
+func runDirectTunnelTransport(t *testing.T, endpoint func(string,string,WhatsApp,*store.Store,Options)(http.Handler,error)) {
+    t.Helper()
     if os.Getenv("CLOUD_TEST_TUNNEL_BINARY") == "" { t.Skip("optional pinned tunnel binary not supplied") }
     repo := os.Getenv("CLOUD_READ_TEST_REPO")
     fixtures := map[string]any{}
@@ -62,10 +67,18 @@ func TestDirectTunnelTransportOverTLS(t *testing.T) {
         }); err != nil { t.Fatal(err) }
         sender := &fakeWA{}
         senders[account] = sender
-        server,err := New("direct-fixture",sender,st,Options{AllowRecipients:[]string{alice},Logger:slog.New(slog.DiscardHandler)})
-        if err != nil { t.Fatal(err) }
         token := strings.Repeat(account,32)
-        handler := Handler(server,HandlerOptions{})
+        opts := Options{AllowRecipients:[]string{alice},Logger:slog.New(slog.DiscardHandler)}
+        var handler http.Handler
+        if endpoint == nil {
+            server,err := New("direct-fixture",sender,st,opts)
+            if err != nil { t.Fatal(err) }
+            handler=Handler(server,HandlerOptions{})
+        } else {
+            var err error
+            handler,err=endpoint(account,token,sender,st,opts)
+            if err != nil {t.Fatal(err)}
+        }
         fault := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
             body, err := io.ReadAll(r.Body)
             if err != nil { t.Error(err); return }

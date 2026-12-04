@@ -29,7 +29,7 @@ jobs:
           trap 'docker rm -f tunnel-binary-fixture' EXIT
           docker cp tunnel-binary-fixture:/usr/local/bin/tunnel-client "$RUNNER_TEMP/tunnel-client"
           chmod 700 "$RUNNER_TEMP/tunnel-client"
-          python3 tests/integration/run_cloud_read.py --tunnel-binary "$RUNNER_TEMP/tunnel-client"
+          python3 tests/integration/run_cloud_read.py --cloud-scope --tunnel-binary "$RUNNER_TEMP/tunnel-client"
       - name: Verify container isolation and MCP health
         run: |
           docker run -d --name pilot-test --entrypoint python3 wa-cloud-pilot:test /app/pilot.py

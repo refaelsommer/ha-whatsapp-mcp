@@ -216,3 +216,12 @@ isolation. See the candidate README for reproduction and remaining deployment
 work. It is not copied by any release Dockerfile and does not yet provision a
 cloud endpoint or credentials. This is a generic policy boundary, not a rewritten
 set of WhatsApp tools.
+
+The scope candidate now includes `NewCloudEndpoint`, a separate authenticated Go
+MCP server factory with its own session namespace. Real HTTPS tests verify A/B and
+legacy credential/session isolation; the scoped server also passes the real local
+tunnel runtime acceptance and lost-response/TLS failure cases. Route mounting,
+secret provisioning, approved policy manifests and upgrade validation remain
+unimplemented, so this is still not a deployable live configuration. Native CI is
+configured to include the candidate on its next run; previous native CI evidence
+does not cover this newer endpoint implementation.

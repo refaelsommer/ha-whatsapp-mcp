@@ -5,6 +5,12 @@ existing Go MCP server. It reuses original tool definitions and handlers. It doe
 not forward through Python or implement WhatsApp text, polls or other operations.
 No release Dockerfile or HA supervisor loads this candidate.
 
+`NewCloudEndpoint` constructs an independent MCP server/session namespace and
+wraps it in the existing constant-time bearer authentication middleware. It
+requires a separate cloud credential and rejects reuse of the legacy token. The
+factory does not mount an HTTP route or provision credentials. Its caller must
+configure HTTPS and route registration; account selection is never a tool argument.
+
 Each explicit `CloudGrant` names one tool, a start/expiry time and optional exact
 JSON argument constraints. Every constrained argument must be supplied and match
 one permitted value. A grant with no constraints deliberately permits the tool's
@@ -27,6 +33,16 @@ required source, normal sending through the original handler, upstream recipient
 denial despite a broader cloud argument grant, alias remapping, expiration,
 configuration-copy isolation and an unchanged existing-integration catalog.
 
+Real HTTPS tests also pass for both accounts: missing/wrong/cross-account tokens
+are rejected, cloud and legacy credentials cannot cross endpoints, and valid
+credentials cannot reuse another endpoint's session. Invalid credential
+configuration fails before returning a handler.
+
+The scoped endpoint passes the actual v0.0.22 local tunnel runtime fixture:
+original schema/read-result preservation, fake send, scope denials, cross-account
+bearer rejection, untrusted TLS rejection and no duplicate after a lost write
+response. This is local emulation, not hosted service or Dot evidence.
+
 ```sh
 python3 tests/integration/run_cloud_read.py --go /path/to/go \
   --cloud-scope --test-pattern '^TestCloudScope'
@@ -34,7 +50,7 @@ python3 tests/integration/run_cloud_read.py --go /path/to/go \
 
 ## Before deployment
 
-- Build and authenticate a separate cloud endpoint/server instance for each
+- Integrate the tested separate cloud endpoint/server factory for each
   account; never attach these restrictions to the existing Mac-facing instance.
   A tool argument must not select credentials or the upstream account.
 - Define an audited, explicit policy manifest for every tool. For forwarding,
@@ -55,3 +71,10 @@ python3 tests/integration/run_cloud_read.py --go /path/to/go \
 
 No live permissions are granted by this candidate or its fixtures. The existing
 bounded self-chat pilot remains the only approved live test scope.
+
+Run all scope/endpoint cases with a verified native tunnel binary:
+
+```sh
+python3 tests/integration/run_cloud_read.py --go /path/to/go \
+  --cloud-scope --tunnel-binary /path/to/tunnel-client --test-pattern '^TestCloud'
+```

@@ -531,3 +531,11 @@ grant denial and remapped alias rejection while the original integration catalog
 is unchanged. It remains outside release builds. Separate endpoint credentials,
 policy manifests/upgrade validation, revocation and tunnel/Dot acceptance must
 precede any live use; existing pilot approval has not been widened.
+
+Added a separately authenticated cloud MCP endpoint factory to that candidate.
+Local HTTPS tests verify distinct cloud/legacy credentials and session namespaces
+for both accounts, with unchanged legacy discovery. The scoped endpoint passes
+the actual local tunnel runtime fixture, including TLS rejection and uncertain
+send behavior. Native CI now includes this candidate when dispatched; the earlier
+green native run predates it. Live route mounting, protected secret provisioning,
+policy manifest validation and owner/Dot acceptance are still pending.

@@ -1,18 +1,20 @@
 # Production cloud migration: scope, approval and recovery
 
-Status: **offline read policy implemented; HTTPS transport implemented offline; disabled-by-default startup wiring implemented; release/activation pending**. Applies separately
-to Person A and Person B. Synthetic cloud acceptance passed on 2026-12-04; see
-[the evidence](cloud-synthetic-results-2026-12-04.md). No approval to read or write
-WhatsApp is inferred from those tests or from permission-free synthetic writes.
-
-## Next stage: one approved read source per account
+Status: **owner-approved scoped cloud reads passed for Person A and Person B**.
+Gateway 0.0.5 and both account apps 0.1.27 are deployed. See
+[read evidence](cloud-read-results-2026-12-04.md) and
+[synthetic evidence](cloud-synthetic-results-2026-12-04.md).
+The read grant expires at 2026-12-04T10:32:57Z without automatic extension.
+Next is offline preparation of the [text pilot](cloud-text-pilot-plan.md);
+no live writes or media are authorized.
+## Implemented read stage: one approved source per account
 
 Prepare and locally test a gateway with live access disabled by default. Keep the
 existing tunnel identities, account paths and working WhatsApp apps. Do not
 forward arbitrary MCP methods or expose the upstream tool catalog wholesale.
 Use an explicit server-side tool allowlist and immutable route-to-account mapping.
 
-Proposed initial tools (names/schemas are not deployed yet):
+Deployed read tools (available only during the approved grant):
 
 | Tool | Inputs and boundary |
 | --- | --- |
@@ -243,13 +245,14 @@ The startup-wired candidate `7640611` passed
 and [account image builds for candidate 0.1.27](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47305500582).
 All four account image builds and both manifests passed. Anonymous manifest,
 config and payload hashes, sizes and source revision checks also passed. Account
-HA version manifests remain 0.1.26 pending owner-approved rollout; installed
-versions and live options are unchanged.
+HA version manifests and installed account versions are 0.1.27. The owner-approved
+rollout enabled only identity resolution and bounded gateway read scopes;
+existing recipient/send permissions are unchanged.
 
 Exact configuration, schema, owner approval and rollback:
-[read activation](cloud-read-activation.md). Remaining: candidate CI/image
-verification, release preparation, private source/time-scope approval, then
-owner-approved installation/activation and independent Dot read acceptance.
+[read activation](cloud-read-activation.md). Read candidate CI, image verification, owner-approved activation and independent
+Dot acceptance are complete. Read expiry, physical Mac-off/restart/Slack-wake
+checks and subsequent explicitly approved stages remain.
 
 The account-policy registry is independent of display labels/tunnel count. It
 does not authorize caller-controlled account switching. Current separate tunnels

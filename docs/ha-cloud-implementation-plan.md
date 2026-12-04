@@ -9,24 +9,21 @@ No completed media payload may remain in the MCP/HA storage.
 
 ## Status
 
-Pilot **0.0.4** is deployed with the existing two tunnel identities. On
-2026-12-04 Dot independently passed health, all 14 discovered runtime tools,
-synthetic writes, 31-byte and 12,288-byte two-way file integrity, retries,
-account isolation, double release and later 300-second expiry rejection.
-It used only private cloud plugins and its OpenAI-managed cloud computer.
-See [the recorded evidence](cloud-synthetic-results-2026-12-04.md).
+Gateway **0.0.5** and both account apps **0.1.27** are deployed with the
+existing two tunnel identities and unchanged recipient/send permissions.
+Dot independently passed synthetic acceptance and owner-approved, time-limited
+self-chat reads for both accounts on 2026-12-04, using only its cloud runtime.
+See [synthetic evidence](cloud-synthetic-results-2026-12-04.md) and
+[scoped read evidence](cloud-read-results-2026-12-04.md).
 
-No live WhatsApp route or permission change is authorized by these results.
-Next: prepare the [read-only production stage](cloud-production-stages.md),
-then obtain explicit owner approval of one source/time interval per account
-before activating it. Synthetic jobs are memory-only; production durable metadata,
-uncertain-send reconciliation and large-file transport remain unimplemented.
-Physical Mac-off/restart/Slack-wake tests remain separate gates. Runtime keys
-expire on 2027-01-03; renew securely before then if still used.
-
-The unreleased malformed-tool validation fix and HTTP tests passed all 35 tests
-and native ARM64/AMD64 CI (47301126143); no further deployment has occurred.
-Existing WhatsApp apps and Mac clients remain intact.
+The read grant expires at 2026-12-04T10:32:57Z; no extension is authorized.
+Next: prepare the [text pilot candidate](cloud-text-pilot-plan.md) offline and
+obtain explicit owner approval before deploying/enabling live writes. Production
+durable metadata, uncertain-send reconciliation and large-file transport remain
+unimplemented. Physical Mac-off/restart/Slack-wake tests remain separate gates.
+Runtime keys expire on 2027-01-03; renew securely before then if still used.
+The read candidate passed 53 Python tests, Go integration checks and native
+ARM64/AMD64 builds. Existing WhatsApp apps and Mac clients remain intact.
 Research: [architecture research](ha-always-on-research.md).
 
 ## Phase 1 — cloud connectivity pilot
@@ -64,11 +61,11 @@ This stage supersedes any earlier ordering that put live reads before synthetic 
 
 ## Phase 2 — WhatsApp reads and permissions
 
-- [ ] Add explicit private routes to the existing Person A/B MCP services.
-- [ ] Preserve certificate verification and separate bearer credentials.
+- [x] Add explicit private routes to the existing Person A/B MCP services.
+- [x] Preserve certificate verification and separate bearer credentials.
 - [ ] Enforce existing local restrictions server-side before permitting writes.
 - [ ] Prove same-account AUTO resolution; reject cross-account/unknown aliases.
-- [ ] Confirm authorized reads on A and B without the Mac.
+- [x] Confirm authorized reads on A and B without the Mac.
 - [ ] Test denied recipients, missing credentials and disabled-send configurations.
 - [ ] Keep Dot's durable one-time recipient approval distinct from server eligibility.
 
@@ -357,6 +354,9 @@ existing recipient/send permissions. Window: 08:32:57–09:32:57 UTC; grant expi
 verified at five reads/four synthetic writes each. No read scope extension is
 authorized. Public docs contain no private chat IDs.
 
-Independent Dot marker reads, cross-account denial and cloud-to-upstream
-connectivity remain pending. Handoff: [Dot read acceptance](dot-read-acceptance.md).
-Local identity-only checks have not advanced any message reading checkpoint.
+Independent Dot marker reads and cloud-to-upstream connectivity passed for both
+accounts. Cross-account attempts were rejected at connector schema validation;
+this is not independent cloud evidence of server-side rejection. See
+[recorded results](cloud-read-results-2026-12-04.md). Private reading checkpoints
+record only the exact approved interval reported complete by Dot. Earlier
+history remains unreviewed. Live writes and media remain unauthorized.

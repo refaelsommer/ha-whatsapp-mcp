@@ -302,10 +302,10 @@ anonymous download/hash verification. Update both HA apps to 0.1.26 and reconnec
 Dot to refresh its tools. A real 2 GB transfer and HAOS storage observation remain
 unverified. Existing recipient approval rules remain unchanged.
 
-Synthetic cloud test schemas and Dot handoff: [acceptance guide](docs/synthetic-cloud-acceptance.md). No live WhatsApp access is enabled by this pilot.
+Synthetic cloud test schemas and Dot handoff: [acceptance guide](docs/synthetic-cloud-acceptance.md). Gateway 0.0.5 supports explicitly approved, expiring self-chat read scopes; live writes and media remain absent.
 
 Account migration / new Dot setup: [end-to-end account migration](docs/cloud-account-migration.md).
 
-Cloud synthetic acceptance: [verified results](docs/cloud-synthetic-results-2026-12-04.md). Next: [production scope and recovery plan](docs/cloud-production-stages.md), requiring explicit approval before live access.
+Cloud synthetic acceptance: [verified results](docs/cloud-synthetic-results-2026-12-04.md). Scoped live cloud reads also passed for both accounts: [read evidence](docs/cloud-read-results-2026-12-04.md). Next: [text pilot preparation](docs/cloud-text-pilot-plan.md), requiring separate explicit approval before live writes.
 
 Candidate read setup: [explicit approval and activation](docs/cloud-read-activation.md). Disabled by default; not deployed.

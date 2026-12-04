@@ -4,7 +4,8 @@ Activated 2026-12-04 at 09:32:57 UTC. Message window is
 08:32:57 UTC inclusive to 09:32:57 UTC exclusive. Grant expires
 at 10:32:57 UTC (12:32:57 local EET). Do not extend it without owner approval.
 Both plugin catalogs were refreshed and show five reads/four synthetic writes.
-No live message read from Dot is proven yet.
+Both scoped cloud reads passed; see [results](cloud-read-results-2026-12-04.md).
+The prompt below is the historical acceptance procedure, not a renewed grant.
 
 Paste this prompt into Dot:
 

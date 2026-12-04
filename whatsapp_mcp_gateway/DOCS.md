@@ -1,9 +1,13 @@
 # Cloud connectivity pilot — Person A and Person B
 
 This experimental HA app tests a private connection from Dot cloud to the Pi.
-Version 0.0.4 exposes `connection_health` plus six bounded synthetic transfer
-tools. It has no WhatsApp credentials, recipient list or messaging actions.
-Existing WhatsApp apps are unchanged. Synthetic writes touch only test memory.
+Version 0.0.5 exposes `connection_health` plus six bounded synthetic transfer
+tools. Explicitly enabled, time-limited account scopes add two WhatsApp read tools
+using protected upstream credentials. Live WhatsApp writes and media are absent.
+Synthetic writes touch only test memory. Existing recipient/send permissions
+are unchanged. Both accounts passed independent scoped cloud read acceptance;
+see [results](../docs/cloud-read-results-2026-12-04.md) and
+[scope configuration and rollback](../docs/cloud-read-activation.md).
 
 ## Required setup
 

@@ -4,9 +4,10 @@ This runbook describes the next stage for the existing two tunnels and plugins.
 Do not apply it until the candidate builds pass and the owner explicitly approves
 the exact source and interval for each account. No text/media writes are included.
 Owner approved self-chat-only acceptance on 2026-12-04. Gateway 0.0.5 and
-account apps 0.1.27 are installed. The gateway remains synthetic-only until
-self-chat identity verification and explicit scope configuration are complete.
-Person B identity verification is pending; no message content has been read.
+account apps 0.1.27 are installed. Both self-chat identities were verified and the approved scopes activated at
+09:32:57 UTC. Dot independently passed both scoped reads; see
+[results](cloud-read-results-2026-12-04.md). Grant expiry remains 10:32:57 UTC;
+passing acceptance does not extend it. Writes and media remain disabled.
 
 ## Candidate configuration
 

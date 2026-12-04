@@ -2904,3 +2904,7 @@ Supervisor coverage remain unfinished. No live quiescence or deployment is claim
 Native run `47399596365` passed all four jobs for `3c89ac9`, validating the
 participant IPC on both architectures. It predates the worker client and this
 provider-worker hook; those need their own native evidence.
+
+Native run `47400589138` is queued for
+`5170da2ed0fcb0ceb6616f4b011a6d1afae416f0`, including optional provider-worker
+maintenance participation. Result pending; no publication, configuration or live deployment.

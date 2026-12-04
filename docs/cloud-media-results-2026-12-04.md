@@ -43,3 +43,18 @@ Dot must verify downloaded bytes/hash, retries, isolation, release and rejection
 of post-release reads. HA payload cleanup inspection and expiry remain pending.
 This pilot does not establish 2 GB performance, durable download recovery or
 full production acceptance.
+
+## Download metadata propagation delay
+
+Dot discovered all five download-phase tools but reported that namespace
+summaries still described uploads. No download execution occurred. Full browser
+reload confirmed both persisted summaries explicitly name the download phase,
+exact authorized receipt and unchanged expiry; a second refresh was submitted.
+This repeats the upload-phase propagation issue. Discovery and saved UI metadata
+alone do not establish what Dot sees at runtime.
+
+Follow-up: replace phase-specific prose as the operational status source with a
+server-generated, read-only authorization-status contract (no credentials or
+unrelated source identifiers). Stable plugin descriptions should point clients to
+that contract. This is a future reviewed change, not a claim that such a tool is
+currently deployed or permission to ignore a client-side authorization conflict.

@@ -6,8 +6,9 @@
 and gateway **0.0.8** were installed under owner approval. Both exact 35-byte
 cloud uploads passed independent Dot acceptance. Uploads are now disabled; the
 receipt-bound download phase expired at **2026-12-04T14:02:47Z**.
-Both download descriptions subsequently matched in Codex's runtime; independent
-Dot download execution and native payload-cleanup inspection remain pending.
+Dot independently completed both receipt-bound downloads before expiry, with
+matching hashes, retry/isolation checks and release. Physical HA payload-cleanup
+inspection remains pending.
 See [recorded evidence](cloud-media-results-2026-12-04.md) and
 [the download handoff](dot-media-download-acceptance.md). These are fixed historical
 window dates, not permission to run after expiry or renew access automatically.

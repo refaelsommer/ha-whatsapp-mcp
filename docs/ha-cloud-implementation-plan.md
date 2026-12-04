@@ -24,6 +24,16 @@ Candidate implementation and local tests are complete; installation and independ
 
 ## Status
 
+**Owner offline directive (2026-12-04):** the owner expects to be unavailable for
+approximately 25 hours. Continue until all work possible without Dot or owner
+input is done. Do not stop merely because independent live acceptance is pending.
+Complete implementation, local/native tests, failure/recovery work, documentation,
+release preparation and precise handoffs; leave only genuinely external steps.
+Keep the full end-to-end goal intact. This is not approval for new live scopes,
+restarts, permission expansion or replacing working integrations. Queue a single
+consolidated owner/Dot handoff instead of repeated attention requests while offline.
+The pending download-report request is now answered by the evidence below.
+
 As of **2026-12-04 14:03 UTC**, gateway **0.0.8** and both account apps
 **0.1.30** remain the last verified deployment. The approved receipt-bound
 media download window expired at **14:02:47 UTC** today; no renewal is implied.
@@ -33,8 +43,9 @@ This does not establish the tool inventory visible in a particular cloud client.
 
 Independent Dot evidence has passed synthetic transport, bounded live reads,
 bounded text sends, original-tool reads (including exact text emoji preservation),
-and the two bounded 35-byte media uploads. Download execution and physical payload
-cleanup verification remain **pending**. See [media evidence](cloud-media-results-2026-12-04.md)
+and both bounded 35-byte media uploads and downloads. Dot reports both downloads
+completed before expiry with independent hashes, retries, isolation and release.
+Physical HA payload cleanup verification remains **pending**. See [media evidence](cloud-media-results-2026-12-04.md)
 and [the exact download handoff](dot-media-download-acceptance.md).
 
 **Metadata update:** this conversation initially exposed the old read-only
@@ -42,7 +53,7 @@ catalog, but a later dynamic inventory refresh exposed both download tools with
 the correct DOWNLOAD phase, receipt IDs and unchanged expiry. Both descriptions
 now MATCH here, and Dot independently confirmed MATCH in its existing conversation
 after the owner paused/resumed it. This does not prove the refresh mechanism;
-download and cleanup acceptance remain pending. No WhatsApp calls
+download acceptance later passed independently; physical cleanup remains pending. No WhatsApp calls
 were made during these metadata inspections. Do not infer download success from
 metadata propagation or upload receipts.
 

@@ -3,6 +3,38 @@
 Owner-approved window: 13:02:47Z–14:02:47Z, exclusive expiry. Accounts 0.1.30,
 gateway 0.0.8, source b2d9f03. Existing recipients/tunnels/credentials preserved.
 
+**Current result:** independent Dot upload and receipt-bound download acceptance
+PASS for both accounts. Physical HA storage cleanup remains unverified. The
+authorization window has expired; these results do not authorize new calls.
+
+## Download — independent Dot execution PASS
+
+The owner relayed Dot's execution report: all checks completed by 13:48:35Z,
+before the 14:02:47Z expiry. Cloud plugins/cloud computer only; no Mac or legacy
+connections and no new calls after expiry.
+
+| Account | Receipt | Download job |
+| --- | --- | --- |
+| Person A | `3EB031A2E351EBCD56C676` | `download_f4e09ef43dbef749b9ccc98ebf6984bb` |
+| Person B | `3EB0985FF1225B6A7C2755` | `download_52edd77419df22e06826b6544f756a26` |
+
+UTC sequence for A: begin 13:46:47, identical begin 13:46:54, ready 13:47:16,
+chunks 13:47:21/13:47:23, foreign-job denial 13:47:55, release 13:48:01/13:48:09,
+post-release denial 13:48:31. For B: begin 13:47:01, identical begin 13:47:08,
+ready 13:47:18, chunks 13:47:25/13:47:26, foreign-job denial 13:47:57,
+release 13:48:16/13:48:23, post-release denial 13:48:33.
+
+All four decoded chunk responses independently matched the 35-byte UTF-8 fixture
+including LF, with SHA-256
+`f47c81e30a8810cdfb8fb4821cf4fe0dc02f2d0353e9a4e9bb7894aeb5d18d19`,
+`next_offset=35` and `eof=true`. Identical begin returned the same account-local
+job. Foreign-job status requests disclosed no foreign metadata. Both releases
+returned `released` twice; subsequent chunks returned no bytes. Expected denials
+were generic `UNKNOWN: McpServerError: approved download request denied`; do not
+claim a more specific account-mismatch code. These results prove bounded cloud
+round trips and API release behavior, not physical container/HA cleanup or 2 GB
+end-to-end performance. Earlier pending statements below are chronological history.
+
 ## Upload — independently reported PASS
 
 Dot used only both private cloud plugins and its cloud computer. It generated

@@ -54,8 +54,9 @@ or an expired/disappearing message cannot establish non-delivery.
 
 Keep inconclusive cases unknown. Do not infer that a restart, lost HTTP response
 or storage cleanup means it is safe to send again. A trusted outcome-recording
-primitive now exists, but its authorized provider connection remains unfinished;
-this inspection command cannot substitute for that connection. Any proposed
+primitive and private provider connection now exist, but protected operator
+configuration and lifecycle activation remain unfinished; this inspection
+command cannot substitute for that flow. Any proposed
 replacement needs an explicit owner decision and appropriate current permissions,
 without silently erasing the original uncertainty or its deduplication history.
 
@@ -125,7 +126,23 @@ compaction. Foreign, conflicting, stale and historical unbound results fail.
 First recording requires evidence observed within the preceding 60 seconds.
 
 These primitives are not exposed through MCP or RPC. Never accept their evidence
-dictionary from Dot, pasted reports or tool arguments. The protected provider
-connection and operator read-scope configuration are still pending. The earlier
+dictionary from Dot, pasted reports or tool arguments. The private provider
+connection is implemented and locally tested; operator read-scope configuration
+and lifecycle activation are still pending. The earlier
 read-only review command cannot perform this mutation; neither primitive is
 enabled by a live listener.
+
+The private archive interface accepts only an empty POST to `/archive-send`,
+with the exact approved read identifier and original grant fingerprint. Query
+parameters, bodies, duplicate headers and alternate routes are rejected. It
+returns bounded metadata through an owner-only Unix socket; there is no public
+HTTP or MCP route. The Python adapter checks socket ownership/mode, a fresh read
+window, account/approval/fingerprint response binding and the original durable
+send identity before recording evidence. It never accepts caller-supplied
+evidence or reconstructs payloads.
+
+Synthetic Python-to-Go tests cover both accounts with matching and missing
+archive records, original send grants already expired, wrong/expired fresh read
+approvals, preserved unknown outcomes, exact receipts, durable audit records
+and retry without a second archive read. These tests use synthetic local
+archives and grant configuration; they do not approve or access live WhatsApp.

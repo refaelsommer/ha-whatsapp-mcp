@@ -1862,3 +1862,21 @@ conflicting/stale/foreign evidence and refusal to backfill historical identities
 Private verifier-to-ledger wiring and read-scope provisioning remain pending.
 Neither primitive is exposed by MCP/RPC or a live listener. No live scopes,
 recipient lists, installed versions or notifications changed.
+
+### Private archive verifier-to-ledger round trip
+
+Added a strict empty-body private archive handler and Python adapter using the
+existing owner-only Unix socket validation and bounded HTTP response reader.
+It requires an exact fresh read approval and original grant fingerprint. The
+adapter checks persisted send identity before reading, preserves unknown
+outcomes on denial/missing evidence, and uses the audited ledger operation only
+for matching verifier results. Already successful jobs return without another
+archive read. No payload is created or resent.
+
+All four synthetic A/B match/missing Python-to-Go round trips passed, including
+expired original send grants, wrong fresh approval and expired read approval,
+exact receipt/audit evidence and no redundant retry read. Eight malformed
+request cases pass for method/path/query/body/header boundaries. All five local
+Go package suites pass with cloud scope and reactions. The handler has no production registration;
+protected operator configuration and lifecycle activation remain to implement.
+No live archive, app restart, permission change or HA notification was used.

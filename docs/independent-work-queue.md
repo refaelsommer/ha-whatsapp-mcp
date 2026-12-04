@@ -38,8 +38,8 @@ no questions or blocked status while independent work remains.
   use and receipt checks; 203 Python tests and five local Go suites pass. Native
   validation and independently authorized archive reconciliation remain.
   Send-ID native validation passed run 47366353148. New unexposed archive-verifier
-  and audited ledger mutation primitives pass local tests; their protected
-  connection and read-scope provisioning remain pending. This work is not
+  and audited ledger mutation primitives pass local tests. Their private connection now passes A/B round trips; protected
+  read-scope provisioning and lifecycle activation remain pending. This work is not
   included in the already-published 0.1.31 images.
 - [ ] Define and implement safe metadata retention/compaction without erasing
   retry tombstones while replay remains possible.

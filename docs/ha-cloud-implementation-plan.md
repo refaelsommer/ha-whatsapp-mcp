@@ -3129,3 +3129,7 @@ invocation integration remain unfinished; notifications remain off.
 Native synchronized-proxy run `47404938026` passed all jobs, including both
 architecture candidate builds and interrupted-upload checks. Protected Python
 startup run `47405548754` remains running at this check.
+
+Native run `47406273557` is running for exact source
+`ba50423b59a4409b5b69e0d84594b8b47ffad52a`, including protected Go loading and
+managed cloud dependencies. Result pending; no publication or deployment.

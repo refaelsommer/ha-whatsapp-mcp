@@ -2647,3 +2647,9 @@ Native validation of the newer identity and attachment/history cases is pending.
 Native run `47393244147` passed all four jobs for `68263bd`: ARM64/AMD64 tests and
 builds, plus PostgreSQL on both architectures. This includes status/call and
 chat-action coverage, but predates the newer identity and attachment/history tests.
+
+Native run `47394884543` is queued for
+`9a119a3e22f2dd7bd8f5ee14445f2f4ce3de70b8`, including the identity and
+attachment/receipt/history cases. Its result is pending. No publication,
+deployment or live permission changes are included. HA notifications remain
+disabled at the owner’s request.

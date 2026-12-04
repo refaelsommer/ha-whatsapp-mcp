@@ -2443,3 +2443,8 @@ expiry, precondition failures and subsequent verification are covered in four
 new local fixture tests. The full Python suite passes all 292 tests.
 The live evidence collector/maintenance barrier remains
 required before this can be used on HA. No live operations were performed.
+
+Native validation run `47388893432` is queued for source
+`2ff6a3cc9e60038db83fff513732f36ad68db2c9`, covering the new internal HTTP transport
+and explicit reconciliation in addition to the existing full suite. No native
+result is claimed yet; no publication or deployment was requested.

@@ -3624,3 +3624,19 @@ process/lifecycle fixtures. `git diff --check` passed.
 Native run `47419259533` is running for
 `8a4f137fa41b41a2dd1fe3ca833ce6d7784f6423`, including bounded maintenance
 inventory and the existing real-UID container fixture. Result pending; no publication or deployment.
+
+
+### Native fixture cross-filesystem setup correction — December 4
+
+Run `47418596058` is **failed**, not accepted: both native architecture jobs reached
+the new candidate fixture and failed at bootstrap rename with EXDEV (`/tmp` to the
+separate `/data` tmpfs), before controller/publisher runtime checks. PostgreSQL jobs
+passed. This is fixture setup evidence, not a production runtime failure or a pass
+for real-UID acceptance. Run `47419259533` was still active when checked and contains
+the same old fixture; it is not a retry of corrected source.
+
+Changed only fixture staging to create its private bootstrap directory on /data's
+filesystem, retaining root-owned 0755 /data and runtime-owned 0700 state. The atomic
+rename no longer crosses mounts. Local py_compile and git diff --check passed;
+Docker is unavailable locally, so the corrected fixture still needs native execution.
+No production source, HA deployment, permission, live send or notification changed.

@@ -46,7 +46,9 @@ def main():
     original_mode=data.stat().st_mode&0o777
     assert original_mode==0o755,'Runtime must traverse /data without write permission'
     store=data/'store';store.mkdir(mode=0o700);os.chown(store,UID,GID)
-    with tempfile.TemporaryDirectory(prefix='managed-bootstrap-') as temporary:
+    # Stage on the destination filesystem: /data is a separate tmpfs in CI.
+    # An atomic rename from /tmp would fail with EXDEV before runtime tests.
+    with tempfile.TemporaryDirectory(prefix='managed-bootstrap-',dir=data) as temporary:
         bootstrap=Path(temporary);os.chown(bootstrap,UID,GID)
         unprivileged("from cloud_maintenance_provision import initialize; from maintenance_daemon import component_roles; import sys; initialize(sys.argv[1],sys.argv[2],component_roles(publisher=True))",bootstrap/'state',account)
         # Root setup moves only this newly initialized fixture tree into the fixed

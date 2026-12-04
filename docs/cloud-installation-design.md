@@ -1267,3 +1267,12 @@ concurrent newly-unknown records can sort before a cursor, so start a fresh revi
 from the beginning before final maintenance approval. The gate independently
 rejects hold/release while any active or unknown work remains. Cross-journal
 correlation, reviewed resolution UI and recovery evidence collection remain open.
+
+
+The first native run of the runtime-identity fixture failed during fixture setup:
+its bootstrap directory was on `/tmp`, while `/data` was a separate tmpfs, so the
+rename returned EXDEV on both architectures before controller/publisher acceptance.
+The fixture now stages its fresh private tree under `/data` itself and removes the
+bootstrap directory after the same-filesystem rename. This preserves /data's
+root-owned 0755 mode and the runtime-owned 0700 staged state. Production runtime
+code and permissions are unchanged; a new native run must verify the correction.

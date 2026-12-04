@@ -405,3 +405,9 @@ account-bound observation fingerprints. Four new tests cover pagination,
 nonmutation, account separation/reopen and changing-ledger cursors. No remote
 admin API or automatic reconciliation was added. Correlation with actual jobs,
 trusted evidence review and recovery UI remain independent work.
+
+
+Real-UID fixture run `47418596058` failed before worker checks on both architectures:
+/tmp → /data tmpfs rename returned EXDEV. Bootstrap staging now uses the destination
+filesystem, without changing /data permissions or production code. Syntax/diff
+checks pass; corrected native execution remains pending.

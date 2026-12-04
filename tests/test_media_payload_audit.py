@@ -16,6 +16,7 @@ class PayloadAuditTests(unittest.TestCase):
             (media/'media.json').write_text('SECRET CONFIG MUST NOT APPEAR')
             (media/'ledger').mkdir(); (media/'ledger/db').write_bytes(b'metadata')
             (root/'tmp').mkdir()
+            (root/'data/store/media-tmp').mkdir(parents=True)
             proxy = root/'proxy'; proxy.mkdir()
             proc = root/'proc'; fd = proc/'123/fd'; fd.mkdir(parents=True)
             clean = audit_module.audit(root, proc, ['/proxy'])
@@ -39,6 +40,7 @@ class PayloadAuditTests(unittest.TestCase):
             root = Path(directory)
             (root/'data/cloud-media').mkdir(parents=True)
             (root/'tmp').mkdir()
+            (root/'data/store/media-tmp').mkdir(parents=True)
             (root/'proxy').mkdir()
             fd = root/'proc/123/fd'; fd.mkdir(parents=True)
             payload = root/'tmp/wa-media-fixture'
@@ -56,3 +58,22 @@ class PayloadAuditTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             report = audit_module.audit(Path(directory), Path(directory)/'missing', [])
             self.assertEqual(report['result'], 'inconclusive')
+
+    def test_account_tmpdir_payload_and_open_descriptor_are_detected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for relative in ['data/cloud-media', 'tmp', 'data/store/media-tmp', 'proxy', 'proc/123/fd']:
+                (root/relative).mkdir(parents=True)
+            payload = root/'data/store/media-tmp/wa-upload-fixture'
+            payload.write_bytes(b'private fixture')
+            (root/'proc/123/fd/8').symlink_to(payload)
+            report = audit_module.audit(root, root/'proc', ['/proxy'])
+            self.assertEqual(report['result'], 'payload_present')
+            self.assertEqual(report['named_payloads'], 1)
+            self.assertEqual(report['open_payload_descriptors'], 1)
+            self.assertEqual(report['payload_bytes'], 15)
+            (root/'proc/123/fd/8').unlink()
+            payload.unlink()
+            self.assertEqual(audit_module.audit(root, root/'proc', ['/proxy'])['result'], 'clean')
+            (root/'data/store/media-tmp').rmdir()
+            self.assertEqual(audit_module.audit(root, root/'proc', ['/proxy'])['result'], 'inconclusive')

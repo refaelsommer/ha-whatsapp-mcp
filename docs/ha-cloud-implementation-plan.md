@@ -1268,3 +1268,14 @@ options alone do not establish effective runtime authorization, dynamic alias
 registry contents or delivery capability. The existing time-bounded policy still
 controls cloud access. No credentials or recipient identifiers were recorded,
 and no configuration was changed. Critical Git-push notification was sent.
+
+### Account temporary-directory audit correction
+
+Review of both account startup paths showed `TMPDIR=/data/store/media-tmp`.
+The payload inspector now covers this directory as well as `/tmp`, coordinator
+storage and operator-supplied proxy paths. Previously it could miss account-temp
+payloads. Four targeted tests pass, including named-file/open-descriptor detection,
+deduplicated bytes, clean after removal and inconclusive when the account temp
+directory is absent. This correction is later than native run `47349198746`'s
+source revision; that run does not validate it. No inspection on HA or cleanup
+claim is implied by these synthetic tests.

@@ -422,7 +422,8 @@ distinguish completed uploads from pending downloads and cleanup.
 Run it independently in each account container after release, supplying the
 actual Nginx client-body and proxy-body temp directories from its compiled/configured
 settings via repeated `--proxy-dir` arguments. Do not guess those directories.
-It checks named upload/download temps and open `/proc/*/fd` payload descriptors,
+It checks coordinator storage, named upload/download temps in `/tmp` and the
+account startup's configured `/data/store/media-tmp`, and open `/proc/*/fd` payload descriptors,
 including unlinked files. It never reads file contents, databases, configuration,
 process command lines or credentials and reports counts, not private paths.
 

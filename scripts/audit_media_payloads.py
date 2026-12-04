@@ -16,7 +16,7 @@ def audit(root=Path('/'), proc=Path('/proc'), proxy_dirs=()):
               'open_payload_descriptors': 0, 'unique_payload_files': 0, 'payload_bytes': 0,
               'inspection_errors': 0, 'proxy_paths_supplied': len(proxy_dirs)}
     media = root / 'data/cloud-media'
-    tmp = root / 'tmp'
+    temporary_dirs = [root / 'tmp', root / 'data/store/media-tmp']
     proxies = [root / str(p).lstrip('/') for p in proxy_dirs]
     # Configuration and durable metadata are intentionally retained, never read.
     metadata = {'media.json', 'supervisor.lock', 'provider.sock', 'rpc.sock', 'ledger'}
@@ -46,7 +46,7 @@ def audit(root=Path('/'), proc=Path('/proc'), proxy_dirs=()):
         except OSError:
             result['inspection_errors'] += 1
 
-    for directory in [media, tmp]:
+    for directory in [media, *temporary_dirs]:
         try:
             children = list(directory.iterdir())
         except FileNotFoundError:
@@ -72,7 +72,7 @@ def audit(root=Path('/'), proc=Path('/proc'), proxy_dirs=()):
         path = Path(clean)
         if path.parent == media and path.name not in metadata:
             return True
-        if path.parent == tmp and path.name.startswith(('wa-media-', 'wa-upload-')):
+        if path.parent in temporary_dirs and path.name.startswith(('wa-media-', 'wa-upload-')):
             return True
         return any(path == p or p in path.parents for p in proxies)
 

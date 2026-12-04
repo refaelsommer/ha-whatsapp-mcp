@@ -206,99 +206,51 @@ Generalization is a moderate architecture/setup change, not just another label.
 Do not weaken the present authorization gates for extensibility. This is a
 future roadmap item, not authorization to connect additional family accounts.
 
-## Offline policy implementation checkpoint
+## Current implementation and evidence
 
-`whatsapp_mcp_gateway/read_policy.py` implements immutable account bindings,
-disabled-by-default scopes, explicit approved chat reference/canonical identity,
-one-hour maximum approved intervals, strict UTC bounds and 1–20 message limits.
-It rejects extra fields, unknown tools/accounts and unauthorized references before
-calling its injected backend. It checks approval expiry before and after backend
-calls, validates returned chat identities/timestamps/counts and exposes only a
-small message-field allowlist. Backend errors are replaced with a generic error.
+Implemented in the source candidate, not deployed:
 
-Nine mock-backed policy tests pass; the complete local suite has 44 passing tests.
-These are offline tests, not upstream connection or cloud acceptance. The module
-is deliberately not imported by the running pilot or copied into its image yet.
+- `read_policy.py`: immutable account bindings, disabled-by-default scopes, one
+  approved reference/canonical identity, maximum one-hour interval, strict UTC
+  bounds, 1–20 message limit, approval expiry before/after backend calls and
+  validation of returned identities/timestamps/counts. Outputs omit raw JIDs,
+  contact/media fields and unknown fields; upstream errors are sanitized.
+- `upstream.py`: verified-TLS/bearer MCP transport with IP SAN checks, no proxy
+  or redirects, shared 15-second operation deadline, 4 KiB requests and 64 KiB
+  responses. Supports JSON/SSE and session cleanup. If the deadline is exhausted,
+  a server session may require upstream idle cleanup. No automatic retries.
+- Identical `cloud-read-identity.patch` in both WhatsApp build contexts: exposes
+  `resolve_chat_reference` only with cloud_read_identity true. Resolves exactly
+  one account-local reference and queries only that archived chat.
+- `read_config.py`, gateway dispatch and packaging: optional protected HA fields
+  construct per-account scopes. Disabled accounts have seven tools; enabled
+  active scopes add two read tools. Missing/invalid enabled configuration fails
+  startup without logging secrets. Expired grants reject calls even if a client
+  retains a cached catalog. Health reports configuration, not connectivity.
 
-The authenticated adapter still needs to implement authoritative single-reference
-identity resolution, bounded HTTPS MCP transport, certificate validation and
-response-byte/deadline enforcement before decoding. The reviewed existing
-`recent_messages` implementation supports explicit chat, since, until and limit
-filters at the store query, so bounded reads need not fetch unrelated history.
-A safe identity-resolution API must be implemented/verified without broad chat
-search. Pilot dispatch, private configuration, packaging and release integration
-remain pending. No production readiness or live authorization is implied.
+All 53 Python tests passed locally. Pinned-source checksum/patch parity checks
+and five Go package suites passed. The reusable
+`tests/integration/run_cloud_read.py` starts two real Go MCP handlers with
+synthetic SQLite stores, separate bearer credentials and local TLS certificates.
+The Python adapter/policy passed exact identity, bounded message reads, same-alias
+account routing, wrong-token/unknown-alias and write-denial tests. No live account
+or HA connection is used by these tests.
 
-The policy registry uses account keys instead of fixed A/B branches. Transport
-identity must still select the account; this does not authorize a shared tunnel
-or allow a caller-controlled account field to expand access. Current two tunnels
-remain in place. A future shared tunnel needs a separately reviewed authenticated
-account-access design and new isolation acceptance tests.
+Native ARM64/AMD64 integration and pilot builds passed for the earlier candidate
+([run 47304946283](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47304946283)).
+The startup-wired candidate `7640611` is undergoing
+[native pilot CI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47305412148)
+and [account image builds for candidate 0.1.27](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47305500582).
+Do not treat a started build as a pass. Account version manifests remain 0.1.26
+until candidate images and anonymous pulls are verified; installed versions and
+live options are unchanged.
 
-## HTTPS transport checkpoint
+Exact configuration, schema, owner approval and rollback:
+[read activation](cloud-read-activation.md). Remaining: candidate CI/image
+verification, release preparation, private source/time-scope approval, then
+owner-approved installation/activation and independent Dot read acceptance.
 
-`upstream.py` now implements a fixed-read-tool HTTPS transport, with trusted CA
-verification and IP SAN checking, separate injected bearer credentials, no proxy
-or redirect following, a shared per-operation deadline, 4 KiB requests and
-64 KiB responses. It initializes MCP sessions, handles JSON/SSE responses and
-attempts session deletion within the remaining deadline. It never automatically
-retries reads or exposes upstream error bodies. A timed-out server session may
-require upstream idle cleanup when no deadline remains for DELETE.
-
-Five local TLS fixture-server tests pass (49 total local tests), including
-JSON/SSE, invalid credentials, untrusted certificates, disallowed tools/URLs,
-redirects, size limits, response IDs, upstream tool errors and timeout. No live
-upstream was called. The transport is not yet startup-wired or packaged.
-
-`resolve_chat_reference` is the new upstream single-reference identity tool;
-it does not yet exist in the deployed WhatsApp servers. The source patch now
-implements it without broad chat searches. Verify against the real
-pinned Go MCP server in an isolated fixture before preparing a release.
-
-## Upstream identity implementation checkpoint
-
-Both account build contexts now apply the identical `cloud-read-identity.patch`.
-It registers `resolve_chat_reference` only when the process environment explicitly
-sets `HA_DOT_CLOUD_READ_IDENTITY=true`. Existing run/config files do not set that
-flag, so existing catalogs remain unchanged even in an otherwise rebuilt image.
-The method validates one AUTO alias/JID, resolves the current account-local map,
-canonicalizes the identity and queries only that one archived chat. Unknown
-references fail; it neither fetches history nor sends messages nor grants access.
-
-Tests prove direct/alias equivalence, changed-map resolution, unknown/invalid
-reference rejection and default-hidden discovery. The checksum-verified pinned
-source accepts both identical complete patch sequences, and all Go suites in
-internal/mcpserver, internal/chatalias, internal/store, internal/wa and
-cmd/whatsapp-mcp passed locally using Go 1.27.3. Native container builds and
-HTTP adapter integration against this real server are still pending.
-No image was released, app updated, flag enabled or live account contacted.
-
-## Real upstream protocol acceptance
-
-`tests/integration/run_cloud_read.py` downloads the checksum-verified pinned
-source, verifies identical account patches, applies them in a temporary tree and
-runs the relevant Go suites plus `TestPythonCloudReadOverTLS`. That test starts
-two real Go MCP handlers using synthetic SQLite chats, separate fixture bearer
-credentials and local TLS certificates, then invokes the Python transport and
-read policy. The same AUTO label intentionally exists in both fixtures; routing
-returns only the correct account's message. It verifies exact identity, excludes
-out-of-window/unrelated messages, and rejects wrong credentials, unknown aliases
-and writes. No live WhatsApp session or HA connection is used.
-
-The integration passed locally with Go 1.27.3. It is included in the native
-ARM64/AMD64 pilot CI workflow; CI evidence will be recorded after execution.
-This verifies protocol compatibility, not live permission or deployment.
-
-## Candidate startup wiring checkpoint
-
-The gateway now packages the read policy/transport and loads optional account
-read settings from protected HA options. Defaults expose only the seven existing
-tools. Each approved active account adds two scoped read tools; other accounts
-remain unchanged. Four new configuration/dispatch tests bring the local total to
-53. The earlier real-server/native integration CI passed on both architectures
-([run 47304946283](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47304946283));
-the newer startup wiring needs its own CI run.
-
-Exact fields, schemas, limits, rollout and rollback are documented in
-[read activation](cloud-read-activation.md). Installed versions and live options
-are unchanged. No owner approval for live sources has been obtained.
+The account-policy registry is independent of display labels/tunnel count. It
+does not authorize caller-controlled account switching. Current separate tunnels
+remain in place; a shared tunnel requires a separate authenticated-account design
+and new isolation acceptance tests.

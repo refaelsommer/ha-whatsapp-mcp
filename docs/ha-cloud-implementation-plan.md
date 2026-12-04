@@ -302,3 +302,8 @@ container builds, configuration wiring and owner-approved activation remain pend
 - [x] Test disabled/expired grants, account isolation and sanitized config failures (53 local tests).
 - [x] Document exact activation fields and rollback in [read activation](cloud-read-activation.md).
 - [ ] Build/retest this startup-wired candidate before requesting live activation approval.
+
+Candidate builds in progress for source `7640611`: pilot/native CI 47305412148
+and account images 0.1.27 (47305500582). Account config versions remain 0.1.26;
+no update/install or live read activation has been performed. Build completion
+and anonymous artifact verification remain required before release preparation.

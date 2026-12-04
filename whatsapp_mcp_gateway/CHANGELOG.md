@@ -2,17 +2,12 @@
 
 ## Unreleased
 
-- Wire optional per-account approved reads into startup, catalog and dispatch; defaults remain synthetic-only. Add exact activation/rollback documentation and four config tests.
-
-- Prepare the opt-in upstream single-chat identity patch for both account builds; not enabled or released.
-
-- Add offline bounded HTTPS read transport with JSON/SSE and local TLS tests; single-chat identity endpoint and startup integration remain pending.
-
-- Add an offline read-policy module and nine tests. It is not wired into the pilot or included in the image; live access remains unavailable.
-
-- Return a structured invalid-tool error for non-string tool names instead of disconnecting the HTTP request.
-- Add real HTTP acceptance coverage for both account routes: multi-chunk integrity, retries, isolation, release, expiration and request-size limits.
-- Not deployed; the active synthetic acceptance pilot remains 0.0.4.
+- Add optional per-account approved read scopes, disabled by default, with startup configuration, catalog/dispatch integration and exact activation/rollback documentation.
+- Add bounded verified-TLS MCP transport, account/chat/time authorization and response validation. Include local TLS and real pinned Go MCP server integration tests.
+- Prepare the opt-in upstream single-chat identity tool in both account builds; no live activation.
+- Return a structured error for malformed tool names instead of disconnecting requests.
+- Add HTTP synthetic acceptance coverage for both routes: multi-chunk integrity, retries, isolation, release, expiration and request-size limits.
+- Not deployed; the active synthetic pilot remains 0.0.4.
 
 ## 0.0.4
 

@@ -4330,3 +4330,8 @@ No deployment, permission changes or notifications.
 
 Presentation process local suite: 598 tests, **597 passed and 1 Linux-only skip**;
 `git diff --check` passed, including the publisher after shared input refactoring.
+
+Presentation process native run `47436788948` is active on exact source
+`d874c759edd2f83fc79ef73a52d3a227d4fc14b7`. HTTP-boundary run `47436215721`
+remains active. No images were published, HA services restarted or notifications
+sent; candidate startup/packaging integration remains unfinished.

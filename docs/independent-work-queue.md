@@ -793,3 +793,10 @@ or cloud-visible management method exists.
   collections; reject reused preservation timestamps between passes. Two new
   regression cases pass. Expanded Linux private-file operator fixture prepared;
   its native execution remains to verify.
+- [x] Research and document the supported HA custom-panel → admin-only Core
+  WebSocket handoff for durable consent. The design keeps consent/journaling out
+  of browser storage and the cloud gateway, with explicit unknown-outcome rules.
+- [ ] Implement and test that optional Core integration against a pinned supported
+  HA version after defining its authenticated collector channel. Core admin access
+  alone does not supply other apps' private roots, Docker provenance or recovery
+  verification. Do not replace those dependencies with browser assertions.

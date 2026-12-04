@@ -2172,3 +2172,51 @@ comparison token, not authentication or a restart lock. Joined reviews compare
 it across complete image collections while omitting raw process identities.
 Preservation report timestamps are checked against each collection request,
 with second precision, rather than only the start of the overall review.
+
+### Durable consent handoff: Core integration candidate
+
+Official HA documentation reviewed December 5, 2026 describes registering
+integration-prefixed WebSocket commands with `async_register_command`, protecting
+administrative commands with `require_admin`, and calling them from a custom panel
+through `hass.callWS`. See the [WebSocket extension guide](https://contributors.home-assistant.io/frontend/extending/websocket-api/)
+and [integration security guide](https://contributors.home-assistant.io/security/guides/integrations/).
+The latter explicitly places integration code inside Core's process. This is a
+privileged installation decision, not a sandbox supplied by the custom panel.
+
+Design inference: a small optional Core integration can own durable consent and
+journal coordination independently of the browser and the gateway's lifecycle.
+This preserves the three app containers while providing a single admin surface.
+It is not implemented or installed. It must use the actual installed HA schema
+library/version; examples in current docs use `probatio`, so do not assume an
+older `voluptuous` integration template is compatible without checking.
+
+Required handoff contract before implementation enables mutations:
+
+1. Server-owned review: a read command returns only a redacted, freshly collected
+   plan and its fingerprint. Browser-supplied image/health/preservation booleans,
+   file paths, endpoints and credentials cannot become operator evidence.
+2. Explicit consent: an admin-only command accepts only that reviewed fingerprint
+   and the requested bounded maintenance window. It binds the authenticated HA
+   user's identity server-side and durably commits the exact scope before returning.
+   Metadata checks, panel refreshes and discovery never create consent records.
+3. Durable execution: the existing journal records intent before Supervisor I/O.
+   Every possible mutation rechecks exact-plan consent, expiry/revocation and fresh
+   recovery/maintenance/health evidence. Closing a browser cannot reset a claim,
+   make an unknown operation retryable or regenerate a lost receipt.
+4. Status/reconciliation: reads return redacted journal state. Reconciliation is
+   a separate explicit operation with fresh evidence; it never clears an unknown
+   write by resubmitting. Core restart must reopen the same journal and preserve
+   unknown outcomes. No automatic rollout resumes merely because Core starts.
+5. Permission boundary: admin authentication establishes who requested maintenance;
+   it does not authorize WhatsApp fixture sends or wider source/recipient scope.
+   Those keep their separate server-side policies and owner approvals.
+
+The Core location does not solve access to other apps' protected data, exact Docker
+run provenance or verified backup recovery. The existing operator review command
+requires an independently authorized collection environment with those paths and
+transports; do not assume Core has it. Before wiring that command into Core, choose
+and verify a supported collection channel, strict role/root bindings, durable key
+ownership and restart behavior. Do not add host mounts, Docker access or manager
+permissions automatically to make a test pass. Until these dependencies are real,
+the frontend remains read-only and the coordinator must report unavailable rather
+than accepting uploaded snapshots as trusted live readiness.

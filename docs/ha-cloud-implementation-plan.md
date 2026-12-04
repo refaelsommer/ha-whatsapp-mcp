@@ -4743,3 +4743,18 @@ is not a pass. No actual HA or Docker inspection was performed locally.
 Running-image source `942a323` passed native run `47446108753` on both
 architectures, including both PostgreSQL jobs. This precedes the joined-review
 continuity changes and must not be used as evidence for the expanded fixture.
+
+### Next integration boundary clarified
+
+Official HA WebSocket/security documentation confirms the custom-panel to
+admin-only Core-command pattern. The installation design now specifies the
+server-owned review/fingerprint, durable exact-plan consent, per-mutation checks,
+status and explicit reconciliation contract. This is a design candidate, not an
+installed custom integration or an extension of live permissions. The supported
+collector channel and actual Core-version compatibility remain to establish.
+
+Validation handles rechecked: `47446621129` is still running the native account
+builds (both PostgreSQL jobs passed); `47446856063` is still running, with no
+terminal failure observed. Continue polling these same runs; do not restart them
+because observation ended. No native pass is claimed for the expanded joined
+operator fixture until its actual step completes successfully.

@@ -625,3 +625,10 @@ Native run `47434017333` hit an oversized-request test-client broken-pipe race o
 AMD64. The fixture now verifies header-only early 413 rejection; production
 behavior is unchanged. Nine focused RPC tests passed after correction. New native
 source validation is required before treating this test cycle as fully passed.
+
+
+Read-only HA inspection refreshed at 2026-12-04 22:04 UTC: all three apps started
+at A/B 0.1.30 and gateway 0.0.8, with protection on and Docker/Supervisor/Core API
+access off. A/B auto-update remains enabled; gateway auto-update is disabled and
+it has no ingress panel. No live settings changed. This closes stale inventory
+uncertainty, not image provenance, account health or installer acceptance.

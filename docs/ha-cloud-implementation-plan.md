@@ -29,7 +29,7 @@ Historical entries below retain their original dates and do not renew grants.
 
 | Area | Current evidence | Still required |
 | --- | --- | --- |
-| Installed services | Last verified account 0.1.30 / gateway 0.0.8; expired bounded pilots passed independently through Dot. | Fresh inspection; approved maintenance and new live scopes. |
+| Installed services | Read-only HA inventory/details refreshed Dec 4, 2026, 22:04 UTC: A/B 0.1.30 and gateway 0.0.8 all started. Protected; Docker/Supervisor/Core API access disabled. Historical expired pilots passed independently through Dot. | Immutable image/run provenance, current account health, approved maintenance and new live scopes. Started state is not WhatsApp/cloud acceptance. |
 | Runtime candidate | 0.1.33 / 0.0.11 images published and registry-verified, source `df97487`; scoped original tools, candidate reactions and v2 media/recovery code. | Installation and account-specific production acceptance. Publishing operator code does not rebuild these images. |
 | Tool transport/permissions | Original catalog/schema preservation plus A/B synthetic TLS coverage for messages, mutations, groups, metadata, listings and original media. Native run `47396246193` passed all four jobs. | Every production parity-matrix row still requires appropriately scoped independent Dot evidence. |
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
@@ -4233,3 +4233,27 @@ local suite predates this final test-fixture edit; new native validation follows
 Process-coverage/fixed-fixture native run `47434506298` queued for exact source
 `e1237a732198c0b8368f15a7f0a3995baf3b11e9`. This is new source validation, not
 a restart or inferred pass of the earlier run. No live deployment occurred.
+
+
+### Fresh read-only installed-app evidence — 2026-12-04 22:04 UTC
+
+Used the connected HA app inventory/detail API, without mutation or WhatsApp
+calls. Person A/B report installed/latest 0.1.30 and state started; gateway reports
+installed/latest 0.0.8 and started. No update is offered by the currently configured
+store definitions. All three report protected=true, docker_api=false,
+hassio_api=false, homeassistant_api=false, hassio_role=default and watchdog=true.
+A/B auto_update=true and ingress=true; gateway auto_update=false and ingress=false.
+No options, tokens, endpoints or private app identifiers were copied to repository
+docs. These facts do not verify immutable image digest, container run identity,
+WhatsApp session health, expired scope behavior or physical storage cleanup.
+
+Consequences for unified setup: no installed gateway ingress UI or management
+privilege exists to host an automatic installer today. Prepare that change as an
+explicit reviewed capability; do not silently add manager authority or enable
+Docker access. Retain root versions while account auto-update remains enabled.
+All live settings and integrations were left unchanged; no notifications sent.
+
+Native status refresh: prior audit run `47433767396` passed on source
+`5be346200fe117b625d3f3e435d61d04d154dbe8`. Run `47434017333` is terminal
+failure from the recorded AMD64 oversized-request fixture race; the corrected
+source run `47434506298` remains active. No failed run is counted as full acceptance.

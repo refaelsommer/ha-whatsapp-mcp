@@ -3,7 +3,10 @@
 The current deployment has three HA apps: Person A, Person B and the cloud
 gateway. Use this as one setup entry point while keeping account credentials,
 archives, recipients and approvals separate. A single installer UI and automatic
-coordinated upgrades are not implemented yet.
+coordinated upgrades are not implemented yet. A read-only HA check at December 4,
+2026, 22:04 UTC confirmed the installed gateway has no ingress panel or Supervisor
+API access. Adding an installer is a future reviewed deployment, not a feature
+activated by the offline report below.
 
 See the [supported installation design and rollout planner](cloud-installation-design.md)
 for API limits, exact-version checks and partial-failure handling.

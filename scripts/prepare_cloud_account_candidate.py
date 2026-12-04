@@ -75,9 +75,9 @@ def prepare(repo, output, account, revision):
     (output / 'Dockerfile').write_text(dockerfile)
     entrypoint = (output / 'run.py').read_text()
     entrypoint = replace_once(entrypoint, 'from slack_signal import run as run_slack_signal',
-        'from slack_signal import run as run_slack_signal\nfrom cloud_provision import configure_cloud, cloud_nginx_location\nfrom media_provision import configure_media\nfrom media_supervisor import MediaChild, finish_media_children')
+        'from slack_signal import run as run_slack_signal\nfrom cloud_provision import configure_cloud, cloud_nginx_location\nfrom media_provision import configure_media\nfrom media_download_provision import configure_download\nfrom media_supervisor import MediaChild, finish_media_children')
     entrypoint = replace_once(entrypoint, '    # Local event datagrams',
-        f"    cloud_ready = configure_cloud(cfg, DATA, 'person-{account}', token, UID, GID, env)\n    media_owner = configure_media(cfg, DATA, 'person-{account}', cloud_ready, UID, GID, env)\n    # Local event datagrams")
+        f"    cloud_ready = configure_cloud(cfg, DATA, 'person-{account}', token, UID, GID, env)\n    cloud_ready = configure_download(cfg, DATA, 'person-{account}', cloud_ready, UID, GID, env)\n    media_owner = configure_media(cfg, DATA, 'person-{account}', cloud_ready, UID, GID, env)\n    # Local event datagrams")
     entrypoint = replace_once(entrypoint, '    proc = subprocess.Popen(',
         f"    media_child = MediaChild(media_owner, 'person-{account}', UID, GID)\n    proc = subprocess.Popen(")
     entrypoint = replace_once(entrypoint, '        proc.terminate()', '        media_child.stop()\n        proc.terminate()')
@@ -101,6 +101,8 @@ def prepare(repo, output, account, revision):
     config = ensure_config_fields(config, 'schema', '  cloud_endpoint_enabled: bool?\n  cloud_endpoint_token: password?\n  cloud_endpoint_policy: str?\n')
     config = ensure_config_fields(config, 'options', '  cloud_media_enabled: false\n  cloud_media_config: ""\n')
     config = ensure_config_fields(config, 'schema', '  cloud_media_enabled: bool?\n  cloud_media_config: str?\n')
+    config = ensure_config_fields(config, 'options', '  cloud_download_enabled: false\n  cloud_download_config: ""\n')
+    config = ensure_config_fields(config, 'schema', '  cloud_download_enabled: bool?\n  cloud_download_config: str?\n')
     (output / 'config.yaml').write_text(config)
 
 

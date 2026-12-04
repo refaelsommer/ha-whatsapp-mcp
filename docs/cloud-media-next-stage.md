@@ -17,7 +17,7 @@ The single-use fix also rejects a different request key for the same file grant.
 
 | Evidence | Proven scope |
 | --- | --- |
-| Current local tests | 136 Python tests, including 35 media tests; five pinned-source Go package suites. Fake WhatsApp only. |
+| Current local tests | 144 Python tests; five pinned-source Go package suites. Fake WhatsApp only. |
 | [Native run 47330612157](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47330612157), source `b3f2425` | ARM64 and AMD64 passed, including both account images, gateway, real tunnel integration and TLS route checks. Predates the single-use fix. |
 | [Native run 47331551494](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47331551494), source `19bd206` | ARM64 and AMD64 passed: single-use fix, both account images and media-sized/interrupted TLS upload checks. |
 | Independent Dot media acceptance | Not performed. Previous synthetic 31-byte/12,288-byte tests do not prove this media path. |
@@ -272,8 +272,9 @@ caller. The candidate managed startup now loads protected configuration and
 mounts `/cloud/mcp` only after successful validation. The candidate main patch
 opts in with `HA_DOT_DOWNLOAD_ENABLED=true` and uses the fixed directory
 `/data/cloud-download`; it defers worker shutdown with a five-second deadline.
-The environment flag is disabled by default, and HA option provisioning has not
-yet been added. No live service uses this path.
+The environment flag is disabled by default. Generated HA candidates now expose
+`cloud_download_enabled: false` and `cloud_download_config: ""` with account-bound
+private provisioning. No live service uses this path.
 
 | Tool | Required arguments | Result/use |
 | --- | --- | --- |
@@ -316,8 +317,8 @@ unverified for this interface.
 `LoadDownloadConfiguration(directory, account)` reads only `download.json` from
 a process-owned directory with mode 0700. The file must be process-owned,
 regular, mode 0600 and at most 16 KiB. Symlinks and other file types are rejected.
-Errors are generic and do not echo private source identifiers. The candidate managed startup uses this loader; HA option provisioning is
-still pending.
+Errors are generic and do not echo private source identifiers. The candidate managed startup uses this loader; generated HA options now
+provision the same protected file.
 
 The strict version-1 envelope has exactly `version: 1` and `grant`. The grant
 requires all eight fields: `account`, `approval`, `chat_jid`, `message_id`,
@@ -340,7 +341,7 @@ route and preserves existing legacy routes.
 The protected-file → managed startup → scoped HTTPS round trip passes for both
 accounts, together with disabled/missing-config and lifecycle-ownership checks.
 The patched main process compiles in the full pinned Go integration suite, and
-all 140 Python tests pass. Native container shutdown, HA provisioning, durable
+all 140 Python tests pass. Native container shutdown, durable
 restart reporting and independent Dot download acceptance remain pending.
 
 ## Cleanup patch packaging
@@ -353,3 +354,20 @@ bytes while retaining the readable descriptor. Tests for failure and abrupt
 process exit are included by the patch. All 140 Python tests and the full pinned
 Go suite pass. Native image rebuild and HA storage inspection remain pending;
 existing deployed images were not changed.
+
+## HA download provisioning and read milestone
+
+Generated account options feed `configure_download` before media startup. Disabled
+mode clears inherited download activation without writing files. Enabled mode
+requires a ready cloud configuration and validates the versioned account-bound
+grant before atomically writing the private file and enabling the child flag.
+A requested invalid configuration clears cloud activation too; no fallback to a
+different cloud catalog is allowed. Existing recipient/tunnel settings are not
+modified, and download provisioning does not require or grant send permission.
+144 Python tests pass, including A/B private files, disabled behavior, invalid
+source/limits/intervals and symlink protection. Native builds remain pending.
+
+Dot independently passed the separately approved original-tool read acceptance
+at 12:43:53–12:44:22 UTC for both accounts, including emoji preservation and four
+server-side scope denials. This closes the read handoff only; media remains
+unshipped and requires its own explicit owner-approved acceptance stage.

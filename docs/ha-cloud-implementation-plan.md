@@ -30,7 +30,10 @@ The renewed owner-approved original-tool read window is
 The prior window expired correctly; Dot confirmed it was not run. This renewal
 changes only the protected policy dates/approval IDs and briefly restarted A/B.
 Both cloud status calls and direct TLS scope/isolation checks pass. Independent
-Dot execution for the renewed window remains pending.
+Dot original-tool acceptance **passed for both accounts at 12:43:53–12:44:22 UTC**:
+paired identity, exact scoped fixtures and emoji preservation, no truncation,
+and four server-side negative scope checks. See the recorded
+[execution evidence](dot-original-read-acceptance.md#independent-execution-evidence--renewed-window-pass).
 Both existing tunnels now route to separate authenticated `/cloud/mcp` endpoints.
 Each refreshed private plugin exposes exactly `connection_status`,
 `resolve_chat_reference`, and `recent_messages`. Reads are restricted to the
@@ -855,3 +858,19 @@ No live images, options or permissions were changed.
   Fresh Dot runtime metadata and actual execution evidence are still required.
 
 No authorization window extension or permission change was made.
+
+### Original-tool independent acceptance and download provisioning
+
+- [x] Record Dot's renewed-window PASS for both accounts, including actual tool
+  execution, identity, exact message/emoji fidelity and server-side scope denials.
+- [x] Add default-disabled `cloud_download_enabled`/`cloud_download_config` to
+  generated account candidates, with private atomic account-bound provisioning.
+  Invalid requested configuration disables cloud activation; write permissions
+  and recipient lists are untouched.
+- [x] Pass 144 Python tests, including both-account provisioning, invalid input,
+  symlink protection, disabled no-I/O behavior and candidate config parity.
+- [ ] Rebuild native candidates and complete remaining persistence/storage gates
+  before proposing the next owner-approved live media stage.
+
+The original-tool read handoff is complete. No new user approval or media access
+is implied by that result; the overall migration remains in progress.

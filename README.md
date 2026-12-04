@@ -1,6 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
-Cloud migration: the approved A/B original-tool read cutover is installed.
+Cloud migration: the approved A/B original-tool read cutover is installed and
+independently passed Dot cloud acceptance on December 4, 2026.
 See [current scope and Dot acceptance](docs/dot-original-read-acceptance.md).
 Full cloud tool parity, media and reaction-reading remain in progress.
 The [media candidate](docs/cloud-media-next-stage.md) now has default-disabled

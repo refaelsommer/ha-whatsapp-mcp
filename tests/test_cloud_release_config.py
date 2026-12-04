@@ -34,7 +34,9 @@ class CloudReleaseConfigTests(unittest.TestCase):
                 prepare(REPO, output, account, 'a' * 40)
                 result = (output / 'config.yaml').read_text()
                 for field in ('  cloud_media_enabled: false\n', '  cloud_media_config: ""\n',
-                              '  cloud_media_enabled: bool?\n', '  cloud_media_config: str?\n'):
+                              '  cloud_media_enabled: bool?\n', '  cloud_media_config: str?\n',
+                              '  cloud_download_enabled: false\n', '  cloud_download_config: ""\n',
+                              '  cloud_download_enabled: bool?\n', '  cloud_download_config: str?\n'):
                     self.assertEqual(result.count(field), 1)
                     result = result.replace(field, '')
                 self.assertEqual(result, (REPO / folder / 'config.yaml').read_text())

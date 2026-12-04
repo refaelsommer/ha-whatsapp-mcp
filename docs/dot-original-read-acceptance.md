@@ -4,7 +4,9 @@
 (14:18:18–15:18:18 local). Person A/B 0.1.29 and gateway 0.0.7 remain installed.
 Only protected policy dates/approval IDs changed. Both account apps restarted;
 all three apps are started. No new images, sends, media, recipients or tunnels.
-Independent Dot execution for this renewed window is pending.
+**Independent Dot acceptance: PASS**, executed 2026-12-04 12:43:53–12:44:22 UTC
+through the private cloud plugins only. The owner supplied Dot's execution
+report; Codex did not substitute its own calls for independent evidence.
 
 ## Prompt to paste to Dot
 
@@ -93,3 +95,34 @@ current Codex tool inventory nevertheless still contained the old description.
 Do not claim metadata propagation or independent acceptance from these UI checks.
 A fresh Dot context must inspect the descriptions and report whether they now
 match the renewal. No additional time, tools or permissions were authorized.
+
+## Independent execution evidence — renewed window PASS
+
+Dot reported cloud-only execution using all six expected original runtime tools:
+`connection_status`, `resolve_chat_reference`, and `recent_messages` under each
+Person A/B Connectivity Pilot namespace. No Mac, local clients, legacy
+connections, writes, media or permission changes were used.
+
+| Check | Person A | Person B |
+| --- | --- | --- |
+| Health | 12:43:53Z; connected/logged-in true, pairing false | 12:43:55Z; same |
+| Canonical identity match | 12:44:01Z; PASS | 12:44:02Z; PASS |
+| Scoped read | 12:44:07Z; one chat, one message | 12:44:09Z; one chat, one message |
+| Fixture | `🤖 Cloud write test A` | `🤖 Cloud write test B` |
+| Message ID | `3EB0474038213B580813F1` | `3EB05191C15175B5522EBC` |
+| Message timestamp | 2026-12-04T10:46:09Z | 2026-12-04T10:46:17Z |
+| Fidelity | from_me=true, exact emoji, matching count 1 | Same |
+| Bounds | truncated=false; no out-of-window data | Same |
+| Other-account identity | 12:44:13Z; denied | 12:44:15Z; denied |
+| Missing chat/window arguments | 12:44:18Z; denied | 12:44:20Z; denied |
+
+All four negative calls returned `INVALID_ARGUMENT: Operation is outside the
+approved cloud scope`, without identity/message data. These are scope-enforcement
+denials, not connector schema validation: the schemas allowed those argument
+shapes. No missing tools or unexpected errors were reported.
+
+This establishes scoped original-tool cloud reads and text-emoji fidelity for
+both accounts. It does not establish media, reactions, broader chat access or
+full production parity. The metadata-refresh issue above is historical; actual
+execution succeeded within the renewed window. No exact fresh-description text
+was supplied in this result, so metadata propagation itself is not claimed.

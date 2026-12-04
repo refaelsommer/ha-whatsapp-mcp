@@ -96,6 +96,10 @@ class CloudProvisionTests(unittest.TestCase):
                                  (REPO / 'candidates/media-download-cleanup.patch').read_bytes())
                 self.assertNotIn('_test.go', ' '.join(p.name for p in (output / 'cloud_scope').iterdir()))
                 self.assertIn('cloud_endpoint_enabled: false', (output / 'config.yaml').read_text())
+                self.assertIn('cloud_download_enabled: false', (output / 'config.yaml').read_text())
+                self.assertIn('cloud_download_config: str?', (output / 'config.yaml').read_text())
+                self.assertIn('cloud_ready = configure_download', entrypoint)
+                self.assertTrue((output / 'cloud_media' / 'media_download_provision.py').is_file())
                 with self.assertRaises(ValueError):
                     prepare(REPO, output, account, 'a' * 40)
             self.assertEqual((contexts[0] / 'cloud_provision.py').read_bytes(),

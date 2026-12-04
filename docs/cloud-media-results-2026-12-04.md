@@ -104,3 +104,17 @@ in this conversation. No WhatsApp tool was executed during this check.
 This proves metadata propagation here; it does not establish which prior UI
 action caused it, what Dot currently sees, or any download execution outcome.
 Independent Dot acceptance remains pending within the original window.
+
+### Dot still stale after Codex runtime matched
+
+The owner subsequently relayed that Dot still sees the upload-only paragraph,
+without receipt IDs, in both accounts; expiry remains correct and no calls ran.
+Thus matching metadata in Codex is not evidence of propagation into Dot's runtime.
+
+Official [plugin connection guidance](https://developers.openai.com/plugins/deploy/connect-chatgpt#refresh-metadata)
+requires checking refreshed advertised metadata and starting a new conversation
+before rerunning affected tests. A fresh Dot conversation with these same private
+plugins remains the next diagnostic; the supplied report does not establish that
+this step occurred. Do not claim conversation caching as a proven root cause or
+that a new conversation is guaranteed to fix it. Do not recreate tunnel identities,
+weaken scope, or extend expiry as a metadata workaround. No live calls were made.

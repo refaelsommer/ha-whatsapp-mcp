@@ -23,7 +23,7 @@ no questions or blocked status while independent work remains.
   protocol/outcome cases pass locally, including retries, unknown outcomes and
   cleanup. V2 now reserves actual filesystem blocks across independent processes;
   native bounded-filesystem contention/crash acceptance passed in run 47361167499.
-  The newer reserved 2 GB benchmark and review command still need native evidence. Configuration
+  The reserved 2 GB benchmark and review command passed native run 47362184807. Configuration
   and catalog binding preserve separate account authorization. Approved rollout
   and actual Pi storage measurements remain external gates.
 - [ ] Complete durable uncertain-write reconciliation without automatic resends;
@@ -32,6 +32,10 @@ no questions or blocked status while independent work remains.
   prevents matching simultaneous claims. Verified reconciliation remains open.
   An account-filtered, read-only offline review command and evidence runbook are
   implemented; they cannot change outcomes or clear resend guards.
+  A shared Python/Go planned-message-ID primitive passes local parity tests.
+  It is deliberately unwired: durable pre-dispatch binding, provider use and
+  independently authorized archive reconciliation are still required. It is not
+  included in the already-published 0.1.31 images.
 - [ ] Define and implement safe metadata retention/compaction without erasing
   retry tombstones while replay remains possible.
 - [ ] Complete optional capability/recipient/source authorization cases and

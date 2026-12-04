@@ -62,3 +62,28 @@ without silently erasing the original uncertainty or its deduplication history.
 Ordinary upstream write tools do not inherit the media job ledger. For a timed-out
 poll, text, reaction or other upstream mutation, inspect authorized evidence first
 and avoid automatic retries. This distinction must remain in Dot's instructions.
+
+## Exact-attempt identity work in progress
+
+The pinned WhatsApp library accepts a caller-chosen message ID through
+`SendRequestExtra.ID`. The current upstream media path does not supply it. A new,
+unwired Python/Go helper calculates the same `3EB0`-prefixed ID from an immutable
+grant fingerprint. Local parity and invalid-input tests pass. This helper is not
+in the published 0.1.31 candidate and changes no dispatch or recovery behavior.
+
+Before using this for reconciliation, implementation must:
+
+1. Persist an account-bound ID before dispatch, atomically with the claim; reject
+   collisions and preserve the binding through restart and compaction.
+2. Make the media provider pass that exact ID to WhatsApp and verify the returned
+   receipt. A calculated or stored ID alone is never evidence of a send.
+3. Keep historical jobs without this binding distinguishable. Never assign a
+   calculated ID retroactively to an attempt sent by older code.
+4. Use a separately approved read scope to verify the exact account, recipient,
+   message ID, sender ownership and attachment metadata. Expired send permission
+   does not authorize an archive read.
+5. Record verified evidence without erasing the original uncertain outcome. An
+   absent archive entry must leave the case unresolved, with no automatic resend.
+
+The existing replacement-intent guard remains necessary until these steps are
+implemented and tested. Ordinary upstream writes remain outside this mechanism.

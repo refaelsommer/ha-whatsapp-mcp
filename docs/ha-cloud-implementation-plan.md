@@ -1778,3 +1778,18 @@ This completes artifact preparation, not the full migration. HA version fields
 remain 0.1.30 / 0.0.8; no installation, restart, live call, permission change or
 notification occurred. Remaining independent engineering and external acceptance
 gates remain tracked in the work queue.
+
+### Exact-attempt identity foundation (not wired or deployed)
+
+Added matching Python/Go planned-message-ID helpers based on the immutable grant
+fingerprint. Two Python tests and the targeted Go
+`TestMediaDispatchIdentityPythonParity` passed locally against the patched pinned
+upstream tree. They verify stable IDs, changed account/intent/recipient/file/time
+bindings and rejection of malformed fingerprints. Other Go packages reported no
+matching tests; this targeted run is not a new full-suite or native-CI acceptance.
+
+The helper is deliberately unused. Durable claim binding, actual provider ID use,
+receipt verification and separately authorized archive reconciliation remain
+open; older jobs must not receive retroactive identities. The recovery runbook
+records these requirements. Published 0.1.31/0.0.9 images remain unchanged. No live
+tools, grants, installations, restarts or HA notifications were used.

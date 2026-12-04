@@ -50,6 +50,20 @@ in each repository. No runtime credentials or image payload files were persisted
 The new gateway package is anonymously pullable; no registry credential setup is
 needed for these verified tags.
 
-These are published preparation artifacts, not an installed migration. HA release
-wiring, account approval manifests and the filled owner approval proposal remain
-pending; existing live routes and permissions have not changed.
+The owner subsequently approved installation. A/B 0.1.29 and gateway 0.0.7 are
+installed with the bounded original-tool read scope; see
+[the live handoff](dot-original-read-acceptance.md). This does not establish full
+cloud parity or authorize further access expansions.
+
+## Assembly after release metadata publication
+
+HA release configurations now already contain the cloud option/schema fields.
+Candidate assemblers preserve matching fields exactly once rather than inserting
+duplicate YAML keys. Conflicting values or duplicate fields fail the build.
+This keeps future candidate preparation compatible with both pre-release and
+published configurations without changing runtime permissions.
+
+Regression validation: three release-configuration tests and the ten existing
+cloud provisioning/gateway-route tests pass. Both account configurations and the
+gateway configuration remain byte-identical after candidate assembly. This is a
+build-tooling correction only; installed images are unchanged.

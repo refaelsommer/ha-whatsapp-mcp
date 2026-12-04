@@ -3,7 +3,7 @@ import argparse
 from pathlib import Path
 import shutil
 
-from prepare_cloud_account_candidate import replace_once
+from prepare_cloud_account_candidate import replace_once, ensure_config_fields
 
 
 def prepare_gateway(repo, output):
@@ -45,8 +45,8 @@ def prepare_gateway(repo, output):
         schema += '  ' + prefix + '_route_mode: list(pilot|direct)?\n'
         for suffix, kind in (('_cloud_upstream_url', 'str?'), ('_cloud_token', 'password?'), ('_cloud_ca_pem', 'str?')):
             schema += '  ' + prefix + suffix + ': ' + kind + '\n'
-    config = replace_once(config, 'options:\n', 'options:\n' + defaults)
-    config = replace_once(config, 'schema:\n', 'schema:\n' + schema)
+    config = ensure_config_fields(config, 'options', defaults)
+    config = ensure_config_fields(config, 'schema', schema)
     (output / 'config.yaml').write_text(config)
 
 

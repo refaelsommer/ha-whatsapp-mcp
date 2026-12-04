@@ -15,6 +15,31 @@ def replace_once(text, old, new):
     return text.replace(old, new, 1)
 
 
+def ensure_config_fields(text, section, fields):
+    """Keep published HA fields once; reject incompatible release metadata.
+
+    These build-time mappings contain simple, two-space scalar fields only.
+    Runtime options and YAML supplied by users never pass through this helper.
+    """
+    matches = list(re.finditer(r'^' + re.escape(section) + r':\n', text, re.M))
+    if len(matches) != 1:
+        raise ValueError('Expected exactly one HA configuration section')
+    start = matches[0].end()
+    end = re.search(r'^\S', text[start:], re.M)
+    body = text[start:start + end.start()] if end else text[start:]
+    missing = []
+    for line in fields.splitlines():
+        if not re.fullmatch(r'  [a-z][a-z0-9_]*: .+', line):
+            raise ValueError('Unsupported generated HA field')
+        key = line.split(':', 1)[0]
+        existing = re.findall(r'^' + re.escape(key) + r':[^\n]*$', body, re.M)
+        if existing and existing != [line]:
+            raise ValueError('Conflicting or duplicate HA cloud field')
+        if not existing:
+            missing.append(line + '\n')
+    return text[:start] + ''.join(missing) + text[start:]
+
+
 def prepare(repo, output, account, revision):
     if account not in ('a', 'b') or not re.fullmatch(r'[a-f0-9]{40}', revision):
         raise ValueError('Invalid candidate build identity')
@@ -51,8 +76,8 @@ def prepare(repo, output, account, revision):
     compile(entrypoint, str(output / 'run.py'), 'exec')
     (output / 'run.py').write_text(entrypoint)
     config = (output / 'config.yaml').read_text()
-    config = replace_once(config, 'options:\n', 'options:\n  cloud_endpoint_enabled: false\n  cloud_endpoint_token: ""\n  cloud_endpoint_policy: ""\n')
-    config = replace_once(config, 'schema:\n', 'schema:\n  cloud_endpoint_enabled: bool?\n  cloud_endpoint_token: password?\n  cloud_endpoint_policy: str?\n')
+    config = ensure_config_fields(config, 'options', '  cloud_endpoint_enabled: false\n  cloud_endpoint_token: ""\n  cloud_endpoint_policy: ""\n')
+    config = ensure_config_fields(config, 'schema', '  cloud_endpoint_enabled: bool?\n  cloud_endpoint_token: password?\n  cloud_endpoint_policy: str?\n')
     (output / 'config.yaml').write_text(config)
 
 

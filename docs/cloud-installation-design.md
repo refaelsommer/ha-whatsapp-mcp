@@ -933,3 +933,26 @@ cross-account snapshot rejection, new arrivals and conflicting/stale evidence.
 The maintenance ledger remains separate: resolving an invocation does not clear
 an uncertain maintenance ticket. Coordinated recovery, evidence inspection and
 owner-facing review UI remain unfinished; no live uncertainty was resolved.
+
+### Configured invocation publisher ownership
+
+`InvocationPublisherOwner` loads the exact `invocation` participant from protected
+configuration and opens an already-initialized, account-bound queue. It never
+creates missing queue state or falls back to legacy delivery. The generic account
+label is validated before opening state and must match publisher binding. The
+owner can bind once as invocation_factory, wrapping accept, dispatch and probe
+calls with a shared active-operation count.
+
+Its stop event is supplied to the publisher loop. `close(timeout)` stops new
+operations and requests loop termination, then waits only for active operations.
+If timeout expires, it returns false and retains the journal/owner lock. A later
+close can finish after calls drain; it never reopens admission. Late callbacks
+cannot access closed storage. Confirmed and unknown outcomes survive reopening;
+closing does not resolve a maintenance ticket or replay a batch.
+
+The caller must still join the publisher thread before unloading the process;
+storage drain alone is not thread termination. Five fixtures cover A/B loops,
+undrained publication, repeat close, missing/wrong configuration, one-time binding
+and unknown persistence. Candidate packaging includes this module. Entrypoint
+ownership, private queue initialization, controller supervision and coordinated
+review remain pending, so no installed runtime starts this owner yet.

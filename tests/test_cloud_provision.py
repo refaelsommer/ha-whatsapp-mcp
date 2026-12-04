@@ -132,7 +132,7 @@ class CloudProvisionTests(unittest.TestCase):
                 for name in ('cloud_maintenance_gate.py','cloud_maintenance_client.py','cloud_maintenance_config.py'):
                     self.assertEqual((output/'cloud_media'/name).read_bytes(), (REPO/'scripts'/name).read_bytes())
                 subprocess.run([sys.executable, '-I', '-c',
-                    "import sys; sys.path.insert(0, sys.argv[1]); import media_daemon, cloud_maintenance_config, invocation_queue, invocation_dispatch",
+                    "import sys; sys.path.insert(0, sys.argv[1]); import media_daemon, cloud_maintenance_config, invocation_queue, invocation_dispatch, invocation_lifecycle",
                     str(output/'cloud_media')], check=True, timeout=10, capture_output=True)
                 with self.assertRaises(ValueError):
                     prepare(REPO, output, account, 'a' * 40)

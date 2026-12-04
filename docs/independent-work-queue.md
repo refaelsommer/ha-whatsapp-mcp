@@ -309,3 +309,8 @@ Invocation uncertainty now has bounded private inventory and reviewed resolution
 primitives with snapshot-bound audit receipts. These neither inspect evidence nor
 authorize themselves; operator review/UI and coordinated maintenance reconciliation
 remain open. No live batch or permission was changed.
+
+A configured invocation owner now counts active callbacks and preserves the
+journal through timed-out shutdown. It is packaged but not started by HA.
+Entrypoint thread joining, explicit initialization and controller supervision
+remain open; storage drain does not imply whole-process maintenance completion.

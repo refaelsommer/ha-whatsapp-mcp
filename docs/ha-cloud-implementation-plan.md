@@ -3267,3 +3267,21 @@ remain pending. HA notifications remain muted.
 Native run `47409994221` is queued for
 `d1f4cbc9c449c7652add6ee60f48e86e7e4b4934`, including invocation uncertainty review.
 Result pending; no publication, deployment or live reconciliation requested.
+
+### Configured invocation publisher ownership/drain — December 4
+
+Added InvocationPublisherOwner, combining protected participant loading, existing
+queue ownership, exact account-label binding and counted publisher callbacks.
+Shutdown requests stop and blocks new operations; an active publish retains its
+journal lock after timeout. Repeated close finishes a later drain without replay
+or resetting unknown outcomes. Main thread joining and explicit initialization
+remain separate startup responsibilities and are not silently inferred here.
+
+All five lifecycle fixtures passed, including unknown-delivery close/reopen;
+all 430 Python tests passed. Candidate preparation/import checks now
+include the owner. No HA startup flag, live queue initialization, messages,
+permission changes or notifications occurred. Entrypoint/controller lifecycle
+and coordinated recovery remain unfinished.
+
+Native durable-publisher run `47409397184` passed all jobs. Review run
+`47409994221` remains running at this check.

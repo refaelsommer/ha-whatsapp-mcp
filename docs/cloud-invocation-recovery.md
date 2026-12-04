@@ -174,3 +174,18 @@ releases, restarts or sends anything. `container_binding_verified`,
 `live_barrier_verified` and `execution_authorized` remain false. Correlating exact
 pre-stop Supervisor/container identity with these records is still required;
 normal HA container removal does not supply that correlation automatically.
+
+New managed reservations also include `run_sequence`, an account-ledger-local
+creation sequence committed atomically with the runtime ticket. It survives
+normal controller restarts and differs from lexical work-ID order. A sequence
+means a reservation was recorded; startup may still have failed before workers
+started. It is not a wall-clock timestamp, HA container ID, stop receipt or grant.
+
+Existing records and records created without the managed reservation path have
+`run_sequence=null`. The additive `supervision_runs` table is created only after
+account validation; migration does not assign invented sequences to old work.
+Do not infer ordering across missing records, a recreated/restored ledger, or
+separate accounts. Preserve this table with the rest of the gate database during
+backup/recovery. Older code does not write sequence rows, so any downgrade-period
+reservations must be treated as unsequenced rather than inferred from surrounding
+numbers. Pagination still orders by work ID, not by sequence.

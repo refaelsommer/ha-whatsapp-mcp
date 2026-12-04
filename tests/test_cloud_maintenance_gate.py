@@ -22,6 +22,32 @@ class MaintenanceGateTests(unittest.TestCase):
 
     def start(self):self.gate.release_after_review('initial_setup','a'*64)
 
+    def test_supervision_sequence_is_atomic_durable_and_not_lexical(self):
+        self.gate.begin_supervision('runtime_z');self.gate.finish('runtime_z')
+        self.gate.close();self.gate=MaintenanceGate(self.path,'person-a')
+        self.gate.begin_supervision('runtime_a');self.gate.finish('runtime_a')
+        rows=self.gate.supervision_work()['items']
+        self.assertEqual([(r['work_id'],r['run_sequence']) for r in rows],[('runtime_a',2),('runtime_z',1)])
+        with self.assertRaises(MaintenanceError):self.gate.begin_supervision('runtime_a')
+        self.gate.begin_supervision('runtime_next')
+        self.assertEqual({r['work_id']:r['run_sequence'] for r in self.gate.supervision_work()['items']}['runtime_next'],3)
+
+    def test_historical_supervision_does_not_receive_invented_sequence(self):
+        self.gate.begin_supervision('historical');self.gate.finish('historical')
+        self.gate.db.execute('DROP TABLE supervision_runs');self.gate.db.commit();self.gate.close()
+        self.gate=MaintenanceGate(self.path,'person-a')
+        self.assertIsNone(self.gate.supervision_work()['items'][0]['run_sequence'])
+        self.gate.begin_supervision('new_run')
+        values={row['work_id']:row['run_sequence'] for row in self.gate.supervision_work()['items']}
+        self.assertEqual(values,{'historical':None,'new_run':1})
+
+    def test_failed_sequence_insert_rolls_back_runtime_reservation(self):
+        self.gate.db.execute("CREATE TRIGGER reject_sequence BEFORE INSERT ON supervision_runs BEGIN SELECT RAISE(ABORT,'fixture failure'); END")
+        self.gate.db.commit()
+        with self.assertRaises(sqlite3.IntegrityError):self.gate.begin_supervision('runtime_failed')
+        self.assertEqual(self.gate.status()['active'],0)
+        self.assertEqual(self.gate.supervision_work()['items'],[])
+
     def test_supervision_history_distinguishes_completion_and_review(self):
         first='runtime_'+'a'*32;second='runtime_'+'b'*32
         self.gate.begin_supervision(first);self.gate.finish(first)

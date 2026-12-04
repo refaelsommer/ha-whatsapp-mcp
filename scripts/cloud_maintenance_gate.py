@@ -78,6 +78,9 @@ class MaintenanceGate:
                 gate=self.db.execute('SELECT * FROM gate WHERE id=1').fetchone()
                 if gate is None or gate['account']!=account or gate['phase'] not in ('open','draining','held'):raise ValueError()
                 self.account=account
+                # Only new managed reservations receive a creation sequence.
+                # Do not invent ordering for historical or externally admitted rows.
+                self.db.execute('CREATE TABLE IF NOT EXISTS supervision_runs (sequence INTEGER PRIMARY KEY AUTOINCREMENT, work_id TEXT NOT NULL UNIQUE)')
                 # Add only nullable origin metadata after verifying account
                 # ownership. Historical opaque tickets must never be guessed.
                 columns={row['name'] for row in self.db.execute('PRAGMA table_info(work)')}
@@ -138,6 +141,7 @@ class MaintenanceGate:
             if self.db.execute('SELECT count(*) FROM work').fetchone()[0]>=self.capacity:
                 raise MaintenanceError('Maintenance record capacity reached')
             self.db.execute("INSERT INTO work (id,kind,state,evidence,participant,local_id) VALUES (?,'supervisor','active',NULL,NULL,NULL)",(work_id,))
+            self.db.execute('INSERT INTO supervision_runs (work_id) VALUES (?)',(work_id,))
         return work_id
 
     def unknown_work(self,*,limit=20,after=None):
@@ -182,7 +186,7 @@ class MaintenanceGate:
             raise MaintenanceError('Invalid supervision inventory limit')
         if after is not None:_id(after)
         with self.lock:
-            rows=self.db.execute("SELECT * FROM work WHERE kind='supervisor' AND id>? ORDER BY id LIMIT ?",
+            rows=self.db.execute("SELECT work.*, supervision_runs.sequence AS run_sequence FROM work LEFT JOIN supervision_runs ON supervision_runs.work_id=work.id WHERE kind='supervisor' AND id>? ORDER BY id LIMIT ?",
                 (after or '',limit+1)).fetchall()
             items=[]
             for row in rows[:limit]:
@@ -194,7 +198,10 @@ class MaintenanceGate:
                     _evidence(row['evidence'])
                     if row['state']!='done':raise MaintenanceError('Invalid supervision review state')
                 outcome=('recorded_completion' if row['evidence'] is None else 'reviewed_completion') if row['state']=='done' else row['state']
+                if row['run_sequence'] is not None and (type(row['run_sequence']) is not int or row['run_sequence']<1):
+                    raise MaintenanceError('Invalid supervision sequence')
                 items.append(dict(work_id=row['id'],state=row['state'],outcome=outcome,
+                    run_sequence=row['run_sequence'],
                     managed_identity=bool(re.fullmatch(r'runtime_[a-f0-9]{32}',row['id'])),
                     review_evidence=row['evidence']))
             state=self.status()

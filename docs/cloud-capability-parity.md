@@ -31,7 +31,7 @@ must not be erased merely to achieve parity.
 | --- | --- | --- | --- |
 | `check_text_send` | Project extension | [ ] | [ ] |
 | `resolve_chat_reference` | Project extension | [ ] | [ ] |
-| `message_reactions` | Unshipped project extension | [ ] | [ ] |
+| `message_reactions` | Candidate extension (not installed) | [ ] | [ ] |
 | `connection_status` | Pinned upstream | [ ] | [ ] |
 | `list_chats` | Pinned upstream | [ ] | [ ] |
 | `list_messages` | Pinned upstream | [ ] | [ ] |
@@ -108,12 +108,11 @@ Source inspection of the pinned upstream and both account patch sets establishes
   emoji. Sending remains subject to write permissions.
 - Incoming reactions are deliberately not archived in pinned upstream
   `internal/wa/events.go` and `internal/store/models.go`; the exclusion is tested
-  in `internal/wa/actions_client_test.go:TestOnMessage`. No current account patch
-  adds reaction reads. Generic relay exposure alone cannot fill this gap.
+  in `internal/wa/actions_client_test.go:TestOnMessage`. The last verified deployed accounts do not enable reaction reads. Generic relay exposure alone cannot fill this gap.
 
 Required implementation and acceptance gates (not yet complete):
 
-An unshipped shared [storage candidate](../candidates/reactions/README.md) now
+The published, not installed 0.1.33 [storage candidate](../candidates/reactions/README.md) now
 implements latest-observed state, removal tombstones and deletion/expiration
 cleanup, with synthetic live/history reaction-message ingestion tests passing.
 Canonical chat/reactor identity migration also has a regression test covering
@@ -159,6 +158,15 @@ is intentionally not marked complete on storage-only evidence.
       fake provider dispatch; backend recipient denial retained despite a cloud
       grant; expiry enforced. This proves exact bounded grants, not general
       multi-source production authorization or independent live forwarding.
+- [x] Add synthetic A/B original-tool dispatch and authorization coverage for
+      `react`, `edit_message`, `delete_message` and `mark_read` (32 subcases).
+      Tests retain upstream schemas, recipient and read-only restrictions, enforce
+      exact cloud arguments and expiry, reject deleted/missing targets and editing
+      or deleting incoming messages, and preserve complex Unicode edits/reactions.
+      A simulated lost confirmation returns an error after exactly one provider
+      attempt; the relay does not retry or infer delivery. Empty-emoji reaction
+      removal is covered separately. All five local Go package suites passed.
+      These results do not establish live/cloud acceptance or safe automatic retry.
 - [ ] Group administration, status audience, edits/deletes, receipts and call rejection
       retain operation-specific authorization and live-test approval where needed.
 - [ ] Account selection cannot be supplied to override a plugin’s bound identity.

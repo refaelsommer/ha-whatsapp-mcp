@@ -499,3 +499,20 @@ For exact text/caption preservation, scoped quoted-message reads and the separat
 reaction-read tool, follow [message fidelity](message-fidelity.md). Preserve
 returned Unicode and coverage limits; do not infer quote, media or reaction
 permission from access to the parent message.
+
+### Original message mutation results and uncertain outcomes
+
+Use only currently exposed and explicitly authorized operations. `edit_message`
+returns a message object with its identifier in `id`, plus `chat_jid` and `text`;
+it does not use `message_id` as its result field. `react` and `delete_message`
+return `message_id` instead. Their request arguments still use `message_id`.
+Preserve returned Unicode exactly. An empty `emoji` for `react` removes this
+account's reaction; it is a write operation, not a read. `mark_read` also changes
+WhatsApp state and requires write authorization.
+
+Edits and deletions require the account's own eligible archived message. A cloud
+grant does not bypass upstream ownership, deleted-target, read-only or recipient
+checks. These original operations have no request-key job protocol. If a call
+fails after dispatch or its confirmation is lost, do not automatically repeat it
+or report success. Reconcile through separately permitted reads where evidence
+exists; otherwise report the uncertain outcome without broadening access.

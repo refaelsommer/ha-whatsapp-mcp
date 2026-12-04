@@ -69,6 +69,9 @@ no questions or blocked status while independent work remains.
   message-fidelity coverage for text, captions, quotes, edits and reactions.
   Cloud argument checks now reject duplicate keys and alternate case spellings
   of constrained fields before backend dispatch; all five local Go suites pass.
+  Added 32 A/B synthetic dispatch/denial cases for reactions, edits, deletions
+  and read receipts, including lost confirmations without automatic resends.
+  All five local Go package suites pass; native revalidation is pending.
   Native validation of this parser correction passed run 47374825551 on both
   architectures, including both PostgreSQL jobs.
   Identical reaction event identities with conflicting payloads now converge to

@@ -2400,3 +2400,16 @@ completeness of live HA settings. Protected key provisioning and live collection
 remain unfinished. No live data, permissions, app versions or notifications changed.
 
 Full local validation after this operator-side addition: 282 Python tests pass.
+
+
+### Original message mutation coverage — December 4
+
+Added 32 synthetic A/B SDK subcases covering `react`, `edit_message`,
+`delete_message` and `mark_read`: original catalog preservation, exact argument
+scope, backend recipient and read-only gates, ownership/deleted/missing targets,
+Unicode preservation, reaction removal, expiry and lost confirmations without
+retry. All five local Go package suites pass with cloud scope and reactions
+included. The test initially assumed the edit result used `message_id`; pinned
+upstream returns `id`, and the assertion and Dot guide now reflect that contract.
+No runtime implementation, deployment, live grants or WhatsApp data changed.
+Native revalidation is pending. General independent cloud acceptance stays open.

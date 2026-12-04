@@ -438,3 +438,13 @@ integrity and provenance verification passed. The exact next-stage proposal and
 Dot handoff are in `docs/dot-text-acceptance.md`. Awaiting explicit owner approval
 before version publication to HA, installation, live write/read grant activation
 or private plugin catalog expansion. Existing live integrations remain unchanged.
+
+## Independent media source audit while text approval is pending
+
+Recorded current outgoing/incoming code bounds and cleanup gaps in
+`docs/cloud-media-next-stage.md`. Outgoing URL sends use immediately unlinked
+ciphertext spools; incoming downloads currently retain a named temporary file
+until normal cleanup or startup cleanup after a crash. Cloud media needs a scoped
+async wrapper and stronger process-death cleanup acceptance. Existing synthetic
+small-file evidence does not establish 2 GB throughput or symmetric 2 GB downloads.
+No candidate code, live deployment or media permissions changed during this audit.

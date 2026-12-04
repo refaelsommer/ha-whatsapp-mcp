@@ -1,0 +1,84 @@
+# Cloud media next stage — source audit and acceptance gates
+
+Status: design and source audit only. No live media access is approved or exposed
+in the cloud plugins. The text pilot activation decision remains pending; this
+work does not change its tested candidate or scope.
+
+## What the current source actually supports
+
+| Path | Source evidence | Cloud migration gap |
+| --- | --- | --- |
+| Outgoing `send_media` with `source_url` | HTTPS validation; document bound 2,000,000,000 bytes; other kinds 16 MiB; one streaming send/account; one-hour context; encrypted spool unlinked immediately and closed on return | Requires a URL the Pi can fetch. Dot has verified local file bytes, not an eligible HTTPS URL. Existing call is synchronous, without durable async outcome tracking. |
+| Outgoing inline/path media | Separate existing limited path | Do not bypass payload/body caps or assume a cloud-local path exists in the Pi container. |
+| Incoming `/media-download` | Authenticated POST; exact archived chat/message lookup; 800 MiB source limit; 20-minute context; one download/account; no-store response | No scoped cloud job wrapper. Bearer alone is not the new grant boundary. Current temporary download file has a name until completion. |
+| Synthetic tunnel transfer | 4 KiB chunks, 64 KiB/job, memory-only, five-minute expiry | Independently tested only at 31 and 12,288 bytes. This protocol is a transport probe, not proof of practical 2 GB transfer. |
+| Existing proxy | 1 MiB request-body cap; long upstream timeouts | Proxy buffering and temp-file behavior need explicit production tests. Raising the cap alone does not establish cleanup or usable throughput. |
+
+Sources: identical account `large-media-send.patch`, `media-stream.patch`,
+`run.py`, and gateway `synthetic.py`. These are code bounds, not verified live
+maximums. The 2 GB outgoing and 800 MiB incoming limits are different; do not
+advertise symmetric 2 GB support.
+
+## Cleanup findings that affect the implementation
+
+Outgoing streaming upload uses an immediately unlinked file containing encrypted
+upload data. Closing the descriptor or process death releases that temporary
+allocation. This avoids a surviving pathname; it is not a secure-erasure claim
+about disk blocks, swap or unrelated system backups.
+
+Incoming OpenMedia currently creates a named `wa-media-*` file. Normal paths close
+and remove it, and account startup removes stale matching temporary files. A
+crash can therefore leave a named payload until restart. Before cloud media is
+accepted, change this lifecycle to immediate unlink where the upstream library
+supports descriptor-only access, or another bounded ephemeral mechanism with
+explicit process-death cleanup evidence. Keep unrelated filesystem data intact.
+
+The gateway must never persist payload bytes, captions, signed URLs or credentials
+in its job ledger or logs. Persist minimal account/operation/approval/size/hash/
+outcome metadata separately. Metadata retention protects against duplicate sends;
+payload expiry must not erase uncertain-send evidence.
+
+## Proposed staged implementation
+
+1. Add a production transfer registry independent of the synthetic probe. Bind
+   each job to account, explicit media grant, operation, maximum bytes and expiry.
+   Do not copy the text pilot's one-message grant into broad media authorization.
+2. Implement account/job-authenticated bounded upload and download operations.
+   Start with a small PDF and an explicitly approved destination/source. Hash
+   each chunk and the complete file; retrying identical offsets must be harmless,
+   while conflicting overlaps and total-size overflow fail closed.
+3. Keep payloads ephemeral. On restart, receiving/verified payloads that no longer
+   exist become interrupted and require a new explicit transfer attempt; do not
+   pretend uploaded bytes survived. A send in progress becomes unknown_outcome.
+4. Use short begin/status/cancel/release calls and a background worker. Once media
+   has been handed to WhatsApp, cancellation must report possible delivery rather
+   than claiming it undid the send. Apply recipient policy again before dispatch.
+5. Measure actual Dot request/response ceilings and throughput through the existing
+   private plugins. Use harmless fixtures and report measured limits. At 4 KiB,
+   2 GB takes roughly 488,282 upload calls; do not scale this unchanged to production.
+6. If a larger authenticated streaming data channel is necessary, first verify
+   that Dot's cloud runtime can use it, how it authenticates and how it reaches HA.
+   Do not assume a private Library URL is public or silently introduce a third-
+   party file host/public listener. Any new exposure needs its own reviewed scope.
+7. Increase sizes progressively only after small-file cloud round trips and cleanup
+   pass. Check Pi disk headroom and concurrency before allocating temporary storage;
+   two accounts must not exhaust shared storage with individually valid requests.
+
+## Required acceptance evidence, separately for both accounts
+
+- Independent Dot upload and download hashes and sizes, using only cloud execution.
+- Cross-account and wrong-job denial without byte/metadata leakage.
+- Expired grants, revoked eligibility, missing/wrong credentials and TLS failure.
+- Identical begin/chunk/commit retries and conflicting retry rejection.
+- Loss of response after provider acceptance, with no blind send replay.
+- Success, error, cancellation, expiry, network interruption and process-death
+  cleanup; inspect gateway, account-container and HA storage plus proxy temp paths.
+- Restart recovery of metadata while lost payloads remain clearly interrupted.
+- Measured large-file ceiling and transfer duration, including the requested 2 GB
+  outgoing document if the complete path supports it. Otherwise report the exact
+  limiting layer and continue the implementation; a small-file pass is insufficient.
+- Physical Mac-off invocation → Slack wake → Dot cloud tool → intended recipient,
+  after separately approved live grants. Preserve one-time recipient confirmation.
+
+Do not enable these routes merely because text acceptance passes. Prepare schemas,
+fixtures, rollback and the exact owner approval proposal before live media testing.

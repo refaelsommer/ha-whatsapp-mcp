@@ -184,6 +184,9 @@ no questions or blocked status while independent work remains.
   Archive reconciliation also has optional ticket accounting through its full
   read/reconcile call; six fixtures cover A/B, closed admission and uncertainty.
   Guarded failures stop retries; default unguarded behavior remains unchanged.
+  A Go participant client now implements bounded private-socket admit/finish
+  for future original-call/download coverage, with real Unix HTTP fixtures.
+  Cross-language interoperability and actual Go lifecycle wiring remain pending.
   Installer UI, coordinated upgrade execution and live partial-upgrade recovery
   remain unfinished.
 - [x] Prepare automated direct-test tooling with exact marker/source binding,

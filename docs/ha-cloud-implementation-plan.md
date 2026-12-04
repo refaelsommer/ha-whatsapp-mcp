@@ -2929,3 +2929,24 @@ includes this newer archive-worker hook.
 Native run `47401005014` is queued for
 `319fa49e611bdd96cfe0f3f8822374e6ae240499`, including optional archive-worker
 maintenance accounting. Result pending; no publication or live deployment.
+
+
+### Go maintenance participant client — December 4
+
+Download jobs run inside Go, so added an internal Go participant interface/client
+for the same private admit/finish protocol. Fixed Unix-socket routing, private
+ownership/modes, bounded context deadlines, no redirects/keep-alive retries and
+strict response shape/duplicate-key checks keep missing confirmation from
+becoming permission to dispatch. Real socket tests cover A/B labels, malformed
+responses, lost replies, private paths and deadlines. All five local Go package
+suites passed before final debug-redaction/header checks; all five targeted
+Go maintenance-client tests also passed after those final changes. Actual download/original-call wiring and a real
+Go-to-Python controller round trip remain pending. No HA configuration or live
+service changed, and the library is not a public MCP action.
+
+Native runs `47400589138` (provider-worker hook) and `47401005014`
+(archive-worker hook) have now completed successfully, including both architecture
+test/build jobs and both PostgreSQL jobs. This does not verify live wiring.
+
+User instruction reconfirmed: send no Home Assistant notifications of any kind
+until the user explicitly revokes the mute. Continue independent work.

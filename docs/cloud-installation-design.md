@@ -603,3 +603,27 @@ uncertain read, lost confirmations and skipped in-flight/completed/expired jobs.
 Existing unguarded lifecycle tests also pass. Live archive access was not used.
 Receiving uploads, download lifetimes, original MCP calls, invocation deferral,
 Supervisor work and controller provisioning/release remain integration gaps.
+
+
+## Go participant client candidate
+
+Downloads and original MCP calls execute in Go rather than the Python worker.
+The unconnected cloud-scope candidate now includes a `maintenanceParticipant`
+interface and `maintenanceClient` implementing the same private admit/finish
+protocol. This is an internal dependency, not a new MCP tool or HA option.
+
+Configuration supplies an absolute socket path and credential. Each operation
+checks owned mode-0700 parent/mode-0600 socket entries, rejects symlinks at those
+entries, and verifies socket identity across connection. The HTTP transport dials
+only that Unix socket; proxies, redirects and keep-alive reuse are disabled.
+Calls have a two-second maximum context deadline, honor an earlier caller
+deadline, bound responses to 4 KiB, and require exact boolean result shapes with
+no duplicate keys or trailing JSON. Errors and debug formatting omit credentials.
+No automatic request retry exists, including after a lost admission reply.
+
+Real Unix HTTP fixtures cover A/B-labeled requests, exact input/output shapes,
+lost confirmations, malformed results, private paths, invalid arguments, deadlines
+and redirects. These tests are separate from Python-server interoperability and
+actual download lifecycle integration, which remain to complete. The client is
+not provisioned or used by any installed service. It does not establish full
+maintenance coverage or authorize a read/send.

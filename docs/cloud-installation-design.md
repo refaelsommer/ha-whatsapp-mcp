@@ -1436,3 +1436,16 @@ reviews without a saved request retain a null request ID; original inputs/eviden
 must still be recovered independently and are never synthesized from a hash.
 This is an internal offline recovery API; no production UI, MCP admin route or
 automatic startup recovery has been enabled.
+
+
+#### Offline command entry point
+
+The [offline invocation recovery guide](cloud-invocation-recovery.md) documents
+`scripts/cloud_invocation_recovery_cli.py`: inspect, explicit JSON review, saved
+request pagination and exact-ID resume. It requires an explicit offline assertion,
+existing same-account private journals and exclusive ownership. It performs no
+process management, initialization, release or network calls. Opening the journals
+still performs restart classification/migrations; do not call the whole CLI
+read-only. Four real subprocess tests cover A/B flow, owner-lock rejection,
+missing/wrong-account state, malformed input and restart classification. This
+command is not packaged as an HA/cloud action or invoked by startup.

@@ -467,3 +467,11 @@ storage/restart/integrity/migration boundaries. Expanded full suite: 522 passed;
 all 19 focused recovery tests passed after the final integrity guard.
 Terminal-receipt native run `47423183056` passed all four jobs; inspection run
 `47423671633` also passed.
+
+
+The offline recovery command now makes the internal review/resume library usable
+from a trusted checkout, with explicit offline assertion and documented JSON
+input/exit semantics. Four A/B subprocess tests and the full 526-test Python suite
+pass. It does
+not initialize, manage processes, send, release or expose cloud administration.
+Operational UI, full barrier coverage and live Pi acceptance remain unfinished.

@@ -3815,3 +3815,19 @@ PostgreSQL jobs. Recovery-inspection run `47423671633` also completed successful
 Native retained-review-request run `47424367938` dispatched for source
 `8836406d7ff1af1c9bdcce8af788fc76aca1a387`. Result pending; no image
 publication, HA deployment, live permission change or notification.
+
+
+### Offline recovery command and operator instructions
+
+Added a local command for inspection, exact reviewed JSON input, saved-request
+pagination and resume. The offline assertion is mandatory; existing journal
+locks/account validation still apply. It neither manages processes nor sends,
+initializes, releases or expands permissions. The new
+[operator guide](cloud-invocation-recovery.md) documents prerequisites, actual
+candidate state paths, full input schema, outcome meaning, retry behavior and
+remaining acceptance limits, using generic account identities.
+
+Four subprocess tests pass for A/B inspect/review/resume, held-owner rejection,
+missing/wrong-account/malformed input and explicit restart classification. Full
+Python suite: **526 passed**. `git diff --check` passed. No operational HA
+invocation has been performed.

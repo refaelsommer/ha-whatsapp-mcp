@@ -949,3 +949,16 @@ activate grants. Accounts remain on 0.1.29 and the gateway on 0.0.7.
   account builds and final manifests remain pending at this observation.
 
 Registry checks do not claim a new runtime measurement or HA deployment.
+
+### Candidate publication and integrity — PASS
+
+- [x] Candidate run 47338125192 succeeded: all six image builds and three
+  platform manifests published from native-tested b2d9f03.
+- [x] Independently verify public registry manifests/configs and every streamed
+  layer for A/B 0.1.30 and gateway 0.0.8, both architectures.
+- [x] Record exact platform/index digests and matching A/B catalog-profile hashes
+  in the artifact record. The catalog test uses unchanged runtime sources.
+- [ ] Finish private deployment snapshots/effective-policy review and then obtain
+  explicit approval before any HA release update or media grant activation.
+
+No HA versions, recipient lists or tunnel identities changed.

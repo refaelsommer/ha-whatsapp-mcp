@@ -4,7 +4,7 @@
 
 Source: `b2d9f0370b7edecd0642759c582eba74d34c911d`.
 Native validation: [47337364666](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47337364666), PASS on ARM64/AMD64.
-Artifact workflow: [47338125192](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47338125192), currently running.
+Artifact workflow: [47338125192](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47338125192), completed successfully.
 Targets: Person A/B 0.1.30, gateway 0.0.8. Do not use until the workflow completes
 and registry provenance, all layer hashes, catalog binding and platform digests
 have been independently checked. No release metadata or HA installation changed.
@@ -37,8 +37,44 @@ ledger evidence to prevent duplicate sends; do not retain payload copies.
 
 ## Before owner approval
 
-- [ ] Candidate workflow success and full registry/layer verification.
-- [ ] Exact candidate platform digests and catalog hashes for upload/download phases.
+- [x] Candidate workflow success and full registry/layer verification.
+- [x] Exact candidate platform digests and catalog hashes for upload/download phases.
 - [ ] Private option snapshots and effective recipient-policy preflight.
 - [ ] Review deployment/restart and rollback commands against current HA state.
 - [ ] Present the exact [media pilot](cloud-media-acceptance-proposal.md) for approval.
+
+## Published candidate manifests
+
+All platform configuration labels identify source b2d9f03. Full streamed layer
+verification is tracked separately below; a manifest hash alone is insufficient.
+
+| Component | Version | Index digest | ARM64 digest | AMD64 digest |
+| --- | --- | --- | --- | --- |
+| Person A | 0.1.30 | `sha256:3da4ea1675cee92fcb77efff70a3cd188b5d11990dbb27d2135265ef10bb702e` | `sha256:60edc87b262b953c8c342410aef45d93ec32702123217a96e1d7e1ec0bdea9ea` | `sha256:6b51486a3f064fad6aaabcded2fa52d472fa802cb4de256a023be07d3877805d` |
+| Person B | 0.1.30 | `sha256:47c875f03e3fda0d5829a2df2d488ef984d384fcf9d8fbd8b67e2874fa4edaea` | `sha256:fdd9f5369ae6d749062986709b3e9d01b519745088095c73d7d35676ddc89943` | `sha256:1d103b4c4429dfb92c628540c703f2b7c8a795d8642c1133bc8d5bb9bb3c3c43` |
+| Gateway | 0.0.8 | `sha256:184b2357d483d41b2c0bf721aea62d2db86f20565e946b200bd95697b06ca999` | `sha256:d25125594145e503da6c6bb963df71dcfcf23b747cb4527df7a71132e5a9bd4f` | `sha256:254eee749451581b147368a5aa7c928ee31fe97968d5ca4344c61d339a21a5f2` |
+
+## Candidate catalog binding
+
+A local SDK catalog-profile test against unchanged b2d9f03 runtime sources
+verified the same catalog hashes for both accounts, with identity and preflight
+flags enabled and the normal write-capable options. These are the complete
+backend catalogs; the grant middleware exposes only explicitly permitted tools.
+No tools become authorized by inclusion in this catalog.
+
+| Profile | Full tool count | SHA-256 |
+| --- | --- | --- |
+| baseline | 34 | `dd913f9301a8421b8424ae4f2863d24d1940333eab199613ecdda0737bb715c7` |
+| both | 43 | `d07a39a0d75f7b0c5d504ada7a8f5d1e8027ccac42511a1f21bcafde77388569` |
+| download | 38 | `1556f3dfdc82b2ad1eccc3e5cd281d1634f9a68f367fbf0b4c9ea278f41c35d9` |
+| upload | 39 | `d1acb1d35d90598f59f249a04ce87809c79693aff022c8c2ec96b97edc50ec3a` |
+
+The profile test is a later test-only addition, not a runtime-source change.
+
+## Full registry verification — PASS
+
+`verify_release_images.py` passed for both account images at 0.1.30 and gateway
+0.0.8 on ARM64 and AMD64. Anonymous downloads verified manifest/config hashes,
+expected source/version/architecture labels, and every streamed image layer's
+SHA-256 and byte count. No credentials or image payload files were persisted.
+This verifies registry artifacts; no HA installation or live media test occurred.

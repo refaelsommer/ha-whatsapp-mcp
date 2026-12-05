@@ -6693,6 +6693,7 @@ standby events. Negative cases cover foreign accounts, malformed profiles,
 non-private endpoints, credential drift, unsafe permissions and partial files.
 The actual HA fixture covers combined loading and rejection of conflicting input.
 Local regression passed: 913 tests, 856 passed and 57 Linux/root fixture skips.
-Native validation for this source is pending. The installed integration/config-entry,
+Native run `47488104947` is in progress for source
+`fd7ca6bb79d9dce7213164e658fe043bdfb81169`; results remain pending. The installed integration/config-entry,
 trusted Supervisor/observation provider composition and approved deployment are
 still unfinished. No live HA changes, WhatsApp calls or notifications occurred.

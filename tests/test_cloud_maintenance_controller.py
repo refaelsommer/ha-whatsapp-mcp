@@ -144,6 +144,35 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(owner.status()['maintenance_id'], 'initial_setup')
         self.assertTrue(owner.close(0))
 
+    def test_replacement_supervision_preserves_closed_admission_both_accounts(self):
+        for account in ('person-a','person-b'):
+            with self.subTest(account=account):
+                gate,endpoints=self.prepare(account)
+                old=MaintenanceController(gate,account,endpoints)
+                old_ticket=old.begin_supervision()
+                old.begin_drain();old.confirm_workers_stopped();old.hold_stopped_runtime()
+                cycle=old.status()['maintenance_id']
+                self.assertTrue(old.close(0))
+                replacement=MaintenanceController(gate,account,endpoints)
+                try:
+                    new_ticket=replacement.begin_supervision()
+                    self.assertNotEqual(old_ticket,new_ticket)
+                    status=replacement.status()
+                    self.assertEqual(status['maintenance_id'],cycle)
+                    self.assertEqual((status['phase'],status['active'],status['supervision_active'],status['unknown']),
+                                     ('held',1,1,0))
+                    # Both actual participant sockets continue rejecting operations.
+                    for component in ('cloud','legacy'):
+                        with self.assertRaises(MaintenanceError):
+                            self.client(endpoints,component).admit('after-replacement','original_call')
+                    self.assertFalse(status['coverage_verified'])
+                    self.assertFalse(status['execution_authorized'])
+                    # The new supervision reservation is not a stopped runtime.
+                    with self.assertRaises(MaintenanceError):replacement.hold_stopped_runtime()
+                    replacement.confirm_workers_stopped();replacement.hold_stopped_runtime()
+                finally:
+                    self.assertTrue(replacement.close(0))
+
     def test_invalid_configs_fail_before_opening_gate(self):
         gate, endpoints = self.prepare()
         variants = [

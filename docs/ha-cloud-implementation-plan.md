@@ -6929,9 +6929,10 @@ observations, recovery verification and persistent installer wiring remain open.
 Nothing was installed or enabled on live HA.
 
 
-Inspection composition native run `47491041287` is in progress for source
+Inspection composition native run `47491041287` passed on ARM64 and AMD64 for source
 `20493a8206057149d9f6c4db88abd829e6daf119`. Full local regression passed: 927 tests, 867 passed and 60 Linux/root skips.
-Native inspection results remain pending. The earlier binding-only native run
+Both job logs include the real collector replacement, mid-review restart and
+combined timeout tests. The earlier binding-only native run
 `47490811640` passed on both architectures.
 
 
@@ -6959,3 +6960,32 @@ composition and persistent installer wiring remain unfinished.
 Approved-hold source `74806b1` is under native validation in run `47491197084`.
 The related local standby suite passed 89 tests (69 passed, 20 Linux/root skips).
 These are source/fixture results; no live parent request or HA notification was sent.
+
+
+## Maintenance phases across replacement — verified local contract
+
+Preflight cannot use one stopped-parent predicate for every rollout phase. The
+account parent's standby handler stops its backend, publisher and media workers
+before acknowledging `held`; requiring that same state during a connection-health
+probe would make successful verification impossible.
+
+The durable gate already supports the required distinction:
+
+| Phase | Required evidence | What it does not permit |
+| --- | --- | --- |
+| Before replacement | Exact approved old-parent hold, closed admission, zero active/unknown work, usable recovery point | New account operations or inferred post-update health |
+| Replacement started, under verification | New reviewed image/run and parent identity; same durable maintenance cycle; admission still held; only one tracked supervision reservation; zero account work and unknown outcomes | Treating supervision as account work, opening admission, or reusing the old parent hold |
+| Release | Verified target configuration/health and explicit controlled release procedure | Automatic release on restart, elapsed time, or a successful image check |
+
+A new controller lifecycle test covers both accounts: close the old supervised
+runtime cleanly, reopen the durable gate, begin replacement supervision, verify the
+same held cycle and `(active, supervision_active, unknown) = (1, 1, 0)`, then attempt
+operations through both real cloud and legacy participant sockets. Both remain
+denied. The replacement cannot claim stopped-runtime hold before its own clean
+worker confirmation. All 12 local controller tests pass.
+
+This proves the local gate/controller contract only. The production provider still
+needs phase-aware authenticated observations and a narrowly scoped internal health
+probe while ordinary account admission remains closed. It must not promote sampled
+counters alone into a maintenance guarantee. No health bypass, live permission,
+rollout preflight provider or release path was enabled by this test.

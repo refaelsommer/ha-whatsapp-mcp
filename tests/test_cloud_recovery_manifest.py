@@ -51,6 +51,34 @@ class RecoveryManifestTests(unittest.TestCase):
         self.file.chmod(0o666)
         with self.assertRaises(RecoveryManifestError):self.collect()
 
+    def test_source_file_permissions_match_archive_requirements_without_repair(self):
+        from cloud_backup_archive import _required_permissions
+        for public in (False,True):
+            self.inventory['state.sqlite']['public']=public
+            for mode in (0o400,0o600,0o644,0o000,0o200,0o700,0o660,0o4600,0o2600,0o1600):
+                with self.subTest(public=public,mode=oct(mode)):
+                    self.file.chmod(mode)
+                    key='data/tls-cert.pem' if public else 'data/state.sqlite'
+                    try:_required_permissions(key,mode)
+                    except ValueError:
+                        with self.assertRaises(RecoveryManifestError):self.collect()
+                    else:self.collect()
+                    self.assertEqual(self.file.stat().st_mode&0o7777,mode)
+        self.file.chmod(0o600)
+
+    def test_unsafe_parent_modes_reject_before_content_and_are_not_repaired(self):
+        parent=self.data/'nested';parent.mkdir(mode=0o700)
+        self.file.rename(parent/'state');self.inventory={'nested/state':dict(owner=os.getuid(),optional=False)}
+        try:
+            for mode in (0o1700,0o2700,0o4700,0o777,0o300,0o600):
+                parent.chmod(mode)
+                for coverage in (None,{}):
+                    with self.subTest(mode=oct(mode),coverage=coverage), patch('cloud_recovery_manifest.os.read') as read:
+                        with self.assertRaises(RecoveryManifestError):self.collect(socket_inventory=coverage)
+                        read.assert_not_called()
+                self.assertEqual(parent.stat().st_mode&0o7777,mode)
+        finally:parent.chmod(0o700)
+
     def test_invalid_paths_or_cross_account_status_rejected_before_read(self):
         for name in ('../outside','/outside','dir//file','./state','a\\b'):
             self.inventory={name:dict(owner=os.getuid(),optional=False)}

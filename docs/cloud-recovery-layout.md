@@ -411,7 +411,8 @@ Local related recovery suites: 100 tests, 94 pass, six platform skips. Added tes
 cover extra files, unknown/wrong-type sockets, ownership/mode failures, links/FIFOs,
 unsafe/deep directories, changes during hashing and evidence downgrade. The actual
 Linux worker fixture now tests both clean-tree success and rejection of an extra
-file. New native execution is pending.
+file. Native run `47513491220` at `c2e9f02` passed both architectures,
+with source-tree and actual bounded-worker test execution confirmed.
 
 This proves bounded observed regular-file coverage, not full restoration or
 source authenticity. Empty directory metadata is observed for stability but is
@@ -441,3 +442,27 @@ coverage evidence. Native acceptance for this adapter change is pending. The
 result still has `recovery_verified: false`, `source_authenticated: false` and
 `execution_authorized: false`; directory restore verification and trusted final
 preflight remain necessary. No live backup access or new grant was performed.
+
+
+## Recovery inventory revision 5 — source permission parity
+
+Source file checks now match the archive permission rules: owner-read is required;
+executable, set-ID and sticky bits are rejected; private files remain owner-only;
+explicitly public files may retain public read permission only. This prevents a
+root collector from accepting unreadable or special-mode source files that the
+archive verifier would later reject. Collection never repairs permissions.
+
+Traversed source directories must have owner read/search permission and must not
+be group/world writable or have set-ID/sticky bits. These checks run both during
+closed-tree scans and selected-file traversal, before content reads. Existing
+root/service owner binding and no-follow/identity checks remain in effect. Revision
+5 changes the recovery digest so an older source cannot satisfy the new contract.
+This is safe-source validation, not exact restored-directory metadata binding.
+
+The related recovery suite passed 104 tests, with six platform skips, and no
+ResourceWarning on a rerun with warnings enabled. Tests compare source-file
+acceptance against archive modes and verify unsafe parent rejection before reads
+without chmod repair. A pre-existing unclosed read-only SQLite connection in an
+invocation recovery test was identified with allocation tracing and explicitly
+closed; no runtime change was needed for that warning. Native validation of the
+permission changes is pending. No deployment, live access or notifications occurred.

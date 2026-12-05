@@ -37,7 +37,8 @@ def _source_roster(root_fd, entries, sockets, check, root_owner):
         if depth>16:raise ValueError()
         initial=os.fstat(fd)
         if (initial.st_dev!=device or not stat.S_ISDIR(initial.st_mode)
-                or initial.st_uid not in allowed_owners or stat.S_IMODE(initial.st_mode)&0o022):raise ValueError()
+                or initial.st_uid not in allowed_owners or stat.S_IMODE(initial.st_mode)&0o7022
+                or stat.S_IMODE(initial.st_mode)&0o500!=0o500):raise ValueError()
         result[prefix]=stamp(initial)
         with os.scandir(fd) as children:
             for child in children:
@@ -109,7 +110,8 @@ def collect_recovery_files(root,account,inventory,status,expected_cycle,*,root_o
                     info.st_mode,info.st_uid,info.st_gid,info.st_nlink)
         def directory(fd,owners):
             info=os.fstat(fd)
-            if not stat.S_ISDIR(info.st_mode) or info.st_uid not in owners or stat.S_IMODE(info.st_mode)&0o022:raise ValueError()
+            if (not stat.S_ISDIR(info.st_mode) or info.st_uid not in owners
+                    or stat.S_IMODE(info.st_mode)&0o7022 or stat.S_IMODE(info.st_mode)&0o500!=0o500):raise ValueError()
             return info
         root_fd=os.open(path,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
         root_identity=stamp(directory(root_fd,{root_owner}))
@@ -139,7 +141,8 @@ def collect_recovery_files(root,account,inventory,status,expected_cycle,*,root_o
                     initial=os.fstat(fd)
                     if (not stat.S_ISREG(initial.st_mode) or initial.st_uid!=item['owner'] or initial.st_nlink!=1
                             or ('group' in item and initial.st_gid!=item['group'])
-                            or stat.S_IMODE(initial.st_mode)&(0o133 if item.get('public',False) else 0o177) or not 0<=initial.st_size<=max_bytes):raise ValueError()
+                            or not stat.S_IMODE(initial.st_mode)&0o400
+                            or stat.S_IMODE(initial.st_mode)&(0o7133 if item.get('public',False) else 0o7177) or not 0<=initial.st_size<=max_bytes):raise ValueError()
                     digest=hashlib.sha256();size=0
                     while True:
                         check();chunk=os.read(fd,65536);check()

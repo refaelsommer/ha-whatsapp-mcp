@@ -8379,3 +8379,19 @@ instead of leaving the archive gate optional in the approved path. Nine approved
 session tests and 38 backup tests (one platform skip) pass; new native acceptance
 pending. Recovery/source-authentication/execution flags remain false. Final trusted
 preflight and restored-directory semantics remain open; no live action occurred.
+
+
+### Native source coverage and source permission parity
+
+Run `47513491220` at `c2e9f02` passed both architectures, including actual bounded
+worker clean-tree/extra-file tests. This predates the approved-adapter enforcement
+and the following permission changes.
+
+Recovery revision 5 requires owner-readable regular files with archive-equivalent
+mode restrictions, and owner-readable/searchable directories without writable
+others, set-ID or sticky bits. Rejection happens without permission repair. The
+revision is included in the inventory digest. Tests cover private/public parity
+and no-read failure on unsafe parent modes. Related recovery suite: 104 tests,
+98 pass and six platform skips. A traced test-only SQLite connection leak was
+closed; warning-enabled rerun is clean. New native acceptance pending. Exact
+restored-directory metadata and final trusted recovery certification remain open.

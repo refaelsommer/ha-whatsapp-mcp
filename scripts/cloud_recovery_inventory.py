@@ -46,11 +46,11 @@ def recovery_inventory(account,features,artifact_digest,*,root_owner=0):
         for name in ('provider.sock','rpc.sock','archive.sock'):
             sockets['cloud-media/'+name]=dict(owner=65532,group=65532)
         sockets['store/dot-events.sock']=dict(owner=65532,group=65532)
-    layout=dict(revision=4,account=account,profile_digest=profile['profile_digest'],
+    layout=dict(revision=5,account=account,profile_digest=profile['profile_digest'],
                 inventory=result,sqlite_paths=databases,sockets=sockets)
     digest=hashlib.sha256(b'ha-whatsapp-mcp/recovery-inventory/v1\0'+
         json.dumps(layout,sort_keys=True,separators=(',',':')).encode()).hexdigest()
-    return dict(account=account,profile_digest=profile['profile_digest'],inventory_revision=4,inventory_digest=digest,inventory=result,socket_inventory=sockets,
+    return dict(account=account,profile_digest=profile['profile_digest'],inventory_revision=5,inventory_digest=digest,inventory=result,socket_inventory=sockets,
                 sqlite_paths=databases,inventory_complete=False,execution_authorized=False)
 
 

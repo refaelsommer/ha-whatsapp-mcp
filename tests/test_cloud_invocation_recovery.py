@@ -1,4 +1,5 @@
 from pathlib import Path
+from contextlib import closing
 import hashlib
 import sqlite3
 import sys
@@ -291,7 +292,7 @@ class InvocationRecoveryTests(unittest.TestCase):
         with queue.db:queue.db.execute('DROP TABLE recovery_requests')
         queue.close()
         with self.assertRaises(InvocationQueueError):InvocationQueue(root/'queue','person-b')
-        with sqlite3.connect(root/'queue'/'invocations.sqlite3') as db:
+        with closing(sqlite3.connect(root/'queue'/'invocations.sqlite3')) as db:
             self.assertIsNone(db.execute("SELECT 1 FROM sqlite_master WHERE name='recovery_requests'").fetchone())
         queue=InvocationQueue(root/'queue','person-a');self.addCleanup(queue.close)
         observation=queue.recovery_observation(args['batch_id'])

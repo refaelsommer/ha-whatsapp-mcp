@@ -66,6 +66,10 @@ async def main():
             remove()
             assert not await hass.config_entries.async_setup(entry.entry_id)
             assert entry.state is ConfigEntryState.SETUP_ERROR
+            flow=importlib.import_module('custom_components.'+DOMAIN+'.config_flow').WhatsAppSetupFlow()
+            flow.hass=hass
+            result=await flow.async_step_user({'private_path':'/not/authority'})
+            assert result['type']=='abort' and result['reason']=='private_provisioning_required'
             assert not hass.data.get('websocket_api')
             print('HA custom integration: actual loader, entry manager setup/unload/reload and unprovisioned denial PASS')
         finally:

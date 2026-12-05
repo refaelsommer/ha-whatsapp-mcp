@@ -6758,9 +6758,25 @@ uses the real loader and config-entry manager, and checks setup, unload, reload 
 setup rejection after trusted bindings are removed. Providers are synthetic and
 must never be called; no live credentials, network connections or WhatsApp data
 are supplied. A deterministic package/hash test passes locally. Full local regression passed:
-914 tests, 857 passed and 57 Linux/root skips. Native run `47489376698` exposed a fixture initialization error on ARM64
+914 tests, 857 passed and 57 Linux/root skips. Native run `47489376698` exposed a fixture initialization error on both architectures
 (source `b2dc3e16c8fed001de8650efc689ab068b918807`): the device registry must be
 set up before loading. This occurred before integration loading, so no manager
 acceptance is established. The fixture now calls HA’s device-registry setup
 function first; corrected native validation remains pending. This does not establish a
 complete user installation experience or production readiness.
+
+
+### Custom-integration manager corrections
+
+The registry-order fix is under native run `47489544735` on source
+`6635db0b056af4599ed726fd783cb9b13d10ddb9`. It remains pending and does not
+include the subsequent config-flow version-handler correction.
+
+Review of [pinned Core entry setup](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/config_entries.py)
+showed that Core imports a config-flow handler and checks its version even for
+installer-created entries. The package now ships a version-1/minor-1 handler.
+Its user step always aborts with `private_provisioning_required`; it creates no
+entry, takes no credentials and grants no permission. The manifest still does
+not advertise a user setup flow. Native acceptance must include both corrections;
+the existing local package test confirms the closed artifact includes the handler.
+No installed component or live configuration was changed.

@@ -4128,3 +4128,8 @@ Persistent provisioning, user setup flow and approved installation remain open.
 The initial custom-integration manager fixture failed before loading the candidate:
 HA's device registry was loaded before setup. The ordering is corrected in source;
 run `47489376698` is not package/manager acceptance evidence.
+
+The candidate also includes the config-flow version handler required by Core for
+existing entries. User setup still aborts pending private provisioning; no creation
+or approval path was added. Manager acceptance must include this correction and
+the registry-order fixture fix, not just the earlier adapter passes.

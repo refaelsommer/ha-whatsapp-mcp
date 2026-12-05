@@ -22,6 +22,18 @@ def build():
                   documentation='https://github.com/refaelsommer/ha-whatsapp-mcp',
                   codeowners=[],dependencies=[],requirements=[],iot_class='local_push',integration_type='service',single_config_entry=True)
     files[PREFIX+'manifest.json']=(json.dumps(manifest,sort_keys=True,indent=2)+'\n').encode()
+    # Core imports config_flow even for an installer-created existing entry, to
+    # resolve its schema version. This handler cannot create an entry or consent.
+    files[PREFIX+'config_flow.py']=b'''"""Version handler for privately provisioned entries; user setup is not ready."""
+from homeassistant.config_entries import ConfigFlow
+
+class WhatsAppSetupFlow(ConfigFlow, domain='whatsapp_cloud_setup'):
+    VERSION=1
+    MINOR_VERSION=1
+
+    async def async_step_user(self, user_input=None):
+        return self.async_abort(reason='private_provisioning_required')
+'''
     files[PREFIX+'__init__.py']=b'''"""Candidate integration; private installer provisioning is required before setup."""
 from .whatsapp_cloud_operator.ha_config_entry import async_setup_entry, async_unload_entry
 

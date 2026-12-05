@@ -1732,3 +1732,8 @@ Persistent provisioning, user setup flow and approved installation remain open.
 Custom-integration manager run `47489376698` found a fixture-only registry startup
 ordering error before integration loading. The device registry is now explicitly
 initialized before loading; corrected native acceptance is pending.
+
+The candidate also includes the config-flow version handler required by Core for
+existing entries. User setup still aborts pending private provisioning; no creation
+or approval path was added. Manager acceptance must include this correction and
+the registry-order fixture fix, not just the earlier adapter passes.

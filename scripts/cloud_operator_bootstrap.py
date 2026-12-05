@@ -1,7 +1,8 @@
-"""Private restart bootstrap for the setup review, never rollout execution.
+"""Private review and maintenance startup records; no execution or consent.
 
-A trusted installer explicitly provisions this file. It contains local paths and
-pins, not credentials or approval. Missing/invalid files fail without discovery.
+The review bootstrap contains paths and pins, never credentials or approval.
+Separate maintenance records contain private credentials and an exact proposal.
+Missing/invalid files fail without discovery; neither loader renews consent.
 """
 import json
 import stat

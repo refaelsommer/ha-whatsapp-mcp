@@ -14,6 +14,7 @@ no questions or blocked status while independent work remains.
   consent, never refreshes expiry, leaves the review bootstrap disabled and does
   no network I/O. Eleven local bootstrap/build tests passed. Automatic HA entry
   selection, provider provisioning and approved resume remain unfinished.
+  Source `a8b4dde` is pushed; native validation is running as `47527797389`.
 - Executor evidence native run `47527062942` at `c2def23` passed both architectures;
   logs confirm missing/stale/foreign evidence rejection. Log:
   `/tmp/wa-executor-evidence-native-pass.log`.

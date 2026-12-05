@@ -11,11 +11,12 @@ Current focus: finish trusted backup/preflight and installer activation composit
 Automatic admin-only HA panel lifecycle is now wired in candidate source: fixed
 verified module bytes, no static-directory exposure, owned unload, collision and
 replacement preservation, and a stop-during-read guard. Six packaging tests pass;
-new actual-HA lifecycle cases still need native execution. No live UI is installed.
+actual-HA run `47508652337` is queued at exact source
+`9cd78191d9f1c5a2b518685f59382356931b1c39`. Its result is unverified. No live UI is installed.
 A bounded frontend loader now returns only hash-verified packaged module bytes,
 with strict file/directory checks and drift detection; six filesystem/archive
-checks and six packaging tests pass locally. HTTP/panel lifecycle wiring remains
-next; no directories or routes are exposed by the loader.
+checks and six packaging tests pass locally. The loader itself exposes no routes;
+its new panel lifecycle caller is pending native validation above.
 The integration archive now includes matching frontend modules and their shared
 content-digest manifest; both panel builders use the same module source function.
 All six package tests pass. Automatic admin-only panel registration and owned cleanup are now candidate

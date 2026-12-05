@@ -6585,6 +6585,7 @@ precedence and service cleanup without contacting WhatsApp. Root-native fixture
 coverage adds offline provisioning/loading for all three roles, rejected credential
 reuse and invalid endpoint/CA, interrupted writes, account/permissions/link checks,
 configuration drift and unmanaged-account rejection. Full local regression passed: 904 tests, 853 passed and 51 Linux/root
-fixture skips. Native results for this new source remain pending. Operator TLS/credential distribution, identity discovery,
+fixture skips. Native run `47487163998` is in progress for source
+`e8d1cde7772263ed09f0c8802631ee0be11526b4`; results remain pending. Operator TLS/credential distribution, identity discovery,
 HA bootstrap, owner-approved deployment and production acceptance remain open.
 No live HA changes, permission changes or notifications occurred.

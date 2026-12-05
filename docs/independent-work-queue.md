@@ -13,6 +13,9 @@ no questions or blocked status while independent work remains.
   expiry passes against the same parent receipt; foreign/mutated/unknown or lost
   responses preserve uncertainty. All 32 local resume tests pass. Parent boot loss
   and actual worker-state reconciliation remain unfinished; no live action added.
+  Source `7c1d35f` is pushed; native run `47533268584` was dispatched. Operator
+  packaging: three local passes. Full local regression is running, with output
+  at `/tmp/wa-resume-reconciliation-full-suite.log` (session `86031`).
 
 - Added opt-in `MaintenanceChild.resume_requests` binding the resume handler to
   the owned account/controller. Reads the actual held cycle around authorization

@@ -162,14 +162,28 @@ class ObservationServer:
                 self._server.server_bind()
                 self._server.server_activate()
                 def serve():
-                    while not self._server.stopping.is_set():
-                        self._server.handle_request()
+                    try:
+                        while not self._server.stopping.is_set():
+                            self._server.handle_request()
+                    except Exception:
+                        # A supervisor receives only a generic lifecycle failure;
+                        # private reader/transport exceptions must not reach stderr.
+                        pass
+                    finally:
+                        self._server.stopping.set()
                 self._thread = threading.Thread(target=serve, daemon=True)
                 self._thread.start()
             except Exception:
                 self._server.server_close()
                 self._closed = True
                 raise AccountObservationError('Observation listener unavailable') from None
+
+    def check(self):
+        """Check listener ownership only; not source health or authorization."""
+        with self._lock:
+            if (self._closed or self._thread is None or not self._thread.is_alive()
+                    or self._server.stopping.is_set()):
+                raise AccountObservationError('Observation listener unavailable')
 
     def close(self):
         with self._lock:

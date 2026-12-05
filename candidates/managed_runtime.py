@@ -3,23 +3,24 @@ from cloud_maintenance_gate import MaintenanceError
 from media_supervisor import finish_media_children
 
 
-def wait_managed_backend(backend, controller, publisher, stop, media=None):
+def wait_managed_backend(backend, controller, publisher, stop, media=None, *, observation=None):
     while backend.poll() is None:
         if stop.is_set(): return 0
         controller.check()
+        if observation is not None:observation.check()
         if publisher is not None: publisher.check()
         if media is not None:media.check()
         stop.wait(.25)
     return backend.returncode
 
 
-def finish_managed_children(controller, publisher, media, backend, owner, *, failure_pending=False):
+def finish_managed_children(controller, publisher, media, backend, owner, *, failure_pending=False, observation=None):
     """Request drain first; stop workers before waiting for controller exit.
 
     Never release parent media ownership after unconfirmed/unclean cleanup.
     Attempt all cleanup paths even if another child reports failure.
     """
-    if controller is None and publisher is None:
+    if controller is None and publisher is None and observation is None:
         return finish_media_children(media,backend,owner)
     failures=['parent failure'] if failure_pending else []
     if controller is not None:
@@ -31,6 +32,11 @@ def finish_managed_children(controller, publisher, media, backend, owner, *, fai
         except Exception:failures.append('publisher exit')
     try:finish_media_children(media,backend,None,require_clean=True)
     except Exception:failures.append('media/backend exit')
+    # Stop root readers before their non-root status owner exits. A failed
+    # close must not turn into a clean maintenance acknowledgement or release.
+    if observation is not None:
+        try:observation.close()
+        except Exception:failures.append('observation exit')
     if controller is not None:
         if not failures:
             try:controller.confirm_workers_stopped()

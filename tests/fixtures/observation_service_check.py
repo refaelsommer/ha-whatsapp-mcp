@@ -53,6 +53,7 @@ def main():
                     assert selector.select(5) and process.stdout.readline()=='ready-private-status\n'
                 service=open_observation(data,role,'a'*64,features)
                 expected=observation_profile(role,features,'a'*64,root_owner=0,traversable_directories=True)['profile_digest']
+                service.check()
                 assert service.profile_digest==expected
                 client=AccountObservationClient(role,expected,'t'*32,
                     ObservationTransport('https://127.0.0.1:'+str(port)+ObservationTransport.PATH,(tls/'cert.pem').read_text()))

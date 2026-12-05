@@ -51,6 +51,7 @@ class ObservationService:
     def profile_digest(self):return self._profile
     @property
     def address(self):return self._server.address
+    def check(self):self._server.check()
     def close(self):self._server.close()
 
 

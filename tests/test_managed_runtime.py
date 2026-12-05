@@ -60,6 +60,31 @@ class ManagedRuntimeTests(unittest.TestCase):
             c.stop.assert_called_once();o.close.assert_not_called()
             if failure=='parent':c.confirm_workers_stopped.assert_not_called()
 
+    def test_observation_stops_before_status_owner_and_retains_failed_cleanup(self):
+        for failed in (False,True):
+            order,c,p,m,b,o=self.fixture();observation=Mock()
+            def close():
+                order.append('observation')
+                if failed:raise RuntimeError('reader still running')
+            observation.close.side_effect=close
+            if failed:
+                with self.assertRaises(MaintenanceError):
+                    finish_managed_children(c,p,m,b,o,observation=observation)
+                c.confirm_workers_stopped.assert_not_called();o.close.assert_not_called()
+            else:
+                finish_managed_children(c,p,m,b,o,observation=observation)
+                self.assertLess(order.index('observation'),order.index('confirmed'))
+            self.assertLess(order.index('observation'),order.index('controller'))
+            c.stop.assert_called_once();m.stop.assert_called_once()
+
+    def test_observation_loss_ends_wait_without_restart(self):
+        backend,controller,publisher,stop,observation=[Mock() for _ in range(5)]
+        backend.poll.return_value=None;stop.is_set.return_value=False
+        observation.check.side_effect=RuntimeError('listener stopped')
+        with self.assertRaisesRegex(RuntimeError,'listener stopped'):
+            wait_managed_backend(backend,controller,publisher,stop,observation=observation)
+        stop.wait.assert_not_called();backend.terminate.assert_not_called()
+
     def test_disabled_path_keeps_existing_media_backend_ownership_order(self):
         order,c,p,m,b,o=self.fixture();finish_managed_children(None,None,m,b,o)
         self.assertEqual(order,['media','backend','backend-exited','owner'])

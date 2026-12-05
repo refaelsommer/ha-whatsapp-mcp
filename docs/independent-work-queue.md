@@ -1038,3 +1038,7 @@ or cloud-visible management method exists.
 - [ ] Wire expected before/target profiles from reviewed artifacts into operator
   setup/upgrade configuration; never adopt a server-advertised profile as approval.
   Treat inventory coverage changes as a separate reviewed baseline transition.
+
+- [x] Add lifecycle-only observation checks and optional managed-runtime polling/
+  ordered-close hooks. Ten listener, ten runtime and five entrypoint tests pass
+  locally; native validation pending. No account startup activation.

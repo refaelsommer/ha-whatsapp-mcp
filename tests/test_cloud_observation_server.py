@@ -90,6 +90,27 @@ class ObservationServerTests(unittest.TestCase):
         with self.assertRaises(AccountObservationError): self.client().observe()
         with self.assertRaises(AccountObservationError): self.server.start()
 
+    def test_lifecycle_check_rejects_unstarted_closed_and_failed_listener(self):
+        self.server.check()
+        fresh=ObservationServer('127.0.0.1',0,self.server._server.context,self.rpc)
+        self.addCleanup(fresh.close)
+        with self.assertRaises(AccountObservationError):fresh.check()
+        failure=threading.Event()
+        def fail():
+            failure.set()
+            raise RuntimeError('private transport detail must not escape')
+        with patch.object(fresh._server,'handle_request',side_effect=fail), patch('threading.excepthook') as hook:
+            fresh.start()
+            self.assertTrue(failure.wait(1))
+            fresh._thread.join(1)
+            self.assertFalse(fresh._thread.is_alive())
+            with self.assertRaisesRegex(AccountObservationError,'^Observation listener unavailable$'):fresh.check()
+            hook.assert_not_called()
+        fresh.close();fresh.close()
+        with self.assertRaises(AccountObservationError):fresh.check()
+        self.server.close()
+        with self.assertRaises(AccountObservationError):self.server.check()
+
     def test_new_owner_can_restart_same_port_after_completed_request(self):
         self.client().observe()
         context=self.server._server.context

@@ -5542,3 +5542,19 @@ and requires identical full configuration fingerprints for all three roles.
 Existing file/inventory drift and account-isolation checks remain in place. This
 is synthetic acceptance, not a deployed image upgrade. No HA changes, permission
 changes, cloud-plugin refresh or notifications occurred.
+
+### Observation lifecycle supervision hooks
+
+The private listener now exposes a lifecycle-only `check()`: unstarted, closed,
+stopping and unexpectedly exited threads fail with a generic error. Unexpected
+listener exceptions are contained rather than printed with private details.
+This check does not verify source health, WhatsApp connectivity or permission.
+The root service forwards it. Optional managed-runtime observation hooks poll
+it alongside existing dependencies and stop the reader before stopping the
+maintenance/status owner. Reader close failure prevents clean worker
+acknowledgement and ownership release while other shutdown paths are attempted.
+
+Ten listener, ten managed-runtime and five existing entrypoint tests pass locally.
+Native validation is pending. Hooks are not activated in account startup; reviewed
+image binding, explicit configuration/provisioning and deployed acceptance remain.
+No installed versions, live integrations, permissions or notifications changed.

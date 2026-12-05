@@ -2800,5 +2800,6 @@ Native run `47517199169` at `4bd1117` is terminal PASS on both architectures,
 including encrypted durable-state restore under UID/GID 65532. The new private
 backup continuity API returns a recheckable approved-source binding, rejecting
 hold/runtime/layout changes and retaining false recovery/execution authority.
-All 42 local dependency tests passed. Final preflight composition, trusted
-activation and actual Pi/Dot acceptance remain open.
+All 42 local dependency tests passed. Native run `47517838405` at `16e372b`
+is queued for the continuity API. Final preflight composition, trusted activation
+and actual Pi/Dot acceptance remain open.

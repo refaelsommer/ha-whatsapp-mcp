@@ -3,6 +3,7 @@ import asyncio
 import importlib
 import io
 import json
+import logging
 import platform
 import threading
 from unittest.mock import Mock, patch
@@ -23,6 +24,7 @@ from homeassistant.helpers import device_registry, entity_registry, issue_regist
 
 
 async def main():
+    logging.basicConfig(level=logging.INFO, force=True)
     with tempfile.TemporaryDirectory(prefix='ha-custom-integration-') as directory:
         architecture={"aarch64":"arm64","x86_64":"amd64","arm64":"arm64","AMD64":"amd64"}[platform.machine()]
         root=Path(directory)

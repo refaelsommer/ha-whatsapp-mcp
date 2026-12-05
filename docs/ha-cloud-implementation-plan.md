@@ -7088,3 +7088,31 @@ Native HA workflow runs this test explicitly with the client source path. Other
 Go suites skip this fixture unless its explicit environment switch is supplied;
 that skip is not interoperability acceptance. Execution of the new cross-language
 test remains pending. Neither handler nor client is configured on live HA.
+
+
+## Saved private health bindings — source only
+
+`initialize_operator_health` exclusively creates a root-private directory and
+mode-0600 `health.json` containing exact Person A/B URL, CA and separate token
+bindings. Both accounts must validate before any destination is created. Duplicate
+credentials/endpoints, extra fields, unsafe files and existing/partial destinations
+are rejected; no implicit overwrite, repair, environment discovery or request occurs.
+
+`load_operator_health` compares saved account URLs with independently reviewed
+expected URLs and checks private-file/directory stability before returning clients.
+The caller must still verify deployment identity and keep credentials out of entry
+data, logs and Git. Loading does not mount the backend handler or authorize work.
+
+`RemoteInstallationInspection` accepts the explicit pair `health_directory` and
+`health_urls` as an alternative to injected `account_health` callbacks. Missing or
+conflicting sources fail. Loaded clients supply the existing three-flag inspection
+probes; initialization performs no health call. This wires saved client configuration
+to review, not to production execution or general cloud access.
+
+Eight local inspection tests and six package tests pass. Three new root-only tests
+cover private offline load, no overwrite, wrong mappings, duplicate credentials,
+partial state and unsafe file permissions/links; they skip locally and are queued
+for native validation. Private health-client native run `47492018233` passed on
+both architectures, including the real TLS account/nonce/response-schema tests.
+Backend handler private startup/provisioning and full phase-aware preflight remain
+unfinished; live HA and WhatsApp permissions are unchanged.

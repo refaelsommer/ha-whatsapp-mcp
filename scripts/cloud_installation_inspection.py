@@ -6,14 +6,21 @@ import time
 from cloud_artifact_check import COMPONENTS
 from cloud_running_collection import bind_running_images
 from cloud_observation_clients import open_preservation_collector
+from cloud_operator_health_config import load_operator_health
 from cloud_rollout_review import collect_rollout_review, RolloutReviewError
 
 
 class RemoteInstallationInspection:
     def __init__(self,directory,request,docker,bindings,image_bindings,*,platform,
                  expected_profiles,expected_bundles,target_bundle,account_health=None,
-                 container_names=None,clock=time.time,monotonic=time.monotonic):
+                 container_names=None,clock=time.time,monotonic=time.monotonic,
+                 health_directory=None,health_urls=None):
         # Construct in the integration's executor, using server-owned bindings.
+        if health_directory is not None or health_urls is not None:
+            if health_directory is None or health_urls is None or account_health is not None:
+                raise ValueError('Conflicting or missing private health bindings')
+            clients=load_operator_health(health_directory,health_urls)
+            account_health={role:client.connection_status for role,client in clients.items()}
         self._bindings,self._images,self._expected=copy.deepcopy((bindings,image_bindings,expected_bundles))
         if container_names is not None:
             if (image_bindings is not None or type(container_names) is not dict

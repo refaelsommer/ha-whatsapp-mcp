@@ -23,6 +23,28 @@ class RemoteInspectionTests(unittest.TestCase):
             self.assertEqual(args.kwargs['expected_bundles']['person-a'],'bundle')
             self.assertIs(args.kwargs['preservation'],preserve)
 
+    def test_explicit_health_configuration_loads_offline_and_rejects_conflicts(self):
+        clients={role:Mock() for role in ('person-a','person-b')}
+        urls={role:'reviewed-'+role for role in clients}
+        with patch('cloud_installation_inspection.load_operator_health',return_value=clients) as load, \
+             patch('cloud_installation_inspection.open_preservation_collector'), \
+             patch('cloud_installation_inspection.collect_rollout_review') as collect:
+            provider=RemoteInstallationInspection('/private',Mock(),Mock(),{}, {},
+                platform='arm64',expected_profiles={},expected_bundles={},target_bundle='target',
+                health_directory='/health',health_urls=urls)
+            load.assert_called_once_with('/health',urls)
+            for client in clients.values():client.connection_status.assert_not_called()
+            provider()
+            self.assertEqual(collect.call_args.kwargs['account_health'],
+                {role:client.connection_status for role,client in clients.items()})
+            load.reset_mock()
+            for extra in (dict(health_directory='/health'),dict(health_urls=urls),
+                          dict(health_directory='/health',health_urls=urls,account_health={})):
+                with self.assertRaises(ValueError):
+                    RemoteInstallationInspection('/private',Mock(),Mock(),{}, {},platform='arm64',
+                        expected_profiles={},expected_bundles={},target_bundle='target',**extra)
+            load.assert_not_called()
+
     def test_missing_bindings_do_not_fall_back_or_collect(self):
         with patch('cloud_installation_inspection.open_preservation_collector',side_effect=ValueError('unavailable')),patch('cloud_installation_inspection.collect_rollout_review') as collect:
             with self.assertRaises(ValueError):RemoteInstallationInspection('/private',Mock(),Mock(),{}, {},

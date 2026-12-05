@@ -1803,3 +1803,10 @@ The Go private health handler passed both native architectures (`47491788934`).
 A real Go-TLS-server/Python-client interoperability fixture is now prepared for
 both accounts; [scope and pending evidence](ha-cloud-implementation-plan.md#cross-language-private-health-acceptance--prepared).
 Private startup/provisioning and production preflight composition remain open.
+
+
+Saved health credentials now load explicitly into installation inspection without
+network I/O or conflicting provider sources. [Configuration contract](ha-cloud-implementation-plan.md#saved-private-health-bindings--source-only).
+Local inspection/package tests pass; private root-file tests need native acceptance.
+Private-client native run `47492018233` passed both architectures. Backend handler
+startup and production preflight remain open.

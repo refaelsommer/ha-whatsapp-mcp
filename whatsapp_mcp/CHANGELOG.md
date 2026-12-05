@@ -1,3 +1,7 @@
+## 0.0.13
+
+- Align account rows and forms across phone and desktop layouts, with separate dashboard, tunnel and slot summaries and coordinated light and dark themes.
+
 ## 0.0.12
 
 - Package offline account staging for an authorized HA-local handoff. The importer checks the paired session, invocation aliases and settled Drive ledgers before registration.

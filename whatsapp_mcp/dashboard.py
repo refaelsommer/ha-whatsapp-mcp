@@ -14,21 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from accounts import SLOTS
 
 
-THEME = """<meta name="color-scheme" content="light dark"><style>
-:root {color-scheme:light dark;--page:#f4f7f5;--ink:#17392f;--surface:#fff;
-       --border:#93aa9e;--link:#12523d;--action:#12523d;--danger:#a21c24}
-@media (prefers-color-scheme:dark) {
-  :root {--page:#111b18;--ink:#e4f1e9;--surface:#1c2b25;--border:#688477;
-         --link:#92e5be;--action:#226348;--danger:#a72e3b}
-}
-html,body {background:var(--page);color:var(--ink)}
-/* Give WebKit a viewport-sized paint layer while HA fades in its ingress frame. */
-@supports (-webkit-touch-callout:none) {
-  body {box-sizing:border-box;min-height:100vh;min-height:100dvh;transform:translateZ(0)}
-}
-a {color:var(--link)}
-input,textarea {background:var(--surface);color:var(--ink)}
-</style>"""
+THEME = '<meta name="color-scheme" content="light dark"><style>' + Path(__file__).with_name('dashboard.css').read_text() + '</style>'
 
 
 def account_health(ref, worker):
@@ -88,9 +74,7 @@ class Handler(BaseHTTPRequestHandler):
         title = 'Delete account?' if stage == 'review' else 'Final confirmation'
         return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>
-{THEME}<style>body{{font:16px system-ui;margin:auto;max-width:520px;padding:24px;background:var(--page);color:var(--ink)}}
-button,a{{font:inherit}}button{{background:var(--danger);color:white;border:0;border-radius:6px;padding:12px}}</style>
-<main><a href="../setup/{ref}">Cancel and return to account</a><h1>{title}</h1>
+{THEME}<main class="detail"><div class="panel danger"><a href="../setup/{ref}">Cancel and return to account</a><h1>{title}</h1>
 <p>Deleting <strong>{escape(name)}</strong> permanently removes its linked session, archived messages,
 reactions and temporary files from this app and frees its slot. This action cannot be undone in the dashboard.
 Pairing again starts a new local archive.</p>
@@ -98,7 +82,7 @@ Pairing again starts a new local archive.</p>
 You can review this device in WhatsApp → Linked devices.</p>
 <form method="post"><input type="hidden" name="stage" value="{stage}"><input type="hidden"
 name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
-<button>{button}</button></form></main></html>''')
+<button>{button}</button></form></div></main></html>''')
 
     def delete_ticket(self, ref, generation, stage, mode, expires):
         data = repr((ref, generation, stage, mode, expires)).encode()
@@ -119,22 +103,23 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                                              (self.server.workers.running.get(ref) for ref, _ in accounts))))
             rows = []
             for ref, name in accounts:
-                rows.append(f'<article><h2>{escape(name)}</h2><p>{ref} · {statuses[ref]}</p>'
-                            f'<a href="setup/{ref}">View account</a></article>')
+                state = statuses[ref]
+                style = 'state online' if state == 'Logged in' else 'state'
+                rows.append(f'<article class="account"><div><strong>{escape(name)}</strong>'
+                            f'<span class="ref">{ref}</span></div><span class="{style}">{state}</span>'
+                            f'<a class="open" href="setup/{ref}" aria-label="View account: {escape(name, quote=True)}">View account</a></article>')
             form = ''
             used = {ref for ref, _ in accounts}
             available = SLOTS[2:] if self.server.accounts.reserve_legacy else SLOTS
             if any(ref not in used for ref in available):
-                form = f'''<form method="post" action="accounts" autocomplete="off"><label>Display label
+                form = f'''<section class="panel"><h2>Add account</h2><form class="add" method="post" action="accounts" autocomplete="off"><label>Display label
 <textarea name="display_label" rows="1" cols="24" maxlength="64" required autocomplete="off" placeholder="e.g. Personal"></textarea></label><input type="hidden" name="token" value="{self.server.form_token}">
-<input type="hidden" name="request" value="{secrets.token_hex(16)}"><button>＋ Add account</button></form>'''
+<input type="hidden" name="request" value="{secrets.token_hex(16)}"><button>＋ Add account</button></form></section>'''
             return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>WhatsApp accounts</title>
-{THEME}<style>*{{box-sizing:border-box}}body{{background:var(--page);color:var(--ink);font:16px system-ui;margin:0}}
-main{{max-width:760px;margin:auto;padding:clamp(16px,5vw,48px)}}article,form{{background:var(--surface);border:1px solid var(--border);padding:18px;border-radius:12px;margin:12px 0}}
-h1,h2{{margin:.3em 0}}label,input,textarea{{display:block}}textarea{{resize:none}}input,textarea,button{{padding:10px;border:1px solid var(--border);border-radius:6px;margin-top:8px;font:inherit;max-width:100%}}
-button{{background:var(--action);color:white}}</style><main><header style="display:flex;align-items:center;gap:12px"><img src="icon.png" alt="" width="48" height="48" style="border-radius:10px"><h1>WhatsApp accounts</h1></header>
-<p>Dashboard running · {self.server.tunnel.status() if self.server.tunnel else "Shared tunnel disabled"} · {len(accounts)} of 10 account slots used</p>{''.join(rows)}{form}</main></html>''')
+{THEME}<main><header><img src="icon.png" alt="" width="52" height="52"><h1>WhatsApp accounts</h1></header>
+<dl class="metrics"><div><dt>Dashboard</dt><dd>Running</dd></div><div><dt>Shared tunnel</dt><dd>{self.server.tunnel.status() if self.server.tunnel else "Disabled"}</dd></div><div><dt>Account slots</dt><dd>{len(accounts)} of {len(SLOTS)} used</dd></div></dl>
+<section class="panel"><h2>Accounts</h2>{''.join(rows) or '<p>No accounts added yet.</p>'}</section>{form}</main></html>''')
         if path.startswith('/delete/'):
             ref = path.removeprefix('/delete/')
             generation = self.server.accounts.generation(ref)
@@ -157,30 +142,27 @@ button{{background:var(--action);color:white}}</style><main><header style="displ
                 content = '<p>This account is linked.</p>'
             elif state == 'Awaiting QR scan':
                 content = (f'<p>On your phone, open WhatsApp → Linked devices → Link a device.</p>'
-                           f'<img src="../pair/{ref}" alt="WhatsApp pairing QR code">')
+                           f'<img class="qr" src="../pair/{ref}" alt="WhatsApp pairing QR code">')
             elif state == 'Signed out':
                 content = '<p>WhatsApp has ended the pairing session.</p>'
             else:
                 content = '<p>Waiting for WhatsApp. This page checks again automatically.</p>'
             if ref in getattr(self.server, 'approval_routes', set()):
                 generation = self.server.accounts.generation(ref)
-                content += (f'<section><h2>Approve an invoked chat</h2><form method="post" action="../approve/{ref}">'
+                content += (f'<section class="panel"><h2>Approve an invoked chat</h2><form method="post" action="../approve/{ref}">'
                             f'<input type="hidden" name="token" value="{self.server.form_token}">'
                             f'<input type="hidden" name="generation" value="{escape(generation, quote=True)}">'
-                            '<label>Invocation alias <input name="alias" required></label><br>'
+                            '<label>Invocation alias <input name="alias" required></label>'
                             '<label>Verified WhatsApp chat ID <input name="jid" required></label>'
                             '<p>Authorize bounded reads, quoted context and text replies for this chat.</p>'
                             '<button>Issue approval reference</button></form></section>')
             if self.server.workers.removable(ref):
-                content += (f'<section><h2>Danger zone</h2><a href="../delete/{ref}">Delete account</a>'
+                content += (f'<section class="panel danger"><h2>Danger zone</h2><a href="../delete/{ref}">Delete account</a>'
                             '<p>Permanently remove this account and its local data from this app.</p></section>')
             return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">{refresh}
-<title>{escape(name)} · WhatsApp accounts</title>{THEME}<style>
-body{{margin:0;background:var(--page);color:var(--ink);font:16px system-ui}}
-main{{max-width:540px;margin:auto;padding:24px}}img{{display:block;width:100%;max-width:360px;height:auto;background:white;color:black;color-scheme:light}}
-</style><main><a href="../">All accounts</a>
-<h1>{escape(name)}</h1><p>{state}</p>{content}</main></html>''')
+<title>{escape(name)} · WhatsApp accounts</title>{THEME}<main class="detail"><a href="../">All accounts</a>
+<h1>{escape(name)}</h1><p class="ref">{ref} · {state}</p>{content}</main></html>''')
         prefix = '/pair/'
         ref = path[len(prefix):] if path.startswith(prefix) else None
         if ref not in SLOTS or ref not in dict(self.server.accounts.list()):
@@ -226,8 +208,8 @@ main{{max-width:540px;margin:auto;padding:24px}}img{{display:block;width:100%;ma
                 except (ValueError, OSError):
                     return self.reply(400, 'The alias and chat ID must match this registered account.')
                 return self.reply(200, f'<meta name="viewport" content="width=device-width,initial-scale=1">{THEME}'
-                    f'<h1>Approval reference</h1><p>Give this reference privately to Dot.</p><code>{escape(receipt)}</code>'
-                    f'<p><a href="../setup/{ref}">Return to account</a></p>')
+                    f'<main class="detail"><section class="panel"><h1>Approval reference</h1><p>Give this reference privately to Dot.</p><code>{escape(receipt)}</code>'
+                    f'<p><a href="../setup/{ref}">Return to account</a></p></section></main>')
             if deleting:
                 ref = self.path.removeprefix('/delete/')
                 stage, mode, ticket = (form[key][0] for key in ('stage', 'mode', 'ticket'))

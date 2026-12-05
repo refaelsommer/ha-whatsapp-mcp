@@ -7015,3 +7015,31 @@ named-transport-to-replacement-collector round trip using reviewed image fixture
 Seven installation-inspection tests also pass. Native workflow coverage now includes
 this transport file. Live Docker privileges, HA configuration and account permissions
 were not changed. Production health/recovery composition remains unfinished.
+
+
+## Private connection-health handler — prepared, unmounted
+
+Code inspection confirmed the original cloud `connection_status` is an accounted
+MCP operation and correctly fails when maintenance admission is closed. It must
+not be exempted in the general cloud middleware. The pinned WhatsApp `Status()`
+implementation reads local connection/login/pairing state; its JID field must be
+removed from operator health responses.
+
+The new standalone `NewOperatorHealthHandler` prepares a fixed read-only handler
+for `/internal/operator-health`. It requires a dedicated supplied credential and
+nonce header, accepts only GET with no query/body, and returns protocol/account/
+nonce plus three boolean status fields. Its callback type cannot contain a JID,
+QR code, message or contact. Invalid requests never invoke the callback, errors are
+generic and responses forbid caching. No MCP tool dispatcher is accepted.
+
+The constructor mounts nothing. There is no startup activation, credential loading,
+cloud exposure or live health bypass. Trusted integration must supply private
+transport, a separate operator token and a bounded local-memory callback, bracket
+health with reviewed run/parent identity and enforce the correct maintenance phase.
+The handler is a source component, not a completed health provider.
+
+Three Go tests cover both account responses, request/authentication denials before
+probing, invalid construction and sanitized provider failure. Go is unavailable
+locally, so compilation/tests are pending in the native workflow; no pass is claimed.
+The workflow tests these standalone standard-library files on both architectures.
+The full cloud candidate build will also include them through the existing glob.

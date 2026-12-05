@@ -17,6 +17,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify isolated private operator health handler
+        run: go test -v candidates/cloud-scope/operator_health.go candidates/cloud-scope/operator_health_test.go
       - name: Verify inspection client proposal binding
         run: node --test tests/js/setup-coordinator.test.mjs
       - name: Test against pinned HA Core 2026.12.0

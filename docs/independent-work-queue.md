@@ -1784,3 +1784,9 @@ Replacement inspection now has a concrete exact-name Unix Docker transport,
 separate from existing pinned-ID reads. Nine local transport tests and seven
 inspection tests pass; see [transport contract](ha-cloud-implementation-plan.md#exact-name-docker-transport-for-replacement-inspection--source-only).
 The current-approved-hold native run `47491197084` passed both architectures.
+
+
+Prepared an unmounted private connection-health handler, keeping the ordinary MCP
+maintenance gate intact. [Contract and validation status](ha-cloud-implementation-plan.md#private-connection-health-handler--prepared-unmounted).
+Native compile/tests, private startup/client wiring and complete phase-aware
+preflight remain unfinished. No live health scope or permission was added.

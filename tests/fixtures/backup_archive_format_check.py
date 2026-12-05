@@ -135,7 +135,7 @@ def main():
         else:raise AssertionError('Non-private archive accepted')
         good.chmod(0o600)
         malformed=root/'malformed.tar'
-        for mode in ('missing','duplicate','traversal','link','metadata'):
+        for mode in ('missing','duplicate','traversal','link','metadata','wrong_version','sparse'):
             with tarfile.open(good,'r:') as original,tarfile.open(malformed,'w',format=tarfile.PAX_FORMAT) as output:
                 for member in original:
                     key=member.name.removeprefix('./')
@@ -143,9 +143,13 @@ def main():
                     raw=original.extractfile(member).read()
                     if mode=='metadata' and key=='backup.json':
                         raw=raw.replace(b'"slug": "fixture"',b'"slug": "fixture", "slug": "fixture"')
+                    if mode=='wrong_version' and key=='backup.json':raw=raw.replace(b'"version": "fixture"',b'"version": "other"',1)
                     item=copy.copy(member);item.size=len(raw)
                     output.addfile(item,io.BytesIO(raw))
                     if mode=='duplicate' and key=='backup.json':output.addfile(item,io.BytesIO(raw))
+                if mode=='sparse':
+                    item=tarfile.TarInfo('sparse');item.type=tarfile.GNUTYPE_SPARSE
+                    output.addfile(item)
                 if mode in ('traversal','link'):
                     item=tarfile.TarInfo('../outside' if mode=='traversal' else 'link')
                     if mode=='link':item.type=tarfile.SYMTYPE;item.linkname='backup.json'

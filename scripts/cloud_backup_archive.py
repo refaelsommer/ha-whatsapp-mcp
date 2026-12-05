@@ -95,7 +95,8 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
             members+=1
             if members>max_members or '\\' in member.name or '\0' in member.name:raise ValueError()
             value=PurePosixPath(member.name)
-            if value.is_absolute() or '..' in value.parts or not (member.isfile() or member.isdir()):raise ValueError()
+            if (value.is_absolute() or '..' in value.parts or member.sparse is not None
+                    or not (member.isfile() or member.isdir())):raise ValueError()
             return str(value)
         with os.fdopen(os.open(path,os.O_RDONLY|os.O_NOFOLLOW),'rb') as source:
             if identity(os.fstat(source.fileno()))!=identity(initial):raise ValueError()
@@ -155,6 +156,7 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
                                 if key in seen:raise ValueError()
                                 seen.add(key)
                                 if part.isfile():
+                                    if not 0<=part.size<=max_plaintext_bytes:raise ValueError()
                                     files+=1;size=0
                                     with inner.extractfile(part) as content:
                                         while chunk:=content.read(65536):check();size+=len(chunk)

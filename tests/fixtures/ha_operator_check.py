@@ -432,7 +432,8 @@ async def check_operator(hass, snapshot, bindings):
                 journal_directory=root/'replacement-wiring',standby_bindings=None,
                 standby_clients=replacement_clients,standby_callbacks=callback_bindings,
                 backup_configuration=backup_configuration,inspection_configuration=before,
-                inspection_target_configuration=after,maintenance_executor=True,observe=None,preflight=None)))
+                inspection_target_configuration=after,maintenance_executor=True,observe=None,preflight=None,
+                recovery_preservation=None)))
         try:
             assert state.controller._replacement_standby is not None
             from cloud_operator_inspection_config import ApprovedMaintenanceExecutorEvidence
@@ -442,6 +443,7 @@ async def check_operator(hass, snapshot, bindings):
             assert adapter.preflight_provider.__self__ is evidence
             assert evidence._dispatches is state.controller._standby
             assert evidence._backup is state.backup_operation
+            assert state.recovery_source._preservation is preservation
             assert state.controller.executor.advance()['result']=='maintenance_approval_inactive'
             saved_client=replacement_clients['person-a'];replacement_clients['person-a']=None
             with patch.object(state.controller._inspection,'prepare_replacement_standby',return_value='synthetic-dispatch') as prepare:

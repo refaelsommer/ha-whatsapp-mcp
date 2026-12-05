@@ -7,6 +7,14 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Maintenance startup now reuses the inspection-owned preservation collector for
+  recovery when omitted, rejecting a competing object. This removes duplicate
+  object wiring for persisted activation and binds backup/inspection to the same
+  sources. Native HA fixture now omits the object and asserts exact shared
+  ownership; its result is pending. No runtime source was queried or changed.
+- Native approved custody run `47526798451` at `b7cb9f4` passed ARM64 and AMD64;
+  both logs confirm hold bracketing and changed-custody rejection. Log:
+  `/tmp/wa-approved-custody-native-pass.log`.
 - Trusted HA startup now has explicit `maintenance_executor=True` selection,
   requiring `observe=None`, `preflight=None` and all owned maintenance providers.
   It binds both executor interfaces to the same verified-evidence adapter and

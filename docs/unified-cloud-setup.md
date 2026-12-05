@@ -1318,6 +1318,14 @@ No browser field selects this mode, and initialization does not grant consent,
 start callbacks, verify a backup or submit an update. Persisted activation and
 approved resume are still separate unfinished work.
 
+In this mode, omit `recovery_preservation` (or pass `None`): startup uses the
+preservation collector from the bound inspection provider. An explicitly supplied
+collector must be that same owned instance; a separate reader is rejected even
+if it advertises matching profiles. This removes duplicate object wiring and
+ensures backup collection and rollout inspection use the same account sources.
+It does not infer recovery endpoints, device identities or credentials; those
+remain explicitly provisioned and independently validated.
+
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.
 Pass the original `inspection_directory`/`inspection_digest` and the target

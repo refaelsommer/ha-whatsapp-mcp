@@ -108,6 +108,12 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot=None, 
             if standby_callbacks is not None or (standby_bindings is None and standby_clients is None):
                 raise ValueError('Conflicting or missing callback startup bindings')
             standby_callbacks = load_operator_callbacks(standby_callback_directory)
+        if maintenance_executor:
+            if type(inspection) is not RemoteInstallationInspection:raise ValueError('Maintenance executor requires bound inspection')
+            if recovery_preservation is None:
+                recovery_preservation=inspection._preservation
+            elif recovery_preservation is not inspection._preservation:
+                raise ValueError('Competing maintenance preservation providers')
         if recovery_setup_directory is not None:
             if (any(value is not None for value in (recovery_directory,recovery_clients,recovery_reviewed,
                     recovery_digest,recovery_device_jids)) or recovery_other_tokens is None

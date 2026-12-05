@@ -14,6 +14,7 @@ no questions or blocked status while independent work remains.
   uncertainty. Four focused tests and seven package tests passed locally.
   No transport, HA action or live delivery is enabled; current evidence checks,
   receipt validation and owning-parent integration remain incomplete.
+  Source `66f5f1e` is pushed; native run `47531020947` is active.
 - Added a distinct durable resume-consent library, bundled but not exposed or
   connected to dispatch. Exact plan/account/profile/runtime/cycle/evidence/window
   binding is separate from maintenance consent; revocation persists and retries

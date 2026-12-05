@@ -50,3 +50,8 @@ jobs:
           docker run --rm --network none --tmpfs /data:mode=755
           -v "$PWD/tests/single_app:/checks:ro" --entrypoint python3
           single-app-check /checks/check_import.py
+      - name: Start and stop both private Drive coordinators offline
+        run: >-
+          docker run --rm --network none --tmpfs /data:mode=755
+          -v "$PWD/tests/single_app:/checks:ro" --entrypoint python3
+          single-app-check /checks/check_media_start.py

@@ -21,7 +21,7 @@ def parse_profiles(raw):
     labels = set()
     for ref, profile in profiles.items():
         if (not isinstance(profile, dict) or not {'token', 'policy'} <= profile.keys()
-                or profile.keys() - {'token', 'policy', 'reaction_chats', 'send_recipients', 'signal'}):
+                or profile.keys() - {'token', 'policy', 'reaction_chats', 'send_recipients', 'signal', 'media'}):
             raise ValueError('Invalid worker policy fields')
         token, policy = profile['token'], profile['policy']
         if (not isinstance(token, str) or not re.fullmatch('[A-Za-z0-9_-]{32,512}', token)
@@ -38,6 +38,19 @@ def parse_profiles(raw):
                         r'(?:[0-9]+(?:-[0-9]+)?@g\.us|[0-9]+@(?:s\.whatsapp\.net|lid))', chat)
                                for chat in chats)):
                 raise ValueError('Exact account-local chat IDs required for ' + field)
+        if 'media' in profile:
+            from media_admission_config import parse_media_admission_config
+            media = profile['media']
+            if not isinstance(media, dict) or 'config' not in media or media.keys() - {'config', 'drive'}:
+                raise ValueError('Invalid account media settings')
+            config = parse_media_admission_config(json.dumps(media['config']).encode(), ref)
+            if not set(config.scope.recipients) <= set(profile.get('send_recipients', [])):
+                raise ValueError('Media recipients exceed account send permissions')
+            if 'drive' in media:
+                drive = media['drive']
+                if (not isinstance(drive, dict) or set(drive) != {'client_id','client_secret','refresh_token','folder_id'}
+                        or not all(isinstance(v, str) and 0 < len(v) <= 4096 for v in drive.values())):
+                    raise ValueError('Invalid private Drive settings')
         if 'signal' in profile:
             signal = profile['signal']
             validate_signal(signal)

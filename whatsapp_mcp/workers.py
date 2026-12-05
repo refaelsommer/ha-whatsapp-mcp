@@ -1,4 +1,5 @@
 """Account-local workers for the single-app pairing stage (Linux container)."""
+from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 import os
@@ -12,6 +13,7 @@ import time
 from accounts import SLOTS
 from worker_policy import provision
 from worker_signals import SignalPublisher
+from worker_media import launch as launch_media
 
 
 @dataclass
@@ -20,6 +22,7 @@ class Worker:
     token: str
     port: int
     started: float
+    media: subprocess.Popen | None = None
 
 
 class Workers:
@@ -76,11 +79,32 @@ class Workers:
             env['HA_DOT_EVENT_SOCKET'] = str(publisher.path)
             env['HA_DOT_INVOCATION_NAMES'] = signal_config['invocation_names']
         launcher = Path(__file__).resolve().with_name('worker_entry.py')
-        process = subprocess.Popen([sys.executable, str(launcher), self.binary], cwd=store, env=env,
-                                   user=uid, group=uid, extra_groups=[], umask=0o077,
-                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                   stderr=subprocess.DEVNULL)
-        return Worker(process, token, port, time.monotonic())
+        media = None
+        media_profile = self.profiles.get(ref, {}).get('media')
+        if media_profile:
+            slot = self.storage.parent / 'account-config' / ref
+            media = launch_media(slot, ref, uid, media_profile)
+            env.update(HA_DOT_MEDIA_ENABLED='true', HA_DOT_MEDIA_ACCOUNT=ref, HA_DOT_MEDIA_PROTOCOL='v2',
+                       HA_DOT_DRIVE_ENABLED='true' if 'drive' in media_profile else 'false')
+        try:
+            process = subprocess.Popen([sys.executable, str(launcher), self.binary], cwd=store, env=env,
+                                       user=uid, group=uid, extra_groups=[], umask=0o077,
+                                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                       stderr=subprocess.DEVNULL)
+        except OSError:
+            self._stop_media(media)
+            raise
+        return Worker(process, token, port, time.monotonic(), media)
+
+    @staticmethod
+    def _stop_media(child):
+        if child and child.poll() is None:
+            child.terminate()
+            try:
+                child.wait(timeout=35)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
 
     def removable(self, ref):
         return (ref in SLOTS and ref not in self.profiles and ref not in self.bound_routes
@@ -134,11 +158,14 @@ class Workers:
                     pass
                 continue
             worker = self.running.get(ref)
+            if worker and worker.media and worker.media.poll() is not None and worker.process.poll() is None:
+                worker.process.terminate()
             if worker and worker.process.poll() is None:
                 if now - worker.started > 60:
                     self.failures.pop(ref, None)
                 continue
             if worker:
+                self._stop_media(worker.media)
                 del self.running[ref]
                 self._backoff(ref, now)
             if now >= self.retry_at.get(ref, 0):
@@ -152,6 +179,8 @@ class Workers:
         self.retry_at[ref] = now + 2 ** self.failures[ref]
 
     def close(self):
+        for worker in self.running.values():
+            self._stop_media(worker.media)
         children = [w.process for w in self.running.values()]
         for child in children:
             child.terminate()

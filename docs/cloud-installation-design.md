@@ -2296,14 +2296,14 @@ Trusted collector and authenticated Core integration wiring remain required.
 
 ### Candidate HA command bridge and real-Core fixture
 
-`candidates/setup-admin/ha_bridge.py` registers six fixed commands beneath
-`whatsapp_cloud_setup/`: review, status, approve, revoke, advance and reconcile.
+`candidates/setup-admin/ha_bridge.py` registers seven fixed commands beneath
+`whatsapp_cloud_setup/`: review, status, inspect, approve, revoke, advance and reconcile.
 Trusted setup must supply the already bound controller; duplicate registration
 fails rather than replacing handlers. No integration manifest or startup hook
 installs this bridge automatically.
 
 The bridge uses HA 2026.12's actual `require_admin`, `ws_require_user`,
-`websocket_command` and `async_response` decorators. Review/status require an
+`websocket_command` and `async_response` decorators. Review/status/inspect require an
 active non-system administrator; write actions additionally require the HA owner.
 Actor identity is read only from `connection.user.id`. Payloads accept the exact
 bound fingerprint/approval ID and reject extra fields, including on read commands

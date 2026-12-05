@@ -122,6 +122,7 @@ jobs:
             -v "$PWD/docs/reviewed-artifact-bundles.json:/verification/docs/reviewed-artifact-bundles.json:ro" \
             -v "$PWD/tests:/verification/tests:ro" \
             -v "$PWD/candidates/setup-admin:/verification/candidates/setup-admin:ro" \
+            -v "$PWD/candidates/invocation_queue.py:/verification/candidates/invocation_queue.py:ro" \
             ghcr.io/home-assistant/home-assistant@sha256:c9919da0a62f34530d1c640e15c4ec145e86360e22c30d6c55fb59304824f6b6 \
             /verification/tests/fixtures/operator_bundle_check.py
       - name: Verify account observation protocol isolation

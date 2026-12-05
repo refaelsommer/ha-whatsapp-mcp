@@ -19,3 +19,5 @@ The installed three-app deployment remains the production system during developm
 The installable dashboard preview is in `whatsapp_mcp/`. For upgrades from the two-account setup, enable `reserve_existing_accounts` before adding a test account. New installations can allocate all ten slots immediately.
 
 Dashboard preview 0.0.1 was installed and started alongside the existing apps with the first two references reserved. The packaged binary initialized its WhatsApp database on both amd64 and arm64 using disposable offline storage. Phone pairing and recovery of a real test session are the next live checks.
+
+An offline restore helper stages a checkpointed session in a private directory using the expected backup SHA-256 and independently identified device. A disposable SQLite fixture verified exact-byte restoration, rejection of the wrong device or digest, refusal to overwrite an existing restore, and rejection of WAL sidecars. This covers the session database only. Live backup acquisition, receipts, policies, migration activation and rollback acceptance remain pending.

@@ -4975,3 +4975,19 @@ uses actual Linux private files and key handling, with synthetic transport
 responses. This establishes composition, not deployed source provenance or live
 account identity. Trusted executor observation/preflight and approved deployment
 remain open. No HA changes, live probes, credentials or notifications involved.
+
+### Ambiguous upstream responses rejected
+
+Health-probe regression demonstrated that the shared default JSON decoder accepted
+duplicate fields (including conflicting connected states), NaN literals and
+floating-point RPC IDs matching integer requests. Five negative cases failed
+before the fix. The shared JSON/SSE decoder now rejects duplicate keys recursively,
+NaN/Infinity literals and mismatched ID types; JSON is decoded explicitly as UTF-8.
+Tests also ensure malformed initialization cannot proceed to tool dispatch and
+no automatic tool retry occurs. This affects unpublished source only; HA versions
+and permissions remain unchanged. Final full/local and native results follow.
+
+Parser-change full regression passed: **665 tests, 664 passed and one Linux-only
+skip**. The final ten-test transport suite also passed after adding the explicit
+no-extra-dispatch assertion. Native loopback TLS checks are prepared in the pinned
+Core workflow, alongside bridge lifecycle and private review composition.

@@ -50,7 +50,15 @@ class TLSFixture(unittest.TestCase):
                     if owner.mode=='error': result={'isError':True,'content':[{'type':'text','text':'secret upstream error'}]}
                 payload={'jsonrpc':'2.0','id':body['id'],'result':result}
                 if owner.mode=='wrong-id': payload['id']=999
+                if owner.mode=='boolean-id': payload['id']=True
+                if owner.mode in ('float-id','float-id-sse'): payload['id']=float(body['id'])
                 raw=json.dumps(payload).encode();ctype='application/json'
+                if owner.mode in ('duplicate-json','duplicate-sse'):
+                    raw=raw.replace(b'"result":',b'"result": {}, "result":',1)
+                if owner.mode=='duplicate-health' and body['method']=='tools/call':
+                    raw=raw.replace(b'"connected": true',b'"connected": false, "connected": true')
+                if owner.mode=='nonfinite': raw=raw[:-1]+b',"unrelated": NaN}'
+                if owner.mode in ('duplicate-sse','float-id-sse'):raw=b'event: message\ndata: '+raw+b'\n\n';ctype='text/event-stream'
                 if owner.mode=='sse':raw=b'event: message\ndata: '+raw+b'\n\n';ctype='text/event-stream'
                 if owner.mode=='oversize':raw=b'x'*65537
                 self.send_response(200);self.send_header('Content-Type',ctype)
@@ -151,3 +159,15 @@ class AccountHealthTests(TLSFixture):
             with self.assertRaises(UpstreamError) as error:self.health_transport().connection_status()
             self.assertNotIn('secret',str(error.exception))
         with self.assertRaises(UpstreamError):AccountHealthTransport(self.url,'t'*32,'invalid CA')
+
+
+    def test_ambiguous_json_and_non_integer_rpc_ids_are_rejected(self):
+        self.health=dict(connected=True,logged_in=True,pairing=False)
+        for mode in ('duplicate-json','duplicate-sse','duplicate-health','nonfinite','boolean-id','float-id','float-id-sse'):
+            self.mode=mode;self.calls.clear()
+            with self.subTest(mode=mode):
+                with self.assertRaises(UpstreamError):
+                    self.health_transport().connection_status()
+                self.assertLessEqual(len([c for c in self.calls if isinstance(c,dict) and c.get('method')=='tools/call']),1)
+                if mode != 'duplicate-health':
+                    self.assertEqual(len([c for c in self.calls if isinstance(c,dict)]),1)

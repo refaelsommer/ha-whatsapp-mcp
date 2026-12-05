@@ -521,3 +521,11 @@ with synthetic Supervisor, Docker and health endpoint responses, including a
 visible disconnected account and rejection of changed process identity. The
 standalone probe's actual Go MCP/TLS compatibility is separately covered by run
 `47452778749`; neither run establishes live HA health or collector provenance.
+
+The operator's shared HTTPS MCP response decoder rejects duplicate object keys
+at every nesting level, NaN/Infinity literals and non-UTF-8 JSON. Response IDs must
+match both the value and type of the integer request ID, including SSE events.
+A malformed initialization response prevents subsequent tool dispatch. A malformed
+reply after a write is not evidence that the write failed: retain its uncertain
+outcome and inspect persisted status; do not resend automatically. These checks
+apply to the shared read/write transport as well as the optional health probe.

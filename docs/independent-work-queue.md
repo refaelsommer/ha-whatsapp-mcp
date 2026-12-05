@@ -15,7 +15,7 @@ review requests and an offline resume command. These changes are now included in
 the published, registry-verified 0.1.34 / 0.0.12 candidate, with managed activation
 default-off. The last verified installation remains 0.1.30 / 0.0.8.
 
-The latest full local Python suite ran 664 tests: 663 passed and 1 Linux-only skip. Integrated lifecycle native run
+The latest full local Python suite ran 665 tests: 664 passed and 1 Linux-only skip. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
 on ARM64 and AMD64. Offline runtime-review run `47429463688` also passed. Container-exit observation run `47430139661` passed on `1308e06`. Keep the active
 [source/deployment status table](ha-cloud-implementation-plan.md#current-engineering-and-remaining-gates)
@@ -871,3 +871,8 @@ or cloud-visible management method exists.
 - [ ] Finish trusted executor observation/preflight wiring. Review output still
   grants no execution authority and does not establish gateway health, account
   identity provenance or recovery.
+- [x] Reproduce and fix ambiguous upstream response parsing: duplicate JSON
+  fields (including conflicting nested health), NaN/Infinity literals and RPC ID
+  type coercion are rejected in JSON/SSE. Initial regression exposed five
+  accepted-invalid cases. Valid transport tests pass; final full/native checks
+  remain to record for the newest source. No automatic resend was introduced.

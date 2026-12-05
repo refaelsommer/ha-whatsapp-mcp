@@ -14,6 +14,22 @@ class UpstreamError(ValueError):
     pass
 
 
+def _decode_json(raw):
+    def pairs(items):
+        result = {}
+        for key, value in items:
+            if key in result:
+                raise ValueError('Duplicate response field')
+            result[key] = value
+        return result
+    def constant(_):
+        raise ValueError('Invalid response number')
+    # MCP JSON is UTF-8. Reject duplicate keys at every nesting level and the
+    # non-standard NaN/Infinity values accepted by Python's default decoder.
+    text = raw if type(raw) is str else raw.decode('utf-8')
+    return json.loads(text, object_pairs_hook=pairs, parse_constant=constant)
+
+
 class ReadTransport:
     MAX_RESPONSE = 65536
     MAX_REQUEST = 4096
@@ -87,19 +103,21 @@ class ReadTransport:
                 return None, received_session
             content_type = response.getheader('Content-Type','').split(';')[0].strip()
             if content_type == 'application/json':
-                decoded = json.loads(raw)
+                decoded = _decode_json(raw)
             elif content_type == 'text/event-stream':
                 candidates = []
                 for event in raw.decode('utf-8').replace('\r\n','\n').split('\n\n'):
                     lines = [line[5:].lstrip(' ') for line in event.split('\n') if line.startswith('data:')]
                     if lines:
-                        value = json.loads('\n'.join(lines))
-                        if isinstance(value,dict) and value.get('id') == body['id']: candidates.append(value)
+                        value = _decode_json('\n'.join(lines))
+                        if (type(value) is dict and type(value.get('id')) is type(body['id'])
+                                and value.get('id') == body['id']): candidates.append(value)
                 if len(candidates) != 1: raise UpstreamError('Invalid upstream response')
                 decoded = candidates[0]
             else:
                 raise UpstreamError('Unsupported upstream response')
             if (not isinstance(decoded,dict) or decoded.get('jsonrpc') != '2.0'
+                    or type(decoded.get('id')) is not type(body['id'])
                     or decoded.get('id') != body['id'] or 'error' in decoded
                     or not isinstance(decoded.get('result'),dict)):
                 raise UpstreamError('Invalid upstream response')

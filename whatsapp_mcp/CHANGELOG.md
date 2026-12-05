@@ -1,3 +1,7 @@
+## 0.0.3
+
+- Serve the dashboard and account pages when an ingress URL includes a query string. Support HEAD requests for the same routes.
+
 ## 0.0.2
 
 - Follow pairing in Open Web UI from worker startup through QR scan and login confirmation.

@@ -57,10 +57,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Security-Policy', "default-src 'none'; form-action 'self'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'")
         self.send_header('Content-Length', str(len(data)))
         self.end_headers()
-        self.wfile.write(data)
+        if self.command != 'HEAD':
+            self.wfile.write(data)
+
+    def do_HEAD(self):
+        self.do_GET()
 
     def do_GET(self):
-        if self.path == '/':
+        path = self.path.partition('?')[0]
+        if path == '/':
             accounts = self.server.accounts.list()
             with ThreadPoolExecutor(max_workers=10) as pool:
                 statuses = dict(zip((ref for ref, _ in accounts),
@@ -84,8 +89,8 @@ main{{max-width:760px;margin:auto;padding:clamp(16px,5vw,48px)}}article,form{{ba
 h1,h2{{margin:.3em 0}}label,input{{display:block}}input,button{{padding:10px;border:1px solid #93aa9e;border-radius:6px;margin-top:8px;font:inherit;max-width:100%}}
 button{{background:#12523d;color:white}}a{{color:#12523d}}</style><main><h1>WhatsApp accounts</h1>
 <p>Dashboard running · {self.server.tunnel.status() if self.server.tunnel else "Shared tunnel disabled"} · {len(accounts)} of 10 account slots used</p>{''.join(rows)}{form}</main></html>''')
-        if self.path.startswith('/setup/'):
-            ref = self.path.removeprefix('/setup/')
+        if path.startswith('/setup/'):
+            ref = path.removeprefix('/setup/')
             name = dict(self.server.accounts.list()).get(ref)
             if ref not in SLOTS or name is None:
                 return self.reply(404, 'Unknown account')
@@ -109,7 +114,7 @@ main{{max-width:540px;margin:auto;padding:24px}}img{{display:block;width:100%;ma
 a{{color:#12523d}}</style><main><a href="../">All accounts</a>
 <h1>{escape(name)}</h1><p>{state}</p>{content}</main></html>''')
         prefix = '/pair/'
-        ref = self.path[len(prefix):] if self.path.startswith(prefix) else None
+        ref = path[len(prefix):] if path.startswith(prefix) else None
         if ref not in SLOTS or ref not in dict(self.server.accounts.list()):
             return self.reply(404, 'Unknown account')
         worker = self.server.workers.running.get(ref)

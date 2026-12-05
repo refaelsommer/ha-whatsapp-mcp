@@ -46,7 +46,10 @@ class ApprovedBackupOperation:
         self._record = None
 
     def _active(self):
-        return not self._stop.is_set() and self.consent.is_active(self.approval)
+        # Consent may block on the journal while shutdown/monitor failure sets
+        # cancellation. Recheck after that read before permitting acquisition.
+        return (not self._stop.is_set() and self.consent.is_active(self.approval)
+                and not self._stop.is_set())
 
     def start(self):
         # Never acquire the journal/consent lock while holding our lock: the HA
@@ -59,22 +62,30 @@ class ApprovedBackupOperation:
             if self._closed:raise ValueError('Backup review is closed')
             if self._state != 'idle':return self._report()
             self._state = 'running'
-            self._worker = threading.Thread(target=self._run, name='wa-backup-review')
-            self._monitor = threading.Thread(target=self._watch, name='wa-backup-consent')
             try:
+                self._worker = threading.Thread(target=self._run, name='wa-backup-review')
+                self._monitor = threading.Thread(target=self._watch, name='wa-backup-consent')
                 self._worker.start()
                 self._monitor.start()
             except Exception:
                 self._stop.set()
                 self._state = 'failed'
+                if self._worker is None or self._worker.ident is None:
+                    self._arguments = None
+                    self._finished.set()
                 raise ValueError('Backup review could not start') from None
             return self._report()
 
     def _watch(self):
-        while not self._finished.wait(0.1):
-            if not self._active():
-                self._stop.set()
-                return
+        try:
+            while not self._finished.wait(0.1):
+                if not self._active():
+                    self._stop.set()
+                    return
+        except BaseException:
+            # A failed watchdog must cancel acquisition, never leave it running
+            # without consent monitoring or report private exception details.
+            self._stop.set()
 
     def _run(self):
         record = None
@@ -89,7 +100,9 @@ class ApprovedBackupOperation:
                     or record.get('recovery_verified') is not False):raise ValueError()
             record = copy.deepcopy(record)
             state = 'verified_copy'
-        except Exception:
+        except BaseException:
+            # This is an owned worker, not the caller's control thread. Even an
+            # abrupt worker exit must publish completion and drain its watcher.
             record = None
             state = 'cancelled' if self._stop.is_set() else 'failed'
         finally:

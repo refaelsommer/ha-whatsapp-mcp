@@ -75,6 +75,15 @@ exit zero. Log `/tmp/wa-backup-panel-full-suite.log`; nonfatal SQLite resource
 warnings remain in the test output. Native recheck validation is running as
 `47521726455` at `601351a`; this is distinct from panel run `47521462371`.
 
+Backup worker fault tests reproduced a cancellation race across a blocked
+consent read: failed watchdog startup could otherwise let acquisition be entered
+after cancellation. `_active` now checks cancellation both before and after
+consent. Worker/monitor startup failures and abrupt worker exit drain correctly,
+clear operation-owned credential references and suppress private thread errors.
+The deterministic regression failed before the fix and passes afterward.
+Focused operation/controller/acquisition/packaging regression: 40 passes.
+These later fault fixes are not covered by the earlier 1,162-test full-suite run.
+
 The final trusted recovery/preflight composition and executable setup activation
 are still unfinished. The existing source includes authenticated review UI,
 private provisioning, collectors, journals and approval controls; the installed

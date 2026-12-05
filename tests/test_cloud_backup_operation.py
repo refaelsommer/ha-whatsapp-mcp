@@ -98,6 +98,53 @@ class BackupOperationTests(unittest.TestCase):
         self.assertNotIn('private',str(self.operation.status()))
         with self.assertRaises(ValueError):self.operation.private_record()
 
+    def test_abrupt_worker_exit_finishes_without_private_thread_exception(self):
+        self.approve()
+        with patch('cloud_backup_operation.acquire_approved_backup_review',side_effect=SystemExit('private-password')), \
+                patch('threading.excepthook') as hook:
+            self.operation.start();self.assertTrue(self.operation._finished.wait(3))
+            self.operation.close()
+            hook.assert_not_called()
+        self.assertEqual(self.operation.status()['state'],'failed')
+        self.assertIsNone(self.operation._arguments)
+        self.assertFalse(self.operation._monitor.is_alive())
+
+    def test_worker_start_failure_finishes_and_drops_operation_credentials(self):
+        self.approve()
+        with patch('threading.Thread.start',side_effect=RuntimeError('private-token')), \
+                patch('cloud_backup_operation.acquire_approved_backup_review') as acquire:
+            with self.assertRaisesRegex(ValueError,'^Backup review could not start$'):self.operation.start()
+            acquire.assert_not_called()
+        self.assertTrue(self.operation._finished.is_set())
+        self.assertEqual(self.operation.status()['state'],'failed')
+        self.assertIsNone(self.operation._arguments)
+        self.operation.close()
+
+    def test_monitor_start_failure_cancels_owned_worker_before_acquisition(self):
+        self.approve();original=threading.Thread.start;checking=threading.Event()
+        original_active=self.fixture.consent.is_active
+        def active(approval):
+            if threading.current_thread().name=='wa-backup-review':checking.set()
+            return original_active(approval)
+        def start(thread):
+            if thread.name=='wa-backup-consent':
+                self.assertTrue(checking.wait(3))
+                raise RuntimeError('private-token')
+            return original(thread)
+        # Keep the actual consent lock held so the worker cannot begin I/O
+        # before its monitor startup failure has signalled cancellation.
+        with patch('threading.Thread.start',new=start), \
+                patch.object(self.fixture.consent,'is_active',side_effect=active), \
+                patch('cloud_backup_operation.acquire_approved_backup_review') as acquire:
+            with self.fixture.journal.lock:
+                with self.assertRaisesRegex(ValueError,'^Backup review could not start$'):self.operation.start()
+            self.assertTrue(self.operation._finished.wait(3))
+            self.operation.close()
+        acquire.assert_not_called()
+        self.assertTrue(self.operation._finished.is_set())
+        self.assertFalse(self.operation._worker.is_alive())
+        self.assertIsNone(self.operation._arguments)
+
     def complete_review(self):
         self.approve()
         with patch('cloud_backup_operation.acquire_approved_backup_review',return_value=self.result):

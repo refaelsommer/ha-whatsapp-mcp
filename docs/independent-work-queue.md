@@ -2771,6 +2771,8 @@ Physical Pi/gateway/HA inspection and final cleanup/preflight binding remain ope
 
 The full local suite at `8e20563` passed: 1,145 tests, 1,065 passes and 80
 platform skips. Frozen-source candidate run `47516331028` has reactions and
-large-payload checks enabled. Both PostgreSQL reaction jobs passed; architecture
-integration jobs remain running. Publication, installation and live acceptance
-are separate gates. All Home Assistant notifications remain disabled.
+large-payload checks enabled; all four jobs passed. Publication `47516765091`
+is running for accounts 0.1.36 and gateway 0.0.14 at that frozen source after all
+nine proposed tags were confirmed absent. Registry verification, installation
+and live acceptance are separate gates. Test-only isolated restoration run
+`47516671579` at `706977a` is also running. All Home Assistant notifications remain disabled.

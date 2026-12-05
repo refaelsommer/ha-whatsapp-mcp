@@ -90,8 +90,10 @@ sections and linked implementation documents.
 - Full local suite at `8e20563`: 1,145 tests, 1,065 passed and 80 platform
   skips, exit zero. Native candidate validation `47516331028` uses frozen source
   `8e20563efaba2f77f186faee618eeaa1702a69d2`, reactions and large-payload
-  checks enabled. Both PostgreSQL reaction jobs passed; architecture integration
-  jobs remain in progress. No new candidate has been published or installed.
+  checks enabled. All four jobs passed. After verifying all nine proposed tags
+  absent, candidate publication `47516765091` was dispatched for accounts 0.1.36
+  and gateway 0.0.14 using that frozen source. Publication and registry checks
+  remain pending; no installed changes. See [candidate record](cloud-candidate-0.1.36.md).
 
 The published runtime's earlier evidence remains tied to its frozen source.
 Synthetic 2 GB storage tests do not establish cloud/Pi transfer acceptance.

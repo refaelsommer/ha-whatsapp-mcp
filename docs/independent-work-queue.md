@@ -994,7 +994,10 @@ or cloud-visible management method exists.
 - [ ] Connect the listener to actual account-owned readers and private provisioned
   credentials/certificates; prove full preservation coverage separately from the
   read-only digest/count response.
-- [ ] Separate local protected-state observation from the full host configuration
-  digest before reader wiring: current full snapshot requires Supervisor system
-  options, which an account-local reader alone cannot supply. Compose verified
-  sources at the operator without granting the account privileged host APIs.
+- [x] Separate local protected-state observation from the full host configuration
+  digest: protocol v2 uses protected_state_digest and rejects v1. Real file/gate
+  reader is implemented; local profile binding passes, seven UID-specific tests
+  await native acceptance.
+- [ ] Compose verified account-local fingerprints with host metadata at the
+  operator without granting the account privileged host APIs; verify runtime
+  source roots, UID access and artifact/profile provenance before activation.

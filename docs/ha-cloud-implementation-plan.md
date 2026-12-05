@@ -5330,3 +5330,39 @@ Native run `47463127998` passed all eight on amd64 and arm64 for exact source
 `ef515214bbe86fb459ac519a555e75396b2a2f65`. Private credential/certificate
 provisioning, real account readers and approved activation remain outstanding.
 No live HA change or notification was made.
+
+### Account-local reader and versioned source boundary
+
+The uninstalled observation protocol is now **version 2**. Its response contains
+`protected_state_digest`, never the full `configuration_digest`; version 1
+responses are rejected. This corrects the source boundary before deployment:
+account-local evidence cannot supply Supervisor system options. The existing
+operator still needs to compose authenticated host metadata with this account
+observation before constructing a full preservation snapshot.
+
+`scripts/cloud_account_state_reader.py` implements an actual filesystem and
+maintenance reader. Trusted startup supplies a canonical data root, reviewed
+artifact digest, explicit feature profile, private HMAC key and the already-owned
+`MaintenanceGate` for the same account. It never opens a second SQLite owner or
+loads credentials. Its immutable profile digest covers account, artifact,
+source-layout inventory, required/optional files, owner IDs and directory policy.
+Each call rechecks the root identity, uses the existing protected-file verifier
+(two passes, including disabled-but-present optional files), rejects observed
+drift and returns a domain-separated account/profile-bound HMAC plus actual gate
+counts. It returns no contents, paths, per-file metadata, maintenance IDs or keys.
+
+The gate lock has a 1.5-second acquisition limit and file work has a cooperative
+1.5-second budget. These do not interrupt blocked kernel file I/O; the listener's
+stop/ownership behavior remains applicable. Matching scans are not an atomic
+snapshot, proof of inventory completeness, a recovery test or permission to act.
+All protocol authority/completeness flags remain false. The artifact/profile must
+still be verified by trusted startup, and runtime UID/root access must be proven
+before wiring. Existing app privileges were not changed.
+
+Validation: the local profile-binding test passes; seven real UID 0/65532 file
+and SQLite-gate cases require the native Linux container and were skipped on the
+Mac. Native acceptance is pending. Existing protocol/TLS tests are updated for
+version 2, including rejection of version 1. Tests cover file changes, modes,
+optional presence, required-file loss, wrong owners/links, root replacement,
+closed/contended gates, two-pass drift, deadlines and live gate counters. No
+production keys, listener activation, deployment or HA notifications occurred.

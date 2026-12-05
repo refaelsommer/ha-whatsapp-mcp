@@ -46,7 +46,7 @@ class ObservationServerTests(unittest.TestCase):
             self.reads += 1
             if self.block:
                 self.started.set(); self.release.wait(10)
-            return dict(configuration_digest='c'*64,
+            return dict(protected_state_digest='c'*64,
                 maintenance=dict(phase='open',active=0,unknown=0,completed=3))
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.minimum_version = ssl.TLSVersion.TLSv1_2

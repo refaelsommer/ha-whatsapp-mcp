@@ -1,0 +1,127 @@
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
+from cloud_account_state_reader import AccountStateReader
+from cloud_account_observation import AccountObservationRPC, AccountObservationClient, AccountObservationError
+from cloud_maintenance_gate import MaintenanceGate
+from cloud_protected_inventory import FEATURES
+from cloud_protected_files import fingerprint_files
+
+
+def setUpModule():
+    if os.environ.get('WA_REQUIRE_ACCOUNT_READER_NATIVE') == '1' and (sys.platform != 'linux' or os.geteuid() != 0):
+        raise RuntimeError('Native account reader tests require Linux root; skips are not acceptance')
+
+
+class ReaderBindingTests(unittest.TestCase):
+    def test_profile_bound_to_account_artifact_and_inventory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory).resolve(); data=root/'data';data.mkdir(mode=0o700)
+            gate=MaintenanceGate(root/'gate','person-a',initialize=True)
+            try:
+                features=dict.fromkeys(FEATURES,False)
+                def reader(artifact='a'*64):
+                    return AccountStateReader('person-a',data,features,artifact,b'k'*32,gate,root_owner=os.getuid())
+                first=reader();self.assertEqual(first.profile_digest,reader().profile_digest)
+                self.assertNotEqual(first.profile_digest,reader('b'*64).profile_digest)
+                features['tls']=True
+                self.assertNotEqual(first.profile_digest,reader().profile_digest)
+                with self.assertRaises(AttributeError):first.profile_digest='c'*64
+                with self.assertRaises(AccountObservationError):
+                    AccountStateReader('person-b',data,features,'a'*64,b'k'*32,gate,root_owner=os.getuid())
+            finally:gate.close()
+
+
+@unittest.skipUnless(os.geteuid()==0,'Real source inventory requires container UID 0 and 65532')
+class AccountStateReaderTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
+        self.root=Path(self.temp.name).resolve();self.data=self.root/'data';self.data.mkdir(mode=0o700)
+        self.options=self.data/'options.json';self.options.write_text('{"private":"fixture-secret"}');self.options.chmod(0o600)
+        self.gate=MaintenanceGate(self.root/'gate','person-a',initialize=True);self.addCleanup(self.gate.close)
+        self.features=dict.fromkeys(FEATURES,False)
+        self.reader=self.make_reader()
+
+    def make_reader(self,**kwargs):
+        return AccountStateReader('person-a',self.data,self.features,'a'*64,b'k'*32,self.gate,root_owner=0,**kwargs)
+
+    def test_real_files_gate_and_protocol_redaction(self):
+        rpc=AccountObservationRPC('person-a',self.reader.profile_digest,'t'*32,self.reader)
+        result=AccountObservationClient('person-a',self.reader.profile_digest,'t'*32,rpc.call).observe()
+        self.assertEqual(result['protocol'],2)
+        self.assertEqual(result['maintenance'],dict(phase='held',active=0,unknown=0,completed=0))
+        self.assertEqual(len(result['protected_state_digest']),64)
+        self.assertNotIn('fixture-secret',json.dumps(result));self.assertNotIn('configuration_digest',result)
+        self.assertFalse(result['snapshot_complete']);self.assertFalse(result['execution_authorized'])
+        self.assertEqual(self.reader(),self.reader())
+        self.assertEqual(self.options.read_text(),'{"private":"fixture-secret"}')
+
+    def test_changed_bytes_mode_optional_presence_and_key_change_digest(self):
+        before=self.reader()['protected_state_digest']
+        self.options.write_text('{"private":"changed"}')
+        changed=self.reader()['protected_state_digest'];self.assertNotEqual(before,changed)
+        self.options.chmod(0o400)
+        mode=self.reader()['protected_state_digest'];self.assertNotEqual(changed,mode)
+        aliases=self.data/'slack-watch-chats.json';aliases.write_text('{}');aliases.chmod(0o600);os.chown(aliases,65532,65532)
+        self.assertNotEqual(mode,self.reader()['protected_state_digest'])
+        other=AccountStateReader('person-a',self.data,self.features,'a'*64,b'z'*32,self.gate,root_owner=0)
+        self.assertNotEqual(other()['protected_state_digest'],self.reader()['protected_state_digest'])
+
+    def test_missing_required_links_and_wrong_owner_rejected(self):
+        self.options.unlink()
+        with self.assertRaises(AccountObservationError):self.reader()
+        self.options.write_text('{}');self.options.chmod(0o600);os.chown(self.options,65532,65532)
+        with self.assertRaises(AccountObservationError):self.reader()
+        os.chown(self.options,0,0);os.link(self.options,self.data/'linked')
+        with self.assertRaises(AccountObservationError):self.reader()
+        self.options.unlink();self.options.symlink_to('linked')
+        with self.assertRaises(AccountObservationError):self.reader()
+
+    def test_root_replacement_and_closed_gate_rejected(self):
+        self.data.rename(self.root/'old');self.data.mkdir(mode=0o700)
+        self.options.write_text('{}');self.options.chmod(0o600)
+        with self.assertRaises(AccountObservationError):self.reader()
+        reader=self.make_reader();self.gate.close()
+        with self.assertRaises(AccountObservationError):reader()
+
+    def test_drift_between_passes_rejected(self):
+        calls=[]
+        def collect(*args,**kwargs):
+            value=fingerprint_files(*args,**kwargs);calls.append(True)
+            if len(calls)==1:self.options.write_text('{"changed":true}')
+            return value
+        with patch('cloud_account_state_reader.fingerprint_files',side_effect=collect):
+            with self.assertRaises(AccountObservationError):self.reader()
+        self.assertEqual(len(calls),2)
+
+    def test_deadline_and_lock_contention_fail_without_empty_success(self):
+        clock=iter([0,2])
+        with self.assertRaises(AccountObservationError):self.make_reader(monotonic=lambda:next(clock))()
+        entered,release=threading.Event(),threading.Event()
+        def hold():
+            with self.gate.lock:entered.set();release.wait(4)
+        thread=threading.Thread(target=hold);thread.start();self.assertTrue(entered.wait(1))
+        try:
+            started=time.monotonic()
+            with self.assertRaises(AccountObservationError):self.reader()
+            self.assertLess(time.monotonic()-started,2)
+        finally:release.set();thread.join()
+
+    def test_actual_gate_counters_preserved_and_not_released(self):
+        self.gate.release_after_review('initial_setup','d'*64)
+        self.gate.admit('fixture_work','original_call')
+        self.assertEqual(self.reader()['maintenance'],dict(phase='open',active=1,unknown=0,completed=0))
+        self.gate.finish('fixture_work',unknown=True)
+        self.assertEqual(self.reader()['maintenance']['unknown'],1)
+        self.assertEqual(self.gate.status()['unknown'],1)
+
+
+if __name__=='__main__':unittest.main()

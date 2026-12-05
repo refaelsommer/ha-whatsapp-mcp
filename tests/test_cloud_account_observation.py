@@ -11,7 +11,7 @@ from cloud_account_observation import AccountObservationRPC, AccountObservationC
 class ObservationTests(unittest.TestCase):
     def setUp(self):
         self.calls=0;self.now=1000;self.tick=100
-        self.facts=dict(configuration_digest='a'*64,maintenance=dict(phase='held',active=0,unknown=0,completed=3))
+        self.facts=dict(protected_state_digest='a'*64,maintenance=dict(phase='held',active=0,unknown=0,completed=3))
         self.rpc=AccountObservationRPC('person-a','b'*64,'x'*32,self.read,clock=lambda:self.now,monotonic=lambda:self.tick)
     def read(self):self.calls+=1;return copy.deepcopy(self.facts)
     def client(self,request=None,account='person-a',profile='b'*64,token='x'*32):
@@ -38,7 +38,7 @@ class ObservationTests(unittest.TestCase):
         with self.assertRaises(AccountObservationError):client.observe()
         self.assertEqual(self.calls,1)
     def test_malformed_and_privilege_promoting_responses_denied(self):
-        for field,value in [('protocol',True),('observed_at',999),('snapshot_complete',True),('live_barrier_verified',True),('execution_authorized',True),('nonce','0'*32)]:
+        for field,value in [('protocol',True),('protocol',1),('observed_at',999),('snapshot_complete',True),('live_barrier_verified',True),('execution_authorized',True),('nonce','0'*32)]:
             def altered(token,body):
                 result=json.loads(self.rpc.call(token,body));result[field]=value
                 return json.dumps(result).encode()

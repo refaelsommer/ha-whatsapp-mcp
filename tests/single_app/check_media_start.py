@@ -94,7 +94,7 @@ try:
                 result = json.loads(response.read())
                 if ref == owner:
                     expected = dict(
-                        job=job, receipt='receipt_' + ref, media_state='succeeded', drive_state='deleted')
+                        job=job, declared_bytes=1, receipt='receipt_' + ref, media_state='succeeded', drive_state='deleted')
                     if ref == 'person-a':
                         expected.update(ha_fetch_bytes=1, ha_fetch_percent=100)
                     assert response.status == 200 and result['result'] == expected

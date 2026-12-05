@@ -1,3 +1,7 @@
+## 0.0.22
+
+- Add an opt-in upload offset reporting tool for existing account-bound Drive jobs.
+
 ## 0.0.21
 
 - Support opt-in account-local incoming attachments through the native get_media tool.

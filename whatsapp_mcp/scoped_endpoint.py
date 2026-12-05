@@ -140,5 +140,10 @@ def configured_catalog(routes, profiles=None, approvals=None):
                 lambda e=upstream, tool=tool: [*e.list_tools(), tool],
                 lambda name, args, e=upstream: approvals.activate(e.ref, args)
                     if name == 'approve_invoked_chat' else e.call_tool(name, args))
+        if 'drive_report_upload' in permitted:
+            if approvals is None or 'url' in route:
+                raise ValueError('Upload reporting requires a native account')
+            from upload_progress import UploadProgress
+            endpoint = UploadProgress(approvals.accounts).bind(endpoint)
         endpoints.append(endpoint)
     return CloudCatalog(endpoints)

@@ -80,7 +80,7 @@ class DriveJobs:
             args,_,state = self._record(job)
             row = self.db.execute('SELECT received FROM fetch_progress WHERE job=?',(job,)).fetchone()
         media = self.controller.status(job)
-        result = dict(job=job,drive_state=state,media_state=media['state'],receipt=media.get('receipt'))
+        result = dict(job=job,declared_bytes=args['size'],drive_state=state,media_state=media['state'],receipt=media.get('receipt'))
         if row:
             result.update(ha_fetch_bytes=row[0], ha_fetch_percent=row[0]*100//args['size'])
         return result

@@ -2579,3 +2579,26 @@ PASS marker and all six cleanup tests passed. No production staging root,
 password or backup was accessed. Live authorization,
 trusted provisioning, startup reconciliation and supported restore acceptance
 remain separate unfinished work.
+
+### Backup staging startup gate (candidate, native check pending)
+
+`reconcile_backup_staging(directory)` reuses the exclusive validated-directory
+lock and orphan checks without creating a new archive or requiring credentials.
+It returns only the number of removed copies and false recovery/execution flags.
+An active acquisition, foreign file, unsafe entry or failed cleanup refuses the
+operation. Seven local acquisition/staging tests pass.
+
+The uninstalled HA bridge adds `async_register_with_staging(hass, controller,
+directory)`. An integration using backup acquisition must await this entry point
+before registering operator commands. Cleanup runs in HA's executor, not its
+main loop; failure exposes no new commands. Cancellation does not cancel the
+filesystem worker and cannot later register commands. The existing synchronous
+`register` remains a lower-level bridge entry point for configurations without
+backup staging; it is not a substitute for this startup gate in the acquisition
+integration. No archive download, credential discovery, consent or rollout runs
+at startup. The selected directory still requires trusted provisioning.
+
+Native HA tests now cover failed and cancelled startup and successful orphan
+cleanup before command registration, followed by the existing authenticated
+session/lifecycle tests. Native evidence is pending. The startup entry point has
+not been installed in Home Assistant; full integration bootstrap remains pending.

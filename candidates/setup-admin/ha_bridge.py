@@ -100,3 +100,25 @@ def register(hass, controller):
             await asyncio.shield(asyncio.gather(*tuple(pending), return_exceptions=True))
 
     return stop
+
+
+async def async_register_with_staging(hass, controller, directory):
+    """Reconcile explicitly provisioned backup storage before exposing commands.
+
+    The integration must await this at startup. Cancellation leaves no newly
+    registered commands; the shielded filesystem worker finishes independently.
+    No credentials are loaded and no backup acquisition/rollout is started.
+    """
+    if type(controller) is not RolloutAdminController:
+        raise ValueError('Bound setup controller required')
+    from cloud_backup_acquisition import reconcile_backup_staging
+    future = hass.async_add_executor_job(reconcile_backup_staging, directory)
+    def completed(task):
+        if not task.cancelled():
+            task.exception()
+    future.add_done_callback(completed)
+    try:
+        await asyncio.shield(future)
+    except Exception:
+        raise ValueError('Backup staging unavailable; setup was not registered') from None
+    return register(hass, controller)

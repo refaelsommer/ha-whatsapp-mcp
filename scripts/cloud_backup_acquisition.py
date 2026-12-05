@@ -31,7 +31,7 @@ def _private_file(info):
 
 
 @contextmanager
-def private_backup_stage(directory):
+def _locked_backup_directory(directory):
     """Exclusive dedicated directory; reap only validated reserved stale files.
 
     Caller owns the directory (0700). Keep the small lock file permanently so
@@ -39,9 +39,7 @@ def private_backup_stage(directory):
     next entry, not at crash time. No secure-erasure or power-loss claim.
     """
     root_fd = lock_fd = None
-    name = None
     locked = False
-    created = False
     try:
         root = Path(directory)
         if not root.is_absolute() or root != root.resolve(strict=True):
@@ -80,25 +78,46 @@ def private_backup_stage(directory):
         for entry in stale:
             os.unlink(entry, dir_fd=root_fd)
         os.fsync(root_fd)
-        name = '.backup-review-' + uuid.uuid4().hex + '.tar'
-        fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=root_fd)
-        created = True
-        with os.fdopen(fd, 'wb') as sink:
-            check_root()
-            yield root / name, sink
-            check_root()
+        yield root, root_fd, check_root, len(stale)
+        check_root()
     finally:
         try:
-            if created:
-                os.unlink(name, dir_fd=root_fd)
-                os.fsync(root_fd)
-        finally:
             if lock_fd is not None:
-                if locked:
-                    fcntl.flock(lock_fd, fcntl.LOCK_UN)
-                os.close(lock_fd)
+                try:
+                    if locked:
+                        fcntl.flock(lock_fd, fcntl.LOCK_UN)
+                finally:
+                    os.close(lock_fd)
+        finally:
             if root_fd is not None:
                 os.close(root_fd)
+
+
+def reconcile_backup_staging(directory):
+    """Startup-only namespace cleanup: no archive creation, credentials or network."""
+    try:
+        with _locked_backup_directory(directory) as (_, _, check_root, removed):
+            check_root()
+        return dict(result='backup_staging_reconciled', removed_copies=removed,
+                    recovery_verified=False, execution_authorized=False)
+    except Exception:
+        raise BackupAcquisitionError('Backup staging reconciliation unavailable') from None
+
+
+@contextmanager
+def private_backup_stage(directory):
+    """Hold exclusive ownership through all work and temporary-copy cleanup."""
+    with _locked_backup_directory(directory) as (root, root_fd, check_root, _):
+        name = '.backup-review-' + uuid.uuid4().hex + '.tar'
+        fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=root_fd)
+        try:
+            with os.fdopen(fd, 'wb') as sink:
+                check_root()
+                yield root / name, sink
+                check_root()
+        finally:
+            os.unlink(name, dir_fd=root_fd)
+            os.fsync(root_fd)
 
 
 def acquire_backup_review(token, backup_slug, bindings, *, directory, location,

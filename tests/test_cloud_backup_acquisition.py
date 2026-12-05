@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 SCRIPTS=Path(__file__).resolve().parents[1]/'scripts'
 sys.path.insert(0,str(SCRIPTS))
-from cloud_backup_acquisition import acquire_backup_review, private_backup_stage, BackupAcquisitionError
+from cloud_backup_acquisition import acquire_backup_review, private_backup_stage, reconcile_backup_staging, BackupAcquisitionError
 
 
 class AcquisitionTests(unittest.TestCase):
@@ -63,6 +63,17 @@ class AcquisitionTests(unittest.TestCase):
         self.assertEqual(len([p for p in self.root.iterdir() if p.suffix=='.tar']),1)
         with private_backup_stage(self.root):pass
         self.assert_clean()
+
+    def test_startup_reconciles_without_creating_archive_or_using_network(self):
+        stale=self.root/('.backup-review-'+'a'*32+'.tar')
+        stale.write_bytes(b'synthetic abandoned');stale.chmod(0o600)
+        with patch('cloud_backup_acquisition.SupervisorBackupReviewTransport',side_effect=AssertionError('network')),patch('cloud_backup_acquisition.uuid.uuid4',side_effect=AssertionError('new archive')):
+            report=reconcile_backup_staging(self.root)
+            self.assertEqual(report['removed_copies'],1)
+            self.assertEqual(reconcile_backup_staging(self.root)['removed_copies'],0)
+        self.assert_clean()
+        with private_backup_stage(self.root):
+            with self.assertRaises(BackupAcquisitionError):reconcile_backup_staging(self.root)
 
     def test_active_stage_cannot_be_reaped(self):
         with private_backup_stage(self.root) as (path,sink):

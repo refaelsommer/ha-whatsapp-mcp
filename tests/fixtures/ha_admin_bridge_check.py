@@ -6,6 +6,7 @@ import sys
 import tempfile
 import threading
 from types import SimpleNamespace
+from unittest.mock import patch
 
 sys.path[:0] = ['/verification/scripts','/verification/tests','/verification/bridge']
 from aiohttp import web
@@ -62,7 +63,38 @@ async def main():
         stop_bridge = None
         release_worker = threading.Event()
         try:
-            stop_bridge = ha_bridge.register(hass,controller)
+            stage=Path(directory)/'backup-stage';stage.mkdir(mode=0o700)
+            foreign=stage/'foreign';foreign.write_bytes(b'keep')
+            try:await ha_bridge.async_register_with_staging(hass,controller,stage)
+            except ValueError:pass
+            else:raise AssertionError('Unsafe staging registered commands')
+            assert not hass.data.get('websocket_api') and foreign.read_bytes()==b'keep'
+            foreign.unlink()
+            import cloud_backup_acquisition
+            original_reconcile=cloud_backup_acquisition.reconcile_backup_staging
+            cleanup_entered=asyncio.Event();cleanup_done=asyncio.Event();cleanup_release=threading.Event()
+            def slow_cleanup(path):
+                assert threading.get_ident()!=main_thread
+                hass.loop.call_soon_threadsafe(cleanup_entered.set)
+                try:
+                    if not cleanup_release.wait(5):raise AssertionError('Cleanup not released')
+                    return original_reconcile(path)
+                finally:hass.loop.call_soon_threadsafe(cleanup_done.set)
+            with patch('cloud_backup_acquisition.reconcile_backup_staging',slow_cleanup):
+                startup=asyncio.create_task(ha_bridge.async_register_with_staging(hass,controller,stage))
+                await asyncio.wait_for(cleanup_entered.wait(),5)
+                startup.cancel()
+                try:await startup
+                except asyncio.CancelledError:pass
+                else:raise AssertionError('Startup did not cancel')
+                cleanup_release.set()
+                await asyncio.wait_for(cleanup_done.wait(),5)
+            assert not hass.data.get('websocket_api')
+            stale=stage/('.backup-review-'+'a'*32+'.tar');stale.write_bytes(b'synthetic orphan');stale.chmod(0o600)
+            stop_bridge = await ha_bridge.async_register_with_staging(hass,controller,stage)
+            assert not stale.exists() and sorted(p.name for p in stage.iterdir())==['.backup-review.lock']
+            assert not adapter.calls and not consent.is_active(approval)
+            print('HA backup startup: unsafe/cancelled setup exposes no commands; orphan cleanup before registration PASS')
             handlers=hass.data['websocket_api']
             assert set(handlers)=={ha_bridge.DOMAIN+'/'+x for x in ha_bridge.READS+ha_bridge.WRITES}
             original=dict(handlers)

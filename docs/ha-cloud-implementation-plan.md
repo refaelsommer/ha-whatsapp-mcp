@@ -5142,3 +5142,14 @@ all six cleanup/crash cases. Existing bridge/transport/archive/process tests als
 passed. This is synthetic integration evidence only. The startup hook, trusted
 operator source/key provisioning and supported recovery evidence remain pending;
 no live acquisition, deployment or permission change occurred.
+
+### Backup staging startup gate candidate
+
+Added credential-free orphan reconciliation and the uninstalled bridge's
+`async_register_with_staging` entry point. It awaits executor cleanup before
+registering commands; cancellation cannot register later or cancel the filesystem
+worker. Seven local staging/acquisition tests pass. Native HA fixture now checks
+failure, cancellation, successful orphan cleanup and unchanged consent before
+running existing authenticated WebSocket/lifecycle tests. Native results pending.
+Trusted bootstrap/provisioning and actual HA installation remain unfinished; no
+production permissions, images or services changed and no notification was sent.

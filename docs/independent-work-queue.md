@@ -922,3 +922,9 @@ or cloud-visible management method exists.
 - [ ] Connect startup orphan reconciliation and trusted operator provisioning;
   current acquisition code is not installed or exposed. Namespace deletion does
   not establish physical media erasure or operational recovery.
+- [x] Add explicit credential-free staging reconciliation and an async HA bridge
+  registration gate that awaits cleanup. Seven local staging cases pass. Native
+  failure/cancellation/success startup cases are pending; no live installation.
+- [ ] Provision the trusted integration bootstrap to use the staging gate and
+  bind operator credentials/backup selection. A helper alone is not deployed
+  startup cleanup or verified recovery.

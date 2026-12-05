@@ -215,3 +215,19 @@ from. Sixteen local collection/approved-session tests pass, including frozen
 bindings, invalid-roster rejection before jobs and propagation across both backup
 source observations. Final source attestation and recovery certification remain
 unfinished.
+
+
+Native run `47511199193` at `9868255` passed both architectures, including matching
+synthetic device identities and foreign-binding rejection through the encrypted
+archive reader and bounded worker. Collection propagation is a later change with
+its own validation; this run does not prove a live identity or restored session.
+
+The candidate archive result now reports a per-component integer
+`device_identities_verified` count without including any identifier. The parent
+worker requires that count to exactly match the requested private manifest,
+including explicit zero when no identity was requested; missing, boolean or
+incorrect counts fail. Thus an older schema-only report cannot satisfy a new
+identity-bound request. Parent and worker must come from the same reviewed code
+bundle. A manifest that requests the same device for both accounts is rejected.
+The local backup suites passed 36 tests (one platform skip); the new report-counter
+and duplicate-device checks still require native acceptance.

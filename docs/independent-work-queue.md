@@ -57,11 +57,14 @@ Current setup evidence (all candidate-only, no live installation):
 
 An optional exact private device JID can now be bound to WhatsApp archive
 verification. Local SQLite/manifest/worker suites passed 30 tests (one skip);
-matching/foreign identity through encrypted archive and bounded worker is pending
-native acceptance in `47511199193` at `9868255`. Private reviewed device maps
+matching/foreign identity through encrypted archive and bounded worker passed
+both architectures in `47511199193` at `9868255`. Private reviewed device maps
 now propagate through approved recovery sessions and both source observations;
 16 local collection/session tests pass. This does not attest the binding source
-or certify recovery.
+or certify recovery. The archive now emits an identifier-free identity-check
+count, validated by the parent against the private request, and rejects duplicate
+account device identities. Local backup suites passed 36 tests (one skip); these
+new report checks need native acceptance.
 
 Recovery remains incomplete: source/account identity, complete restored inventory,
 UID/GID semantics, unknown-write protection and fresh held-state evidence must

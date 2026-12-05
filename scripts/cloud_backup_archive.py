@@ -72,6 +72,8 @@ def _required_files(value):
                     or type(item['sha256']) is not str
                     or re.fullmatch('[a-f0-9]{64}',item['sha256']) is None):raise ValueError()
             result[role][name]=dict(item)
+    devices=[item['device_jid'] for items in result.values() for item in items.values() if 'device_jid' in item]
+    if len(set(devices))!=len(devices):raise ValueError()
     for items in result.values():
         for name,item in items.items():
             if item.get('sqlite') is True:
@@ -195,7 +197,7 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
                         else:decoded=checked
                         plain=stack.enter_context(gzip.GzipFile(fileobj=decoded,mode='rb')) if data['compressed'] else decoded
                         bounded=_CheckedReader(plain,check,consume)
-                        seen=set();files=0;file_bytes=0;verified=set();sqlite_verified=0
+                        seen=set();files=0;file_bytes=0;verified=set();sqlite_verified=0;devices_verified=0
                         absent=set() if required is None else {p for p,v in required[role].items() if v.get('absent') is True}
                         present=set() if required is None else set(required[role])-absent
                         with tarfile.open(fileobj=bounded,mode='r|') as inner:
@@ -233,13 +235,14 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
                                         verify_sqlite_image(sqlite_data,check,kind=kind,account=role if kind else None,
                                             device_jid=expected.get('device_jid'))
                                         sqlite_verified+=1
+                                        devices_verified+=int('device_jid' in expected)
                                         del sqlite_data
                                     file_bytes+=size
                         # Consume trailers/final ciphertext frames even after tar EOF.
                         while bounded.read(65536):pass
                         if files==0 or (required is not None and verified!=present):raise ValueError()
                         results[role]=dict(version=item['version'],files=files,file_bytes=file_bytes,
-                            cipher_version=cipher,required_files_verified=len(verified),required_absences_verified=len(absent),sqlite_files_verified=sqlite_verified)
+                            cipher_version=cipher,required_files_verified=len(verified),required_absences_verified=len(absent),sqlite_files_verified=sqlite_verified,device_identities_verified=devices_verified)
             hash_file()
             if identity(os.fstat(source.fileno()))!=identity(initial) or identity(path.lstat())!=identity(initial):raise ValueError()
         check()

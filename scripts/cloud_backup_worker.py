@@ -135,9 +135,12 @@ def verify_backup_in_worker(path, backup_slug, bindings, expected_sha256, *,
                 absence_count=report['components'][role].get('required_absences_verified')
                 sqlite_count=report['components'][role].get('sqlite_files_verified')
                 expected_sqlite=sum(v.get('sqlite') is True for v in items.values())
+                device_count=report['components'][role].get('device_identities_verified')
+                expected_devices=sum('device_jid' in v for v in items.values())
                 if (type(count) is not int or count!=len(items)-absent
                         or type(absence_count) is not int or absence_count!=absent
-                        or type(sqlite_count) is not int or sqlite_count!=expected_sqlite):raise ValueError()
+                        or type(sqlite_count) is not int or sqlite_count!=expected_sqlite
+                        or type(device_count) is not int or device_count!=expected_devices):raise ValueError()
         return report
     except Exception:
         raise BackupWorkerError(ERROR) from None

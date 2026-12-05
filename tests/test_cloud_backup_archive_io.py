@@ -72,11 +72,12 @@ class RequiredContentTests(unittest.TestCase):
         for suffix in ('-wal','-shm','-journal'):value['person-a'][path+suffix]={'absent':True}
         self.assertEqual(_required_files(value),value)
         import copy
-        for mode in ('wrong_path','not_sqlite','gateway','empty','control'):
+        for mode in ('wrong_path','not_sqlite','gateway','empty','control','duplicate'):
             changed=copy.deepcopy(value)
             if mode=='wrong_path':changed['person-a']['data/elsewhere.db']=changed['person-a'].pop(path)
             if mode=='not_sqlite':del changed['person-a'][path]['sqlite']
             if mode=='gateway':changed['gateway']=changed.pop('person-a');changed['person-a']=self.manifest()['person-a']
+            if mode=='duplicate':changed['person-b']=copy.deepcopy(changed['person-a'])
             if mode=='empty':changed['person-a'][path]['device_jid']=''
             if mode=='control':changed['person-a'][path]['device_jid']='private\nidentity'
             with self.subTest(mode=mode),self.assertRaises(ValueError):_required_files(changed)

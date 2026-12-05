@@ -40,7 +40,7 @@ class WorkerTests(unittest.TestCase):
         report=dict(result='bound_archive_read_verified',source_authenticated=False,recovery_verified=False,
                     execution_authorized=False,plaintext_written=False,required_content_verified=True,
                     components={role:dict(required_files_verified=len(required[role]),required_absences_verified=0,
-                                          sqlite_files_verified=0) for role in roles})
+                                          sqlite_files_verified=0,device_identities_verified=0) for role in roles})
         with patch('cloud_backup_worker.sys.platform','linux'),patch('cloud_backup_worker._exchange',return_value=json.dumps(report).encode()) as exchange:
             verify_backup_in_worker('/fixture','fixture',{r:dict(slug=r,version='fixture') for r in roles},
                                     'a'*64,required_files=required,password='🔑'*4096)
@@ -114,7 +114,7 @@ class WorkerTests(unittest.TestCase):
         required={r:{'data/state':dict(size=1,sha256='a'*64)} for r in roles}
         report=dict(result='bound_archive_read_verified',source_authenticated=False,
             recovery_verified=False,execution_authorized=False,plaintext_written=False,
-            required_content_verified=True,components={r:dict(required_files_verified=1,required_absences_verified=0,sqlite_files_verified=0) for r in roles})
+            required_content_verified=True,components={r:dict(required_files_verified=1,required_absences_verified=0,sqlite_files_verified=0,device_identities_verified=0) for r in roles})
         with patch('cloud_backup_worker.sys.platform','linux'),patch('cloud_backup_worker._exchange') as exchange:
             exchange.return_value=json.dumps(report).encode()
             self.assertEqual(verify_backup_in_worker('/fixture','fixture',{},'a'*64,required_files=required),report)
@@ -128,6 +128,29 @@ class WorkerTests(unittest.TestCase):
                 else:del value['components']['person-b']
                 exchange.return_value=json.dumps(value).encode()
                 with self.subTest(change=change),self.assertRaises(BackupWorkerError):
+                    verify_backup_in_worker('/fixture','fixture',{},'a'*64,required_files=required)
+
+    def test_requested_device_identity_count_is_explicit_and_not_optional(self):
+        roles=('person-a','person-b','gateway');device='31600000001:7@s.whatsapp.net'
+        required={r:{'data/state':dict(size=1,sha256='a'*64)} for r in roles}
+        path='data/store/whatsapp.db'
+        required['person-a']={path:dict(size=1024,sha256='b'*64,sqlite=True,device_jid=device)}
+        for suffix in ('-wal','-shm','-journal'):required['person-a'][path+suffix]={'absent':True}
+        report=dict(result='bound_archive_read_verified',source_authenticated=False,recovery_verified=False,
+            execution_authorized=False,plaintext_written=False,required_content_verified=True,
+            components={r:dict(required_files_verified=1,required_absences_verified=3 if r=='person-a' else 0,
+                sqlite_files_verified=1 if r=='person-a' else 0,
+                device_identities_verified=1 if r=='person-a' else 0) for r in roles})
+        with patch('cloud_backup_worker.sys.platform','linux'),patch('cloud_backup_worker._exchange') as exchange:
+            exchange.return_value=json.dumps(report).encode()
+            result=verify_backup_in_worker('/fixture','fixture',{},'a'*64,required_files=required)
+            self.assertEqual(result,report);self.assertNotIn(device,json.dumps(result))
+            for count in (None,0,True,2):
+                changed=json.loads(json.dumps(report))
+                if count is None:del changed['components']['person-a']['device_identities_verified']
+                else:changed['components']['person-a']['device_identities_verified']=count
+                exchange.return_value=json.dumps(changed).encode()
+                with self.subTest(count=count),self.assertRaises(BackupWorkerError):
                     verify_backup_in_worker('/fixture','fixture',{},'a'*64,required_files=required)
 
     def test_rejects_invalid_options(self):

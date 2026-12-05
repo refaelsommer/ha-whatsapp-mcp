@@ -293,6 +293,7 @@ def main():
         worker=verify_backup_in_worker(identity_archive,'fixture',bindings,
             hashlib.sha256(identity_archive.read_bytes()).hexdigest(),password=PASSWORD,required_files=device_required)
         assert report==worker and not report['recovery_verified'] and not report['plaintext_written']
+        assert {r:v['device_identities_verified'] for r,v in report['components'].items()}=={'person-a':1,'person-b':1,'gateway':0}
         swapped=copy.deepcopy(device_required)
         swapped['person-a'][device_paths['person-a']]['device_jid']=device_ids['person-b']
         denied(identity_archive,password=PASSWORD,required_files=swapped)

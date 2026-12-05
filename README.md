@@ -4,7 +4,7 @@
 
 One Home Assistant app manages up to ten isolated WhatsApp accounts. The two migrated accounts share one tunnel. Dot independently discovered both account catalogs through one plugin. The [dashboard migration plan](docs/multi-account.md) records cutover and remaining acceptance checks.
 
-**New Dot setup:** Start with [First connection from a new Dot](docs/dot-operating-guide.md#first-connection-from-a-new-dot) for account selection, tool discovery, invocation handling, and file transfer.
+**New Dot setup:** Start with [First connection from a new Dot](docs/dot-operating-guide.md#first-connection-from-a-new-dot) for account selection, tool discovery, invocation handling, and file transfer. For event-driven operation, follow the [end-to-end Slack trigger setup](docs/dot-slack-trigger-setup.md).
 
 Cloud migration remains in progress. Both accounts independently passed bounded
 cloud read, text and 35-byte media upload/download tests; those historical grants

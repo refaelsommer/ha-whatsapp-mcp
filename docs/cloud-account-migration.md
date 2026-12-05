@@ -10,6 +10,8 @@ migration or expand live access.
 
 The **WhatsApp MCP** HA app runs the dashboard, account workers, shared MCP listener and outbound tunnel client on the Pi. Dot discovered both migrated accounts through a single private plugin. The workspace plugin may still display the name of the first account. Select the WhatsApp identity using the account-qualified tool name.
 
+For Slack-triggered automations, follow the [Slack subscriber cutover and transport test](dot-slack-trigger-setup.md#5-prove-delivery-and-switch-executors).
+
 ### Connect a target workspace
 
 1. Confirm the target workspace can install a private tunnel-backed MCP plugin and that its intended users may access every account published through that tunnel. Keep each worker's operation and recipient policies in effect.

@@ -7,6 +7,8 @@ account's token, aliases or approvals.
 
 ## First connection from a new Dot
 
+For event-driven automations, [Set up and verify Slack wakes](dot-slack-trigger-setup.md). The runbook covers the HA publisher, the receiving subscription, a transport-only test and moving control to a new agent.
+
 1. In the authorized workspace, discover the private plugin connected to the shared tunnel. In the migrated installation its display name is **Person A Connectivity Pilot**. That single plugin serves both accounts. For another workspace, follow the [workspace setup runbook](cloud-account-migration.md).
 2. Select the account from the automation or authenticated invocation. Within the shared plugin, use its discovered account-qualified operation, for example `person_a__list_messages` or `person_b__list_messages`. Both appear under the same client namespace. Read each runtime schema before calling it. The operation name selects the account. Keep aliases, approvals, message IDs and job IDs with their originating account.
 

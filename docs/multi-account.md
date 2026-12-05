@@ -86,7 +86,7 @@ python3 /app/single/alias_restore.py person-a /private/slack-watch-chats.json < 
 
 The command preserves the registry bytes under `/data/session-staging/<reference>/slack-watch-chats.json` with owner-only access. It refuses an occupied destination. If a manual alias conflicts with a stored mapping, review which names the automations still use before migration. Repeat with the separate Person B backup and manifest. The staging command does not start a worker or publish to Slack.
 
-Preview 0.0.6 adds automatic light and dark appearance. The dashboard rendered in both modes inside a Safari frame on an iPhone simulator. The installed 0.0.5 dashboard also opened through Home Assistant in desktop Chrome. The intermittent blank screen reported in the physical iPhone Companion app remains under investigation; the simulator test used a local fixture outside Home Assistant.
+Preview 0.0.6 adds automatic light and dark appearance. The dashboard rendered in both modes inside a Safari frame on an iPhone simulator. The installed 0.0.5 dashboard also opened through Home Assistant in desktop Chrome. On the same physical iPhone, the owner reproduced the blank screen through Home Assistant in both Safari and the Companion app. Desktop Chrome passed. The simulator used a local fixture outside Home Assistant. The failing frame’s response, dimensions and visibility have not yet been captured.
 
 Offline session staging also requires the native chats, messages, receipts and poll-vote tables, including for an account with empty history. A device-only database fails before staging. The SHA-256 comparison covers the entire archive and the paired session together.
 

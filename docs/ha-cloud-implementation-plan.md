@@ -6768,9 +6768,10 @@ complete user installation experience or production readiness.
 
 ### Custom-integration manager corrections
 
-The registry-order fix is under native run `47489544735` on source
-`6635db0b056af4599ed726fd783cb9b13d10ddb9`. It remains pending and does not
-include the subsequent config-flow version-handler correction.
+Native run `47489544735` on source `6635db0b056af4599ed726fd783cb9b13d10ddb9`
+passed registry initialization, then failed on both architectures because
+`whatsapp_cloud_setup.config_flow` was missing. It predates the version-handler
+correction and is not manager acceptance evidence.
 
 Review of [pinned Core entry setup](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/config_entries.py)
 showed that Core imports a config-flow handler and checks its version even for
@@ -6780,3 +6781,6 @@ entry, takes no credentials and grants no permission. The manifest still does
 not advertise a user setup flow. Native acceptance must include both corrections;
 the existing local package test confirms the closed artifact includes the handler.
 No installed component or live configuration was changed.
+
+Native run `47489659578` is validating both corrections on source
+`a0f1be1c4f25768546a8b002cc50925732903793`; results remain pending.

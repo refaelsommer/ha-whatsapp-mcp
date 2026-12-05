@@ -15,7 +15,8 @@ no questions or blocked status while independent work remains.
   cannot leak in, changed paths/unclean exit deny, and failed startup is reaped.
   Eight publisher and nine generated-entrypoint tests pass locally. Added this
   publisher suite explicitly to native validation. Generated startup factory
-  selection and complete resume listener wiring remain pending.
+  selection and complete resume listener wiring remain pending. Source `bd2f1fc`
+  is pushed; native run `47534429213` was dispatched.
 - Reserved startup native run `47533828336` passed both architectures; logs
   confirm start expiry/drain and partial failure tests in
   `/tmp/wa-reserved-worker-start-native-pass.log`.

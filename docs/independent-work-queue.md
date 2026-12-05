@@ -13,6 +13,8 @@ no questions or blocked status while independent work remains.
   active consent are still necessary. Focused transport, authorization,
   inspection and packaging regression passed 50 tests, with a nonfatal SQLite
   ResourceWarning. Final lifecycle/executor wiring remains unfinished.
+  Source `92f8493` is pushed; native run `47525443820` is pending. The 16-test
+  authorization module also passed after adding foreign-approval rejection.
 - Composed continuity native run `47524687416` at `673bdc7` passed ARM64 and
   AMD64; both logs explicitly confirm metadata bracketing, drift and expiry
   rejection. Log: `/tmp/wa-composed-continuity-native-pass.log`.

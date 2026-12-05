@@ -1848,3 +1848,11 @@ Generated parents now derive health activation from validated private files and
 managed observation binding, clearing inherited enable flags. [Activation contract](ha-cloud-implementation-plan.md#generated-parent-health-activation--source-only).
 Eight local parent tests and six package tests pass; root-native activation checks
 are pending. Prior full local inventory regression completed: 946 tests, 67 skips.
+
+
+State readers now distinguish a recreated maintenance cycle from unchanged
+counters, using internal IPC protocol 3 and a private cycle fingerprint.
+[Continuity contract](ha-cloud-implementation-plan.md#maintenance-cycle-continuity-during-state-reads--source-only).
+Local related tests pass; root/native continuity acceptance remains pending. External
+account observation still lacks the cycle evidence needed by production preflight.
+Health preservation inventory passed native run `47493201113` on both architectures.

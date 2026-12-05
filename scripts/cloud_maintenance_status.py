@@ -3,6 +3,7 @@
 Explicit private socket/token/account and peer UID bindings. No provisioning,
 SQLite reopen, recovery, status-file cache, administrative mutation or retries.
 """
+import hashlib
 import hmac
 import http.client
 import json
@@ -46,9 +47,11 @@ class MaintenanceStatusRPC:
             try:
                 if self._gate.owner is None or self._gate.db is None or self._gate.account!=self.account:raise ValueError()
                 state=self._gate.status()
+                cycle=json.dumps([self.account,state['maintenance_id']],separators=(',',':')).encode()
+                cycle_fingerprint=hmac.new(self._token.encode(),b'wa-maintenance-cycle-v1\0'+cycle,hashlib.sha256).hexdigest()
                 state=_maintenance({k:state[k] for k in FIELDS})
             finally:self._gate.lock.release()
-            return json.dumps(dict(protocol=2,account=self.account,nonce=value['nonce'],maintenance=state,
+            return json.dumps(dict(protocol=3,account=self.account,nonce=value['nonce'],maintenance=state,cycle_fingerprint=cycle_fingerprint,
                 execution_authorized=False,live_barrier_verified=False),separators=(',',':')).encode()
         except Exception:
             raise AccountObservationError('Maintenance status unavailable or denied') from None
@@ -166,10 +169,10 @@ class MaintenanceStatusClient:
             raw=response.read(int(lengths[0])+1)
             if len(raw)!=int(lengths[0]) or time.monotonic()>=deadline:raise ValueError()
             value=_decode(raw)
-            if (type(value) is not dict or set(value)!={'protocol','account','nonce','maintenance','execution_authorized','live_barrier_verified'}
-                    or type(value['protocol']) is not int or value['protocol']!=2 or value['account']!=self._account
-                    or value['nonce']!=nonce or value['execution_authorized'] is not False or value['live_barrier_verified'] is not False):raise ValueError()
-            return _maintenance(value['maintenance'])
+            if (type(value) is not dict or set(value)!={'protocol','account','nonce','maintenance','cycle_fingerprint','execution_authorized','live_barrier_verified'}
+                    or type(value['protocol']) is not int or value['protocol']!=3 or value['account']!=self._account
+                    or not _hex(value['cycle_fingerprint'],64) or value['nonce']!=nonce or value['execution_authorized'] is not False or value['live_barrier_verified'] is not False):raise ValueError()
+            return dict(_maintenance(value['maintenance']),cycle_fingerprint=value['cycle_fingerprint'])
         except Exception:raise AccountObservationError('Bound maintenance status unavailable') from None
         finally:
             if timer:timer.cancel()

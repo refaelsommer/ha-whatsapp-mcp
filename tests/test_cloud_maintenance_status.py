@@ -32,10 +32,22 @@ class StatusProtocolTests(unittest.TestCase):
         self.assertEqual(result['maintenance']['phase'],'held')
         self.assertEqual(result['maintenance']['active'],1)
         self.assertEqual(result['maintenance']['supervision_active'],1)
-        self.assertEqual(result['protocol'],2)
+        self.assertEqual(result['protocol'],3)
         self.assertFalse(result['live_barrier_verified'])
         with self.assertRaises(MaintenanceError):self.gate.admit('write_fixture','original_call')
         self.gate.finish('runtime_fixture')
+
+    def test_cycle_fingerprint_changes_without_counter_changes_and_hides_identifier(self):
+        body=json.dumps(dict(operation='status',nonce='a'*32)).encode()
+        first=json.loads(self.rpc.call('t'*32,body))
+        self.assertEqual(first['cycle_fingerprint'],json.loads(self.rpc.call('t'*32,body))['cycle_fingerprint'])
+        self.gate.release_after_review('initial_setup','a'*64)
+        self.gate.drain('private_new_cycle');self.gate.hold('private_new_cycle')
+        second=json.loads(self.rpc.call('t'*32,body))
+        self.assertEqual(first['maintenance'],second['maintenance'])
+        self.assertNotEqual(first['cycle_fingerprint'],second['cycle_fingerprint'])
+        self.assertNotIn('private_new_cycle',json.dumps(second))
+        self.assertEqual(len(second['cycle_fingerprint']),64)
 
     def test_wrong_token_mutations_account_selection_and_duplicate_fields_denied(self):
         before=self.gate.status()

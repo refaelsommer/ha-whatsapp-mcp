@@ -152,6 +152,18 @@ class AccountStateReaderTests(unittest.TestCase):
             with self.assertRaises(AccountObservationError):self.reader()
         self.assertEqual(len(calls),2)
 
+    def test_new_hold_cycle_between_file_passes_is_not_mistaken_for_same_hold(self):
+        calls=[]
+        def collect(*args,**kwargs):
+            value=fingerprint_files(*args,**kwargs);calls.append(True)
+            if len(calls)==1:
+                self.gate.release_after_review('initial_setup','a'*64)
+                self.gate.drain('different_cycle');self.gate.hold('different_cycle')
+            return value
+        with patch('cloud_account_state_reader.fingerprint_files',side_effect=collect):
+            with self.assertRaises(AccountObservationError):self.reader()
+        self.assertEqual(len(calls),2)
+
     def test_deadline_and_lock_contention_fail_without_empty_success(self):
         clock=iter([0,2])
         with self.assertRaises(AccountObservationError):self.make_reader(monotonic=lambda:next(clock))()

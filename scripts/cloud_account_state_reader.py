@@ -100,7 +100,8 @@ class AccountStateReader:
                     raise ValueError()
                 after = self._gate.status()
                 fields = ('phase','active','supervision_active','unknown','completed')
-                if any(before[k] != after[k] for k in fields):
+                cycle_field='cycle_fingerprint' if type(self._gate) is MaintenanceStatusClient else 'maintenance_id'
+                if before[cycle_field]!=after[cycle_field] or any(before[k] != after[k] for k in fields):
                     raise ValueError()
                 encoded = json.dumps(dict(account=self._account,inventory_digest=self.inventory_digest,
                     protected_state=first),sort_keys=True,separators=(',',':')).encode()

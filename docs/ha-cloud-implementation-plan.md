@@ -7283,3 +7283,30 @@ cloud credential and token reuse; they skip locally and await native execution.
 The preceding full local inventory regression passed 946 tests (879 passed,
 67 Linux/root skips). Current parent activation is not deployed; matching profiles,
 approved rollout and full phase-aware preflight still remain.
+
+
+## Maintenance-cycle continuity during state reads — source only
+
+Review found that identical phase/counters do not establish the same maintenance
+cycle: a hold can be released and recreated without changing those counters.
+The internal maintenance-owner IPC is now protocol 3. It returns a keyed, account-
+bound `cycle_fingerprint` alongside the existing counters. The raw maintenance ID
+is never returned. The fingerprint is stable for the same cycle/credential and
+changes for a different cycle. Clients require the exact new protocol and digest
+shape; an old response cannot silently satisfy the new contract.
+
+`AccountStateReader` compares the cycle before and after its file passes: direct
+local gate reads use the owner ID, private socket reads use the fingerprint. It
+rejects a changed cycle even if all counters and file bytes match. The external
+account-observation protocol remains 4 and its existing response shape is unchanged;
+this change does not yet expose cycle evidence to the rollout coordinator.
+
+Local maintenance-status tests passed (17 cases, 8 Linux skips); observation tests
+passed (45 cases, 18 Linux/root skips). New tests exercise a real release/rehold with
+unchanged counters and reader rejection when that transition occurs between file
+passes. The reader case requires native root execution. Matching status-owner/client
+source is required; mixed protocol versions fail closed. No live IPC was changed.
+
+Private-health preservation native run `47493201113` passed on ARM64 and AMD64,
+including the optional health-file mutation/ownership/redaction test. Current
+cycle-continuity native validation and external preflight composition remain open.

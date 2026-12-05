@@ -186,6 +186,6 @@ The approval call verifies this operator record against the registered account a
 
 ### Two-account cutover verification
 
-On December 5, 2026 both existing sessions were restored into the reserved dashboard slots. After the combined app restarted, its dashboard reported both slots logged in and the shared tunnel client running. The combined app is configured to start on boot. The two legacy account apps and pilot gateway are stopped with manual startup for rollback. Independent cloud discovery of both account-qualified catalogs remains pending.
+On December 5, 2026 both existing sessions were restored into the reserved dashboard slots. After the combined app restarted, its dashboard reported both slots logged in and the shared tunnel client running. The combined app is configured to start on boot. The two legacy account apps and pilot gateway are stopped with manual startup for rollback. Dot independently discovered 12 Person A tools and 11 Person B tools through the same plugin. Only Person A exposed editing. This discovery did not execute either worker or update saved automations.
 
 The alias importer preserves the registry bytes when a manual tag and an automatic tag identify the same chat. The existing watch registry gives the manual tag precedence for signals. An alias that points to different chats across the two maps still blocks import.

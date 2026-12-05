@@ -5,21 +5,12 @@ acting; follow the linked contracts for aliases and large media. Account names
 are generic. Never infer the account from a contact's name or reuse another
 account's token, aliases or approvals.
 
-**During the dashboard migration**, the two private plugins below still serve the existing accounts. Adding a dashboard account pairs a WhatsApp device. Cloud access also requires an account-specific policy and a published route. Switch an automation to the shared plugin only after its account and operations pass independent discovery and acceptance. [Migration status](multi-account.md)
-
 ## First connection from a new Dot
 
-1. In the authorized ChatGPT workspace, discover the two private plugins named
-   **Person A Connectivity Pilot** and **Person B Connectivity Pilot**. If either
-   is missing, have the workspace operator connect that private plugin to Dot.
-   For a different ChatGPT account, follow the [workspace setup runbook](cloud-account-migration.md).
-   WhatsApp pairing and Google credentials belong on HA. Dot needs neither.
-2. List the tools in each plugin independently. In this installation the runtime
-   prefixes are `mcp__codex_apps__person_a_connectivity_pilot_` and
-   `mcp__codex_apps__person_b_connectivity_pilot_`. Append the discovered tool
-   suffix to the matching prefix. Read its current description, schema and scope.
-   If HA exposes a tool that Dot cannot discover, have the operator refresh that
-   private plugin's catalog; rediscover in Dot after the refresh.
+1. In the authorized workspace, discover the private plugin connected to the shared tunnel. In the migrated installation its display name is **Person A Connectivity Pilot**. That single plugin serves both accounts. For another workspace, follow the [workspace setup runbook](cloud-account-migration.md).
+2. Select the account from the automation or authenticated invocation. Within the shared plugin, use its discovered account-qualified operation, for example `person_a__list_messages` or `person_b__list_messages`. Both appear under the same client namespace. Read each runtime schema before calling it. The operation name selects the account. Keep aliases, approvals, message IDs and job IDs with their originating account.
+
+   Dot independently discovered 23 tools on December 5, 2026. Both accounts exposed `list_messages`, `message_context`, `group_info`, `typing`, `send_message`, `send_poll`, `send_media`, `drive_begin`, `drive_commit`, `drive_status` and `approve_invoked_chat`. Only Person A exposed `edit_message`. A newly paired account requires its own policy and published route. Treat any missing operation as unavailable. Discovery verifies the catalog. A completed operation requires its own result.
 3. On a Slack invocation, select the account in the event and keep its AUTO tag
    with that account throughout the request. Use the owner's recorded chat-name
    confirmation and write approval, or request them once for a newly invoked chat.

@@ -189,15 +189,6 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             if lists and ref in lists.base:
                 selected = parse_qs(self.path.partition('?')[2]).get('list', ['names'])[0]
                 content += self.signal_panel(ref, name, 'chats' if selected == 'chats' else 'names')
-            if ref in getattr(self.server, 'approval_routes', set()):
-                generation = self.server.accounts.generation(ref)
-                content += (f'<section class="panel"><h2>Approve an invoked chat</h2><form method="post" action="../approve/{ref}">'
-                            f'<input type="hidden" name="token" value="{self.server.form_token}">'
-                            f'<input type="hidden" name="generation" value="{escape(generation, quote=True)}">'
-                            '<label>Invocation alias <input name="alias" required></label>'
-                            '<label>Verified WhatsApp chat ID <input name="jid" required></label>'
-                            '<p>Authorize bounded reads, quoted context and text replies for this chat.</p>'
-                            '<button>Issue approval reference</button></form></section>')
             if self.server.workers.removable(ref):
                 content += (f'<section class="panel danger"><h2>Danger zone</h2><a href="../delete/{ref}">Delete account</a>'
                             '<p>Permanently remove this account and its local data from this app.</p></section>')

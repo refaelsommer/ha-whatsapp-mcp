@@ -1,3 +1,7 @@
+## 0.0.15
+
+- Remove the separate chat approval form from the account page.
+
 ## 0.0.14
 
 - Manage invocation names and configured chat IDs in the account dashboard. Each removal requires confirmation.

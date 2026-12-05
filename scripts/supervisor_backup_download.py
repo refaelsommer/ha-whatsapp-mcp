@@ -63,7 +63,7 @@ class SupervisorBackupDownloadTransport:
             sockets.append(conn.sock)
             check()
             conn.request('GET', self._route, headers={'Authorization': 'Bearer ' + self._token,
-                'Accept': 'application/x-tar', 'Accept-Encoding': 'identity', 'Connection': 'close'})
+                'Accept': 'application/tar', 'Accept-Encoding': 'identity', 'Connection': 'close'})
             response = conn.getresponse()
             check()
             if response.status != 200:
@@ -78,7 +78,7 @@ class SupervisorBackupDownloadTransport:
                     or len(lengths[0]) > 16 or int(lengths[0]) != self._size
                     or transfers or values('content-range')
                     or values('content-encoding') not in ([], ['identity'])
-                    or values('content-type') != ['application/x-tar']):
+                    or values('content-type') != ['application/tar']):
                 raise ValueError()
             digest = hashlib.sha256()
             received = 0

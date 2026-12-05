@@ -3267,6 +3267,9 @@ flags; these files do not attest a running image or approve an operation.
 The native TLS composition fixture now initializes and reloads these private
 bindings, preserves the same HMAC key across reviewed artifact-profile changes,
 and retains drift/isolation/redaction checks. One local non-root rejection test
-passes; four root-specific cases and full TLS composition await native validation.
+passes. Native run `47471199398` passed all five cases and full three-role TLS
+composition on amd64 and arm64, exact source
+`fdc3d9d121873545d18fefe586ed64ae9137a2d2`, including artifact-only preservation,
+stale-profile denial, drift, isolation and redaction.
 Wiring these files into the installer transaction and HA operator lifecycle remains
 open; no live credentials, HA files, plugin settings or permissions changed.

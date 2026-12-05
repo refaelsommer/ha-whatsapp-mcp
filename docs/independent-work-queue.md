@@ -1088,6 +1088,8 @@ or cloud-visible management method exists.
 
 - [x] Add root-private operator endpoint binding initialization/loading and construct
   the existing remote preservation collector with independently supplied profiles.
-  Local non-root denial passes; four root cases/TLS composition pending native CI.
+  Local non-root denial passes. Native run `47471199398` passed all five cases
+  and full TLS composition on amd64/arm64, exact source
+  `fdc3d9d121873545d18fefe586ed64ae9137a2d2`.
 - [ ] Connect explicit binding creation/loading to the installer transaction and
   operator lifecycle without permitting caller-supplied approval or image identity.

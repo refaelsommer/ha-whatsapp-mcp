@@ -123,7 +123,7 @@ def private_backup_stage(directory):
 
 
 def acquire_backup_review(token, backup_slug, bindings, *, directory, location,
-                          created_after, created_before, password,required_files=None,source_manifest=None,stop=None):
+                          created_after, created_before, password,required_files=None,source_manifest=None,stop=None,require_data_coverage=False):
     """Read one explicitly selected protected copy and return evidence after cleanup.
 
     Requires operator-approved backup-read/key access. Internal HTTP and a hash
@@ -139,6 +139,7 @@ def acquire_backup_review(token, backup_slug, bindings, *, directory, location,
         def check():
             if stop is not None and stop.is_set():raise ValueError()
         check()
+        if type(require_data_coverage) is not bool:raise ValueError()
         if type(password) is not str or not 0 < len(password) <= 4096:
             raise ValueError()
         # Freeze caller bindings; neither network activity nor callbacks may
@@ -149,7 +150,7 @@ def acquire_backup_review(token, backup_slug, bindings, *, directory, location,
         # The trusted provider must perform bounded fresh source collection. A
         # caller-selected JSON manifest is never silently treated as live state.
         required=_required_files(source_manifest() if source_manifest is not None else required_files)
-        if source_manifest is not None and required is None:raise ValueError()
+        if (source_manifest is not None or require_data_coverage) and required is None:raise ValueError()
         check()
         metadata_io = SupervisorBackupReviewTransport(token, backup_slug)
         def review():
@@ -168,12 +169,13 @@ def acquire_backup_review(token, backup_slug, bindings, *, directory, location,
             sink.flush()
             os.fsync(sink.fileno())
             verified = verify_backup_in_worker(path, backup_slug, bound,
-                copied['archive_sha256'], password=password,required_files=required,**({'stop':stop} if stop is not None else {}))
+                copied['archive_sha256'], password=password,required_files=required,require_data_coverage=require_data_coverage,**({'stop':stop} if stop is not None else {}))
             check()
             after = review()
             check()
             if source_manifest is not None and _required_files(source_manifest())!=required:raise ValueError()
-            if (verified.get('required_content_verified',False) is not (required is not None)
+            if (verified.get('data_file_coverage_verified') is not require_data_coverage
+                    or verified.get('required_content_verified',False) is not (required is not None)
                     or before['metadata_digest'] != after['metadata_digest']
                     or verified['archive_bytes'] != before['size_bytes']
                     or copied['archive_bytes'] != before['size_bytes']
@@ -186,14 +188,14 @@ def acquire_backup_review(token, backup_slug, bindings, *, directory, location,
                 authenticated_encryption_verified=verified['authenticated_encryption_verified'],
                 source_authenticated=False, recovery_verified=False, execution_authorized=False,
                 temporary_copy_removed=True, plaintext_written=False,required_content_verified=required is not None,
-                source_content_stable=source_manifest is not None)
+                source_content_stable=source_manifest is not None,data_file_coverage_verified=require_data_coverage)
         return result
     except Exception:
         raise BackupAcquisitionError('Bound backup acquisition unavailable or inconsistent') from None
 
 
 def acquire_approved_backup_review(token, backup_slug, bindings, *, source, directory,
-                                   location, created_after, created_before, password, stop=None):
+                                   location, created_after, created_before, password, stop=None,require_data_coverage=False):
     """Pin approved parent/cycle/config evidence across the entire backup read.
 
     Source sessions span both fresh file collections. Matching file bytes alone
@@ -206,6 +208,6 @@ def acquire_approved_backup_review(token, backup_slug, bindings, *, source, dire
         with source.session(stop=stop) as collect:
             return acquire_backup_review(token, backup_slug, bindings, directory=directory,
                 location=location, created_after=created_after, created_before=created_before,
-                password=password, source_manifest=collect, stop=stop)
+                password=password, source_manifest=collect, stop=stop,require_data_coverage=require_data_coverage)
     except Exception:
         raise BackupAcquisitionError('Approved backup acquisition unavailable or changed') from None

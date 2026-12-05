@@ -94,7 +94,7 @@ def _required_permissions(key, mode):
 
 def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=None,
                           max_archive_bytes=2_000_000_000,max_plaintext_bytes=4_000_000_000,
-                          max_members=100000,timeout=120,monotonic=time.monotonic,required_files=None):
+                          max_members=100000,timeout=120,monotonic=time.monotonic,required_files=None,require_data_coverage=False):
     """Verify a caller-bound private copy without opening any other source.
 
     Expected hash and role identities must come from trusted acquisition/state;
@@ -103,6 +103,7 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
     """
     try:
         required=_required_files(required_files)
+        if type(require_data_coverage) is not bool or (require_data_coverage and required is None):raise ValueError()
         from securetar import SecureTarDecryptStream, SecureTarHeader, SecureTarRootKeyContext
         if version('securetar')!='2026.10.0':raise ValueError()
         if (not identifier(backup_slug) or type(bindings) is not dict or set(bindings)!=set(COMPONENTS)
@@ -210,6 +211,8 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
                                     if not 0<=part.size<=max_plaintext_bytes:raise ValueError()
                                     files+=1;size=0
                                     expected=None if required is None else required[role].get(key)
+                                    if require_data_coverage and (key=='data' or (key.startswith('data/') and expected is None)):
+                                        raise ValueError()
                                     if expected is not None:
                                         if part.size!=expected['size']:raise ValueError()
                                         _required_permissions(key,part.mode)
@@ -250,6 +253,7 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
             archive_bytes=initial.st_size,plaintext_bytes=plain_bytes,components=results,
             authenticated_encryption_verified=all(v['cipher_version']==3 for v in results.values()),
             source_authenticated=False,recovery_verified=False,execution_authorized=False,
-            plaintext_written=False,required_content_verified=required is not None)
+            plaintext_written=False,required_content_verified=required is not None,
+            data_file_coverage_verified=require_data_coverage)
     except Exception:
         raise BackupArchiveError('Bound backup archive unavailable or inconsistent') from None

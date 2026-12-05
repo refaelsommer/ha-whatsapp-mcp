@@ -25,7 +25,7 @@ ROLES=('person-a','person-b','gateway')
 PASSWORD='synthetic-fixture-password-only'
 
 
-def create(path,payload,*,protected,compressed,cipher=3,file_mode=0o600,member_path='data/fixture.bin'):
+def create(path,payload,*,protected,compressed,cipher=3,file_mode=0o600,member_path='data/fixture.bin',extra_data_role=None):
     with SecureTarArchive(path,'w',password=PASSWORD if protected else None,create_version=cipher) as outer:
         for role in ROLES:
             name=role+'.tar'+('.gz' if compressed else '')
@@ -33,6 +33,9 @@ def create(path,payload,*,protected,compressed,cipher=3,file_mode=0o600,member_p
                 data=payload[role] if type(payload) is dict else payload
                 member=tarfile.TarInfo('./'+(member_path[role] if type(member_path) is dict else member_path));member.size=len(data);member.mode=file_mode
                 inner.addfile(member,io.BytesIO(data))
+                if role==extra_data_role:
+                    extra=tarfile.TarInfo('./data/unreviewed.bin');extra.size=1;extra.mode=0o600
+                    inner.addfile(extra,io.BytesIO(b'x'))
         metadata=json.dumps(dict(version=2,slug='fixture',type='partial',name='Synthetic only',
             date='2026-12-05T00:00:00Z',protected=protected,compressed=compressed,
             addons=[dict(slug=role,version='fixture') for role in ROLES])).encode()
@@ -270,6 +273,25 @@ def main():
             create(permission_path,payload,protected=True,compressed=True,file_mode=bad_mode)
             denied(permission_path,password=PASSWORD,required_files=permission_required)
         print('Required private archive permissions: disclosure/write/execute/setid/unreadable entries denied PASS')
+        coverage_archive=root/'data-coverage.tar'
+        create(coverage_archive,payload,protected=True,compressed=True)
+        coverage=verify(coverage_archive,password=PASSWORD,required_files=permission_required,require_data_coverage=True)
+        assert coverage['data_file_coverage_verified'] is True and not coverage['recovery_verified']
+        checked=verify_backup_in_worker(coverage_archive,'fixture',bindings,
+            hashlib.sha256(coverage_archive.read_bytes()).hexdigest(),password=PASSWORD,
+            required_files=permission_required,require_data_coverage=True)
+        assert checked==coverage
+        for role in ROLES:
+            create(coverage_archive,payload,protected=True,compressed=True,extra_data_role=role)
+            partial=verify(coverage_archive,password=PASSWORD,required_files=permission_required)
+            assert partial['data_file_coverage_verified'] is False
+            denied(coverage_archive,password=PASSWORD,required_files=permission_required,require_data_coverage=True)
+            try:verify_backup_in_worker(coverage_archive,'fixture',bindings,
+                hashlib.sha256(coverage_archive.read_bytes()).hexdigest(),password=PASSWORD,
+                required_files=permission_required,require_data_coverage=True)
+            except ValueError:pass
+            else:raise AssertionError('Worker accepted unreviewed data file')
+        print('Explicit data-file coverage: exact manifest accepted, extra account/gateway files rejected in archive and worker PASS')
         from cloud_whatsapp_schema import TABLE_COLUMNS
         device_ids={'person-a':'31600000001:7@s.whatsapp.net','person-b':'31600000002:9@s.whatsapp.net'}
         device_payload={'gateway':b'synthetic gateway'}
@@ -309,7 +331,7 @@ def main():
         expected|={'sqlite-'+mode+str(compressed)+'.tar'
             for mode in ('plain','v2','v3') for compressed in (False,True)}
         expected|={'managed-'+mode+str(compressed)+'.tar' for mode in ('plain','v2','v3') for compressed in (False,True)}
-        expected|={'managed-swapped.tar','device-identity.tar'}
+        expected|={'managed-swapped.tar','device-identity.tar','data-coverage.tar'}
         expected|={'sqlite-corrupt.tar','truncated.tar','corrupted.tar','malformed.tar','bad-permissions.tar'}
         assert {p.name for p in root.iterdir()}==expected
         assert all(p.is_file() and p.suffix=='.tar' for p in root.iterdir())

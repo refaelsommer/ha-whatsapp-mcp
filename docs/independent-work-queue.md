@@ -66,16 +66,19 @@ executed. This does not attest the binding source
 or certify recovery. The archive now emits an identifier-free identity-check
 count, validated by the parent against the private request, and rejects duplicate
 account device identities. Local backup suites passed 36 tests (one skip); these
-new report checks are running in `47511607478` at `62a789a`.
+new report checks passed both architectures in `47511607478` at `62a789a`.
 
 Recovery remains incomplete: source/account identity, complete restored inventory,
 UID/GID semantics, unknown-write protection and fresh held-state evidence must
 support the final preflight. Native archive/SQLite checks are not complete restore
 certification. Actual Pi cleanup/failure evidence and all live acceptance gates
 still require appropriately scoped approval. The archive currently permits extra
-regular files outside the requested manifest, so required-content success is not
-complete data inventory evidence. Strict archive coverage must be paired with a
-complete source roster; unknown files cannot be silently ignored.
+regular files outside the requested manifest by default. An explicit
+`require_data_coverage=True` option now rejects extra data files throughout
+acquisition/worker/archive verification and requires matching result evidence.
+Local backup suites passed 38 tests (one skip), with seven approved-session tests
+also passing; native coverage is pending. This archive check still must be paired
+with complete source enumeration and full restored-state verification.
 
 Current candidate runtime: both generated parents supervise controller,
 publisher, media and backend behind the default-off maintenance switch. Shutdown

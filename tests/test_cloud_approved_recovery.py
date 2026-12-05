@@ -79,6 +79,7 @@ class ApprovedRecoveryTests(unittest.TestCase):
                                              expected_device_jids=devices)
         devices['person-a']='mutated'
         def acquire(*args,**kwargs):
+            self.assertIs(kwargs['require_data_coverage'],True)
             first=kwargs['source_manifest']();second=kwargs['source_manifest']()
             self.assertEqual(first,second)
             self.assertEqual(first['person-a']['data/store/whatsapp.db']['device_jid'],'31600000001:7@s.whatsapp.net')
@@ -87,7 +88,7 @@ class ApprovedRecoveryTests(unittest.TestCase):
         with patch.object(self.preservation,'observe_approved_holds',return_value=self.evidence), \
              patch('cloud_backup_acquisition.acquire_backup_review',side_effect=acquire):
             value=acquire_approved_backup_review('token','fixture',{},source=collector,
-                directory='/private',location='local',created_after=1,created_before=2,password='fixture')
+                directory='/private',location='local',created_after=1,created_before=2,password='fixture',require_data_coverage=True)
         self.assertFalse(value['recovery_verified']);self.fixture.assert_released()
         self.assertEqual(len(self.fixture.calls),6)
 

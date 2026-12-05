@@ -38,7 +38,7 @@ class WorkerTests(unittest.TestCase):
             catalog=recovery_inventory(role,features,'a'*64)
             required[role]={'data/'+path:dict(size=1,sha256='b'*64,uid=item['owner']) for path,item in catalog['inventory'].items()}
         report=dict(result='bound_archive_read_verified',source_authenticated=False,recovery_verified=False,
-                    execution_authorized=False,plaintext_written=False,required_content_verified=True,
+                    execution_authorized=False,plaintext_written=False,required_content_verified=True,data_file_coverage_verified=False,
                     components={role:dict(required_files_verified=len(required[role]),required_absences_verified=0,
                                           sqlite_files_verified=0,device_identities_verified=0) for role in roles})
         with patch('cloud_backup_worker.sys.platform','linux'),patch('cloud_backup_worker._exchange',return_value=json.dumps(report).encode()) as exchange:
@@ -114,7 +114,7 @@ class WorkerTests(unittest.TestCase):
         required={r:{'data/state':dict(size=1,sha256='a'*64)} for r in roles}
         report=dict(result='bound_archive_read_verified',source_authenticated=False,
             recovery_verified=False,execution_authorized=False,plaintext_written=False,
-            required_content_verified=True,components={r:dict(required_files_verified=1,required_absences_verified=0,sqlite_files_verified=0,device_identities_verified=0) for r in roles})
+            required_content_verified=True,data_file_coverage_verified=False,components={r:dict(required_files_verified=1,required_absences_verified=0,sqlite_files_verified=0,device_identities_verified=0) for r in roles})
         with patch('cloud_backup_worker.sys.platform','linux'),patch('cloud_backup_worker._exchange') as exchange:
             exchange.return_value=json.dumps(report).encode()
             self.assertEqual(verify_backup_in_worker('/fixture','fixture',{},'a'*64,required_files=required),report)
@@ -137,7 +137,7 @@ class WorkerTests(unittest.TestCase):
         required['person-a']={path:dict(size=1024,sha256='b'*64,sqlite=True,device_jid=device)}
         for suffix in ('-wal','-shm','-journal'):required['person-a'][path+suffix]={'absent':True}
         report=dict(result='bound_archive_read_verified',source_authenticated=False,recovery_verified=False,
-            execution_authorized=False,plaintext_written=False,required_content_verified=True,
+            execution_authorized=False,plaintext_written=False,required_content_verified=True,data_file_coverage_verified=False,
             components={r:dict(required_files_verified=1,required_absences_verified=3 if r=='person-a' else 0,
                 sqlite_files_verified=1 if r=='person-a' else 0,
                 device_identities_verified=1 if r=='person-a' else 0) for r in roles})
@@ -152,6 +152,28 @@ class WorkerTests(unittest.TestCase):
                 exchange.return_value=json.dumps(changed).encode()
                 with self.subTest(count=count),self.assertRaises(BackupWorkerError):
                     verify_backup_in_worker('/fixture','fixture',{},'a'*64,required_files=required)
+
+    def test_complete_data_coverage_request_must_have_manifest_and_matching_result(self):
+        required={r:{'data/state':dict(size=1,sha256='a'*64)} for r in ('person-a','person-b','gateway')}
+        report=dict(result='bound_archive_read_verified',source_authenticated=False,recovery_verified=False,
+            execution_authorized=False,plaintext_written=False,required_content_verified=True,
+            data_file_coverage_verified=True,components={r:dict(required_files_verified=1,
+                required_absences_verified=0,sqlite_files_verified=0,device_identities_verified=0) for r in required})
+        with patch('cloud_backup_worker.sys.platform','linux'),patch('cloud_backup_worker._exchange') as exchange:
+            for options in ({'require_data_coverage':True},{'require_data_coverage':1,'required_files':required}):
+                with self.assertRaises(BackupWorkerError):verify_backup_in_worker('/fixture','fixture',{},'a'*64,**options)
+            exchange.assert_not_called()
+            exchange.return_value=json.dumps(report).encode()
+            self.assertEqual(verify_backup_in_worker('/fixture','fixture',{},'a'*64,
+                required_files=required,require_data_coverage=True),report)
+            self.assertIs(json.loads(exchange.call_args.args[1])['request']['require_data_coverage'],True)
+            for flag in (None,False,1):
+                changed=dict(report)
+                if flag is None:del changed['data_file_coverage_verified']
+                else:changed['data_file_coverage_verified']=flag
+                exchange.return_value=json.dumps(changed).encode()
+                with self.assertRaises(BackupWorkerError):verify_backup_in_worker('/fixture','fixture',{},'a'*64,
+                    required_files=required,require_data_coverage=True)
 
     def test_rejects_invalid_options(self):
         for options in ({'wall_seconds':float('nan')}, {'cpu_seconds':True}, {'memory_bytes':1}):

@@ -241,7 +241,7 @@ explicit-result-count change is a separate run (`47511607478`) and remains pendi
 
 ### Remaining inventory gate
 
-The current archive reader verifies every requested file but permits additional
+By default the archive reader verifies every requested file but permits additional
 regular files. Therefore `required_content_verified` is not complete `/data`
 coverage. A final recovery preflight must distinguish requested-content checks
 from complete inventory verification: reject unreviewed data files, retain all
@@ -249,4 +249,39 @@ required sidecar absences, and compare the reviewed source roster across the
 same held backup interval. Metadata outside `/data` needs its own binding; an
 archive file-count equality alone cannot authenticate the source or certify all
 restored directory ownership/modes. No unknown file should be silently ignored,
-removed or added to a trusted exclusion list. This gate remains unimplemented.
+removed or added to a trusted exclusion list. The archive-side regular-file gate is now implemented as described below;
+complete source enumeration and full restored-state verification remain unfinished.
+
+
+## Explicit archive data-file coverage — candidate
+
+Trusted operator calls may set `require_data_coverage=True` in
+`acquire_approved_backup_review`, `acquire_backup_review`, `verify_backup_in_worker`
+or `verify_backup_archive`. A reviewed manifest is required. The option is a
+strict boolean and follows the existing private worker request; it is not an MCP
+parameter or authorization to collect new sources.
+
+With this option, each regular archive member under `data/` must occur in that
+component's reviewed manifest. A regular file named `data` is rejected. Existing
+hash, missing-file, explicit absence, permissions, schema and identity checks
+still apply. Any extra regular data file causes a generic failure without returning
+its path or content. The acquisition path still removes its temporary archive on
+failure. The result explicitly reports `data_file_coverage_verified`; parent and
+acquisition code require the exact requested boolean, so missing or downgraded
+evidence cannot satisfy a strict request. Default false retains partial-manifest
+review and makes no coverage claim.
+
+This covers regular files in the archive's data namespace only. It does not prove
+that the source roster was complete, certify empty directories/ownership, validate
+metadata outside `data/`, perform a restore or authorize execution. Source roster
+collection and final preflight must establish those other requirements separately;
+`source_authenticated` and `recovery_verified` stay false.
+
+Local backup suites passed 38 tests (one platform skip), and seven approved-source
+session tests passed. Native fixtures now test exact coverage and an unexpected
+file in each of Person A, Person B and gateway through both the encrypted reader
+and bounded worker; that native result is pending.
+
+Separately, native run `47511607478` at `62a789a` passed both architectures for
+explicit device-identity result counts, worker evidence checks and duplicate-device
+rejection. It predates the data-file coverage option.

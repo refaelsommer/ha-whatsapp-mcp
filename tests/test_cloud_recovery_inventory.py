@@ -33,6 +33,17 @@ class RecoveryInventoryTests(unittest.TestCase):
         self.assertNotIn('store/whatsapp.db',gateway['inventory'])
         self.assertNotIn('cloud-media/ledger/media.sqlite3',gateway['inventory'])
 
+    def test_revision_two_keeps_disabled_feature_lock_files_explicit(self):
+        for role in ('person-a','person-b','gateway'):
+            catalog=recovery_inventory(role,{} if role=='gateway' else dict.fromkeys(FEATURES,False),'a'*64)
+            self.assertEqual(catalog['inventory_revision'],2)
+            locks={p:v for p,v in catalog['inventory'].items() if p.endswith('.lock')}
+            self.assertEqual(len(locks),1 if role=='gateway' else 4)
+            for path,item in locks.items():
+                self.assertTrue(item['optional']);self.assertFalse(item['public'])
+                self.assertEqual(item['owner'],0 if path.endswith('supervisor.lock') else 65532)
+            if role!='gateway':self.assertEqual(locks['cloud-media/supervisor.lock']['parent_owner'],65532)
+
     def manifest(self):
         return {role:{'data/state':dict(size=1024,sha256='a'*64),
             **{'data/state'+suffix:{'absent':True} for suffix in ('-wal','-shm','-journal')}} for role in ROLES}

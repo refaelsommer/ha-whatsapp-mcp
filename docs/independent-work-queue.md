@@ -7,7 +7,7 @@ no questions or blocked status while independent work remains.
 
 ## Engineering that can proceed without Dot
 
-Current focus: validate combined private provider provisioning, complete trusted
+Current focus: complete the recovery inventory and trusted
 recovery preflight and execution activation. Keep the full supported-tool, invocation,
 media and Mac-off acceptance requirements intact.
 
@@ -77,8 +77,17 @@ regular files outside the requested manifest by default. An explicit
 `require_data_coverage=True` option now rejects extra data files throughout
 acquisition/worker/archive verification and requires matching result evidence.
 Local backup suites passed 38 tests (one skip), with seven approved-session tests
-also passing; native coverage is pending. This archive check still must be paired
+also passing; native coverage passed both architectures in `47512071161` at
+`e22c953`. This archive check still must be paired
 with complete source enumeration and full restored-state verification.
+
+Recovery inventory revision 2 now includes persistent gate, invocation, media
+ledger and supervisor lock files. Exact path-set validation rejects old source
+responses; matching operator/runtime candidates are required. The root-owned
+supervisor lock has an explicit service-owned parent declaration, with private
+leaf and traversal checks retained. Local recovery suite: 51 tests, 46 passes,
+five skips; actual mixed-UID acceptance is pending native execution. See
+[recovery layout](cloud-recovery-layout.md) for compatibility and remaining scope.
 
 Current candidate runtime: both generated parents supervise controller,
 publisher, media and backend behind the default-off maintenance switch. Shutdown

@@ -14,6 +14,15 @@ def recovery_inventory(account,features,artifact_digest,*,root_owner=0):
     # A restore must retain its reviewed software binding too, even though that
     # binding deliberately does not participate in configuration drift hashes.
     result['cloud-observation/startup.json']=dict(owner=0,optional=True,public=False)
+    # Revision 2 accounts for persistent regular lock files. They are hashed,
+    # never ignored as empty or used to infer a live process after restore.
+    result['cloud-maintenance/gate/owner.lock']=dict(owner=65532,optional=True,public=False)
+    if account!='gateway':
+        for path in ('cloud-maintenance/invocations/owner.lock','cloud-media/ledger/owner.lock'):
+            result[path]=dict(owner=65532,optional=True,public=False)
+        # configure_media runs in the root supervisor before service children.
+        # Its containing directory is deliberately chowned to the service UID.
+        result['cloud-media/supervisor.lock']=dict(owner=0,parent_owner=65532,optional=True,public=False)
     databases=[]
     def database(path,required):
         databases.append(path)
@@ -25,7 +34,7 @@ def recovery_inventory(account,features,artifact_digest,*,root_owner=0):
         database('store/whatsapp.db',True)
         database('cloud-maintenance/invocations/invocations.sqlite3',features['publisher'])
         database('cloud-media/ledger/media.sqlite3',features['media'])
-    return dict(account=account,profile_digest=profile['profile_digest'],inventory=result,
+    return dict(account=account,profile_digest=profile['profile_digest'],inventory_revision=2,inventory=result,
                 sqlite_paths=databases,inventory_complete=False,execution_authorized=False)
 
 

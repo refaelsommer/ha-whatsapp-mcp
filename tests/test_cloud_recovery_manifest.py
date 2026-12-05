@@ -89,6 +89,27 @@ class RecoveryManifestTests(unittest.TestCase):
         with patch('cloud_recovery_manifest.os.read',side_effect=replace):
             with self.assertRaises(RecoveryManifestError):self.collect()
 
+    @unittest.skipUnless(os.getuid()==0, 'requires actual root/service ownership')
+    def test_root_lock_in_service_directory_requires_explicit_parent_owner(self):
+        parent=self.data/'cloud-media';parent.mkdir(mode=0o700);os.chown(parent,65532,65532)
+        lock=parent/'supervisor.lock';lock.write_bytes(b'');lock.chmod(0o600)
+        self.inventory={'cloud-media/supervisor.lock':dict(owner=0,optional=False)}
+        with self.assertRaises(RecoveryManifestError):self.collect()
+        self.inventory['cloud-media/supervisor.lock']['parent_owner']=65532
+        self.assertEqual(self.collect()['required_files']['data/cloud-media/supervisor.lock'],
+                         dict(size=0,sha256=hashlib.sha256(b'').hexdigest()))
+        os.chown(lock,65532,65532)
+        with self.assertRaises(RecoveryManifestError):self.collect()
+        os.chown(lock,0,0);os.chown(parent,65531,65531)
+        with self.assertRaises(RecoveryManifestError):self.collect()
+        os.chown(parent,65532,65532);parent.chmod(0o777)
+        with self.assertRaises(RecoveryManifestError):self.collect()
+
+    def test_invalid_explicit_parent_owner_is_rejected(self):
+        for value in (True,-1,'0',None):
+            self.inventory['state.sqlite']['parent_owner']=value
+            with self.assertRaises(RecoveryManifestError):self.collect()
+
     def test_clock_regression_and_expired_budget_rejected(self):
         for next_value in (-1,301):
             times=iter([0,next_value])

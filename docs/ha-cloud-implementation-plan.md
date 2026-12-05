@@ -8296,3 +8296,20 @@ Event.set/signal-handler lock hazard; the failed suite did not capture its stack
 Maintenance signal handlers now use lock-free main-thread flags and 50 ms polling,
 preserving parent acknowledgement and admission rules. Ten daemon tests (one
 platform skip) and 16 supervisor tests pass; full and native reruns are pending.
+
+
+### Recovery coverage and persistent locks — December 5
+
+Native run `47512071161` at `e22c953` passed both architectures, verifying explicit
+archive data-file coverage through the encrypted reader and bounded worker.
+Source review then found persistent lock files absent from the recovery inventory.
+Revision 2 adds all four known account locks (gateway has the gate lock only),
+with explicit root-file/service-parent ownership for the media supervisor lock.
+The exact-path response check rejects earlier recovery manifests. This requires
+matched candidate runtime and operator code; published 0.1.35 / 0.0.13 and installed
+0.1.30 / 0.0.8 are unchanged. No live calls or notifications were made.
+
+Local recovery tests: 51 run, 46 passes and five platform/root skips. New native
+mixed-UID tests are pending. Full source enumeration, restored directory/GID
+checks, final preflight and the remaining owner-approved production/Dot acceptance
+are still required. This is not recovery certification or goal completion.

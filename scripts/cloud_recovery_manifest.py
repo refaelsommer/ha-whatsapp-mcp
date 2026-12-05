@@ -39,9 +39,11 @@ def collect_recovery_files(root,account,inventory,status,expected_cycle,*,root_o
         for name,item in inventory.items():
             if (type(name) is not str or not 0<len(name)<=507 or '\\' in name or '\0' in name
                     or any(p in ('','.','..') for p in name.split('/'))
-                    or type(item) is not dict or set(item) not in ({'owner','optional'},{'owner','optional','public'})
+                    or type(item) is not dict or not {'owner','optional'}<=set(item)<= {'owner','optional','public','parent_owner'}
                     or type(item.get('public',False)) is not bool
-                    or type(item['owner']) is not int or item['owner']<0 or type(item['optional']) is not bool):raise ValueError()
+                    or type(item['owner']) is not int or item['owner']<0
+                    or type(item.get('parent_owner',item['owner'])) is not int
+                    or item.get('parent_owner',item['owner'])<0 or type(item['optional']) is not bool):raise ValueError()
             entries[name]=dict(item)
         path=Path(root)
         if not path.is_absolute() or path!=path.resolve(strict=True):raise ValueError()
@@ -77,7 +79,7 @@ def collect_recovery_files(root,account,inventory,status,expected_cycle,*,root_o
                         parts=name.split('/')
                         for part in parts[:-1]:
                             next_fd=os.open(part,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=parent)
-                            os.close(parent);parent=next_fd;directory(parent,{root_owner,item['owner']})
+                            os.close(parent);parent=next_fd;directory(parent,{root_owner,item.get('parent_owner',item['owner'])})
                         fd=os.open(parts[-1],os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=parent)
                     except FileNotFoundError:
                         if not item['optional']:raise
@@ -97,7 +99,7 @@ def collect_recovery_files(root,account,inventory,status,expected_cycle,*,root_o
                     try:
                         for part in parts[:-1]:
                             next_fd=os.open(part,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=verify)
-                            os.close(verify);verify=next_fd;directory(verify,{root_owner,item['owner']})
+                            os.close(verify);verify=next_fd;directory(verify,{root_owner,item.get('parent_owner',item['owner'])})
                         current=os.stat(parts[-1],dir_fd=verify,follow_symlinks=False)
                     finally:os.close(verify)
                     if (size!=initial.st_size or stamp(initial)!=stamp(os.fstat(fd))

@@ -280,8 +280,42 @@ collection and final preflight must establish those other requirements separatel
 Local backup suites passed 38 tests (one platform skip), and seven approved-source
 session tests passed. Native fixtures now test exact coverage and an unexpected
 file in each of Person A, Person B and gateway through both the encrypted reader
-and bounded worker; that native result is pending.
+and bounded worker. Native run `47512071161` at `e22c953` passed on ARM64
+and AMD64, including these cases.
 
 Separately, native run `47511607478` at `62a789a` passed both architectures for
 explicit device-identity result counts, worker evidence checks and duplicate-device
 rejection. It predates the data-file coverage option.
+
+
+## Recovery inventory revision 2 — candidate only
+
+Source review found four persistent regular lock files omitted from revision 1.
+The candidate now hashes and requires explicit present/absent evidence for
+`cloud-maintenance/gate/owner.lock` on all components and, on each account,
+`cloud-maintenance/invocations/owner.lock`, `cloud-media/ledger/owner.lock`, and
+`cloud-media/supervisor.lock`. They remain optional because disabled features may
+never have created them, but existing files are never ignored. A restored lock
+file is not evidence of an active process or permission to resume an unknown write.
+
+The first three locks belong to UID 65532. The media supervisor runs as root and
+creates its root-owned lock inside the UID-65532 media directory. The private
+source inventory explicitly declares `parent_owner: 65532` for that one file.
+Collection still verifies the leaf owner, private permissions, single link,
+no-follow traversal and stable content twice in the same held maintenance cycle.
+This declaration only changes acceptable directory ownership for that path; it
+does not relax the file owner or allow writable parent directories.
+
+This changes the recovery manifest contract. Source and operator must ship from
+the same reviewed revision-2 candidate; the published 0.1.35 / 0.0.13 recovery
+runtime is not upgraded by an operator-only change. The protected-configuration
+profile digest intentionally remains unchanged; it is not a recovery inventory
+version. The client independently derives the exact full path set and rejects an
+old response missing these lock entries. No fallback to partial coverage is allowed.
+No runtime images or stable HA manifests were changed by this source update.
+
+Local recovery tests: 51 run, 46 passed, five platform/root skips. A root-native
+test exercises the actual mixed-UID directory/file layout, foreign leaf/parent
+owners and writable parents; native execution of that new test is pending.
+Complete source enumeration, directory/GID restore verification and final recovery
+certification remain open; `inventory_complete` and `recovery_verified` stay false.

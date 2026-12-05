@@ -104,12 +104,14 @@ class RecoveryTransportTests(unittest.TestCase):
         owner, rpc, client, _ = self.binding()
         with patch.object(AccountRecoverySource, '__call__', self.fixture):
             job = client.begin('b'*32, 'c'*64)['job_id']; owner._active.join(1)
-        for mode in ('cycle', 'age', 'path', 'absence', 'job'):
+        for mode in ('cycle', 'age', 'path', 'absence', 'legacy_inventory', 'job'):
             def transport(token, raw):
                 reply = json.loads(rpc.call(token, raw)); manifest = reply['data']['manifest']
                 if mode == 'cycle': manifest['maintenance_cycle_digest'] = 'd'*64
                 elif mode == 'age': manifest['observed_at'] = 0
                 elif mode == 'path': manifest['required_files']['data/foreign'] = {'absent': True}
+                elif mode == 'legacy_inventory':
+                    manifest['required_files']={k:v for k,v in manifest['required_files'].items() if not k.endswith('.lock')}
                 elif mode == 'absence': manifest['required_files']['data/options.json'] = {'absent': True}
                 else: reply['data']['job_id'] = 'f'*32
                 return json.dumps(reply).encode()

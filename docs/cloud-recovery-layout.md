@@ -663,3 +663,28 @@ Both `Verify encrypted durable-state restore without replay` steps in
 `47517199169` now completed successfully under UID/GID 65532. The broader native
 workflow is still running; this is a pass for that exact restore step, not a claim
 that the entire workflow has completed.
+
+
+## Private recovery continuity binding
+
+`ApprovedRecoveryCollection.binding_digest()` performs a fresh approved-hold
+observation and returns a domain-separated SHA-256 binding of all three roles'
+held cycles, protected state, parent runtime/approval/plan identities, independently
+reviewed inventory digests and optional verified device bindings. It excludes
+observation timestamps and transport nonces. Raw identifiers, paths and credentials
+are not returned. Concurrent source collection is rejected.
+
+The approved backup acquisition now checks this binding before and after its
+existing single source session and returns `approved_source_binding_digest` only
+when it is unchanged. Later trusted preflight can re-observe and compare it;
+missing approval, revocation, replacement or layout drift must reject reuse.
+This comparison does not independently prove source authenticity, complete
+recovery or a continuously enforced host-wide barrier. Existing false authority
+flags remain false; no new execution path is enabled. The field belongs to the
+private operator result, not Dot's public tool schema.
+
+Local dependency validation passed 42 tests covering approved collection, backup
+acquisition, source collection/transport and operator packaging. The earlier
+native durable-state run `47517199169` at `4bd1117` is terminal PASS on both
+architectures; exact no-replay restore markers were confirmed in both logs at
+`/tmp/wa-durable-restore-native-pass.log`. It predates this new continuity API.

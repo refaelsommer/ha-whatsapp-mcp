@@ -70,7 +70,8 @@ class ApprovedRecoveryTests(unittest.TestCase):
             value=acquire_approved_backup_review('token','fixture',{},source=self.collector,
                 directory='/private',location='local',created_after=1,created_before=2,password='fixture')
         self.assertFalse(value['recovery_verified']);self.assertTrue(value['source_regular_file_coverage_verified'])
-        self.assertEqual(observe.call_count,4)
+        self.assertEqual(observe.call_count,6)
+        self.assertRegex(value['approved_source_binding_digest'],r'^[a-f0-9]{64}$')
         self.assertEqual(len(self.fixture.calls),6);self.fixture.assert_released()
         with self.assertRaises(RecoveryCollectionError):seen[0]()
 
@@ -120,6 +121,35 @@ class ApprovedRecoveryTests(unittest.TestCase):
                         acquire_approved_backup_review('token','fixture',{},source=self.collector,
                             directory='/private',location='local',created_after=1,created_before=2,password='fixture')
         self.assertFalse(self.fixture.calls)
+
+    def test_binding_is_private_stable_and_changes_with_hold_or_layout(self):
+        with patch.object(self.preservation,'observe_approved_holds',return_value=self.evidence):
+            first=self.collector.binding_digest()
+            self.assertEqual(first,self.collector.binding_digest())
+            self.assertRegex(first,r'^[a-f0-9]{64}$')
+            self.evidence['parent_holds']['person-a']['runtime_id']='b'*64
+            self.assertNotEqual(first,self.collector.binding_digest())
+            self.evidence['parent_holds']['person-a']['runtime_id']='a'*64
+            self.fixture.clients['person-a']._inventory_digest='d'*64
+            self.assertNotEqual(first,self.collector.binding_digest())
+            with self.collector.session():
+                with self.assertRaises(RecoveryCollectionError):self.collector.binding_digest()
+        self.assertFalse(self.fixture.calls)
+
+    def test_binding_failure_and_post_acquisition_drift_never_return_backup_evidence(self):
+        from cloud_backup_acquisition import acquire_approved_backup_review,BackupAcquisitionError
+        report=dict(source_content_stable=True,required_content_verified=True,
+                    data_file_coverage_verified=True,directory_metadata_verified=True)
+        with patch.object(self.preservation,'observe_approved_holds',return_value=self.evidence), \
+             patch('cloud_backup_acquisition.acquire_backup_review',return_value=report):
+            with patch.object(self.collector,'binding_digest',side_effect=['a'*64,'b'*64]):
+                with self.assertRaises(BackupAcquisitionError):
+                    acquire_approved_backup_review('token','fixture',{},source=self.collector,
+                        directory='/private',location='local',created_after=1,created_before=2,password='fixture')
+            with patch.object(self.collector,'binding_digest',side_effect=RecoveryCollectionError('private')):
+                with self.assertRaises(BackupAcquisitionError):
+                    acquire_approved_backup_review('token','fixture',{},source=self.collector,
+                        directory='/private',location='local',created_after=1,created_before=2,password='fixture')
 
     def test_missing_approval_prevents_any_job(self):
         with patch.object(self.preservation,'observe_approved_holds',side_effect=ValueError()):

@@ -221,6 +221,7 @@ def acquire_approved_backup_review(token, backup_slug, bindings, *, source, dire
     from cloud_approved_recovery import ApprovedRecoveryCollection
     try:
         if type(source) is not ApprovedRecoveryCollection or require_data_coverage is not True: raise ValueError()
+        binding=source.binding_digest()
         with source.session(stop=stop,include_directories=True) as collect:
             result=acquire_backup_review(token, backup_slug, bindings, directory=directory,
                 location=location, created_after=created_after, created_before=created_before,
@@ -229,6 +230,7 @@ def acquire_approved_backup_review(token, backup_slug, bindings, *, source, dire
                     ('source_content_stable','required_content_verified','data_file_coverage_verified','directory_metadata_verified'))):raise ValueError()
             # ApprovedRecoveryCollection uses exact-type clients requiring the
             # independently bound inventory digest and source coverage evidence.
-            return dict(result,source_regular_file_coverage_verified=True)
+        if source.binding_digest()!=binding:raise ValueError()
+        return dict(result,source_regular_file_coverage_verified=True,approved_source_binding_digest=binding)
     except Exception:
         raise BackupAcquisitionError('Approved backup acquisition unavailable or changed') from None

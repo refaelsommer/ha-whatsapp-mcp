@@ -100,11 +100,16 @@ sections and linked implementation documents.
   architectures passed. The initial `47516671579` failure was a fixture-only
   SecureTar component-name assertion, reproduced and corrected locally.
 - Actual durable maintenance/invocation/media database restoration without replay
-  passed locally with pinned SecureTar. Native service-UID validation is running
-  in `47517199169` at `4bd1117`; no live HA restoration claim.
+  passed in native service-UID validation `47517199169` at `4bd1117` on both
+  architectures; no live HA restoration claim.
 
 The published runtime's earlier evidence remains tied to its frozen source.
 Synthetic 2 GB storage tests do not establish cloud/Pi transfer acceptance.
+
+- New private backup continuity API binds approved parent holds and reviewed
+  inventory before/after acquisition for a later fresh preflight comparison.
+  Its 42 dependency tests pass locally. Full preflight/source-authenticity and
+  execution activation remain unfinished; no authority flag is promoted.
 
 ### Next independent work and external gates
 

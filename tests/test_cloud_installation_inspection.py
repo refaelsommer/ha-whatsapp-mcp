@@ -23,6 +23,32 @@ class RemoteInspectionTests(unittest.TestCase):
             self.assertEqual(args.kwargs['expected_bundles']['person-a'],'bundle')
             self.assertIs(args.kwargs['preservation'],preserve)
 
+    def test_saved_inspection_providers_compose_offline_and_keep_read_only_request(self):
+        request,docker,preserve=Mock(),Mock(),Mock()
+        clients={role:Mock() for role in ('person-a','person-b')}
+        bindings={'fixture':'trusted'}
+        with patch('cloud_installation_inspection.load_operator_inventory',return_value=request) as supervisor, \
+             patch('cloud_installation_inspection.load_operator_docker',return_value=docker), \
+             patch('cloud_installation_inspection.load_operator_health',return_value=clients), \
+             patch('cloud_installation_inspection.open_preservation_collector',return_value=preserve) as preservation, \
+             patch('cloud_installation_inspection.collect_rollout_review') as collect:
+            provider=RemoteInstallationInspection('/observation',None,None,bindings,{},
+                platform='arm64',expected_profiles={},expected_bundles={},target_bundle='target',
+                supervisor_directory='/supervisor',docker_directory='/docker',docker_reviewed={},
+                health_directory='/health',health_urls={})
+            supervisor.assert_called_once_with('/supervisor',bindings)
+            self.assertIs(preservation.call_args.args[1],request)
+            for client in clients.values():self.assertEqual(client.mock_calls,[])
+            request.assert_not_called();self.assertEqual(docker.mock_calls,[]);collect.assert_not_called()
+            provider()
+            self.assertIs(collect.call_args.args[0],request)
+            self.assertIs(collect.call_args.args[1],docker)
+            with self.assertRaises(ValueError):
+                RemoteInstallationInspection('/observation',Mock(),docker,bindings,{},
+                    platform='arm64',expected_profiles={},expected_bundles={},target_bundle='target',
+                    supervisor_directory='/supervisor')
+            self.assertEqual(supervisor.call_count,1)
+
     def test_private_docker_configuration_loads_without_requests(self):
         docker=Mock();review={'fixture':'reviewed'}
         with patch('cloud_installation_inspection.load_operator_docker',return_value=docker) as load, \

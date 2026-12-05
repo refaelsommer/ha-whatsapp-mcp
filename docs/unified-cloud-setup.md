@@ -569,3 +569,28 @@ transport injection remains supported. Trusted review reconstruction and startup
 registration still need to be completed; do not treat the file itself as consent.
 The module is included through the operator's namespaced dependency packaging.
 This newer operator source does not change the published runtime candidate.
+
+### Reconstructing read-only inspection after restart
+
+`RemoteInstallationInspection` can now load its Supervisor client from the
+existing private configuration: supply `request=None` and
+`supervisor_directory`. It uses `load_operator_inventory`, which returns an
+exact `SupervisorInventoryTransport`: GET of app info and store metadata for the
+three independently bound slugs only. Install/update requests, job polling,
+backup access and unrelated slugs are rejected before opening a connection.
+Supplying both a request object and a saved Supervisor directory is an error.
+The separate `load_operator_supervisor` API remains reserved for the journaled
+rollout coordinator; its mutation capability is not used by this inspection path.
+
+The saved Supervisor, Docker and health bindings can be supplied together with
+the observation directory and the independently reviewed profiles, bundles and
+role mappings. Construction loads private files and checks local socket metadata;
+it does not issue Supervisor, Docker, health or observation requests. Only an
+explicit inspection call performs those reads. The existing read authorization
+requirements still apply, including to private connection-health probes.
+
+This completes reconstruction of these inspection clients from explicit saved
+bindings. It does not yet reconstruct the trusted installer review itself,
+register an integration automatically after HA restart, certify a recovery point,
+or provide execution/preflight authority. Saved credentials alone never renew
+an expired maintenance or WhatsApp grant. This source remains uninstalled.

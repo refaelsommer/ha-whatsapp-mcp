@@ -60,3 +60,32 @@ class OperatorSupervisorConfigTests(unittest.TestCase):
             return result
         with patch('cloud_operator_supervisor_config._config',side_effect=changed):
             with self.assertRaises(SupervisorTransportError):load_operator_supervisor(self.directory,self.bindings)
+
+
+class SavedInventoryConfigTests(unittest.TestCase):
+    def test_saved_credentials_reconstruct_read_only_client_without_network(self):
+        import cloud_operator_supervisor_config as config
+        from cloud_observation_service import _private_directory, _private_file
+        from supervisor_transport import SupervisorInventoryTransport
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder).resolve();root.chmod(0o700);directory=root/'supervisor'
+            slugs=dict(zip(('person-a','person-b','gateway'),('fixture_a','fixture_b','fixture_gateway')))
+            bindings={role:dict(slug=slug) for role,slug in slugs.items()}
+            # Run the actual private-file checks at current UID locally; native CI is root.
+            with patch.object(config,'_private_directory',side_effect=lambda p:_private_directory(p,owner=os.geteuid())), \
+                 patch.object(config,'_private_file',side_effect=lambda p:_private_file(p,owner=os.geteuid())), \
+                 patch('supervisor_transport.http.client.HTTPConnection',side_effect=AssertionError('No connection')) as connection:
+                config.initialize_operator_supervisor(directory,token='fixture-token-'+'x'*32,slugs=slugs)
+                transport=config.load_operator_inventory(directory,bindings)
+                self.assertIs(type(transport),SupervisorInventoryTransport)
+                for slug in slugs.values():
+                    for path in ('/addons/'+slug+'/info','/store/addons/'+slug):
+                        self.assertTrue(transport._allowed('GET',path,None))
+                    for operation in ('install','update'):
+                        with self.assertRaises(SupervisorTransportError):
+                            transport('POST','/store/addons/'+slug+'/'+operation,{'background':True})
+                for path in ('/jobs/fixture','/addons/foreign/info','/backups/fixture/info'):
+                    with self.assertRaises(SupervisorTransportError):transport('GET',path,None)
+                connection.assert_not_called()
+                wrong=dict(bindings,**{'person-a':bindings['person-b'],'person-b':bindings['person-a']})
+                with self.assertRaises(SupervisorTransportError):config.load_operator_inventory(directory,wrong)

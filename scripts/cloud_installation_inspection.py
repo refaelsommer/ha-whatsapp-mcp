@@ -8,6 +8,7 @@ from cloud_running_collection import bind_running_images
 from cloud_observation_clients import open_preservation_collector
 from cloud_operator_health_config import load_operator_health
 from cloud_operator_docker_config import load_operator_docker
+from cloud_operator_supervisor_config import load_operator_inventory
 from cloud_rollout_review import collect_rollout_review, RolloutReviewError
 
 
@@ -16,8 +17,12 @@ class RemoteInstallationInspection:
                  expected_profiles,expected_bundles,target_bundle,account_health=None,
                  container_names=None,clock=time.time,monotonic=time.monotonic,
                  health_directory=None,health_urls=None,maintenance_cycles=None,supervised_roles=(),approved_holds=None,
-                 docker_directory=None,docker_reviewed=None):
+                 docker_directory=None,docker_reviewed=None,supervisor_directory=None):
         # Construct in the integration's executor, using server-owned bindings.
+        if supervisor_directory is not None:
+            if request is not None:
+                raise ValueError('Conflicting private Supervisor inspection bindings')
+            request=load_operator_inventory(supervisor_directory,bindings)
         if docker_directory is not None or docker_reviewed is not None:
             if docker_directory is None or docker_reviewed is None or docker is not None:
                 raise ValueError('Conflicting or missing private Docker bindings')

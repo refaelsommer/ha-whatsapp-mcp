@@ -8,7 +8,7 @@ from pathlib import Path
 from cloud_account_observation import ROLES, _decode
 from cloud_maintenance_provision import _write, _sync
 from cloud_observation_service import _private_directory, _private_file
-from supervisor_transport import SupervisorOperatorTransport, SupervisorTransportError
+from supervisor_transport import SupervisorInventoryTransport, SupervisorOperatorTransport, SupervisorTransportError
 
 
 def _config(raw):
@@ -37,7 +37,7 @@ def initialize_operator_supervisor(directory,*,token,slugs):
         raise SupervisorTransportError('Operator Supervisor provisioning failed; existing state requires review') from None
 
 
-def load_operator_supervisor(directory,bindings):
+def _load(directory,bindings,transport_type):
     """Load against independently supplied role/slug bindings; no network I/O."""
     try:
         if type(bindings) is not dict or set(bindings)!=set(ROLES):raise ValueError()
@@ -48,6 +48,16 @@ def load_operator_supervisor(directory,bindings):
         value,transport=_config(loaded[0])
         if value['slugs']!=expected:raise ValueError()
         if _private_directory(root)!=identity or _private_file(root/'supervisor.json')!=loaded:raise ValueError()
-        return transport
+        return transport_type(value['token'],[value['slugs'][r] for r in ROLES])
     except Exception:
         raise SupervisorTransportError('Private operator Supervisor binding unavailable') from None
+
+
+def load_operator_supervisor(directory,bindings):
+    """Journaled coordinator only: inventory plus bound install/update requests."""
+    return _load(directory,bindings,SupervisorOperatorTransport)
+
+
+def load_operator_inventory(directory,bindings):
+    """Inspection only: exact app/store GET routes, no writes or job polling."""
+    return _load(directory,bindings,SupervisorInventoryTransport)

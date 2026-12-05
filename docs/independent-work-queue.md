@@ -8,6 +8,12 @@ no questions or blocked status while independent work remains.
 ## Engineering that can proceed without Dot
 
 Current focus: finish trusted backup/preflight and installer activation composition.
+Inspection now composes saved Supervisor, Docker, health and observation clients
+without startup requests. The Supervisor inspection loader permits metadata GETs
+only; coordinator install/update requests use the separate existing loader.
+Local saved-Supervisor, inspection, transport and package checks passed: 26 tests,
+23 passes and three root-only skips; native validation of this newest composition
+is pending. Persistent trusted review/bootstrap and actual recovery preflight remain open.
 The operator now reconstructs an exact-object Docker inspection transport from
 private saved configuration and independently reviewed bindings, without startup
 requests or additional permissions. Local provider/inspection/package checks

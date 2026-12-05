@@ -1,5 +1,13 @@
 # Goal and implementation plan — Person A and Person B
 
+## Cloud automation status (December 5)
+
+Dot reports all 12 automation definitions migrated to cloud-only routing.
+Both cloud catalogs expose media sending and polls. Read, text, typing and
+edit parity remains pending account-specific scope verification and live
+acceptance. See [Dot operating guide](dot-operating-guide.md#cloud-automation-routing-december-5).
+The active delivery milestone is the Drive-backed file test on both accounts.
+
 ## Remaining resume integration — implementation order
 
 Candidate progress: separate consent, durable intent, independent read-only

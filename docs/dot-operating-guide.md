@@ -5,6 +5,21 @@ acting; follow the linked contracts for aliases and large media. Account names
 are generic. Never infer the account from a contact's name or reuse another
 account's token, aliases or approvals.
 
+## Cloud automation routing (December 5)
+
+Dot reports that all 12 active automations now select the matching account’s
+private cloud plugin. Their schedules, Slack triggers and approved recipients
+are unchanged. Dot last discovered only `send_poll` and `send_media` for each
+account. If an automation requires a missing tool, report the missing account
+and tool. Keep the same account and cloud route. End-to-end execution of the
+converted automations is pending.
+
+The legacy command inventory below documents historical behavior. Before
+publishing a cloud equivalent, reproduce its account-specific restrictions at
+the server. In particular, verify the approved chats for history access,
+Person B’s reply and prefix rules, and Person A’s edit restrictions.
+`message_context` does not appear in the documented legacy command list.
+
 ## Current implementation and status
 
 - Last verified installed migration release: **0.1.30** for both accounts, gateway **0.0.8**.

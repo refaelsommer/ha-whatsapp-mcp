@@ -1207,6 +1207,18 @@ performed. This is an internal identity-read API, not a public MCP operation or
 proof of custody: rollout phase, image provenance and approved maintenance must
 still be checked before using the returned client for an authorized action.
 
+Use `RolloutPhaseInspection.inspect_replacement_parent(backup, client,
+reconcile_role=None)` to bind that identity read to the saved rollout. It requires
+the exact original client attached to the backup source's approved dispatch,
+the same journal/consent/approval, and the original profile and boot identity.
+The target profile comes from the frozen reviewed target descriptor. Ordinary
+reads require the role to be in `verify` or `verified`; an explicit
+`reconcile_role` permits only the current `unknown` role with no recorded job.
+Pending, claimed and running updates cannot be treated as completed replacements.
+Consent and the private backup record are rechecked after identity acquisition.
+The call neither updates the journal nor dispatches standby; obtaining an
+identity still does not certify that the replacement is held or authorize resume.
+
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.
 Pass the original `inspection_directory`/`inspection_digest` and the target

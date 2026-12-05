@@ -213,6 +213,39 @@ class RolloutPhaseInspection:
         except Exception:
             raise ValueError('Backup-bound held inspection unavailable or changed') from None
 
+    def inspect_replacement_parent(self, backup, client, *, reconcile_role=None):
+        """Read a target parent only for the approved journal replacement phase.
+
+        Uses the original backup source's exact client binding and the reviewed
+        target profile. Does not dispatch standby or certify custody.
+        """
+        from cloud_backup_operation import ApprovedBackupOperation
+        from cloud_standby_transport import StandbyClient
+        try:
+            if (type(backup) is not ApprovedBackupOperation or backup.consent.journal is not self._journal
+                    or type(client) is not StandbyClient):raise ValueError()
+            with self._journal.lock:
+                role=client.account
+                record=backup.private_record()
+                sender=backup.source._dispatches[role]
+                if (sender.journal is not self._journal or sender.consent is not backup.consent
+                        or sender.approval!=backup.approval or sender._request!=client.request
+                        or sender.runtime!=client._runtime
+                        or client.profile!=self._before['expected_profiles'][role]):raise ValueError()
+                rows=self._journal.status()['components']
+                current=next((row for row in rows if row['state']!='verified'),None)
+                row=next(row for row in rows if row['role']==role)
+                if reconcile_role is not None:
+                    if (reconcile_role!=role or current is None or current['role']!=role
+                            or row['state']!='unknown' or row['job'] is not None):raise ValueError()
+                elif row['state'] not in ('verify','verified'):raise ValueError()
+                replacement=client.inspect_replacement(previous_runtime=sender.runtime,
+                    target_profile=self._after['expected_profiles'][role])
+                if backup.private_record()!=record:raise ValueError()
+                return replacement
+        except Exception:
+            raise ValueError('Approved replacement parent inspection unavailable or changed') from None
+
     def inspect_backup_continuity(self, backup, token, *, supervised_roles=(), reconcile_role=None):
         """Bracket held inspection with fresh metadata; no execution authority.
 

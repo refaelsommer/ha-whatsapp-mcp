@@ -7,6 +7,15 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Composed continuity native run `47524687416` at `673bdc7` passed ARM64 and
+  AMD64; both logs explicitly confirm metadata bracketing, drift and expiry
+  rejection. Log: `/tmp/wa-composed-continuity-native-pass.log`.
+- Replacement-parent inspection is now bound to the backup source's original
+  client, journal, consent and approval. Target profiles come from the reviewed
+  descriptor. Only verify/verified phases or explicit current unknown-job
+  reconciliation permit identity reads; consent is checked again afterward.
+  No journal mutation or standby dispatch occurs. This is still read evidence;
+  approved custody and executor wiring remain unfinished.
 - Explicit replacement-parent identity inspection is implemented without
   rebinding the old client. It reuses endpoint/trust/credentials, requires the
   caller's exact prior boot pin, and pins a distinct replacement across two

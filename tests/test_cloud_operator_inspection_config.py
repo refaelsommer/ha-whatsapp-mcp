@@ -262,6 +262,44 @@ class OperatorInspectionConfigTests(unittest.TestCase):
             with self.assertRaises(ValueError):provider.inspect_backup_continuity(backup,'private-token')
             held.assert_not_called()
 
+    def test_replacement_parent_requires_exact_backup_client_phase_and_late_consent(self):
+        from types import SimpleNamespace
+        from cloud_backup_operation import ApprovedBackupOperation
+        from cloud_standby_transport import StandbyClient
+        from cloud_operator_inspection_config import RolloutPhaseInspection
+        for state in ('pending','claimed','waiting','verify','unknown'):
+            journal,backend,target=self.phase_fixture();role=COMPONENTS[0]
+            provider=RolloutPhaseInspection(self.config,target,journal)
+            client=StandbyClient(role,'a'*64,'c'*32,Mock());client._runtime='d'*64
+            backup=object.__new__(ApprovedBackupOperation)
+            backup.consent=SimpleNamespace(journal=journal);backup.approval=object()
+            sender=SimpleNamespace(journal=journal,consent=backup.consent,approval=backup.approval,
+                _request=client.request,runtime='d'*64)
+            backup.source=SimpleNamespace(_dispatches={role:sender})
+            backup.private_record=Mock(return_value={'private':'baseline'})
+            if state!='pending':journal.claim(role,backend.observe(self.bindings[role]['slug'])['observation'])
+            if state in ('waiting','verify'):
+                journal.record_job(role,'job_test')
+                if state=='verify':journal.record_result(role,'job_test','succeeded')
+            if state=='unknown':journal.record_unknown(role)
+            saved=journal.status()
+            with patch.object(client,'inspect_replacement',return_value='bound-client') as inspect:
+                if state=='verify':
+                    self.assertEqual(provider.inspect_replacement_parent(backup,client),'bound-client')
+                    inspect.assert_called_once_with(previous_runtime='d'*64,target_profile='b'*64)
+                    backup.private_record.side_effect=[{'private':'baseline'},ValueError('expired secret')]
+                    with self.assertRaisesRegex(ValueError,'^Approved replacement parent inspection unavailable or changed$'):
+                        provider.inspect_replacement_parent(backup,client)
+                else:
+                    with self.assertRaises(ValueError):provider.inspect_replacement_parent(backup,client)
+                    inspect.assert_not_called()
+                if state=='unknown':
+                    self.assertEqual(provider.inspect_replacement_parent(backup,client,reconcile_role=role),'bound-client')
+                    inspect.reset_mock();sender._request=Mock()
+                    with self.assertRaises(ValueError):provider.inspect_replacement_parent(backup,client,reconcile_role=role)
+                    inspect.assert_not_called()
+            self.assertEqual(journal.status(),saved)
+
     def test_private_descriptor_roundtrip_has_no_provider_calls_or_authority(self):
         import hashlib
         module,directory,args=self.private_fixture()

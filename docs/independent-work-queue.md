@@ -2432,3 +2432,18 @@ archive run `47500698933` passed both architectures and explicitly confirms all
 six formats and foreign-account denial (`/tmp/wa-managed-archive-native.log`).
 Actual restore/directory identity, final preflight/activation and production
 acceptance remain open. No live changes or HA notifications occurred.
+
+### Synthetic journal restore quarantine check
+
+Added generated-fixture restore checks for Person A and Person B maintenance and
+invocation journals. Validated bytes are copied into fresh private directories,
+then reopened through the actual owners. Wrong-account opens fail without
+changing database bytes. Two successive valid opens retain held admission and
+unknown supervision, deny release/new supervision, and prevent uncertain
+invocation deliveries from replaying even after another signal arrives.
+All eight SQLite integrity/restore tests pass locally with Python 3.14.
+These tests use the current test user's ownership and generated journal bytes;
+they do not establish encrypted archive extraction, production UID restoration,
+media-ledger recovery, or a complete HA restore. Those items remain open.
+The user has disabled all HA notifications; continue independent work without
+sending notifications or expanding live access.

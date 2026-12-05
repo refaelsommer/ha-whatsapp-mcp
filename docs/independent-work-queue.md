@@ -23,7 +23,8 @@ Current setup evidence (all candidate-only, no live installation):
   local input tests and six packaging checks pass; three actual root/provider
   tests could not run in `47510678838` because the HA image lacks the fixture
   OpenSSL executable. The workflow now creates its synthetic certificate on the
-  runner and mounts it read-only; corrected acceptance remains pending. Backend credential generation/activation
+  runner and mounts it read-only; corrected run `47510861397` at `79c73ce` passed all five tests on both
+  architectures. Backend credential generation/activation
   and source attestation remain separate requirements.
 
 - The HA confirmation flow creates an empty entry only for a validated private
@@ -53,6 +54,11 @@ Current setup evidence (all candidate-only, no live installation):
 - The latest full local suite before the installer addition passed 1,104 tests:
   1,028 passes and 76 platform skips. Later installer/package checks passed; this
   is not a current-head full-suite claim.
+
+An optional exact private device JID can now be bound to WhatsApp archive
+verification. Local SQLite/manifest/worker suites passed 30 tests (one skip);
+matching/foreign identity through encrypted archive and bounded worker is pending
+native acceptance. This does not attest the binding source or certify recovery.
 
 Recovery remains incomplete: source/account identity, complete restored inventory,
 UID/GID semantics, unknown-write protection and fresh held-state evidence must

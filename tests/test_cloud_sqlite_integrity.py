@@ -96,6 +96,31 @@ class SQLiteImageTests(unittest.TestCase):
         finally:db.close()
         verify_sqlite_image(valid,lambda:None)
 
+    @unittest.skipUnless(hasattr(sqlite3.Connection,'serialize'),'SQLite serialization support')
+    def test_exact_reviewed_device_binding_rejects_empty_foreign_and_multiple_devices(self):
+        from cloud_whatsapp_schema import TABLE_COLUMNS
+        db=sqlite3.connect(':memory:')
+        try:
+            for table,columns in TABLE_COLUMNS.items():
+                db.execute('CREATE TABLE '+table+' ('+','.join('"'+column+'"' for column in sorted(columns))+')')
+            expected='31600000001:7@s.whatsapp.net'
+            for rows,valid in (([],False),([expected],True),(['31600000002:7@s.whatsapp.net'],False),
+                               ([expected,'31600000002:7@s.whatsapp.net'],False)):
+                db.execute('DELETE FROM whatsmeow_device')
+                db.executemany('INSERT INTO whatsmeow_device (jid) VALUES (?)',[(row,) for row in rows])
+                image=db.serialize()
+                if valid:
+                    verify_sqlite_image(image,lambda:None,kind='whatsapp',account='person-a',device_jid=expected)
+                else:
+                    with self.assertRaisesRegex(ValueError,'^SQLite image integrity unavailable$'):
+                        verify_sqlite_image(image,lambda:None,kind='whatsapp',account='person-a',device_jid=expected)
+                self.assertEqual(db.execute('SELECT jid FROM whatsmeow_device').fetchall(),[(row,) for row in rows])
+            for invalid in ('',True,'x'*256,'contains space','line\nbreak'):
+                with self.assertRaises(ValueError):
+                    verify_sqlite_image(image,lambda:None,kind='whatsapp',account='person-a',device_jid=invalid)
+            with self.assertRaises(ValueError):verify_sqlite_image(image,lambda:None,device_jid=expected)
+        finally:db.close()
+
     def test_whatsapp_schema_matches_recorded_native_evidence(self):
         import json
         from cloud_whatsapp_schema import TABLE_COLUMNS, UPSTREAM_REVISION

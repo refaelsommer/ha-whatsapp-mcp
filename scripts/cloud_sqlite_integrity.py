@@ -9,12 +9,15 @@ from cloud_whatsapp_schema import TABLE_COLUMNS
 MAX_SQLITE_BYTES=128*1024*1024
 
 
-def verify_sqlite_image(data,check,*,kind=None,account=None):
+def verify_sqlite_image(data,check,*,kind=None,account=None,device_jid=None):
     database=None
     try:
         if (type(data) not in (bytes,bytearray) or not 100<=len(data)<=MAX_SQLITE_BYTES
                 or data[:16]!=b'SQLite format 3\0' or data[18] not in (1,2) or data[19] not in (1,2)
                 or not callable(check) or not hasattr(sqlite3.Connection,'deserialize')):raise ValueError()
+        if device_jid is not None and (kind!='whatsapp' or type(device_jid) is not str
+                or not 1<=len(device_jid)<=255 or any(ord(c)<33 or ord(c)==127 for c in device_jid)):
+            raise ValueError()
         check()
         # SQLite documents this normalization for deserialize. Only an isolated
         # memory copy changes, after caller verification of the original hash.
@@ -37,7 +40,7 @@ def verify_sqlite_image(data,check,*,kind=None,account=None):
         # Inspect the isolated image only; never repair or delete orphan rows.
         if database.execute('PRAGMA foreign_key_check').fetchmany(1):raise ValueError()
         check()
-        if kind is not None:_managed_schema(database,kind,account)
+        if kind is not None:_managed_schema(database,kind,account,device_jid)
         elif account is not None:raise ValueError()
         check()
     except Exception:
@@ -71,7 +74,7 @@ MANAGED_SCHEMAS = {
 }
 
 
-def _managed_schema(database,kind,account):
+def _managed_schema(database,kind,account,device_jid=None):
     from cloud_account_observation import ROLES
     if kind not in MANAGED_SCHEMAS or account not in ROLES:raise ValueError()
     if kind in ('invocation','media','whatsapp') and account=='gateway':raise ValueError()
@@ -86,9 +89,11 @@ def _managed_schema(database,kind,account):
         if len(rows)!=1 or rows[0][0]!=1 or rows[0][1]!=account or rows[0][2] not in ('open','draining','held'):
             raise ValueError()
     elif kind=='whatsapp':
-        # The schema proves compatibility only. Device identity requires a
-        # separately verified binding; neither empty tables nor a JID guess do.
-        pass
+        # The caller supplies an independently verified exact device JID.
+        # Do not infer it from a phone number, archive contents or account label.
+        if device_jid is not None:
+            rows=database.execute('SELECT jid FROM whatsmeow_device').fetchmany(2)
+            if rows!=[(device_jid,)]:raise ValueError()
     elif kind=='media':
         for table in ('transfers','dispatch_identities'):
             if database.execute('SELECT 1 FROM '+table+' WHERE account IS NULL OR account != ? LIMIT 1',(account,)).fetchone() is not None:

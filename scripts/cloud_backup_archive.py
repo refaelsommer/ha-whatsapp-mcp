@@ -61,8 +61,12 @@ def _required_files(value):
                     or any(part in ('','.','..') for part in name.split('/'))
                     or type(item) is not dict):raise ValueError()
             absent=set(item)=={'absent'} and item['absent'] is True
-            if not absent and (not {'size','sha256'} <= set(item) or not set(item) <= {'size','sha256','sqlite','uid'}
+            if not absent and (not {'size','sha256'} <= set(item) or not set(item) <= {'size','sha256','sqlite','uid','device_jid'}
                     or ('sqlite' in item and item['sqlite'] is not True)
+                    or ('device_jid' in item and (role=='gateway' or name!='data/store/whatsapp.db'
+                        or item.get('sqlite') is not True or type(item['device_jid']) is not str
+                        or not 1<=len(item['device_jid'])<=255
+                        or any(ord(c)<33 or ord(c)==127 for c in item['device_jid'])))
                     or ('uid' in item and (type(item['uid']) is not int or not 0<=item['uid']<=2147483647))
                     or type(item['size']) is not int or not 0<=item['size']<=2**40
                     or type(item['sha256']) is not str
@@ -226,7 +230,8 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
                                               'data/cloud-maintenance/gate/maintenance.sqlite3':'maintenance',
                                               'data/cloud-maintenance/invocations/invocations.sqlite3':'invocation',
                                               'data/cloud-media/ledger/media.sqlite3':'media'}.get(key)
-                                        verify_sqlite_image(sqlite_data,check,kind=kind,account=role if kind else None)
+                                        verify_sqlite_image(sqlite_data,check,kind=kind,account=role if kind else None,
+                                            device_jid=expected.get('device_jid'))
                                         sqlite_verified+=1
                                         del sqlite_data
                                     file_bytes+=size

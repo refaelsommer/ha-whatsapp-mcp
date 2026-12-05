@@ -167,3 +167,33 @@ repair/deletion. Tests cover all five primary/lock/sidecar names with public
 modes, hard links, symlinks and FIFOs, and assert SQLite is never opened on those
 failures. Safe crash recovery still belongs to SQLite; this check is not a
 checkpoint, an archive-sidecar recovery strategy or permission to resume sends.
+
+
+## Explicit device identity in archive verification — candidate
+
+A trusted private required-file manifest may now include `device_jid` on
+`data/store/whatsapp.db` for Person A or Person B, together with `sqlite: true` and
+the existing size, SHA-256 and explicit sidecar-absence facts. The value must be
+the independently verified exact stored device JID, including any device suffix;
+do not infer it from the account label, phone number, target archive or chat ID.
+This input is private and travels only through the existing bounded worker pipe.
+It must not appear in public docs, logs or Dot prompts.
+
+After file-hash, SQLite integrity, foreign-key and pinned-schema checks, the
+verifier requires exactly one `whatsmeow_device` row and an exact JID match. Empty,
+foreign, null or multiple-device rosters cannot satisfy this check. The option is
+rejected for gateway, another path, a non-SQLite member or an invalid value. It
+never rewrites the archive or database. Omitting the option preserves schema-only
+behavior and provides no device-identity evidence.
+
+This checks one explicit identity claim; it does not authenticate the source of
+that claim, validate the device's live WhatsApp session or cryptographic keys,
+certify the entire recovery inventory, restore files or enable execution.
+`recovery_verified` and `source_authenticated` remain false. Trusted collection of
+the reviewed device binding and final recovery preflight remain unfinished.
+
+Local SQLite/manifest/worker suites passed 30 tests with one platform skip.
+Synthetic encrypted-archive and bounded-worker acceptance now includes matching
+Person A/B device bindings and foreign-binding denial; native execution is
+pending. The new identity fixture uses synthetic database rows, not private
+account data or a production restore.

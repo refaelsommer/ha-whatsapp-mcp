@@ -31,7 +31,7 @@ def create(path,payload,*,protected,compressed,cipher=3,file_mode=0o600,member_p
             name=role+'.tar'+('.gz' if compressed else '')
             with outer.create_tar('./'+name,gzip=compressed) as inner:
                 data=payload[role] if type(payload) is dict else payload
-                member=tarfile.TarInfo('./'+member_path);member.size=len(data);member.mode=file_mode
+                member=tarfile.TarInfo('./'+(member_path[role] if type(member_path) is dict else member_path));member.size=len(data);member.mode=file_mode
                 inner.addfile(member,io.BytesIO(data))
         metadata=json.dumps(dict(version=2,slug='fixture',type='partial',name='Synthetic only',
             date='2026-12-05T00:00:00Z',protected=protected,compressed=compressed,
@@ -270,6 +270,37 @@ def main():
             create(permission_path,payload,protected=True,compressed=True,file_mode=bad_mode)
             denied(permission_path,password=PASSWORD,required_files=permission_required)
         print('Required private archive permissions: disclosure/write/execute/setid/unreadable entries denied PASS')
+        from cloud_whatsapp_schema import TABLE_COLUMNS
+        device_ids={'person-a':'31600000001:7@s.whatsapp.net','person-b':'31600000002:9@s.whatsapp.net'}
+        device_payload={'gateway':b'synthetic gateway'}
+        device_paths={role:'data/store/whatsapp.db' if role!='gateway' else 'data/fixture.bin' for role in ROLES}
+        for role,device in device_ids.items():
+            database=sqlite3.connect(':memory:')
+            try:
+                for table,columns in TABLE_COLUMNS.items():
+                    database.execute('CREATE TABLE '+table+' ('+','.join('"'+column+'"' for column in sorted(columns))+')')
+                database.execute('INSERT INTO whatsmeow_device (jid) VALUES (?)',(device,))
+                device_payload[role]=database.serialize()
+            finally:database.close()
+        identity_archive=root/'device-identity.tar'
+        create(identity_archive,device_payload,protected=True,compressed=True,member_path=device_paths)
+        device_required={role:{device_paths[role]:dict(size=len(data),sha256=hashlib.sha256(data).hexdigest())}
+                         for role,data in device_payload.items()}
+        for role,device in device_ids.items():
+            name=device_paths[role];device_required[role][name].update(sqlite=True,device_jid=device)
+            for suffix in ('-wal','-shm','-journal'):device_required[role][name+suffix]={'absent':True}
+        report=verify(identity_archive,password=PASSWORD,required_files=device_required)
+        worker=verify_backup_in_worker(identity_archive,'fixture',bindings,
+            hashlib.sha256(identity_archive.read_bytes()).hexdigest(),password=PASSWORD,required_files=device_required)
+        assert report==worker and not report['recovery_verified'] and not report['plaintext_written']
+        swapped=copy.deepcopy(device_required)
+        swapped['person-a'][device_paths['person-a']]['device_jid']=device_ids['person-b']
+        denied(identity_archive,password=PASSWORD,required_files=swapped)
+        try:verify_backup_in_worker(identity_archive,'fixture',bindings,
+            hashlib.sha256(identity_archive.read_bytes()).hexdigest(),password=PASSWORD,required_files=swapped)
+        except ValueError:pass
+        else:raise AssertionError('Worker accepted foreign device binding')
+        print('Exact private device binding: matching synthetic accounts accepted, foreign binding denied in archive and worker PASS')
         # Only explicitly created archive fixtures remain. The SQLite source
         # fixture is already removed; the verifier must never extract a database.
         expected={mode+('-gz' if compressed else '')+'.tar'
@@ -277,7 +308,7 @@ def main():
         expected|={'sqlite-'+mode+str(compressed)+'.tar'
             for mode in ('plain','v2','v3') for compressed in (False,True)}
         expected|={'managed-'+mode+str(compressed)+'.tar' for mode in ('plain','v2','v3') for compressed in (False,True)}
-        expected|={'managed-swapped.tar'}
+        expected|={'managed-swapped.tar','device-identity.tar'}
         expected|={'sqlite-corrupt.tar','truncated.tar','corrupted.tar','malformed.tar','bad-permissions.tar'}
         assert {p.name for p in root.iterdir()}==expected
         assert all(p.is_file() and p.suffix=='.tar' for p in root.iterdir())

@@ -65,6 +65,22 @@ class RequiredContentTests(unittest.TestCase):
             value['person-a']['data/session.db']['uid']=uid
             with self.assertRaises(ValueError):_required_files(value)
 
+    def test_device_identity_requires_account_whatsapp_database_and_sqlite_validation(self):
+        value=self.manifest();path='data/store/whatsapp.db'
+        value['person-a']={path:dict(size=1024,sha256='a'*64,sqlite=True,
+                                    device_jid='31600000001:7@s.whatsapp.net')}
+        for suffix in ('-wal','-shm','-journal'):value['person-a'][path+suffix]={'absent':True}
+        self.assertEqual(_required_files(value),value)
+        import copy
+        for mode in ('wrong_path','not_sqlite','gateway','empty','control'):
+            changed=copy.deepcopy(value)
+            if mode=='wrong_path':changed['person-a']['data/elsewhere.db']=changed['person-a'].pop(path)
+            if mode=='not_sqlite':del changed['person-a'][path]['sqlite']
+            if mode=='gateway':changed['gateway']=changed.pop('person-a');changed['person-a']=self.manifest()['person-a']
+            if mode=='empty':changed['person-a'][path]['device_jid']=''
+            if mode=='control':changed['person-a'][path]['device_jid']='private\nidentity'
+            with self.subTest(mode=mode),self.assertRaises(ValueError):_required_files(changed)
+
     def test_empty_missing_foreign_and_oversized_rosters_rejected(self):
         for value in ({},dict(self.manifest(),other={}),dict(self.manifest(),**{'person-a':{}}),
                       {role:{'data/'+str(i):dict(size=0,sha256='a'*64) for i in range(100)} for role in COMPONENTS}):

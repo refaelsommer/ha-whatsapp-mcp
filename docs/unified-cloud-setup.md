@@ -969,3 +969,11 @@ test certificate creation required an OpenSSL executable absent from the HA
 image. The focused workflow now generates that synthetic certificate on the
 runner and mounts it read-only, matching the existing TLS-test convention.
 Corrected combined-provider acceptance is still pending.
+
+
+Corrected combined-provider run `47510861397` at `79c73ce` passed ARM64 and AMD64:
+all five tests executed, including actual private provider initialization,
+disabled bootstrap construction, cross-purpose token/image rejection and retained
+partial state with retry denial. Socket connections were forbidden. This closes
+the tested local composition step, not live credential provisioning, endpoint
+activation or deployment authorization.

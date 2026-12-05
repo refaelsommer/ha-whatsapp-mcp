@@ -15,6 +15,7 @@ no questions or blocked status while independent work remains.
   earlier inspection fixture. Compilation and 17 focused controller/build tests
   passed locally; the corrected native HA fixture still requires execution.
   Failure log: `/tmp/wa-ha-replacement-wiring-failure.log`.
+  Corrected source `8481cf6` is pushed; native run `47526600500` is pending.
 - Integrated all-role replacement control-path run `47525973200` at `a7ccca9`
   passed ARM64 and AMD64. Both logs confirm the full synthetic identity,
   callback and durable dispatch round trip without duplicate requests. Log:

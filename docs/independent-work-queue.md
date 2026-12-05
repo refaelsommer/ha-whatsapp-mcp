@@ -83,6 +83,8 @@ clear operation-owned credential references and suppress private thread errors.
 The deterministic regression failed before the fix and passes afterward.
 Focused operation/controller/acquisition/packaging regression: 40 passes.
 These later fault fixes are not covered by the earlier 1,162-test full-suite run.
+Native fault-regression run `47522036959` at `3ec7909` is active on both
+architectures. Follow this handle separately from continuity run `47521726455`.
 
 The final trusted recovery/preflight composition and executable setup activation
 are still unfinished. The existing source includes authenticated review UI,

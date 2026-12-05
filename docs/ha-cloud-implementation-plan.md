@@ -7381,3 +7381,11 @@ and AMD64. Logs explicitly show real cycle-evidence/configuration-independence,
 assembled gateway and root-reader/non-root-owner checks passing. Phase-aware
 inspection run `47494203909` remains in progress. Final maintenance preflight,
 recovery verification and durable installer reconstruction are still required.
+
+
+Full local regression after phase-aware inspection completed: 957 tests, 886
+passed and 71 environment-dependent skips (`/tmp/wa-held-inspection-local.log`).
+The command ran while the subsequent CLI edit was being made, so it is not treated
+as an immutable-source acceptance result for that edit; the five targeted CLI
+tests above are the specific local evidence. Native validation of the committed
+CLI revision is dispatched separately. No live system changes or notifications.

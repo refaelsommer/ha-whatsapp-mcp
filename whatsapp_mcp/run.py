@@ -10,6 +10,7 @@ from cloud_listener import CloudServer
 from scoped_endpoint import configured_catalog
 from dashboard import Dashboard
 from workers import Workers
+from worker_policy import parse_profiles
 from tunnel import Tunnel
 
 
@@ -25,7 +26,11 @@ def main():
         options_file.chmod(0o600)
     options = json.loads(options_file.read_text()) if options_file.exists() else {}
     accounts = Accounts(root / 'registry', reserve_legacy=options.get('reserve_existing_accounts') is True)
-    workers = Workers(accounts, storage)
+    try:
+        profiles = parse_profiles(options.get('worker_cloud_policies', '{}'))
+    except (ValueError, TypeError, RecursionError):
+        raise SystemExit('Invalid private worker cloud policies') from None
+    workers = Workers(accounts, storage, profiles=profiles)
     stop = Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())

@@ -8,6 +8,7 @@ import sys
 import time
 
 from accounts import SLOTS
+from worker_policy import provision
 
 
 @dataclass
@@ -21,10 +22,11 @@ class Worker:
 class Workers:
     """One supervisor owns the children. Call reconcile from its main loop."""
 
-    def __init__(self, accounts, storage, binary='/usr/local/bin/whatsapp-mcp'):
+    def __init__(self, accounts, storage, binary='/usr/local/bin/whatsapp-mcp', profiles=None):
         self.accounts = accounts
         self.storage = Path(storage).resolve()
         self.storage.mkdir(mode=0o711, parents=True, exist_ok=True)
+        self.profiles = profiles or {}
         self.binary = binary
         self.running = {}
         self.retry_at = {}
@@ -55,6 +57,7 @@ class Workers:
             'WHATSAPP_MCP_ALLOW_STATUS': 'false',
             'WHATSAPP_MCP_LOG_LEVEL': 'warn',
         }
+        provision(self.profiles, self.storage.parent / 'account-config', ref, uid, env)
         launcher = Path(__file__).resolve().with_name('worker_entry.py')
         process = subprocess.Popen([sys.executable, str(launcher), self.binary], cwd=store, env=env,
                                    user=uid, group=uid, extra_groups=[], umask=0o077,

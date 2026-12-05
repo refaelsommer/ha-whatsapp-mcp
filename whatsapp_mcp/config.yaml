@@ -15,6 +15,7 @@ options:
   shared_cloud_enabled: false
   shared_tunnel_enabled: false
 schema:
+  worker_cloud_policies: password?
   reserve_existing_accounts: bool
   shared_cloud_enabled: bool?
   shared_cloud_routes: password?

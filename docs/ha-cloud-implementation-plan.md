@@ -6654,7 +6654,8 @@ account without a partial result or third-account read. Actual HA lifecycle test
 also exercise explicit clients, no durable intents, conflicting sources and failed
 identity acquisition. This is identity/bootstrap evidence, not stopped workers,
 live barrier verification or rollout permission. Full local regression passed:
-910 tests, 856 passed and 54 Linux/root fixture skips. Native validation is pending.
+910 tests, 856 passed and 54 Linux/root fixture skips. Native run `47487818911`
+is queued for source `7a8935e0fec0d351bc1b84d8335474dd5061d146`; results remain pending.
 
 Remaining integration work includes loading reviewed private parent endpoint/CA
 bindings, connecting the installer to HA config-entry ownership and reviewed

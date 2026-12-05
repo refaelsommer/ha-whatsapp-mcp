@@ -6622,7 +6622,8 @@ compatibility, partial/foreign/duplicate configuration, unsafe file permissions 
 configuration changes during TLS validation. The actual HA fixture checks private
 loading before listener ownership and rejection of conflicting/missing bindings.
 Local regression passed: 907 tests, 853 passed and 54 Linux/root fixture skips.
-Native validation for this new source is pending. Reviewed credential
+Native run `47487524722` is queued for source
+`f04a53a0d70927ec45c0f3594028f54b5953993f`; results remain pending. Reviewed credential
 handoff to parents, fresh identity acquisition and complete HA bootstrap remain
 unfinished; live installation still needs owner approval. No HA changes or
 notifications occurred.

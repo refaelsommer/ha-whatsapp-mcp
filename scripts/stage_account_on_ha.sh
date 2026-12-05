@@ -17,8 +17,17 @@ for slug in "$source_slug" "$dashboard_slug"; do
     case "$slug" in ''|*[!a-z0-9_]*) usage;; esac
 done
 [ "$source_slug" != "$dashboard_slug" ] || usage
-source_app=addon_$source_slug
-dashboard=addon_$dashboard_slug
+app_container() {
+    for prefix in app addon; do
+        if docker inspect --type container "${prefix}_$1" >/dev/null 2>&1; then
+            printf '%s\n' "${prefix}_$1"
+            return
+        fi
+    done
+    return 1
+}
+source_app=$(app_container "$source_slug")
+dashboard=$(app_container "$dashboard_slug")
 data_mount() {
     docker inspect --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Source}}{{end}}{{end}}' "$1"
 }

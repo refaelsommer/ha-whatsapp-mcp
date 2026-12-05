@@ -18,7 +18,7 @@ HA metadata Dec 5 at 04:00 UTC: all three started, matching store versions. A/B
 auto-update remains enabled; gateway auto-update is disabled. Core 2026.12.0 on
 ARM64 matches the native target. This does not establish WhatsApp/cloud health.
 
-The latest full local Python suite ran 914 tests: 857 passed and 57 Linux/root
+The latest full local Python suite ran 918 tests: 858 passed and 60 Linux/root
 fixture skips. The gateway routing fixture now explicitly supplies the disabled
 startup binding and verifies that read; production behavior was unchanged. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
@@ -1744,3 +1744,9 @@ and rejection without provisioning are verified with the actual packaged library
 Persistent provisioning/user setup remains unfinished. A scoped combined Supervisor
 inventory/rollout transport is implemented with targeted local tests; see [the canonical transport section](ha-cloud-implementation-plan.md#scoped-supervisor-operator-transport--source-only).
 No live HA or notification changes.
+
+Private saved Supervisor credentials can now be loaded by explicit HA startup,
+with an exact account/app mapping and no network or consent during loading.
+See [saved Supervisor binding](ha-cloud-implementation-plan.md#saved-private-supervisor-binding--source-only).
+This source remains uninstalled and validation is pending; complete persistent
+installer recipes and observation/preflight providers remain open.

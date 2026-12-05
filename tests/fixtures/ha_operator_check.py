@@ -128,6 +128,23 @@ async def check_operator(hass, snapshot, bindings):
             else:raise AssertionError('Startup registered during shutdown')
             await asyncio.wait_for(stopper,5)
             assert closed.is_set() and not hass.data['websocket_api']
+        # Saved Supervisor credentials are resolved only by the trusted initializer.
+        with patch('ha_operator.load_operator_supervisor',return_value=forbidden) as loader:
+            state=await hass.async_add_executor_job(lambda:original(**dict(args,request=None,supervisor_directory='/private/supervisor')))
+            loader.assert_called_once_with('/private/supervisor',bindings)
+            assert not state.controller.status(actor_id='fixture')['consent_active']
+            await hass.async_add_executor_job(state.close)
+        with patch('ha_operator.load_operator_supervisor') as loader:
+            try:await hass.async_add_executor_job(lambda:original(**dict(args,supervisor_directory='/private/supervisor')))
+            except ValueError:pass
+            else:raise AssertionError('Supervisor authority sources silently combined')
+            loader.assert_not_called()
+        with patch('ha_operator.load_operator_supervisor',side_effect=ValueError('private fixture detail')):
+            try:await hass.async_add_executor_job(lambda:original(**dict(args,request=None,supervisor_directory='/private/supervisor')))
+            except ValueError as error:assert 'private fixture detail' not in str(error)
+            else:raise AssertionError('Invalid saved Supervisor config initialized')
+        reopened=RolloutJournal(path,snapshot,bindings,'arm64');reopened.close()
+        print('HA Supervisor binding: explicit private loading, no requests, conflicts/failures denied PASS')
         # Explicit parent clients acquire identities, not standby permission.
         from cloud_standby_request import ParentStandbyRequests
         from cloud_standby_transport import StandbyClient

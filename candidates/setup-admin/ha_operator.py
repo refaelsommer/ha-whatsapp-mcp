@@ -21,6 +21,7 @@ from cloud_standby_callbacks import StandbyCallbacks
 from cloud_standby_bootstrap import bind_standby_parents
 from cloud_operator_callback_config import load_operator_callbacks
 from cloud_operator_parent_config import load_operator_parents
+from cloud_operator_supervisor_config import load_operator_supervisor
 import ha_bridge
 
 
@@ -37,11 +38,14 @@ class OperatorState:
 
 
 def initialize_operator(*, journal_directory, staging_directory, snapshot, bindings,
-                        platform, approval, request, observe, preflight, clock=time.time, inspection=None,
-                        standby_bindings=None, standby_callbacks=None, standby_callback_directory=None, standby_clients=None, standby_private_directory=None):
+                        platform, approval, request=None, observe, preflight, clock=time.time, inspection=None,
+                        standby_bindings=None, standby_callbacks=None, standby_callback_directory=None, standby_clients=None, standby_private_directory=None, supervisor_directory=None):
     """Trusted initializer; optional explicit parent identity reads, never writes."""
     journal = None
     try:
+        if supervisor_directory is not None:
+            if request is not None:raise ValueError('Conflicting Supervisor startup bindings')
+            request = load_operator_supervisor(supervisor_directory,bindings)
         if type(approval) is not MaintenanceApproval or not all(callable(v) for v in (request, observe, preflight, clock)):
             raise ValueError()
         if inspection is not None and type(inspection) is not RemoteInstallationInspection:

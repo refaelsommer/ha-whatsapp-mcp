@@ -4140,3 +4140,9 @@ and rejection without provisioning are verified with the actual packaged library
 Persistent provisioning/user setup remains unfinished. A scoped combined Supervisor
 inventory/rollout transport is implemented with targeted local tests; see [the canonical transport section](ha-cloud-implementation-plan.md#scoped-supervisor-operator-transport--source-only).
 No live HA or notification changes.
+
+Private saved Supervisor credentials can now be loaded by explicit HA startup,
+with an exact account/app mapping and no network or consent during loading.
+See [saved Supervisor binding](ha-cloud-implementation-plan.md#saved-private-supervisor-binding--source-only).
+This source remains uninstalled and validation is pending; complete persistent
+installer recipes and observation/preflight providers remain open.

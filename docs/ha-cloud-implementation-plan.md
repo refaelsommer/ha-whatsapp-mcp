@@ -34,7 +34,7 @@ Historical entries below retain their original dates and do not renew grants.
 | Tool transport/permissions | Original catalog/schema preservation plus A/B synthetic TLS coverage for messages, mutations, groups, metadata, listings and original media. Native run `47396246193` passed all four jobs. | Every production parity-matrix row still requires appropriately scoped independent Dot evidence. |
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
 | Operator preservation source | Explicit source inventories, private-file HMAC reader, bound Supervisor snapshots, two-pass drift checks and private-stdin operator command. Full synthetic file-to-journal pipeline passed both architectures in `47441785459`; command implementation run `47442373200` passed; expanded private-stdin/key entry-point run `47442672862` passed both architectures. | Exact deployed source/profile/root bindings, actual private state and source authenticity, maintenance/recovery/health evidence and trusted rollout integration. No operator command has run against live HA. |
-| Managed-runtime candidate | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest full local Python suite: 914 total, 857 passed and 57 Linux/root fixture skips; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Approved cutover, managed activation and actual Pi/runtime coverage before claiming a held live barrier. Included in published 0.1.34 candidates; activation remains default-off. |
+| Managed-runtime candidate | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest full local Python suite: 918 total, 858 passed and 60 Linux/root fixture skips; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Approved cutover, managed activation and actual Pi/runtime coverage before claiming a held live barrier. Included in published 0.1.34 candidates; activation remains default-off. |
 | HA admin review candidate | Maintenance panel supports explicit review/status/inspection and owner approval, revocation, step execution and reconciliation through a server-bound coordinator. Inspection displays versions, configuration comparison and auto-update blockers. Owner-only standby preparation and read-only per-role status are now included; matching server/panel schemas are required. Desktop/mobile synthetic checks and native HA bridge/packaging run `47482489011` passed on both architectures. Parent lifecycle binding also passed native run `47483070905`; private standby TLS passed `47483643458`. Private service provisioning and corrected profile binding passed `47484075171`. Parent-owned listener startup passed `47484543546`; independent committed-consent reading passed `47485072129`. Authenticated callback transport passed `47485567680`; operator-owned callback startup/cleanup passed native run `47486320244`. Persisted parent configuration passed `47487163998`; operator TLS/config loading passed `47487524722`. Explicit parent identity bootstrap passed `47487818911`; saved private endpoint composition passed `47488104947`. The config-entry adapter passed `47488477410`; custom-integration loader/manager acceptance passed `47489659578`. Persistent private provisioning and a user setup flow remain unfinished. | Trusted integration bootstrap/provider wiring, actual HA registration and UI acceptance, and approved deployment. Source implementation is not an installed setup experience. |
 | Optional setup panel source | Explicit candidate-only ingress profile; fixed generic route view; supervised UID/GID 65531 with no supplementary groups/effective capabilities; private data/options prerequisite. Native identity run `47438218861`, storage-prerequisite run `47438620216` and actual private-file denial probe `47438969624` passed both architectures. | Trusted full setup observations, external coordinator/consent wiring and actual HA provisioning/ingress acceptance. No panel image published or installed. |
 | Unpublished recovery source | Authenticated ticket origin, bounded correlated inspection, explicit unknown/terminal invocation review, saved exact requests and offline resume command. The preceding native runs through `47427562450` passed; no automatic replay or admission release. | Trusted supervisor/runtime-outcome review, orphan/unattributed ticket procedures, operational recovery UI and actual Pi failure/recovery evidence. |
@@ -6808,5 +6808,38 @@ loopback HTTP for all three scoped app routes, rejected broader requests without
 connection and a lost submission response with no retry. The native workflow now
 includes the transport tests in both architecture jobs. Private startup provider
 composition remains unfinished; no live Supervisor request or permission change
-has occurred. Native run `47489961596` is in progress for source
-`2fa839fce785fcce80c73bc4a276b494c11603eb`; results remain pending.
+has occurred. Native run `47489961596` passed on ARM64 and AMD64 for source
+`2fa839fce785fcce80c73bc4a276b494c11603eb`, including all nine Supervisor transport
+tests and the exact combined operator-route fixture.
+
+
+## Saved private Supervisor binding — source only
+
+`cloud_operator_supervisor_config` exclusively provisions a root-owned mode 0700
+directory with mode 0600 `supervisor.json`. Its exact schema is `version: 1`,
+`slugs` (one entry per Person A, Person B and gateway) and `token`. The token is
+supplied by trusted installation code, never discovered from environment or
+accepted through HA entry data/options. Provisioning returns no credential and
+retains existing/partial state for review instead of overwriting it.
+
+Loading requires the saved role-to-slug mapping to equal independently supplied
+operator bindings. Private-file ownership, mode, link count and stability are
+checked before returning the scoped Supervisor transport. Construction/loading
+performs no network request and grants no authority. A later credential change
+requires explicit lifecycle reload; it is not silently followed by a running
+transport. No credentials or deployment-specific values belong in Git or prompts.
+
+The operator initializer now accepts an explicit `supervisor_directory` in place
+of an injected `request` provider. Conflicting sources fail before loading. Invalid
+private configuration prevents parent identity reads and journal/listener
+ownership. Observation and preflight providers remain required and independent;
+loading Supervisor credentials does not satisfy preservation/recovery/maintenance
+checks, create consent or submit a rollout.
+
+Root-native tests cover private offline provisioning/load, exact account mapping,
+no overwrite, unsafe permissions/links, interrupted state and configuration drift.
+The actual HA fixture checks private loading without provider calls, conflict
+rejection and failed-load cleanup. Full local regression passed: 918 tests, 858 passed and 60 Linux/root skips.
+Native validation for this source is pending. Persistent complete installer recipes, observation/preflight composition,
+user setup flow, approved deployment and production acceptance remain unfinished.
+No live HA or WhatsApp operation or notification occurred.

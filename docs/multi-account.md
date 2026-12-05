@@ -65,3 +65,5 @@ The reaction-enabled single-app worker candidate accepts an optional `reaction_c
 Synthetic native checks passed for the shopping transitions 👍🏻 → 😢 → removed, exclusion of other chats, and exact-message cloud scope and endpoint registration for both accounts. Live validation on the new app is pending.
 
 Home Assistant installed preview 0.0.2 on December 5. Supervisor reported the app started, the two migration slots remained reserved, and an authenticated Open Web UI request showed zero accounts. The upgrade covered only the empty preview. Pairing and shared-tunnel acceptance are still outstanding.
+
+Live iPhone testing confirmed that Add account allocated the third slot with the first two reserved, and View account rendered the pairing QR. After the preview upgrade to 0.0.3, HA ingress served the dashboard and account page with query parameters and the same worker remained awaiting scan. Successful phone linking, linked-session recovery and resolution of the intermittent iPhone blank first open still need live confirmation.

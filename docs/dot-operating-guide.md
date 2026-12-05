@@ -5,6 +5,8 @@ acting; follow the linked contracts for aliases and large media. Account names
 are generic. Never infer the account from a contact's name or reuse another
 account's token, aliases or approvals.
 
+**During the dashboard migration**, the two private plugins below still serve the existing accounts. Adding a dashboard account pairs a WhatsApp device. Cloud access also requires an account-specific policy and a published route. Switch an automation to the shared plugin only after its account and operations pass independent discovery and acceptance. [Migration status](multi-account.md)
+
 ## First connection from a new Dot
 
 1. In the authorized ChatGPT workspace, discover the two private plugins named

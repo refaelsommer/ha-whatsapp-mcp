@@ -3,6 +3,7 @@ import asyncio
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import CoreState
 from ha_operator import OperatorManager
+from ha_panel import async_register_operator_panel
 
 _KEY = 'whatsapp_cloud_setup_integration_owner'
 _STOPPING = 'whatsapp_cloud_setup_shutdown_seen'
@@ -16,6 +17,7 @@ class OperatorIntegration:
         self.closed = False
         self._unload_task = None
         self._unsubscribe = None
+        self._panel = None
 
     def listen(self):
         async def stop(event):
@@ -31,6 +33,9 @@ class OperatorIntegration:
         """Drain before removing ownership; failed unload prevents replacement."""
         if self._unload_task is None:
             async def unload():
+                if self._panel is not None:
+                    self._panel.close()
+                    self._panel = None
                 await self.manager.async_stop()
                 if self._unsubscribe is not None:
                     self._unsubscribe()
@@ -42,7 +47,7 @@ class OperatorIntegration:
         await asyncio.shield(self._unload_task)
 
 
-async def async_load_operator_integration(hass, **bindings):
+async def async_load_operator_integration(hass, *, frontend_directory=None, **bindings):
     """One explicitly provisioned owner per load; no automatic consent or rollout.
 
     A config-entry implementation must retain this owner and await async_unload.
@@ -56,6 +61,10 @@ async def async_load_operator_integration(hass, **bindings):
     try:
         owner.listen()
         owner.runtime = await owner.manager.async_start(**bindings)
+        inspection = owner.runtime._state.controller._inspection
+        if frontend_directory is not None and inspection is not None:
+            owner._panel = await async_register_operator_panel(hass,frontend_directory,inspection,
+                active=lambda: not owner.closed and not owner.manager._stopping and hass.data.get(_KEY) is owner)
         return owner
     except BaseException:
         cleanup = asyncio.create_task(owner.async_unload())

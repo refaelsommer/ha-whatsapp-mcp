@@ -4,6 +4,7 @@ import importlib
 import io
 import json
 import platform
+import threading
 from unittest.mock import Mock, patch
 from pathlib import Path
 import sys
@@ -16,6 +17,8 @@ from build_cloud_integration import build, DOMAIN
 from homeassistant.core import HomeAssistant, CoreState
 from homeassistant.config_entries import ConfigEntries, ConfigEntry, ConfigEntryState
 from homeassistant import loader
+from homeassistant.components import frontend
+from aiohttp import web
 from homeassistant.helpers import device_registry, entity_registry, issue_registry
 
 
@@ -99,6 +102,19 @@ async def main():
                     assert await hass.config_entries.async_reload(entry.entry_id)
                     controller=entry.runtime_data.runtime._state.controller
                     assert not controller.approval.enabled
+                    panel_api=importlib.import_module(package+'ha_panel')
+                    panel=hass.data[frontend.DATA_PANELS][panel_api.PANEL_PATH]
+                    assert panel.require_admin is True
+                    assert panel.config['coordinator_enabled'] is True
+                    assert panel.config['bindings']=={r:dict(slug=bindings[r]['slug'],repository='fixture') for r in roles}
+                    asset_view=hass.data[panel_api._ASSETS_KEY]
+                    revision=next(iter(asset_view._revisions))
+                    response=await asset_view.get(None,revision,'panel.mjs')
+                    assert response.body and response.content_type=='text/javascript'
+                    for name in ('bootstrap.json','../bootstrap.json','private.txt'):
+                        try:await asset_view.get(None,revision,name)
+                        except web.HTTPNotFound:pass
+                        else:raise AssertionError('Private or unknown asset exposed')
                     assert not controller.status(actor_id='fixture')['consent_active']
                     assert controller.executor.advance()['result']=='maintenance_approval_inactive'
                     try:controller.dispatch('approve',dict(plan_fingerprint=controller.journal.fingerprint,
@@ -107,6 +123,18 @@ async def main():
                     else:raise AssertionError('Review bootstrap acquired execution consent')
                     for provider in (request,docker,preservation,*health.values()):assert not provider.mock_calls
                     assert await hass.config_entries.async_unload(entry.entry_id)
+                    assert not frontend.async_panel_exists(hass,panel_api.PANEL_PATH)
+                    assert not asset_view._revisions
+                    try:await asset_view.get(None,revision,'panel.mjs')
+                    except web.HTTPNotFound:pass
+                    else:raise AssertionError('Unloaded frontend bytes retained')
+                frontend.async_register_built_in_panel(hass,'custom',frontend_url_path=panel_api.PANEL_PATH,
+                    sidebar_title='Unrelated fixture',require_admin=True)
+                foreign=hass.data[frontend.DATA_PANELS][panel_api.PANEL_PATH]
+                assert not await hass.config_entries.async_reload(entry.entry_id)
+                assert hass.data[frontend.DATA_PANELS][panel_api.PANEL_PATH] is foreign
+                assert not asset_view._revisions
+                frontend.async_remove_panel(hass,panel_api.PANEL_PATH)
                 assert await hass.config_entries.async_remove(entry.entry_id)
                 started=await hass.config_entries.flow.async_init(DOMAIN,context={'source':'user'})
                 assert started['type']=='form' and started['step_id']=='user',started
@@ -128,14 +156,40 @@ async def main():
                 duplicate=await hass.config_entries.flow.async_init(DOMAIN,context={'source':'user'})
                 assert duplicate['type']=='abort',duplicate
                 for provider in (request,docker,preservation,*health.values()):assert not provider.mock_calls
+                frontend.async_remove_panel(hass,panel_api.PANEL_PATH)
+                frontend.async_register_built_in_panel(hass,'custom',frontend_url_path=panel_api.PANEL_PATH,
+                    sidebar_title='Replacement fixture',require_admin=True)
+                replacement=hass.data[frontend.DATA_PANELS][panel_api.PANEL_PATH]
                 assert await hass.config_entries.async_unload(created_entry.entry_id)
+                assert hass.data[frontend.DATA_PANELS][panel_api.PANEL_PATH] is replacement
+                frontend.async_remove_panel(hass,panel_api.PANEL_PATH)
+                assert not asset_view._revisions
+                entered=asyncio.Event();release=threading.Event();active=[True]
+                original_loader=panel_api.load_frontend_assets
+                def delayed_assets(directory):
+                    result=original_loader(directory)
+                    hass.loop.call_soon_threadsafe(entered.set)
+                    if not release.wait(5):raise AssertionError('Asset fixture stalled')
+                    return result
+                with patch.object(panel_api,'load_frontend_assets',side_effect=delayed_assets):
+                    task=asyncio.create_task(panel_api.async_register_operator_panel(hass,
+                        root/'custom_components'/DOMAIN,controller._inspection,active=lambda:active[0]))
+                    try:
+                        await asyncio.wait_for(entered.wait(),5)
+                        active[0]=False;release.set()
+                        try:await task
+                        except ValueError:pass
+                        else:raise AssertionError('Stopped operator registered a panel')
+                    finally:release.set()
+                assert not frontend.async_panel_exists(hass,panel_api.PANEL_PATH)
+                assert not asset_view._revisions
                 print('HA setup flow: provisioned confirmation, empty entry, duplicate denial and disabled runtime PASS')
-            print('HA private review bootstrap: empty registration, two disk reconstructions, no provider calls or execution authority PASS')
+            print('HA private review bootstrap: disk reconstruction, admin-only panel, fixed assets, unload cleanup and collision denial PASS')
             flow=importlib.import_module('custom_components.'+DOMAIN+'.config_flow').WhatsAppSetupFlow()
             flow.hass=hass
             result=await flow.async_step_user({'private_path':'/not/authority'})
             assert result['type']=='abort' and result['reason']=='private_provisioning_required'
-            assert not hass.data.get('websocket_api')
+            assert not any(str(key).startswith(DOMAIN+'/') for key in hass.data.get('websocket_api',{}))
             print('HA custom integration: actual loader, entry manager setup/unload/reload and unprovisioned denial PASS')
         finally:
             if hass.state is not CoreState.stopped:await hass.async_stop(force=True)

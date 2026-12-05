@@ -747,12 +747,12 @@ sources. The integration report explicitly records `panel_registered: false`.
 
 This joins the distribution artifacts only. It does not serve that directory,
 register a sidebar panel, add HTTP routes or load JavaScript on HA. Automatic
-admin-only panel registration, owned cleanup and serving only these reviewed
-frontend assets remain to be wired and natively tested. Never expose the private
+admin-only panel registration, owned cleanup and serving only reviewed asset bytes
+are now wired in the candidate described below; native validation remains pending. Never expose the private
 bootstrap directory or the entire integration directory as a static route.
 Six packaging tests pass, including deterministic archives and byte-for-byte
-frontend matching. A separate manual panel installation is still needed until
-the lifecycle integration is completed and approved for deployment.
+frontend matching. Approved deployment and lifecycle acceptance are still required; the candidate
+now includes automatic panel registration described below.
 
 
 ### Validate frontend bytes before serving
@@ -770,3 +770,34 @@ Six local filesystem/package tests and all six packaging tests passed, including
 loading the actual integration ZIP. This loader is included in the operator
 package for the forthcoming HTTP/panel lifecycle wiring. It does not yet register
 any route or panel, and no private configuration directory may be served.
+
+### Automatic administrator panel lifecycle — candidate
+
+The custom integration now declares HA's `frontend` dependency and passes its
+own installed package directory to the entry loader. When the operator has a
+validated inspection provider, startup loads/verifies the packaged frontend and
+registers **WhatsApp cloud setup** at `/whatsapp-cloud-setup`, with
+`require_admin: true`. Only the trusted role/slug/repository bindings and the
+coordinator-enabled flag enter panel configuration. No startup health, message,
+Supervisor or Docker reads are triggered by panel registration.
+
+Only the four verified JavaScript modules are served, from memory, at
+`/api/whatsapp_cloud_setup/assets/<revision>/<filename>`. They are public code
+with content-hash URLs and immutable cache headers; account configuration and
+operator results are not public assets. Unknown names/revisions return 404.
+There is no static-directory route. The API view remains registered for the HA
+process lifetime, but unloading releases its module bytes and makes those asset
+requests return 404 until a matching panel is loaded again.
+
+The integration owns the exact registered panel object. It refuses an occupied
+panel path, removes only its own object on unload, preserves any replacement
+panel, and drains the existing command/runtime owner. If unloading or HA shutdown
+starts during the asset read, a late read result cannot register a new panel.
+The generated package reports panel-registration capability separately from
+actual installation/registration; building the ZIP performs neither.
+
+Six packaging tests pass locally. The expanded actual-HA fixture checks repeated
+reloads, admin-only registration, exact public assets, unknown/private-name
+handler denial, released bytes, collision/replacement preservation, and stopped
+startup during asset loading. Native execution and browser rendering through the
+actual HA frontend remain pending. No live integration has been installed.

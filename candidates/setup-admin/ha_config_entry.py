@@ -43,7 +43,7 @@ def register_entry_bindings(hass,entry,bindings):
     return remove
 
 
-async def async_setup_entry(hass,entry):
+async def async_setup_entry(hass,entry,*,frontend_directory=None):
     """Retain runtime ownership on the entry; no implicit consent or retries."""
     try:
         _entry(entry)
@@ -57,7 +57,7 @@ async def async_setup_entry(hass,entry):
             architecture={'aarch64':'arm64','arm64':'arm64','x86_64':'amd64','AMD64':'amd64'}.get(host_platform.machine())
             bindings=await hass.async_add_executor_job(partial(load_review_bootstrap,
                 hass.config.path(DIRECTORY),entry.unique_id,platform=architecture))
-        owner=await async_load_operator_integration(hass,**bindings)
+        owner=await async_load_operator_integration(hass,frontend_directory=frontend_directory,**bindings)
         entry.runtime_data=owner
     except Exception:
         # Generic initialization failures include retained cleanup ownership, so

@@ -8,15 +8,18 @@ no questions or blocked status while independent work remains.
 ## Engineering that can proceed without Dot
 
 Current focus: finish trusted backup/preflight and installer activation composition.
+Automatic admin-only HA panel lifecycle is now wired in candidate source: fixed
+verified module bytes, no static-directory exposure, owned unload, collision and
+replacement preservation, and a stop-during-read guard. Six packaging tests pass;
+new actual-HA lifecycle cases still need native execution. No live UI is installed.
 A bounded frontend loader now returns only hash-verified packaged module bytes,
 with strict file/directory checks and drift detection; six filesystem/archive
 checks and six packaging tests pass locally. HTTP/panel lifecycle wiring remains
 next; no directories or routes are exposed by the loader.
 The integration archive now includes matching frontend modules and their shared
 content-digest manifest; both panel builders use the same module source function.
-All six package tests pass. Automatic admin-only panel registration, safe static
-asset serving and ownership-aware cleanup remain unwired; packaging is not UI
-activation. The operator and frontend remain uninstalled.
+All six package tests pass. Automatic admin-only panel registration and owned cleanup are now candidate
+source, pending native acceptance; packaging is not UI activation. The operator and frontend remain uninstalled.
 The candidate now offers HA confirmation-based entry creation for an already
 provisioned private bootstrap. It accepts no fields, validates identity/digest
 before confirmation and creation, and starts only the disabled review session.

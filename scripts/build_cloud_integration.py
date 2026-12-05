@@ -27,7 +27,7 @@ def build():
     files[PREFIX+'frontend-manifest.json']=(json.dumps(frontend_manifest,sort_keys=True,indent=2)+'\n').encode()
     manifest=dict(domain=DOMAIN,name='WhatsApp Cloud Setup',version='0.0.1',config_flow=True,
                   documentation='https://github.com/refaelsommer/ha-whatsapp-mcp',
-                  codeowners=[],dependencies=[],requirements=[],iot_class='local_push',integration_type='service',single_config_entry=True)
+                  codeowners=[],dependencies=['frontend'],requirements=[],iot_class='local_push',integration_type='service',single_config_entry=True)
     files[PREFIX+'manifest.json']=(json.dumps(manifest,sort_keys=True,indent=2)+'\n').encode()
     # Confirmation creates only a provisioned read-only entry, never authority.
     files[PREFIX+'config_flow.py']=b'''"""Create an empty review entry for an explicitly provisioned private bootstrap."""
@@ -68,7 +68,11 @@ class WhatsAppSetupFlow(ConfigFlow, domain='whatsapp_cloud_setup'):
     for name in ('strings.json','translations/en.json'):
         files[PREFIX+name]=(json.dumps(strings,sort_keys=True,indent=2)+'\n').encode()
     files[PREFIX+'__init__.py']=b'''"""Candidate integration; private installer provisioning is required before setup."""
-from .whatsapp_cloud_operator.ha_config_entry import async_setup_entry, async_unload_entry
+from pathlib import Path
+from .whatsapp_cloud_operator.ha_config_entry import async_setup_entry as setup_entry, async_unload_entry
+
+async def async_setup_entry(hass, entry):
+    return await setup_entry(hass,entry,frontend_directory=Path(__file__).parent)
 
 async def async_setup(hass, config):
     if config.get('whatsapp_cloud_setup'):
@@ -77,7 +81,7 @@ async def async_setup(hass, config):
 '''
     report=dict(schema_version=1,domain=DOMAIN,installed=False,execution_authorized=False,
                 provisioning_required=True,config_flow_available=True,frontend_revision=frontend_revision,
-                panel_registered=False,
+                panel_registered=False,panel_registration_available=True,
                 sha256={name:hashlib.sha256(data).hexdigest() for name,data in sorted(files.items())})
     files['integration-candidate.json']=(json.dumps(report,sort_keys=True,indent=2)+'\n').encode()
     output=io.BytesIO()

@@ -18,6 +18,7 @@ from cloud_rollout_journal import RolloutJournal
 from supervisor_rollout_adapter import SupervisorRolloutAdapter
 from cloud_standby_dispatch import StandbyDispatch
 from cloud_standby_callbacks import StandbyCallbacks
+from cloud_operator_callback_config import load_operator_callbacks
 import ha_bridge
 
 
@@ -35,7 +36,7 @@ class OperatorState:
 
 def initialize_operator(*, journal_directory, staging_directory, snapshot, bindings,
                         platform, approval, request, observe, preflight, clock=time.time, inspection=None,
-                        standby_bindings=None, standby_callbacks=None):
+                        standby_bindings=None, standby_callbacks=None, standby_callback_directory=None):
     """Blocking trusted initializer: no provider calls, consent or execution."""
     journal = None
     try:
@@ -43,6 +44,10 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot, bindi
             raise ValueError()
         if inspection is not None and type(inspection) is not RemoteInstallationInspection:
             raise ValueError('Bound remote inspection provider required')
+        if standby_callback_directory is not None:
+            if standby_callbacks is not None or standby_bindings is None:
+                raise ValueError('Conflicting or missing callback startup bindings')
+            standby_callbacks = load_operator_callbacks(standby_callback_directory)
         reconcile_backup_staging(staging_directory)
         journal = RolloutJournal(journal_directory, copy.deepcopy(snapshot), copy.deepcopy(bindings), platform)
         if approval.plan_fingerprint != journal.fingerprint:

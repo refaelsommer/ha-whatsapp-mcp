@@ -4097,3 +4097,8 @@ roles. Installer-created root-owned callback/CA files enable startup loading;
 absence disables it and partial/invalid state fails closed. No consent is inferred.
 See [the canonical provisioning section](ha-cloud-implementation-plan.md#persisted-parent-callback-configuration--source-only)
 for schema, ownership, test scope and remaining bootstrap/deployment work.
+
+Operator-side private TLS/config provisioning and explicit executor loading are
+implemented in source. See [the canonical operator configuration section](ha-cloud-implementation-plan.md#private-operator-callback-tls-configuration--source-only)
+for the schema and remaining installer/bootstrap work. Parent-side native validation
+passed run `47487163998` on both architectures; new operator-side checks are pending.

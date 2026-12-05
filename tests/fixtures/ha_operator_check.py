@@ -146,6 +146,24 @@ async def check_operator(hass, snapshot, bindings):
             await hass.async_add_executor_job(state.close)
             assert state.journal.db is None
             for server in servers:server.close.assert_called_once()
+        # Private config loading happens in the trusted executor initializer.
+        with patch('ha_operator.load_operator_callbacks',return_value=callback_bindings) as loader:
+            state=await hass.async_add_executor_job(lambda:original(**dict(args,standby_callback_directory='/private/callbacks')))
+            loader.assert_called_once_with('/private/callbacks')
+            assert state.callbacks._phase=='new'
+            await hass.async_add_executor_job(state.close)
+        for invalid in (dict(callback_args,standby_callback_directory='/private/callbacks'),
+                        dict(args,standby_bindings=None,standby_callback_directory='/private/callbacks')):
+            with patch('ha_operator.load_operator_callbacks') as loader:
+                try:await hass.async_add_executor_job(lambda:original(**invalid))
+                except ValueError:pass
+                else:raise AssertionError('Invalid private callback binding accepted')
+                loader.assert_not_called()
+        with patch('ha_operator.load_operator_callbacks',side_effect=ValueError('fixture unavailable')):
+            try:await hass.async_add_executor_job(lambda:original(**dict(args,standby_callback_directory='/private/callbacks')))
+            except ValueError:pass
+            else:raise AssertionError('Invalid private callback config accepted')
+        print('HA private callback startup: loaded before ownership, conflicting/missing bindings denied PASS')
         # Partial listener startup cannot register HA commands or leak the journal.
         servers=[Mock(),Mock()];servers[1].start.side_effect=RuntimeError('fixture callback startup')
         manager=ha_operator.OperatorManager(hass)

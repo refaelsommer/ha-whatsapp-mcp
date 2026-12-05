@@ -6585,7 +6585,44 @@ precedence and service cleanup without contacting WhatsApp. Root-native fixture
 coverage adds offline provisioning/loading for all three roles, rejected credential
 reuse and invalid endpoint/CA, interrupted writes, account/permissions/link checks,
 configuration drift and unmanaged-account rejection. Full local regression passed: 904 tests, 853 passed and 51 Linux/root
-fixture skips. Native run `47487163998` is in progress for source
-`e8d1cde7772263ed09f0c8802631ee0be11526b4`; results remain pending. Operator TLS/credential distribution, identity discovery,
+fixture skips. Native run `47487163998` passed on ARM64 and AMD64 for source
+`e8d1cde7772263ed09f0c8802631ee0be11526b4`, including all 15 root service/config
+tests on each architecture. Operator TLS/credential distribution, identity discovery,
 HA bootstrap, owner-approved deployment and production acceptance remain open.
 No live HA changes, permission changes or notifications occurred.
+
+
+## Private operator callback TLS configuration — source only
+
+`cloud_operator_callback_config` now provisions and loads the operator side of
+private callback connections. An explicitly supplied root-owned mode 0700 folder
+contains `person-a`, `person-b` and `gateway` subfolders (also 0700), each with
+mode 0600 `tls-cert.pem`, `tls-key.pem` and `callback.json`. JSON contains exactly
+`version: 1`, `account`, private IP `host`, fixed nonzero `port`, `callback_token`,
+`parent_control_token` and `observation_token`. These values are trusted installer
+inputs, never browser parameters or public MCP arguments. No credentials are
+returned by provisioning, printed, generated or stored in repository examples.
+
+Provisioning exclusively creates a role folder and writes its JSON marker last,
+after offline certificate/key/IP validation. Existing or partial folders remain
+untouched for review. Loading requires all three roles, independent callback
+credentials, distinct listener endpoints, valid TLS material and stable private
+files. It returns TLS contexts and bindings without opening sockets. This supplies
+the existing callback lifecycle rather than a second listener implementation.
+
+The HA operator initializer accepts `standby_callback_directory` only alongside
+explicit parent bindings and without an in-memory `standby_callbacks` override.
+It loads private configuration in the executor before acquiring journal ownership;
+invalid configuration prevents initialization. Startup still owns and closes the
+listeners through the existing manager. No consent or parent standby request is
+created by loading or listener startup.
+
+Native tests now cover all-role offline provisioning/load, lifecycle-binding
+compatibility, partial/foreign/duplicate configuration, unsafe file permissions and
+configuration changes during TLS validation. The actual HA fixture checks private
+loading before listener ownership and rejection of conflicting/missing bindings.
+Local regression passed: 907 tests, 853 passed and 54 Linux/root fixture skips.
+Native validation for this new source is pending. Reviewed credential
+handoff to parents, fresh identity acquisition and complete HA bootstrap remain
+unfinished; live installation still needs owner approval. No HA changes or
+notifications occurred.

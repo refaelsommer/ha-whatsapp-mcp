@@ -215,3 +215,51 @@ class StandbyServiceTests(unittest.TestCase):
         root,_=self.provision('person-a');initialize_parent_callback(root,'person-a',**self.callback_args())
         with self.assertRaises(StandbyRequestError):
             load_parent_callback(root,'person-a','a'*64,dict(self.features('person-a'),managed=False))
+
+    def operator_config(self):
+        from cloud_operator_callback_config import initialize_operator_callback
+        root=self.root/'operator-callbacks';root.mkdir(mode=0o700)
+        for index,role in enumerate(('person-a','person-b','gateway')):
+            initialize_operator_callback(root,role,host='127.0.0.1',port=9500+index,
+                callback_token=str(index+1)*64,parent_control_token='a'*64,observation_token='b'*64,**self.tls)
+        return root
+
+    def test_operator_callback_private_configuration_is_offline(self):
+        from cloud_operator_callback_config import load_operator_callbacks
+        with patch('socket.socket',side_effect=AssertionError('configuration must not connect')):
+            root=self.operator_config();bindings=load_operator_callbacks(root)
+        self.assertEqual(set(bindings),{'person-a','person-b','gateway'})
+        for index,role in enumerate(('person-a','person-b','gateway')):
+            self.assertEqual(bindings[role]['port'],9500+index)
+            for path in (root/role).iterdir():self.assertEqual(path.stat().st_mode&0o777,0o600)
+        from cloud_standby_callbacks import StandbyCallbacks
+        from cloud_rollout_executor import MaintenanceApproval
+        parents={role:dict(profile_digest='a'*64,runtime_id='b'*64,request=Mock()) for role in bindings}
+        group=StandbyCallbacks(root,MaintenanceApproval('fixture','a'*64,'recovery',100,200),parents,bindings)
+        self.assertEqual(group._phase,'new');group.close()
+        # The returned shape is the actual lifecycle input, not a parallel schema.
+        self.assertEqual(set(bindings['person-a']),{'host','port','callback_token','parent_control_token','observation_token','tls_context'})
+
+    def test_operator_callback_rejects_partial_duplicate_and_foreign_configuration(self):
+        from cloud_operator_callback_config import load_operator_callbacks,initialize_operator_callback
+        root=self.operator_config();path=root/'person-b/callback.json';original=path.read_bytes()
+        value=json.loads(original)
+        for changes in ({'account':'person-a'},{'callback_token':'1'*64},{'port':9500}):
+            path.write_text(json.dumps(dict(value,**changes)))
+            with self.assertRaises(ValueError):load_operator_callbacks(root)
+        path.write_bytes(original);path.unlink()
+        with self.assertRaises(ValueError):load_operator_callbacks(root)
+        with self.assertRaises(ValueError):initialize_operator_callback(root,'person-b',host='127.0.0.1',port=9501,
+            callback_token='2'*64,parent_control_token='a'*64,observation_token='b'*64,**self.tls)
+        self.assertFalse(path.exists())
+
+    def test_operator_callback_rejects_private_file_and_tls_drift(self):
+        from cloud_operator_callback_config import load_operator_callbacks,_verify_tls
+        root=self.operator_config();path=root/'person-a/callback.json';path.chmod(0o644)
+        with self.assertRaises(ValueError):load_operator_callbacks(root)
+        path.chmod(0o600)
+        def changed(*args):
+            _verify_tls(*args)
+            value=json.loads(path.read_bytes());value['callback_token']='d'*64;path.write_text(json.dumps(value))
+        with patch('cloud_operator_callback_config._verify_tls',side_effect=changed):
+            with self.assertRaises(ValueError):load_operator_callbacks(root)

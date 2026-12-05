@@ -1,7 +1,7 @@
 """Offline custom-integration loading through the actual pinned HA entry manager."""
 import asyncio
 import importlib
-import io
+import hashlib
 import json
 import logging
 import platform
@@ -11,10 +11,10 @@ from pathlib import Path
 import sys
 import tempfile
 from types import MappingProxyType
-import zipfile
 
 sys.path.insert(0,'/verification/scripts')
 from build_cloud_integration import build, DOMAIN
+from install_cloud_integration import install
 from homeassistant.core import HomeAssistant, CoreState
 from homeassistant.config_entries import ConfigEntries, ConfigEntry, ConfigEntryState
 from homeassistant import auth, loader
@@ -29,7 +29,10 @@ async def main():
     with tempfile.TemporaryDirectory(prefix='ha-custom-integration-') as directory:
         architecture={"aarch64":"arm64","x86_64":"amd64","arm64":"arm64","AMD64":"amd64"}[platform.machine()]
         root=Path(directory)
-        with zipfile.ZipFile(io.BytesIO(build())) as archive:archive.extractall(root)
+        archive_bytes=build();archive_path=root/'integration.zip';archive_path.write_bytes(archive_bytes)
+        installed=install(archive_path,hashlib.sha256(archive_bytes).hexdigest(),root)
+        assert installed==dict(result='integration_installed',restart_performed=False,entry_registered=False,
+                               execution_authorized=False,live_scope_authorized=False)
         sys.path.insert(0,str(root))
         package='custom_components.'+DOMAIN+'.whatsapp_cloud_operator.'
         entry_api=importlib.import_module(package+'ha_config_entry')
@@ -84,7 +87,7 @@ async def main():
             assert not await hass.config_entries.async_setup(entry.entry_id)
             assert entry.state is ConfigEntryState.SETUP_ERROR
             bootstrap=importlib.import_module(package+'cloud_operator_bootstrap')
-            inspection=importlib.import_module(package+'cloud_operator_inspection_config')
+            provisioning=importlib.import_module(package+'provision_cloud_review')
             roles=artifacts.COMPONENTS;old=bundles[0]
             descriptor=dict(observation_directory='/private/observation',supervisor_directory='/private/supervisor',
                 docker_directory='/private/docker',health_directory='/private/health',repositories=dict.fromkeys(roles,'fixture'),
@@ -92,12 +95,6 @@ async def main():
                 health_urls=dict.fromkeys(roles[:2],'fixture'),docker_reviewed=dict(version=1,mode='name',
                     socket_path='/private/docker.sock',owner_uid=0,api_version='v1.45',bindings={r:dict(
                         container_name='/fixture_'+r,image_id=old['components'][r]['config_digests'][architecture]) for r in roles}))
-            descriptor_path=root/'inspection'
-            digest=await hass.async_add_executor_job(lambda:inspection.initialize_inspection_configuration(
-                descriptor_path,descriptor,snapshot=snapshot,bindings=bindings,platform=architecture))
-            await hass.async_add_executor_job(lambda:bootstrap.initialize_review_bootstrap(root/bootstrap.DIRECTORY,
-                entry_unique_id=entry.unique_id,journal_directory=path,staging_directory=stage,
-                platform=architecture,inspection_directory=descriptor_path,inspection_digest=digest))
             request,docker,preservation=Mock(side_effect=forbidden),Mock(),Mock(side_effect=forbidden)
             health={r:Mock() for r in roles[:2]}
             # No registry binding survives here: each reload reconstructs from disk.
@@ -105,6 +102,11 @@ async def main():
                  patch(package+'cloud_installation_inspection.load_operator_docker',return_value=docker), \
                  patch(package+'cloud_installation_inspection.load_operator_health',return_value=health), \
                  patch(package+'cloud_installation_inspection.open_preservation_collector',return_value=preservation):
+                provisioned=await hass.async_add_executor_job(lambda:provisioning.provision_review(dict(
+                    version=1,ha_config_directory=str(root),entry_unique_id=entry.unique_id,snapshot=snapshot,
+                    bindings=bindings,platform=architecture,inspection_configuration=descriptor)))
+                assert provisioned==dict(result='review_provisioned',integration_installed=False,
+                    entry_registered=False,execution_authorized=False,live_scope_authorized=False)
                 for _ in range(2):
                     assert not hass.data.get(entry_api._BINDINGS_KEY)
                     # Reload handles the intentionally retained SETUP_ERROR state.
@@ -206,6 +208,7 @@ async def main():
                 assert not frontend.async_panel_exists(hass,panel_api.PANEL_PATH)
                 assert not asset_view._revisions
                 print('HA setup flow: provisioned confirmation, empty entry, duplicate denial and disabled runtime PASS')
+            print('HA installation and provisioning commands: exact archive, private review, no live authority PASS')
             print('HA private review bootstrap: disk reconstruction, admin-only panel, fixed assets, unload cleanup and collision denial PASS')
             flow=importlib.import_module('custom_components.'+DOMAIN+'.config_flow').WhatsAppSetupFlow()
             flow.hass=hass

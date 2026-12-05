@@ -888,3 +888,13 @@ Requests used HA's actual HTTP stack through an isolated loopback client:
 packaged JavaScript matched byte-for-byte, unknown/private filenames returned
 404, and unloaded modules returned 404. This adds route-level evidence to the
 panel lifecycle tests; it is not a browser rendering or live HA deployment test.
+
+
+The native setup fixture is being extended to install the actual built ZIP with
+`install_cloud_integration.install`, then call the installed namespaced
+`provision_cloud_review.provision_review` before HA reloads from disk and creates
+its entry/panel. Both commands must return disabled execution/live-scope flags.
+This checks their composition instead of using ZIP extraction and manually
+constructing bootstrap files. Private service constructors remain synthetic;
+no network service, live HA instance or WhatsApp source is used. The composed
+native result is pending.

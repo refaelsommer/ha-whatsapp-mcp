@@ -13,6 +13,17 @@ from build_cloud_operator import build, PACKAGE
 
 
 class OperatorBundleTests(unittest.TestCase):
+    def test_packaged_maintenance_command_runs_without_checkout_imports(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with zipfile.ZipFile(io.BytesIO(build())) as archive:archive.extractall(directory)
+            result=subprocess.run([sys.executable,'-B','-m','whatsapp_cloud_operator.provision_cloud_maintenance'],
+                cwd=directory,input=b'{"private":"never-echo-fixture"}',capture_output=True)
+            self.assertEqual(result.returncode,2)
+            self.assertEqual(result.stderr,b'')
+            self.assertEqual(json.loads(result.stdout),dict(result='maintenance_preparation_unavailable',
+                execution_authorized=False,live_scope_authorized=False))
+            self.assertNotIn(b'never-echo-fixture',result.stdout)
+
     def test_deterministic_closed_bundle_and_hashes(self):
         data=build();self.assertEqual(data,build())
         with zipfile.ZipFile(io.BytesIO(data)) as archive:

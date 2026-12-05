@@ -14,6 +14,9 @@ no questions or blocked status while independent work remains.
   and six packaging tests passed locally. Full regression is running in local
   session `45069`, log `/tmp/wa-maintenance-selection-full-suite.log`; this run
   started before the command was added, so command coverage is the focused run.
+  Source `0171e80` is pushed and native validation is running as `47528441287`.
+  An additional extracted-package subprocess test passed: the command runs
+  outside the checkout, rejects invalid input and emits only redacted JSON.
 - HA entry startup now reads an optional private `maintenance-selection.json`.
   Explicit trusted selection pins both the review bootstrap and maintenance
   record; absence retains disabled review, while invalid/stale/non-private

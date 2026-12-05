@@ -3677,5 +3677,46 @@ fixtures provide controlled child objects and a parent stop signal.
 An authenticated owner-approved dispatcher still needs to create and bind this
 request to the exact running parent and consent. Ordinary production entrypoints
 pass no event and retain their existing behavior. Full local regression passed:
-820 tests, 783 passed and 37 Linux/root skips. Native validation for this
-wait-loop wiring is pending; nothing was deployed.
+820 tests, 783 passed and 37 Linux/root skips. Native run `47480062218` passed
+on ARM64 and AMD64 for source `27ca6f21e17dbd5abb93425551bb4ad0a1d83e70`.
+Both logs confirm generated A/B and gateway wait-loop tests plus retained
+standby when a request is cleared. Nothing was deployed.
+
+## Planned authenticated standby dispatch contract
+
+This contract is not implemented or activated. It connects the completed parent
+wait hooks to the existing owner-only HA control and durable consent boundary.
+It must not introduce a WhatsApp/cloud tool or reuse observation credentials.
+
+1. Keep the existing HA-derived owner identity and exact plan/approval matching.
+   Before dispatch, verify durable consent is still active for the server-bound
+   maintenance window; browser arguments cannot choose an endpoint, credential,
+   runtime identity or approval window.
+2. Give each account/gateway parent a fresh boot identity and a separately
+   provisioned control credential. Authenticate TLS and bind role, artifact/profile
+   and that exact boot identity. Restart must invalidate old requests even when
+   account/profile remain unchanged. Observation tokens must never authorize stop.
+3. Use a short one-way standby request, with an immutable request ID. Commit the
+   bound intent in the operator journal before sending it. The parent may set its
+   existing event once; identical retries must refer to the same request. Foreign
+   roles, changed payloads and competing requests must be rejected. This channel
+   cannot release admission, resume workers, alter recipients, install images or
+   read arbitrary files/messages.
+4. Distinguish acceptance from completion. A receipt means the event was accepted;
+   it is not a held barrier. Parent-owned progress must become held only after the
+   existing worker-exit and controller-hold acknowledgements, with observation
+   still serving. Caller-supplied flags, an event alone or total active=0 cannot
+   manufacture that evidence.
+5. Lost responses require read-only reconciliation of the same request and boot.
+   Do not create a replacement key, resend to a new boot or infer success from
+   container state. Expiry/revocation prevents new dispatch; it does not resume an
+   already stopped runtime or erase accepted work. Parent/channel loss leaves
+   review-required state rather than granting a timeout release.
+6. Test all three roles with synthetic workers: cross-account/boot/profile denial,
+   read-token denial, concurrent identical/conflicting requests, lost acknowledgement,
+   restart, revocation/expiry, unknown work, observer failure and exact final stop.
+   Then verify actual authenticated transport and generated entrypoints on both
+   architectures before proposing any owner-approved installation.
+
+Provisioning and live activation remain separate approval gates. This contract
+does not authorize using any expired pilot grants or broaden account permissions.

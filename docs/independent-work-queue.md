@@ -1308,5 +1308,12 @@ fixtures provide controlled child objects and a parent stop signal.
 An authenticated owner-approved dispatcher still needs to create and bind this
 request to the exact running parent and consent. Ordinary production entrypoints
 pass no event and retain their existing behavior. Full local regression passed:
-820 tests, 783 passed and 37 Linux/root skips. Native validation for this
-wait-loop wiring is pending; nothing was deployed.
+820 tests, 783 passed and 37 Linux/root skips. Native run `47480062218` passed
+on ARM64 and AMD64 for source `27ca6f21e17dbd5abb93425551bb4ad0a1d83e70`.
+Both logs confirm generated A/B and gateway wait-loop tests plus retained
+standby when a request is cleared. Nothing was deployed.
+
+Next source work: implement the [authenticated standby dispatch contract](cloud-installation-design.md#planned-authenticated-standby-dispatch-contract),
+starting with exact runtime/request binding and durable intent/reconciliation.
+Reuse the existing HA owner/consent checks; keep observation access read-only.
+The successful native wait-loop tests do not complete that control path.

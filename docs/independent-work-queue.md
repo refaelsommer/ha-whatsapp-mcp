@@ -14,9 +14,10 @@ no questions or blocked status while independent work remains.
   confirm metadata-only checks avoid retired parents, retain the original
   selection and reject revoked consent. Log:
   `/tmp/wa-metadata-continuity-native-pass.log`.
-- Full local regression at `4a587a0` is running in session `44057`, log
+- Full local regression at `4a587a0` passed: **1,183 tests**, 1,098 passes,
+  85 platform-specific skips, 128.982 seconds. Log:
   `/tmp/wa-composed-continuity-full-suite.log`. Native composed-check run
-  `47524687416` remains pending. Neither is counted as passed yet.
+  `47524687416` remains pending overall (ARM64 passed; AMD64 running).
 - Candidate composed backup/held inspection now brackets the held-state read
   with metadata-only rechecks, uses one wall/monotonic freshness budget and
   rejects late revocation or changed private evidence. Local focused regression:

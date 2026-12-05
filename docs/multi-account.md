@@ -15,3 +15,5 @@
 The single-app source candidate now connects the registry, worker supervisor and ingress dashboard. The admin form allocates an account and opens its worker-specific pairing URL. A Linux test with two synthetic processes passed separate UID/directory checks and confirmed that restarting one left the other running. Real WhatsApp pairing, HA ingress acceptance and production migration are pending.
 
 The installed three-app deployment remains the production system during development. New accounts are not additional HA apps. The earlier optional Supervisor-worker-slot design is superseded.
+
+The installable dashboard preview is in `whatsapp_mcp/`. For upgrades from the two-account setup, enable `reserve_existing_accounts` before adding a test account. New installations can allocate all ten slots immediately.

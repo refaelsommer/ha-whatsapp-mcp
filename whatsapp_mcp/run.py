@@ -1,4 +1,5 @@
 """Start the single HA app's local account manager and ingress UI."""
+import json
 import os
 from pathlib import Path
 import signal
@@ -16,7 +17,9 @@ def main():
     storage.mkdir(exist_ok=True)
     # Workers may traverse this parent, but only their own directory is readable.
     storage.chmod(0o711)
-    accounts = Accounts(root / 'registry')
+    options_file = root / 'options.json'
+    options = json.loads(options_file.read_text()) if options_file.exists() else {}
+    accounts = Accounts(root / 'registry', reserve_legacy=options.get('reserve_existing_accounts') is True)
     workers = Workers(accounts, storage)
     stop = Event()
     for sig in (signal.SIGTERM, signal.SIGINT):

@@ -10,5 +10,7 @@ ingress: true
 ingress_port: 8100
 panel_admin: true
 panel_icon: mdi:whatsapp
-options: {}
-schema: {}
+options:
+  reserve_existing_accounts: false
+schema:
+  reserve_existing_accounts: bool

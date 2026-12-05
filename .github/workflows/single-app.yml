@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'candidates/single_app/**'
+      - 'whatsapp_mcp/**'
       - 'tests/single_app/**'
       - '.github/workflows/single-app.yml'
 permissions:
@@ -21,7 +21,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - run: docker build -t single-app-check candidates/single_app
+      - run: docker build -t single-app-check whatsapp_mcp
       - name: Check database initialization without network or paired credentials
         run: >-
           docker run --rm --network none --tmpfs /data:mode=755

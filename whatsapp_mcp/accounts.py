@@ -7,10 +7,11 @@ SLOTS = tuple('person-' + key for key in 'abcdefghij')
 
 
 class Accounts:
-    def __init__(self, root):
+    def __init__(self, root, reserve_legacy=False):
         self.root = Path(root)
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.database = self.root / 'accounts.sqlite'
+        self.reserve_legacy = reserve_legacy
         with closing(self.connect()) as db, db:
             db.execute('CREATE TABLE IF NOT EXISTS accounts '
                        '(ref TEXT PRIMARY KEY, name TEXT NOT NULL, request_key TEXT UNIQUE NOT NULL)')
@@ -37,7 +38,8 @@ class Accounts:
                     raise ValueError('Request key already used for another name')
                 return previous[0]
             used = {row[0] for row in db.execute('SELECT ref FROM accounts')}
-            ref = next((slot for slot in SLOTS if slot not in used), None)
+            available = SLOTS[2:] if self.reserve_legacy else SLOTS
+            ref = next((slot for slot in available if slot not in used), None)
             if ref is None:
                 raise ValueError('All ten account slots are in use')
             db.execute('INSERT INTO accounts VALUES (?, ?, ?)', (ref, name, request_key))

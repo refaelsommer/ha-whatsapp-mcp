@@ -66,7 +66,9 @@ class Handler(BaseHTTPRequestHandler):
                 rows.append(f'<article><h2>{escape(name)}</h2><p>{ref} · {statuses[ref]}</p>'
                             f'<a href="pair/{ref}">Open pairing QR</a></article>')
             form = ''
-            if len(accounts) < len(SLOTS):
+            used = {ref for ref, _ in accounts}
+            available = SLOTS[2:] if self.server.accounts.reserve_legacy else SLOTS
+            if any(ref not in used for ref in available):
                 form = f'''<form method="post" action="accounts"><label>Account name
 <input name="name" required maxlength="64"></label><input type="hidden" name="token" value="{self.server.form_token}">
 <input type="hidden" name="request" value="{secrets.token_hex(16)}"><button>＋ Add account</button></form>'''

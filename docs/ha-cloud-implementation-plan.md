@@ -2,6 +2,13 @@
 
 ## Remaining resume integration — implementation order
 
+Candidate progress: separate consent, durable intent, independent read-only
+callback and private resume delivery now compose in a synthetic two-hop TLS test.
+The runtime-pinned client validates exact receipts and does not retry delivery.
+This proves reservation transport only. Authenticated HA action/provisioning,
+actual held-state evidence, parent lifecycle, worker startup and uncertain-start
+reconciliation remain open in the sequence below; live access is unchanged.
+
 The local atomic transition and opt-in inherited-pipe command are prerequisites,
 not a live resume feature. Complete these before enabling generated parents or
 exposing a resume action:

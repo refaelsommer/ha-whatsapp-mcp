@@ -7,6 +7,19 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Added an explicitly constructed private parent resume HTTPS transport and
+  runtime-pinned client. A composed two-hop TLS test verifies durable intent,
+  independent consent callback, one reservation, status and identical retry.
+  Wrong credentials, foreign request scope, altered response scope/nonce/flags
+  and late replies are denied without automatic retry. Local resume suite:
+  29 passes. Included in operator packaging and the native workflow test loop.
+  Production listener ownership/provisioning, real held-state evidence and worker
+  startup remain unfinished; this does not enable live resume or WhatsApp access.
+- Native reader run `47532153822` and parent-handler run `47531907784` passed
+  both architectures. Logs retained in `/tmp/wa-resume-reader-native-pass.log`
+  and `/tmp/wa-parent-resume-native-pass.log`. These are synthetic checks,
+  not production acceptance.
+
 - Added explicitly constructed resume-consent RPC/server/client with a distinct
   HTTPS path, pinned CA, separate credentials and fresh nonce/request digest.
   Real loopback TLS authorization passes while the dispatch lock is held; wrong

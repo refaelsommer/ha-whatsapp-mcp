@@ -1608,3 +1608,29 @@ or creates new service credentials.
 
 This is candidate read-only inspection wiring. Handling uncertain-operation reconciliation and composing approved maintenance,
 backup and final execution checks remain separate unfinished integration work.
+
+
+### Private resume delivery candidate
+
+`cloud_resume_transport` provides an explicitly constructed `ResumeServer` at
+`/internal/parent-resume`, backed by `ParentResumeRPC` and `ParentResumeRequests`.
+`ResumeTransport` requires a private literal-IP HTTPS endpoint and pinned CA.
+`ResumeClient` requires an independently verified account, profile and parent
+runtime plus its private control token; it does not discover or replace identity.
+Requests carry the exact approval, plan, runtime, held cycle, evidence digest,
+request ID and nonce. Replies must preserve all scope fields and report
+`workers_started=false` and `cloud_acceptance_verified=false`. A reservation
+receipt is not proof of worker startup. Status reads never reserve again.
+
+Transport failures or invalid/late replies raise a redacted reconciliation error;
+there is no automatic retry. The dispatcher retains the durable uncertain intent.
+A loopback test composes both TLS hops: operator dispatch to parent, followed by
+parent authorization against the operator's independent committed-consent reader.
+The test verifies one reservation across identical dispatch retries, status and
+wrong-token rejection. Synthetic reservation providers do not start workers.
+
+These components are bundled for explicit trusted lifecycle construction only.
+No HA resume action, production listener configuration, generated-parent
+activation or worker startup is enabled. Those integrations must bind actual
+held-cycle evidence, own listener shutdown and preserve the existing permissions
+before separately approved live deployment and cloud acceptance.

@@ -18,6 +18,7 @@ from cloud_rollout_journal import RolloutJournal
 from supervisor_rollout_adapter import SupervisorRolloutAdapter
 from cloud_standby_dispatch import StandbyDispatch
 from cloud_standby_callbacks import StandbyCallbacks
+from cloud_standby_bootstrap import bind_standby_parents
 from cloud_operator_callback_config import load_operator_callbacks
 import ha_bridge
 
@@ -36,18 +37,23 @@ class OperatorState:
 
 def initialize_operator(*, journal_directory, staging_directory, snapshot, bindings,
                         platform, approval, request, observe, preflight, clock=time.time, inspection=None,
-                        standby_bindings=None, standby_callbacks=None, standby_callback_directory=None):
-    """Blocking trusted initializer: no provider calls, consent or execution."""
+                        standby_bindings=None, standby_callbacks=None, standby_callback_directory=None, standby_clients=None):
+    """Trusted initializer; optional explicit parent identity reads, never writes."""
     journal = None
     try:
         if type(approval) is not MaintenanceApproval or not all(callable(v) for v in (request, observe, preflight, clock)):
             raise ValueError()
         if inspection is not None and type(inspection) is not RemoteInstallationInspection:
             raise ValueError('Bound remote inspection provider required')
+        if standby_clients is not None and standby_bindings is not None:
+            raise ValueError('Conflicting parent startup bindings')
         if standby_callback_directory is not None:
-            if standby_callbacks is not None or standby_bindings is None:
+            if standby_callbacks is not None or (standby_bindings is None and standby_clients is None):
                 raise ValueError('Conflicting or missing callback startup bindings')
             standby_callbacks = load_operator_callbacks(standby_callback_directory)
+        if standby_clients is not None:
+            # Explicit identity reads occur in the HA executor before ownership.
+            standby_bindings = bind_standby_parents(standby_clients)
         reconcile_backup_staging(staging_directory)
         journal = RolloutJournal(journal_directory, copy.deepcopy(snapshot), copy.deepcopy(bindings), platform)
         if approval.plan_fingerprint != journal.fingerprint:
@@ -125,6 +131,8 @@ class OperatorManager:
         for key in ('snapshot', 'bindings'):
             if key in frozen:
                 frozen[key] = copy.deepcopy(frozen[key])
+        if frozen.get('standby_clients') is not None:
+            frozen['standby_clients'] = dict(frozen['standby_clients'])
         if frozen.get('standby_bindings') is not None:
             frozen['standby_bindings'] = {role:dict(value) for role,value in frozen['standby_bindings'].items()}
         if frozen.get('standby_callbacks') is not None:

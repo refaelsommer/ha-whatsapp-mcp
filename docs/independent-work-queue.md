@@ -1697,7 +1697,7 @@ for schema, ownership, test scope and remaining bootstrap/deployment work.
 Operator-side private TLS/config provisioning and explicit executor loading are
 implemented in source. See [the canonical operator configuration section](ha-cloud-implementation-plan.md#private-operator-callback-tls-configuration--source-only)
 for the schema and remaining installer/bootstrap work. Parent-side native validation
-passed run `47487163998` on both architectures; new operator-side checks are pending.
+passed run `47487163998` on both architectures; operator-side private configuration and HA startup passed `47487524722` on both architectures.
 
 Next independent integration work:
 - Validate operator config against the root TLS and actual HA lifecycle fixtures.
@@ -1706,3 +1706,9 @@ Next independent integration work:
   only an explicit trusted startup phase may perform identity reads.
 - Compose these providers into the installable HA integration and test startup,
   cancellation, unload and recovery with synthetic services before live approval.
+
+Explicit all-role parent identity acquisition is now wired into trusted HA startup
+as an alternative to preverified bindings. It reads identities only, returns no
+partial mapping and sends no standby requests. See [the canonical bootstrap section](ha-cloud-implementation-plan.md#explicit-parent-identity-bootstrap--source-only).
+Private endpoint loading and complete config-entry/provider wiring remain open;
+this source is not installed and native validation is pending.

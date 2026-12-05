@@ -165,3 +165,37 @@ class StandbyTLSTests(unittest.TestCase):
         client=StandbyClient('person-a','a'*64,'c'*32,parent.call)
         with patch('cloud_standby_transport.time.monotonic',side_effect=[1,7]):
             with self.assertRaises(StandbyRequestError):client.identity()
+
+
+    def test_bootstrap_reads_all_private_parent_identities_without_standby(self):
+        from cloud_standby_bootstrap import bind_standby_parents
+        clients={};parents={};auths={}
+        for role in COMPONENTS:
+            parent,_,url,auth=self.server(role)
+            clients[role]=self.client(url,role);parents[role]=parent;auths[role]=auth
+        bindings=bind_standby_parents(clients)
+        self.assertEqual(set(bindings),set(COMPONENTS))
+        for role in COMPONENTS:
+            self.assertEqual(bindings[role]['profile_digest'],'a'*64)
+            self.assertEqual(bindings[role]['runtime_id'],clients[role]._runtime)
+            self.assertEqual(bindings[role]['request'],clients[role].request)
+            auths[role].assert_not_called();self.assertFalse(parents[role].event.is_set())
+
+    def test_bootstrap_validates_complete_role_mapping_before_any_read(self):
+        from cloud_standby_bootstrap import bind_standby_parents
+        transports={role:Mock() for role in COMPONENTS}
+        clients={role:StandbyClient(role,'a'*64,'c'*32,transports[role]) for role in COMPONENTS}
+        for invalid in ({},dict(clients,**{'person-b':clients['person-a']}),dict(clients,extra=clients['gateway'])):
+            with self.assertRaises(StandbyRequestError):bind_standby_parents(invalid)
+        for transport in transports.values():transport.assert_not_called()
+
+    def test_bootstrap_failure_never_returns_partial_bindings_or_writes(self):
+        from cloud_standby_bootstrap import bind_standby_parents
+        clients={};parents=[];auths=[]
+        for role in COMPONENTS:
+            parent,_,url,auth=self.server(role);parents.append(parent);auths.append(auth)
+            clients[role]=self.client(url,role,token='x'*32 if role=='person-b' else 'c'*32)
+        with self.assertRaises(StandbyRequestError):bind_standby_parents(clients)
+        for parent,auth in zip(parents,auths):
+            auth.assert_not_called();self.assertFalse(parent.event.is_set())
+        self.assertIsNone(clients['gateway']._runtime)

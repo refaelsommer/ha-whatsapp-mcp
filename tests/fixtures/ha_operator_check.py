@@ -128,6 +128,27 @@ async def check_operator(hass, snapshot, bindings):
             else:raise AssertionError('Startup registered during shutdown')
             await asyncio.wait_for(stopper,5)
             assert closed.is_set() and not hass.data['websocket_api']
+        # Explicit parent clients acquire identities, not standby permission.
+        from cloud_standby_request import ParentStandbyRequests
+        from cloud_standby_transport import StandbyClient
+        parents={role:ParentStandbyRequests(role,'a'*64,'c'*32,'o'*32,Mock()) for role in bindings}
+        clients={role:StandbyClient(role,'a'*64,'c'*32,parent.call) for role,parent in parents.items()}
+        state=await hass.async_add_executor_job(lambda:original(**dict(args,standby_bindings=None,standby_clients=clients)))
+        for role,parent in parents.items():
+            assert clients[role]._runtime is not None and not parent.event.is_set()
+        assert state.journal.db.execute('SELECT count(*) FROM standby_intents').fetchone()[0]==0
+        await hass.async_add_executor_job(state.close)
+        with patch('ha_operator.bind_standby_parents') as binder:
+            try:await hass.async_add_executor_job(lambda:original(**dict(args,standby_clients=clients)))
+            except ValueError:pass
+            else:raise AssertionError('Conflicting parent sources accepted')
+            binder.assert_not_called()
+        with patch('ha_operator.bind_standby_parents',side_effect=ValueError('fixture identity denied')):
+            try:await hass.async_add_executor_job(lambda:original(**dict(args,standby_bindings=None,standby_clients=clients)))
+            except ValueError:pass
+            else:raise AssertionError('Failed identity acquisition initialized')
+        reopened=RolloutJournal(path,snapshot,bindings,'arm64');reopened.close()
+        print('HA parent bootstrap: explicit identity-only clients, no intents, conflicting sources denied PASS')
         # Explicit callback startup is owned separately from initialization.
         context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);context.minimum_version=ssl.TLSVersion.TLSv1_2
         callback_bindings={role:dict(host='127.0.0.1',port=0,tls_context=context,

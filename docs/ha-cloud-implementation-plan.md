@@ -6052,5 +6052,8 @@ state. No settings were changed to make a check pass.
 Eight local adapter cases pass: normal update sequence and job outcomes, unknown
 receipt handling, automatic-update denials across all roles, malformed/foreign
 responses, re-enabling a previously checked component, freshness and first
-installation. The native workflow now includes the adapter suite; native results
-are pending. This is source-only and does not activate maintenance or live access.
+installation. Native run `47476760136` passed on AMD64 and ARM64 at exact
+source `0fd633046a47feab80f5736e806120ab383e31d0`; all eight adapter cases
+executed, alongside the existing HA/package/TLS checks. Twenty-five executor and
+two operator-bundle cases also passed locally. This is source-only and does not
+activate maintenance or live access.

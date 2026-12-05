@@ -1175,7 +1175,9 @@ or cloud-visible management method exists.
   do not promote candidate versions to the stable store before approved deployment.
 
 - [x] Add read-only automatic-update checks to the actual Supervisor adapter
-  preflight before journal claim/mutation. Eight local cases pass; native checks
-  are pending. The guard changes no app settings and is not a maintenance barrier.
+  preflight before journal claim/mutation. All eight cases passed natively on
+  AMD64/ARM64 in `47476760136`, exact source
+  `0fd633046a47feab80f5736e806120ab383e31d0`. The guard changes no app settings
+  and is not a maintenance barrier.
 - [ ] Integrate explicitly approved automatic-update coordination/restoration
   with the reviewed installer baseline and existing recovery/quiescence checks.

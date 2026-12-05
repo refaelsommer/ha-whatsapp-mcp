@@ -241,7 +241,32 @@ def acquire_approved_backup_review(token, backup_slug, bindings, *, source, dire
 def recheck_approved_backup_review(token, backup_slug, bindings, *, source, record,
                                    location, created_after, created_before,
                                    clock=None, monotonic=None):
-    """Fresh metadata/hold continuity only; never promote historical integrity.
+    """Recheck backup metadata and the exact original approved held source."""
+    from cloud_approved_recovery import ApprovedRecoveryCollection
+    if type(source) is not ApprovedRecoveryCollection:
+        raise BackupAcquisitionError('Approved backup continuity unavailable or changed')
+    return _recheck_backup_review(token,backup_slug,bindings,source=source,record=record,
+        location=location,created_after=created_after,created_before=created_before,
+        clock=clock,monotonic=monotonic)
+
+
+def recheck_backup_metadata(token, backup_slug, bindings, *, record,
+                            location, created_after, created_before,
+                            clock=None, monotonic=None):
+    """Metadata-only continuity for a private verified copy after replacement.
+
+    Does not contact original parents or prove current maintenance custody.
+    The caller must separately bind current held observations to the backup.
+    """
+    return _recheck_backup_review(token,backup_slug,bindings,source=None,record=record,
+        location=location,created_after=created_after,created_before=created_before,
+        clock=clock,monotonic=monotonic)
+
+
+def _recheck_backup_review(token, backup_slug, bindings, *, source, record,
+                           location, created_after, created_before,
+                           clock=None, monotonic=None):
+    """Fresh metadata and optional original hold continuity; never authority.
 
     `record` must be retained privately from approved acquisition. A matching
     metadata record does not rehash stored archive bytes or certify recovery.
@@ -254,7 +279,8 @@ def recheck_approved_backup_review(token, backup_slug, bindings, *, source, reco
     try:
         wall=clock if clock is not None else time.time
         tick=monotonic if monotonic is not None else time.monotonic
-        if type(source) is not ApprovedRecoveryCollection or not callable(wall) or not callable(tick):raise ValueError()
+        if (source is not None and type(source) is not ApprovedRecoveryCollection
+                or not callable(wall) or not callable(tick)):raise ValueError()
         saved=copy.deepcopy(record);bound=copy.deepcopy(bindings)
         if (type(saved) is not dict or saved.get('result')!='backup_copy_read_verified'
                 or any(saved.get(key) is not True for key in (
@@ -278,7 +304,7 @@ def recheck_approved_backup_review(token, backup_slug, bindings, *, source, reco
             last_wall,last_tick=now,elapsed
             return now
         expected=saved['approved_source_binding_digest']
-        if source.binding_digest()!=expected:raise ValueError()
+        if source is not None and source.binding_digest()!=expected:raise ValueError()
         check()
         transport=SupervisorBackupReviewTransport(token,backup_slug)
         metadata=collect_backup_review(transport,backup_slug,bound,location=location,
@@ -288,9 +314,10 @@ def recheck_approved_backup_review(token, backup_slug, bindings, *, source, reco
                 or metadata.get('metadata_digest')!=saved['metadata_digest']
                 or type(metadata.get('size_bytes')) is not int
                 or metadata['size_bytes']!=saved['archive_bytes']):raise ValueError()
-        if source.binding_digest()!=expected:raise ValueError()
+        if source is not None and source.binding_digest()!=expected:raise ValueError()
         observed_at=int(check())
-        return dict(result='backup_metadata_and_hold_match',observed_at=observed_at,
+        return dict(result='backup_metadata_match' if source is None else 'backup_metadata_and_hold_match',
+            held_source_continuity_verified=source is not None,observed_at=observed_at,
             approved_source_binding_digest=expected,metadata_digest=saved['metadata_digest'],
             historical_archive_sha256=saved['archive_sha256'],
             archive_content_reverified=False,source_authenticated=False,

@@ -8,7 +8,7 @@ import copy
 import threading
 
 from cloud_approved_recovery import ApprovedRecoveryCollection
-from cloud_backup_acquisition import acquire_approved_backup_review, recheck_approved_backup_review
+from cloud_backup_acquisition import acquire_approved_backup_review, recheck_approved_backup_review, recheck_backup_metadata
 from cloud_rollout_consent import RolloutConsent
 from cloud_rollout_executor import MaintenanceApproval
 
@@ -136,6 +136,17 @@ class ApprovedBackupOperation:
         installation bindings cannot be replaced. It checks metadata and held
         sources, not archive bytes; its result never authorizes an update.
         """
+        return self._recheck(token,metadata_only=False)
+
+    def recheck_metadata(self, token):
+        """Check only the original selected backup; current holds are separate.
+
+        Valid after parent replacement, but insufficient for rollout preflight.
+        Shares consent, concurrency and shutdown handling with full recheck.
+        """
+        return self._recheck(token,metadata_only=True)
+
+    def _recheck(self, token, *, metadata_only):
         if not self._active():raise ValueError('Backup review approval inactive')
         with self._lock:
             if (self._closed or self._rechecking or self._state!='verified_copy'
@@ -144,8 +155,11 @@ class ApprovedBackupOperation:
             record=copy.deepcopy(self._record)
             selected=copy.deepcopy(self._selection)
         try:
-            result=recheck_approved_backup_review(token,source=self.source,record=record,
-                clock=self.consent.clock,**selected)
+            if metadata_only:
+                result=recheck_backup_metadata(token,record=record,clock=self.consent.clock,**selected)
+            else:
+                result=recheck_approved_backup_review(token,source=self.source,record=record,
+                    clock=self.consent.clock,**selected)
             if not self._active():raise ValueError()
             with self._lock:
                 if self._closed:raise ValueError()

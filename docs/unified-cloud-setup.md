@@ -1090,6 +1090,17 @@ successful evidence record; another explicit review is required. The private
 record is available only to trusted in-process code and is historical integrity
 evidence, not a recovery certificate or permission to install an update.
 
+After a planned parent replacement, trusted code can use
+`ApprovedBackupOperation.recheck_metadata(token)`. It rechecks the original
+server-bound backup selection, protected metadata digest and archive size without
+contacting retired parents. The result explicitly reports
+`held_source_continuity_verified: false`, `archive_content_reverified: false`
+and false recovery/execution authority. Consent, concurrent-call rejection and
+shutdown draining still apply; no password is retained or accepted by this call.
+Combine it with separately verified current maintenance custody and backup-bound
+held inspection before constructing final preflight. Metadata alone is never
+proof that a replacement preserved state or that a backup can be restored.
+
 Trusted preflight code can call the operation's internal `recheck(token)` method
 after successful acquisition. It uses the original frozen backup selection and
 the private result, plus a separately supplied credential; the acquisition's

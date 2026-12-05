@@ -7,6 +7,13 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Backup metadata continuity can now be checked after a planned parent
+  replacement without querying the retired parent. The operation preserves its
+  original backup selection, consent gate, single-call ownership and shutdown
+  draining. It explicitly does not verify current holds or grant execution.
+  Local focused regression: 58 tests passed, including changed metadata/size,
+  missing coverage evidence, original-parent isolation and revoked consent.
+  Final preflight still needs the separate custody and held-state composition.
 - Held-maintenance inspection at `521597e` passed native run `47523499595`
   on ARM64 and AMD64. Logs confirm explicit held-mode image/state inspection
   without calling the stopped backend, and rejection without hold bindings.

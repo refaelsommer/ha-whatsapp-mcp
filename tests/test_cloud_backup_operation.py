@@ -190,6 +190,21 @@ class BackupOperationTests(unittest.TestCase):
         self.assertEqual(errors,['Backup continuity unavailable or changed'])
         self.assertIsNone(self.operation._record)
 
+    def test_metadata_recheck_keeps_selection_and_consent_without_original_source(self):
+        self.complete_review()
+        report=dict(result='backup_metadata_match',held_source_continuity_verified=False,
+                    recovery_verified=False,execution_authorized=False)
+        with patch('cloud_backup_operation.recheck_backup_metadata',return_value=report) as check, \
+             patch('cloud_backup_operation.recheck_approved_backup_review') as original:
+            self.assertEqual(self.operation.recheck_metadata('new-token'),report)
+            self.assertEqual(check.call_args.kwargs['backup_slug'],self.fixture.approval.recovery_reference)
+            self.assertNotIn('source',check.call_args.kwargs)
+            self.assertNotIn('password',check.call_args.kwargs)
+            original.assert_not_called()
+            self.fixture.call('revoke');check.reset_mock()
+            with self.assertRaises(ValueError):self.operation.recheck_metadata('new-token')
+            check.assert_not_called()
+
     def test_reviewed_backup_identity_and_versions_cannot_be_substituted(self):
         for field in ('backup_slug','bindings'):
             args=copy.deepcopy(self.arguments)

@@ -214,6 +214,35 @@ class ApprovedRecoveryTests(unittest.TestCase):
             with self.assertRaises(RecoveryCollectionError):self.collector()
         self.assertFalse(self.fixture.calls)
 
+    def test_metadata_only_recheck_does_not_require_replaced_parent_or_claim_custody(self):
+        from cloud_backup_acquisition import recheck_backup_metadata,BackupAcquisitionError
+        record=dict(result='backup_copy_read_verified',metadata_digest='a'*64,archive_sha256='b'*64,
+            archive_bytes=512,approved_source_binding_digest='c'*64,
+            **{key:True for key in ('authenticated_encryption_verified','temporary_copy_removed',
+                'required_content_verified','source_content_stable','data_file_coverage_verified',
+                'directory_metadata_verified','source_regular_file_coverage_verified')},
+            **{key:False for key in ('source_authenticated','recovery_verified','execution_authorized','plaintext_written')})
+        metadata=dict(protected=True,stable_across_reads=True,metadata_digest='a'*64,size_bytes=512)
+        def run():
+            return recheck_backup_metadata('token','fixture',{},record=record,location='local',
+                created_after=1,created_before=2,clock=lambda:100,monotonic=lambda:10)
+        with patch.object(self.collector,'binding_digest',side_effect=AssertionError('old parent')) as parent, \
+             patch('cloud_backup_acquisition.SupervisorBackupReviewTransport'), \
+             patch('cloud_backup_acquisition.collect_backup_review',return_value=metadata) as review:
+            result=run()
+            self.assertEqual(result['result'],'backup_metadata_match')
+            for key in ('held_source_continuity_verified','archive_content_reverified',
+                        'source_authenticated','recovery_verified','execution_authorized'):
+                self.assertIs(result[key],False)
+            parent.assert_not_called()
+            for key,value in (('size_bytes',513),('metadata_digest','d'*64),('protected',False),
+                              ('stable_across_reads',False)):
+                review.return_value=dict(metadata,**{key:value})
+                with self.assertRaises(BackupAcquisitionError):run()
+            review.reset_mock();record['source_regular_file_coverage_verified']=False
+            with self.assertRaises(BackupAcquisitionError):run()
+            review.assert_not_called()
+
     def test_profile_mismatch_rejected_before_calls(self):
         self.dispatches['person-a'].profile='f'*64
         with self.assertRaises(RecoveryCollectionError):

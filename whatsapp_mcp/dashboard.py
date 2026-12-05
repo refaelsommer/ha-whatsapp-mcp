@@ -78,7 +78,7 @@ class Handler(BaseHTTPRequestHandler):
 main{{max-width:760px;margin:auto;padding:clamp(16px,5vw,48px)}}article,form{{background:white;border:1px solid #cbdad3;padding:18px;border-radius:12px;margin:12px 0}}
 h1,h2{{margin:.3em 0}}label,input{{display:block}}input,button{{padding:10px;border:1px solid #93aa9e;border-radius:6px;margin-top:8px;font:inherit;max-width:100%}}
 button{{background:#12523d;color:white}}a{{color:#12523d}}</style><main><h1>WhatsApp accounts</h1>
-<p>Dashboard running · {len(accounts)} of 10 account slots used</p>{''.join(rows)}{form}</main></html>''')
+<p>Dashboard running · {self.server.tunnel.status() if self.server.tunnel else "Shared tunnel disabled"} · {len(accounts)} of 10 account slots used</p>{''.join(rows)}{form}</main></html>''')
         prefix = '/pair/'
         ref = self.path[len(prefix):] if self.path.startswith(prefix) else None
         if ref not in SLOTS or ref not in dict(self.server.accounts.list()):

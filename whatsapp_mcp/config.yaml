@@ -13,8 +13,12 @@ panel_icon: mdi:whatsapp
 options:
   reserve_existing_accounts: false
   shared_cloud_enabled: false
+  shared_tunnel_enabled: false
 schema:
   reserve_existing_accounts: bool
   shared_cloud_enabled: bool?
   shared_cloud_routes: password?
   shared_cloud_token: password?
+  shared_tunnel_enabled: bool?
+  shared_tunnel_id: str?
+  shared_tunnel_runtime_key: password?

@@ -10,6 +10,7 @@ from cloud_listener import CloudServer
 from scoped_endpoint import configured_catalog
 from dashboard import Dashboard
 from workers import Workers
+from tunnel import Tunnel
 
 
 def main():
@@ -30,21 +31,31 @@ def main():
         signal.signal(sig, lambda *_: stop.set())
     server = Dashboard(('0.0.0.0', 8100), accounts, workers)
     cloud = None
+    tunnel = None
+    if options.get("shared_tunnel_enabled") and not options.get("shared_cloud_enabled"):
+        raise SystemExit("The shared tunnel requires the scoped listener")
     if options.get('shared_cloud_enabled') is True:
         try:
             catalog = configured_catalog(json.loads(options['shared_cloud_routes']))
+            if options.get('shared_tunnel_enabled') is True:
+                tunnel = Tunnel(options)
             cloud = CloudServer(18120, options['shared_cloud_token'], catalog)
         except (KeyError, TypeError, ValueError, OSError):
             server.server_close()
             raise SystemExit('Invalid private shared cloud configuration') from None
         Thread(target=cloud.serve_forever, daemon=True).start()
+    server.tunnel = tunnel
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
         while not stop.is_set():
+            if tunnel:
+                tunnel.reconcile()
             workers.reconcile()
             stop.wait(0.5)
     finally:
+        if tunnel:
+            tunnel.close()
         if cloud:
             cloud.shutdown()
             cloud.server_close()

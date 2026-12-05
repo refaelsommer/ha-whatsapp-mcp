@@ -1,0 +1,90 @@
+import hashlib
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
+from cloud_recovery_manifest import collect_recovery_files,RecoveryManifestError
+from cloud_maintenance_gate import MaintenanceGate
+
+
+class RecoveryManifestTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        self.root=Path(self.tmp.name).resolve();self.data=self.root/'data';self.data.mkdir(mode=0o700)
+        self.file=self.data/'state.sqlite';self.file.write_bytes(b'private synthetic state');self.file.chmod(0o600)
+        self.gate=MaintenanceGate(self.root/'gate','person-a',initialize=True);self.addCleanup(self.gate.close)
+        self.cycle=self.gate.status()['maintenance_id']
+        self.inventory={'state.sqlite':dict(owner=os.getuid(),optional=False),
+                        'state.sqlite-wal':dict(owner=os.getuid(),optional=True)}
+
+    def collect(self,**kwargs):
+        return collect_recovery_files(self.data,'person-a',self.inventory,self.gate,self.cycle,
+                                      root_owner=os.getuid(),**kwargs)
+
+    def test_streamed_content_and_explicit_absence_without_new_files(self):
+        before=set(self.data.iterdir());result=self.collect()
+        self.assertEqual(result['required_files'],{'data/state.sqlite':dict(size=23,
+            sha256=hashlib.sha256(b'private synthetic state').hexdigest()),'data/state.sqlite-wal':{'absent':True}})
+        self.assertEqual(set(self.data.iterdir()),before)
+        self.assertFalse(result['inventory_complete']);self.assertFalse(result['recovery_verified'])
+        self.assertFalse(result['execution_authorized']);self.assertTrue(result['stable_across_reads'])
+
+    def test_missing_required_symlinks_hardlinks_modes_and_budget_deny(self):
+        with self.assertRaises(RecoveryManifestError):self.collect(max_bytes=1)
+        self.file.chmod(0o644)
+        with self.assertRaises(RecoveryManifestError):self.collect()
+        self.file.chmod(0o600);os.link(self.file,self.data/'link')
+        with self.assertRaises(RecoveryManifestError):self.collect()
+        (self.data/'link').unlink();self.file.unlink()
+        with self.assertRaises(RecoveryManifestError):self.collect()
+        self.file.symlink_to(self.root/'outside')
+        with self.assertRaises(RecoveryManifestError):self.collect()
+
+    def test_invalid_paths_or_cross_account_status_rejected_before_read(self):
+        for name in ('../outside','/outside','dir//file','./state','a\\b'):
+            self.inventory={name:dict(owner=os.getuid(),optional=False)}
+            with self.assertRaises(RecoveryManifestError):self.collect()
+        with self.assertRaises(RecoveryManifestError):
+            collect_recovery_files(self.data,'person-b',{},self.gate,self.cycle,root_owner=os.getuid())
+
+    def test_changed_cycle_and_content_during_read_are_rejected(self):
+        original=os.read;seen=[False]
+        def mutate(fd,size):
+            value=original(fd,size)
+            if value and not seen[0]:
+                seen[0]=True;self.file.write_bytes(b'changed state')
+            return value
+        with patch('cloud_recovery_manifest.os.read',side_effect=mutate):
+            with self.assertRaises(RecoveryManifestError):self.collect()
+        self.cycle='wrong_cycle'
+        with self.assertRaises(RecoveryManifestError):self.collect()
+
+    def test_active_supervision_and_replaced_parent_directory_denied(self):
+        ticket=self.gate.begin_supervision('fixture_supervision')
+        with self.assertRaises(RecoveryManifestError):self.collect()
+        # Use a fresh gate rather than release an uncertain supervision outcome.
+        self.gate.close()
+        self.gate=MaintenanceGate(self.root/'other-gate','person-a',initialize=True)
+        self.addCleanup(self.gate.close);self.cycle=self.gate.status()['maintenance_id']
+        parent=self.data/'nested';parent.mkdir(mode=0o700)
+        self.file.rename(parent/'state');self.inventory={'nested/state':dict(owner=os.getuid(),optional=False)}
+        original=os.read;changed=[False]
+        def replace(fd,size):
+            value=original(fd,size)
+            if value and not changed[0]:
+                changed[0]=True;parent.rename(self.data/'old')
+                parent.mkdir(mode=0o700);(parent/'state').write_bytes(value);(parent/'state').chmod(0o600)
+            return value
+        with patch('cloud_recovery_manifest.os.read',side_effect=replace):
+            with self.assertRaises(RecoveryManifestError):self.collect()
+
+    def test_clock_regression_and_expired_budget_rejected(self):
+        for next_value in (-1,301):
+            times=iter([0,next_value])
+            with self.assertRaises(RecoveryManifestError):self.collect(monotonic=lambda:next(times))
+
+
+if __name__=='__main__':unittest.main()

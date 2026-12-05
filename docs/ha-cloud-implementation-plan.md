@@ -7500,3 +7500,37 @@ The fixture-only SQLite-close change occurred during that run; its 21 targeted
 checks are separately recorded. Current backup tests pass: 24 cases, one Linux
 skip. Required-absence native validation is pending. No live reads, grants,
 deployments or HA notifications were performed.
+
+
+## Account-local recovery manifest collection — source only
+
+`cloud_recovery_manifest.collect_recovery_files` now produces one account's private
+required-content map from an explicit relative-path inventory. Each source entry
+specifies its expected UID and whether absence is allowed. Present regular files
+are streamed to size/SHA-256 facts; absent optional files produce `{"absent": true}`.
+Archive keys use the app backup's `data/` prefix. The caller must review this layout
+and compose all three role maps for backup acquisition; no discovery or public
+endpoint is added. Content hashes and paths are sensitive internal data.
+
+The collector requires the exact same account-local maintenance cycle, held with
+zero work, supervision and unknown outcomes, before/between/after two file passes.
+It accepts the owned gate or the bound private owner-status client without opening
+another process's SQLite store. Symlinks, hardlinks, unsafe modes/owners, missing
+required files, changing content/identity and replaced directories are rejected.
+Directory-relative descriptors and path re-resolution keep file selection bound
+to the private root. No snapshot, sidecar, manifest file or plaintext copy is written.
+Default bounds are 256 entries, 4 GB read per pass and 120 seconds, with a maximum
+300-second cooperative deadline. A production caller must still own a hard-bounded
+worker; this function alone cannot interrupt blocked kernel I/O.
+
+The result explicitly retains `inventory_complete=false`, `recovery_verified=false`
+and `execution_authorized=false`. Selecting a complete reviewed runtime inventory,
+SQLite logical consistency, source/backup-time correlation, bounded worker wiring
+and restore compatibility remain outstanding. The helper is packaged as internal
+operator code and tested using temporary synthetic files; it was not run on live
+account data. Six local source-reader tests and two package tests pass. Native
+coverage is added to the existing isolated test job and remains pending.
+
+Required-content native run `47494963872` passed ARM64/AMD64, including all six
+plain/v2/v3 compressed/uncompressed modes, content mismatch denials and bounded
+worker equality. Required-absence tests are newer and await their own native run.

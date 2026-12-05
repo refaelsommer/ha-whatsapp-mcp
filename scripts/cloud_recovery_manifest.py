@@ -1,0 +1,118 @@
+"""Private account-local recovery content collection; no archive or restore action.
+
+Explicit reviewed files only. Caller must establish source provenance, complete
+inventory and approved maintenance. Output contains sensitive path/content hashes;
+keep it private and pass it to backup verification, never public logs or MCP tools.
+"""
+import hashlib
+import math
+import os
+from pathlib import Path
+import stat
+import time
+from cloud_account_observation import ROLES
+from cloud_maintenance_gate import MaintenanceGate
+from cloud_maintenance_status import MaintenanceStatusClient
+
+
+class RecoveryManifestError(ValueError):
+    pass
+
+
+def collect_recovery_files(root,account,inventory,status,expected_cycle,*,root_owner,
+                           max_bytes=4_000_000_000,timeout=120,monotonic=time.monotonic):
+    """Two stable reads of declared files under the same stopped held cycle.
+
+    Inventory keys are relative to the account data root; values have exact owner
+    and optional fields. Missing optional paths produce explicit absence entries.
+    Bounds are cooperative; production callers need an owned bounded worker.
+    Never opens another process's SQLite database or creates a snapshot/sidecar.
+    """
+    root_fd=None
+    try:
+        if (account not in ROLES or type(status) not in (MaintenanceGate,MaintenanceStatusClient)
+                or status.account!=account or type(inventory) is not dict or not 0<len(inventory)<=256
+                or type(root_owner) is not int or root_owner<0
+                or type(max_bytes) is not int or not 0<max_bytes<=2**40
+                or type(timeout) not in (int,float) or not math.isfinite(timeout) or not 0<timeout<=300):raise ValueError()
+        entries={}
+        for name,item in inventory.items():
+            if (type(name) is not str or not 0<len(name)<=507 or '\\' in name or '\0' in name
+                    or any(p in ('','.','..') for p in name.split('/'))
+                    or type(item) is not dict or set(item)!={'owner','optional'}
+                    or type(item['owner']) is not int or item['owner']<0 or type(item['optional']) is not bool):raise ValueError()
+            entries[name]=dict(item)
+        path=Path(root)
+        if not path.is_absolute() or path!=path.resolve(strict=True):raise ValueError()
+        start=last=monotonic()
+        def check():
+            nonlocal last
+            now=monotonic()
+            if (type(now) not in (int,float) or not math.isfinite(now)
+                    or not 0<=start<=last<=now<=start+timeout):raise ValueError()
+            last=now
+        def stamp(info):
+            return (info.st_dev,info.st_ino,info.st_size,info.st_mtime_ns,info.st_ctime_ns,
+                    info.st_mode,info.st_uid,info.st_gid,info.st_nlink)
+        def directory(fd,owners):
+            info=os.fstat(fd)
+            if not stat.S_ISDIR(info.st_mode) or info.st_uid not in owners or stat.S_IMODE(info.st_mode)&0o022:raise ValueError()
+            return info
+        root_fd=os.open(path,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+        root_identity=stamp(directory(root_fd,{root_owner}))
+        def held():
+            check();value=status.status();check()
+            cycle_field='maintenance_id' if type(status) is MaintenanceGate else 'cycle_fingerprint'
+            if (value[cycle_field]!=expected_cycle or value['phase']!='held'
+                    or any(value[k]!=0 for k in ('active','supervision_active','unknown'))):raise ValueError()
+            return value
+        before=held();passes=[]
+        for _ in range(2):
+            result={};identities={};total=0
+            for name,item in entries.items():
+                check();parent=os.dup(root_fd);fd=None
+                try:
+                    try:
+                        parts=name.split('/')
+                        for part in parts[:-1]:
+                            next_fd=os.open(part,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=parent)
+                            os.close(parent);parent=next_fd;directory(parent,{root_owner,item['owner']})
+                        fd=os.open(parts[-1],os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=parent)
+                    except FileNotFoundError:
+                        if not item['optional']:raise
+                        result['data/'+name]={'absent':True};identities[name]=None
+                        continue
+                    initial=os.fstat(fd)
+                    if (not stat.S_ISREG(initial.st_mode) or initial.st_uid!=item['owner'] or initial.st_nlink!=1
+                            or stat.S_IMODE(initial.st_mode)&0o177 or not 0<=initial.st_size<=max_bytes):raise ValueError()
+                    digest=hashlib.sha256();size=0
+                    while True:
+                        check();chunk=os.read(fd,65536);check()
+                        if not chunk:break
+                        size+=len(chunk);total+=len(chunk)
+                        if total>max_bytes or size>initial.st_size:raise ValueError()
+                        digest.update(chunk)
+                    verify=os.dup(root_fd)
+                    try:
+                        for part in parts[:-1]:
+                            next_fd=os.open(part,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=verify)
+                            os.close(verify);verify=next_fd;directory(verify,{root_owner,item['owner']})
+                        current=os.stat(parts[-1],dir_fd=verify,follow_symlinks=False)
+                    finally:os.close(verify)
+                    if (size!=initial.st_size or stamp(initial)!=stamp(os.fstat(fd))
+                            or stamp(initial)!=stamp(current)):raise ValueError()
+                    result['data/'+name]=dict(size=size,sha256=digest.hexdigest());identities[name]=stamp(initial)
+                finally:
+                    if fd is not None:os.close(fd)
+                    os.close(parent)
+            if stamp(os.stat(path,follow_symlinks=False))!=root_identity or path!=path.resolve(strict=True):raise ValueError()
+            if held()!=before:raise ValueError()
+            passes.append((result,identities))
+        if passes[0]!=passes[1]:raise ValueError()
+        check()
+        return dict(account=account,required_files=passes[1][0],stable_across_reads=True,
+                    inventory_complete=False,recovery_verified=False,execution_authorized=False)
+    except Exception:
+        raise RecoveryManifestError('Private recovery source unavailable or changed') from None
+    finally:
+        if root_fd is not None:os.close(root_fd)

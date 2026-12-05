@@ -1916,3 +1916,11 @@ unexpected journal/sidecar paths or descendants reject archive verification.
 [Required absence contract](ha-cloud-implementation-plan.md#required-absence-checks-and-local-regression).
 The prior full local suite passed 969 cases (71 environment skips); the new
 backup subset passes 24 cases (one Linux skip). Native archive checks are pending.
+
+
+Account-local recovery content collection is implemented for explicit inventories
+under an unchanged stopped maintenance hold, with streamed hashes and absence
+entries. [Source collector and remaining production wiring](ha-cloud-implementation-plan.md#account-local-recovery-manifest-collection--source-only).
+Six local reader tests and two package tests pass. Required-content archive native
+run `47494963872` passed both architectures; absence/source-reader native tests
+remain pending. Live recovery and installation are not yet approved or complete.

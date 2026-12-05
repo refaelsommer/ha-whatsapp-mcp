@@ -1424,6 +1424,7 @@ Twelve coordinator, ten controller and three panel-build tests passed locally.
 Synthetic desktop (1200×1000) and mobile (390×844) visual checks passed with no
 horizontal overflow; owner, configured-provider and pending-operation button
 guards were exercised. The isolated browser and local preview were closed.
-Native validation of this panel extension is pending. Authenticated parent
+Native run `47482489011` is validating this panel extension on source
+`fcf6edc258d05001ba194a5ca06a43da1824d66c`; no result is claimed yet. Authenticated parent
 transport/provisioning, lifecycle progress callbacks and installed HA acceptance
 remain required.

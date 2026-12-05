@@ -29,7 +29,7 @@ Historical entries below retain their original dates and do not renew grants.
 
 | Area | Current evidence | Still required |
 | --- | --- | --- |
-| Installed services | Read-only HA inventory/details refreshed Dec 4, 2026, 22:04 UTC: A/B 0.1.30 and gateway 0.0.8 all started. Protected; Docker/Supervisor/Core API access disabled. Historical expired pilots passed independently through Dot. | Immutable image/run provenance, current account health, approved maintenance and new live scopes. Started state is not WhatsApp/cloud acceptance. |
+| Installed services | Read-only HA inventory/details refreshed Dec 5, 2026, 04:00 UTC: A/B 0.1.30 and gateway 0.0.8 all started; store versions match. Protected; Docker/Supervisor/Core API access disabled. A/B auto-update enabled, gateway auto-update disabled. Core 2026.12.0 on ARM64 matches the native target. Historical expired pilots passed independently through Dot. | Immutable image/run provenance, current account health, approved maintenance and new live scopes. Started state is not WhatsApp/cloud acceptance. |
 | Runtime candidate | 0.1.34 / 0.0.12 images published and registry-verified, source `3b016bf`; scoped original tools, reactions, v2 media/recovery and default-off managed runtime. Native `47447304416` and publication `47448013448` passed. | Installation and account-specific production acceptance. Publishing operator code does not rebuild these images. |
 | Tool transport/permissions | Original catalog/schema preservation plus A/B synthetic TLS coverage for messages, mutations, groups, metadata, listings and original media. Native run `47396246193` passed all four jobs. | Every production parity-matrix row still requires appropriately scoped independent Dot evidence. |
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
@@ -5997,3 +5997,34 @@ The four new tests cover all-role replacement/retry/reverse, scope drift and loc
 contention, retained interrupted staging, and lost acknowledgement after atomic
 replacement. The existing HA lifecycle, gateway routing and TLS checks also
 passed. No live services or grants changed.
+
+
+### Read-only installed baseline refresh — December 5, 2026, 04:00–04:01 UTC
+
+The connected HA app inventory/details and system-health APIs were queried without
+WhatsApp calls, app mutations, permission changes or notifications. Results:
+
+| Component | Installed / store version | Reported state | Auto-update |
+| --- | --- | --- | --- |
+| Person A | 0.1.30 / 0.1.30 | started | enabled |
+| Person B | 0.1.30 / 0.1.30 | started | enabled |
+| Cloud gateway | 0.0.8 / 0.0.8 | started | disabled |
+
+All three report protected mode, auto boot and watchdog enabled. Supervisor/Core
+API access, Docker API access, full access, host networking and host PID access
+are disabled. Both gateway route modes are configured as direct. Both accounts
+have the cloud endpoint and download feature configured on and media upload off;
+these feature flags are not active grants or evidence that an operation is allowed.
+No policy expiry, recipient scope or tunnel identity was changed.
+
+System health reports Home Assistant OS 18.5, Core 2026.12.0, ARM64/aarch64 and
+Python 3.14.10, with healthy/supported status and no Supervisor unhealthy or
+unsupported reasons. Reported aggregate storage is 228.5 GB total / 107.8 GB used;
+this does not establish per-job reservation capacity or physical payload cleanup.
+
+The existing native Core/ARM64 test target matches the reported installation.
+Metadata does not prove immutable image identity, WhatsApp login, current cloud
+connectivity or runtime recovery. Those gates remain open. A/B auto-update makes
+public store version changes deployment-relevant: keep uninstalled candidate tags
+separate from stable app manifests until the owner-approved rollout explicitly
+addresses automatic updates. No auto-update setting was changed in this check.

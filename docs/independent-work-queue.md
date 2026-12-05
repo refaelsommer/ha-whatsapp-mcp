@@ -13,7 +13,10 @@ uses acknowledged admission closure, clean-exit checks and a durable runtime
 completion handshake. Invocation recovery has correlated inspection, exact saved
 review requests and an offline resume command. These changes are now included in
 the published, registry-verified 0.1.34 / 0.0.12 candidate, with managed activation
-default-off. The last verified installation remains 0.1.30 / 0.0.8.
+default-off. The last verified installation remains 0.1.30 / 0.0.8, rechecked through read-only
+HA metadata Dec 5 at 04:00 UTC: all three started, matching store versions. A/B
+auto-update remains enabled; gateway auto-update is disabled. Core 2026.12.0 on
+ARM64 matches the native target. This does not establish WhatsApp/cloud health.
 
 The latest full local Python suite ran 793 tests: 760 passed and 33 Linux/root
 fixture skips. The gateway routing fixture now explicitly supplies the disabled
@@ -1165,3 +1168,8 @@ or cloud-visible management method exists.
   activate an installation.
 - [ ] Connect transitions and reviewed pending-state cleanup to the installer
   journal, verified image checks and owner consent; test actual upgrade/rollback.
+
+- [x] Refresh actual HA app and host baseline without WhatsApp calls or mutations
+  (Dec 5, 04:00–04:01 UTC). Versions and started state remain as above; host reports
+  healthy/supported. Record A/B auto-update as a rollout coordination requirement;
+  do not promote candidate versions to the stable store before approved deployment.

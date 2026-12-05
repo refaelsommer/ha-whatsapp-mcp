@@ -10,7 +10,7 @@ one consolidated owner/Dot handoff.
 
 | Item | Evidence and limit |
 | --- | --- |
-| Last verified installation | HA app metadata rechecked Dec 5, 2026, 01:28 UTC: both account apps 0.1.30 and gateway 0.0.8, all reporting started. This does not establish WhatsApp login, tool health or cloud connectivity; recheck before maintenance. |
+| Last verified installation | HA app metadata rechecked Dec 5, 2026, 04:00 UTC: both account apps 0.1.30 and gateway 0.0.8, all reporting started; store versions match. Core 2026.12.0/ARM64 matches the pinned native target. This does not establish WhatsApp login, tool health or cloud connectivity; recheck before maintenance. |
 | Independent Dot passes | A/B cloud health, synthetic bytes, bounded reads/text, original-tool reads with emoji, and 35-byte upload/download. [Recorded results](cloud-media-results-2026-12-04.md). |
 | Latest reviewed runtime candidate | Accounts 0.1.34 and gateway 0.0.12, source `3b016bf2bab915deb852dadf254bbf7aa8ff9073`. [Exact immutable artifacts and rollback limits](cloud-candidate-0.1.34.md). Published and verified, not installed. |
 | New operator code | Planning/journaling, bounded backup verification, cleanup, authenticated HA command lifecycle, stop/reload wiring and isolated library packaging have native evidence. Trusted provider wiring and complete integration packaging remain unfinished; newer source is not included automatically in the published runtime images. |
@@ -37,6 +37,11 @@ Before requesting approval, the operator must privately collect and verify:
 - A maintenance mechanism that prevents conflicting updates/new work, with no
   active Supervisor or media operations. Preserve unknown-send records. A single
   empty-queue observation is insufficient.
+  The Dec 5 baseline has A/B auto-update enabled and gateway auto-update disabled.
+  Keep candidate tags separate from stable store manifests until the approved
+  maintenance plan addresses this; publishing a new stable version can trigger
+  installation without a separate manual update click. Preserve current settings
+  unless the reviewed maintenance scope explicitly changes them.
 - Exact tools and argument constraints, recipient/source identities, message/file
   fixtures, counts, retry keys and absolute UTC start/expiry for the next stage.
   Use separate approvals for fixture writes and maintenance; a deployment does

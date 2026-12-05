@@ -6,6 +6,7 @@ Not connected to gateway startup or installed HA metadata yet.
 """
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import socket
+from socketserver import TCPServer
 import threading
 
 SUPERVISOR_PEER = '172.30.32.2'
@@ -69,6 +70,12 @@ class SetupIngressServer(HTTPServer):
         page.decode('utf-8')
         self.page = page
         super().__init__(address, _Handler)
+
+    def server_bind(self):
+        # HTTPServer resolves a display hostname here. The panel neither uses
+        # that name for routing nor authenticates it; DNS must not delay READY.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
     def verify_request(self, request, client_address):
         if client_address[0] != SUPERVISOR_PEER:

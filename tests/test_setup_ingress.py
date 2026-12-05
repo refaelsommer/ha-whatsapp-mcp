@@ -11,6 +11,15 @@ import setup_ingress
 
 
 class SetupIngressTests(unittest.TestCase):
+    def test_startup_does_not_depend_on_reverse_dns(self):
+        with patch('socket.getfqdn',side_effect=AssertionError('DNS unavailable')) as lookup:
+            server=setup_ingress.SetupIngressServer(('127.0.0.1',0),self.page)
+            try:
+                self.assertEqual(server.server_name,'127.0.0.1')
+                self.assertEqual(server.server_port,server.socket.getsockname()[1])
+                lookup.assert_not_called()
+            finally:server.server_close()
+
     def setUp(self):
         self.page=b'<!doctype html><html><title>Setup review</title><p>Person A and Person B</p></html>'
         self.server=setup_ingress.SetupIngressServer(('127.0.0.1',0),self.page)

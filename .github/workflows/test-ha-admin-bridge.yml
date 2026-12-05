@@ -246,6 +246,16 @@ jobs:
             -v "$PWD/tests:/verification/tests:ro" \
             ghcr.io/home-assistant/home-assistant@sha256:c9919da0a62f34530d1c640e15c4ec145e86360e22c30d6c55fb59304824f6b6 \
             -m unittest discover -s /verification/tests -p test_managed_runtime.py -v
+      - name: Verify private startup and restored journals as runtime UID
+        run: |
+          for test_file in test_media_ledger.py test_cloud_sqlite_integrity.py test_setup_ingress.py test_setup_daemon.py test_setup_supervisor.py; do
+            docker run --rm --network none --read-only --user 65532:65532 --tmpfs /tmp:rw,nosuid,size=128m \
+              --entrypoint python \
+              -e PYTHONDONTWRITEBYTECODE=1 \
+              -v "$PWD:/verification:ro" \
+              ghcr.io/home-assistant/home-assistant@sha256:c9919da0a62f34530d1c640e15c4ec145e86360e22c30d6c55fb59304824f6b6 \
+              -m unittest discover -s /verification/tests -p "$test_file" -v
+          done
       - name: Verify explicit account observation startup
         run: |
           for test_file in test_cloud_observation_startup.py test_managed_entrypoint.py; do

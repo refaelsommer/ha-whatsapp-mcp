@@ -126,3 +126,22 @@ hashing; archive verification additionally requires the same numeric UID in the
 tar member. Missing/absent files are not assigned invented ownership. The encrypted
 fixture includes a matching-hash wrong-owner negative. This does not establish
 restored GID/parent-directory behavior or an actual restoration.
+
+## Synthetic owner reopen checks
+
+Generated maintenance, invocation and media databases are validated then copied
+into new private test directories and reopened twice using their actual owners.
+Both account fixtures retain held admission/unknown supervision, quarantine
+uncertain invocation delivery, preserve completed media receipts and retry keys,
+and prevent redispatch of restored interrupted/unknown/completed media jobs.
+Maintenance/invocation reject the other account at open; media retains account
+scoping at lookup and is checked against the expected account before restore.
+This is synthetic byte-copy/reopen coverage, not an HA archive restore or proof
+of restored WhatsApp device identity.
+
+Media startup validates the existing directory and primary lock/database file
+ownership, modes, regular-file type and single-link status before SQLite use;
+it no longer repairs permissions implicitly. Unsafe existing state requires
+operator review. The native workflow includes generated journal tests under
+UID/GID 65532. A passing fixture will not certify production directory ownership,
+sidecar restoration, backup provenance or complete recovery readiness.

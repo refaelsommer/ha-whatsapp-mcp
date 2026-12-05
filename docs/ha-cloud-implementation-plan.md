@@ -8218,3 +8218,20 @@ archive run `47500698933` passed both architectures and explicitly confirms all
 six formats and foreign-account denial (`/tmp/wa-managed-archive-native.log`).
 Actual restore/directory identity, final preflight/activation and production
 acceptance remain open. No live changes or HA notifications occurred.
+
+### Restore quarantine and startup corrections
+
+Native runs `47500939450`, `47501048088`, `47501173643` and `47501459868`
+passed both architectures (persistent activation, archive owner binding and
+synthetic maintenance/invocation restore). New synthetic media restore tests
+retain completed receipts and retry identities while preventing interrupted or
+uncertain jobs from being sent again. Media ledger startup now validates private
+directory/primary-file ownership, modes and link/type safety before SQLite opens;
+it does not repair existing unsafe modes automatically.
+
+The broader local run found a setup readiness delay caused by Python HTTPServer's
+reverse-DNS display-name lookup. The presentation server now binds without that
+lookup; peer-IP authorization remains unchanged. All 25 setup tests pass after
+the fix. The full suite rerun and new native UID 65532 checks are pending.
+These source changes are not deployed. Production restore, final trusted
+preflight/installer composition and live Dot/WhatsApp acceptance remain open.

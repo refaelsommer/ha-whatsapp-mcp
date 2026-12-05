@@ -12,8 +12,9 @@ New private recovery services, approved source sessions, operator bindings and
 archive/schema checks are source candidates, **not included in the older published
 0.1.34 / 0.0.12 images**. Go-created WhatsApp DB → Python verifier passed both
 architectures in `47500581273`; archive-permission native run `47500453442` passed.
-Persistent activation and the latest archive matrix still need their pending
-native results. Then complete restore/account-identity and uncertainty handling,
+Persistent activation native runs `47500939450` and `47501048088` passed, as did
+archive UID-binding run `47501173643`. Synthetic journal restore run `47501459868`
+also passed both architectures. Complete restore/account-identity and uncertainty handling,
 trusted UI/provisioning, matching release artifacts and the existing live acceptance
 gates. Do not substitute backup tests for full WhatsApp/Dot capability acceptance.
 
@@ -2447,3 +2448,30 @@ they do not establish encrypted archive extraction, production UID restoration,
 media-ledger recovery, or a complete HA restore. Those items remain open.
 The user has disabled all HA notifications; continue independent work without
 sending notifications or expanding live access.
+
+### Media ledger startup privacy and restored outcomes
+
+Media ledger startup now rejects an existing non-private/wrong-owner directory,
+or a non-regular, linked, wrong-owner or non-0600 lock/database file before SQLite
+opens it. It no longer silently chmods existing state. Tests cover public modes,
+hard links, symlinks and FIFOs without changing their bytes, modes or link counts.
+An existing unsafe installation will fail closed and needs deliberate operator
+review; this is not an automatic migration or permission repair.
+
+Generated A/B media journals also pass schema validation and restore into fresh
+private directories: receiving/verified jobs become interrupted, dispatching jobs
+remain unknown, completed receipts persist, same-key retries retain job IDs,
+foreign-account status is denied, and no retained job can be claimed again.
+The checks repeat across two opens. Twelve ledger tests and nine SQLite/restore
+tests pass locally. The native workflow now runs both suites as UID/GID 65532;
+new execution is pending. Full local suite is running. These synthetic checks
+do not prove production restore, archive extraction or device-session identity.
+
+The full local run exposed two setup presentation readiness failures. A bounded
+stack dump traced the delay to `HTTPServer.server_bind` calling `socket.getfqdn`.
+Setup ingress now uses the bound address for its unused display-name field and
+does not perform reverse DNS. Peer-IP authorization is unchanged. A regression
+test makes DNS unavailable during construction, and all 25 setup tests pass.
+The full suite is being rerun after this correction; the initial run's two failures
+must not be reported as a passing full-suite result. Native UID 65532 coverage
+also includes ingress, daemon readiness and supervised shutdown tests.

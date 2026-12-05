@@ -2,6 +2,8 @@ from pathlib import Path
 import sys
 import subprocess
 import json
+import os
+import stat
 import tempfile
 import unittest
 
@@ -10,6 +12,31 @@ from media_ledger import MediaLedger, TransferError
 
 
 class MediaLedgerTests(unittest.TestCase):
+    def test_existing_unsafe_files_are_rejected_without_permission_repair(self):
+        for name in ('owner.lock','media.sqlite3'):
+            for defect in ('public','hardlink','symlink','fifo'):
+                with self.subTest(name=name,defect=defect),tempfile.TemporaryDirectory() as directory:
+                    root=Path(directory);path=root/name;outside=root/'fixture'
+                    if defect=='fifo':os.mkfifo(path,0o600)
+                    elif defect=='symlink':
+                        outside.write_bytes(b'unchanged');outside.chmod(0o600);path.symlink_to(outside)
+                    else:
+                        path.write_bytes(b'unchanged');path.chmod(0o644 if defect=='public' else 0o600)
+                        if defect=='hardlink':os.link(path,outside)
+                    before=path.lstat()
+                    with self.assertRaises(TransferError):MediaLedger(root)
+                    after=path.lstat()
+                    self.assertEqual((before.st_ino,before.st_mode,before.st_nlink),
+                                     (after.st_ino,after.st_mode,after.st_nlink))
+                    if defect!='fifo':self.assertEqual(path.read_bytes(),b'unchanged')
+
+    def test_unsafe_directory_is_not_silently_repaired(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);root.chmod(0o755)
+            with self.assertRaises(TransferError):MediaLedger(root)
+            self.assertEqual(stat.S_IMODE(root.stat().st_mode),0o755)
+            self.assertEqual(list(root.iterdir()),[])
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.now = 1000

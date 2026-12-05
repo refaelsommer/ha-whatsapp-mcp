@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 import secrets
 import sqlite3
+import stat
 import threading
 import time
 
@@ -41,13 +42,22 @@ class MediaLedger:
         path = Path(directory)
         try:
             path.mkdir(parents=True, mode=0o700, exist_ok=True)
-            if path.is_symlink() or not path.is_dir(): raise ValueError()
-            path.chmod(0o700)
-            self.owner = os.open(path / 'owner.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+            info = path.lstat()
+            if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid()
+                    or stat.S_IMODE(info.st_mode) != 0o700): raise ValueError()
+            def private(fd):
+                info = os.fstat(fd)
+                if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
+                        or info.st_nlink != 1 or stat.S_IMODE(info.st_mode) != 0o600):
+                    raise ValueError()
+            flags = os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK
+            self.owner = os.open(path / 'owner.lock', flags, 0o600)
+            private(self.owner)
             fcntl.flock(self.owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
             database = path / 'media.sqlite3'
-            fd = os.open(database, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-            os.fchmod(fd, 0o600); os.close(fd)
+            fd = os.open(database, flags, 0o600)
+            try: private(fd)
+            finally: os.close(fd)
             self.db = sqlite3.connect(database, check_same_thread=False)
             self.db.row_factory = sqlite3.Row
             self.db.execute('PRAGMA journal_mode=DELETE')

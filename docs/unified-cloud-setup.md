@@ -1531,6 +1531,24 @@ transport, endpoint or authority. Production preflight, parent authentication,
 receipt reconciliation, HA lifecycle wiring and worker startup remain unfinished.
 It is bundled for integration/testing and is not enabled against live parents.
 
+`cloud_parent_resume.ParentResumeRequests` is the corresponding unregistered
+parent-local handler. Trusted startup must bind its exact account/profile/runtime,
+separate control/observation credentials, a fresh held-target provider, an
+authenticated authorization callback and the owning controller's reservation
+method. It verifies the held cycle before and after authorization, then records
+process-local uncertainty before reserving once. Exact repeats/status queries
+return the existing receipt; changed requests and foreign credentials/identities
+are rejected. A failed reservation remains unknown and cannot execute again.
+Receipts explicitly state that workers have not started and cloud acceptance is
+not established. Closure rejects further calls; parent loss requires reconciliation
+against the new runtime, not trust in lost in-memory receipts.
+
+The handler has no listener, registration or startup wiring. Current account and
+gateway parents do not load it. Synthetic composed tests cover dispatcher→intent→
+handler→reservation callback only, not actual HA authorization or worker restart.
+The local helper cannot replace the still-required fresh production evidence,
+authenticated owner action, callback transport, and post-resume acceptance.
+
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.
 Pass the original `inspection_directory`/`inspection_digest` and the target

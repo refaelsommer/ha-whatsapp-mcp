@@ -7,6 +7,14 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Added an unregistered parent-local resume handler with exact scope/token checks,
+  held-cycle checks around explicit authorization, a five-second processing budget
+  and one reservation per parent instance. Ambiguous reservation stays unknown;
+  repeats/status do not release again. A composed dispatcher/committed-intent/
+  handler test passed with synthetic authorization/reservation providers. Local
+  suites: 17 resume, five parent-handler and seven packaging tests passed.
+  No listener or generated-parent activation; real authorization, fresh evidence,
+  parent lifecycle and worker startup remain incomplete.
 - Corrected resume receipt validation to freeze expected scope before transport
   I/O. A provider-mutated request can no longer redefine accepted account/runtime/
   nonce. Added final consent check immediately before transport; expiry retains

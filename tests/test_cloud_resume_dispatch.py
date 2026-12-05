@@ -86,3 +86,24 @@ class ResumeDispatchTests(unittest.TestCase):
         dispatcher=ResumeDispatch(intents,check,request,monotonic=monotonic)
         self.assertEqual(dispatcher.dispatch(approval)['phase'],'unknown')
         request.assert_not_called()
+
+    def test_composed_parent_handler_checks_committed_intent_before_reservation(self):
+        import json
+        from cloud_parent_resume import ParentResumeRequests
+        approval,consent,intents,check,_,_=self.configured()
+        reserve=Mock(return_value=None)
+        target=lambda:dict(account=approval.account,profile_digest=approval.profile_digest,
+            runtime_id=approval.runtime_id,maintenance_id=approval.maintenance_id,phase='held')
+        def authorize(document):
+            current=intents.status(approval)
+            return (consent.is_active(approval) and current['phase']=='claimed'
+                and current['request_id']==document['request_id'])
+        parent=ParentResumeRequests(approval.account,approval.profile_digest,approval.runtime_id,
+            't'*32,'o'*32,target,authorize,reserve)
+        transport=Mock(side_effect=lambda body:parent.call('t'*32,json.dumps(body).encode()))
+        dispatcher=ResumeDispatch(intents,check,transport)
+        result=dispatcher.dispatch(approval)
+        self.assertEqual(result['phase'],'reserved')
+        self.assertEqual(dispatcher.dispatch(approval),result)
+        reserve.assert_called_once_with(approval.maintenance_id,approval.evidence_digest)
+        transport.assert_called_once()

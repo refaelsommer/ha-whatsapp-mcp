@@ -53,14 +53,54 @@ def stage_aliases(source, staging, reference, manifest):
     return destination
 
 
+def prepare_aliases(root, reference, manifest):
+    from accounts import Accounts, SLOTS
+
+    if reference not in SLOTS[:2] or manifest.get('reference') != reference:
+        raise ValueError('Expected matching migration slot')
+    if json.loads((root / 'options.json').read_text()).get('reserve_existing_accounts') is not True:
+        raise ValueError('Migration slots must be reserved')
+    registry = Accounts(root / 'registry', reserve_legacy=True)
+    if registry.generation(reference) is not None or reference in registry.deleting():
+        raise ValueError('Target slot in use')
+    filename = 'slack-watch-chats.json'
+    source = root / 'session-staging' / reference / filename
+    config = root / 'account-config'
+    config.mkdir(mode=0o711, exist_ok=True)
+    slot = config / reference
+    slot.mkdir(mode=0o700, exist_ok=True)
+    if slot.is_symlink() or slot.stat().st_mode & 0o027:
+        raise ValueError('Unsafe account directory')
+    uid = 63000 + SLOTS.index(reference)
+    with tempfile.TemporaryDirectory(dir=config) as scratch:
+        verified = stage_aliases(source, scratch, reference, manifest)
+        os.chown(verified, uid, uid)
+        os.link(verified, slot / filename)
+        fd = os.open(slot, os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    return slot / filename
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('reference', choices=('person-a', 'person-b'))
     parser.add_argument('source', type=Path)
+    parser.add_argument('--prepare-worker', action='store_true')
     args = parser.parse_args()
     try:
-        stage_aliases(args.source, '/data/session-staging', args.reference,
-                      json.load(sys.stdin, object_pairs_hook=unique))
+        manifest = json.load(sys.stdin, object_pairs_hook=unique)
+        if not isinstance(manifest, dict):
+            raise ValueError('Invalid manifest')
+        if args.prepare_worker:
+            root = Path('/data')
+            if args.source != root / 'session-staging' / args.reference / 'slack-watch-chats.json':
+                raise ValueError('Expected the staged registry')
+            prepare_aliases(root, args.reference, manifest)
+        else:
+            stage_aliases(args.source, '/data/session-staging', args.reference, manifest)
     except (OSError, ValueError, TypeError):
         parser.exit(1, 'Alias staging failed. Review the account, backup and manual watches.\n')
-    print('Alias registry staged for ' + args.reference)
+    print(('Worker aliases prepared for ' if args.prepare_worker else 'Alias registry staged for ') + args.reference)

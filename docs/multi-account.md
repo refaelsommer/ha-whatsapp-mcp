@@ -135,3 +135,5 @@ PYTHON
 ```
 
 3. Restart the replacement app and verify that the slot is still reserved and absent from the dashboard. If the original account had been stopped for preparation, confirm that the replacement has no running worker for it before restarting the original. Verify its connection through its original plugin. Leave the retained copy in private operator storage until the migration is accepted.
+
+Before registering the prepared worker, install its staged alias registry into the same reserved slot. Run `python3 /app/single/alias_restore.py --prepare-worker person-a /data/session-staging/person-a/slack-watch-chats.json < /private/alias-manifest.json` with the reviewed account manifest. Substitute Person B’s reference and files for its migration. The installer repeats the mapping and checksum checks and refuses to replace an existing registry. On startup the worker profile provisions directory access for that slot’s UID.

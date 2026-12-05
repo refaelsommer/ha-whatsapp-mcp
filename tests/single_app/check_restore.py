@@ -8,7 +8,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
 sys.path.append(str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp_refael'))
-from alias_restore import stage_aliases
+from alias_restore import prepare_aliases, stage_aliases
 from session_restore import prepare_worker, stage_session
 from unittest.mock import patch
 from policy_restore import rebind_policy
@@ -35,6 +35,18 @@ class SessionRestore(unittest.TestCase):
             self.assertEqual(dest.stat().st_mode & 0o777, 0o600)
             with self.assertRaises(FileExistsError):
                 stage('person-a')
+
+            (root / 'stage').rename(root / 'session-staging')
+            (root / 'options.json').write_text('{"reserve_existing_accounts":true}')
+            with patch('alias_restore.os.chown') as owner:
+                installed = prepare_aliases(root, 'person-a', manifest)
+                self.assertEqual(owner.call_args.args[1:], (63000, 63000))
+                self.assertEqual(installed.read_bytes(), source.read_bytes())
+                with self.assertRaises(FileExistsError):
+                    prepare_aliases(root, 'person-a', manifest)
+                with self.assertRaises(ValueError):
+                    prepare_aliases(root, 'person-b', manifest)
+                self.assertFalse((root / 'account-config/person-b').exists())
 
     def test_rebind_preserves_grant_bytes(self):
         old, new, catalog = 'a' * 40, 'b' * 40, 'c' * 64

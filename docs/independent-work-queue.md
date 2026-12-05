@@ -1760,3 +1760,8 @@ with exact reviewed names/targets and restart-race rejection. See
 [replacement image binding](ha-cloud-implementation-plan.md#replacement-image-binding--source-only).
 Local acceptance passed; native validation and production provider composition
 remain open. Existing bindings are never silently replaced.
+
+
+Installation inspection now optionally uses fresh exact-name image binding on each
+call, then pins that run for the complete review. See [inspection composition](ha-cloud-implementation-plan.md#fresh-bindings-in-installation-inspection--source-only).
+This connects replacement acquisition to the review path, not to execution authority.

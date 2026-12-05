@@ -30,4 +30,71 @@ class RemoteInspectionTests(unittest.TestCase):
             collect.assert_not_called()
 
 
+class FreshInspectionTests(unittest.TestCase):
+    def setUp(self):
+        from test_cloud_rollout_review import RolloutReviewTests
+        self.fixture=RolloutReviewTests()
+        self.fixture.setUp()
+        self.names={role:item['container_name'] for role,item in self.fixture.images.items()}
+
+    def provider(self, **kwargs):
+        f=self.fixture
+        with patch('cloud_installation_inspection.open_preservation_collector',return_value=f.preservation):
+            return RemoteInstallationInspection('/private',f.request,f.docker,f.bindings,None,
+                platform='arm64',expected_profiles={},expected_bundles={role:f.old['id'] for role in f.bindings},
+                target_bundle=f.target['id'],container_names=self.names,
+                clock=lambda:f.now,monotonic=lambda:f.tick,**kwargs)
+
+    def test_real_collectors_reacquire_without_caching_or_authority(self):
+        provider=self.provider();f=self.fixture
+        self.assertEqual(f.calls,[])
+        first=provider()
+        f.containers['person-a']['Id']='a'*64
+        f.containers['person-a']['State']['StartedAt']='2026-12-04T10:30:00Z'
+        second=provider()
+        self.assertEqual(first['components']['person-a']['artifact'],second['components']['person-a']['artifact'])
+        self.assertIsNone(provider._images)
+        for key in ('source_authenticated','runtime_health_verified','recovery_verified','execution_authorized'):
+            self.assertFalse(second[key])
+        self.assertNotIn('fixture_',str(second))
+        self.assertNotIn('PRIVATE',str(second))
+
+    def test_conflicting_binding_sources_rejected_before_private_loading(self):
+        with patch('cloud_installation_inspection.open_preservation_collector') as load:
+            with self.assertRaises(ValueError):
+                RemoteInstallationInspection('/private',Mock(),Mock(),{}, {},platform='arm64',
+                    expected_profiles={},expected_bundles={},target_bundle='target',container_names=self.names)
+            load.assert_not_called()
+
+    def test_restart_during_review_is_not_rebound(self):
+        from cloud_rollout_review import RolloutReviewError
+        provider=self.provider();f=self.fixture
+        def change():f.containers['person-a']['Id']='a'*64
+        f.change=change
+        with self.assertRaises(RolloutReviewError):provider()
+
+    def test_total_budget_spans_binding_and_review(self):
+        from cloud_rollout_review import RolloutReviewError
+        provider=self.provider();f=self.fixture
+        original=f.docker.inspect_container
+        reads=[0]
+        def inspect(role):
+            reads[0]+=1
+            # Acquisition takes 20 seconds; review itself needs another 20.
+            if reads[0] in (1,10):f.tick+=20
+            return original(role)
+        f.docker.inspect_container=inspect
+        with self.assertRaises(RolloutReviewError):provider()
+
+    def test_review_failure_does_not_cache_partial_bindings(self):
+        from cloud_rollout_review import RolloutReviewError
+        provider=self.provider();f=self.fixture
+        original=f.containers['gateway']['Image']
+        f.containers['gateway']['Image']='sha256:'+'0'*64
+        with self.assertRaises(RolloutReviewError):provider()
+        self.assertIsNone(provider._images)
+        f.containers['gateway']['Image']=original
+        self.assertEqual(provider()['result'],'rollout_review_collected')
+
+
 if __name__=='__main__':unittest.main()

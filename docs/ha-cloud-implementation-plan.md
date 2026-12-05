@@ -6903,3 +6903,26 @@ Nineteen related review tests also pass. The native HA workflow now runs this te
 file on both architectures. Native run `47490811640` is queued/running for source
 `aa6417c01e8596f3690ad176efb5c2a24a557e68`; results remain pending. This
 helper is not yet connected to a production observation provider or installed.
+
+
+## Fresh bindings in installation inspection — source only
+
+`RemoteInstallationInspection` accepts explicit `container_names` as an alternative
+to fixed `image_bindings` (pass `None` for the latter). Each invocation acquires
+fresh private run bindings against the independently supplied expected bundle for
+each role, then runs the complete inventory/image/preservation review using those
+fixed bindings. A restart during that review is rejected rather than followed.
+No bindings are cached or written back, and construction performs no Docker or
+Supervisor request. The existing fixed-binding path remains supported.
+
+A single 30-second monotonic and wall-clock budget now covers acquisition and
+review together. Conflicting sources fail before private preservation loading;
+errors are sanitized. Expected bundles remain explicit and never switch based
+on a detected image. Inspection continues to return review-only evidence with
+all authorization, recovery and runtime-health flags false.
+
+Seven local inspection tests pass, including real collector composition across
+successive container replacements, mid-review restart, conflicting inputs, shared
+time budget and failed acquisition followed by a fresh retry. Production executor
+observations, recovery verification and persistent installer wiring remain open.
+Nothing was installed or enabled on live HA.

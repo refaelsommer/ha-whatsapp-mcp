@@ -1,4 +1,6 @@
 import json
+import os
+import shutil
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import ssl
@@ -17,6 +19,10 @@ class TLSFixture(unittest.TestCase):
     def setUpClass(cls):
         cls.temp = tempfile.TemporaryDirectory()
         cls.cert = Path(cls.temp.name)/'cert.pem'; cls.key = Path(cls.temp.name)/'key.pem'
+        if fixture := os.environ.get('WA_TEST_TLS_DIRECTORY'):
+            shutil.copyfile(Path(fixture)/'cert.pem',cls.cert)
+            shutil.copyfile(Path(fixture)/'key.pem',cls.key)
+            return
         subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1',
             '-keyout',str(cls.key),'-out',str(cls.cert),'-subj','/CN=local-test',
             '-addext','subjectAltName=IP:127.0.0.1'],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)

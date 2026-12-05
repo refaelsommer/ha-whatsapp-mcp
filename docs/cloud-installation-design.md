@@ -2624,3 +2624,30 @@ sidecars and a FIFO. Nine additional adapter/configuration cases also pass.
 Native run `47459352415` passed on `094fcb0` for ARM64 and AMD64, including
 all eleven journal tests and existing HA startup/acquisition checks. Trusted provisioning must
 select proper private storage rather than rely on implicit permission repair.
+
+### Operator resource owner (candidate, native verification pending)
+
+`candidates/setup-admin/ha_operator.py` composes the journal, durable consent,
+Supervisor adapter and admin controller from explicit server-owned inputs. It
+reconciles staging first, freezes plan bindings and checks the supplied approval's
+fingerprint against the actual journal. Initialization makes no request,
+observation or preflight calls and records no consent. Invalid initialization
+closes journal ownership. Inputs/providers must be provisioned by trusted code;
+this is not a JSON endpoint, credential loader or proof of collector provenance.
+
+`async_start_operator` runs initialization in HA's executor and registers commands
+only after success. If startup is cancelled, the completed worker state is closed
+without registration. A duplicate/failed registration closes its new journal.
+The returned runtime's `async_stop` removes admission, awaits command drain and
+only then closes the journal in the executor. Its shared stop task is shielded,
+so cancelling one unload waiter does not close storage prematurely; await stop
+again to confirm completion. The hosting integration must retain that runtime
+and await shutdown before HA's executor is torn down. An abruptly terminated
+process relies on existing durable journal uncertainty and next-start staging
+cleanup; this is not a general process supervisor.
+
+Native tests have been added for failed/cancelled initialization, duplicate
+registration, journal reopen, no automatic consent/provider calls, cancelled
+unload and repeat stop. Results are pending. This resource owner remains
+uninstalled; authenticated collector channel, configured source/key provisioning,
+actual integration packaging and approved live deployment are still pending.

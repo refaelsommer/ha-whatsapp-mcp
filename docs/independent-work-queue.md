@@ -936,3 +936,8 @@ or cloud-visible management method exists.
   61 local rollout and nine adapter/configuration cases pass. Native run
   `47459352415` passed on `094fcb0` for both architectures, including eleven
   journal cases and the existing HA/startup/acquisition checks.
+- [x] Implement explicit operator resource ownership: staging reconciliation,
+  journal/consent/adapter/controller initialization, failure/cancellation cleanup,
+  command registration and drain-before-journal-close lifecycle. Native HA
+  lifecycle tests are prepared but pending execution. No automatic provider call
+  or consent is introduced; trusted providers/provisioning remain to connect.

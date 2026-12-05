@@ -5176,3 +5176,14 @@ permissions, hard links, symlinked recovery sidecars and nonregular files withou
 modifying them. Existing HA/startup/acquisition tests passed. Local evidence is
 61 rollout-family plus nine adapter/configuration cases. No live deployment or
 permission change occurred. Trusted operator initialization remains unfinished.
+
+### Operator initialization/lifecycle candidate
+
+Added the uninstalled `ha_operator.py` resource owner. It initializes the existing
+components from explicit trusted bindings/providers, checks the plan fingerprint,
+cleans staging and exposes commands only after success. Initialization performs
+no network/provider operations and records no consent. Failed/cancelled startup
+and failed registration close journal ownership; unload drains before closure,
+with a shielded shared stop task. Native HA tests now exercise these ownership
+paths. Results pending. Collector provisioning and approved packaging/deployment
+remain unfinished. No live HA operation or notification occurred.

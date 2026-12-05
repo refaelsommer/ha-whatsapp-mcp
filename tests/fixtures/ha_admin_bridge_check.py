@@ -228,6 +228,8 @@ async def main():
             del handlers[ha_bridge.DOMAIN+'/review']
             assert not (await call('status'))['success']
             await ws.close()
+            from ha_operator_check import check_operator
+            await check_operator(hass,snapshot,bindings)
             print('Pinned HA Core bridge unload: pending worker drain, cancelled waiter, late-handler denial and foreign-registration preservation PASS')
             print('Pinned HA Core authenticated WebSocket bridge: real schema/admin/owner gates, executor thread, durable consent, unknown retry and revocation PASS')
         finally:

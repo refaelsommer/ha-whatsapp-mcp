@@ -81,6 +81,9 @@ try:
             time.sleep(.05)
         for path in ('rpc.sock', 'drive-jobs.sqlite', 'ledger/media.sqlite3'):
             assert (directory / path).stat().st_uid == uid
+    # Observe the fields returned by each packaged coordinator over its real Unix socket.
+    with closing(sqlite3.connect(root/'account-config/person-a/cloud-media/drive-jobs.sqlite')) as db, db:
+        db.execute('INSERT INTO fetch_progress VALUES (?,?)', (jobs['person-a'], 1))
     for ref in jobs:
         for owner, job in jobs.items():
             rpc = _UnixHTTP(root/'account-config'/ref/'cloud-media/rpc.sock', 3)
@@ -90,8 +93,11 @@ try:
                 response = rpc.getresponse()
                 result = json.loads(response.read())
                 if ref == owner:
-                    assert response.status == 200 and result['result'] == dict(
+                    expected = dict(
                         job=job, receipt='receipt_' + ref, media_state='succeeded', drive_state='deleted')
+                    if ref == 'person-a':
+                        expected.update(ha_fetch_bytes=1, ha_fetch_percent=100)
+                    assert response.status == 200 and result['result'] == expected
                 else:
                     assert response.status == 400 and 'result' not in result
             finally:

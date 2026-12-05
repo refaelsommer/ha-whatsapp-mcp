@@ -902,3 +902,7 @@ If the account lacks a provisioned reference or the tool is absent, report the m
 An HA administrator can manage invocation names and manually configured watch destinations from the account dashboard. These edits apply on the next app restart. Dot continues to use the alias from the authenticated event and its existing account-specific grants.
 
 When installing a new agent, discover `automation_list` in the shared catalog before creating schedules. Follow the [automation backup, disabled restore and credential recovery procedure](dot-automation-library.md). An existing agent saves each automation it adds or edits.
+
+### Drive fetch progress
+
+From shared app 0.0.20, drive_status may include ha_fetch_bytes and ha_fetch_percent. These are bytes accepted on the Pi from Drive, reported at five-percent thresholds. Older jobs can omit both. Only media_state=succeeded with a WhatsApp receipt confirms a send.

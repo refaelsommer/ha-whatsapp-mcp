@@ -1,3 +1,7 @@
+## 0.0.20
+
+- Include Pi fetch progress in Drive job status when measured.
+
 ## 0.0.19
 
 - Show optional automation descriptions in the backup list and dashboard.

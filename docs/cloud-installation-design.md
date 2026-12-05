@@ -3242,3 +3242,31 @@ assembled gateway composition passed. The gateway native fixture now uses this
 initializer rather than hand-writing its root observation
 configuration, then exercises the existing real TLS/status/lifecycle path.
 No live Home Assistant files or credentials were created or changed.
+
+### Private operator observation-client bindings
+
+`scripts/cloud_observation_clients.py` provides explicit initialization and loading
+of the operator's root-private client binding directory. `initialize_client_bindings`
+exclusively creates it under a canonical root-owned 0700 parent, writes a new
+32-byte preservation HMAC key and `clients.json` as 0600 files, and returns no
+credentials. Existing or partial state is never overwritten. Its input contains
+exactly Person A, Person B and gateway, each with a private literal-IP HTTPS URL
+and explicit port, CA PEM and independent token. Duplicate destinations/tokens,
+public IPs, extra fields and invalid TLS bindings are refused. The entire JSON
+file is bounded to 16 KiB, including CA material; larger certificate chains need
+an explicitly reviewed format change rather than truncation.
+
+`open_preservation_collector(directory, request, host_bindings, expected_profiles)`
+verifies root ownership, file modes, single-link regular files, stable reads and
+exact schema, then constructs the existing remote collector. Expected software
+profiles remain separate trusted startup inputs and are not accepted from the
+credential file. Constructing clients performs no host or endpoint requests.
+The collector still reports unverified source completeness and false authorization
+flags; these files do not attest a running image or approve an operation.
+
+The native TLS composition fixture now initializes and reloads these private
+bindings, preserves the same HMAC key across reviewed artifact-profile changes,
+and retains drift/isolation/redaction checks. One local non-root rejection test
+passes; four root-specific cases and full TLS composition await native validation.
+Wiring these files into the installer transaction and HA operator lifecycle remains
+open; no live credentials, HA files, plugin settings or permissions changed.

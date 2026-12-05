@@ -1085,3 +1085,9 @@ or cloud-visible management method exists.
   `4bf57e520d749b707f2f1b540cad41db1cf53b6d`.
 - [ ] Wire explicit provisioning into the reviewed installer transaction and
   distribute private endpoint/CA/token bindings without exposing credentials.
+
+- [x] Add root-private operator endpoint binding initialization/loading and construct
+  the existing remote preservation collector with independently supplied profiles.
+  Local non-root denial passes; four root cases/TLS composition pending native CI.
+- [ ] Connect explicit binding creation/loading to the installer transaction and
+  operator lifecycle without permitting caller-supplied approval or image identity.

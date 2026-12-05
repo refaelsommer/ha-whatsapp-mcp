@@ -16,6 +16,7 @@ from cloud_observation_server import ObservationServer
 from cloud_observation_transport import ObservationTransport
 from cloud_protected_inventory import FEATURES,observation_profile
 from cloud_remote_preservation import RemotePreservationCollector,RemotePreservationError
+from cloud_observation_clients import initialize_client_bindings,open_preservation_collector
 from supervisor_preservation import BOOL_FIELDS,NULLABLE_FIELDS
 
 
@@ -28,7 +29,7 @@ def main():
     ca=(tls/'cert.pem').read_text()
     bindings={r:dict(slug='fixture_'+r.replace('-','_'),repository='fixture_repo') for r in COMPONENTS}
     servers=[];gates=[];clients={};options={};reads={r:0 for r in COMPONENTS};host_calls=[]
-    mode=[None]
+    mode=[None];private_bindings={}
     with tempfile.TemporaryDirectory() as directory:
         root=Path(directory)
         try:
@@ -48,6 +49,7 @@ def main():
                 server=ObservationServer('127.0.0.1',0,context,rpc);server.start();servers.append(server)
                 transport=ObservationTransport('https://127.0.0.1:'+str(server.address[1])+ObservationTransport.PATH,ca)
                 clients[role]=AccountObservationClient(role,reader.profile_digest,token,transport)
+                private_bindings[role]=dict(url='https://127.0.0.1:'+str(server.address[1])+ObservationTransport.PATH,ca_pem=ca,token=token)
             def request(method,path,payload):
                 assert method=='GET' and payload is None
                 role=next(r for r in COMPONENTS if path=='/addons/'+bindings[r]['slug']+'/info')
@@ -58,7 +60,10 @@ def main():
                     options[role].write_text('{"synthetic_secret":"changed-during-collection"}')
                 if mode[0]=='wrong_host':info['repository']='foreign'
                 return json.dumps(dict(result='ok',data=info)).encode()
-            collector=RemotePreservationCollector(request,bindings,clients,b'z'*32)
+            client_root=root/'operator-observation'
+            initialize_client_bindings(client_root,private_bindings)
+            collector=open_preservation_collector(client_root,request,bindings,{r:c.profile_digest for r,c in clients.items()})
+            assert not host_calls and not any(reads.values())
             first=collector()
             assert host_calls==list(COMPONENTS)*2 and all(v==2 for v in reads.values())
             assert first['stable_across_reads'] is True
@@ -84,7 +89,7 @@ def main():
                 else:raise AssertionError('Old artifact profile accepted after replacement')
                 clients[role]=AccountObservationClient(role,expected,token,
                     ObservationTransport('https://127.0.0.1:'+str(port)+ObservationTransport.PATH,ca))
-            collector=RemotePreservationCollector(request,bindings,clients,b'z'*32)
+            collector=open_preservation_collector(client_root,request,bindings,{r:c.profile_digest for r,c in clients.items()})
             assert collector()['components']==first['components'],'Artifact-only change caused configuration drift'
             options['person-a'].write_text('{"synthetic_secret":"changed-once"}')
             second=collector()
@@ -107,7 +112,7 @@ def main():
             except RemotePreservationError:pass
             else:raise AssertionError('Foreign account endpoint accepted')
             assert reads==before
-            print('Real account files/gates through TLS and host composition: all three roles, artifact-independent preservation, stale-profile denial, drift, isolation and redaction PASS')
+            print('Real account files/gates through TLS and host composition: all three roles, private operator bindings, artifact-independent preservation, stale-profile denial, drift, isolation and redaction PASS')
         finally:
             for server in reversed(servers):server.close()
             for gate in reversed(gates):gate.close()

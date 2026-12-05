@@ -255,9 +255,10 @@ complete source enumeration and full restored-state verification remain unfinish
 
 ## Explicit archive data-file coverage — candidate
 
-Trusted operator calls may set `require_data_coverage=True` in
-`acquire_approved_backup_review`, `acquire_backup_review`, `verify_backup_in_worker`
-or `verify_backup_archive`. A reviewed manifest is required. The option is a
+Trusted low-level operator calls may set `require_data_coverage=True` in
+`acquire_backup_review`, `verify_backup_in_worker` or `verify_backup_archive`.
+`acquire_approved_backup_review` now requires this check: it defaults to true and
+rejects any other value before opening the approved source session. A reviewed manifest is required. The option is a
 strict boolean and follows the existing private worker request; it is not an MCP
 parameter or authorization to collect new sources.
 
@@ -268,8 +269,8 @@ still apply. Any extra regular data file causes a generic failure without return
 its path or content. The acquisition path still removes its temporary archive on
 failure. The result explicitly reports `data_file_coverage_verified`; parent and
 acquisition code require the exact requested boolean, so missing or downgraded
-evidence cannot satisfy a strict request. Default false retains partial-manifest
-review and makes no coverage claim.
+evidence cannot satisfy a strict request. The low-level default false retains partial-manifest
+review and makes no coverage claim. It is unavailable through the approved adapter.
 
 This covers regular files in the archive's data namespace only. It does not prove
 that the source roster was complete, certify empty directories/ownership, validate
@@ -417,3 +418,26 @@ source authenticity. Empty directory metadata is observed for stability but is
 not yet bound to restore requirements. Open unlinked payload descriptors need
 independent process/maintenance evidence. `inventory_complete` and
 `recovery_verified` remain false until those remaining requirements are satisfied.
+
+
+## Approved backup path requires both coverage checks
+
+`acquire_approved_backup_review` always requests exact archive regular-data-file
+coverage. Omitting the keyword selects true; explicit false, numeric true and
+other values are rejected before any source session or backup request. Low-level
+partial-manifest inspection remains a separate API and cannot satisfy this path.
+
+The approved adapter additionally requires the underlying acquisition result to
+confirm source-content stability, required-content verification and archive data
+coverage with strict true booleans. Only then does it return
+`source_regular_file_coverage_verified: true`, reflecting the fixed approved
+source/client chain's inventory-digest and source-tree checks. Both fresh source
+observations remain inside the same approved hold session; partial or downgraded
+results cannot be promoted. Temporary archive cleanup still precedes success.
+
+Nine approved-session tests and 38 backup tests (one platform skip) pass locally,
+including default enforcement, rejection before I/O and missing/false/numeric
+coverage evidence. Native acceptance for this adapter change is pending. The
+result still has `recovery_verified: false`, `source_authenticated: false` and
+`execution_authorized: false`; directory restore verification and trusted final
+preflight remain necessary. No live backup access or new grant was performed.

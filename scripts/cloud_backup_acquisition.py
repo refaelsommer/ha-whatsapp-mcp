@@ -195,19 +195,25 @@ def acquire_backup_review(token, backup_slug, bindings, *, directory, location,
 
 
 def acquire_approved_backup_review(token, backup_slug, bindings, *, source, directory,
-                                   location, created_after, created_before, password, stop=None,require_data_coverage=False):
+                                   location, created_after, created_before, password, stop=None,require_data_coverage=True):
     """Pin approved parent/cycle/config evidence across the entire backup read.
 
     Source sessions span both fresh file collections. Matching file bytes alone
     must not hide a revoked/replaced maintenance hold between those collections.
-    This retains the underlying verifier's non-authoritative recovery flags.
+    Complete regular-file coverage is mandatory on this approved path, on both
+    source and archive sides. This retains non-authoritative recovery flags.
     """
     from cloud_approved_recovery import ApprovedRecoveryCollection
     try:
-        if type(source) is not ApprovedRecoveryCollection: raise ValueError()
+        if type(source) is not ApprovedRecoveryCollection or require_data_coverage is not True: raise ValueError()
         with source.session(stop=stop) as collect:
-            return acquire_backup_review(token, backup_slug, bindings, directory=directory,
+            result=acquire_backup_review(token, backup_slug, bindings, directory=directory,
                 location=location, created_after=created_after, created_before=created_before,
-                password=password, source_manifest=collect, stop=stop,require_data_coverage=require_data_coverage)
+                password=password, source_manifest=collect, stop=stop,require_data_coverage=True)
+            if (type(result) is not dict or any(result.get(key) is not True for key in
+                    ('source_content_stable','required_content_verified','data_file_coverage_verified'))):raise ValueError()
+            # ApprovedRecoveryCollection uses exact-type clients requiring the
+            # independently bound inventory digest and source coverage evidence.
+            return dict(result,source_regular_file_coverage_verified=True)
     except Exception:
         raise BackupAcquisitionError('Approved backup acquisition unavailable or changed') from None

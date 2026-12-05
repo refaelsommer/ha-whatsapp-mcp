@@ -61,14 +61,16 @@ class ApprovedRecoveryTests(unittest.TestCase):
         from cloud_backup_acquisition import acquire_approved_backup_review
         seen=[]
         def acquire(*args,**kwargs):
+            self.assertIs(kwargs['require_data_coverage'],True)
             collect=kwargs['source_manifest'];seen.append(collect)
             self.assertEqual(collect(),collect())
-            return dict(recovery_verified=False)
+            return dict(recovery_verified=False,source_content_stable=True,required_content_verified=True,data_file_coverage_verified=True)
         with patch.object(self.preservation,'observe_approved_holds',return_value=self.evidence) as observe, \
              patch('cloud_backup_acquisition.acquire_backup_review',side_effect=acquire):
             value=acquire_approved_backup_review('token','fixture',{},source=self.collector,
                 directory='/private',location='local',created_after=1,created_before=2,password='fixture')
-        self.assertFalse(value['recovery_verified']);self.assertEqual(observe.call_count,4)
+        self.assertFalse(value['recovery_verified']);self.assertTrue(value['source_regular_file_coverage_verified'])
+        self.assertEqual(observe.call_count,4)
         self.assertEqual(len(self.fixture.calls),6);self.fixture.assert_released()
         with self.assertRaises(RecoveryCollectionError):seen[0]()
 
@@ -84,13 +86,37 @@ class ApprovedRecoveryTests(unittest.TestCase):
             self.assertEqual(first,second)
             self.assertEqual(first['person-a']['data/store/whatsapp.db']['device_jid'],'31600000001:7@s.whatsapp.net')
             self.assertEqual(first['person-b']['data/store/whatsapp.db']['device_jid'],devices['person-b'])
-            return dict(recovery_verified=False)
+            return dict(recovery_verified=False,source_content_stable=True,required_content_verified=True,data_file_coverage_verified=True)
         with patch.object(self.preservation,'observe_approved_holds',return_value=self.evidence), \
              patch('cloud_backup_acquisition.acquire_backup_review',side_effect=acquire):
             value=acquire_approved_backup_review('token','fixture',{},source=collector,
                 directory='/private',location='local',created_after=1,created_before=2,password='fixture',require_data_coverage=True)
         self.assertFalse(value['recovery_verified']);self.fixture.assert_released()
         self.assertEqual(len(self.fixture.calls),6)
+
+    def test_approved_backup_cannot_opt_out_of_archive_coverage(self):
+        from cloud_backup_acquisition import acquire_approved_backup_review,BackupAcquisitionError
+        with patch.object(self.collector,'session') as session, patch('cloud_backup_acquisition.acquire_backup_review') as acquire:
+            for value in (False,None,1,'true'):
+                with self.assertRaises(BackupAcquisitionError):
+                    acquire_approved_backup_review('token','fixture',{},source=self.collector,
+                        directory='/private',location='local',created_after=1,created_before=2,
+                        password='fixture',require_data_coverage=value)
+            session.assert_not_called();acquire.assert_not_called()
+
+    def test_approved_backup_rejects_missing_or_downgraded_archive_evidence(self):
+        from cloud_backup_acquisition import acquire_approved_backup_review,BackupAcquisitionError
+        for key in ('source_content_stable','required_content_verified','data_file_coverage_verified'):
+            for value in (None,False,1):
+                report=dict(source_content_stable=True,required_content_verified=True,data_file_coverage_verified=True)
+                if value is None:report.pop(key)
+                else:report[key]=value
+                with patch.object(self.preservation,'observe_approved_holds',return_value=self.evidence), \
+                     patch('cloud_backup_acquisition.acquire_backup_review',return_value=report):
+                    with self.assertRaises(BackupAcquisitionError):
+                        acquire_approved_backup_review('token','fixture',{},source=self.collector,
+                            directory='/private',location='local',created_after=1,created_before=2,password='fixture')
+        self.assertFalse(self.fixture.calls)
 
     def test_missing_approval_prevents_any_job(self):
         with patch.object(self.preservation,'observe_approved_holds',side_effect=ValueError()):

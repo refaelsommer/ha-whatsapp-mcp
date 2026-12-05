@@ -8367,3 +8367,15 @@ Native inventory-binding run `47513122034` at `7d4804e` subsequently passed both
 architectures, including the same-profile/changed-layout digest test. Source-tree
 coverage run `47513491220` at `c2e9f02` is pending; do not infer it from the earlier
 result. No runtime deployment or live grant was performed.
+
+
+### Mandatory coverage in the approved backup path
+
+The approved backup adapter now defaults to and requires strict archive data-file
+coverage, rejecting any opt-out before source/session/network work. It validates
+strict source-stability/content/archive booleans before reporting source regular
+file coverage. This connects the new source-roster contract to backup verification
+instead of leaving the archive gate optional in the approved path. Nine approved
+session tests and 38 backup tests (one platform skip) pass; new native acceptance
+pending. Recovery/source-authentication/execution flags remain false. Final trusted
+preflight and restored-directory semantics remain open; no live action occurred.

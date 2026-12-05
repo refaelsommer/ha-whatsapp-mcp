@@ -11,10 +11,39 @@ sys.path.append(str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp_refael')
 from alias_restore import prepare_aliases, stage_aliases
 from session_restore import prepare_worker, stage_session
 from unittest.mock import patch
+from register_restore import register
+from accounts import Accounts
 from policy_restore import rebind_policy
 
 
 class SessionRestore(unittest.TestCase):
+    def test_register_prepared_slots(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'options.json').write_text('{"reserve_existing_accounts":true}')
+            registry = Accounts(root / 'registry', reserve_legacy=True)
+            for ref in ('person-a', 'person-b'):
+                manifest = {'reference': ref}
+                for key, path in [('session_sha256', root / 'workers' / ref / 'whatsapp.db'),
+                                  ('aliases_sha256', root / 'account-config' / ref / 'slack-watch-chats.json')]:
+                    path.parent.mkdir(parents=True)
+                    path.write_bytes((ref + key).encode())
+                    path.chmod(0o600)
+                    manifest[key] = hashlib.sha256(path.read_bytes()).hexdigest()
+                import os
+                # Local fixtures use the test runner's UID.
+                with patch('register_restore.SLOTS', wraps=('person-a', 'person-b')) as slots:
+                    slots.__getitem__.return_value = ('person-a', 'person-b')
+                    slots.index.return_value = os.getuid() - 63000
+                    with self.assertRaises(ValueError):
+                        register(root, ref, ref, dict(manifest, aliases_sha256='0'*64))
+                    self.assertIsNone(registry.generation(ref))
+                    register(root, ref, ref, manifest)
+                    register(root, ref, ref, manifest)
+                    with self.assertRaises(ValueError):
+                        register(root, ref, 'other', manifest)
+            self.assertEqual(registry.list(), [('person-a','person-a'), ('person-b','person-b')])
+
     def test_alias_restore(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

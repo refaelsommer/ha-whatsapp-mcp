@@ -4,26 +4,30 @@ import secrets
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
-from urllib.request import Request, urlopen
-from urllib.error import HTTPError
+from http.client import HTTPException
+from worker_http import WorkerConnection
 
 from concurrent.futures import ThreadPoolExecutor
 from accounts import SLOTS
 
 
-def account_health(worker):
+def account_health(ref, worker):
     if not worker or worker.process.poll() is not None:
         return 'Worker starting'
-    request = Request(f'http://127.0.0.1:{worker.port}/healthz',
-                      headers={'Authorization': 'Bearer ' + worker.token})
+    conn = WorkerConnection(ref, timeout=2)
     try:
-        with urlopen(request, timeout=2) as response:
+        conn.request('GET', '/healthz', headers={'Authorization': 'Bearer ' + worker.token})
+        with conn.getresponse() as response:
+            if response.status == 503:
+                return 'Signed out'
+            if response.status != 200:
+                return 'Health check unavailable'
             state = response.read(32).strip()
             return {b'ok': 'Logged in', b'pairing': 'Awaiting QR scan'}.get(state, 'Unknown session state')
-    except HTTPError as error:
-        return 'Signed out' if error.code == 503 else 'Health check unavailable'
-    except OSError:
+    except (OSError, HTTPException):
         return 'Worker starting'
+    finally:
+        conn.close()
 
 
 
@@ -60,7 +64,8 @@ class Handler(BaseHTTPRequestHandler):
             accounts = self.server.accounts.list()
             with ThreadPoolExecutor(max_workers=10) as pool:
                 statuses = dict(zip((ref for ref, _ in accounts),
-                                    pool.map(account_health, (self.server.workers.running.get(ref) for ref, _ in accounts))))
+                                    pool.map(account_health, (ref for ref, _ in accounts),
+                                             (self.server.workers.running.get(ref) for ref, _ in accounts))))
             rows = []
             for ref, name in accounts:
                 rows.append(f'<article><h2>{escape(name)}</h2><p>{ref} · {statuses[ref]}</p>'
@@ -86,18 +91,20 @@ button{{background:#12523d;color:white}}a{{color:#12523d}}</style><main><h1>What
         worker = self.server.workers.running.get(ref)
         if not worker or worker.process.poll() is not None:
             return self.reply(503, 'Worker starting. Refresh in a moment.')
-        request = Request(f'http://127.0.0.1:{worker.port}/pair',
-                          headers={'Authorization': 'Bearer ' + worker.token})
+        conn = WorkerConnection(ref, timeout=3)
         try:
-            with urlopen(request, timeout=3) as response:
+            conn.request('GET', '/pair', headers={'Authorization': 'Bearer ' + worker.token})
+            with conn.getresponse() as response:
+                if response.status != 200:
+                    return self.reply(503, 'Pairing QR unavailable. Return to accounts or refresh.')
                 payload = response.read(512 * 1024 + 1)
                 if response.headers.get_content_type() != 'image/png' or len(payload) > 512 * 1024:
                     return self.reply(502, 'Unexpected pairing response')
                 return self.reply(200, payload, 'image/png')
-        except HTTPError as error:
-            return self.reply(error.code, 'Pairing QR unavailable. Return to accounts or refresh.')
-        except OSError:
+        except (OSError, HTTPException):
             return self.reply(503, 'Pairing service starting. Refresh in a moment.')
+        finally:
+            conn.close()
 
     def do_POST(self):
         if self.path != '/accounts':

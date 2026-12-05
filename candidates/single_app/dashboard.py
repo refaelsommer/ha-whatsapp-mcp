@@ -1,0 +1,116 @@
+"""Supervisor ingress dashboard for the single-app pairing candidate."""
+import hmac
+import secrets
+from html import escape
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError
+
+from concurrent.futures import ThreadPoolExecutor
+from accounts import SLOTS
+
+
+def account_health(worker):
+    if not worker or worker.process.poll() is not None:
+        return 'Worker starting'
+    request = Request(f'http://127.0.0.1:{worker.port}/healthz',
+                      headers={'Authorization': 'Bearer ' + worker.token})
+    try:
+        with urlopen(request, timeout=2) as response:
+            state = response.read(32).strip()
+            return {b'ok': 'Logged in', b'pairing': 'Awaiting QR scan'}.get(state, 'Unknown session state')
+    except HTTPError as error:
+        return 'Signed out' if error.code == 503 else 'Health check unavailable'
+    except OSError:
+        return 'Worker starting'
+
+
+
+class Dashboard(ThreadingHTTPServer):
+    def __init__(self, address, accounts, workers):
+        self.accounts = accounts
+        self.workers = workers
+        self.form_token = secrets.token_urlsafe(32)
+        super().__init__(address, Handler)
+
+    def verify_request(self, request, address):
+        return address[0] == '172.30.32.2'
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def reply(self, status, data, mime='text/html; charset=utf-8'):
+        if isinstance(data, str):
+            data = data.encode()
+        self.send_response(status)
+        self.send_header('Content-Type', mime)
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Content-Security-Policy', "default-src 'none'; form-action 'self'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'")
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        if self.path == '/':
+            accounts = self.server.accounts.list()
+            with ThreadPoolExecutor(max_workers=10) as pool:
+                statuses = dict(zip((ref for ref, _ in accounts),
+                                    pool.map(account_health, (self.server.workers.running.get(ref) for ref, _ in accounts))))
+            rows = []
+            for ref, name in accounts:
+                rows.append(f'<article><h2>{escape(name)}</h2><p>{ref} · {statuses[ref]}</p>'
+                            f'<a href="pair/{ref}">Open pairing QR</a></article>')
+            form = ''
+            if len(accounts) < len(SLOTS):
+                form = f'''<form method="post" action="accounts"><label>Account name
+<input name="name" required maxlength="64"></label><input type="hidden" name="token" value="{self.server.form_token}">
+<input type="hidden" name="request" value="{secrets.token_hex(16)}"><button>＋ Add account</button></form>'''
+            return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>WhatsApp accounts</title>
+<style>*{{box-sizing:border-box}}body{{background:#f4f7f5;color:#17392f;font:16px system-ui;margin:0}}
+main{{max-width:760px;margin:auto;padding:clamp(16px,5vw,48px)}}article,form{{background:white;border:1px solid #cbdad3;padding:18px;border-radius:12px;margin:12px 0}}
+h1,h2{{margin:.3em 0}}label,input{{display:block}}input,button{{padding:10px;border:1px solid #93aa9e;border-radius:6px;margin-top:8px;font:inherit;max-width:100%}}
+button{{background:#12523d;color:white}}a{{color:#12523d}}</style><main><h1>WhatsApp accounts</h1>
+<p>Dashboard running · {len(accounts)} of 10 account slots used</p>{''.join(rows)}{form}</main></html>''')
+        prefix = '/pair/'
+        ref = self.path[len(prefix):] if self.path.startswith(prefix) else None
+        if ref not in SLOTS or ref not in dict(self.server.accounts.list()):
+            return self.reply(404, 'Unknown account')
+        worker = self.server.workers.running.get(ref)
+        if not worker or worker.process.poll() is not None:
+            return self.reply(503, 'Worker starting. Refresh in a moment.')
+        request = Request(f'http://127.0.0.1:{worker.port}/pair',
+                          headers={'Authorization': 'Bearer ' + worker.token})
+        try:
+            with urlopen(request, timeout=3) as response:
+                payload = response.read(512 * 1024 + 1)
+                if response.headers.get_content_type() != 'image/png' or len(payload) > 512 * 1024:
+                    return self.reply(502, 'Unexpected pairing response')
+                return self.reply(200, payload, 'image/png')
+        except HTTPError as error:
+            return self.reply(error.code, 'Pairing QR unavailable. Return to accounts or refresh.')
+        except OSError:
+            return self.reply(503, 'Pairing service starting. Refresh in a moment.')
+
+    def do_POST(self):
+        if self.path != '/accounts':
+            return self.reply(404, 'Unknown operation')
+        try:
+            size = int(self.headers.get('Content-Length', '0'))
+            if not 0 < size <= 2048 or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
+                return self.reply(400, 'Invalid account form')
+            form = parse_qs(self.rfile.read(size).decode(), strict_parsing=True, max_num_fields=3)
+            if not hmac.compare_digest(form['token'][0].encode(), self.server.form_token.encode()):
+                return self.reply(403, 'Reload the dashboard and try again')
+            ref = self.server.accounts.add(form['name'][0], form['request'][0])
+        except (KeyError, ValueError):
+            return self.reply(400, 'Unable to add account. Reload and check available slots.')
+        self.send_response(303)
+        self.send_header('Location', 'pair/' + ref)
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()

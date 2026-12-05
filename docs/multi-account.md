@@ -12,4 +12,6 @@
 - [ ] Bind cloud requests to an authorized account on a shared tunnel. Verify both original identities independently with Dot before retiring either legacy route.
 - [ ] After owner acceptance and rollback review, retire the old apps and redundant tunnel. Publish installation, upgrade, rollback and account-onboarding instructions with generic names.
 
+The single-app source candidate now connects the registry, worker supervisor and ingress dashboard. The admin form allocates an account and opens its worker-specific pairing URL. A Linux test with two synthetic processes passed separate UID/directory checks and confirmed that restarting one left the other running. Real WhatsApp pairing, HA ingress acceptance and production migration are pending.
+
 The installed three-app deployment remains the production system during development. New accounts are not additional HA apps. The earlier optional Supervisor-worker-slot design is superseded.

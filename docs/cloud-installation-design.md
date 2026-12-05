@@ -3896,8 +3896,12 @@ Nine local tests passed over real loopback TLS, covering all three roles,
 independent credentials, wrong routes/duplicate headers, pinned CA, parent
 replacement, forged replies, lost-response status recovery and a real SQLite
 intent committed before the parent authorizer runs. Seven existing transport
-and ten listener regression tests also passed. Full regression and native
-validation for this transport extension remain pending.
+and ten listener regression tests also passed. Full local regression passed: 859 tests, 822 passed and 37 Linux/root skips.
+Native run `47483643458` is validating source
+`c0e538f410aa00d926ec5f637408b80b0a78ab8f` on both architectures. It includes the
+reviewed artifact catalog mount required by the real-journal TLS fixture; the
+initial workflow run `47483579621` lacked that test-only mount and is not evidence
+of successful validation. No native result is claimed for the corrected run yet.
 
 The generated candidates package the module but do not activate it. Private
 credential/certificate provisioning, a current authorization provider, trusted

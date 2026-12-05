@@ -18,7 +18,7 @@ HA metadata Dec 5 at 04:00 UTC: all three started, matching store versions. A/B
 auto-update remains enabled; gateway auto-update is disabled. Core 2026.12.0 on
 ARM64 matches the native target. This does not establish WhatsApp/cloud health.
 
-The latest full local Python suite ran 850 tests: 813 passed and 37 Linux/root
+The latest full local Python suite ran 859 tests: 822 passed and 37 Linux/root
 fixture skips. The gateway routing fixture now explicitly supplies the disabled
 startup binding and verifies that read; production behavior was unchanged. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
@@ -1492,8 +1492,12 @@ Nine local tests passed over real loopback TLS, covering all three roles,
 independent credentials, wrong routes/duplicate headers, pinned CA, parent
 replacement, forged replies, lost-response status recovery and a real SQLite
 intent committed before the parent authorizer runs. Seven existing transport
-and ten listener regression tests also passed. Full regression and native
-validation for this transport extension remain pending.
+and ten listener regression tests also passed. Full local regression passed: 859 tests, 822 passed and 37 Linux/root skips.
+Native run `47483643458` is validating source
+`c0e538f410aa00d926ec5f637408b80b0a78ab8f` on both architectures. It includes the
+reviewed artifact catalog mount required by the real-journal TLS fixture; the
+initial workflow run `47483579621` lacked that test-only mount and is not evidence
+of successful validation. No native result is claimed for the corrected run yet.
 
 The generated candidates package the module but do not activate it. Private
 credential/certificate provisioning, a current authorization provider, trusted

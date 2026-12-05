@@ -5,7 +5,7 @@ import tarfile
 import unittest
 
 sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
-from cloud_backup_archive import _CheckedReader, _required_files
+from cloud_backup_archive import _CheckedReader, _required_files, _required_permissions
 from cloud_artifact_check import COMPONENTS
 
 
@@ -28,6 +28,18 @@ class BackupReaderTests(unittest.TestCase):
 
 
 class RequiredContentTests(unittest.TestCase):
+    def test_required_permissions_match_reviewed_public_source_paths(self):
+        from cloud_protected_inventory import source_inventory, FEATURES
+        public={'data/'+v['path'] for v in source_inventory('person-a',dict.fromkeys(FEATURES,False)).values() if v['public']}
+        self.assertEqual(public,{'data/tls-cert.pem','data/tls-host'})
+        for path in public:
+            _required_permissions(path,0o644)
+            for mode in (0o666,0o755,0o4644):
+                with self.assertRaises(ValueError):_required_permissions(path,mode)
+        for mode in (0o600,0o400):_required_permissions('data/options.json',mode)
+        for mode in (0o644,0o660,0o700,0o4600,0):
+            with self.assertRaises(ValueError):_required_permissions('data/options.json',mode)
+
     def manifest(self):
         return {role:{'data/session.db':dict(size=1024,sha256='a'*64)} for role in COMPONENTS}
 

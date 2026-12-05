@@ -75,6 +75,16 @@ def _required_files(value):
     return result
 
 
+
+def _required_permissions(key, mode):
+    # These are the only public file paths in the reviewed source inventory.
+    # Credentials, databases and other selected content remain owner-only.
+    public = key in ('data/tls-cert.pem','data/tls-host')
+    forbidden = 0o7133 if public else 0o7177
+    if type(mode) is not int or mode < 0 or mode > 0o7777 or not mode & 0o400 or mode & forbidden:
+        raise ValueError()
+
+
 def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=None,
                           max_archive_bytes=2_000_000_000,max_plaintext_bytes=4_000_000_000,
                           max_members=100000,timeout=120,monotonic=time.monotonic,required_files=None):
@@ -193,7 +203,9 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
                                     if not 0<=part.size<=max_plaintext_bytes:raise ValueError()
                                     files+=1;size=0
                                     expected=None if required is None else required[role].get(key)
-                                    if expected is not None and part.size!=expected['size']:raise ValueError()
+                                    if expected is not None:
+                                        if part.size!=expected['size']:raise ValueError()
+                                        _required_permissions(key,part.mode)
                                     digest=hashlib.sha256() if expected is not None else None
                                     sqlite_data=bytearray() if expected is not None and expected.get('sqlite') is True else None
                                     with inner.extractfile(part) as content:

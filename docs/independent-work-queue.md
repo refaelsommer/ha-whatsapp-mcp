@@ -2313,3 +2313,20 @@ Pinned backend fixture/compilation steps passed on both architectures in run
 `47500025678`, but the overall job and its schema-output review remain pending.
 No live changes or HA notifications. Final recovery/preflight/activation and
 production acceptance are still incomplete.
+
+
+### Archive permissions and pinned WhatsApp schema evidence
+
+Required archive entries now reject unsafe private/public mode metadata even when
+hashes match; public exceptions exactly match the reviewed TLS certificate/host
+source paths. Seven local archive-reader/permission checks and two package checks
+pass. Actual encrypted-archive permission negatives were added to native CI; their
+execution is pending. UID/GID, directory and actual restore validation remain.
+The full local suite at `88ec213` passed 1,048 tests with 79 platform skips
+(`/tmp/wa-recovery-composed-suite.log`). Native run `47500025678` passed both
+architectures and emitted identical 27-table synthetic WhatsApp layouts. Saved
+schema-only evidence: `docs/recovery-whatsapp-schema.json`; raw test log:
+`/tmp/wa-whatsapp-schema-native.log`. Use it for the next compatibility checks,
+without claiming recovered account identity or production usability. Final
+installer/preflight activation and acceptance remain incomplete. No live changes
+or Home Assistant notifications occurred.

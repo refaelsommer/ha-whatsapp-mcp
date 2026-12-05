@@ -1,0 +1,208 @@
+{
+  "architectures": [
+    "amd64",
+    "arm64"
+  ],
+  "native_run": 47500025678,
+  "profile": "cloud_scope_without_reactions",
+  "recovery_verified": false,
+  "tables": {
+    "calls": [
+      "call_id",
+      "caller_jid",
+      "creator_wire",
+      "chat_jid",
+      "video",
+      "is_group",
+      "started_at",
+      "ended_at",
+      "status",
+      "reason"
+    ],
+    "chats": [
+      "jid",
+      "name",
+      "last_message_at",
+      "archived",
+      "pinned",
+      "muted_until",
+      "disappearing_seconds"
+    ],
+    "messages": [
+      "seq",
+      "chat_jid",
+      "message_id",
+      "sender_jid",
+      "timestamp",
+      "from_me",
+      "text",
+      "media_type",
+      "edited_at",
+      "reply_to",
+      "status",
+      "forwarded",
+      "forwarding_score",
+      "expires_at",
+      "deleted",
+      "media_ref"
+    ],
+    "messages_fts": [
+      "text"
+    ],
+    "messages_fts_config": [
+      "k",
+      "v"
+    ],
+    "messages_fts_data": [
+      "id",
+      "block"
+    ],
+    "messages_fts_docsize": [
+      "id",
+      "sz"
+    ],
+    "messages_fts_idx": [
+      "segid",
+      "term",
+      "pgno"
+    ],
+    "poll_votes": [
+      "chat_jid",
+      "poll_id",
+      "voter_jid",
+      "selected",
+      "voted_at"
+    ],
+    "receipts": [
+      "chat_jid",
+      "message_id",
+      "participant_jid",
+      "delivered_at",
+      "read_at",
+      "played_at"
+    ],
+    "whatsmeow_app_state_mutation_macs": [
+      "jid",
+      "name",
+      "version",
+      "index_mac",
+      "value_mac"
+    ],
+    "whatsmeow_app_state_sync_keys": [
+      "jid",
+      "key_id",
+      "key_data",
+      "timestamp",
+      "fingerprint"
+    ],
+    "whatsmeow_app_state_version": [
+      "jid",
+      "name",
+      "version",
+      "hash"
+    ],
+    "whatsmeow_chat_settings": [
+      "our_jid",
+      "chat_jid",
+      "muted_until",
+      "pinned",
+      "archived",
+      "wasa_root_secret_id"
+    ],
+    "whatsmeow_contacts": [
+      "our_jid",
+      "their_jid",
+      "first_name",
+      "full_name",
+      "push_name",
+      "business_name",
+      "redacted_phone"
+    ],
+    "whatsmeow_device": [
+      "jid",
+      "lid",
+      "facebook_uuid",
+      "registration_id",
+      "noise_key",
+      "identity_key",
+      "signed_pre_key",
+      "signed_pre_key_id",
+      "signed_pre_key_sig",
+      "adv_key",
+      "adv_details",
+      "adv_account_sig",
+      "adv_account_sig_key",
+      "adv_device_sig",
+      "platform",
+      "business_name",
+      "push_name",
+      "lid_migration_ts",
+      "companion_meta_nonce"
+    ],
+    "whatsmeow_event_buffer": [
+      "our_jid",
+      "ciphertext_hash",
+      "plaintext",
+      "server_timestamp",
+      "insert_timestamp"
+    ],
+    "whatsmeow_identity_keys": [
+      "our_jid",
+      "their_id",
+      "identity"
+    ],
+    "whatsmeow_lid_map": [
+      "lid",
+      "pn"
+    ],
+    "whatsmeow_message_secrets": [
+      "our_jid",
+      "chat_jid",
+      "sender_jid",
+      "message_id",
+      "key"
+    ],
+    "whatsmeow_nct_salt": [
+      "our_jid",
+      "salt"
+    ],
+    "whatsmeow_pre_keys": [
+      "jid",
+      "key_id",
+      "key",
+      "uploaded"
+    ],
+    "whatsmeow_privacy_tokens": [
+      "our_jid",
+      "their_jid",
+      "token",
+      "timestamp",
+      "sender_timestamp"
+    ],
+    "whatsmeow_retry_buffer": [
+      "our_jid",
+      "chat_jid",
+      "message_id",
+      "format",
+      "plaintext",
+      "timestamp"
+    ],
+    "whatsmeow_sender_keys": [
+      "our_jid",
+      "chat_id",
+      "sender_id",
+      "sender_key"
+    ],
+    "whatsmeow_sessions": [
+      "our_jid",
+      "their_id",
+      "session"
+    ],
+    "whatsmeow_version": [
+      "version",
+      "compat"
+    ]
+  },
+  "upstream_revision": "cae6b92eb3d750957beebf4b7d7f64c8033f9097",
+  "version": 1
+}

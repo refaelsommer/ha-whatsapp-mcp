@@ -25,12 +25,12 @@ ROLES=('person-a','person-b','gateway')
 PASSWORD='synthetic-fixture-password-only'
 
 
-def create(path,payload,*,protected,compressed,cipher=3):
+def create(path,payload,*,protected,compressed,cipher=3,file_mode=0o600):
     with SecureTarArchive(path,'w',password=PASSWORD if protected else None,create_version=cipher) as outer:
         for role in ROLES:
             name=role+'.tar'+('.gz' if compressed else '')
             with outer.create_tar('./'+name,gzip=compressed) as inner:
-                member=tarfile.TarInfo('./data/fixture.bin');member.size=len(payload)
+                member=tarfile.TarInfo('./data/fixture.bin');member.size=len(payload);member.mode=file_mode
                 inner.addfile(member,io.BytesIO(payload))
         metadata=json.dumps(dict(version=2,slug='fixture',type='partial',name='Synthetic only',
             date='2026-12-05T00:00:00Z',protected=protected,compressed=compressed,
@@ -219,13 +219,19 @@ def main():
         os.link(good,alias)
         denied(good,password=PASSWORD)
         alias.unlink()
+        permission_path=root/'bad-permissions.tar'
+        permission_required={role:{'data/fixture.bin':dict(size=len(payload),sha256=hashlib.sha256(payload).hexdigest())} for role in ROLES}
+        for bad_mode in (0o644,0o660,0o700,0o4600,0o000):
+            create(permission_path,payload,protected=True,compressed=True,file_mode=bad_mode)
+            denied(permission_path,password=PASSWORD,required_files=permission_required)
+        print('Required private archive permissions: disclosure/write/execute/setid/unreadable entries denied PASS')
         # Only explicitly created archive fixtures remain. The SQLite source
         # fixture is already removed; the verifier must never extract a database.
         expected={mode+('-gz' if compressed else '')+'.tar'
             for mode in ('plain','v2','v3') for compressed in (False,True)}
         expected|={'sqlite-'+mode+str(compressed)+'.tar'
             for mode in ('plain','v2','v3') for compressed in (False,True)}
-        expected|={'sqlite-corrupt.tar','truncated.tar','corrupted.tar','malformed.tar'}
+        expected|={'sqlite-corrupt.tar','truncated.tar','corrupted.tar','malformed.tar','bad-permissions.tar'}
         assert {p.name for p in root.iterdir()}==expected
         assert all(p.is_file() and p.suffix=='.tar' for p in root.iterdir())
     assert not root.exists()

@@ -95,3 +95,16 @@ structural integrity alone can pass orphaned references. A violation rejects the
 image without repairing or deleting rows. This checks constraints actually present
 in the image; it does not prove the expected constraints were declared. Source
 schema comparison and safe restore validation remain separate requirements.
+
+
+Required archive content now receives permission checks: private state must be
+owner-readable and owner-only, with no executable/set-ID/sticky bits. Only the two
+reviewed public TLS certificate/host paths may retain public read bits. Unsafe
+mode metadata rejects otherwise matching bytes. These checks do not prove restored
+UID/GID, parent-directory permissions or actual restore behavior.
+
+The pinned synthetic WhatsApp constructors produced identical 27-table layouts on
+ARM64 and AMD64 in native run `47500025678`. The schema-only evidence is saved in
+[recovery-whatsapp-schema.json](recovery-whatsapp-schema.json), for the cloud-scope
+profile without reactions. It contains no user rows or device keys. Runtime
+comparison against this layout and restored account identity remain pending.

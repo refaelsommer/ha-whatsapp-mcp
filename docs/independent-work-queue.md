@@ -12,7 +12,8 @@ The reviewed inspection descriptor can now be saved privately and restored by
 operator startup using an independently retained SHA-256 pin and exact plan
 fingerprint. Provisioning/loading performs no remote calls or consent revival.
 Eight descriptor/composition and two package tests pass locally; the newest
-persisted-descriptor HA fixture still needs native validation. Trusted bootstrap
+persisted-descriptor HA fixture is queued in `47506641690` at exact source
+`f7c43df7f2e1d1a993761fe79e586bf284c579e1` (outcome unverified). Trusted bootstrap
 registration and preservation of the separate trust anchor remain unfinished.
 Trusted operator startup now accepts a private inspection descriptor, binds its
 slugs/target to the validated saved plan, checks role/architecture image digests,

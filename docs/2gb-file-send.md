@@ -16,8 +16,7 @@ Person B took 143 seconds. Both jobs reported `media_state=succeeded` and
 `drive_state=deleted`. Dot removed the generated cloud fixture. Independent
 Drive inspection and physical HA payload cleanup remain unverified.
 
-Person B's size testing is complete. The remaining live size test is one
-2,000,000,000-byte document from Person A to the same approved test destination.
+Person A also delivered exactly 2,000,000,000 bytes. Google acknowledged the final upload, the account endpoint returned a WhatsApp receipt and confirmed Drive deletion, and the recipient screenshot showed the 2 GB document. Physical HA storage was not independently inspected. Person B size testing concluded at 100 MB as requested.
 
 ## Earlier implementation and checks
 

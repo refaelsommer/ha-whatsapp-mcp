@@ -6880,3 +6880,25 @@ synthetic replacement/restart/failure tests; persist the closed installer recipe
 then finish the user setup flow and build matching candidates. Approved live
 installation and independent Dot acceptance follow those steps. No existing
 expired grant is renewed by this review, and no live operation was performed.
+
+
+## Replacement image binding — source only
+
+`bind_running_images` now acquires fresh private container/run bindings for exactly
+three independently reviewed app names and explicit per-role target bundles. It
+supports mixed reviewed versions during sequential rollout. There is no container
+listing, fallback image, mutation of prior bindings or automatic rollout advance.
+The trusted caller must still authenticate Docker access and bind names to HA apps.
+
+Collection checks target image identity before accepting each container, then uses
+the existing two-pass image/run verifier. Container ID, PID and start-time changes
+between initial acquisition and verification fail the entire result. One 30-second
+monotonic budget covers acquisition and verification. Private bindings are returned
+separately from the redacted report; neither should be interpreted as health,
+maintenance, recovery or execution authorization.
+
+Eight local running-image/binding tests pass, including replacement between reads,
+foreign names/images, unknown targets, unchanged prior bindings and total deadline.
+Nineteen related review tests also pass. The native HA workflow now runs this test
+file on both architectures; native evidence for this addition is pending. This
+helper is not yet connected to a production observation provider or installed.

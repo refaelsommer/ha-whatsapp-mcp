@@ -98,3 +98,66 @@ def collect_running_images(transport, bindings, *, platform, expected_bundles,
             execution_authorized=False)
     except Exception:
         raise RunningCollectionError('Bound running image collection unavailable or inconsistent') from None
+
+
+def bind_running_images(transport, container_names, *, platform, expected_bundles,
+                        wall_clock=time.time_ns, monotonic_clock=time.monotonic_ns):
+    """Acquire private run bindings for exact, independently reviewed app names.
+
+    Useful after a container replacement: no listing, fallback to another image,
+    or mutation of an existing binding. The caller must authenticate the transport
+    and bind each name to its HA app. The returned bindings are private installer
+    state, not a public report or authority to advance a rollout.
+    """
+    try:
+        if (platform not in ('arm64', 'amd64') or type(container_names) is not dict
+                or set(container_names) != set(COMPONENTS)
+                or type(expected_bundles) is not dict or set(expected_bundles) != set(COMPONENTS)):
+            raise ValueError()
+        names, expected = dict(container_names), dict(expected_bundles)
+        catalog = json.loads(CATALOG.read_text(), object_pairs_hook=unique_pairs)
+        bundles = {item['id']: item for item in catalog['bundles']}
+        for role in COMPONENTS:
+            if (type(names[role]) is not str
+                    or not re.fullmatch(r'/[A-Za-z0-9][A-Za-z0-9_.-]{0,127}', names[role])
+                    or type(expected[role]) is not str or expected[role] not in bundles):
+                raise ValueError()
+        if len(set(names.values())) != len(COMPONENTS): raise ValueError()
+        start = monotonic_clock()
+        if type(start) is not int or start < 0: raise ValueError()
+        last = start
+        def tick():
+            nonlocal last
+            value = monotonic_clock()
+            if type(value) is not int or not last <= value <= start + 30_000_000_000:
+                raise ValueError()
+            last = value
+            return value
+        bindings, pids = {}, {}
+        for role in COMPONENTS:
+            tick()
+            data = _document(transport.inspect_container(role))
+            tick()
+            image = bundles[expected[role]]['components'][role]['config_digests'][platform]
+            if (data.get('Name') != names[role] or data.get('Image') != image
+                    or type(data.get('Id')) is not str
+                    or not re.fullmatch(r'[a-f0-9]{64}', data['Id'])): raise ValueError()
+            state = data['State']
+            _timestamp(state['StartedAt'])
+            if type(state['Pid']) is not int or state['Pid'] <= 0: raise ValueError()
+            pids[role] = state['Pid']
+            bindings[role] = dict(container_id=data['Id'], container_name=names[role],
+                image_id=image, expected_started_at=state['StartedAt'])
+        class BoundTransport:
+            def inspect_container(self, role):
+                raw = transport.inspect_container(role)
+                if _document(raw)['State']['Pid'] != pids[role]: raise ValueError()
+                return raw
+            def inspect_image(self, role):
+                return transport.inspect_image(role)
+        report = collect_running_images(BoundTransport(), bindings, platform=platform,
+            expected_bundles=expected, wall_clock=wall_clock, monotonic_clock=tick)
+        tick()
+        return dict(bindings=bindings, report=report)
+    except Exception:
+        raise RunningCollectionError('Private running image binding unavailable or inconsistent') from None

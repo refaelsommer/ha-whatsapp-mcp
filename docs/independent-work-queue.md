@@ -1753,3 +1753,10 @@ AMD64, including actual HA startup and the three root-private configuration test
 Complete persistent installer recipes and observation/preflight providers remain
 open; see [the current composition review](ha-cloud-implementation-plan.md#remaining-production-provider-composition--code-review-december-5)
 for the concrete restart, image replacement, maintenance and recovery dependencies.
+
+
+Fresh private image bindings can now be acquired after container replacement,
+with exact reviewed names/targets and restart-race rejection. See
+[replacement image binding](ha-cloud-implementation-plan.md#replacement-image-binding--source-only).
+Local acceptance passed; native validation and production provider composition
+remain open. Existing bindings are never silently replaced.

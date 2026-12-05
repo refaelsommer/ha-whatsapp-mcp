@@ -7,7 +7,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).parents[1] / 'scripts'))
 from cloud_artifact_check import CATALOG, COMPONENTS
 from cloud_container_exit import _timestamp
-from cloud_running_collection import collect_running_images, RunningCollectionError
+from cloud_running_collection import collect_running_images, bind_running_images, RunningCollectionError
 
 
 class RunningImagesTests(unittest.TestCase):
@@ -82,3 +82,47 @@ class RunningImagesTests(unittest.TestCase):
         self.mutate=fail
         with self.assertRaises(RunningCollectionError) as error:self.collect()
         self.assertNotIn('PRIVATE',str(error.exception))
+
+
+class RunningBindingTests(unittest.TestCase):
+    setUp = RunningImagesTests.setUp
+    def bind(self, **kwargs):
+        return bind_running_images(self.transport,
+            {role:item['container_name'] for role,item in self.bindings.items()},
+            platform='arm64', expected_bundles=self.expected,
+            wall_clock=lambda:self.now,
+            monotonic_clock=kwargs.pop('monotonic_clock',lambda:100), **kwargs)
+
+    def test_acquires_exact_private_bindings_without_replacing_existing_state(self):
+        original=copy.deepcopy(self.bindings)
+        self.containers['person-a']['Id']='a'*64
+        self.containers['person-a']['State']['StartedAt']='2026-12-04T10:30:00Z'
+        result=self.bind()
+        self.assertEqual(result['bindings']['person-a']['container_id'],'a'*64)
+        self.assertEqual(self.bindings,original)
+        self.assertEqual(len(self.calls),12)
+        self.assertFalse(result['report']['execution_authorized'])
+        self.assertNotIn('PRIVATE',json.dumps(result))
+        self.assertNotIn('fixture_',json.dumps(result['report']))
+
+    def test_replacement_during_binding_fails_instead_of_following_it(self):
+        for field,value in [('Id','a'*64),('Pid',999),('StartedAt','2026-12-04T10:30:00Z')]:
+            self.setUp()
+            def mutate(role,count):
+                if role=='person-a' and count==2:
+                    target=self.containers[role] if field=='Id' else self.containers[role]['State']
+                    target[field]=value
+            self.mutate=mutate
+            with self.subTest(field=field),self.assertRaises(RunningCollectionError):self.bind()
+
+    def test_foreign_names_images_and_unknown_target_fail(self):
+        for field,value in [('Name','/foreign'),('Image','sha256:'+'0'*64)]:
+            self.setUp();self.containers['person-a'][field]=value
+            with self.assertRaises(RunningCollectionError):self.bind()
+        self.setUp();self.expected['person-a']='foreign'
+        with self.assertRaises(RunningCollectionError):self.bind()
+        self.assertEqual(self.calls,[])
+
+    def test_total_deadline_includes_initial_binding_reads(self):
+        ticks=iter([0,1,2,3,4,5,6,30_000_000_001])
+        with self.assertRaises(RunningCollectionError):self.bind(monotonic_clock=lambda:next(ticks))

@@ -1099,6 +1099,15 @@ Concurrent rechecks are rejected. Shutdown waits for an active recheck and
 discards a result that arrives after cancellation or consent expiry. This method
 is not exposed to the browser or Dot and still returns non-authorizing evidence.
 
+Successful approved acquisition also retains `approved_maintenance_components`
+inside its private record. The component baseline and source-binding digest come
+from the same fresh approved-hold observation and must match before and after
+the acquisition. Returned dictionaries are detached from the observation source.
+The baseline excludes device and parent runtime IDs and is not included in
+`backup_status`. It preserves the evidence needed for future replacement-phase
+comparison; it does not itself verify a replacement parent, authorize recovery,
+or relax the existing exact-source continuity check.
+
 The candidate panel provides **Verify selected backup** and **Check backup
 status**, enabled only when the server reports a configured backup provider.
 Starting requires owner consent; status remains an administrator read. During

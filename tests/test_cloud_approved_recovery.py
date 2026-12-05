@@ -72,6 +72,7 @@ class ApprovedRecoveryTests(unittest.TestCase):
         self.assertFalse(value['recovery_verified']);self.assertTrue(value['source_regular_file_coverage_verified'])
         self.assertEqual(observe.call_count,6)
         self.assertRegex(value['approved_source_binding_digest'],r'^[a-f0-9]{64}$')
+        self.assertEqual(value['approved_maintenance_components'],self.evidence['components'])
         self.assertEqual(len(self.fixture.calls),6);self.fixture.assert_released()
         with self.assertRaises(RecoveryCollectionError):seen[0]()
 
@@ -136,17 +137,31 @@ class ApprovedRecoveryTests(unittest.TestCase):
                 with self.assertRaises(RecoveryCollectionError):self.collector.binding_digest()
         self.assertFalse(self.fixture.calls)
 
+    def test_private_binding_record_is_detached_and_omits_parent_and_device_ids(self):
+        with patch.object(self.preservation,'observe_approved_holds',return_value=self.evidence):
+            value=self.collector.binding_record()
+            self.assertEqual(value['binding_digest'],self.collector.binding_digest())
+            self.assertEqual(set(value),{'binding_digest','components'})
+            self.assertEqual(value['components'],self.evidence['components'])
+            value['components']['person-a']['maintenance_cycle_digest']='f'*64
+            self.assertNotEqual(value['components'],self.evidence['components'])
+            self.assertNotIn('runtime_id',str(value));self.assertNotIn('expected_device_jids',str(value))
+            with self.collector.session():
+                with self.assertRaises(RecoveryCollectionError):self.collector.binding_record()
+        self.assertFalse(self.fixture.calls)
+
     def test_binding_failure_and_post_acquisition_drift_never_return_backup_evidence(self):
         from cloud_backup_acquisition import acquire_approved_backup_review,BackupAcquisitionError
         report=dict(source_content_stable=True,required_content_verified=True,
                     data_file_coverage_verified=True,directory_metadata_verified=True)
         with patch.object(self.preservation,'observe_approved_holds',return_value=self.evidence), \
              patch('cloud_backup_acquisition.acquire_backup_review',return_value=report):
-            with patch.object(self.collector,'binding_digest',side_effect=['a'*64,'b'*64]):
+            with patch.object(self.collector,'binding_record',side_effect=[
+                    dict(binding_digest='a'*64,components={}),dict(binding_digest='b'*64,components={})]):
                 with self.assertRaises(BackupAcquisitionError):
                     acquire_approved_backup_review('token','fixture',{},source=self.collector,
                         directory='/private',location='local',created_after=1,created_before=2,password='fixture')
-            with patch.object(self.collector,'binding_digest',side_effect=RecoveryCollectionError('private')):
+            with patch.object(self.collector,'binding_record',side_effect=RecoveryCollectionError('private')):
                 with self.assertRaises(BackupAcquisitionError):
                     acquire_approved_backup_review('token','fixture',{},source=self.collector,
                         directory='/private',location='local',created_after=1,created_before=2,password='fixture')

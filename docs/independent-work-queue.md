@@ -160,6 +160,14 @@ health assertion was also rerun in the 13-test inspection module. Native coverag
 for this mode is running as `47523499595` at `521597e`; retain this specific
 handle. Live WhatsApp readiness remains a separate requirement.
 
+Approved backup acquisition now retains a private detached component baseline
+alongside its source digest, from the same before/after approved-hold reads.
+Acquisition rejects changed records. Device/parent runtime identities remain
+inside the digest, not the returned baseline, and public backup status is
+unchanged. Forty-one focused source/acquisition/operation/packaging checks pass.
+This supplies baseline evidence for final mixed-parent continuity composition;
+the existing exact-source recheck remains unchanged and no authority is promoted.
+
 The final trusted recovery/preflight composition and executable setup activation
 are still unfinished. The existing source includes authenticated review UI,
 private provisioning, collectors, journals and approval controls; the installed

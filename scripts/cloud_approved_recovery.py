@@ -32,13 +32,14 @@ class ApprovedRecoveryCollection:
         self._preservation = preservation
         self._lock = threading.Lock()
 
-    def binding_digest(self):
-        """Fresh private continuity token; never a recovery/rollout certificate.
+    def binding_record(self):
+        """Fresh private maintenance baseline; never a rollout certificate.
 
         Call before/after acquisition or later preflight. Exact approved holds,
         runtime identities, protected state and reviewed source layout must still
-        match. Timestamps/nonces are deliberately excluded; no credentials or raw
-        identifiers leave this method. Concurrent collection is rejected.
+        match. Timestamps/nonces are deliberately excluded. The returned component
+        baseline stays in trusted operator memory; no credentials, device IDs or
+        parent runtime IDs are returned. Concurrent collection is rejected.
         """
         if not self._lock.acquire(blocking=False):
             raise RecoveryCollectionError('Approved recovery collection already active')
@@ -48,11 +49,16 @@ class ApprovedRecoveryCollection:
                 inventories={role:client._inventory_digest for role,client in self._clients.items()},
                 expected_device_jids=self._devices)
             raw=json.dumps(binding,sort_keys=True,separators=(',',':'),allow_nan=False).encode()
-            return hashlib.sha256(b'ha-whatsapp-mcp/approved-recovery-binding/v1\0'+raw).hexdigest()
+            return dict(binding_digest=hashlib.sha256(b'ha-whatsapp-mcp/approved-recovery-binding/v1\0'+raw).hexdigest(),
+                        components=copy.deepcopy(evidence['components']))
         except Exception:
             raise RecoveryCollectionError('Approved recovery binding unavailable or changed') from None
         finally:
             self._lock.release()
+
+    def binding_digest(self):
+        """Compatibility digest read; same fresh approved-source validation."""
+        return self.binding_record()['binding_digest']
 
     @contextmanager
     def session(self, *, stop=None, include_directories=False):

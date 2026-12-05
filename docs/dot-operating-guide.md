@@ -872,3 +872,5 @@ recipient. If a previous send has an uncertain outcome, reconcile it first.
    drive_state=deleted. A receipt with pending cleanup means delivery succeeded
    and cleanup still needs verification. Never open a replacement job to fix
    cleanup or an uncertain send. Delete only test fixtures on the cloud computer.
+
+For this rollout, test 100,000,000 bytes on both accounts. Once both pass delivery and cleanup, run the 2,000,000,000-byte test on Person A only. Record Person B as verified through 100 MB.

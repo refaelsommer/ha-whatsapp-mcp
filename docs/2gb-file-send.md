@@ -43,12 +43,12 @@ these tools. No new HA permissions have been applied.
    its existing allowed recipients and pinned private upstream. Preserve tunnels
    and legacy integrations.
 3. Refresh plugin tools/descriptions and verify Dot's actual discovery.
-4. Send a small fixture, then an actual 2,000,000,000-byte document from each
-   account to an owner-approved test destination. Verify WhatsApp receipt, size
+4. After the small fixture, send 100,000,000 bytes from each account. Once both
+   pass, send 2,000,000,000 bytes from Person A only to the approved destination. Verify WhatsApp receipt, size
    and content integrity; do not infer success from synthetic tests.
 5. Verify deletion of temporary transfer objects and HA upload payloads.
 
-Do not claim completion until both actual 2 GB sends and cleanup are verified.
+Do not claim completion until the Person B 100 MB test, the Person A 2 GB test and cleanup are verified.
 
 Acceptance requires the Mac powered off for the small-file and full-size tests.
 Verify permanent deletion of each staged Drive file and cleanup on HA.
@@ -79,7 +79,7 @@ single-call route does not cover the full 10 MB range or the planned 2 GB route.
 
 The owner subsequently confirmed receiving a PDF sent by Dot after the Personal A
 self-chat test prompt. Receipt ID, tool invocation and byte count were not supplied.
-Personal B delivery under the permanent grant and both 2 GB sends remain unverified.
+Personal B delivery under the permanent grant and the Person A 2 GB send remain unverified.
 
 Dot reported HTTP 413 sending an approximately 2.95 MB PNG inline. No image
 message was accepted. The pinned MCP HTTP handler allocates a request limit
@@ -130,4 +130,4 @@ The v2 admission policy accepts explicitly configured long-lived service windows
 
 December 5 deployment: Person A and B now run verified accounts 0.1.40. Authenticated HA tool discovery returned drive_begin, drive_commit, drive_status, group_info, typing, send_media and send_poll for each account. Requested both private plugin refreshes. Drive delivery and cleanup acceptance from Dot is pending.
 
-December 5 acceptance: Dot sent an original 2,948,433-byte PNG as a document from Person A through private Drive using its cloud computer. Google returned HTTP 200. Dot reported a WhatsApp receipt, media_state=succeeded and drive_state=deleted. Cleanup was confirmed through MCP status only. Independent Drive inspection, physical Pi cleanup, Person B delivery, 100 MB and both 2 GB sends remain unverified.
+December 5 acceptance: Dot sent an original 2,948,433-byte PNG as a document from Person A through private Drive using its cloud computer. Google returned HTTP 200. Dot reported a WhatsApp receipt, media_state=succeeded and drive_state=deleted. Cleanup was confirmed through MCP status only. Independent Drive inspection, physical Pi cleanup, Person B delivery, 100 MB and the Person A 2 GB send remain unverified.

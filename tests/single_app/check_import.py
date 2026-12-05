@@ -40,7 +40,7 @@ for idx, ref in enumerate(('person-a', 'person-b')):
     profiles[ref] = dict(token=chr(65 + idx)*48, policy=json.dumps(dict(account=ref, grants=[])))
 
 # Probe through the actual worker launcher, after it sets cwd, UID, groups and policy.
-probe = root / 'probe'
+probe = Path('/tmp/import-worker-probe')
 probe.write_text("""#!/usr/bin/env python3
 import json, os, sqlite3
 from pathlib import Path

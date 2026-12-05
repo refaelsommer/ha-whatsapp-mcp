@@ -648,3 +648,5 @@ native workflow adds the same fixture under UID/GID 65532 on ARM64 and AMD64.
 No WhatsApp connection, recipient, payload transfer or live backup participates.
 This does not prove actual HA Supervisor restoration or authorize reconciliation,
 rollout or new sends. Synthetic temporary copies are removed at fixture exit.
+
+Native durable-state restore validation is running in `47517199169` at `4bd1117`.

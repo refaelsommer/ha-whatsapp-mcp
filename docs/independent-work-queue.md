@@ -2787,3 +2787,5 @@ retry identity and account isolation without sending anything. It passed locally
 with pinned SecureTar and is added to native CI under UID/GID 65532 on both
 architectures. Actual HA restoration and complete production recovery preflight
 remain unverified; no live state was accessed or changed.
+
+Native durable-state restoration run: `47517199169` at `4bd1117`, currently active.

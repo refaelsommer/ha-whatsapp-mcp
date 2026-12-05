@@ -7,6 +7,19 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Full local regression at `3675568` passed: 1,216 tests, 1,128 passes, 88
+  platform skips, 135.818 seconds, exit 0. Includes the lost-ack fix; log:
+  `/tmp/wa-reviewed-restart-full-suite.log`. The following commit only updates
+  the resume integration plan; no live services were used.
+- Parent-pipe restart native run `47530093036` at `b34372e` passed ARM64 and
+  AMD64. Logs confirm all-role actual-pipe reservation, default-disabled startup
+  and malformed/out-of-order command rejection:
+  `/tmp/wa-parent-pipe-restart-native-pass.log`. Lost-ack native run `47530296858`
+  remains active; do not infer that later result from this pass.
+- The main plan now specifies the remaining distinct resume consent, durable
+  intent, fresh evidence, owning-parent worker startup, reconciliation and
+  post-resume cloud acceptance sequence. This is unfinished implementation,
+  not authorization to enable the new local primitives.
 - Fixed restart-acknowledgement uncertainty: the parent helper latches uncertainty
   before writing and clears it only after the exact acknowledgement. Failed
   delivery/ack blocks replay and subsequent control commands, leaving shutdown

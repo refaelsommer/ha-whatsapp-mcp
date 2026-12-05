@@ -13,6 +13,7 @@ no questions or blocked status while independent work remains.
   retries call neither provider. All 14 resume tests plus seven packaging tests
   passed locally. Only synthetic providers tested: production evidence, private
   parent transport/authentication, reconciliation and HA wiring remain unfinished.
+  Source `4386f9e` is pushed; native run `47531553814` is active.
 - Resume intent native run `47531020947` at `66f5f1e` passed ARM64/AMD64;
   both logs confirm process-loss no-replay and post-commit revocation handling:
   `/tmp/wa-resume-intent-native-pass.log`. Cycle-query run `47531304236` is active.

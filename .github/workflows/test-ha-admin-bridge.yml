@@ -185,6 +185,23 @@ jobs:
             -v "$PWD/docs/reviewed-artifact-bundles.json:/verification/docs/reviewed-artifact-bundles.json:ro" \
             ghcr.io/home-assistant/home-assistant@sha256:c9919da0a62f34530d1c640e15c4ec145e86360e22c30d6c55fb59304824f6b6 \
             -m unittest discover -s /verification/tests -p test_cloud_standby_transport.py -v
+      - name: Verify root standby provisioning and service lifecycle
+        run: |
+          fixture_dir=$(mktemp -d "$RUNNER_TEMP/wa-tls.XXXXXX")
+          trap 'rm -rf "$fixture_dir"' EXIT
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+            -keyout "$fixture_dir/key.pem" -out "$fixture_dir/cert.pem" \
+            -subj /CN=local-test -addext subjectAltName=IP:127.0.0.1 >/dev/null 2>&1
+          docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,size=128m \
+            --entrypoint python \
+            -e PYTHONDONTWRITEBYTECODE=1 \
+            -e WA_TEST_TLS_DIRECTORY=/fixture-tls \
+            -v "$fixture_dir:/fixture-tls:ro" \
+            -v "$PWD/scripts:/verification/scripts:ro" \
+            -v "$PWD/tests:/verification/tests:ro" \
+            -v "$PWD/docs/reviewed-artifact-bundles.json:/verification/docs/reviewed-artifact-bundles.json:ro" \
+            ghcr.io/home-assistant/home-assistant@sha256:c9919da0a62f34530d1c640e15c4ec145e86360e22c30d6c55fb59304824f6b6 \
+            -m unittest discover -s /verification/tests -p test_cloud_standby_service.py -v
       - name: Verify managed observation ownership
         run: |
           docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,size=128m \

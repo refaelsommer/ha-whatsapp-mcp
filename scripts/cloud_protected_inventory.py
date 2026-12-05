@@ -28,6 +28,9 @@ def source_inventory(account,features):
                        ('observation_tls_key','tls-key.pem'),('observation_preservation_key','preservation.key')):
         add(alias,'cloud-observation/'+name,0,False)
     add('observation_status','cloud-maintenance/observation/credentials.json',65532,False)
+    for alias,name in (('standby_config','service.json'),('standby_certificate','tls-cert.pem'),
+                       ('standby_tls_key','tls-key.pem')):
+        add(alias,'cloud-standby/'+name,0,False)
 
     if account=='gateway':
         add('maintenance_manifest','cloud-maintenance/complete.json',65532,False)

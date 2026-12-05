@@ -16,10 +16,12 @@ class ProtectedInventoryTests(unittest.TestCase):
         self.assertEqual({name for name,v in a.items() if v['public']},{'tls_certificate','tls_host'})
         self.assertFalse(a['effective_options']['public']);self.assertFalse(a['effective_options']['optional'])
         self.assertLessEqual(len(a),32)
+        for key in ('standby_config','standby_certificate','standby_tls_key'):
+            self.assertTrue(a[key]['optional']);self.assertFalse(a[key]['public']);self.assertEqual(a[key]['owner'],0)
         self.assertFalse(any(v['path'].endswith(('.db','.sqlite','.sock')) for v in a.values()))
 
     def test_gateway_options_and_optional_observer_material_without_implicit_profile(self):
-        self.assertEqual(set(source_inventory('gateway',{})),{'effective_options','observation_config','observation_certificate','observation_tls_key','observation_preservation_key','observation_status','maintenance_manifest'})
+        self.assertEqual(set(source_inventory('gateway',{})),{'effective_options','observation_config','observation_certificate','observation_tls_key','observation_preservation_key','observation_status','maintenance_manifest','standby_config','standby_certificate','standby_tls_key'})
         self.assertTrue(all(v['optional'] for k,v in source_inventory('gateway',{}).items() if k!='effective_options'))
         for account,profile in [('gateway',dict.fromkeys(FEATURES,False)),('person-a',{}),('other',{})]:
             with self.assertRaises(ValueError):source_inventory(account,profile)

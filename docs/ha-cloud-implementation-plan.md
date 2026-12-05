@@ -35,7 +35,7 @@ Historical entries below retain their original dates and do not renew grants.
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
 | Operator preservation source | Explicit source inventories, private-file HMAC reader, bound Supervisor snapshots, two-pass drift checks and private-stdin operator command. Full synthetic file-to-journal pipeline passed both architectures in `47441785459`; command implementation run `47442373200` passed; expanded private-stdin/key entry-point run `47442672862` passed both architectures. | Exact deployed source/profile/root bindings, actual private state and source authenticity, maintenance/recovery/health evidence and trusted rollout integration. No operator command has run against live HA. |
 | Managed-runtime candidate | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest full local Python suite: 859 total, 822 passed and 37 Linux/root fixture skips; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Approved cutover, managed activation and actual Pi/runtime coverage before claiming a held live barrier. Included in published 0.1.34 candidates; activation remains default-off. |
-| HA admin review candidate | Maintenance panel supports explicit review/status/inspection and owner approval, revocation, step execution and reconciliation through a server-bound coordinator. Inspection displays versions, configuration comparison and auto-update blockers. Owner-only standby preparation and read-only per-role status are now included; matching server/panel schemas are required. Desktop/mobile synthetic checks and native HA bridge/packaging run `47482489011` passed on both architectures. Parent lifecycle binding also passed native run `47483070905`; private standby TLS is newer source under validation. | Trusted integration bootstrap/provider wiring, actual HA registration and UI acceptance, and approved deployment. Source implementation is not an installed setup experience. |
+| HA admin review candidate | Maintenance panel supports explicit review/status/inspection and owner approval, revocation, step execution and reconciliation through a server-bound coordinator. Inspection displays versions, configuration comparison and auto-update blockers. Owner-only standby preparation and read-only per-role status are now included; matching server/panel schemas are required. Desktop/mobile synthetic checks and native HA bridge/packaging run `47482489011` passed on both architectures. Parent lifecycle binding also passed native run `47483070905`; private standby TLS passed `47483643458`. Private service provisioning and corrected profile binding are newer source awaiting native validation. | Trusted integration bootstrap/provider wiring, actual HA registration and UI acceptance, and approved deployment. Source implementation is not an installed setup experience. |
 | Optional setup panel source | Explicit candidate-only ingress profile; fixed generic route view; supervised UID/GID 65531 with no supplementary groups/effective capabilities; private data/options prerequisite. Native identity run `47438218861`, storage-prerequisite run `47438620216` and actual private-file denial probe `47438969624` passed both architectures. | Trusted full setup observations, external coordinator/consent wiring and actual HA provisioning/ingress acceptance. No panel image published or installed. |
 | Unpublished recovery source | Authenticated ticket origin, bounded correlated inspection, explicit unknown/terminal invocation review, saved exact requests and offline resume command. The preceding native runs through `47427562450` passed; no automatic replay or admission release. | Trusted supervisor/runtime-outcome review, orphan/unattributed ticket procedures, operational recovery UI and actual Pi failure/recovery evidence. |
 | Media/storage | Synthetic round trips, local/native storage and recovery fixtures; historical 35-byte live round trips. | Progressive actual cloud transfer measurements, Pi physical cleanup/resource inspection and approved fault/restart recovery. No two-way 2 GB claim. |
@@ -6357,13 +6357,49 @@ independent credentials, wrong routes/duplicate headers, pinned CA, parent
 replacement, forged replies, lost-response status recovery and a real SQLite
 intent committed before the parent authorizer runs. Seven existing transport
 and ten listener regression tests also passed. Full local regression passed: 859 tests, 822 passed and 37 Linux/root skips.
-Native run `47483643458` is validating source
-`c0e538f410aa00d926ec5f637408b80b0a78ab8f` on both architectures. It includes the
-reviewed artifact catalog mount required by the real-journal TLS fixture; the
-initial workflow run `47483579621` lacked that test-only mount and is not evidence
-of successful validation. No native result is claimed for the corrected run yet.
+Native run `47483643458` passed on ARM64 and AMD64 for source
+`c0e538f410aa00d926ec5f637408b80b0a78ab8f`, including the nine real TLS standby
+checks and existing observation transport/listener regressions. It includes the
+reviewed artifact catalog mount missing from initial run `47483579621`.
 
 The generated candidates package the module but do not activate it. Private
 credential/certificate provisioning, a current authorization provider, trusted
 startup/HA operator composition and approved installation remain unfinished.
 No live listener, port, tunnel, WhatsApp grant or recipient setting changed.
+
+
+## Private standby provisioning and service — source only
+
+`initialize_standby` exclusively creates root-owned `cloud-standby` material:
+0700 directory, 0600 certificate/key/configuration, independent generated control
+token and `service.json` written last. The same account's private observation
+configuration must already exist. It validates private IP/TLS identity without
+networking, returns no credentials and neither replaces nor repairs existing or
+partial state. Failed initialization requires explicit review.
+
+`open_standby` loads that material without creating or repairing files, verifies
+ownership, modes, symlink/hardlink exclusion, bounded reads and unchanged files
+across TLS validation. It takes trusted artifact/features and an explicit bounded
+current-authorization callback. Opening or reading identity never calls that
+authorizer, grants permission or starts WhatsApp workers. `StandbyService` retains
+the handler/listener, exposes `check`, and invalidates the handler before close.
+The caller must retain and close this service as part of parent ownership.
+
+**Binding correction:** generated parent entry points now derive and validate the
+observation **profile digest**, including account, image and effective inventory,
+instead of incorrectly comparing the handler profile to the image digest alone.
+Updated A/B and gateway tests use the real derivation and reject the old image-only
+binding before worker launch. No affected code was installed on HA.
+
+The protected source inventory now includes all three optional standby files for
+every role, with secrets kept private even when the listener is disabled. This
+changes derived inventory/profile hashes; operator and parent must use matching
+candidate code and freshly derived expected profiles. Credentials are not replaced
+or permission expanded by that profile derivation.
+
+Generated account/gateway assembly and inventory tests pass locally. The non-root
+provisioning/open boundary passes locally; eight root TLS/filesystem/service tests
+require the native ARM64/AMD64 fixture and remain pending. Full regression for
+this extension is also pending. The service is packaged but not automatically
+activated: trusted startup service ownership, HA credential distribution/current
+authorizer composition and an owner-approved installation remain required.

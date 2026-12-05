@@ -3897,13 +3897,49 @@ independent credentials, wrong routes/duplicate headers, pinned CA, parent
 replacement, forged replies, lost-response status recovery and a real SQLite
 intent committed before the parent authorizer runs. Seven existing transport
 and ten listener regression tests also passed. Full local regression passed: 859 tests, 822 passed and 37 Linux/root skips.
-Native run `47483643458` is validating source
-`c0e538f410aa00d926ec5f637408b80b0a78ab8f` on both architectures. It includes the
-reviewed artifact catalog mount required by the real-journal TLS fixture; the
-initial workflow run `47483579621` lacked that test-only mount and is not evidence
-of successful validation. No native result is claimed for the corrected run yet.
+Native run `47483643458` passed on ARM64 and AMD64 for source
+`c0e538f410aa00d926ec5f637408b80b0a78ab8f`, including the nine real TLS standby
+checks and existing observation transport/listener regressions. It includes the
+reviewed artifact catalog mount missing from initial run `47483579621`.
 
 The generated candidates package the module but do not activate it. Private
 credential/certificate provisioning, a current authorization provider, trusted
 startup/HA operator composition and approved installation remain unfinished.
 No live listener, port, tunnel, WhatsApp grant or recipient setting changed.
+
+
+## Private standby provisioning and service — source only
+
+`initialize_standby` exclusively creates root-owned `cloud-standby` material:
+0700 directory, 0600 certificate/key/configuration, independent generated control
+token and `service.json` written last. The same account's private observation
+configuration must already exist. It validates private IP/TLS identity without
+networking, returns no credentials and neither replaces nor repairs existing or
+partial state. Failed initialization requires explicit review.
+
+`open_standby` loads that material without creating or repairing files, verifies
+ownership, modes, symlink/hardlink exclusion, bounded reads and unchanged files
+across TLS validation. It takes trusted artifact/features and an explicit bounded
+current-authorization callback. Opening or reading identity never calls that
+authorizer, grants permission or starts WhatsApp workers. `StandbyService` retains
+the handler/listener, exposes `check`, and invalidates the handler before close.
+The caller must retain and close this service as part of parent ownership.
+
+**Binding correction:** generated parent entry points now derive and validate the
+observation **profile digest**, including account, image and effective inventory,
+instead of incorrectly comparing the handler profile to the image digest alone.
+Updated A/B and gateway tests use the real derivation and reject the old image-only
+binding before worker launch. No affected code was installed on HA.
+
+The protected source inventory now includes all three optional standby files for
+every role, with secrets kept private even when the listener is disabled. This
+changes derived inventory/profile hashes; operator and parent must use matching
+candidate code and freshly derived expected profiles. Credentials are not replaced
+or permission expanded by that profile derivation.
+
+Generated account/gateway assembly and inventory tests pass locally. The non-root
+provisioning/open boundary passes locally; eight root TLS/filesystem/service tests
+require the native ARM64/AMD64 fixture and remain pending. Full regression for
+this extension is also pending. The service is packaged but not automatically
+activated: trusted startup service ownership, HA credential distribution/current
+authorizer composition and an owner-approved installation remain required.

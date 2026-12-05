@@ -15,6 +15,7 @@ from setup_view import gateway_page
 from cloud_maintenance_gate import MaintenanceError
 from cloud_standby_request import StandbyRequestError
 from standby_fixture import accepted_standby
+from cloud_protected_inventory import observation_profile
 
 
 class SetupCandidateTests(unittest.TestCase):
@@ -87,7 +88,8 @@ class SetupCandidateTests(unittest.TestCase):
                     options={f'person_{a}_{field}':value for a in ('a','b') for field,value in
                              [('tunnel_id','tunnel_'+a*32),('runtime_key','PRIVATE_'+a)]}
                     binding=dict(version=1,account='gateway',artifact_digest='a'*64,features={})
-                    requests,status=accepted_standby('gateway',('b' if lost=='binding' else 'a')*64)
+                    profile=observation_profile('gateway',{},'a'*64,root_owner=0,traversable_directories=True)['profile_digest']
+                    requests,status=accepted_standby('gateway','a'*64 if lost=='binding' else profile)
                     request=requests.event;handlers={};children=[];held=[]
                     owner=Mock();panel=Mock()
                     def launch(*args,**kwargs):

@@ -14,6 +14,7 @@ from invocation_registry import migrate_registry
 from cloud_maintenance_gate import MaintenanceError
 from cloud_standby_request import StandbyRequestError
 from standby_fixture import accepted_standby
+from cloud_protected_inventory import observation_profile
 
 
 class ManagedEntrypointTests(unittest.TestCase):
@@ -60,7 +61,8 @@ class ManagedEntrypointTests(unittest.TestCase):
             request=module.threading.Event() if standby else None
             requests=status=None
             if standby in ('owned','owned_failure','owned_bad'):
-                requests,status=accepted_standby('person-'+account,('c' if standby=='owned_bad' else 'b')*64)
+                profile=observation_profile('person-'+account,binding['features'],'b'*64,root_owner=0,traversable_directories=True)['profile_digest']
+                requests,status=accepted_standby('person-'+account,'b'*64 if standby=='owned_bad' else profile)
                 request=requests.event
             if status:
                 def closing():

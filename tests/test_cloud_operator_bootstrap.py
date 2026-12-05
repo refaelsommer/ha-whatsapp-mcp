@@ -64,6 +64,31 @@ class ReviewBootstrapTests(unittest.TestCase):
             with self.assertRaises(ValueError):self.load()
         self.supervisor.assert_not_called()
 
+    def test_pinned_target_restart_remains_disabled_and_detects_changed_descriptor(self):
+        import copy
+        target=next(b for b in json.loads(inspection.CATALOG.read_text())['bundles'] if b['id']==self.snapshot['target_bundle'])
+        config=copy.deepcopy(self.config)
+        for role in config['expected_bundles']:
+            config['expected_bundles'][role]=target['id'];config['expected_profiles'][role]='b'*64
+            config['docker_reviewed']['bindings'][role]['image_id']=target['components'][role]['config_digests']['arm64']
+        path=self.private/'target-inspection'
+        digest=inspection.initialize_inspection_configuration(path,config,snapshot=self.snapshot,bindings=self.bindings,platform='arm64')
+        for extra in (dict(inspection_target_directory=path),dict(inspection_target_digest=digest)):
+            with self.assertRaises(ValueError):bootstrap.initialize_review_bootstrap(self.path,**self.args,**extra)
+            self.assertFalse(self.path.exists())
+        bootstrap.initialize_review_bootstrap(self.path,**self.args,
+            inspection_target_directory=path,inspection_target_digest=digest)
+        loaded=self.load()
+        self.assertEqual(loaded['inspection_target_directory'],str(path))
+        self.assertEqual(loaded['inspection_target_digest'],digest)
+        self.assertFalse(loaded['approval'].enabled)
+        self.assertEqual((loaded['approval'].starts,loaded['approval'].expires),(0,1))
+        descriptor=path/'inspection.json';value=json.loads(descriptor.read_text())
+        value['configuration']['expected_profiles']['person-a']='c'*64
+        descriptor.write_text(json.dumps(value))
+        with self.assertRaises(ValueError):self.load()
+        self.supervisor.assert_not_called();self.preserve.assert_not_called()
+
     def test_private_bootstrap_not_overwritten_or_repaired(self):
         bootstrap.initialize_review_bootstrap(self.path,**self.args)
         path=self.path/'bootstrap.json';raw=path.read_bytes()

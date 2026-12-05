@@ -18,6 +18,7 @@ from cloud_rollout_journal import identifier
 DIRECTORY='whatsapp_cloud_setup_private'
 FIELDS={'version','entry_unique_id','journal_directory','staging_directory','platform',
         'inspection_directory','inspection_digest'}
+TARGET_FIELDS={'inspection_target_directory','inspection_target_digest'}
 
 
 def _parent(path, *, owner=0):
@@ -32,8 +33,8 @@ def _unavailable(*args,**kwargs):
 
 
 def _bindings(value,entry_unique_id,platform):
-    if (type(value) is not dict or set(value)!=FIELDS
-            or type(value['version']) is not int or value['version']!=1
+    if (type(value) is not dict or type(value.get('version')) is not int or value['version'] not in (1,2)
+            or set(value)!=(FIELDS if value['version']==1 else FIELDS|TARGET_FIELDS)
             or not identifier(entry_unique_id) or value['entry_unique_id']!=entry_unique_id
             or platform not in ('arm64','amd64') or value['platform']!=platform):raise ValueError()
     for key in ('journal_directory','staging_directory','inspection_directory'):
@@ -44,6 +45,13 @@ def _bindings(value,entry_unique_id,platform):
     saved=load_saved_plan(value['journal_directory'],platform=platform)
     load_inspection_configuration(value['inspection_directory'],value['inspection_digest'],
         snapshot=saved['snapshot'],bindings=saved['bindings'],platform=platform)
+    target={}
+    if value['version']==2:
+        target={key:value[key] for key in TARGET_FIELDS}
+        path=Path(target['inspection_target_directory'])
+        if not path.is_absolute() or path!=path.resolve(strict=True):raise ValueError()
+        load_inspection_configuration(path,target['inspection_target_digest'],
+            snapshot=saved['snapshot'],bindings=saved['bindings'],platform=platform)
     # A stable, deliberately expired and disabled proposal cannot inherit an
     # older journal consent, be approved through the UI, or advance a rollout.
     approval=MaintenanceApproval('review_'+saved['plan_fingerprint'][:32],saved['plan_fingerprint'],
@@ -51,16 +59,21 @@ def _bindings(value,entry_unique_id,platform):
     return dict(journal_directory=value['journal_directory'],staging_directory=value['staging_directory'],
         saved_plan_directory=value['journal_directory'],platform=platform,approval=approval,
         request=_unavailable,observe=_unavailable,preflight=_unavailable,
-        inspection_directory=value['inspection_directory'],inspection_digest=value['inspection_digest'])
+        inspection_directory=value['inspection_directory'],inspection_digest=value['inspection_digest'],**target)
 
 
 def initialize_review_bootstrap(directory, *, entry_unique_id, journal_directory, staging_directory,
-                                platform, inspection_directory, inspection_digest):
+                                platform, inspection_directory, inspection_digest,
+                                inspection_target_directory=None, inspection_target_digest=None):
     """Exclusive trusted installation; validate the saved plan and descriptor."""
     try:
         value=dict(version=1,entry_unique_id=entry_unique_id,journal_directory=str(journal_directory),
             staging_directory=str(staging_directory),platform=platform,
             inspection_directory=str(inspection_directory),inspection_digest=inspection_digest)
+        if inspection_target_directory is not None or inspection_target_digest is not None:
+            if inspection_target_directory is None or inspection_target_digest is None:raise ValueError()
+            value.update(version=2,inspection_target_directory=str(inspection_target_directory),
+                         inspection_target_digest=inspection_target_digest)
         _bindings(value,entry_unique_id,platform)
         raw=json.dumps(value,sort_keys=True,separators=(',',':')).encode();_decode(raw)
         root=Path(directory)

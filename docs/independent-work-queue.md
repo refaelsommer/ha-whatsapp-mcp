@@ -95,8 +95,15 @@ and failed states are denied, with unchanged endpoints/names/socket bindings.
 The original private Docker descriptor must still match. Local inspection and
 packaging checks: 26 passes. Native lifecycle run `47522421560` at `3cb7fe9`
 is active; retain this handle until terminal results. Target
-descriptor persistence, uncertain-operation reconciliation, maintenance/backup
+descriptor automatic provisioning, uncertain-operation reconciliation, maintenance/backup
 composition and final preflight remain unfinished; no live capability is enabled.
+
+Target descriptor persistence now reuses the existing private inspection file
+and pin, with explicit paired startup arguments. The optional version-2 review
+bootstrap reconstructs both original/target pins while keeping approval disabled
+and expired. Partial pairs, conflicting in-memory input and changed pins are
+denied. Local bootstrap/inspection/packaging checks: 21 passes. Native HA restart
+coverage is added but pending execution; no live files were provisioned.
 
 The final trusted recovery/preflight composition and executable setup activation
 are still unfinished. The existing source includes authenticated review UI,

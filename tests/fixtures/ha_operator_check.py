@@ -99,6 +99,33 @@ async def check_operator(hass, snapshot, bindings):
             digest=await hass.async_add_executor_job(lambda:initialize_inspection_configuration(
                 inspection_path,inspection_config,snapshot=snapshot,bindings=bindings,platform='arm64'))
             persisted_args=dict(saved_args,inspection_directory=inspection_path,inspection_digest=digest)
+            target_config['expected_profiles']['person-a']='b'*64
+            target_path=root/'saved-target-inspection'
+            target_digest=await hass.async_add_executor_job(lambda:initialize_inspection_configuration(
+                target_path,target_config,snapshot=snapshot,bindings=bindings,platform='arm64'))
+            phase_args=dict(persisted_args,inspection_target_directory=target_path,inspection_target_digest=target_digest)
+            state=await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(**phase_args))
+            try:
+                assert type(state.controller._inspection) is RolloutPhaseInspection
+                assert state.controller._inspection._before==inspection_config
+                assert state.controller._inspection._after==target_config
+                assert not state.controller.status(actor_id='fixture')['consent_active']
+                for provider in (request,docker,preservation,*health.values()):assert not provider.mock_calls
+            finally:await hass.async_add_executor_job(state.close)
+            for change in (dict(inspection_target_digest=None),dict(inspection_target_directory=None),
+                           dict(inspection_target_digest='0'*64),dict(inspection_target_configuration=target_config),
+                           dict(inspection_directory=None,inspection_digest=None)):
+                try:await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(**dict(phase_args,**change)))
+                except ValueError:pass
+                else:raise AssertionError('Incomplete or conflicting saved target inspection accepted')
+            target_file=target_path/'inspection.json';raw_target=target_file.read_bytes()
+            changed=json.loads(raw_target);changed['configuration']['expected_profiles']['person-a']='c'*64
+            target_file.write_text(json.dumps(changed))
+            try:await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(**phase_args))
+            except ValueError:pass
+            else:raise AssertionError('Changed target inspection pin accepted')
+            target_file.write_bytes(raw_target)
+            print('HA phase inspection restart: two pinned descriptors restored, changed target and competing sources denied PASS')
             state=await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(**persisted_args))
             try:
                 assert state.controller._inspection._bindings==inspection._bindings

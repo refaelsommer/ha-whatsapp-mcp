@@ -1131,6 +1131,20 @@ selected read-only transport. Unknown, claimed, waiting and failed journal state
 are rejected; this path cannot guess whether an uncertain update finished.
 It performs no startup network calls, provisioning, image updates or approval.
 
-This is candidate read-only inspection wiring. Persisting the target descriptor,
-handling uncertain-operation reconciliation and composing approved maintenance,
+For restart, provision each descriptor in a separate private directory using
+`initialize_inspection_configuration`, retaining each returned SHA-256 pin.
+Pass the original `inspection_directory`/`inspection_digest` and the target
+`inspection_target_directory`/`inspection_target_digest` to trusted startup.
+The target pair must be complete and cannot be combined with an in-memory target
+descriptor. Both are checked against the same saved plan. A changed target file
+or digest is rejected before the operator can be registered.
+
+`initialize_review_bootstrap` accepts the optional target directory/pin pair and
+stores a version-2 review bootstrap when present. Version 1 remains supported.
+Restart validates both descriptors and reconstructs the mixed-version reader,
+but retains the deliberately disabled, expired review approval. It never revives
+consent, starts a download or resumes an update. No credentials enter this file.
+
+This is candidate read-only inspection wiring. Automated provisioning of the
+reviewed target descriptor, handling uncertain-operation reconciliation and composing approved maintenance,
 backup and final execution checks remain separate unfinished integration work.

@@ -52,7 +52,8 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot=None, 
                         standby_bindings=None, standby_callbacks=None, standby_callback_directory=None, standby_clients=None, standby_private_directory=None, supervisor_directory=None,
                         recovery_clients=None, recovery_preservation=None, recovery_directory=None, recovery_setup_directory=None,
                         recovery_reviewed=None, recovery_other_tokens=None, recovery_device_jids=None, recovery_digest=None, saved_plan_directory=None, backup_configuration=None,
-                        inspection_configuration=None, inspection_directory=None, inspection_digest=None, inspection_target_configuration=None):
+                        inspection_configuration=None, inspection_directory=None, inspection_digest=None, inspection_target_configuration=None,
+                        inspection_target_directory=None, inspection_target_digest=None):
     """Trusted initializer; optional explicit parent identity reads, never writes."""
     journal = None
     try:
@@ -74,6 +75,12 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot=None, 
                 raise ValueError('Conflicting or incomplete saved inspection bindings')
             inspection_configuration=load_inspection_configuration(inspection_directory,inspection_digest,
                 snapshot=snapshot,bindings=bindings,platform=platform)
+        if inspection_target_directory is not None or inspection_target_digest is not None:
+            if (inspection_target_directory is None or inspection_target_digest is None
+                    or inspection_target_configuration is not None or inspection_configuration is None):
+                raise ValueError('Conflicting or incomplete saved target inspection bindings')
+            inspection_target_configuration=load_inspection_configuration(
+                inspection_target_directory,inspection_target_digest,snapshot=snapshot,bindings=bindings,platform=platform)
         if inspection_configuration is not None:
             if inspection is not None:raise ValueError('Conflicting inspection startup bindings')
             inspection=open_operator_inspection(inspection_configuration,snapshot=snapshot,

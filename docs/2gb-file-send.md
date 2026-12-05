@@ -2,7 +2,7 @@
 
 ## Accepted transfer results — December 5, 2026
 
-Dot verified private Drive document delivery of a 2,948,433-byte PNG from A, a 100,000,000-byte document from both A and B, and one 2,000,000,000-byte document from A with a WhatsApp receipt. The owner confirmed the 2 GB document in WhatsApp and waived a second full-size send from B. The Mac was outside the transfer path. All jobs reported Drive deletion through MCP status. Independent inspection of Drive absence and physical HA temporary storage remains unverified. In-chat progress updates remain a separate planned feature.
+Dot verified private Drive document delivery of a 2,948,433-byte PNG from A, a 100,000,000-byte document from both A and B, and one 2,000,000,000-byte document from A with a WhatsApp receipt. The owner confirmed the 2 GB document in WhatsApp and waived a second full-size send from B. The Mac was outside the transfer path. All jobs reported Drive deletion through MCP status. Independent checks subsequently returned HTTP 404 for the staged Drive objects and found empty account scratch directories (details below). In-chat progress updates remain a separate planned feature.
 
 
 Owner narrowed the task on December 5: permanent file sending on Person A/B
@@ -166,3 +166,7 @@ Acceptance tests should cover both accounts, localized wording, disabled progres
 Implementation started in the worker build sources: Drive fetch progress records cumulative HA-accepted bytes at five-percent boundaries and records the final byte count after full size/hash verification. Existing jobs without observations omit these fields. This tracks the Pi fetching from Drive; it does not measure the preceding cloud upload or establish a WhatsApp receipt. Worker release integration, localized in-chat reporting, message ownership and live acceptance remain open.
 
 Shared HA app 0.0.20 includes the fetch-progress implementation in both account coordinators. Packaged socket checks passed for ARM64 and AMD64 in [CI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47573646866), including an existing job without progress and isolation from the other account. HA confirmed 0.0.20 started. A live file transfer has not yet independently verified these fields. Chat status messages and cloud-to-Drive upload progress remain open.
+
+### Independent cleanup check, December 5
+
+On the running combined HA app, an operator reopened the account-local Drive job databases read-only, obtained the exact file IDs for all six rows marked deleted, and issued a fresh authenticated Google Drive metadata GET for each. All six returned HTTP 404, including the PNG, both 100 MB jobs and the 2 GB job. The two account scratch directories contained zero files; neither coordinator root contained unexpected entries. Under the respective worker UID and GID, the descriptor scan inspected three processes per account (including the inspector), without permission errors or matching temporary payload descriptors. This is a point-in-time check of the running app and its staging areas. It does not inspect WhatsApp device storage, old HA backups or forensic disk remnants. No payload content was read or deleted by this check.

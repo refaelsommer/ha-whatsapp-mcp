@@ -9,7 +9,8 @@ The combined HA app serves two linked accounts through one shared plugin. All 12
 - [ ] Finish checkpoint coverage and verify that normal runs keep it current. The dashboard showed 9 saved and 3 awaiting a checkpoint at this review. A saved revision alone does not establish complete historical coverage.
 - [ ] Verify the 12 readable names and descriptions. Complete a disabled restore rehearsal with a separately authorized agent, validate scheduler and Slack bindings, reconcile uncertain actions and test exclusive handoff before activation. Refresh the encrypted HA snapshot after verified metadata and checkpoint updates.
 - [ ] Follow up on the automation branches Dot reported inactive, including scoped incoming attachments, OCR/transcription and message reactions. Check actual shared-tool availability before enabling a branch.
-- [ ] Optional transfer progress and independent storage cleanup checks remain tracked in [the file-send plan](2gb-file-send.md).
+- [x] Independent staging cleanup check: six fresh Drive metadata lookups returned 404; both active accounts had empty scratch directories and no matching temporary payload descriptors.
+- [ ] Optional in-chat progress and live fetch-progress acceptance remain tracked in [the file-send plan](2gb-file-send.md).
 
 See [the backup and handoff guide](dot-automation-library.md) and [the account cutover record](multi-account.md).
 

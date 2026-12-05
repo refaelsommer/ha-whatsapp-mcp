@@ -18,13 +18,14 @@ from cloud_observation_server import ObservationServer
 FILES=('service.json','tls-cert.pem','tls-key.pem','preservation.key')
 
 
-def _private_file(path):
+def _private_file(path, *, owner=0):
     fd=None
     try:
+        if type(owner) is not int or owner<0:raise ValueError()
         fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
         def stamp(info):return (info.st_dev,info.st_ino,info.st_size,info.st_mtime_ns,info.st_ctime_ns,info.st_mode,info.st_uid,info.st_nlink)
         before=os.fstat(fd)
-        if (not stat.S_ISREG(before.st_mode) or before.st_uid!=0 or stat.S_IMODE(before.st_mode)!=0o600
+        if (not stat.S_ISREG(before.st_mode) or before.st_uid!=owner or stat.S_IMODE(before.st_mode)!=0o600
                 or before.st_nlink!=1 or not 0<before.st_size<=1024*1024):raise ValueError()
         chunks=[];size=0
         while size<=before.st_size:
@@ -37,10 +38,11 @@ def _private_file(path):
         if fd is not None:os.close(fd)
 
 
-def _private_directory(path):
+def _private_directory(path, *, owner=0):
+    if type(owner) is not int or owner<0:raise ValueError()
     info=path.lstat()
     if (path!=path.resolve(strict=True) or not stat.S_ISDIR(info.st_mode)
-            or info.st_uid!=0 or stat.S_IMODE(info.st_mode)!=0o700):raise ValueError()
+            or info.st_uid!=owner or stat.S_IMODE(info.st_mode)!=0o700):raise ValueError()
     return info.st_dev,info.st_ino
 
 

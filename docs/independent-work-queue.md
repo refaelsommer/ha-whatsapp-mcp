@@ -18,7 +18,7 @@ HA metadata Dec 5 at 04:00 UTC: all three started, matching store versions. A/B
 auto-update remains enabled; gateway auto-update is disabled. Core 2026.12.0 on
 ARM64 matches the native target. This does not establish WhatsApp/cloud health.
 
-The latest full local Python suite ran 927 tests: 867 passed and 60 Linux/root
+The latest full local Python suite ran 946 tests: 879 passed and 67 Linux/root
 fixture skips. The gateway routing fixture now explicitly supplies the disabled
 startup binding and verifies that read; production behavior was unchanged. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
@@ -1842,3 +1842,9 @@ runtime UID 65532; [inventory impact and validation](ha-cloud-implementation-pla
 This changes expected profile digests and requires matching reviewed components.
 Native provisioning passed `47492824637`; full patched Go compile/health steps
 passed in the still-running `47493044622`. Full local regression is running.
+
+
+Generated parents now derive health activation from validated private files and
+managed observation binding, clearing inherited enable flags. [Activation contract](ha-cloud-implementation-plan.md#generated-parent-health-activation--source-only).
+Eight local parent tests and six package tests pass; root-native activation checks
+are pending. Prior full local inventory regression completed: 946 tests, 67 skips.

@@ -115,7 +115,7 @@ def prepare(repo, output, account, revision, *, reactions=False):
                  'cloud_maintenance_rpc.py', 'cloud_maintenance_controller.py', 'cloud_maintenance_provision.py',
                  'cloud_maintenance_status.py', 'cloud_maintenance_status_config.py',
                  'cloud_standby_request.py', 'cloud_standby_transport.py', 'cloud_standby_service.py', 'cloud_standby_authorization.py', 'cloud_standby_callback_config.py', 'cloud_observation_provision.py', 'cloud_account_observation.py', 'cloud_observation_server.py', 'cloud_observation_transport.py',
-                 'cloud_observation_service.py', 'cloud_observation_startup.py', 'cloud_account_state_reader.py',
+                 'cloud_observation_service.py', 'cloud_observation_startup.py', 'cloud_backend_health_startup.py', 'cloud_account_state_reader.py',
                  'cloud_protected_inventory.py', 'cloud_protected_files.py'):
         shutil.copy(repo / 'scripts' / name, media_dir / name)
     shutil.copy(candidate / 'main.patch', output / 'cloud-main.patch')
@@ -212,7 +212,7 @@ def prepare(repo, output, account, revision, *, reactions=False):
         '        try:\n            finish_managed_children(controller_child, publisher_child, media_child, proc, media_owner, failure_pending=sys.exc_info()[0] is not None)\n        finally:\n            if event_socket is not None: event_socket.close()')
     entrypoint = replace_once(entrypoint, 'def main():', 'def main(*, observation_binding=None):')
     entrypoint = replace_once(entrypoint, 'from maintenance_supervisor import MaintenanceChild',
-        'from maintenance_supervisor import MaintenanceChild\nfrom cloud_observation_startup import validate_startup_binding, load_startup_binding\nfrom cloud_observation_service import open_observation')
+        'from maintenance_supervisor import MaintenanceChild\nfrom cloud_backend_health_startup import backend_health_ready\nfrom cloud_observation_startup import validate_startup_binding, load_startup_binding\nfrom cloud_observation_service import open_observation')
     entrypoint = replace_once(entrypoint, '    controller_child = publisher_child = media_child = proc = None',
         '    observation = None\n    controller_child = publisher_child = media_child = proc = None')
     entrypoint = replace_once(entrypoint, '        if maintenance_enabled:\n            signal.signal',
@@ -224,6 +224,9 @@ def prepare(repo, output, account, revision, *, reactions=False):
         if observation_binding is None:
             observation_binding = load_startup_binding(DATA, 'person-{account}', observation_features)
         observation_artifact = validate_startup_binding(observation_binding, 'person-{account}', observation_features)
+        env.pop('HA_DOT_OPERATOR_HEALTH_ENABLED', None)
+        if backend_health_ready(DATA, 'person-{account}', observation_artifact, observation_features, uid=UID, gid=GID, legacy_token=token):
+            env['HA_DOT_OPERATOR_HEALTH_ENABLED'] = 'true'
         if maintenance_enabled:
             signal.signal""")
     entrypoint = replace_once(entrypoint, '                publisher=bool(webhook or bot_token))',

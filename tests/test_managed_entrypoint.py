@@ -103,7 +103,7 @@ class ManagedEntrypointTests(unittest.TestCase):
             def backend_start(*args,**kwargs):order.append('backend-start');return backend
             cfg={'mcp_token':'fixture-token-'*4,'account_label':'PERSON_'+account.upper(),
                  'slack_webhook':'https://hooks.slack.com/services/T/B/fixture'}
-            with patch.dict(os.environ,{'HA_DOT_MAINTENANCE_ENABLED':'true' if enabled else 'false'}), \
+            with patch.dict(os.environ,{'HA_DOT_MAINTENANCE_ENABLED':'true' if enabled else 'false','HA_DOT_OPERATOR_HEALTH_ENABLED':'true'}), \
                  patch.object(module,'options',return_value=cfg), \
                  patch.object(module,'load_parent_callback',return_value=authorize if standby=='persisted_service' else None) as callback_loader, \
                  patch.object(module,'load_startup_binding',return_value=binding if observation_mode=='persisted' else None) as loader, \
@@ -182,6 +182,7 @@ class ManagedEntrypointTests(unittest.TestCase):
                     self.assertEqual(order,['controller-start','drain','confirmed','controller-exit','owner-release'])
                     return
                 runtime_env=spawn.call_args.kwargs['env']
+                self.assertNotIn('HA_DOT_OPERATOR_HEALTH_ENABLED',runtime_env)
                 expected=destination/'slack-watch-chats.json' if enabled else legacy
                 self.assertEqual(runtime_env['HA_DOT_WATCH_REGISTRY'],str(expected))
                 if enabled:

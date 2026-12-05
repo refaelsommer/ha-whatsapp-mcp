@@ -34,7 +34,7 @@ Historical entries below retain their original dates and do not renew grants.
 | Tool transport/permissions | Original catalog/schema preservation plus A/B synthetic TLS coverage for messages, mutations, groups, metadata, listings and original media. Native run `47396246193` passed all four jobs. | Every production parity-matrix row still requires appropriately scoped independent Dot evidence. |
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
 | Operator preservation source | Explicit source inventories, private-file HMAC reader, bound Supervisor snapshots, two-pass drift checks and private-stdin operator command. Full synthetic file-to-journal pipeline passed both architectures in `47441785459`; command implementation run `47442373200` passed; expanded private-stdin/key entry-point run `47442672862` passed both architectures. | Exact deployed source/profile/root bindings, actual private state and source authenticity, maintenance/recovery/health evidence and trusted rollout integration. No operator command has run against live HA. |
-| Managed-runtime candidate | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest full local Python suite: 927 total, 867 passed and 60 Linux/root fixture skips; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Approved cutover, managed activation and actual Pi/runtime coverage before claiming a held live barrier. Included in published 0.1.34 candidates; activation remains default-off. |
+| Managed-runtime candidate | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest full local Python suite: 946 total, 879 passed and 67 Linux/root fixture skips; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Approved cutover, managed activation and actual Pi/runtime coverage before claiming a held live barrier. Included in published 0.1.34 candidates; activation remains default-off. |
 | HA admin review candidate | Maintenance panel supports explicit review/status/inspection and owner approval, revocation, step execution and reconciliation through a server-bound coordinator. Inspection displays versions, configuration comparison and auto-update blockers. Owner-only standby preparation and read-only per-role status are now included; matching server/panel schemas are required. Desktop/mobile synthetic checks and native HA bridge/packaging run `47482489011` passed on both architectures. Parent lifecycle binding also passed native run `47483070905`; private standby TLS passed `47483643458`. Private service provisioning and corrected profile binding passed `47484075171`. Parent-owned listener startup passed `47484543546`; independent committed-consent reading passed `47485072129`. Authenticated callback transport passed `47485567680`; operator-owned callback startup/cleanup passed native run `47486320244`. Persisted parent configuration passed `47487163998`; operator TLS/config loading passed `47487524722`. Explicit parent identity bootstrap passed `47487818911`; saved private endpoint composition passed `47488104947`. The config-entry adapter passed `47488477410`; custom-integration loader/manager acceptance passed `47489659578`. Scoped Supervisor transport passed `47489961596`; saved private Supervisor configuration and HA startup passed `47490266736` on both architectures. Persistent private provisioning and a user setup flow remain unfinished. | Trusted integration bootstrap/provider wiring, actual HA registration and UI acceptance, and approved deployment. Source implementation is not an installed setup experience. |
 | Optional setup panel source | Explicit candidate-only ingress profile; fixed generic route view; supervised UID/GID 65531 with no supplementary groups/effective capabilities; private data/options prerequisite. Native identity run `47438218861`, storage-prerequisite run `47438620216` and actual private-file denial probe `47438969624` passed both architectures. | Trusted full setup observations, external coordinator/consent wiring and actual HA provisioning/ingress acceptance. No panel image published or installed. |
 | Unpublished recovery source | Authenticated ticket origin, bounded correlated inspection, explicit unknown/terminal invocation review, saved exact requests and offline resume command. The preceding native runs through `47427562450` passed; no automatic replay or admission release. | Trusted supervisor/runtime-outcome review, orphan/unattributed ticket procedures, operational recovery UI and actual Pi failure/recovery evidence. |
@@ -7254,3 +7254,32 @@ Backend health material native run `47492824637` passed on ARM64 and AMD64, incl
 both-account ownership/no-overwrite and invalid-TLS partial-state tests. The full
 patched-account compilation/health step in `47493044622` passed on both architectures;
 the overall workflow was still active. No live files, profiles or options changed.
+
+
+## Generated parent health activation — source only
+
+The generated A/B parent now removes any inherited `HA_DOT_OPERATOR_HEALTH_ENABLED`
+value and derives it only from `backend_health_ready`. An absent health directory
+preserves disabled behavior. Present files require root validation of the canonical
+data root, expected backend UID/GID, private modes, complete configuration, exact
+account, private IP/port, matching TLS material, credential separation and a valid
+managed observation artifact/profile binding. Partial or mismatched state fails
+startup before launching managed workers. Files are rechecked after validation.
+
+Valid pre-provisioned files plus the separately bound managed startup explicitly
+enable the backend on its next start. Provisioning alone does not open a listener;
+activation occurs at this validated parent lifecycle point. No HA option default
+or environment-only bypass is added. The Go backend independently revalidates its
+files before binding, covering changes between parent review and backend launch.
+
+The private file/directory helpers now accept an explicit owner keyword, defaulting
+to root so all existing callers retain their requirements. Health validation passes
+the reviewed account UID; it does not relax unrelated observation/standby ownership.
+
+Eight local generated-entrypoint tests pass, including rejection of inherited
+activation without files, and six package tests pass. Four root-only provisioning/
+activation tests cover both accounts, missing artifact/managed binding, missing
+cloud credential and token reuse; they skip locally and await native execution.
+The preceding full local inventory regression passed 946 tests (879 passed,
+67 Linux/root skips). Current parent activation is not deployed; matching profiles,
+approved rollout and full phase-aware preflight still remain.

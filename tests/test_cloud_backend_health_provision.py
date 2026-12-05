@@ -8,6 +8,8 @@ from unittest.mock import patch
 
 sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
 from cloud_backend_health_provision import initialize_backend_health
+from cloud_backend_health_startup import backend_health_ready
+from cloud_protected_inventory import FEATURES
 import test_cloud_observation_transport as fixture
 
 
@@ -35,6 +37,8 @@ class BackendHealthProvisionTests(unittest.TestCase):
             before={name:(directory/name).read_bytes() for name in ('health.json','tls-cert.pem','tls-key.pem')}
             for name in before:
                 info=(directory/name).stat();self.assertEqual((info.st_uid,info.st_gid,info.st_mode&0o777),(65532,65532,0o600))
+            features=dict.fromkeys(FEATURES,False);features['managed']=True
+            self.assertTrue(backend_health_ready(root,account,'a'*64,features,uid=65532,gid=65532,legacy_token='l'*32))
             value=json.loads(before['health.json']);self.assertEqual(value['account'],account)
             self.assertEqual(value['address'],'127.0.0.1:8443')
             with self.assertRaises(ValueError):initialize_backend_health(root,account,**self.options)
@@ -52,3 +56,22 @@ class BackendHealthProvisionTests(unittest.TestCase):
         self.assertFalse((directory/'health.json').exists())
         with self.assertRaises(ValueError):self.initialize()
         self.assertEqual((directory/'tls-key.pem').read_bytes(),b'PRIVATE-invalid')
+
+    def test_parent_startup_rejects_missing_binding_and_credential_reuse(self):
+        features=dict.fromkeys(FEATURES,False);features['managed']=True
+        def ready(artifact='a'*64,legacy='l'*32):
+            return backend_health_ready(self.root,'person-a',artifact,features,uid=65532,gid=65532,legacy_token=legacy)
+        self.assertFalse(ready())
+        self.initialize()
+        self.assertTrue(ready())
+        with self.assertRaises(ValueError):ready(artifact=None)
+        with self.assertRaises(ValueError):ready(legacy='s'*32)
+        features['managed']=False
+        with self.assertRaises(ValueError):ready()
+        features['managed']=True;features['cloud']=True
+        with self.assertRaises(ValueError):ready()
+        directory=self.root/'cloud';directory.mkdir(mode=0o700)
+        token=directory/'token';token.write_text('s'*32);token.chmod(0o600);os.chown(token,65532,65532)
+        with self.assertRaises(ValueError):ready()
+        token.write_text('c'*32)
+        self.assertTrue(ready())

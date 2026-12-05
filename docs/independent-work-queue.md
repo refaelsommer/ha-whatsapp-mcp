@@ -94,8 +94,8 @@ original artifacts; verify/verified uses target artifacts. In-flight, unknown
 and failed states are denied, with unchanged endpoints/names/socket bindings.
 The original private Docker descriptor must still match. Local inspection and
 packaging checks: 26 passes. Native lifecycle run `47522421560` at `3cb7fe9`
-is active; retain this handle until terminal results. Target
-descriptor automatic provisioning, uncertain-operation reconciliation, maintenance/backup
+passed both architectures, with journal-bound startup and mixed-phase selection
+markers confirmed. Uncertain-operation reconciliation, maintenance/backup
 composition and final preflight remain unfinished; no live capability is enabled.
 
 Target descriptor persistence now reuses the existing private inspection file
@@ -114,7 +114,8 @@ remain unchanged. Pair validation is shared by provisioning and phase reads;
 bad endpoint/profile inputs are rejected before output, and second-descriptor
 failure leaves retained state without a bootstrap. Local focused regression:
 38 tests, 31 passes and seven root-only skips. New root combined-path test and
-native lifecycle checks remain pending. Final maintenance/backup preflight and
+native lifecycle checks are running as `47522907997` at `ea36d1e`; verify the
+root combined-target case as well as the ordinary test modules. Final maintenance/backup preflight and
 uncertain-operation reconciliation are still unfinished; nothing was deployed.
 
 The final trusted recovery/preflight composition and executable setup activation

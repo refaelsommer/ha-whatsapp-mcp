@@ -145,3 +145,14 @@ The v2 admission policy accepts explicitly configured long-lived service windows
 December 5 deployment: Person A and B now run verified accounts 0.1.40. Authenticated HA tool discovery returned drive_begin, drive_commit, drive_status, group_info, typing, send_media and send_poll for each account. Requested both private plugin refreshes. Drive delivery and cleanup acceptance from Dot is pending.
 
 December 5 acceptance: Dot sent an original 2,948,433-byte PNG as a document from Person A through private Drive using its cloud computer. Google returned HTTP 200. Dot reported a WhatsApp receipt, media_state=succeeded and drive_state=deleted. Cleanup was confirmed through MCP status only. Independent Drive inspection, physical Pi cleanup, Person B delivery, 100 MB and the Person A 2 GB send remain unverified.
+
+## Planned WhatsApp upload progress
+
+This optional feature is planned for future transfers on both accounts. The active 2 GB acceptance test continues under its original workflow.
+
+- At job creation, Dot can request updates in the language of the original request. HA checks permission to post progress in the exact account and chat before creating one status message. Store its WhatsApp message ID with the job.
+- For a direct upload to private Drive, Dot reports the cumulative byte offset acknowledged by Google. The job ID alone carries no byte count. Bind reports to the authenticated account and job, validate against the declared file size, and ignore repeated or older offsets. Edit the status message at each new 5% threshold reached. If several thresholds pass between reports, show only the latest.
+- Once Drive confirms the complete upload, show “Sending to WhatsApp…” in the request language. Show “Sent” only after a WhatsApp receipt. Keep delivery, failure, uncertain outcomes and Drive cleanup distinct. Delete the staged file after confirmed delivery under the existing cleanup policy.
+- Limit the MCP’s edit authority to the status message it created for that job and chat. Dot needs no general edit grant. If WhatsApp rejects an edit because its window expired, stop intermediate updates and post at most one final status. Persist progress and reconcile uncertain sends before retrying to avoid duplicates.
+
+Acceptance tests should cover both accounts, localized wording, disabled progress, duplicate and out-of-order reports, skipped thresholds, restart recovery, expired edits, cross-account and wrong-chat denial, and delivery failure. Verify that reaching 100% on Drive never announces WhatsApp delivery and that retries produce at most one final status.

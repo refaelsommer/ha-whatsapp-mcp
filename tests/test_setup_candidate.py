@@ -80,6 +80,46 @@ class SetupCandidateTests(unittest.TestCase):
                     except MaintenanceError:pass
                     spawn.assert_not_called()
 
+    def test_gateway_recovery_startup_polling_failure_and_fallback_cleanup(self):
+        for panel_enabled in (False,True):
+            for mode in ('normal','startup','poll'):
+                with tempfile.TemporaryDirectory() as directory:
+                    output=Path(directory)/'gateway'
+                    prepare_gateway(Path(__file__).parents[1],output,setup_panel=panel_enabled)
+                    spec=importlib.util.spec_from_file_location('recovery_gateway_fixture',output/'run.py')
+                    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+                    options={f'person_{a}_{field}':value for a in ('a','b') for field,value in
+                             [('tunnel_id','tunnel_'+a*32),('runtime_key','PRIVATE_'+a)]}
+                    binding=dict(version=1,account='gateway',artifact_digest='a'*64,features={})
+                    owner=Mock();recovery=Mock();children=[]
+                    if mode=='poll': recovery.check.side_effect=[None,RuntimeError('fixture listener lost')]
+                    def launch(*args,**kwargs):
+                        child=Mock();child.poll.return_value=None if mode=='poll' else 1
+                        children.append(child);return child
+                    with ExitStack() as stack:
+                        stack.enter_context(patch.object(module,'load_parent_callback',return_value=None))
+                        stack.enter_context(patch.object(module.Path,'read_text',return_value=json.dumps(options)))
+                        stack.enter_context(patch.object(module.signal,'signal'))
+                        stack.enter_context(patch.object(module,'wait_for_server'))
+                        stack.enter_context(patch.object(module,'GatewayObservation',return_value=owner))
+                        spawn=stack.enter_context(patch.object(module.subprocess,'Popen',side_effect=launch))
+                        opener=stack.enter_context(patch('cloud_recovery_service.open_recovery',return_value=recovery,
+                            side_effect=RuntimeError('fixture startup') if mode=='startup' else None))
+                        if panel_enabled:
+                            stack.enter_context(patch.object(module,'SetupChild',return_value=Mock()))
+                            stack.enter_context(patch.object(module,'check_private_storage'))
+                        self.assertEqual(module.main(observation_binding=binding,recovery_tokens=['t'*32]),1)
+                        opener.assert_called_once_with(Path('/data'),'gateway','a'*64,{},other_tokens=('t'*32,))
+                        owner.close.assert_called_once()
+                        self.assertTrue(owner.close.call_args.kwargs['failure_pending'])
+                        self.assertIs(owner.close.call_args.kwargs['recovery_service'],None if mode=='startup' else recovery)
+                        owner.close.call_args.args[2].cleanup()
+                        if mode=='startup': spawn.assert_not_called();recovery.close.assert_not_called()
+                        else:
+                            recovery.close.assert_called_once()  # fallback despite mocked parent owner
+                            self.assertEqual(spawn.call_count,3)
+                            self.assertEqual(recovery.check.call_count,2 if mode=='poll' else 1)
+
     def test_generated_gateway_standby_waits_without_restarting_routes(self):
         for panel_enabled in (False,True):
             for lost in (False,True,'binding','service','service_lost','service_startup','persisted_service'):

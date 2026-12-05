@@ -7929,3 +7929,20 @@ is pending; gateway recovery-specific execution still needs dedicated acceptance
 Automatic trusted installer activation, operator composition and final production
 acceptance remain incomplete. No live configuration or permissions changed; no
 Home Assistant notifications were sent.
+
+
+### Assembled gateway recovery lifecycle acceptance
+
+Added execution tests against generated gateway entrypoints, with and without the
+setup panel. They exercise explicit recovery binding, ordinary termination,
+startup failure before route launch, listener loss after routes launch, forwarding
+the owned service into ordered shutdown and fallback closure even when the parent
+cleanup is mocked. All six setup/candidate tests pass locally. Runtime failures
+return the existing failure status; their generic diagnostic now accurately says
+startup or runtime failed instead of claiming tunnels never started.
+
+Native lifecycle run `47498670667` passed both architectures. Operator-config and
+candidate-startup runs `47498784753`/`47498962089` remain pending. New gateway
+acceptance native validation is pending. Trusted installer activation and final
+operator/recovery composition remain open. No live deployment, permission change
+or HA notification occurred.

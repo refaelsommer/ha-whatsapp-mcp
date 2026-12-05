@@ -18,6 +18,8 @@ def prepare_gateway(repo, output, *, setup_panel=False):
     dockerfile = replace_once(dockerfile, 'COPY pilot.py run.py ', 'COPY direct_tunnel.py gateway_routes.py pilot.py run.py ')
     (output / 'Dockerfile').write_text(dockerfile)
     source = (output / 'run.py').read_text()
+    source = replace_once(source, 'Local pilot did not become ready; tunnel clients were not started.',
+                          'Gateway startup or runtime failed; managed cleanup is required.')
     source = replace_once(source, 'from pathlib import Path',
                           'from pathlib import Path\nimport tempfile\nfrom gateway_routes import gateway_routes')
     source = replace_once(source, "    try:accounts=settings(json.loads(Path('/data/options.json').read_text()))", """    certificates = None

@@ -9,8 +9,10 @@ class EditWindowClosed(Exception):
 
 
 TEXT = {
-    'en': ('Uploading to Drive', 'Downloading to Home Assistant', '✅ Delivered to WhatsApp'),
-    'he': ('מעלה ל-Drive', 'מוריד ל-Home Assistant', '✅ נמסר ל-WhatsApp'),
+    'en': ('Uploading to Drive', 'Downloading to Home Assistant', 'Sending to WhatsApp…',
+           'WhatsApp delivery is unconfirmed', 'Transfer stopped before delivery', '✅ Delivered to WhatsApp'),
+    'he': ('מעלה ל-Drive', 'מוריד ל-Home Assistant', 'שולח ל-WhatsApp…',
+           'טרם התקבל אישור מסירה מ-WhatsApp', 'ההעברה נעצרה לפני המסירה', '✅ נמסר ל-WhatsApp'),
 }
 
 
@@ -37,11 +39,24 @@ class TransferNotices:
             raise ValueError('Progress status belongs to another job')
         delivered = status.get('media_state')=='succeeded' and bool(
             re.fullmatch(r'[a-zA-Z0-9_-]{1,128}', status.get('receipt') or ''))
-        phase = 2 if delivered else 1 if 'ha_fetch_percent' in status else 0
-        percent = 100 if delivered else status.get(('upload_percent','ha_fetch_percent')[phase])
-        if type(percent) is not int or not 0 <= percent <= 100:
-            return
-        bucket = percent // 5
+        media_state = status.get('media_state')
+        if delivered:
+            phase = 5
+        elif media_state in ('cancelled','expired','interrupted'):
+            phase = 4
+        elif media_state == 'unknown_outcome':
+            phase = 3
+        elif status.get('ha_fetch_percent') == 100:
+            phase = 2
+        else:
+            phase = 1 if 'ha_fetch_percent' in status else 0
+        terminal = phase in (4,5)
+        bucket = 0
+        if phase < 2:
+            percent = status.get(('upload_percent','ha_fetch_percent')[phase])
+            if type(percent) is not int or not 0 <= percent <= 100:
+                return
+            bucket = percent // 5
         step = phase*21 + bucket
         with closing(sqlite3.connect(self.database)) as db, db:
             db.execute('BEGIN IMMEDIATE')
@@ -49,13 +64,13 @@ class TransferNotices:
             if not row:
                 return
             language, receipt, previous, state = row
-            if previous >= step or state not in ('ready','window_closed') or (state=='window_closed' and not delivered):
+            if previous >= step or state not in ('ready','window_closed') or (state=='window_closed' and not terminal):
                 return
             # Persist intent before the WhatsApp call. A crash or timeout leaves the
             # row reserved; a second process cannot send a duplicate on restart.
             db.execute("UPDATE transfer_notices SET state='reserved' WHERE job=?",(job,))
         text = '🤖 ' + TEXT[language][phase]
-        if not delivered:
+        if phase < 2:
             text += '… ' + str(bucket*5) + '%'
         try:
             if receipt and state!='window_closed':
@@ -69,7 +84,7 @@ class TransferNotices:
                 raise
             with closing(sqlite3.connect(self.database)) as db, db:
                 db.execute("UPDATE transfer_notices SET state='window_closed' WHERE job=?",(job,))
-            if delivered:
+            if terminal:
                 self.update(job,status)
             return
         with closing(sqlite3.connect(self.database)) as db, db:

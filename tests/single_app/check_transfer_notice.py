@@ -68,6 +68,19 @@ class NoticesTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 bind(AccountEndpoint(ref,required-{'edit_message'},lambda:[],upstream),accounts)
 
+    def test_fetch_complete_and_unknown_outcome_never_claim_delivery(self):
+        with TemporaryDirectory() as folder:
+            provider=Mock()
+            provider.send.return_value='progress1'
+            tracker=TransferNotices(Path(folder)/'jobs.sqlite',provider)
+            tracker.enable('job','en')
+            tracker.update('job',dict(job='job',ha_fetch_percent=100))
+            provider.send.assert_called_once_with('job','🤖 Sending to WhatsApp…')
+            tracker.update('job',dict(job='job',media_state='unknown_outcome'))
+            provider.edit.assert_called_once_with('job','progress1','🤖 WhatsApp delivery is unconfirmed')
+            tracker.update('job',dict(job='job',media_state='succeeded',receipt='reconciled'))
+            provider.edit.assert_called_with('job','progress1','🤖 ✅ Delivered to WhatsApp')
+
     def test_restart_after_uncertain_send(self):
         with TemporaryDirectory() as folder:
             path=Path(folder)/'jobs.sqlite'

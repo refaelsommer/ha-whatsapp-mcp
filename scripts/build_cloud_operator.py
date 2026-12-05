@@ -21,7 +21,7 @@ def build():
     # Reachable through maintenance provisioning; keep this local dependency
     # namespaced instead of relying on an unrelated HA-installed module.
     sources['invocation_queue']=ROOT/'candidates/invocation_queue.py'
-    trees={};raw={};external=set();pending=['ha_integration','ha_config_entry','cloud_operator_health','cloud_backend_health_provision','cloud_recovery_manifest','cloud_recovery_worker','cloud_recovery_inventory','cloud_account_recovery','cloud_recovery_jobs']
+    trees={};raw={};external=set();pending=['ha_integration','ha_config_entry','cloud_operator_health','cloud_backend_health_provision','cloud_recovery_manifest','cloud_recovery_worker','cloud_recovery_inventory','cloud_account_recovery','cloud_recovery_jobs','cloud_recovery_rpc']
     while pending:
         name=pending.pop()
         if name in trees:continue

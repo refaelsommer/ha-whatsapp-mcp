@@ -1988,3 +1988,12 @@ worker, bounded retry history, autonomous expiry and joined cancellation/close.
 [Lifecycle contract](ha-cloud-implementation-plan.md#owned-asynchronous-recovery-collections--source-only).
 Eight local lifecycle and two package tests pass; native checks pending. Private
 transport/service wiring and final installer/recovery composition remain unfinished.
+
+
+Private recovery RPC implemented with dedicated-token, account/profile and strict
+request-shape checks; four local tests pass. Prior async owner native run
+`47497492438` passed both architectures, as did provider/cancellation runs
+`47496952978`/`47497141552`. New protocol native validation pending. Continue TLS
+client/server and trusted lifecycle provisioning, then final installer composition.
+User reconfirmed: **do not send Home Assistant notifications**. Continue independent
+work without requesting input while actionable work remains; do not widen live grants.

@@ -7773,3 +7773,24 @@ stale/foreign-path results, autonomous running/ready expiry, repeated release,
 foreign jobs and incomplete-shutdown retry. Source callbacks are synthetic in these
 owner tests; previous child-process tests separately establish worker cancellation.
 Native job-owner validation is added and pending.
+
+
+### Private recovery request protocol — source only
+
+The memory-only recovery owner now has a strict authenticated protocol for
+`begin`, `status`, `result` and `release`. Every request binds account, reviewed
+profile and nonce; begin additionally binds its retry key and maintenance-cycle
+digest. No caller-selected file paths or public WhatsApp operations are accepted.
+Startup must supply a dedicated credential, distinct from the source status token
+and every supplied existing service token. Errors return no private details.
+Results retain `recovery_verified=false` and `execution_authorized=false`.
+Responses exceeding the private 16 KiB bound fail rather than truncate facts.
+
+Four local protocol tests cover authentication/binding/shape denial before work,
+credential separation, asynchronous result/retry/release, and closed admission.
+Native run `47497492438` passed both architectures for the preceding job owner;
+provider and cancellation runs `47496952978` and `47497141552` also passed both.
+The new protocol is included in packaging and native tests; its native result is
+pending. TLS transport/client, credential provisioning, service lifetime wiring,
+fresh operator aggregation and final recovery/installer composition remain open.
+No deployment, live WhatsApp access or permission change occurred.

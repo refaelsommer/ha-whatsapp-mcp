@@ -12,6 +12,8 @@ no questions or blocked status while independent work remains.
   object wiring for persisted activation and binds backup/inspection to the same
   sources. Native HA fixture now omits the object and asserts exact shared
   ownership; its result is pending. No runtime source was queried or changed.
+  Compilation and 23 local inspection/build tests passed. Source `196d38e` is
+  pushed; native validation is running as `47527432499`.
 - Native approved custody run `47526798451` at `b7cb9f4` passed ARM64 and AMD64;
   both logs confirm hold bracketing and changed-custody rejection. Log:
   `/tmp/wa-approved-custody-native-pass.log`.

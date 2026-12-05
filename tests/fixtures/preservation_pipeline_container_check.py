@@ -16,6 +16,7 @@ sys.path.insert(0,'/verification/scripts')
 from cloud_artifact_check import CATALOG,COMPONENTS
 import cloud_collect_preservation as command
 import cloud_review_installation as review_command
+import cloud_operator_health_config as health_config
 from cloud_preservation_collection import PreservationCollectionError
 from cloud_preservation_key import initialize_key
 from cloud_protected_inventory import source_inventory,FEATURES
@@ -105,18 +106,22 @@ def main(platform):
             expected_bundles={r:bundles[0]['id'] for r in COMPONENTS},
             docker=dict(socket_path='/synthetic/engine.sock',owner_uid=0,api_version='v1.47',timeout=2,
                 bindings=image_bindings))
-        review_request['account_health']={r:dict(url='https://127.0.0.1/mcp',
-            token='PRIVATE_SYNTHETIC_'+r,ca_pem='PRIVATE_SYNTHETIC_CA') for r in ('person-a','person-b')}
+        review_request['account_health']={r:dict(url=f'https://127.0.0.1:{9443+i}/internal/operator-health',
+            token='PRIVATE_SYNTHETIC_'+r+'x'*32,ca_pem='PRIVATE_SYNTHETIC_CA')
+            for i,r in enumerate(('person-a','person-b'))}
         for change in (False,True):
             class Input:buffer=io.BytesIO(json.dumps(review_request).encode())
             output=io.StringIO()
             with patch.object(review_command.sys,'stdin',Input()),patch.object(review_command.sys,'stdout',output),\
                  patch.object(review_command,'SupervisorInventoryTransport',return_value=request),\
                  patch.object(review_command,'DockerInspectionTransport',return_value=Inspection(change)),\
-                 patch.object(review_command,'AccountHealthTransport',side_effect=[
+                 patch.object(health_config,'OperatorHealthClient',side_effect=[
                      SimpleNamespace(connection_status=lambda:dict(connected=True,logged_in=True,pairing=False)),
-                     SimpleNamespace(connection_status=lambda:dict(connected=False,logged_in=True,pairing=False))]):
+                     SimpleNamespace(connection_status=lambda:dict(connected=False,logged_in=True,pairing=False))]) as health_clients:
                 code=review_command.main()
+                assert [call.args for call in health_clients.call_args_list]==[('person-a',),('person-b',)]
+                assert [call.kwargs for call in health_clients.call_args_list]==[
+                    review_request['account_health'][role] for role in ('person-a','person-b')]
             text=output.getvalue();report=json.loads(text)
             assert 'PRIVATE_SYNTHETIC' not in text and key.hex() not in text
             assert code==(2 if change else 0) and not report['execution_authorized']

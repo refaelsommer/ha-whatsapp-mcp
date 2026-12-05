@@ -7421,3 +7421,16 @@ the existing assembled gateway test step.
 Earlier phase-aware inspection run `47494203909` passed ARM64 and AMD64. Logs
 explicitly confirm phase distinction, elapsed-budget checks and review bracketing.
 The current approval correlation revision awaits its separate native run.
+
+
+## Native CLI fixture correction
+
+Native run `47494442962` failed on both architectures in the private review/health
+composition fixture: it patched the removed `AccountHealthTransport` symbol. The
+fixture now runs the actual private health roster parser with distinct A/B TLS
+endpoints and checks each account/credential binding. Only the network client is
+synthetic; existing real private-root preservation, running-identity drift and
+journal assertions remain intact. Syntax checks pass locally; this root fixture
+requires a new native run. This is not a live health or recovery result.
+Run `47494619996` predates the correction and cannot establish complete acceptance
+of the current CLI source. No live configuration, permission or notification change.

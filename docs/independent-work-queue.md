@@ -1889,3 +1889,9 @@ journal/consent/parent RPCs, including before/after validation around inspection
 Thirty targeted local tests pass; new native composition tests are queued next.
 Prior phase-aware inspection passed both architectures in `47494203909`. Final
 recovery/provenance/admission preflight and durable installer construction remain.
+
+
+Native CLI validation found one stale integration-fixture mock for the removed MCP
+health transport. The fixture now exercises the real private health roster parser
+and verifies exact A/B client binding; fresh native validation is required.
+[Failure and correction](ha-cloud-implementation-plan.md#native-cli-fixture-correction).

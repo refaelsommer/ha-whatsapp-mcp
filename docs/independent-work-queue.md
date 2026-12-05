@@ -7,6 +7,15 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Added a distinct durable resume-consent library, bundled but not exposed or
+  connected to dispatch. Exact plan/account/profile/runtime/cycle/evidence/window
+  binding is separate from maintenance consent; revocation persists and retries
+  cannot change scope/actor or renew expiry. Five focused tests and seven package
+  tests passed locally. Fresh runtime/evidence validation and authenticated
+  recording/delivery integration remain unfinished. No live authorization.
+- Lost-ack native run `47530296858` at `1e0e39e` passed both architectures.
+  Both logs confirm no replay and retained unknown runtime after actual-process
+  acknowledgement loss: `/tmp/wa-lost-restart-ack-native-pass.log`.
 - Full local regression at `3675568` passed: 1,216 tests, 1,128 passes, 88
   platform skips, 135.818 seconds, exit 0. Includes the lost-ack fix; log:
   `/tmp/wa-reviewed-restart-full-suite.log`. The following commit only updates

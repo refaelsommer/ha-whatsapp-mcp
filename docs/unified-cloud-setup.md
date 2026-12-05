@@ -1467,6 +1467,20 @@ Authenticated resume authorization, fresh rollout evidence, owning-parent worker
 startup and post-resume health/acceptance remain required before a production
 release action can use it. No network release endpoint was added.
 
+`cloud_resume_consent` provides the separate local `ResumeApproval` and
+`ResumeConsent` records needed for that integration. Proposals bind one exact
+account, plan fingerprint, profile/runtime identity, held maintenance cycle and
+evidence digest to an explicit window of at most one hour; disabled is the default.
+Consent is stored in a separate `resume_consents` table with a server-derived
+administrator identity. Changed scope/actor, expired or revoked records, foreign
+plans and backward/invalid clocks fail closed. Exact retries and reload preserve
+the original record and window. Maintenance consent cannot satisfy resume consent.
+This library is bundled but has no HA/MCP/CLI action and no dispatch integration.
+Recording consent neither verifies the supplied evidence nor checks current
+runtime health: fresh held-state, preservation and complete rollout checks remain
+mandatory at execution time. No service is released by constructing or recording
+one of these proposals.
+
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.
 Pass the original `inspection_directory`/`inspection_digest` and the target

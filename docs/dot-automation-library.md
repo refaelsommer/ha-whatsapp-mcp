@@ -54,3 +54,5 @@ Call the shared, unprefixed automation_save. Example arguments:
 Account entries are slot strings. Each route uses a declared slot in account_ref. Put additional agent-specific fields inside extensions. On a rejected save, read the error and check the existing revision before retrying.
 
 Every dependency must include a nonblank capability and a JSON boolean required. Set it from the saved behavior: true when the automation requires the capability, false when an explicitly optional branch may be skipped. setup and on_missing may accompany those fields. Trigger and extension objects accept installation-specific metadata; each route must name a declared account in account_ref. Field diagnostics use zero-based array indices.
+
+Use the optional definition.description field for a one- or two-sentence summary (1–320 characters) of what triggers the automation and what it does. Fetch the current definition, change only description, save with its current revision, and verify the returned backup. The dashboard and automation_list show the saved description. Existing backups can omit it.

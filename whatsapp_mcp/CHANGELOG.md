@@ -1,3 +1,7 @@
+## 0.0.19
+
+- Show optional automation descriptions in the backup list and dashboard.
+
 ## 0.0.18
 
 - Publish dependency and route requirements and return indexed field errors for automation saves.

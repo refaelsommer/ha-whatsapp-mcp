@@ -44,6 +44,16 @@ class Handoff(unittest.TestCase):
         self.assertEqual(call('automation_save', **request)['revision'], 1)
         self.assertEqual(call('automation_backup', key=request['key'])['definition'], request['definition'])
 
+    def test_description_round_trip(self):
+        call = self.client(self.ref)
+        call('automation_save', key='example', revision=0, definition=self.document)
+        doc = dict(self.document, description='Checks the approved chat after a verified signal.')
+        call('automation_save', key='example', revision=1, definition=doc)
+        self.assertEqual(call('automation_backup', key='example')['definition'], doc)
+        self.assertEqual(call('automation_list')['automations'][0]['description'], doc['description'])
+        with self.assertRaisesRegex(ValueError,'description'):
+            call('automation_save', key='example', revision=2, definition=dict(doc, description='x'*321))
+
     def test_restart_and_lost_response(self):
         save = dict(key='reminder', definition=self.document, revision=0)
         self.client(self.ref)('automation_save', **save)

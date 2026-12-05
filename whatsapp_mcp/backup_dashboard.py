@@ -20,7 +20,7 @@ def install(db):
                 (NEW.key,lower(hex(randomblob(16))),strftime('%Y-%m-%d %H:%M:%S UTC','now')); END""")
 
 
-QUERY = """SELECT d.key, json_extract(d.definition,'$.name'), d.revision, c.updated,
+QUERY = """SELECT d.key, json_extract(d.definition,'$.name'), json_extract(d.definition,'$.description'), d.revision, c.updated,
     COALESCE(c.version,'legacy'), COALESCE(r.revision,0), COALESCE(r.expires,0),
     (SELECT count(*) FROM automation_actions a WHERE a.key=d.key AND a.state!='complete')
     FROM dot_automations d LEFT JOIN backup_changes c USING(key) LEFT JOIN automation_runtime r USING(key)"""
@@ -35,10 +35,11 @@ def panel(server):
     except sqlite3.Error:
         return '<section class="panel"><h2>Dot automation backups</h2><p>Backup library unavailable.</p></section>'
     items = []
-    for key,name,revision,updated,_,checkpoint,expires,pending in rows:
+    for key,name,summary,revision,updated,_,checkpoint,expires,pending in rows:
         health = (f'{pending} action(s) need reconciliation' if pending else
                   'Checkpoint saved' if checkpoint else 'Awaiting checkpoint')
-        items.append(f'<article class="account"><div><strong>{escape(name)}</strong>'
+        description = f'<p dir="auto">{escape(summary)}</p>' if summary else ''
+        items.append(f'<article class="account"><div><strong>{escape(name)}</strong>{description}'
                      f'<span class="ref">{escape(key)} · Definition v{revision} · Checkpoint v{checkpoint}</span>'
                      f'<span class="ref">Last change: {updated or "Date unavailable"}</span></div>'
                      f'<span class="state">{health}</span><a href="backup-delete/{key}">Review deletion</a></article>')
@@ -54,7 +55,7 @@ def deletion(handler, key, form, theme):
         row = db.execute(QUERY + ' WHERE d.key=?',(key,)).fetchone()
         if not row:
             return handler.reply(404,'Backup unavailable')
-        _, name, _, _, version, _, expires, pending = row
+        _, name, _, _, _, version, _, expires, pending = row
         if pending or expires > time.time():
             return handler.reply(409,'Reconcile outstanding actions and release the active executor before deleting.')
         stage = 'review'

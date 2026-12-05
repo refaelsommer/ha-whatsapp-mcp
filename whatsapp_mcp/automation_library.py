@@ -25,6 +25,7 @@ DEFINITION = {'type': 'object', 'additionalProperties': False, 'properties': {
     'accounts': {'type':'array', 'items':{'type':'string'}, 'uniqueItems':True,
                  'minItems':1, 'maxItems':10}}}
 DEFINITION['required'] = list(DEFINITION['properties'])
+DEFINITION['properties']['description'] = dict(TEXT, maxLength=320, description='Short plain-language summary of the trigger and purpose.')
 FENCE = {'executor_token': {'type':'string', 'minLength':32}, 'epoch': REVISION}
 
 
@@ -110,9 +111,9 @@ class AutomationLibrary:
             db.execute('BEGIN IMMEDIATE' if name in ('automation_save','checkpoint_save','automation_lease','automation_action') else 'BEGIN')
             current = dict(db.execute('SELECT ref,request_key FROM accounts WHERE ref NOT IN (SELECT ref FROM deleting)'))
             if name == 'automation_list':
-                result = {'automations': [{'key': k, 'revision': rev, 'name': title}
-                          for k, rev, bindings, title in db.execute(
-                              "SELECT key,revision,bindings,json_extract(definition,'$.name') FROM dot_automations ORDER BY key")
+                result = {'automations': [{'key': k, 'revision': rev, 'name': title, **({'description': summary} if summary else {})}
+                          for k, rev, bindings, title, summary in db.execute(
+                              "SELECT key,revision,bindings,json_extract(definition,'$.name'),json_extract(definition,'$.description') FROM dot_automations ORDER BY key")
                           if self.visible(json.loads(bindings), current)]}
             else:
                 row = db.execute('SELECT revision,bindings,definition FROM dot_automations WHERE key=?', (key,)).fetchone()

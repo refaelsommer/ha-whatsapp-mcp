@@ -5470,3 +5470,36 @@ optional status readiness/shutdown for both accounts. Parent/root observation
 service setup, protected inventory coverage for its new private configuration,
 operator endpoint provisioning and approved activation remain outstanding.
 No live credentials were created and no HA notifications were sent.
+
+### Provisioned root HTTPS observation service candidate
+
+`scripts/cloud_observation_service.py` provides explicit root-service setup from
+fixed account-data paths. `cloud-observation/` must be root-owned 0700 and contain
+root-owned 0600 single-link `service.json`, `tls-cert.pem`, `tls-key.pem` and a
+32-byte `preservation.key`. The JSON has exactly version/account/bind_host/
+bind_port/token; the listener requires an explicit nonzero port and private IP.
+Status binding comes only from `cloud-maintenance/observation/credentials.json`,
+owned by UID 65532 and authorizing root UID 0; reuse of the HTTPS token for status
+is rejected. No files, credentials, keys or certificates are generated or repaired.
+
+Setup verifies file identity/contents around TLS loading, validates the declared
+file inventory and queries the live status owner before opening HTTPS. Caller
+supplies the reviewed artifact and feature bindings. The returned service owns
+shutdown and reports its profile/address, never secrets or rollout permission.
+All five new private configuration/key/status paths are included in account and
+gateway preservation inventories, including optional-but-present material while
+the listener is disabled. Standalone A/B candidate service imports pass.
+
+A restart regression reproduced failure to rebind after a completed connection.
+The TCP listener now uses address reuse for TIME_WAIT recovery without enabling
+SO_REUSEPORT. Tests require both rejection of a second live owner and immediate
+replacement after the first closes. No Unix-socket replacement rule changed.
+
+Local inventory/file-verifier and listener validation is recorded alongside the
+new native fixture; native acceptance is pending. That fixture provisions only
+synthetic temporary material, uses the real UID 65532 maintenance daemon and the
+root HTTPS setup for Person A, Person B and gateway, verifies TLS round trips and
+same-port restart, rejects bad/missing/public configuration, and proves no material
+was created or repaired. It is not live HA activation. Account startup flags,
+root child supervision and operator provisioning still remain to wire. No live
+HA changes or notifications occurred.

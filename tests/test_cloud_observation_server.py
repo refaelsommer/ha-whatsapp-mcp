@@ -90,6 +90,20 @@ class ObservationServerTests(unittest.TestCase):
         with self.assertRaises(AccountObservationError): self.client().observe()
         with self.assertRaises(AccountObservationError): self.server.start()
 
+    def test_new_owner_can_restart_same_port_after_completed_request(self):
+        self.client().observe()
+        context=self.server._server.context
+        duplicate=ObservationServer('127.0.0.1',self.port,context,self.rpc)
+        with self.assertRaises(AccountObservationError):duplicate.start()
+        duplicate.close()
+        self.assertEqual(self.client().observe()['maintenance']['completed'],3)
+        self.server.close()
+        replacement=ObservationServer('127.0.0.1',self.port,context,self.rpc)
+        try:
+            replacement.start()
+            self.assertEqual(self.client().observe()['maintenance']['completed'],3)
+        finally:replacement.close()
+
     def test_wrong_account_token_and_no_secret_error(self):
         for options in ({'token':'x'*32},{'account':'person-b'}):
             with self.assertRaises(AccountObservationError): self.client(**options).observe()

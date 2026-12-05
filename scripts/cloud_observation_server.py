@@ -60,7 +60,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
 
 class _Server(http.server.HTTPServer):
-    allow_reuse_address = False
+    # Allow a replacement after TIME_WAIT; never enable SO_REUSEPORT.
+    allow_reuse_address = True
     request_queue_size = 4
     timeout = .05
 

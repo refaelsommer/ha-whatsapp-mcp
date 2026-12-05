@@ -1021,3 +1021,12 @@ or cloud-visible management method exists.
 - [ ] Wire root observation service setup and account startup options, include
   all new private configuration in protected inventory, provision operator endpoints
   and verify deployed source coverage under explicit activation approval.
+
+- [x] Implement fixed-path root observation service setup and include its private
+  files/status binding in preservation inventories. Local inventory/file checks
+  and isolated A/B imports pass; native service/restart acceptance pending.
+- [ ] Separate artifact/profile authentication from configuration-preservation
+  equality before upgrade comparisons: current account protected-state HMAC and
+  remote collector both include profile_digest, which also covers artifact_digest.
+  An artifact-only update must not masquerade as changed configuration. Keep
+  account/inventory binding and require the expected artifact separately.

@@ -14,6 +14,13 @@ def source_inventory(account,features):
     def add(alias,path,owner,required,public=False):
         result[alias]=dict(path=path,owner=owner,optional=not required,public=public)
     add('effective_options','options.json',0,True)
+    # Optional while disabled; explicit observation startup requires every file.
+    # Existing material is covered even when the runtime listener is not active.
+    for alias,name in (('observation_config','service.json'),('observation_certificate','tls-cert.pem'),
+                       ('observation_tls_key','tls-key.pem'),('observation_preservation_key','preservation.key')):
+        add(alias,'cloud-observation/'+name,0,False)
+    add('observation_status','cloud-maintenance/observation/credentials.json',65532,False)
+
     if account=='gateway':
         if features:raise ValueError('Gateway profile has no account feature switches')
         return result

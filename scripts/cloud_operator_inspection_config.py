@@ -386,6 +386,78 @@ class RolloutPhaseInspection:
             raise ValueError('Approved maintenance evidence unavailable or changed') from None
 
 
+class ApprovedMaintenanceExecutorEvidence:
+    """Executor interfaces backed by fresh approved maintenance observations.
+
+    No cached success, live-health assertion, resume or Supervisor mutation.
+    The dispatcher mapping is operator-owned and follows approved replacements.
+    """
+    def __init__(self, inspection, backup, token, dispatches):
+        from cloud_backup_operation import ApprovedBackupOperation
+        if (type(inspection) is not RolloutPhaseInspection or type(backup) is not ApprovedBackupOperation
+                or backup.consent.journal is not inspection._journal
+                or type(dispatches) is not dict or set(dispatches)!=set(COMPONENTS)):
+            raise ValueError('Approved executor evidence bindings unavailable')
+        self._inspection,self._backup,self._token,self._dispatches=inspection,backup,token,dispatches
+        self._journal=inspection._journal
+
+    def _role(self, slug):
+        if type(slug) is not str:raise ValueError()
+        return next(role for role,binding in self._journal.spec['bindings'].items() if binding['slug']==slug)
+
+    def _collect(self):
+        import time
+        from cloud_account_observation import _time
+        with self._journal.lock:
+            started=_time(self._backup.consent.clock);tick=time.monotonic()
+            report=self._inspection.inspect_approved_maintenance(self._backup,self._token,dict(self._dispatches))
+            now=_time(self._backup.consent.clock)
+            if (not 0<=now-started<=30 or not 0<=time.monotonic()-tick<=30
+                    or type(report.get('observed_at')) is not int or not int(started)<=report['observed_at']<=now
+                    or report.get('inspection_mode')!='maintenance_held'
+                    or report.get('account_connection_health_observed') is not False
+                    or report.get('execution_authorized') is not False
+                    or any(report.get(key) is not True for key in ('approved_maintenance_custody_verified',
+                        'reviewed_configuration_preserved','backup_metadata_continuity_verified',
+                        'backup_maintenance_baseline_matched'))):raise ValueError()
+            rows={row['role']:row for row in self._journal.status()['components']}
+            if type(report.get('components')) is not dict or set(report['components'])!=set(COMPONENTS):raise ValueError()
+            observations={}
+            for role,row in rows.items():
+                if row['state'] not in ('pending','verify','verified'):raise ValueError()
+                expected=self._journal.expected[role]['before' if row['state']=='pending' else 'after']
+                item=report['components'][role];inventory=item['inventory'];binding=self._journal.spec['bindings'][role]
+                if (item['artifact']!=expected or item['configuration_digest']!=binding['configuration_digest']
+                        or inventory.get('installed') is not True or inventory.get('state')!='started'
+                        or inventory.get('installed_version')!=expected['version']
+                        or inventory.get('auto_update') is not False
+                        or type(inventory.get('available')) is not bool
+                        or type(inventory.get('store_version')) is not str):raise ValueError()
+                observations[role]=dict(binding,artifact=copy.deepcopy(expected),
+                    store_version=inventory['store_version'],available=inventory['available'],
+                    readiness_mode='maintenance_held',maintenance_ready=True)
+            self._backup.private_record()  # Final consent/ownership check.
+            if not 0<=_time(self._backup.consent.clock)-started<=30 or not 0<=time.monotonic()-tick<=30:raise ValueError()
+            return report['observed_at'],observations
+
+    def preflight(self, slug, recovery_reference):
+        try:
+            self._role(slug)
+            if recovery_reference!=self._backup.approval.recovery_reference:raise ValueError()
+            observed,_=self._collect()
+            return dict(observed_at=observed,recovery_reference=recovery_reference,
+                recovery_verified=True,jobs_quiescent=True)
+        except Exception:
+            raise ValueError('Approved maintenance preflight unavailable') from None
+
+    def observe(self, slug):
+        try:
+            role=self._role(slug);observed,observations=self._collect()
+            return dict(observed_at=observed,observation=observations[role])
+        except Exception:
+            raise ValueError('Approved maintenance observation unavailable') from None
+
+
 def initialize_inspection_configuration(directory, configuration, *, snapshot, bindings, platform):
     """Exclusively persist the reviewed descriptor; return its non-secret SHA-256.
 

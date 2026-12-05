@@ -7,6 +7,13 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- `ApprovedMaintenanceExecutorEvidence` now converts complete fresh approved
+  custody/backup/configuration evidence into the executor's preflight and held
+  observation interfaces. It rejects stale/incomplete evidence, foreign recovery
+  references, artifact/configuration drift and enabled automatic updates, and
+  rechecks consent before returning. It does not re-download archive bytes or
+  claim a physical HA restore/live WhatsApp health. Focused regression passed 64
+  tests. Production initializer wiring remains unfinished; no deployment.
 - Current parent custody is now checked around backup/configuration continuity
   for all three roles, bound to exact journal/consent/approval, phase profiles and
   original-versus-replacement runtimes. Changed holds or approval deny the read;

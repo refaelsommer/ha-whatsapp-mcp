@@ -376,6 +376,47 @@ class OperatorInspectionConfigTests(unittest.TestCase):
             with self.assertRaises(ValueError):provider.inspect_approved_maintenance(backup,'private-token',senders)
             for sender in senders.values():sender.observe_approved_hold.assert_not_called()
 
+    def test_executor_evidence_requires_complete_fresh_custody_without_live_health_claim(self):
+        from types import SimpleNamespace
+        from cloud_backup_operation import ApprovedBackupOperation
+        from cloud_operator_inspection_config import RolloutPhaseInspection,ApprovedMaintenanceExecutorEvidence
+        journal,_,target=self.phase_fixture();inspection=RolloutPhaseInspection(self.config,target,journal)
+        backup=object.__new__(ApprovedBackupOperation)
+        backup.consent=SimpleNamespace(journal=journal,clock=lambda:1000)
+        backup.approval=SimpleNamespace(recovery_reference='fixture-recovery')
+        backup.private_record=Mock(return_value={'private':'verified'})
+        provider=ApprovedMaintenanceExecutorEvidence(inspection,backup,'private-token',dict.fromkeys(COMPONENTS,object()))
+        flags=('approved_maintenance_custody_verified','reviewed_configuration_preserved',
+            'backup_metadata_continuity_verified','backup_maintenance_baseline_matched')
+        report=dict(observed_at=1000,inspection_mode='maintenance_held',account_connection_health_observed=False,
+            execution_authorized=False,**dict.fromkeys(flags,True),components={r:dict(
+                artifact=journal.expected[r]['before'],configuration_digest=journal.spec['bindings'][r]['configuration_digest'],
+                inventory=dict(installed=True,state='started',installed_version=journal.expected[r]['before']['version'],
+                    auto_update=False,available=True,store_version=journal.expected[r]['after']['version'])) for r in COMPONENTS})
+        slug=journal.spec['bindings'][COMPONENTS[0]]['slug']
+        with patch.object(inspection,'inspect_approved_maintenance',return_value=report) as collect:
+            self.assertEqual(provider.preflight(slug,'fixture-recovery'),dict(observed_at=1000,
+                recovery_reference='fixture-recovery',recovery_verified=True,jobs_quiescent=True))
+            observation=provider.observe(slug)['observation']
+            self.assertNotIn('healthy',observation)
+            self.assertEqual(observation['readiness_mode'],'maintenance_held')
+            journal._observation(COMPONENTS[0],observation,after=False)
+            for flag in flags:
+                collect.return_value=dict(report,**{flag:False})
+                with self.assertRaises(ValueError):provider.preflight(slug,'fixture-recovery')
+            changed=copy.deepcopy(report);changed['components']['person-b']['inventory']['auto_update']=True
+            collect.return_value=changed
+            with self.assertRaises(ValueError):provider.preflight(slug,'fixture-recovery')
+            collect.return_value=dict(report,observed_at=999)
+            with self.assertRaises(ValueError):provider.observe(slug)
+            collect.return_value=report;collect.reset_mock()
+            for bad_slug,reference in (('foreign','fixture-recovery'),(slug,'other')):
+                with self.assertRaises(ValueError):provider.preflight(bad_slug,reference)
+            collect.assert_not_called()
+            backup.private_record.side_effect=ValueError('revoked secret')
+            with self.assertRaisesRegex(ValueError,'^Approved maintenance preflight unavailable$'):
+                provider.preflight(slug,'fixture-recovery')
+
     def test_private_descriptor_roundtrip_has_no_provider_calls_or_authority(self):
         import hashlib
         module,directory,args=self.private_fixture()

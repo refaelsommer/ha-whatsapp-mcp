@@ -1293,6 +1293,21 @@ to the private report, retaining false execution authority and no live-health
 claim. This supplies custody evidence for the unfinished final preflight adapter;
 it does not itself submit an update, resume services or expand WhatsApp access.
 
+`ApprovedMaintenanceExecutorEvidence(inspection, backup, token, dispatches)`
+adapts that complete private report to the existing executor interfaces. Each
+`preflight(slug, recovery_reference)` and `observe(slug)` collects fresh evidence;
+there is no cached success. It rejects foreign slugs/recovery references, missing
+checks, stale timestamps, uncertain phases, changed artifacts/configuration,
+non-running containers and enabled automatic updates. Preflight's
+`recovery_verified` means the previously authenticated encrypted copy matched
+the approved source, its current selected backup metadata still matches, and
+current held state/configuration remains preserved. It does not mean archive
+bytes were downloaded again on that call or that a physical HA restore was
+performed. Those evidence limits remain unchanged. Observations use only explicit
+maintenance readiness, never a fabricated live-health flag. Approval is checked
+again before returning. The adapter is implemented but not yet installed or
+wired into production execution; live resume and cloud acceptance remain required.
+
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.
 Pass the original `inspection_directory`/`inspection_digest` and the target

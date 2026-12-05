@@ -53,6 +53,13 @@ time.sleep(60)
         assert len({w.port for w in workers.running.values()}) == len(SLOTS)
         marker = workers.storage / 'person-a' / 'ready'
         marker.unlink()
+        scratch = workers.storage / 'person-a' / 'media-tmp'
+        stale = scratch / 'wa-upload-interrupted'
+        stale.touch()
+        preserve = scratch / 'unrelated'
+        preserve.touch()
+        peer_file = workers.storage / 'person-b' / 'media-tmp' / 'wa-media-active'
+        peer_file.touch()
         a.process.kill()
         a.process.wait()
         workers.reconcile()
@@ -65,6 +72,7 @@ time.sleep(60)
                 break
             time.sleep(.05)
         assert marker.exists()
+        assert not stale.exists() and preserve.exists() and peer_file.exists()
         assert all(workers.running[key] is worker and worker.process.poll() is None
                    for key, worker in peers.items())
     finally:

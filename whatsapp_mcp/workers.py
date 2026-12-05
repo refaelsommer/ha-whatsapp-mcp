@@ -4,6 +4,7 @@ from pathlib import Path
 import os
 import secrets
 import subprocess
+import sys
 import time
 
 from accounts import SLOTS
@@ -42,7 +43,7 @@ class Workers:
         cwd = str(store)
         env = {
             'PATH': '/usr/local/bin:/usr/bin:/bin',
-            'HOME': cwd, 'TMPDIR': cwd,
+            'HOME': cwd, 'TMPDIR': str(store / 'media-tmp'),
             'DATABASE_URL': 'sqlite://' + cwd + '/whatsapp.db',
             'WHATSAPP_MCP_ADDR': f'127.0.0.1:{port}',
             'WHATSAPP_MCP_TOKEN': token,
@@ -54,7 +55,8 @@ class Workers:
             'WHATSAPP_MCP_ALLOW_STATUS': 'false',
             'WHATSAPP_MCP_LOG_LEVEL': 'warn',
         }
-        process = subprocess.Popen([self.binary], cwd=store, env=env,
+        launcher = Path(__file__).resolve().with_name('worker_entry.py')
+        process = subprocess.Popen([sys.executable, str(launcher), self.binary], cwd=store, env=env,
                                    user=uid, group=uid, extra_groups=[], umask=0o077,
                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                    stderr=subprocess.DEVNULL)

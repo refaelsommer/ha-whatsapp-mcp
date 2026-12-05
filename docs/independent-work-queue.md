@@ -12,7 +12,8 @@ no questions or blocked status while independent work remains.
   The latter verified the HA initializer's combined-loader wiring on both
   architectures; neither establishes the new version-2 root provisioning cases.
   A dedicated root-private setup step now runs all eight setup tests with a
-  runner-generated synthetic TLS fixture. Native execution is pending.
+  runner-generated synthetic TLS fixture. Native run `47520495720` at `a158db7`
+  is in progress on both architectures; retain this handle until terminal results.
   Local focused regression: 17 tests, nine passes and eight root-only skips.
 - Published and registry-verified: accounts **0.1.36**, gateway **0.0.14**, frozen
   source `8e20563`; [artifact record](cloud-candidate-0.1.36.md). Not installed.

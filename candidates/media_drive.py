@@ -61,15 +61,13 @@ class DriveJobs:
 
     def _fetch(self, job, args, source):
         try:
-            stage_and_commit(source, self.controller, args,
-                             downloaded=lambda job_id: self._state(job_id, "cleanup_pending"))
+            stage_and_commit(source,self.controller,args)
         except Exception:
             # Check the ledger before deciding whether cancellation is safe.
             if self.controller.status(job)['state'] == 'receiving':
                 self.controller.cancel(job)
         finally:
-            with self.lock, self.db:
-                self.db.execute("UPDATE jobs SET state='reconcile' WHERE job=? AND state='fetching'", (job,))
+            self._state(job,'reconcile')
             with self.lock:
                 self.running.discard(job)
 
@@ -82,15 +80,11 @@ class DriveJobs:
     def _reconcile(self):
         while not self.stop.wait(5):
             with self.lock:
-                jobs = list(self.db.execute("SELECT job FROM jobs WHERE state IN ('reconcile','cleanup_pending')"))
+                jobs = list(self.db.execute("SELECT job FROM jobs WHERE state='reconcile'"))
             for (job,) in jobs:
                 try:
                     with self.lock:
-                        _, source, state = self._record(job)
-                    if state == "cleanup_pending":
-                        source.delete_and_verify()
-                        self._state(job, "deleted")
-                        continue
+                        _, source, _ = self._record(job)
                     media = self.controller.status(job)
                     if media['state']=='succeeded':
                         if finish_cleanup(source,self.controller,job)['drive_cleanup']=='deleted':

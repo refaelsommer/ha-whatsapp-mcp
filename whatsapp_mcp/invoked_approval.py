@@ -53,13 +53,38 @@ class InvokedApprovals:
             db.execute('CREATE TABLE IF NOT EXISTS invoked_approvals '
                        '(receipt TEXT PRIMARY KEY, binding TEXT NOT NULL)')
 
+            db.execute('CREATE TABLE IF NOT EXISTS owner_chat_receipts '
+                       '(receipt TEXT PRIMARY KEY, record TEXT UNIQUE NOT NULL)')
+
+    def owner_record(self, receipt):
+        from contextlib import closing
+        if receipt in self.receipts:
+            return self.receipts[receipt]
+        with closing(self.accounts.connect()) as db:
+            row = db.execute('SELECT record FROM owner_chat_receipts WHERE receipt=?', (receipt,)).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def issue(self, ref, generation, alias, jid):
+        from contextlib import closing
+        import secrets
+        record = dict(account=ref, generation=generation, alias=alias, jid=jid)
+        self._verified(ref, alias, record)
+        encoded = json.dumps(record, sort_keys=True)
+        with closing(self.accounts.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            db.execute('INSERT OR IGNORE INTO owner_chat_receipts VALUES (?,?)',
+                       (secrets.token_urlsafe(32), encoded))
+            return db.execute('SELECT receipt FROM owner_chat_receipts WHERE record=?', (encoded,)).fetchone()[0]
+
     def _binding(self, ref, alias, receipt):
+        if not isinstance(receipt, str) or not re.fullmatch('[A-Za-z0-9_-]{32,96}', receipt):
+            raise ValueError('Owner approval required')
+        return self._verified(ref, alias, self.owner_record(receipt))
+
+    def _verified(self, ref, alias, record):
         import hashlib
         import os
         import stat
-        if not isinstance(receipt, str) or not re.fullmatch('[A-Za-z0-9_-]{32,96}', receipt):
-            raise ValueError('Owner approval required')
-        record = self.receipts.get(receipt)
         generation = self.accounts.generation(ref)
         if (not isinstance(record, dict) or record.get('account') != ref
                 or record.get('alias') != alias or record.get('generation') != generation
@@ -100,7 +125,7 @@ class InvokedApprovals:
         with closing(self.accounts.connect()) as db:
             records = db.execute('SELECT receipt,binding FROM invoked_approvals').fetchall()
         for receipt, binding in records:
-            record = self.receipts.get(receipt)
+            record = self.owner_record(receipt)
             if not isinstance(record, dict) or record.get('account') != ref:
                 continue
             try:

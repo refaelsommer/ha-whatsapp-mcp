@@ -5,6 +5,7 @@ on:
     paths:
       - 'whatsapp_mcp/**'
       - 'tests/single_app/**'
+      - 'tests/test_invoked_approval.py'
       - '.github/workflows/single-app.yml'
 permissions:
   contents: read
@@ -23,6 +24,7 @@ jobs:
           cp -R tests/single_app "$fixture/tests/"
           sudo env PYTHONDONTWRITEBYTECODE=1 python3 "$fixture/tests/single_app/check_workers.py"
           sudo env PYTHONDONTWRITEBYTECODE=1 python3 "$fixture/tests/single_app/check_native_route.py"
+      - run: python3 -m unittest discover -s tests -p test_invoked_approval.py
       - run: python3 tests/single_app/check_restore.py
       - run: python3 tests/single_app/check_cloud_catalog.py
       - run: python3 tests/single_app/check_listener.py

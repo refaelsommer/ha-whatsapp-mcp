@@ -161,6 +161,15 @@ button{{background:var(--action);color:white}}</style><main><header style="displ
                 content = '<p>WhatsApp has ended the pairing session.</p>'
             else:
                 content = '<p>Waiting for WhatsApp. This page checks again automatically.</p>'
+            if ref in getattr(self.server, 'approval_routes', set()):
+                generation = self.server.accounts.generation(ref)
+                content += (f'<section><h2>Approve an invoked chat</h2><form method="post" action="../approve/{ref}">'
+                            f'<input type="hidden" name="token" value="{self.server.form_token}">'
+                            f'<input type="hidden" name="generation" value="{escape(generation, quote=True)}">'
+                            '<label>Invocation alias <input name="alias" required></label><br>'
+                            '<label>Verified WhatsApp chat ID <input name="jid" required></label>'
+                            '<p>Authorize bounded reads, quoted context and text replies for this chat.</p>'
+                            '<button>Issue approval reference</button></form></section>')
             if self.server.workers.removable(ref):
                 content += (f'<section><h2>Danger zone</h2><a href="../delete/{ref}">Delete account</a>'
                             '<p>Permanently remove this account and its local data from this app.</p></section>')
@@ -195,13 +204,29 @@ main{{max-width:540px;margin:auto;padding:24px}}img{{display:block;width:100%;ma
 
     def do_POST(self):
         deleting = self.path.startswith('/delete/')
-        if self.path != '/accounts' and not deleting:
+        approving = self.path.startswith('/approve/')
+        if self.path != '/accounts' and not deleting and not approving:
             return self.reply(404, 'Unknown operation')
         try:
             size = int(self.headers.get('Content-Length', '0'))
             if not 0 < size <= 2048 or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
                 return self.reply(400, 'Invalid account form')
-            form = parse_qs(self.rfile.read(size).decode(), strict_parsing=True, max_num_fields=3)
+            form = parse_qs(self.rfile.read(size).decode(), strict_parsing=True, max_num_fields=4)
+            if approving:
+                ref = self.path.removeprefix('/approve/')
+                if (ref not in getattr(self.server, 'approval_routes', set())
+                        or set(form) != {'token', 'generation', 'alias', 'jid'}
+                        or any(len(values) != 1 for values in form.values())
+                        or not hmac.compare_digest(form['token'][0].encode(), self.server.form_token.encode())):
+                    return self.reply(403, 'Invalid approval request')
+                try:
+                    receipt = self.server.workers.approvals.issue(ref, form['generation'][0],
+                        form['alias'][0].strip(), form['jid'][0].strip())
+                except (ValueError, OSError):
+                    return self.reply(400, 'The alias and chat ID must match this registered account.')
+                return self.reply(200, f'<meta name="viewport" content="width=device-width,initial-scale=1">{THEME}'
+                    f'<h1>Approval reference</h1><p>Give this reference privately to Dot.</p><code>{escape(receipt)}</code>'
+                    f'<p><a href="../setup/{ref}">Return to account</a></p>')
             if deleting:
                 ref = self.path.removeprefix('/delete/')
                 stage, mode, ticket = (form[key][0] for key in ('stage', 'mode', 'ticket'))

@@ -59,6 +59,13 @@ class ApprovalTest(unittest.TestCase):
                     service().activate(ref, wrong)
             with self.assertRaises(ValueError):
                 service().activate('person-b', args)
+            dashboard = InvokedApprovals(accounts, root, profiles, {})
+            with self.assertRaises(ValueError):
+                dashboard.issue(ref, generation, alias, '999@lid')
+            issued = dashboard.issue(ref, generation, alias, jid)
+            self.assertEqual(issued, dashboard.issue(ref, generation, alias, jid))
+            dashboard.activate(ref, dict(args, approval_ref=issued))
+            self.assertIn(jid, dashboard.profile(ref)['send_recipients'])
             service().activate(ref, args)
             service().activate(ref, args)
             self.assertEqual(service().profile(ref)['send_recipients'].count(jid), 1)

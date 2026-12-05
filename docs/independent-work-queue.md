@@ -143,6 +143,8 @@ failed states cannot use the probe. Tests confirm no journal mutation or provide
 request during reconstruction. Focused phase/executor/packaging checks: 42 passes.
 It does not authorize reconciliation or resend and still needs the final trusted
 consent, backup and maintenance composition before executor use.
+Native run `47523248640` at `11230af` is active; confirm the explicit current-role
+and non-unknown rejection cases in its logs before claiming native coverage.
 
 The final trusted recovery/preflight composition and executable setup activation
 are still unfinished. The existing source includes authenticated review UI,

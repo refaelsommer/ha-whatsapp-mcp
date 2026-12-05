@@ -1008,8 +1008,10 @@ or cloud-visible management method exists.
   endpoint/source roots, UID access, artifact/profile provenance and host identity
   before activation. No live permissions are implied by the synthetic tests.
 - [x] Implement separate authenticated read-only maintenance status for root-file
-  readers and non-root owners, preserving modes/UIDs/SQLite ownership. Three local
-  protocol cases pass; Linux socket and real UID 65532 fixture acceptance pending.
+  readers and non-root owners, preserving modes/UIDs/SQLite ownership. All nine
+  status cases and the real UID 65532 fixture passed on amd64/arm64 in native run
+  `47464757883`, source `7918c3588282f773f3eff2d3d3442d479e9fdb5b`. Three protocol
+  cases also pass locally; Linux-only cases are not claimed as Mac acceptance.
 - [ ] Provision and activate the status endpoint through the existing maintenance
   daemon lifecycle, then wire the root observation reader with explicit credentials.
   These candidate mechanisms do not themselves prove deployed source coverage.

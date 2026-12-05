@@ -5428,9 +5428,11 @@ path remains available. The 1.5-second cooperative reader budget still applies;
 blocked filesystem operations cannot be forcibly interrupted by socket shutdown.
 No existing UID, file permission or participant credential is changed.
 
-Validation pending native execution: three local protocol tests pass; six Linux
-socket cases are skipped on Mac. Existing protocol/listener/composition checks
-pass locally. The new native fixture runs a real maintenance child as UID/GID
+Validation: three local protocol tests pass; six Linux socket cases are skipped
+on Mac. Native run `47464757883` passed all nine status tests and the cross-UID
+fixture on amd64 and arm64 for exact source
+`7918c3588282f773f3eff2d3d3442d479e9fdb5b`. Existing protocol/listener/composition
+checks also pass. The native fixture runs a real maintenance child as UID/GID
 65532 for each account and gateway, verifies it cannot read root-owned private
 files, and queries it from a root file reader. It also checks preserved 0600
 secret ownership, rejection of a second gate owner/wrong server UID and failure

@@ -77,3 +77,7 @@ source_url="" explicitly. Both apps restarted and both plugin descriptions and
 tool catalogs were refreshed. Dot discovery and delivery under this grant remain
 unverified. Base64 and protocol overhead count toward request limits; this
 single-call route does not cover the full 10 MB range or the planned 2 GB route.
+
+The owner subsequently confirmed receiving a PDF sent by Dot after the Personal A
+self-chat test prompt. Receipt ID, tool invocation and byte count were not supplied.
+Personal B delivery under the permanent grant and both 2 GB sends remain unverified.

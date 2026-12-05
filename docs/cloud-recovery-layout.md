@@ -159,3 +159,11 @@ same job for a valid identical retry, reject expired admission, and deny a
 replacement for the same uncertain file/recipient even under a renewed policy,
 new request key, filename and caption. Both accounts are covered; no network or
 live authorization is used.
+
+Media-ledger startup also checks existing `-journal`, `-wal` and `-shm` files
+before connecting to SQLite, following the rollout journal's existing rule.
+Linked, non-regular, non-private or wrong-owner sidecars are rejected without
+repair/deletion. Tests cover all five primary/lock/sidecar names with public
+modes, hard links, symlinks and FIFOs, and assert SQLite is never opened on those
+failures. Safe crash recovery still belongs to SQLite; this check is not a
+checkpoint, an archive-sidecar recovery strategy or permission to resume sends.

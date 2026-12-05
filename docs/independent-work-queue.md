@@ -2511,3 +2511,16 @@ Native run `47501921106` passed ARM64/AMD64. Its explicit UID 65532 step ran
 12 ledger, 9 integrity/restore, 6 ingress, 5 daemon and 5 supervisor tests per
 architecture, all passing without skips (`/tmp/wa-private-startup-native.log`).
 That run predates the newer media relationship and registration changes.
+
+### Media recovery sidecars checked before SQLite startup
+
+Restart-path review found that the rollout journal checked recovery sidecars
+before opening SQLite, while the media ledger checked only its main files.
+Media startup now validates `-journal`, `-wal` and `-shm` ownership, private modes,
+regular-file type and single-link status too. It preserves unsafe files for
+operator review and never silently removes them. The 20 unsafe-file subcases
+assert rejection before `sqlite3.connect`, preserving bytes/modes/link counts.
+All 12 ledger and 11 SQLite/restore tests pass locally. Native runs `47502241741`
+and `47502415598` were still active when checked; they were not restarted.
+Persistent installer reconstruction, trusted preflight and full live acceptance
+remain open. No notifications or changes to the installed apps.

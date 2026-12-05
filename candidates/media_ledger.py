@@ -45,18 +45,25 @@ class MediaLedger:
             info = path.lstat()
             if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid()
                     or stat.S_IMODE(info.st_mode) != 0o700): raise ValueError()
-            def private(fd):
-                info = os.fstat(fd)
+            def private(info):
                 if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
                         or info.st_nlink != 1 or stat.S_IMODE(info.st_mode) != 0o600):
                     raise ValueError()
+            # SQLite may inspect/replay sidecars during connect or the journal
+            # mode change. Validate them before SQLite can follow a link or
+            # modify another owner's file; never delete recovery state here.
+            for name in ('owner.lock','media.sqlite3','media.sqlite3-journal',
+                         'media.sqlite3-wal','media.sqlite3-shm'):
+                try: info = (path/name).lstat()
+                except FileNotFoundError: continue
+                private(info)
             flags = os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK
             self.owner = os.open(path / 'owner.lock', flags, 0o600)
-            private(self.owner)
+            private(os.fstat(self.owner))
             fcntl.flock(self.owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
             database = path / 'media.sqlite3'
             fd = os.open(database, flags, 0o600)
-            try: private(fd)
+            try: private(os.fstat(fd))
             finally: os.close(fd)
             self.db = sqlite3.connect(database, check_same_thread=False)
             self.db.row_factory = sqlite3.Row

@@ -6,6 +6,7 @@ import os
 import stat
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parents[1] / 'candidates'))
 from media_ledger import MediaLedger, TransferError
@@ -13,7 +14,7 @@ from media_ledger import MediaLedger, TransferError
 
 class MediaLedgerTests(unittest.TestCase):
     def test_existing_unsafe_files_are_rejected_without_permission_repair(self):
-        for name in ('owner.lock','media.sqlite3'):
+        for name in ('owner.lock','media.sqlite3','media.sqlite3-journal','media.sqlite3-wal','media.sqlite3-shm'):
             for defect in ('public','hardlink','symlink','fifo'):
                 with self.subTest(name=name,defect=defect),tempfile.TemporaryDirectory() as directory:
                     root=Path(directory);path=root/name;outside=root/'fixture'
@@ -24,7 +25,9 @@ class MediaLedgerTests(unittest.TestCase):
                         path.write_bytes(b'unchanged');path.chmod(0o644 if defect=='public' else 0o600)
                         if defect=='hardlink':os.link(path,outside)
                     before=path.lstat()
-                    with self.assertRaises(TransferError):MediaLedger(root)
+                    with patch('media_ledger.sqlite3.connect') as connect:
+                        with self.assertRaises(TransferError):MediaLedger(root)
+                        connect.assert_not_called()
                     after=path.lstat()
                     self.assertEqual((before.st_ino,before.st_mode,before.st_nlink),
                                      (after.st_ino,after.st_mode,after.st_nlink))

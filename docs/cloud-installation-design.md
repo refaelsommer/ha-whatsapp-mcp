@@ -2580,7 +2580,7 @@ password or backup was accessed. Live authorization,
 trusted provisioning, startup reconciliation and supported restore acceptance
 remain separate unfinished work.
 
-### Backup staging startup gate (candidate, native check pending)
+### Backup staging startup gate (native-tested, uninstalled)
 
 `reconcile_backup_staging(directory)` reuses the exclusive validated-directory
 lock and orphan checks without creating a new archive or requiring credentials.
@@ -2600,5 +2600,7 @@ at startup. The selected directory still requires trusted provisioning.
 
 Native HA tests now cover failed and cancelled startup and successful orphan
 cleanup before command registration, followed by the existing authenticated
-session/lifecycle tests. Native evidence is pending. The startup entry point has
-not been installed in Home Assistant; full integration bootstrap remains pending.
+session/lifecycle tests. Native run `47458899422` passed on `0f8ebe5` for
+ARM64 and AMD64, with startup PASS markers and all seven acquisition/staging
+tests passing. The startup entry point has not been installed in Home Assistant;
+full integration bootstrap remains pending.

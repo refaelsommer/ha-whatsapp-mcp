@@ -5153,3 +5153,10 @@ failure, cancellation, successful orphan cleanup and unchanged consent before
 running existing authenticated WebSocket/lifecycle tests. Native results pending.
 Trusted bootstrap/provisioning and actual HA installation remain unfinished; no
 production permissions, images or services changed and no notification was sent.
+
+Startup-gate native acceptance: `47458899422` passed on `0f8ebe5` for ARM64
+and AMD64. Both actual HA fixtures confirm failed/cancelled startup exposes no
+commands and successful cleanup precedes registration without consent/rollout.
+All seven staging tests and existing authentication/lifecycle/acquisition checks
+passed. Trusted integration provisioning and installation are still unfinished.
+No live HA access or notifications occurred.

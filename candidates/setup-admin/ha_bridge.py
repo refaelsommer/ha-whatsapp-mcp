@@ -1,7 +1,8 @@
 """Uninstalled HA 2026.12 command bridge; trusted integration setup only.
 
 The caller provides an already bound server controller. This module does not
-load credentials, construct grants, install apps or run anything at startup.
+load credentials, construct grants or install apps. Its opt-in startup entry
+point reconciles private backup staging without starting downloads or rollouts.
 """
 import asyncio
 from functools import partial

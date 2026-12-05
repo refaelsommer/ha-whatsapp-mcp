@@ -923,8 +923,10 @@ or cloud-visible management method exists.
   current acquisition code is not installed or exposed. Namespace deletion does
   not establish physical media erasure or operational recovery.
 - [x] Add explicit credential-free staging reconciliation and an async HA bridge
-  registration gate that awaits cleanup. Seven local staging cases pass. Native
-  failure/cancellation/success startup cases are pending; no live installation.
+  registration gate that awaits cleanup. Native run `47458899422` passed on
+  `0f8ebe5` for both architectures: failed/cancelled startup exposes no commands,
+  successful cleanup precedes registration, and seven staging cases pass. No
+  live installation.
 - [ ] Provision the trusted integration bootstrap to use the staging gate and
   bind operator credentials/backup selection. A helper alone is not deployed
   startup cleanup or verified recovery.

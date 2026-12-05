@@ -6954,3 +6954,8 @@ Fifteen local dispatch tests pass, including the three new approval/current-stat
 cases and consent loss during the read. Existing native workflow coverage includes
 this test file; native validation of this addition is pending. Full provider
 composition and persistent installer wiring remain unfinished.
+
+
+Approved-hold source `74806b1` is under native validation in run `47491197084`.
+The related local standby suite passed 89 tests (69 passed, 20 Linux/root skips).
+These are source/fixture results; no live parent request or HA notification was sent.

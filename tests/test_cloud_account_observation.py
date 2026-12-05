@@ -21,6 +21,13 @@ class ObservationTests(unittest.TestCase):
         self.assertEqual(report['maintenance'],self.facts['maintenance'])
         self.assertTrue(all(report[k] is False for k in ('snapshot_complete','live_barrier_verified','execution_authorized')))
         self.assertNotIn('x'*32,json.dumps(report));self.assertNotIn('x'*32,repr(self.rpc))
+    def test_held_supervision_counts_are_observed_without_barrier_authority(self):
+        for active,unknown in ((1,0),(0,1)):
+            self.facts['maintenance'].update(active=active,unknown=unknown)
+            report=self.client().observe()
+            self.assertEqual(report['maintenance'],self.facts['maintenance'])
+            self.assertFalse(report['live_barrier_verified']);self.assertFalse(report['execution_authorized'])
+
     def test_invalid_token_or_operation_never_reads(self):
         for token,body in [('y'*32,dict(operation='observe',nonce='a'*32)),('x'*32,dict(operation='drain',nonce='a'*32)),('x'*32,dict(operation='observe',nonce='a'*32,account='person-b')),('x'*32,dict(operation='observe',nonce='bad'))]:
             with self.assertRaises(AccountObservationError):self.rpc.call(token,json.dumps(body).encode())
@@ -49,7 +56,7 @@ class ObservationTests(unittest.TestCase):
         with self.assertRaises(AccountObservationError):self.client(duplicate).observe()
     def test_private_extra_fields_counts_and_unproven_barriers_denied(self):
         original=copy.deepcopy(self.facts)
-        for mutate in (lambda:self.facts.update(secret='never-return'),lambda:self.facts['maintenance'].update(active=True),lambda:self.facts['maintenance'].update(unknown=1),lambda:self.facts['maintenance'].update(extra='private')):
+        for mutate in (lambda:self.facts.update(secret='never-return'),lambda:self.facts['maintenance'].update(active=True),lambda:self.facts['maintenance'].update(unknown=-1),lambda:self.facts['maintenance'].update(extra='private')):
             self.facts=copy.deepcopy(original);mutate()
             with self.assertRaises(AccountObservationError) as error:self.client().observe()
             self.assertNotIn('private',str(error.exception))

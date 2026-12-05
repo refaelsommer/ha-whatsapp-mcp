@@ -1069,3 +1069,7 @@ or cloud-visible management method exists.
   Local assembled/lifecycle/binding/supervision tests pass; native pending.
 - [ ] Verify the assembled gateway root/non-root/TLS fixture natively, then
   complete trusted launcher/provisioning and explicit deployment acceptance.
+
+- [x] Fix held-supervision observation mismatch found by the native gateway
+  fixture; retain active/unknown counts and false authority flags. Regression
+  reproduced failure before the fix; corrected native acceptance pending.

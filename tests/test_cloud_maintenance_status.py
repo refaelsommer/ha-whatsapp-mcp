@@ -24,6 +24,17 @@ class StatusProtocolTests(unittest.TestCase):
         self.assertEqual(result['maintenance'],dict(phase='held',active=0,unknown=0,completed=0))
         self.assertFalse(result['execution_authorized']);self.assertFalse(result['live_barrier_verified'])
         self.assertNotIn('initial_setup',json.dumps(result));self.assertEqual(self.gate.status()['phase'],'held')
+    def test_real_held_gate_supervision_is_visible_and_still_denies_admission(self):
+        from cloud_maintenance_gate import MaintenanceError
+        self.gate.begin_supervision('runtime_fixture')
+        body=json.dumps(dict(operation='status',nonce='a'*32)).encode()
+        result=json.loads(self.rpc.call('t'*32,body))
+        self.assertEqual(result['maintenance']['phase'],'held')
+        self.assertEqual(result['maintenance']['active'],1)
+        self.assertFalse(result['live_barrier_verified'])
+        with self.assertRaises(MaintenanceError):self.gate.admit('write_fixture','original_call')
+        self.gate.finish('runtime_fixture')
+
     def test_wrong_token_mutations_account_selection_and_duplicate_fields_denied(self):
         before=self.gate.status()
         for token,body in [('x'*32,b'{"operation":"status","nonce":"'+b'a'*32+b'"}'),

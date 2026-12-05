@@ -44,7 +44,8 @@ def _maintenance(state):
     if type(state) is not dict or set(state)!={'phase','active','unknown','completed'}:raise ValueError()
     if state['phase'] not in ('open','draining','held'):raise ValueError()
     if any(type(state[k]) is not int or not 0<=state[k]<=1000000 for k in ('active','unknown','completed')):raise ValueError()
-    if state['phase']=='held' and (state['active'] or state['unknown']):raise ValueError()
+    # Supervision tickets may exist while admission is held. Preserve counters;
+    # phase alone is never proof of quiescence or a verified barrier.
     return dict(state)
 
 

@@ -830,3 +830,15 @@ checks because HA could not initialize the frontend dependency. Panel acceptance
 is therefore still pending; the focused setup-UI workflow diagnoses this without
 running any live integrations. Initial credential setup and execution/recovery
 activation remain separate unfinished installer work.
+
+
+Native setup run `47509656426` at source `4579ebd` passed on ARM64 and AMD64.
+The earlier failures were fixture bootstrap omissions: actual HA auth requires
+its device registry to be loaded first. The corrected fixture uses real HA auth,
+frontend and config-entry lifecycle code. It verifies provisioned empty entries,
+duplicate denial, disabled execution, admin-only panel registration, exact asset
+handlers, unload cleanup and panel collision/replacement preservation. All five
+local provisioning tests also passed in each native container. The full local
+suite passed 1,104 tests (76 platform skips). Real loopback HTTP route checks are
+being added; actual HA frontend browser rendering remains unverified. No live
+integration or permissions were changed.

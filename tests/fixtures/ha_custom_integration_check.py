@@ -20,6 +20,7 @@ from homeassistant.config_entries import ConfigEntries, ConfigEntry, ConfigEntry
 from homeassistant import auth, loader
 from homeassistant.components import frontend
 from aiohttp import web
+from aiohttp.test_utils import TestClient, TestServer
 from homeassistant.helpers import device_registry, entity_registry, issue_registry
 
 
@@ -36,6 +37,7 @@ async def main():
         journal_module=importlib.import_module(package+'cloud_rollout_journal')
         approval_module=importlib.import_module(package+'cloud_rollout_executor')
         hass=HomeAssistant(directory)
+        http_client=None
         try:
             loader.async_setup(hass)
             hass.config_entries=ConfigEntries(hass,{})
@@ -118,6 +120,17 @@ async def main():
                     revision=next(iter(asset_view._revisions))
                     response=await asset_view.get(None,revision,'panel.mjs')
                     assert response.body and response.content_type=='text/javascript'
+                    if http_client is None:
+                        http_client=TestClient(TestServer(hass.http.app))
+                        await http_client.start_server()
+                    asset_url='/api/whatsapp_cloud_setup/assets/'+revision+'/panel.mjs'
+                    async with http_client.get(asset_url) as served:
+                        assert served.status==200,served.status
+                        assert await served.read()==response.body
+                        assert served.headers['X-Content-Type-Options']=='nosniff'
+                    for filename in ('bootstrap.json','private.txt'):
+                        async with http_client.get(asset_url.rsplit('/',1)[0]+'/'+filename) as denied:
+                            assert denied.status==404,denied.status
                     for name in ('bootstrap.json','../bootstrap.json','private.txt'):
                         try:await asset_view.get(None,revision,name)
                         except web.HTTPNotFound:pass
@@ -135,6 +148,8 @@ async def main():
                     try:await asset_view.get(None,revision,'panel.mjs')
                     except web.HTTPNotFound:pass
                     else:raise AssertionError('Unloaded frontend bytes retained')
+                    async with http_client.get(asset_url) as unloaded:
+                        assert unloaded.status==404,unloaded.status
                 frontend.async_register_built_in_panel(hass,'custom',frontend_url_path=panel_api.PANEL_PATH,
                     sidebar_title='Unrelated fixture',require_admin=True)
                 foreign=hass.data[frontend.DATA_PANELS][panel_api.PANEL_PATH]
@@ -199,6 +214,7 @@ async def main():
             assert not any(str(key).startswith(DOMAIN+'/') for key in hass.data.get('websocket_api',{}))
             print('HA custom integration: actual loader, entry manager setup/unload/reload and unprovisioned denial PASS')
         finally:
+            if http_client is not None:await http_client.close()
             if hass.state is not CoreState.stopped:await hass.async_stop(force=True)
             sys.path.remove(str(root))
 

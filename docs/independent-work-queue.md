@@ -19,7 +19,10 @@ failed on both architectures: graph resolution passed, but frontend setup still
 failed. Run `47509405325` at `a4b471b` enables offline setup logging to reveal
 the initialization cause: the fixture omitted HA auth initialization, so HTTP
 failed before frontend setup. The fixture now initializes the real auth manager;
-a corrected native result is still required. No live UI is installed.
+corrected run `47509656426` at `4579ebd` passed both architectures, including
+all panel lifecycle checks and five provisioning tests. The full local suite
+passed 1,104 tests (1,028 passed, 76 platform skips). A follow-up fixture adds
+real loopback HTTP route checks beyond the direct handlers. No live UI is installed.
 A local stdin-only review provisioner now composes the journal, pinned inspection
 descriptor and final bootstrap without remote calls or execution authority. Five
 local tests pass; it requires existing private provider configurations, preserves

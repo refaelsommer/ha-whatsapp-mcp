@@ -14,6 +14,10 @@ no questions or blocked status while independent work remains.
   Focused controller/inspection/build regression passed 35 tests. Added a native
   HA lifecycle fixture for binding/frozen-client/no-startup-write verification;
   this fixture is pending execution. Final executor preflight remains unfinished.
+  Source `b5e4858` is pushed; native validation is running as `47526227506`.
+- Native preparation run `47525673187` at `81dd783` passed ARM64 and AMD64;
+  both logs confirm preparation composes evidence/callback/durable-dispatch
+  without sending. Log: `/tmp/wa-replacement-preparation-native-pass.log`.
 - Integrated synthetic replacement flow now covers all three roles using real
   private journal/consent, parent identity protocol, callback TLS listeners,
   phase-bound preparation and durable dispatch/reconciliation. Each replacement

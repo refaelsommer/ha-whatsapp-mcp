@@ -901,3 +901,7 @@ or cloud-visible management method exists.
   hard resource enforcement and live provenance remain to integrate. Synthetic
   cases include damaged archives, unsafe/duplicate members, bad hashes, input
   permissions, expansion/member/time limits and no plaintext output files.
+- [x] Implement a Linux child-process wrapper with bounded anonymous IPC, generic
+  errors, minimal environment, CPU/address-space/core/file-growth limits and
+  parent wall timeout/process-group cleanup. Four local tests pass; the Linux
+  resource test is skipped on macOS. Native profile/resource checks are pending.

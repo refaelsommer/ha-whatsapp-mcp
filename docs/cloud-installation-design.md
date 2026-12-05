@@ -2478,3 +2478,27 @@ A missing `seekable()` delegation in the checked reader was found and corrected
 by the encrypted-member rewind case; the regression also passes locally. The
 fixture asserts that no extracted plaintext files remain. These are synthetic
 archive checks, not real backup acquisition, hard process-limit or restore tests.
+
+### Backup verifier child process (candidate, native verification pending)
+
+`scripts/cloud_backup_worker.py` wraps the archive core in a dedicated Linux
+Python child. Password and request data use a bounded anonymous stdin pipe, not
+arguments, environment variables or temporary files. Only bounded JSON evidence
+can return; stderr is discarded and failures are generic. The parent concurrently
+services both pipes, limits each direction to 16 KiB, enforces a wall deadline,
+and kills the process group on failure/exit. A child holding inherited pipe FDs
+cannot extend that deadline. Defaults are 120 seconds wall time, 60 CPU seconds
+and 512 MiB virtual address space; configured ceilings are 300 seconds and 1 GiB.
+The child disables core dumps and regular-file growth and applies CPU/address
+space limits before importing the archive parser or cryptography library.
+
+This is resource containment, **not a security sandbox** or a trusted acquisition
+channel. It does not remove filesystem/network access, authenticate the expected
+hash, prove restore usability, or grant rollout permission. Linux uninterruptible
+kernel I/O may delay process reaping despite SIGKILL; the parent never waits
+indefinitely or turns that condition into successful evidence. No claim of secure
+memory erasure is made. No worker is wired into live HA yet.
+
+Local pipe/deadline/failure tests pass; Linux resource enforcement and six real
+archive profiles are covered by the native CI candidate and remain pending until
+that run finishes.

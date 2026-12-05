@@ -16,6 +16,7 @@ import tempfile
 import sys
 sys.path.insert(0,'/verification/scripts')
 from cloud_backup_archive import verify_backup_archive, BackupArchiveError
+from cloud_backup_worker import verify_backup_in_worker
 
 from securetar import SecureTarArchive, SecureTarFile
 
@@ -105,6 +106,8 @@ def main():
                         trace=trace.tb_next
                     print('Synthetic verifier failure',mode,compressed,type(cause).__name__,lines,flush=True)
                     raise
+                worker_report=verify_backup_in_worker(path,'fixture',bindings,hashlib.sha256(path.read_bytes()).hexdigest(),password=PASSWORD if protected else None)
+                assert worker_report==report
                 assert report['authenticated_encryption_verified']==(protected and cipher==3)
                 assert not report['recovery_verified'] and not report['execution_authorized']
                 assert not report['plaintext_written']
@@ -166,6 +169,7 @@ def main():
         assert len(list(root.iterdir()))==9
         assert all(p.is_file() and p.suffix=='.tar' for p in root.iterdir())
     assert not root.exists()
+    print('Bound backup process: plain/v2/v3 profiles match in hard-limited worker PASS')
     print('Bound backup verifier: all required payloads, private input/hash, expansion/member/deadline limits and generic failures PASS')
     print('Pinned SecureTar: plain/v2/v3 compressed/uncompressed three-app reads, wrong password, second-member corruption/truncation and fixture cleanup PASS')
 

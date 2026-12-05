@@ -5084,3 +5084,14 @@ The verifier core is implemented and tested, but hard process resource limits,
 trusted acquisition/key input, preflight evidence binding and approved live restore
 acceptance remain unfinished. No installed version, credential, permission, backup
 or WhatsApp operation was changed, and no notifications were sent.
+
+### Backup verification process boundary candidate
+
+Added `cloud_backup_worker.py` without installing it or touching live HA. The
+worker keeps secrets off command lines/environment/files, bounds IPC and imposes
+CPU, address-space and wall limits around the existing verifier. Local process
+failure tests pass. Native CI now exercises all six archive profiles through the
+worker plus actual Linux resource exhaustion. Native results are pending; trusted
+acquisition and restore evidence remain separate unfinished requirements. Existing
+apps, tunnels, permissions and advertised versions remain unchanged. No HA
+notifications were sent, per the owner's instruction.

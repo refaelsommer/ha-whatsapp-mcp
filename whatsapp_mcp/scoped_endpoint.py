@@ -145,6 +145,11 @@ def configured_catalog(routes, profiles=None, approvals=None):
                 raise ValueError('Upload reporting requires a native account')
             from upload_progress import UploadProgress
             endpoint = UploadProgress(approvals.accounts).bind(endpoint)
+        if 'drive_begin_with_progress' in permitted:
+            if approvals is None or 'url' in route:
+                raise ValueError('Progress notices require a native account')
+            from scoped_progress import bind as bind_progress
+            endpoint = bind_progress(endpoint, approvals.accounts)
         if 'resolve_chat_by_name' in permitted:
             if approvals is None or 'url' in route:
                 raise ValueError('Named lookup requires an account-local archive')

@@ -4,6 +4,9 @@ import sys
 import unittest
 from unittest.mock import Mock
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'whatsapp_mcp'))
+from accounts import Accounts
+from cloud_catalog import AccountEndpoint
+from scoped_progress import bind, BEGIN, SYNC
 from transfer_notice import TransferNotices, EditWindowClosed
 
 
@@ -32,6 +35,38 @@ class NoticesTest(unittest.TestCase):
             update(media_state='succeeded',receipt='mediaReceipt')
             self.assertEqual(provider.send.call_count,2)
             provider.send.assert_called_with('job','🤖 ✅ נמסר ל-WhatsApp')
+
+    def test_gateway_binds_recipient_and_edits_only_its_receipt(self):
+        with TemporaryDirectory() as folder:
+            accounts=Accounts(Path(folder))
+            ref=accounts.add('Example','generation')
+            job='media_'+'a'*32
+            writes=[]
+            def upstream(tool,args):
+                if tool in ('send_message','edit_message'):
+                    writes.append((tool,args))
+                    value=dict(id='notice',chat_jid='chat',from_me=True)
+                elif tool=='drive_status':
+                    value=dict(job=job,media_state='succeeded',receipt='document')
+                else:
+                    value=dict(job=job,upload_percent=20)
+                return dict(structuredContent=value)
+            required={'drive_begin','drive_commit','drive_status','drive_report_upload','send_message','edit_message'}
+            gateway=bind(AccountEndpoint(ref,required|{BEGIN,SYNC},lambda:[],upstream),accounts)
+            args=dict(recipient='chat',progress_language='en',reply_to='source')
+            gateway.call_tool(BEGIN,args)
+            gateway.call_tool(BEGIN,args)
+            gateway.call_tool('drive_report_upload',dict(job=job,acknowledged_bytes=20))
+            gateway.call_tool('drive_status',dict(job=job))
+            self.assertEqual(len(writes),2)
+            gateway.call_tool(SYNC,dict(job=job))
+            gateway.call_tool(SYNC,dict(job=job))
+            self.assertEqual(len(writes),3)
+            self.assertEqual(writes[0][1]['reply_to'],'source')
+            for tool,edit in writes[1:]:
+                self.assertEqual((tool,edit['chat_jid'],edit['message_id']),('edit_message','chat','notice'))
+            with self.assertRaises(ValueError):
+                bind(AccountEndpoint(ref,required-{'edit_message'},lambda:[],upstream),accounts)
 
     def test_restart_after_uncertain_send(self):
         with TemporaryDirectory() as folder:

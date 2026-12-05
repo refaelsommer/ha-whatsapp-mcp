@@ -1,0 +1,106 @@
+"""Progress notices using the account's existing scoped WhatsApp endpoint."""
+from contextlib import closing
+from copy import deepcopy
+import hashlib
+import re
+import sqlite3
+
+from cloud_catalog import AccountEndpoint
+from transfer_notice import TransferNotices, EditWindowClosed
+
+BEGIN = 'drive_begin_with_progress'
+SYNC = 'drive_sync_progress'
+
+
+class ScopedNoticeProvider:
+    def __init__(self, db_path, endpoint):
+        self.database, self.endpoint = db_path, endpoint
+        with closing(sqlite3.connect(db_path)) as db, db:
+            db.execute('CREATE TABLE IF NOT EXISTS notice_targets '
+                       '(job TEXT PRIMARY KEY, recipient TEXT NOT NULL, reply_to TEXT NOT NULL)')
+
+    def target(self, job):
+        with closing(sqlite3.connect(self.database)) as db:
+            row = db.execute('SELECT recipient,reply_to FROM notice_targets WHERE job=?',(job,)).fetchone()
+        if not row:
+            raise ValueError('Unknown progress job')
+        return row
+
+    def send(self, job, text):
+        jid, quote = self.target(job)
+        response = self.endpoint.call_tool('send_message',dict(recipient=jid,reply_to=quote,text=text))
+        message = response.get('structuredContent') or {}
+        if response.get('isError') or message.get('chat_jid') != jid or message.get('from_me') is not True:
+            raise RuntimeError('Progress message receipt unconfirmed')
+        return message.get('id')
+
+    def edit(self, job, receipt, text):
+        jid, _ = self.target(job)
+        response = self.endpoint.call_tool('edit_message',dict(chat_jid=jid,message_id=receipt,text=text))
+        message = response.get('structuredContent') or {}
+        if response.get('isError') and message.get('error_code') == 'EDIT_WINDOW_CLOSED':
+            raise EditWindowClosed()
+        if (response.get('isError') or message.get('chat_jid') != jid or message.get('id') != receipt
+                or message.get('from_me') is not True):
+            raise RuntimeError('Progress edit unconfirmed')
+
+
+def bind(endpoint, accounts):
+    required = {'drive_begin','drive_commit','drive_status','drive_report_upload','send_message','edit_message'}
+    if not required <= endpoint.allowed_tools:
+        raise ValueError('Existing scoped send, edit and Drive operations required')
+
+    def discover():
+        tools = endpoint.list_tools()
+        if not required <= {t['name'] for t in tools}:
+            return tools
+        tool = deepcopy(next(t for t in tools if t['name']=='drive_begin'))
+        tool.update(name=BEGIN,description='Begin a Drive transfer and request quoted progress notices in its destination.')
+        schema = tool['inputSchema']
+        schema['properties'].update(progress_language={'type':'string','enum':['en','he']},
+                                    reply_to={'type':'string','minLength':1,'maxLength':128})
+        schema['required'].extend(['progress_language','reply_to'])
+        sync = deepcopy(next(t for t in tools if t['name']=='drive_status'))
+        sync.update(name=SYNC,description='Update this opted-in transfer notice from current account-local progress and delivery status.')
+        sync.pop('annotations',None)
+        return [*tools,tool,sync]
+
+    def call(name,args):
+        if name not in (BEGIN,SYNC,'drive_report_upload','drive_commit'):
+            return endpoint.call_tool(name,args)
+        generation = accounts.generation(endpoint.ref)
+        if not generation or endpoint.ref in accounts.deleting():
+            raise ValueError('Account unavailable')
+        path = accounts.directory(endpoint.ref) / ('notices-'+hashlib.sha256(generation.encode()).hexdigest()+'.sqlite')
+        provider = ScopedNoticeProvider(path,endpoint)
+        notices = TransferNotices(path,provider)
+        if name==BEGIN:
+            native = dict(args)
+            language = native.pop('progress_language',None)
+            quote = native.pop('reply_to',None)
+            if language not in ('en','he') or not isinstance(quote,str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,128}',quote):
+                raise ValueError('Invalid notice options')
+            response = endpoint.call_tool('drive_begin',native)
+            status = response.get('structuredContent') or {}
+            job = status.get('job')
+            if response.get('isError') or not isinstance(job,str) or not re.fullmatch(r'media_[0-9a-f]{32}',job):
+                return response
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute('INSERT OR IGNORE INTO notice_targets VALUES (?,?,?)',(job,native['recipient'],quote))
+            if provider.target(job)!=(native['recipient'],quote):
+                raise ValueError('Progress binding conflict')
+            notices.enable(job,language)
+            status = dict(job=job,upload_percent=0)
+        else:
+            response = endpoint.call_tool('drive_status' if name==SYNC else name,args)
+            status = response.get('structuredContent') or {}
+            job = args.get('job')
+        if not response.get('isError') and job and accounts.generation(endpoint.ref)==generation:
+            try:
+                notices.update(job,status)
+            except (RuntimeError, OSError, ValueError, sqlite3.Error):
+                # Return the media operation's original result, especially its upload URL.
+                # The durable reservation prevents resending an uncertain notice.
+                pass
+        return response
+    return AccountEndpoint(endpoint.ref,endpoint.allowed_tools,discover,call)

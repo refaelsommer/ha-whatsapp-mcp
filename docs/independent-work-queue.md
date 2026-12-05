@@ -1797,3 +1797,9 @@ checks and real TLS local tests. See [client contract](ha-cloud-implementation-p
 Next: verify actual Go-handler/Python-client interoperability, then private startup
 wiring without granting general MCP calls during maintenance. Named Docker native
 run `47491549465` passed both architectures.
+
+
+The Go private health handler passed both native architectures (`47491788934`).
+A real Go-TLS-server/Python-client interoperability fixture is now prepared for
+both accounts; [scope and pending evidence](ha-cloud-implementation-plan.md#cross-language-private-health-acceptance--prepared).
+Private startup/provisioning and production preflight composition remain open.

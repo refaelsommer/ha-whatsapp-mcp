@@ -7069,3 +7069,22 @@ private provisioning/startup and production phase-aware preflight remain open.
 
 The separate exact-name Docker transport native run `47491549465` passed on both
 architectures, including its real Unix-socket replacement-collector composition.
+
+
+## Cross-language private health acceptance — prepared
+
+The standalone Go handler native run `47491788934` passed on both architectures;
+all three handler tests compiled and passed. The original local limitation (no Go
+compiler) remains, but it no longer leaves that source uncompiled/unverified.
+
+A new native fixture starts the real Go handler with `httptest.NewTLSServer` and
+launches the actual Python `OperatorHealthClient` using only the fixture server's
+certificate. Both account cases perform two successful status reads, reject a
+foreign account's response, and reject a wrong credential. Callback counts ensure
+no retry or unauthorized callback occurs. Each subprocess has a 30-second ceiling.
+The fixture uses synthetic metadata only, no WhatsApp backend or live credential.
+
+Native HA workflow runs this test explicitly with the client source path. Other
+Go suites skip this fixture unless its explicit environment switch is supplied;
+that skip is not interoperability acceptance. Execution of the new cross-language
+test remains pending. Neither handler nor client is configured on live HA.

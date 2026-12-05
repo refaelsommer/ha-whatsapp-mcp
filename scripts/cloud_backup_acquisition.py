@@ -178,3 +178,22 @@ def acquire_backup_review(token, backup_slug, bindings, *, directory, location,
         return result
     except Exception:
         raise BackupAcquisitionError('Bound backup acquisition unavailable or inconsistent') from None
+
+
+def acquire_approved_backup_review(token, backup_slug, bindings, *, source, directory,
+                                   location, created_after, created_before, password, stop=None):
+    """Pin approved parent/cycle/config evidence across the entire backup read.
+
+    Source sessions span both fresh file collections. Matching file bytes alone
+    must not hide a revoked/replaced maintenance hold between those collections.
+    This retains the underlying verifier's non-authoritative recovery flags.
+    """
+    from cloud_approved_recovery import ApprovedRecoveryCollection
+    try:
+        if type(source) is not ApprovedRecoveryCollection: raise ValueError()
+        with source.session(stop=stop) as collect:
+            return acquire_backup_review(token, backup_slug, bindings, directory=directory,
+                location=location, created_after=created_after, created_before=created_before,
+                password=password, source_manifest=collect)
+    except Exception:
+        raise BackupAcquisitionError('Approved backup acquisition unavailable or changed') from None

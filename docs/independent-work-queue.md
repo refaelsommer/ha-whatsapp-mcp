@@ -2169,3 +2169,23 @@ Native config run `47498784753` passed both architectures. New approved-source
 native validation is pending. Final operator backup/preflight composition,
 persistent trusted activation and production acceptance remain unfinished. No
 live WhatsApp calls, deployments, permissions or HA notifications changed.
+
+
+### Backup-wide approved-source continuity
+
+Closed a composition gap: separate pre/post source calls could individually have
+valid holds and identical files while the approved parent hold changed between
+calls. `ApprovedRecoveryCollection.session()` now retains the same approved
+parent/cycle/protected-state evidence across all source passes in one backup
+operation. `acquire_approved_backup_review` holds this session around the existing
+private download/verify/cleanup flow. Callback reuse after session exit or from a
+different thread is denied. Each pass still starts fresh jobs; cached source
+results are not reused. Recovery/execution flags remain false until the remaining
+provenance, completeness and restore checks establish actual recoverability.
+
+Six approved-source tests pass, including changed-hold rejection between otherwise
+matching collections and a backup adapter that performs both fresh passes in one
+session. Backup suite: 28 tests, 27 passed and one Linux skip; two package tests
+pass. Candidate-startup native run `47498962089` passed both architectures. New
+session/acquisition native validation is pending. Final operator/preflight wiring
+and trusted production activation remain open. No live changes or HA notifications.

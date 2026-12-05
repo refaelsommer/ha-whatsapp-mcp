@@ -45,6 +45,33 @@ class ApprovedRecoveryTests(unittest.TestCase):
                 with self.assertRaises(RecoveryCollectionError):self.collector()
             self.fixture.assert_released()
 
+    def test_session_rejects_hold_replacement_between_matching_file_collections(self):
+        changed=copy.deepcopy(self.evidence)
+        changed['parent_holds']['person-a']['runtime_id']='b'*64
+        with patch.object(self.preservation,'observe_approved_holds',side_effect=[self.evidence,self.evidence,changed]):
+            with self.assertRaises(RecoveryCollectionError):
+                with self.collector.session() as collect:
+                    self.assertEqual(set(collect()),set(ROLES))
+                    collect()
+        self.fixture.assert_released()
+        self.assertEqual(len(self.fixture.calls),3)
+        with self.assertRaises(RecoveryCollectionError):collect()
+
+    def test_backup_adapter_keeps_one_session_across_both_sources(self):
+        from cloud_backup_acquisition import acquire_approved_backup_review
+        seen=[]
+        def acquire(*args,**kwargs):
+            collect=kwargs['source_manifest'];seen.append(collect)
+            self.assertEqual(collect(),collect())
+            return dict(recovery_verified=False)
+        with patch.object(self.preservation,'observe_approved_holds',return_value=self.evidence) as observe, \
+             patch('cloud_backup_acquisition.acquire_backup_review',side_effect=acquire):
+            value=acquire_approved_backup_review('token','fixture',{},source=self.collector,
+                directory='/private',location='local',created_after=1,created_before=2,password='fixture')
+        self.assertFalse(value['recovery_verified']);self.assertEqual(observe.call_count,4)
+        self.assertEqual(len(self.fixture.calls),6);self.fixture.assert_released()
+        with self.assertRaises(RecoveryCollectionError):seen[0]()
+
     def test_missing_approval_prevents_any_job(self):
         with patch.object(self.preservation,'observe_approved_holds',side_effect=ValueError()):
             with self.assertRaises(RecoveryCollectionError):self.collector()

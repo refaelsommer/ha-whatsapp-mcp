@@ -1,4 +1,5 @@
 """Bind backup source collection to fresh owner-approved stopped-parent evidence."""
+from contextlib import contextmanager
 import copy
 import threading
 
@@ -26,10 +27,13 @@ class ApprovedRecoveryCollection:
         self._preservation = preservation
         self._lock = threading.Lock()
 
-    def __call__(self, *, stop=None):
+    @contextmanager
+    def session(self, *, stop=None):
         if not self._lock.acquire(blocking=False):
             raise RecoveryCollectionError('Approved recovery collection already active')
         first = None
+        active = True
+        owner_thread = threading.get_ident()
         try:
             def cycles():
                 nonlocal first
@@ -40,8 +44,17 @@ class ApprovedRecoveryCollection:
                 if first is None: first = copy.deepcopy(stable)
                 elif stable != first: raise ValueError()
                 return {role: evidence['components'][role]['maintenance_cycle_digest'] for role in ROLES}
-            return RecoveryCollection(self._clients, cycles)(stop=stop)
+            def collect():
+                if not active or threading.get_ident() != owner_thread:
+                    raise RecoveryCollectionError('Recovery session closed')
+                return RecoveryCollection(self._clients, cycles)(stop=stop)
+            yield collect
         except Exception:
             raise RecoveryCollectionError('Approved recovery source unavailable or changed') from None
         finally:
+            active = False
             self._lock.release()
+
+    def __call__(self, *, stop=None):
+        with self.session(stop=stop) as collect:
+            return collect()

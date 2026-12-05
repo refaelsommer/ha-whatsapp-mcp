@@ -84,8 +84,8 @@ clear operation-owned credential references and suppress private thread errors.
 The deterministic regression failed before the fix and passes afterward.
 Focused operation/controller/acquisition/packaging regression: 40 passes.
 These later fault fixes are not covered by the earlier 1,162-test full-suite run.
-Native fault-regression run `47522036959` at `3ec7909` is active on both
-architectures. Follow this handle separately from continuity run `47521726455`.
+Native fault-regression run `47522036959` at `3ec7909` passed both architectures;
+logs explicitly contain worker exit, worker startup and watchdog startup cases.
 
 Mixed-version inspection is implemented in candidate source: trusted original
 and target descriptors are frozen into the HA operator, and every read derives
@@ -93,7 +93,8 @@ exact per-role image/profile expectations from its live journal. Pending uses
 original artifacts; verify/verified uses target artifacts. In-flight, unknown
 and failed states are denied, with unchanged endpoints/names/socket bindings.
 The original private Docker descriptor must still match. Local inspection and
-packaging checks: 26 passes. Native lifecycle validation is pending. Target
+packaging checks: 26 passes. Native lifecycle run `47522421560` at `3cb7fe9`
+is active; retain this handle until terminal results. Target
 descriptor persistence, uncertain-operation reconciliation, maintenance/backup
 composition and final preflight remain unfinished; no live capability is enabled.
 

@@ -106,6 +106,17 @@ denied. Local bootstrap/inspection/packaging checks: 21 passes. Native HA restar
 coverage is running as `47522625940` at `a389bef`; retain that handle and verify
 the paired-descriptor restart marker. No live files were provisioned.
 
+Combined setup version 2 now optionally consumes reviewed `target_profiles`,
+derives catalog-bound target images, validates both descriptors before writes,
+and provisions both pins plus the disabled bootstrap. Direct private review
+version 2 also supports a target descriptor. Original Docker/provider files
+remain unchanged. Pair validation is shared by provisioning and phase reads;
+bad endpoint/profile inputs are rejected before output, and second-descriptor
+failure leaves retained state without a bootstrap. Local focused regression:
+38 tests, 31 passes and seven root-only skips. New root combined-path test and
+native lifecycle checks remain pending. Final maintenance/backup preflight and
+uncertain-operation reconciliation are still unfinished; nothing was deployed.
+
 The final trusted recovery/preflight composition and executable setup activation
 are still unfinished. The existing source includes authenticated review UI,
 private provisioning, collectors, journals and approval controls; the installed

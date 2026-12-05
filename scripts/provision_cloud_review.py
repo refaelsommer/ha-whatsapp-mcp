@@ -11,7 +11,7 @@ import sys
 
 from cloud_artifact_check import unique_pairs
 from cloud_operator_bootstrap import DIRECTORY, _parent, initialize_review_bootstrap
-from cloud_operator_inspection_config import open_operator_inspection, initialize_inspection_configuration
+from cloud_operator_inspection_config import open_operator_inspection, initialize_inspection_configuration, review_inspection_pair
 from cloud_rollout_journal import RolloutJournal, identifier, rollout_spec
 from cloud_observation_service import _private_directory
 from cloud_maintenance_provision import _sync
@@ -25,8 +25,8 @@ def provision_review(document):
     journal=None
     try:
         document=copy.deepcopy(document)
-        if (type(document) is not dict or set(document)!=FIELDS
-                or type(document['version']) is not int or document['version']!=1
+        if (type(document) is not dict or type(document.get('version')) is not int or document['version'] not in (1,2)
+                or set(document)!=(FIELDS if document['version']==1 else FIELDS|{'inspection_target_configuration'})
                 or not identifier(document['entry_unique_id'])
                 or type(document['ha_config_directory']) is not str):raise ValueError()
         root=Path(document['ha_config_directory'])
@@ -39,6 +39,10 @@ def provision_review(document):
             raise ValueError()  # Includes partial state and dangling links.
         snapshot,bindings,platform=document['snapshot'],document['bindings'],document['platform']
         rollout_spec(snapshot,bindings,platform)
+        target=None
+        if document['version']==2:
+            _,target,_,_=review_inspection_pair(document['inspection_configuration'],document['inspection_target_configuration'],
+                snapshot=snapshot,bindings=bindings,platform=platform)
         # Validate all existing private providers before creating any output.
         # Construction performs local reads only, never a remote inspection.
         open_operator_inspection(document['inspection_configuration'],snapshot=snapshot,
@@ -52,10 +56,16 @@ def provision_review(document):
         descriptor=state/'inspection'
         digest=initialize_inspection_configuration(descriptor,document['inspection_configuration'],
             snapshot=snapshot,bindings=bindings,platform=platform)
+        target_bootstrap={}
+        if target is not None:
+            target_descriptor=state/'target-inspection'
+            target_digest=initialize_inspection_configuration(target_descriptor,target,
+                snapshot=snapshot,bindings=bindings,platform=platform)
+            target_bootstrap=dict(inspection_target_directory=target_descriptor,inspection_target_digest=target_digest)
         if _parent(root)!=parent_identity or _private_directory(state)!=state_identity:raise ValueError()
         initialize_review_bootstrap(bootstrap,entry_unique_id=document['entry_unique_id'],
             journal_directory=journal_path,staging_directory=stage,platform=platform,
-            inspection_directory=descriptor,inspection_digest=digest)
+            inspection_directory=descriptor,inspection_digest=digest,**target_bootstrap)
         return dict(result='review_provisioned',integration_installed=False,entry_registered=False,
                     execution_authorized=False,live_scope_authorized=False)
     except Exception:

@@ -1145,6 +1145,22 @@ Restart validates both descriptors and reconstructs the mixed-version reader,
 but retains the deliberately disabled, expired review approval. It never revives
 consent, starts a download or resumes an update. No credentials enter this file.
 
-This is candidate read-only inspection wiring. Automated provisioning of the
-reviewed target descriptor, handling uncertain-operation reconciliation and composing approved maintenance,
+Combined setup document version 2 now optionally accepts `providers.target_profiles`,
+an exact `person-a`, `person-b`, `gateway` map of independently reviewed 64-character
+lowercase hexadecimal profile digests. The existing `recovery` field remains
+required. Version 1 does not accept this option. The command derives target image
+config digests and bundle identities from the selected catalog target while
+preserving original endpoints, container names and private provider files. It
+validates the full original/target pair before any provisioning write and creates
+both pinned descriptors before publishing the disabled bootstrap. Invalid target
+profiles or changed endpoint bindings create no setup output; partial failures
+retain state and block automatic retry.
+
+For already-provisioned private providers, `provision_cloud_review` document
+version 2 adds exactly `inspection_target_configuration` to the version-1 fields.
+It checks the pair before writing and creates the same two descriptors/bootstrap.
+Neither command calculates trustworthy runtime profiles from a version string
+or creates new service credentials.
+
+This is candidate read-only inspection wiring. Handling uncertain-operation reconciliation and composing approved maintenance,
 backup and final execution checks remain separate unfinished integration work.

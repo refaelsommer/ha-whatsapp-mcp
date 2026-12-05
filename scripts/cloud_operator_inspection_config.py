@@ -76,6 +76,26 @@ def open_operator_inspection(configuration, *, snapshot, bindings, platform):
         raise ValueError('Private operator inspection reconstruction unavailable') from None
 
 
+def review_inspection_pair(configuration,target_configuration,*,snapshot,bindings,platform):
+    """Validate against the local artifact catalog; no private-provider access."""
+    before,_,hosts,names=_review(configuration,snapshot,bindings,platform)
+    after,_,target_hosts,target_names=_review(target_configuration,snapshot,bindings,platform)
+    changing={'expected_profiles','expected_bundles','docker_reviewed'}
+    if (any(before[k]!=after[k] for k in FIELDS-changing)
+            or hosts!=target_hosts or names!=target_names
+            or any(before['docker_reviewed'][k]!=after['docker_reviewed'][k]
+                   for k in before['docker_reviewed'] if k!='bindings')):raise ValueError()
+    bundles={b['id']:b for b in json.loads(CATALOG.read_text(),object_pairs_hook=unique_pairs)['bundles']}
+    expected=rollout_spec(snapshot,bindings,platform)['expected']
+    for role in COMPONENTS:
+        if after['expected_bundles'][role]!=snapshot['target_bundle']:raise ValueError()
+        for phase,descriptor in (('before',before),('after',after)):
+            artifact=bundles[descriptor['expected_bundles'][role]]['components'][role]
+            if expected[role][phase]!=dict(version=artifact['version'],revision=artifact['revision'],
+                                          manifest_digest=artifact['platforms'][platform]):raise ValueError()
+    return before,after,hosts,names
+
+
 def open_rollout_phase_inspection(configuration, target_configuration, journal):
     """Reconstruct exact mixed-version read bindings from a live local journal.
 
@@ -90,13 +110,8 @@ def open_rollout_phase_inspection(configuration, target_configuration, journal):
         if type(journal) is not RolloutJournal:raise ValueError()
         with journal.lock:
             snapshot=journal.spec['snapshot'];bindings=journal.spec['bindings'];platform=journal.spec['platform']
-            before,_,hosts,names=_review(configuration,snapshot,bindings,platform)
-            after,_,target_hosts,target_names=_review(target_configuration,snapshot,bindings,platform)
-            changing={'expected_profiles','expected_bundles','docker_reviewed'}
-            if (any(before[k]!=after[k] for k in FIELDS-changing)
-                    or hosts!=target_hosts or names!=target_names
-                    or any(before['docker_reviewed'][k]!=after['docker_reviewed'][k]
-                           for k in before['docker_reviewed'] if k!='bindings')):raise ValueError()
+            before,after,hosts,names=review_inspection_pair(configuration,target_configuration,
+                snapshot=snapshot,bindings=bindings,platform=platform)
             catalog=json.loads(CATALOG.read_text(),object_pairs_hook=unique_pairs)
             bundles={value['id']:value for value in catalog['bundles']}
             selected=copy.deepcopy(before)
@@ -135,6 +150,8 @@ class RolloutPhaseInspection:
         from cloud_rollout_journal import RolloutJournal
         if type(journal) is not RolloutJournal:raise ValueError('Bound rollout journal required')
         self._before,self._after=copy.deepcopy((configuration,target_configuration))
+        review_inspection_pair(self._before,self._after,snapshot=journal.spec['snapshot'],
+            bindings=journal.spec['bindings'],platform=journal.spec['platform'])
         self._journal=journal
 
     def __call__(self):

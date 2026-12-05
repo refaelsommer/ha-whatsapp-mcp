@@ -135,12 +135,31 @@ class PrivateSetupTests(unittest.TestCase):
             with self.assertRaises(ValueError):setup.provision_setup(document)
             write.assert_not_called()
 
+    def test_combined_target_profiles_create_paired_pinned_disabled_review(self):
+        from cloud_operator_inspection_config import load_inspection_configuration
+        document=self.recovery_document()
+        document['providers']['target_profiles']=dict.fromkeys(COMPONENTS,'b'*64)
+        setup.provision_setup(document)
+        loaded=load_review_bootstrap(self.config/DIRECTORY,'fixture',platform='arm64')
+        self.assertFalse(loaded['approval'].enabled)
+        target=load_inspection_configuration(loaded['inspection_target_directory'],loaded['inspection_target_digest'],
+            snapshot=document['snapshot'],bindings=document['bindings'],platform='arm64')
+        self.assertEqual(target['expected_profiles'],dict.fromkeys(COMPONENTS,'b'*64))
+        self.assertEqual(target['expected_bundles'],dict.fromkeys(COMPONENTS,document['snapshot']['target_bundle']))
+        original=json.loads((self.config/setup.PROVIDERS_DIRECTORY/'docker'/'docker.json').read_text())
+        self.assertEqual(original,document['providers']['docker_reviewed'])
+        target_path=Path(loaded['inspection_target_directory'])/'inspection.json'
+        changed=json.loads(target_path.read_text());changed['configuration']['expected_profiles']['person-a']='c'*64
+        target_path.write_text(json.dumps(changed))
+        with self.assertRaises(ValueError):load_review_bootstrap(self.config/DIRECTORY,'fixture',platform='arm64')
+
     def test_bad_recovery_scope_is_rejected_before_any_provider_write(self):
-        for mode in ('token','profile','devices','version'):
+        for mode in ('token','profile','devices','version','target_profiles'):
             document=self.recovery_document();recovery=document['providers']['recovery']
             if mode=='token':recovery['accounts']['person-a']['token']=document['providers']['supervisor_token']
             elif mode=='profile':recovery['reviewed']['person-a']['profile_digest']='f'*64
             elif mode=='devices':recovery['device_jids']['person-b']=recovery['device_jids']['person-a']
+            elif mode=='target_profiles':document['providers']['target_profiles']=dict.fromkeys(COMPONENTS,'invalid')
             else:document['version']=1
             with self.subTest(mode=mode),self.assertRaises(ValueError):setup.provision_setup(document)
             self.assertEqual(list(self.config.iterdir()),[])

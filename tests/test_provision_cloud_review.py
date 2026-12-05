@@ -1,4 +1,5 @@
 import json
+import copy
 import os
 from pathlib import Path
 import subprocess
@@ -53,6 +54,41 @@ class ReviewProvisioningTests(unittest.TestCase):
         self.assertEqual(saved['bindings']['person-a']['slug'],'fixture_person-a')
         with self.assertRaises(ValueError):provision.provision_review(self.document)
         self.assertEqual(path.read_bytes(),before)
+
+    def paired_document(self):
+        value=copy.deepcopy(self.document);value['version']=2
+        target=next(b for b in json.loads(inspection.CATALOG.read_text())['bundles'] if b['id']==self.snapshot['target_bundle'])
+        config=copy.deepcopy(self.config)
+        for role in config['expected_bundles']:
+            config['expected_bundles'][role]=target['id'];config['expected_profiles'][role]='b'*64
+            config['docker_reviewed']['bindings'][role]['image_id']=target['components'][role]['config_digests']['arm64']
+        value['inspection_target_configuration']=config
+        return value
+
+    def test_target_pair_rejects_endpoint_changes_before_any_write(self):
+        value=self.paired_document();value['inspection_target_configuration']['observation_directory']='/other'
+        with self.assertRaises(ValueError):provision.provision_review(value)
+        self.assertEqual(list(self.root.iterdir()),[]);self.supervisor.assert_not_called()
+
+    def test_target_pair_provisioning_reconstructs_both_pins_without_authority(self):
+        value=self.paired_document();provision.provision_review(value)
+        loaded=bootstrap.load_review_bootstrap(self.root/bootstrap.DIRECTORY,'fixture',platform='arm64')
+        target=inspection.load_inspection_configuration(loaded['inspection_target_directory'],loaded['inspection_target_digest'],
+            snapshot=self.snapshot,bindings=self.bindings,platform='arm64')
+        self.assertEqual(target,value['inspection_target_configuration'])
+        self.assertFalse(loaded['approval'].enabled)
+        self.request.assert_not_called();self.preservation.assert_not_called()
+
+    def test_second_descriptor_failure_retains_first_and_never_creates_bootstrap(self):
+        original=provision.initialize_inspection_configuration
+        def write(path,*args,**kwargs):
+            if Path(path).name=='target-inspection':raise ValueError('private')
+            return original(path,*args,**kwargs)
+        with patch.object(provision,'initialize_inspection_configuration',side_effect=write):
+            with self.assertRaises(ValueError):provision.provision_review(self.paired_document())
+        self.assertTrue((self.root/provision.STATE_DIRECTORY/'inspection'/'inspection.json').exists())
+        self.assertFalse((self.root/bootstrap.DIRECTORY).exists())
+        with self.assertRaises(ValueError):provision.provision_review(self.paired_document())
 
     def test_provider_failure_creates_nothing(self):
         self.supervisor.side_effect=ValueError('private provider details')

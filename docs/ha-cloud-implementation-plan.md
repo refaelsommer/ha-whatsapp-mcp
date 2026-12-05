@@ -8361,3 +8361,9 @@ Local related recovery suites: 100 tests, 94 pass and six platform skips. Native
 source-tree/worker validation pending. Complete restored directory metadata,
 open-unlinked payload/process evidence, source authenticity and final preflight
 remain unfinished. Published/installed images and notifications remain unchanged.
+
+
+Native inventory-binding run `47513122034` at `7d4804e` subsequently passed both
+architectures, including the same-profile/changed-layout digest test. Source-tree
+coverage run `47513491220` at `c2e9f02` is pending; do not infer it from the earlier
+result. No runtime deployment or live grant was performed.

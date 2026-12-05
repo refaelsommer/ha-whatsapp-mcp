@@ -369,7 +369,9 @@ not authenticate actual deployed software or prove source completeness.
 Local related recovery suites passed 95 tests with six platform skips. Tests cover
 missing/mismatched result bindings at server and client, exact digest emission,
 account separation, order stability and a changed recovery owner rule under an
-unchanged protected-profile digest. Native evidence for this addition is pending.
+unchanged protected-profile digest. Run `47513122034` at `7d4804e` passed
+both architectures, including the digest-layout test. It predates source-tree
+coverage; run `47513491220` at `c2e9f02` is validating that addition.
 
 
 ## Recovery inventory revision 4 — closed regular-file source coverage

@@ -96,12 +96,14 @@ matching/wrong-group reader and worker checks passed both architectures in
 The recovery response now has a separate inventory digest, checked by source job
 owner and client against their own reviewed catalog. Missing/old contracts and
 changed layout digests are rejected even if the protected profile is unchanged.
-Related recovery suites passed 95 tests (six skips); native binding checks are pending.
+Related recovery suites passed 95 tests (six skips); native binding checks passed
+both architectures in `47513122034` at `7d4804e`.
 Revision 4 now scans the source tree around both read passes: unlisted regular
 files and special objects are rejected, with only exact reviewed Unix sockets
 permitted. Source coverage evidence is required across the worker/source/job/client
 chain and bound to the inventory digest. The expanded recovery suites pass 100
-tests (six skips); actual Linux worker source-coverage checks are pending. Empty
+tests (six skips); actual Linux worker source-coverage checks are running in `47513491220` at
+`c2e9f02`. Empty
 directory restore requirements and open-unlinked payload evidence remain open.
 
 Current candidate runtime: both generated parents supervise controller,

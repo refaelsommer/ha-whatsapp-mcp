@@ -730,7 +730,8 @@ with unique-ID checking, a confirmation form and translated UI/abort strings.
 Five bootstrap and six packaging tests pass locally. The native fixture covers
 missing preparation, preparation changed before confirmation, successful empty
 entry creation, duplicate rejection and no remote provider calls. Its newest
-execution and actual frontend rendering remain pending; this is not a claim of
+execution passed on ARM64 and AMD64 in `47507817683`; actual frontend rendering
+remains pending. This is not a claim of
 an installed user-facing setup. The trusted initial provisioning and approved
 execution/recovery flow are still unfinished.
 
@@ -752,3 +753,20 @@ bootstrap directory or the entire integration directory as a static route.
 Six packaging tests pass, including deterministic archives and byte-for-byte
 frontend matching. A separate manual panel installation is still needed until
 the lifecycle integration is completed and approved for deployment.
+
+
+### Validate frontend bytes before serving
+
+`cloud_frontend_assets.load_frontend_assets` reads the packaged manifest and
+exactly four expected modules, validates their individual hashes and shared
+revision, and returns bounded immutable module bytes. It never returns a static
+root or loads extra files. Files/directories must have canonical paths, current
+runtime ownership, no group/world write access, and regular single-link files.
+Symlinked directories/files, hardlinks, oversized modules and drift between read
+passes are rejected without repairs. Each module is limited to 1 MiB; the manifest
+to 16 KiB. Manifest hashes detect corruption, not independent source authenticity.
+
+Six local filesystem/package tests and all six packaging tests passed, including
+loading the actual integration ZIP. This loader is included in the operator
+package for the forthcoming HTTP/panel lifecycle wiring. It does not yet register
+any route or panel, and no private configuration directory may be served.

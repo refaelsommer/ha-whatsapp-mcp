@@ -8,6 +8,10 @@ no questions or blocked status while independent work remains.
 ## Engineering that can proceed without Dot
 
 Current focus: finish trusted backup/preflight and installer activation composition.
+A bounded frontend loader now returns only hash-verified packaged module bytes,
+with strict file/directory checks and drift detection; six filesystem/archive
+checks and six packaging tests pass locally. HTTP/panel lifecycle wiring remains
+next; no directories or routes are exposed by the loader.
 The integration archive now includes matching frontend modules and their shared
 content-digest manifest; both panel builders use the same module source function.
 All six package tests pass. Automatic admin-only panel registration, safe static
@@ -17,8 +21,9 @@ The candidate now offers HA confirmation-based entry creation for an already
 provisioned private bootstrap. It accepts no fields, validates identity/digest
 before confirmation and creation, and starts only the disabled review session.
 Five bootstrap and six package checks pass; HA flow-manager run `47507817683` is
-queued at exact source `698bcafb2a847cb9e72173578bb18ad590adf0a6`. Its result and
-frontend rendering are pending. Initial private provisioning, execution activation
+passed both architectures at exact source
+`698bcafb2a847cb9e72173578bb18ad590adf0a6`, including provisioned entry creation,
+duplicate denial and disabled runtime. Actual frontend rendering remains pending. Initial private provisioning, execution activation
 and full recovery preflight remain open.
 The setup panel now distinguishes disabled review from an enabled maintenance
 proposal via server-owned `maintenance_enabled` metadata. It suppresses placeholder

@@ -277,6 +277,11 @@ class RolloutPhaseInspection:
                 report=self.inspect_backup_held(backup,supervised_roles=supervised_roles,reconcile_role=reconcile_role)
                 check(report)
                 after=backup.recheck_metadata(token);check(after)
+                components=report['components']
+                if type(components) is not dict or set(components)!=set(COMPONENTS):raise ValueError()
+                for role in COMPONENTS:
+                    if components[role]['configuration_digest']!=self._journal.spec['bindings'][role]['configuration_digest']:
+                        raise ValueError()
                 for metadata in (before,after):
                     if (metadata.get('result')!='backup_metadata_match'
                             or any(metadata.get(k) is not False for k in ('held_source_continuity_verified',
@@ -289,7 +294,8 @@ class RolloutPhaseInspection:
                         or report.get('backup_maintenance_baseline_matched') is not True
                         or report.get('execution_authorized') is not False
                         or backup.private_record()!=record):raise ValueError()
-                return dict(report,observed_at=check(),backup_metadata_continuity_verified=True)
+                return dict(report,observed_at=check(),backup_metadata_continuity_verified=True,
+                    reviewed_configuration_preserved=True)
         except Exception:
             raise ValueError('Backup and held-state continuity unavailable or changed') from None
 
@@ -316,6 +322,7 @@ class RolloutPhaseInspection:
                 replacement=self.inspect_replacement_parent(backup,client)
                 if (evidence.get('backup_metadata_continuity_verified') is not True
                         or evidence.get('backup_maintenance_baseline_matched') is not True
+                        or evidence.get('reviewed_configuration_preserved') is not True
                         or evidence.get('execution_authorized') is not False):raise ValueError()
                 backup.private_record()  # Consent gate before callback mutation.
                 if (not 0<=_time(backup.consent.clock)-started<=30

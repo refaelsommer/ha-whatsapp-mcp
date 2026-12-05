@@ -7,6 +7,14 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Closed a preservation gap in composed continuity: fresh configuration digests
+  now must match the approved journal for all three components, in addition to
+  the existing account-file/backup checks. Replacement preparation requires that
+  result. Focused regression passed 44 tests, including per-role configuration
+  drift rejection. Live settings were not read or changed.
+- Native approved replacement inspection run `47525234760` at `26a5c43` passed
+  ARM64 and AMD64; both logs confirm original client/phase binding and late
+  consent checks. Log: `/tmp/wa-approved-replacement-native-pass.log`.
 - Candidate replacement standby preparation now composes backup continuity,
   phase-bound identity inspection and callback handoff, returning the existing
   durable dispatcher without sending a request or creating an intent. It checks

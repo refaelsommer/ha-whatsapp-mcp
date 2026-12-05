@@ -1195,6 +1195,13 @@ it is not placed in the report or retained by the inspection provider. This
 composition still requires separately verified replacement-parent custody and
 final source-authentication checks before rollout execution can be enabled.
 
+The composed check also compares each freshly collected configuration digest
+with the exact digest saved in the approved journal, for both accounts and the
+gateway. Matching account files alone cannot hide changed HA app options or
+other host-owned settings. Missing or changed configuration rejects the check;
+success reports `reviewed_configuration_preserved: true`. Replacement standby
+preparation requires this result before changing the callback binding.
+
 For the parent identity portion of that handoff, trusted code can call
 `StandbyClient.inspect_replacement(previous_runtime=..., target_profile=...)`.
 The previous runtime must exactly match this client's established boot pin and

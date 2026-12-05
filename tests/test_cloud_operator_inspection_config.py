@@ -236,17 +236,23 @@ class OperatorInspectionConfigTests(unittest.TestCase):
                             'source_authenticated','recovery_verified','execution_authorized'),False))
         events=[]
         backup.recheck_metadata=Mock(side_effect=lambda token:(events.append('metadata'),copy.deepcopy(metadata))[1])
-        report=dict(observed_at=100,backup_maintenance_baseline_matched=True,execution_authorized=False)
+        report=dict(observed_at=100,backup_maintenance_baseline_matched=True,execution_authorized=False,
+            components={r:dict(configuration_digest=journal.spec['bindings'][r]['configuration_digest']) for r in COMPONENTS})
         def inspect(*args,**kwargs):events.append('held');return dict(report)
         with patch.object(provider,'inspect_backup_held',side_effect=inspect) as held:
             result=provider.inspect_backup_continuity(backup,'private-token')
             self.assertEqual(events,['metadata','held','metadata'])
             self.assertTrue(result['backup_metadata_continuity_verified'])
+            self.assertTrue(result['reviewed_configuration_preserved'])
             self.assertFalse(result['execution_authorized'])
             for change in ({'metadata_digest':'d'*64},{'execution_authorized':True},{'observed_at':99}):
                 backup.recheck_metadata.side_effect=[dict(metadata),dict(metadata,**change)]
                 with self.assertRaises(ValueError):provider.inspect_backup_continuity(backup,'private-token')
             backup.recheck_metadata.side_effect=lambda token:dict(metadata)
+            for role in COMPONENTS:
+                changed=copy.deepcopy(report);changed['components'][role]['configuration_digest']='f'*64
+                held.side_effect=lambda *args,**kwargs:changed
+                with self.assertRaises(ValueError):provider.inspect_backup_continuity(backup,'private-token')
             for delta in (-1,31):
                 now[0]=100
                 def delayed(*args,**kwargs):now[0]+=delta;return dict(report)
@@ -318,7 +324,8 @@ class OperatorInspectionConfigTests(unittest.TestCase):
         transport=Mock()
         client=StandbyClient('person-a','a'*64,'c'*32,transport);client._runtime='d'*64
         replacement=StandbyClient('person-a','b'*64,'c'*32,transport);replacement._runtime='e'*64
-        evidence=dict(backup_metadata_continuity_verified=True,backup_maintenance_baseline_matched=True,execution_authorized=False)
+        evidence=dict(backup_metadata_continuity_verified=True,backup_maintenance_baseline_matched=True,
+            reviewed_configuration_preserved=True,execution_authorized=False)
         with patch.object(provider,'inspect_backup_continuity',return_value=evidence) as inspect, \
              patch.object(provider,'inspect_replacement_parent',return_value=replacement):
             dispatcher=provider.prepare_replacement_standby(backup,client,callbacks,'private-token')

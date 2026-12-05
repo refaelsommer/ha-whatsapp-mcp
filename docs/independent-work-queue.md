@@ -11,7 +11,7 @@ no questions or blocked status while independent work remains.
   actual private callback/parent provisioning, pinned selection reload and real
   client reconstruction. It prohibits all sockets and verifies unchanged consent
   and exact expiry. Local bootstrap run: 14 passes, this native test skipped;
-  execution on root/TLS CI is still required. No live calls or permissions.
+  native run `47529221233` at `b12452d` is active. No live calls or permissions.
 - Prepared fresh uninstalled operator/integration artifacts from clean source
   `559072d`, replacing neither the old frozen files nor live installation.
   Both rebuild deterministically; every manifest hash and bounded integration

@@ -17,7 +17,7 @@ class InventoryTests(unittest.TestCase):
         self.responses={}
         for role,binding in self.bindings.items():
             self.responses['/store/addons/'+binding['slug']]=dict(binding,installed=True,available=True,version='0.1.30',version_latest='0.1.33')
-            self.responses['/addons/'+binding['slug']+'/info']=dict(binding,version='0.1.30',version_latest='0.1.33',state='started',options={'token':'PRIVATE_SECRET'},hostname='PRIVATE_HOST')
+            self.responses['/addons/'+binding['slug']+'/info']=dict(binding,version='0.1.30',version_latest='0.1.33',state='started',auto_update=False,options={'token':'PRIVATE_SECRET'},hostname='PRIVATE_HOST')
 
     def request(self,method,path,payload):
         self.calls.append((method,path,payload))
@@ -30,7 +30,7 @@ class InventoryTests(unittest.TestCase):
         result=self.collect()
         self.assertEqual(len(self.calls),6)
         self.assertTrue(all(method=='GET' and body is None for method,_,body in self.calls))
-        self.assertEqual(result['components']['person-a'],dict(installed=True,installed_version='0.1.30',store_version='0.1.33',available=True,state='started'))
+        self.assertEqual(result['components']['person-a'],dict(installed=True,installed_version='0.1.30',store_version='0.1.33',available=True,state='started',auto_update=False))
         self.assertNotIn('PRIVATE',json.dumps(result))
         for key in ('source_authenticated','immutable_images_verified','configuration_preservation_verified','runtime_health_verified','execution_authorized'):
             self.assertIs(result[key],False)
@@ -43,6 +43,7 @@ class InventoryTests(unittest.TestCase):
         result=self.collect()['components']['person-b']
         self.assertEqual(result['state'],'not_installed')
         self.assertIsNone(result['installed_version'])
+        self.assertIsNone(result['auto_update'])
         self.assertFalse(any(path=='/addons/fixture_person_b/info' for _,path,_ in self.calls))
 
     def test_mismatched_identity_or_racing_versions_fail_without_fallback(self):
@@ -91,3 +92,14 @@ class InventoryTests(unittest.TestCase):
             before=len(self.calls)
             with self.assertRaises(InventoryError):self.collect()
             self.assertEqual(len(self.calls),before)
+
+
+    def test_automatic_update_state_is_explicit_and_strict(self):
+        info=self.responses['/addons/fixture_person_a/info']
+        info['auto_update']=True
+        self.assertIs(self.collect()['components']['person-a']['auto_update'],True)
+        for value in (None,0,'false'):
+            info['auto_update']=value
+            with self.assertRaises(InventoryError):self.collect()
+        del info['auto_update']
+        with self.assertRaises(InventoryError):self.collect()

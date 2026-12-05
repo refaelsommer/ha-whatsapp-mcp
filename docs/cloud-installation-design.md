@@ -3556,3 +3556,27 @@ source `0fd633046a47feab80f5736e806120ab383e31d0`; all eight adapter cases
 executed, alongside the existing HA/package/TLS checks. Twenty-five executor and
 two operator-bundle cases also passed locally. This is source-only and does not
 activate maintenance or live access.
+
+
+### Automatic-update visibility in setup inspection — source candidate
+
+Bound Supervisor inventory now includes a strict boolean `auto_update` for an
+installed app and null only for an explicitly uninstalled app. An absent or
+non-boolean installed setting is rejected. The combined review compares this
+field across its bracketing reads, so a change during collection invalidates the
+review even if the supplied configuration digest is unchanged.
+
+The server's redacted installation inspection and the coordinator's strict response
+schema carry that boolean into the maintenance panel. Each app row displays
+“Automatic updates on — blocks rollout” or “Automatic updates off”. The view
+changes no setting, consent or execution authority; current checks remain required
+when advancing. Deploy matching server/client bundles together: old inspection
+responses without this field are rejected rather than interpreted as disabled.
+
+Validation: 12 inventory/planning tests, four preparation tests, ten combined-review
+tests, seven admin tests, nine Node coordinator tests and five packaging tests
+passed locally. An isolated synthetic browser at 1200px and 390px showed all three
+rows without overflow; only review/inspect commands were issued and non-owner
+approval remained disabled. Both screenshots were visually inspected. Native HA
+bridge and packaging validation of this change is pending. Nothing was installed
+on live HA and no automatic-update setting or WhatsApp permission changed.

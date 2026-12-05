@@ -19,7 +19,7 @@ class InventoryPlanTests(unittest.TestCase):
         for role,binding in self.bindings.items():
             versions=dict(version=self.before['components'][role]['version'],version_latest=self.target['components'][role]['version'])
             self.responses['/store/addons/'+binding['slug']]=dict(binding,**versions,installed=True,available=True)
-            self.responses['/addons/'+binding['slug']+'/info']=dict(binding,**versions,state='started',options={'secret':'PRIVATE'})
+            self.responses['/addons/'+binding['slug']+'/info']=dict(binding,**versions,state='started',auto_update=False,options={'secret':'PRIVATE'})
 
     def request(self,method,path,payload):
         self.calls.append((method,path,payload))

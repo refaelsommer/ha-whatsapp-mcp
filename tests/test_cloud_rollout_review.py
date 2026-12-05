@@ -37,7 +37,7 @@ class RolloutReviewTests(unittest.TestCase):
     def request(self,method,path,body):
         self.calls.append((method,path,body))
         role=next(role for role,b in self.bindings.items() if b['slug'] in path)
-        data=dict(self.bindings[role],installed=True,available=True,state='started',
+        data=dict(self.bindings[role],installed=True,available=True,state='started',auto_update=False,
             version=self.old['components'][role]['version'],version_latest=self.target['components'][role]['version'],
             options={'token':'PRIVATE'})
         return json.dumps(dict(result='ok',data=data)).encode()
@@ -142,3 +142,13 @@ class RolloutReviewTests(unittest.TestCase):
                 self.collect(account_health={'person-a':probe,'person-b':good})
             self.assertNotIn('PRIVATE',str(error.exception))
         with self.assertRaises(RolloutReviewError):self.collect(account_health={'person-a':good})
+
+    def test_automatic_update_change_during_review_is_not_hidden(self):
+        original=self.request;reads=[0]
+        def request(method,path,body):
+            data=json.loads(original(method,path,body))
+            if path.endswith('/info'):
+                reads[0]+=1;data['data']['auto_update']=reads[0]>3
+            return json.dumps(data).encode()
+        self.request=request
+        with self.assertRaises(RolloutReviewError):self.collect()

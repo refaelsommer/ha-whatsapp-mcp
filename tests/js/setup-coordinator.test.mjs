@@ -50,7 +50,7 @@ test('close suppresses late results and concurrent calls do not duplicate', asyn
   c.close(); resolve(review()); await assert.rejects(pending); await assert.rejects(c.status()); assert.equal(calls,1);
 });
 function inspection() { return {result:'installation_inspection',plan_fingerprint:'a'.repeat(64),observed_at:1000,
-  components:roles.map(component=>({component,installed_version:'1.0.0',store_version:'1.0.1',available:true,configuration_matches_review:true})),
+  components:roles.map(component=>({component,installed_version:'1.0.0',store_version:'1.0.1',available:true,auto_update:false,configuration_matches_review:true})),
   execution_authorized:false,cloud_acceptance_verified:false,fresh_execution_checks_required:true}; }
 
 test('inspection is an explicit read bound to a reviewed plan, without write permission', async()=>{
@@ -64,7 +64,7 @@ test('inspection is an explicit read bound to a reviewed plan, without write per
 });
 test('inspection rejects stale, foreign, private and authority-promoting results',async()=>{
   for(const mutate of [v=>v.observed_at=969,v=>v.observed_at=1001,v=>v.plan_fingerprint='b'.repeat(64),
-    v=>v.execution_authorized=true,v=>v.private='PRIVATE',v=>v.components.reverse()]){
+    v=>v.execution_authorized=true,v=>v.private='PRIVATE',v=>v.components.reverse(),v=>delete v.components[0].auto_update,v=>v.components[0].auto_update=0]){
     const value=inspection();mutate(value);
     const c=client(async p=>p.type.endsWith('/review')?review():value);
     await c.review();await assert.rejects(c.inspect(),e=>!e.message.includes('PRIVATE'));

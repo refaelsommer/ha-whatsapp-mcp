@@ -48,9 +48,9 @@ function validateInspection(value, reviewed, clock) {
       || value.fresh_execution_checks_required !== true || !Array.isArray(value.components)
       || value.components.length !== ROLES.length) throw fail();
   value.components.forEach((row, i) => {
-    if (!keys(row, ['component', 'installed_version', 'store_version', 'available', 'configuration_matches_review'])
+    if (!keys(row, ['component', 'installed_version', 'store_version', 'available', 'auto_update', 'configuration_matches_review'])
         || row.component !== ROLES[i] || !version(row.installed_version) || !version(row.store_version)
-        || typeof row.available !== 'boolean' || typeof row.configuration_matches_review !== 'boolean') throw fail();
+        || typeof row.available !== 'boolean' || typeof row.auto_update !== 'boolean' || typeof row.configuration_matches_review !== 'boolean') throw fail();
   });
   return JSON.parse(JSON.stringify(value));
 }

@@ -52,14 +52,17 @@ def collect_inventory(request, bindings, clock=time.time):
             latest=version(store.get('version_latest'))
             installed_version=None
             state='not_installed'
+            auto_update=None
             if store['installed']:
                 installed_version=version(store.get('version'))
                 info=fetch('/addons/'+binding['slug']+'/info')
                 if info.get('version')!=installed_version or info.get('version_latest')!=latest: raise ValueError()
+                auto_update=info.get('auto_update')
+                if type(auto_update) is not bool:raise ValueError()
                 state=info.get('state')
                 if state not in ('started','stopped','error','unknown'): raise ValueError()
             facts[role]=dict(installed=store['installed'], installed_version=installed_version,
-                store_version=latest, available=store['available'], state=state)
+                store_version=latest, available=store['available'], state=state, auto_update=auto_update)
         return dict(observed_at=int(now()),components=facts,source_authenticated=False,
             immutable_images_verified=False,configuration_preservation_verified=False,
             runtime_health_verified=False,execution_authorized=False)

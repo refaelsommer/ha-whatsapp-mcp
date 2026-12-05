@@ -1181,3 +1181,8 @@ or cloud-visible management method exists.
   and is not a maintenance barrier.
 - [ ] Integrate explicitly approved automatic-update coordination/restoration
   with the reviewed installer baseline and existing recovery/quiescence checks.
+
+- [x] Show strict, read-only automatic-update status through inventory, combined
+  review, authenticated inspection, coordinator and panel. Local data/packaging/
+  Node checks and desktop/mobile synthetic visual checks pass; native CI pending.
+  Missing fields fail closed and changing auto-update state invalidates review.

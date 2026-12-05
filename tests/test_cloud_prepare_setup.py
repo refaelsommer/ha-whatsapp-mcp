@@ -19,7 +19,7 @@ class SetupPreparationTests(unittest.TestCase):
             target_bundle=self.target['id'])
         self.calls=[];self.responses={}
         for role,binding in self.request['bindings'].items():
-            data=dict(binding,installed=True,available=True,state='started',
+            data=dict(binding,installed=True,available=True,state='started',auto_update=False,
                 version=self.old['components'][role]['version'],
                 version_latest=self.target['components'][role]['version'],options={'secret':'PRIVATE_OPTION'})
             self.responses['/store/addons/'+binding['slug']]=data

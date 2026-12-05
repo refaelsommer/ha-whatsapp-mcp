@@ -94,11 +94,11 @@ class RolloutAdminController:
                     item=value['components'][role];inventory=item['inventory']
                     installed,offered=inventory['installed_version'],inventory['store_version']
                     if (any(type(v) is not str or re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.+\-]{0,63}',v) is None for v in (installed,offered))
-                            or type(inventory['available']) is not bool
+                            or type(inventory['available']) is not bool or type(inventory['auto_update']) is not bool
                             or type(item['configuration_digest']) is not str
                             or re.fullmatch('[a-f0-9]{64}',item['configuration_digest']) is None):raise ValueError()
                     rows.append(dict(component=role,installed_version=installed,store_version=offered,
-                        available=inventory['available'],configuration_matches_review=item['configuration_digest']==binding['configuration_digest']))
+                        available=inventory['available'],auto_update=inventory['auto_update'],configuration_matches_review=item['configuration_digest']==binding['configuration_digest']))
                 return dict(result='installation_inspection',plan_fingerprint=self.journal.fingerprint,observed_at=value['observed_at'],components=rows,
                     execution_authorized=False,cloud_acceptance_verified=False,
                     fresh_execution_checks_required=True)

@@ -124,7 +124,7 @@ async def main():
             def inspect_current():
                 inspection_calls.append(True)
                 return dict(result='rollout_review_collected',observed_at=now[0],execution_authorized=False,
-                    private='PRIVATE',components={r:dict(inventory=dict(installed_version='1.0',store_version='2.0',available=True),
+                    private='PRIVATE',components={r:dict(inventory=dict(installed_version='1.0',store_version='2.0',available=True,auto_update=False),
                         configuration_digest=b['configuration_digest']) for r,b in bindings.items()})
             controller._inspection=inspect_current
             assert (await call('inspect'))['result']['execution_authorized'] is False

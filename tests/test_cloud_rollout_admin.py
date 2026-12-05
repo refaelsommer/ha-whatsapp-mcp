@@ -44,9 +44,10 @@ class AdminControllerTests(unittest.TestCase):
 
     def test_inspection_is_fresh_redacted_and_cannot_change_consent(self):
         report=dict(result='rollout_review_collected',observed_at=1000,execution_authorized=False,
-            private='PRIVATE',components={role:dict(inventory=dict(installed_version='1.0',store_version='2.0',available=True,
+            private='PRIVATE',components={role:dict(inventory=dict(installed_version='1.0',store_version='2.0',available=True,auto_update=False,
                 private='PRIVATE'),configuration_digest=binding['configuration_digest'],private='PRIVATE')
                 for role,binding in self.bindings.items()})
+        report['components']['person-a']['inventory']['auto_update']=True
         self.controller._inspection=lambda:report
         before=self.controller.status(actor_id='server_admin')
         result=self.controller.inspect(actor_id='server_admin')
@@ -55,6 +56,8 @@ class AdminControllerTests(unittest.TestCase):
         self.assertEqual([r['component'] for r in result['components']],list(COMPONENTS))
         self.assertNotIn('PRIVATE',json.dumps(result));self.assertNotIn('configuration_digest',json.dumps(result))
         self.assertTrue(all(r['configuration_matches_review'] for r in result['components']))
+        self.assertTrue(result['components'][0]['auto_update'])
+        self.assertFalse(result['components'][1]['auto_update'])
         self.assertFalse(result['execution_authorized'])
         self.assertEqual(before,self.controller.status(actor_id='server_admin'));self.assertEqual(self.adapter.calls,[])
         for key,value in (('observed_at',999),('execution_authorized',True),('components',{})):

@@ -220,7 +220,7 @@ jobs:
             -v "$fixture_dir:/fixture-tls:ro" -v "$PWD:/verification:ro" \
             ghcr.io/home-assistant/home-assistant@sha256:c9919da0a62f34530d1c640e15c4ec145e86360e22c30d6c55fb59304824f6b6 \
             -m unittest discover -s /verification/tests -p test_gateway_routes.py -v
-          for test_file in test_gateway_observation.py test_setup_candidate.py test_cloud_review_installation.py test_cloud_rollout_review.py test_cloud_installation_inspection.py test_cloud_rollout_admin.py test_supervisor_rollout_adapter.py; do
+          for test_file in test_gateway_observation.py test_setup_candidate.py test_cloud_review_installation.py test_cloud_rollout_review.py test_cloud_installation_inspection.py test_cloud_rollout_admin.py test_supervisor_rollout_adapter.py test_supervisor_inventory.py test_supervisor_inventory_plan.py test_cloud_prepare_setup.py; do
             docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,size=128m \
               --entrypoint python -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/verification:ro" \
               ghcr.io/home-assistant/home-assistant@sha256:c9919da0a62f34530d1c640e15c4ec145e86360e22c30d6c55fb59304824f6b6 \

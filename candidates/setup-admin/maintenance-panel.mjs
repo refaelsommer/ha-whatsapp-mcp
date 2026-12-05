@@ -98,7 +98,9 @@ export class MaintenanceReview extends HTMLElement {
       for(const row of inspection.components){const li=document.createElement('li'),text=document.createElement('span'),state=document.createElement('span');
         text.textContent=`${LABELS[row.component]}: installed ${row.installed_version}; store ${row.store_version}${row.available?'':' (unavailable)'}`;
         state.className='state';state.textContent=row.configuration_matches_review?'Configuration matches review':'Configuration differs from review';
-        li.append(text,state);rows.append(li);}
+        const updates=document.createElement('span');updates.style.display='block';
+        updates.textContent=row.auto_update?'Automatic updates on — blocks rollout':'Automatic updates off';
+        state.append(updates);li.append(text,state);rows.append(li);}
     }
     this.shadowRoot.getElementById('notice').textContent=this._uncertain?'A write outcome is uncertain. This view allows reads only; an operator must inspect the persisted outcome.':!this._canRead()?'An active administrator connection is required.':this._notice||'No plan loaded. Review is read-only; only the HA owner can approve maintenance.';
     clearTimeout(this._timer);

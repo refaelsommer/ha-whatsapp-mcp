@@ -14,6 +14,9 @@ bindings offline. Parent-side configuration distribution and approved resume
 remain separate incomplete lifecycle work. Grouped operator TLS provisioning
 passed native ARM64/AMD64 run `47528777042`; full composed preparation and the
 new packaged HA entry denial test still await their separate native results.
+Parent callback provisioning now has a stdin-only source CLI for all three roles;
+native command validation, reviewed distribution/activation and resume remain
+unfinished. This change is not automatically present in published runtime images.
 
 Validation correction (December 5): native runs `47519582902` and
 `47519765179` passed included checks; the latter confirmed combined recovery

@@ -17,6 +17,16 @@ from cloud_standby_transport import StandbyClient, StandbyTransport
 
 
 class StandbyServiceBoundaryTests(unittest.TestCase):
+    def test_parent_callback_cli_invalid_input_is_redacted(self):
+        import subprocess
+        import cloud_standby_callback_config as module
+        for payload in (b'{"private":"do-not-echo"}',b'{"version":1,"version":1}',b'x'*65537):
+            result=subprocess.run([sys.executable,module.__file__],input=payload,capture_output=True)
+            self.assertEqual(result.returncode,2)
+            self.assertEqual(result.stderr,b'')
+            self.assertNotIn(b'do-not-echo',result.stdout)
+            self.assertEqual(json.loads(result.stdout)['result'],'parent_callback_preparation_unavailable')
+
     def test_nonroot_cannot_provision_or_open_or_call_authorizer(self):
         with tempfile.TemporaryDirectory() as directory,patch('cloud_standby_service.os.geteuid',return_value=65532):
             authorize=Mock()
@@ -163,6 +173,30 @@ class StandbyServiceTests(unittest.TestCase):
             before={p.name:p.read_bytes() for p in (root/'cloud-standby').iterdir()}
             with self.assertRaises(StandbyRequestError):initialize_parent_callback(root,role,**self.callback_args())
             self.assertEqual(before,{p.name:p.read_bytes() for p in (root/'cloud-standby').iterdir()})
+
+    def test_parent_callback_stdin_preparation_all_roles_without_activation(self):
+        import io
+        from types import SimpleNamespace
+        import cloud_standby_callback_config as module
+        for role in ('person-a','person-b','gateway'):
+            root,_=self.provision(role);args=self.callback_args()
+            payload=json.dumps(dict(version=1,data_root=str(root),account=role,
+                url=args['url'],ca_pem=args['ca_pem'].decode(),callback_token=args['callback_token'])).encode()
+            for expected in (0,2):
+                output=io.StringIO()
+                with patch.object(module.sys,'stdin',SimpleNamespace(buffer=io.BytesIO(payload))), \
+                     patch.object(module.sys,'stdout',output), \
+                     patch('socket.socket',side_effect=AssertionError('preparation must not use sockets')):
+                    self.assertEqual(module.main(),expected)
+                report=json.loads(output.getvalue())
+                self.assertFalse(report['execution_authorized']);self.assertFalse(report['live_scope_authorized'])
+                self.assertNotIn(args['callback_token'],output.getvalue())
+                if expected==0:
+                    self.assertEqual(report['result'],'parent_callback_prepared')
+                    self.assertFalse(report['parent_restarted'])
+                else:self.assertEqual(report['result'],'parent_callback_preparation_unavailable')
+            client=load_parent_callback(root,role,'a'*64,self.features(role))
+            self.assertEqual(client._account,role)
 
     def test_callback_invalid_credentials_endpoint_and_ca_do_not_write(self):
         root,_=self.provision();args=self.callback_args()

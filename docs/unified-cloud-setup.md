@@ -1411,6 +1411,34 @@ explicit parent provisioning path. End-to-end activation and resume still requir
 their separately reviewed lifecycle; version 1 continues to use existing provider
 directories unchanged.
 
+For each parent (Person A, Person B, gateway), the candidate runtime also provides
+this trusted local command; run it only in that parent's reviewed installation
+environment, not as a Dot/WhatsApp tool:
+
+```sh
+python3 /cloud_standby_callback_config.py < /protected/parent-callback-input.json
+```
+
+From source, use `python scripts/cloud_standby_callback_config.py`. Input has
+exactly `version: 1`, `data_root`, `account` (`person-a`, `person-b` or `gateway`),
+`url`, `ca_pem` (ASCII PEM) and `callback_token`. Use that account's operator
+callback credential and pinned CA. `url` must be the operator's reviewed HTTPS
+`/internal/standby-consent` endpoint reachable from the parent; a listener bind
+address is not necessarily reachable from another container. Do not substitute
+another account's token, the parent control token or observation token. Existing
+observation/standby private files must already be provisioned and correctly bound
+to the selected account; the command validates them before writing.
+
+Success returns only `result: parent_callback_prepared`, `parent_restarted: false`,
+`execution_authorized: false`, `live_scope_authorized: false`. It writes private CA
+and callback files exclusively, opens no sockets, records no consent, restarts no
+service and grants no WhatsApp access. Invalid input or existing/partial output
+returns redacted JSON with exit 2; investigate retained state rather than retrying
+with different credentials. Keep the protected input out of logs and Git. The
+input limit is 64 KiB. Activation requires the separate reviewed parent lifecycle.
+This CLI is a new source capability: previously published images are not assumed
+to include it; rebuild/review the candidate before choosing the container command.
+
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.
 Pass the original `inspection_directory`/`inspection_digest` and the target

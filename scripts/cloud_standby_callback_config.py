@@ -4,6 +4,7 @@ No credential generation/output, discovery, grant creation or networking. A
 trusted installer distributes the operator's reviewed callback URL, CA and token.
 """
 import json
+import sys
 
 from cloud_account_observation import _decode, _token
 from cloud_maintenance_provision import _write
@@ -86,3 +87,28 @@ def load_parent_callback(data_root,account,artifact_digest,features):
         return StandbyAuthorizationClient(account,profile,value['token'],transport)
     except Exception:
         raise StandbyRequestError('Private parent callback configuration unavailable') from None
+
+
+def main():
+    """Trusted stdin-only installer entry; does not reload or activate a parent."""
+    try:
+        raw=sys.stdin.buffer.read(65537)
+        if not 0<len(raw)<=65536:raise ValueError()
+        value=_decode(raw)
+        if (type(value) is not dict or set(value)!=
+                {'version','data_root','account','url','ca_pem','callback_token'}
+                or type(value['version']) is not int or value['version']!=1
+                or type(value['data_root']) is not str or type(value['account']) is not str
+                or type(value['ca_pem']) is not str):raise ValueError()
+        initialize_parent_callback(value['data_root'],value['account'],url=value['url'],
+            ca_pem=value['ca_pem'].encode('ascii'),callback_token=value['callback_token'])
+        result=dict(result='parent_callback_prepared',parent_restarted=False,
+                    execution_authorized=False,live_scope_authorized=False)
+        print(json.dumps(result,sort_keys=True));return 0
+    except Exception:
+        print(json.dumps(dict(result='parent_callback_preparation_unavailable',
+            execution_authorized=False,live_scope_authorized=False)))
+        return 2
+
+
+if __name__=='__main__':raise SystemExit(main())

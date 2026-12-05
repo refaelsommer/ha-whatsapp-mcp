@@ -1,5 +1,38 @@
 # Goal and implementation plan — Person A and Person B
 
+## Remaining resume integration — implementation order
+
+The local atomic transition and opt-in inherited-pipe command are prerequisites,
+not a live resume feature. Complete these before enabling generated parents or
+exposing a resume action:
+
+1. Persist distinct bounded resume consent in the rollout journal, binding the
+   plan, account, current parent runtime/profile, held cycle and reviewed evidence.
+   Use an authenticated administrator identity. Update approval and an evidence
+   hash alone must not authorize resume. Retries retain the same record; revoked
+   or expired consent cannot renew itself.
+2. Require verified target installation observations, fresh account-isolated held
+   state/preservation checks, no active or unknown work or Supervisor operation,
+   and the reviewed recovery point. Commit a durable per-parent intent before
+   delivery. A changed parent runtime or maintenance cycle invalidates that intent.
+3. Add narrow authorization through the owning parent's private control/callback
+   boundary; retain default-disabled startup. Restart only its configured workers
+   after the controller acknowledgement. Do not recreate credentials, grants,
+   recipient permissions or tunnel identities during restart.
+4. Treat uncertain delivery, acknowledgement or worker startup as requiring
+   reconciliation: close admission and retain ownership/unknown records. A status
+   query must not repeat a release/send. Shutdown must not falsely finish a runtime
+   whose workers may still be running.
+5. Verify actual worker and account health, then separately authorized cloud
+   acceptance for both accounts. Restore explicitly reviewed temporary settings
+   only after checking drift. Installation observations, open admission and worker
+   health do not by themselves prove Dot's end-to-end behavior.
+
+Required fault coverage includes expired/revoked/foreign consent, changed runtime
+or cycle, repeated commands, lost acknowledgement, partial worker startup,
+controller/parent crashes and account isolation. Until these pass, production
+resume and the full migration remain incomplete.
+
 ## Goal
 
 December 5 candidate progress: private HA entry selection now binds a reviewed

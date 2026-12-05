@@ -7,6 +7,15 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Held-maintenance inspection at `521597e` passed native run `47523499595`
+  on ARM64 and AMD64. Logs confirm explicit held-mode image/state inspection
+  without calling the stopped backend, and rejection without hold bindings.
+  Local log: `/tmp/wa-held-inspection-native-pass.log`.
+- Candidate backup-bound held inspection now compares fresh cycle, protected
+  state and inventory digests against the private backup baseline, binds both
+  operations to one journal, and rechecks consent after inspection. It does
+  not grant execution authority or replace final custody/metadata preflight.
+  The focused local regression covers drift, foreign journals and revocation.
 - Latest operator work (uninstalled): asynchronous backup review/status and
   cancellation, internal backup continuity checks, and journal-derived mixed
   original/target inspection are implemented. Native runs `47521462371`,

@@ -186,6 +186,40 @@ class OperatorInspectionConfigTests(unittest.TestCase):
                 with self.assertRaises(ValueError):open_rollout_phase_inspection(self.config,changed,journal)
                 loader.assert_not_called()
 
+    def test_backup_held_comparison_binds_journal_stable_material_and_late_consent(self):
+        from types import SimpleNamespace
+        from cloud_backup_operation import ApprovedBackupOperation
+        from cloud_operator_inspection_config import RolloutPhaseInspection
+        journal,_,target=self.phase_fixture();provider=RolloutPhaseInspection(self.config,target,journal)
+        baseline={r:dict(profile_digest='a'*64,maintenance_cycle_digest='e'*64,
+            protected_state_digest='d'*64,inventory_digest='c'*64,
+            maintenance=dict(phase='held',active=0,supervision_active=0,unknown=0)) for r in COMPONENTS}
+        # Only the private-operation boundary is mocked; no provider call can
+        # create approval or access actual sources in this comparison test.
+        backup=object.__new__(ApprovedBackupOperation);backup.consent=SimpleNamespace(journal=journal)
+        backup.private_record=Mock(side_effect=lambda:dict(approved_maintenance_components=copy.deepcopy(baseline)))
+        report=dict(inspection_mode='maintenance_held',account_connection_health_observed=False,
+            held_account_observations=dict(components=copy.deepcopy(baseline)),execution_authorized=False)
+        with patch.object(provider,'inspect_held',return_value=report) as inspect:
+            result=provider.inspect_backup_held(backup,supervised_roles=('person-a',))
+            self.assertTrue(result['backup_maintenance_baseline_matched']);self.assertFalse(result['execution_authorized'])
+            inspect.assert_called_once_with(dict.fromkeys(COMPONENTS,'e'*64),supervised_roles=('person-a',),reconcile_role=None)
+            self.assertEqual(backup.private_record.call_count,2)
+            for key in ('maintenance_cycle_digest','protected_state_digest','inventory_digest'):
+                changed=copy.deepcopy(report);changed['held_account_observations']['components']['person-b'][key]='f'*64
+                inspect.return_value=changed
+                with self.assertRaises(ValueError):provider.inspect_backup_held(backup)
+            for authority in (True,None,0):
+                inspect.return_value=dict(report,execution_authorized=authority)
+                with self.assertRaises(ValueError):provider.inspect_backup_held(backup)
+            inspect.return_value=report
+            backup.private_record.side_effect=[dict(approved_maintenance_components=baseline),ValueError('revoked')]
+            with self.assertRaisesRegex(ValueError,'^Backup-bound held inspection unavailable or changed$'):
+                provider.inspect_backup_held(backup)
+            backup.consent.journal=object();inspect.reset_mock()
+            with self.assertRaises(ValueError):provider.inspect_backup_held(backup)
+            inspect.assert_not_called()
+
     def test_private_descriptor_roundtrip_has_no_provider_calls_or_authority(self):
         import hashlib
         module,directory,args=self.private_fixture()

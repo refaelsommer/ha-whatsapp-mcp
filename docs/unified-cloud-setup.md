@@ -1163,6 +1163,17 @@ keeps its normal health probes, and the maintenance-only mode is rejected withou
 hold bindings. A final preflight must verify maintenance custody separately;
 this mode never proves that WhatsApp is connected or that cloud acceptance passed.
 
+`RolloutPhaseInspection.inspect_backup_held(backup, supervised_roles=...,
+reconcile_role=...)` binds that fresh inspection to an `ApprovedBackupOperation`
+from the same rollout journal. It compares every role's maintenance cycle,
+protected-state digest and inventory digest with the private verified-copy
+baseline, validates the baseline's original profile and idle held state, and
+rechecks consent and baseline continuity after inspection. Missing or changed
+evidence is rejected with a redacted error. A successful report adds
+`backup_maintenance_baseline_matched: true`; execution authority remains false.
+This internal comparison does not rehash the backup or establish replacement
+custody, current backup metadata, live connection health or final preflight.
+
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.
 Pass the original `inspection_directory`/`inspection_digest` and the target

@@ -178,6 +178,41 @@ class RolloutPhaseInspection:
                 maintenance_cycles=cycles,supervised_roles=supervised_roles,
                 maintenance_only=True,reconcile_role=reconcile_role)()
 
+    def inspect_backup_held(self, backup, *, supervised_roles=(), reconcile_role=None):
+        """Compare fresh held observations with this journal's private backup.
+
+        This is continuity evidence only. Backup metadata, replacement custody
+        and source authenticity still require final preflight checks.
+        """
+        from cloud_backup_operation import ApprovedBackupOperation
+        try:
+            if type(backup) is not ApprovedBackupOperation or backup.consent.journal is not self._journal:raise ValueError()
+            with self._journal.lock:
+                baseline=backup.private_record()['approved_maintenance_components']
+                if type(baseline) is not dict or set(baseline)!=set(COMPONENTS):raise ValueError()
+                stable=('maintenance_cycle_digest','protected_state_digest','inventory_digest')
+                for role,row in baseline.items():
+                    if (type(row) is not dict or any(not _hex(row.get(key),64) for key in stable)
+                            or row.get('profile_digest')!=self._before['expected_profiles'][role]):raise ValueError()
+                    state=row['maintenance']
+                    if (type(state) is not dict or state.get('phase')!='held'
+                            or any(type(state.get(key)) is not int or state[key]!=0
+                                   for key in ('active','supervision_active','unknown'))):raise ValueError()
+                cycles={role:row['maintenance_cycle_digest'] for role,row in baseline.items()}
+                result=self.inspect_held(cycles,supervised_roles=supervised_roles,reconcile_role=reconcile_role)
+                observed=result['held_account_observations']['components']
+                if (result.get('inspection_mode')!='maintenance_held'
+                        or result.get('account_connection_health_observed') is not False
+                        or result.get('execution_authorized') is not False
+                        or type(observed) is not dict or set(observed)!=set(COMPONENTS)):raise ValueError()
+                for role in COMPONENTS:
+                    if any(observed[role].get(key)!=baseline[role][key] for key in stable):raise ValueError()
+                # Re-read through the operation's consent gate after network I/O.
+                if backup.private_record()['approved_maintenance_components']!=baseline:raise ValueError()
+                return dict(result,backup_maintenance_baseline_matched=True)
+        except Exception:
+            raise ValueError('Backup-bound held inspection unavailable or changed') from None
+
 
 def initialize_inspection_configuration(directory, configuration, *, snapshot, bindings, platform):
     """Exclusively persist the reviewed descriptor; return its non-secret SHA-256.

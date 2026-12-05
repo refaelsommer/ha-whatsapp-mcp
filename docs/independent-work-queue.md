@@ -12,6 +12,7 @@ no questions or blocked status while independent work remains.
   It binds both executor interfaces to the same verified-evidence adapter and
   live controller dispatcher map; default custom-provider behavior is preserved.
   Focused regression passed 37 tests; native startup assertions added but pending.
+  Source `69e27a8` is pushed; native validation is running as `47527236827`.
 - Corrected HA lifecycle run `47526600500` at `8481cf6` passed ARM64 and AMD64.
   Both logs confirm real HA replacement-provider wiring without startup writes,
   plus journal maintenance-readiness validation. Log:

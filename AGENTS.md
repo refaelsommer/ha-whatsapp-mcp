@@ -1,5 +1,11 @@
 # Project rules
 
+Current owner scope (December 5): finish permanent document sending for Person A
+and Person B without the Mac, including an actual 2,000,000,000-byte send from
+each account and temporary-payload cleanup. Do not resume the broader migration,
+maintenance/restart infrastructure, polls or other capabilities. See
+docs/2gb-file-send.md. No new paid storage or public HA endpoint without approval.
+
 Approved WhatsApp source identities and incremental reading checkpoints are in
 `docs/whatsapp-state.json`, a git-ignored local file. Load the relevant source
 before any approved message read. Keep private identifiers and message content

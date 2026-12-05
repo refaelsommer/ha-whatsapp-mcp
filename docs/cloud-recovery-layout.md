@@ -319,3 +319,29 @@ test exercises the actual mixed-UID directory/file layout, foreign leaf/parent
 owners and writable parents; native execution of that new test is pending.
 Complete source enumeration, directory/GID restore verification and final recovery
 certification remain open; `inventory_complete` and `recovery_verified` stay false.
+
+
+## Recovery inventory revision 3 — explicit file groups
+
+The next candidate adds expected numeric file groups to the reviewed catalog:
+root-owned runtime files require GID 0, and service-owned files require GID 65532.
+The source collector checks both UID and declared GID while hashing, without
+changing either. Existing legacy files with different groups fail review and need
+an explicit layout decision; ownership is never repaired during collection.
+The parent-directory exception for the root media supervisor lock remains separate
+from its root:root leaf identity.
+
+Approved source aggregation now binds `gid` alongside `uid` for present files;
+absent optional files retain only their absence marker. Archive verification
+requires the declared numeric GID as well as content hash, UID and permissions.
+Malformed GIDs (including booleans) are rejected. Optional explicit inventories
+without a group retain their earlier behavior and make no group-coverage claim.
+This is another matched runtime/operator candidate requirement, not an update to
+published images or the live HA installation.
+
+Local checks: recovery suite 52 tests (47 pass, five root/platform skips); backup
+suite 38 tests (37 pass, one platform skip). Native encrypted-archive and bounded
+worker fixtures now test matching and mismatched groups; results are pending.
+These checks establish declared regular-file group matching only. Full source
+coverage, restored directory owners/groups/modes and complete restore behavior
+remain required before recovery certification.

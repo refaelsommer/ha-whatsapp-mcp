@@ -8313,3 +8313,16 @@ Local recovery tests: 51 run, 46 passes and five platform/root skips. New native
 mixed-UID tests are pending. Full source enumeration, restored directory/GID
 checks, final preflight and the remaining owner-approved production/Dot acceptance
 are still required. This is not recovery certification or goal completion.
+
+
+### Recovery file groups — candidate follow-up
+
+Recovery inventory revision 3 declares root/service file GIDs. The source
+collector enforces each declared group; approved manifest aggregation carries it
+to encrypted archive verification alongside UID/hash/mode checks. No chown,
+restoration, credential operation or live HA action occurs. Matching runtime and
+operator candidates are required; existing published and installed images remain
+unchanged. Local recovery suite: 52 tests, five skips. Backup suite: 38 tests,
+one skip. New native matching/wrong-group checks include the bounded worker and
+remain pending. Full restored directory/GID semantics and final recovery
+certification remain unfinished.

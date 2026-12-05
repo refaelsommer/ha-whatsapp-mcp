@@ -39,9 +39,10 @@ def collect_recovery_files(root,account,inventory,status,expected_cycle,*,root_o
         for name,item in inventory.items():
             if (type(name) is not str or not 0<len(name)<=507 or '\\' in name or '\0' in name
                     or any(p in ('','.','..') for p in name.split('/'))
-                    or type(item) is not dict or not {'owner','optional'}<=set(item)<= {'owner','optional','public','parent_owner'}
+                    or type(item) is not dict or not {'owner','optional'}<=set(item)<= {'owner','optional','public','parent_owner','group'}
                     or type(item.get('public',False)) is not bool
                     or type(item['owner']) is not int or item['owner']<0
+                    or ('group' in item and (type(item['group']) is not int or not 0<=item['group']<=2147483647))
                     or type(item.get('parent_owner',item['owner'])) is not int
                     or item.get('parent_owner',item['owner'])<0 or type(item['optional']) is not bool):raise ValueError()
             entries[name]=dict(item)
@@ -87,6 +88,7 @@ def collect_recovery_files(root,account,inventory,status,expected_cycle,*,root_o
                         continue
                     initial=os.fstat(fd)
                     if (not stat.S_ISREG(initial.st_mode) or initial.st_uid!=item['owner'] or initial.st_nlink!=1
+                            or ('group' in item and initial.st_gid!=item['group'])
                             or stat.S_IMODE(initial.st_mode)&(0o133 if item.get('public',False) else 0o177) or not 0<=initial.st_size<=max_bytes):raise ValueError()
                     digest=hashlib.sha256();size=0
                     while True:

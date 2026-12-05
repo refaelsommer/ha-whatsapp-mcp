@@ -81,12 +81,15 @@ also passing; native coverage passed both architectures in `47512071161` at
 `e22c953`. This archive check still must be paired
 with complete source enumeration and full restored-state verification.
 
-Recovery inventory revision 2 now includes persistent gate, invocation, media
+Recovery inventory revision 3 includes persistent gate, invocation, media
 ledger and supervisor lock files. Exact path-set validation rejects old source
 responses; matching operator/runtime candidates are required. The root-owned
 supervisor lock has an explicit service-owned parent declaration, with private
 leaf and traversal checks retained. Local recovery suite: 51 tests, 46 passes,
-five skips; actual mixed-UID acceptance is pending native execution. See
+five skips; actual mixed-UID acceptance is pending native execution. Revision 3
+also declares file GIDs and carries them through collection and archive checking;
+52 recovery tests (five skips) and 38 backup tests (one skip) pass. New native
+matching/wrong-group reader and worker checks are pending. See
 [recovery layout](cloud-recovery-layout.md) for compatibility and remaining scope.
 
 Current candidate runtime: both generated parents supervise controller,

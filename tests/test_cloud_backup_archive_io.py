@@ -58,12 +58,13 @@ class RequiredContentTests(unittest.TestCase):
             value=self.manifest();value['person-a']['data/session.db']=facts
             with self.assertRaises(ValueError):_required_files(value)
 
-    def test_optional_expected_uid_is_numeric_and_copied(self):
-        value=self.manifest();value['person-a']['data/session.db']['uid']=65532
-        self.assertEqual(_required_files(value),value)
-        for uid in (True,-1,2147483648,'65532',None):
-            value['person-a']['data/session.db']['uid']=uid
-            with self.assertRaises(ValueError):_required_files(value)
+    def test_optional_expected_uid_and_gid_are_numeric_and_copied(self):
+        for key in ('uid','gid'):
+            value=self.manifest();value['person-a']['data/session.db'][key]=65532
+            self.assertEqual(_required_files(value),value)
+            for number in (True,-1,2147483648,'65532',None):
+                value['person-a']['data/session.db'][key]=number
+                with self.assertRaises(ValueError):_required_files(value)
 
     def test_device_identity_requires_account_whatsapp_database_and_sqlite_validation(self):
         value=self.manifest();path='data/store/whatsapp.db'

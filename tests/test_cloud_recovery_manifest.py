@@ -105,6 +105,14 @@ class RecoveryManifestTests(unittest.TestCase):
         os.chown(parent,65532,65532);parent.chmod(0o777)
         with self.assertRaises(RecoveryManifestError):self.collect()
 
+    def test_declared_file_group_is_enforced_without_changing_file(self):
+        self.inventory['state.sqlite']['group']=os.getgid()
+        self.assertEqual(self.collect()['required_files']['data/state.sqlite']['size'],23)
+        for value in (os.getgid()+1,True,-1,'0',None):
+            self.inventory['state.sqlite']['group']=value
+            with self.assertRaises(RecoveryManifestError):self.collect()
+        self.assertEqual(self.file.stat().st_gid,os.getgid())
+
     def test_invalid_explicit_parent_owner_is_rejected(self):
         for value in (True,-1,'0',None):
             self.inventory['state.sqlite']['parent_owner']=value

@@ -269,6 +269,20 @@ def main():
         owned['person-b']['data/fixture.bin']['uid']=65532
         denied(permission_path,password=PASSWORD,required_files=owned)
         print('Required archive owner UID: matching bytes with wrong numeric owner denied PASS')
+        grouped=copy.deepcopy(permission_required)
+        for role in ROLES:grouped[role]['data/fixture.bin']['gid']=0
+        verify(permission_path,password=PASSWORD,required_files=grouped)
+        verify_backup_in_worker(permission_path,'fixture',bindings,
+            hashlib.sha256(permission_path.read_bytes()).hexdigest(),password=PASSWORD,required_files=grouped)
+        grouped['person-b']['data/fixture.bin']['gid']=65532
+        denied(permission_path,password=PASSWORD,required_files=grouped)
+        from cloud_backup_worker import BackupWorkerError
+        try:
+            verify_backup_in_worker(permission_path,'fixture',bindings,
+                hashlib.sha256(permission_path.read_bytes()).hexdigest(),password=PASSWORD,required_files=grouped)
+        except BackupWorkerError:pass
+        else:raise AssertionError('Worker accepted wrong group')
+        print('Required archive group GID: matching bytes with wrong numeric group denied PASS')
         for bad_mode in (0o644,0o660,0o700,0o4600,0o000):
             create(permission_path,payload,protected=True,compressed=True,file_mode=bad_mode)
             denied(permission_path,password=PASSWORD,required_files=permission_required)

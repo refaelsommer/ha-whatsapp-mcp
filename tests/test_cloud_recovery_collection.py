@@ -49,7 +49,9 @@ class RecoveryCollectionTests(unittest.TestCase):
         for role in ('person-a', 'person-b'):
             self.assertIs(first[role]['data/store/whatsapp.db']['sqlite'], True)
             self.assertEqual(first[role]['data/store/whatsapp.db']['uid'],65532)
+            self.assertEqual(first[role]['data/store/whatsapp.db']['gid'],65532)
             self.assertEqual(first[role]['data/options.json']['uid'],0)
+            self.assertEqual(first[role]['data/options.json']['gid'],0)
         self.assert_released()
         self.assertTrue(all(len(owner._jobs) == 2 for owner in self.owners.values()))
 

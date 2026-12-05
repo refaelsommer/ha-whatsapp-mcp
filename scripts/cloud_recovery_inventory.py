@@ -34,7 +34,10 @@ def recovery_inventory(account,features,artifact_digest,*,root_owner=0):
         database('store/whatsapp.db',True)
         database('cloud-maintenance/invocations/invocations.sqlite3',features['publisher'])
         database('cloud-media/ledger/media.sqlite3',features['media'])
-    return dict(account=account,profile_digest=profile['profile_digest'],inventory_revision=2,inventory=result,
+    # Candidate runtime uses root:root or the dedicated 65532:65532 service.
+    # Existing files with a different group require review, never repair here.
+    for item in result.values():item['group']=item['owner']
+    return dict(account=account,profile_digest=profile['profile_digest'],inventory_revision=3,inventory=result,
                 sqlite_paths=databases,inventory_complete=False,execution_authorized=False)
 
 
@@ -73,6 +76,10 @@ def bind_owner_checks(manifest,inventories):
             if type(uid) is not int or not 0<=uid<=2147483647:raise ValueError()
             if value[role]['data/'+path].get('absent') is not True:
                 value[role]['data/'+path]['uid']=uid
+                if 'group' in source:
+                    gid=source['group']
+                    if type(gid) is not int or not 0<=gid<=2147483647:raise ValueError()
+                    value[role]['data/'+path]['gid']=gid
     return _required_files(value)
 
 

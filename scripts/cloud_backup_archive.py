@@ -61,13 +61,13 @@ def _required_files(value):
                     or any(part in ('','.','..') for part in name.split('/'))
                     or type(item) is not dict):raise ValueError()
             absent=set(item)=={'absent'} and item['absent'] is True
-            if not absent and (not {'size','sha256'} <= set(item) or not set(item) <= {'size','sha256','sqlite','uid','device_jid'}
+            if not absent and (not {'size','sha256'} <= set(item) or not set(item) <= {'size','sha256','sqlite','uid','gid','device_jid'}
                     or ('sqlite' in item and item['sqlite'] is not True)
                     or ('device_jid' in item and (role=='gateway' or name!='data/store/whatsapp.db'
                         or item.get('sqlite') is not True or type(item['device_jid']) is not str
                         or not 1<=len(item['device_jid'])<=255
                         or any(ord(c)<33 or ord(c)==127 for c in item['device_jid'])))
-                    or ('uid' in item and (type(item['uid']) is not int or not 0<=item['uid']<=2147483647))
+                    or any(key in item and (type(item[key]) is not int or not 0<=item[key]<=2147483647) for key in ('uid','gid'))
                     or type(item['size']) is not int or not 0<=item['size']<=2**40
                     or type(item['sha256']) is not str
                     or re.fullmatch('[a-f0-9]{64}',item['sha256']) is None):raise ValueError()
@@ -217,6 +217,7 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
                                         if part.size!=expected['size']:raise ValueError()
                                         _required_permissions(key,part.mode)
                                         if 'uid' in expected and (type(part.uid) is not int or part.uid!=expected['uid']):raise ValueError()
+                                        if 'gid' in expected and (type(part.gid) is not int or part.gid!=expected['gid']):raise ValueError()
                                     digest=hashlib.sha256() if expected is not None else None
                                     sqlite_data=bytearray() if expected is not None and expected.get('sqlite') is True else None
                                     with inner.extractfile(part) as content:

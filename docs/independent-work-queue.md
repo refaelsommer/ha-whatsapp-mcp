@@ -10,7 +10,9 @@ no questions or blocked status while independent work remains.
 - Added an actual packaged HA entry-manager negative test: a present invalid
   maintenance selection fails setup, owns no runtime/panel and calls no provider;
   explicit fixture removal restores disabled review. Syntax checked locally;
-  native execution pending (HA is not installed in the local test environment).
+  native execution running as `47528890532` at `07741c0` (HA is not installed in
+  the local test environment). Existing grouped-provider run was rechecked and
+  remains active on both architectures; no run was restarted.
 - Preparation command native run `47528441287` at `0171e80` passed both
   architectures. Logs confirm private selection and retained-partial-state tests:
   `/tmp/wa-maintenance-command-native-pass.log`. Grouped provider run `47528777042`

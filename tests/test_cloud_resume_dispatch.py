@@ -1,0 +1,66 @@
+import unittest
+from unittest.mock import Mock
+
+import test_cloud_resume_intent as fixtures
+from cloud_resume_dispatch import ResumeDispatch
+
+
+class ResumeDispatchTests(unittest.TestCase):
+    setUp=fixtures.ResumeIntentTests.setUp
+    open=fixtures.ResumeIntentTests.open
+    prepare=fixtures.ResumeIntentTests.prepare
+
+    def configured(self):
+        approval,consent,intents=self.prepare();consent.record(approval,actor_id='admin')
+        def preflight(value):
+            return dict({key:getattr(value,key) for key in ('account','plan_fingerprint','profile_digest',
+                'runtime_id','maintenance_id','evidence_digest')},observed_at=self.now[0],
+                held_state_verified=True,preservation_verified=True)
+        def send(body):
+            return dict({key:value for key,value in body.items() if key!='operation'},protocol=1,
+                phase='reserved',workers_started=False,cloud_acceptance_verified=False)
+        check=Mock(side_effect=preflight);request=Mock(side_effect=send)
+        return approval,consent,intents,check,request,ResumeDispatch(intents,check,request)
+
+    def test_commit_precedes_one_send_and_retry_never_calls_providers(self):
+        approval,_,intents,check,request,dispatcher=self.configured()
+        original=request.side_effect
+        def send(body):
+            self.assertEqual(intents.status(approval)['phase'],'claimed')
+            self.assertEqual(body['operation'],'resume')
+            return original(body)
+        request.side_effect=send
+        result=dispatcher.dispatch(approval)
+        self.assertEqual(result['phase'],'reserved');self.assertFalse(result['execution_started'])
+        self.assertEqual(result,dispatcher.dispatch(approval))
+        self.assertEqual(request.call_count,1);self.assertEqual(check.call_count,2)
+
+    def test_stale_preflight_never_claims_or_sends(self):
+        approval,_,intents,check,request,dispatcher=self.configured()
+        original=check.side_effect
+        check.side_effect=lambda a:dict(original(a),observed_at=999)
+        with self.assertRaises(ValueError):dispatcher.dispatch(approval)
+        self.assertIsNone(intents.status(approval)['request_id']);request.assert_not_called()
+
+    def test_revocation_after_commit_retains_unknown_without_send(self):
+        approval,consent,intents,check,request,dispatcher=self.configured()
+        original=check.side_effect
+        def preflight(a):
+            if intents.status(a)['request_id'] is not None:consent.revoke(a.approval_id,actor_id='admin')
+            return original(a)
+        check.side_effect=preflight
+        self.assertEqual(dispatcher.dispatch(approval)['phase'],'unknown')
+        request.assert_not_called();self.assertFalse(dispatcher.dispatch(approval)['fresh_claim'])
+
+    def test_lost_or_foreign_receipt_retains_unknown_and_never_replays(self):
+        approval,_,intents,_,request,dispatcher=self.configured()
+        request.side_effect=TimeoutError('synthetic timeout after acceptance')
+        self.assertEqual(dispatcher.dispatch(approval)['phase'],'unknown')
+        dispatcher.dispatch(approval);self.assertEqual(request.call_count,1)
+
+    def test_mismatched_receipt_cannot_report_reservation(self):
+        approval,_,intents,_,request,dispatcher=self.configured()
+        original=request.side_effect
+        request.side_effect=lambda body:dict(original(body),account='person-b')
+        self.assertEqual(dispatcher.dispatch(approval)['phase'],'unknown')
+        self.assertEqual(intents.status(approval)['phase'],'unknown')

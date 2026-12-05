@@ -1510,6 +1510,23 @@ observation or a WhatsApp chat ID and must not be placed in public prompts/logs.
 Connecting this private identity to the authenticated resume proposal and fresh
 evidence checks is still required before live resume can be enabled.
 
+`cloud_resume_dispatch.ResumeDispatch` composes the consent and intent libraries
+with explicitly supplied trusted preflight and authenticated request providers.
+It checks exact account/plan/profile/runtime/cycle/evidence binding and fresh held
+state/preservation evidence before claiming, repeats the checks after the durable
+claim, and makes at most one `resume` request. That request carries those bindings,
+approval/request IDs and a nonce. The receipt must match every binding and nonce,
+protocol 1, phase `reserved` or `failed`, and false worker-start/cloud-acceptance
+flags. Timeout or malformed/foreign receipt retains `unknown`; retries return
+existing local state without contacting either provider again. Historical status
+does not reconcile a parent or permit retransmission.
+
+The preflight provider must actually perform the complete current checks; matching
+dictionary fields alone are not proof. This candidate dispatcher creates no
+transport, endpoint or authority. Production preflight, parent authentication,
+receipt reconciliation, HA lifecycle wiring and worker startup remain unfinished.
+It is bundled for integration/testing and is not enabled against live parents.
+
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.
 Pass the original `inspection_directory`/`inspection_digest` and the target

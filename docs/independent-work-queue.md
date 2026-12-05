@@ -7,6 +7,15 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Added a single-attempt resume dispatcher composing separate consent and durable
+  intents with trusted fresh preflight/request providers. Checks bracket commit;
+  replies bind every scope field and nonce. Timeout/mismatch remains unknown, and
+  retries call neither provider. All 14 resume tests plus seven packaging tests
+  passed locally. Only synthetic providers tested: production evidence, private
+  parent transport/authentication, reconciliation and HA wiring remain unfinished.
+- Resume intent native run `47531020947` at `66f5f1e` passed ARM64/AMD64;
+  both logs confirm process-loss no-replay and post-commit revocation handling:
+  `/tmp/wa-resume-intent-native-pass.log`. Cycle-query run `47531304236` is active.
 - Added opt-in private held-cycle inspection over the inherited parent pipe,
   providing the exact resume target without guessing from protected digests.
   Reads require stopped held state, do not release/reserve, and retain uncertainty

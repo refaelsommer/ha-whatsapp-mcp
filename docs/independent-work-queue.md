@@ -7,6 +7,13 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Added the private resume intent ledger: exact account/runtime/cycle and proposal
+  binding, commit before delivery, no fresh claim on retries, claimed-to-unknown
+  reconstruction and blocking unresolved earlier intents. Separate consent and
+  verified installation observations are required; post-commit revocation retains
+  uncertainty. Four focused tests and seven package tests passed locally.
+  No transport, HA action or live delivery is enabled; current evidence checks,
+  receipt validation and owning-parent integration remain incomplete.
 - Added a distinct durable resume-consent library, bundled but not exposed or
   connected to dispatch. Exact plan/account/profile/runtime/cycle/evidence/window
   binding is separate from maintenance consent; revocation persists and retries

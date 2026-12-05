@@ -21,7 +21,7 @@ def build():
     # Reachable through maintenance provisioning; keep this local dependency
     # namespaced instead of relying on an unrelated HA-installed module.
     sources['invocation_queue']=ROOT/'candidates/invocation_queue.py'
-    trees={};raw={};external=set();pending=['cloud_resume_consent','provision_cloud_maintenance','provision_cloud_setup','install_cloud_integration','provision_cloud_review','cloud_frontend_assets','cloud_operator_saved_plan','ha_integration','ha_config_entry','cloud_operator_health','cloud_backend_health_provision','cloud_recovery_manifest','cloud_recovery_worker','cloud_recovery_inventory','cloud_account_recovery','cloud_recovery_jobs','cloud_recovery_rpc','cloud_recovery_transport','cloud_recovery_collection','cloud_recovery_service','cloud_operator_recovery_config','cloud_approved_recovery']
+    trees={};raw={};external=set();pending=['cloud_resume_intent','cloud_resume_consent','provision_cloud_maintenance','provision_cloud_setup','install_cloud_integration','provision_cloud_review','cloud_frontend_assets','cloud_operator_saved_plan','ha_integration','ha_config_entry','cloud_operator_health','cloud_backend_health_provision','cloud_recovery_manifest','cloud_recovery_worker','cloud_recovery_inventory','cloud_account_recovery','cloud_recovery_jobs','cloud_recovery_rpc','cloud_recovery_transport','cloud_recovery_collection','cloud_recovery_service','cloud_operator_recovery_config','cloud_approved_recovery']
     while pending:
         name=pending.pop()
         if name in trees:continue

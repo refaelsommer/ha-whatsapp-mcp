@@ -1481,6 +1481,23 @@ runtime health: fresh held-state, preservation and complete rollout checks remai
 mandatory at execution time. No service is released by constructing or recording
 one of these proposals.
 
+`cloud_resume_intent.ResumeIntents` supplies the separate durable delivery ledger.
+It commits one account/runtime/cycle-bound intent before a trusted dispatcher may
+send. Exact retries return `fresh_claim: false`; reconstruction marks unfinished
+claims unknown, and unresolved earlier intents block a new claim for that account.
+An altered proposal cannot reuse an existing intent. Claims require distinct active
+resume consent and all installation steps verified, with consent checked again
+after commit. Revocation at that point retains an unknown intent rather than
+making it replayable. Historical `status` never delivers or renews anything.
+Only a trusted receipt validator may record `reserved`, `failed` or `unknown`;
+`reserved` does not mean workers started or account/cloud health passed.
+
+This bundled ledger does not provide a transport or fresh held-state verification.
+The future dispatcher must revalidate current evidence and consent immediately
+before delivery, validate exact receipts, and reconcile uncertainty without a
+second release request. Creating a ledger or obtaining a fresh claim is not by
+itself sufficient authorization to call the parent.
+
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.
 Pass the original `inspection_directory`/`inspection_digest` and the target

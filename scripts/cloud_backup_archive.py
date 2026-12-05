@@ -209,7 +209,8 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
                                         verified.add(key)
                                     if sqlite_data is not None:
                                         kind={'data/cloud-maintenance/gate/maintenance.sqlite3':'maintenance',
-                                              'data/cloud-maintenance/invocations/invocations.sqlite3':'invocation'}.get(key)
+                                              'data/cloud-maintenance/invocations/invocations.sqlite3':'invocation',
+                                              'data/cloud-media/ledger/media.sqlite3':'media'}.get(key)
                                         verify_sqlite_image(sqlite_data,check,kind=kind,account=role if kind else None)
                                         sqlite_verified+=1
                                         del sqlite_data

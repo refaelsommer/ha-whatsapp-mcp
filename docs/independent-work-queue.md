@@ -2245,3 +2245,18 @@ two packaging tests pass. Native approved-source/session runs `47499229415` and
 See `cloud-recovery-layout.md` for the remaining semantic/schema/restore checks.
 Final operator/preflight integration and production acceptance remain incomplete.
 No live calls, permission changes or HA notifications occurred.
+
+
+### Media backup compatibility and uncertainty preservation
+
+Canonical media-ledger SQLite verification now requires its current six table and
+column sets and rejects foreign-account transfer/dispatch rows. An actual synthetic
+ledger containing an uncertain send outcome passes unchanged; wrong accounts and
+missing tables fail. This performs no replay, reconciliation, migration or source
+mutation. Empty-ledger provenance and complete semantic restore safety remain
+separate requirements. Four SQLite checks pass on Python 3.14; backup suite has
+29 passes/one Linux skip; two package tests pass. New native schema validation is
+pending. HA operator run `47499440632` passed both architectures; logs explicitly
+confirm matched owners, unapproved collection denial and failed-init cleanup
+(`/tmp/wa-operator-recovery-native.log`). Final preflight/activation/production
+acceptance remain incomplete. No live changes or HA notifications occurred.

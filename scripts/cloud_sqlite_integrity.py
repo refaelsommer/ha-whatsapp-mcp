@@ -42,6 +42,14 @@ def verify_sqlite_image(data,check,*,kind=None,account=None):
 
 
 MANAGED_SCHEMAS = {
+    'media': {
+        'transfers': {'job','account','request_key','fingerprint','size','sha256','expires','state','receipt'},
+        'admissions': {'job','policy_fingerprint','accepted_at'},
+        'media_intents': {'job','fingerprint'},
+        'dispatch_identities': {'job','account','message_id','fingerprint'},
+        'archive_reconciliations': {'job','previous_state','evidence','recorded_at'},
+        'retired_transfers': {'job','retired_at'},
+    },
     'maintenance': {
         'gate': {'id','account','phase','owner','release_evidence'},
         'work': {'id','kind','state','evidence','participant','local_id'},
@@ -60,7 +68,7 @@ MANAGED_SCHEMAS = {
 def _managed_schema(database,kind,account):
     from cloud_account_observation import ROLES
     if kind not in MANAGED_SCHEMAS or account not in ROLES:raise ValueError()
-    if kind=='invocation' and account=='gateway':raise ValueError()
+    if kind in ('invocation','media') and account=='gateway':raise ValueError()
     for table,columns in MANAGED_SCHEMAS[kind].items():
         if database.execute('SELECT type FROM sqlite_schema WHERE name=?',(table,)).fetchall()!=[('table',)]:
             raise ValueError()
@@ -71,5 +79,9 @@ def _managed_schema(database,kind,account):
         rows=database.execute('SELECT id,account,phase FROM gate').fetchmany(2)
         if len(rows)!=1 or rows[0][0]!=1 or rows[0][1]!=account or rows[0][2] not in ('open','draining','held'):
             raise ValueError()
+    elif kind=='media':
+        for table in ('transfers','dispatch_identities'):
+            if database.execute('SELECT 1 FROM '+table+' WHERE account IS NULL OR account != ? LIMIT 1',(account,)).fetchone() is not None:
+                raise ValueError()
     elif database.execute('SELECT account FROM binding').fetchmany(2)!=[(account,)]:
         raise ValueError()

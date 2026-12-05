@@ -53,5 +53,32 @@ class SQLiteImageTests(unittest.TestCase):
                 verify_sqlite_image(broken,lambda:None)  # structurally valid is insufficient
                 with self.assertRaises(ValueError):verify_sqlite_image(broken,lambda:None,kind=kind,account='person-a')
 
+    @unittest.skipUnless(hasattr(sqlite3.Connection,'serialize'),'SQLite serialization support')
+    def test_media_account_checks_preserve_unknown_outcome(self):
+        import tempfile
+        sys.path.insert(0,str(Path(__file__).parents[1]/'candidates'))
+        from media_ledger import MediaLedger
+        with tempfile.TemporaryDirectory() as directory:
+            owner=MediaLedger(directory,clock=lambda:1000)
+            try:
+                job=owner.begin('person-a','fixture','a'*64,31,'b'*64,1100)['job']
+                owner.verified('person-a',job,31,'b'*64)
+                owner.claim('person-a',job,'a'*64)
+                owner.finish('person-a',job)
+            finally:owner.close()
+            path=Path(directory)/'media.sqlite3';data=path.read_bytes()
+            verify_sqlite_image(data,lambda:None,kind='media',account='person-a')
+            for account in ('person-b','gateway'):
+                with self.assertRaises(ValueError):verify_sqlite_image(data,lambda:None,kind='media',account=account)
+            self.assertEqual(path.read_bytes(),data)
+            db=sqlite3.connect(':memory:')
+            try:
+                db.deserialize(data)
+                self.assertEqual(db.execute('SELECT state FROM transfers').fetchall(),[('unknown_outcome',)])
+                db.execute('DROP TABLE dispatch_identities');broken=db.serialize()
+            finally:db.close()
+            verify_sqlite_image(broken,lambda:None)
+            with self.assertRaises(ValueError):verify_sqlite_image(broken,lambda:None,kind='media',account='person-a')
+
 
 if __name__=='__main__':unittest.main()

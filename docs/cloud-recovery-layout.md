@@ -80,3 +80,11 @@ or missing table is rejected even when structural SQLite integrity passes.
 This is a table/column/account compatibility check, not complete constraint,
 row-state or restore validation. WhatsApp and media schema compatibility, restored
 permissions and safe uncertain-job reconciliation remain to be established.
+
+
+Media ledger verification now also checks the six current tables/column sets and
+rejects foreign-account rows in transfers and dispatch identities. Empty ledgers
+have no identity row, so this check does not authenticate an empty source; approved
+source/profile binding remains necessary. An actual ledger with `unknown_outcome`
+passes without modifying or reconciling that state. Media semantic relationships,
+constraints and replay-safe restoration still need separate verification.

@@ -213,6 +213,53 @@ class RolloutPhaseInspection:
         except Exception:
             raise ValueError('Backup-bound held inspection unavailable or changed') from None
 
+    def inspect_backup_continuity(self, backup, token, *, supervised_roles=(), reconcile_role=None):
+        """Bracket held inspection with fresh metadata; no execution authority.
+
+        All observations share one 30-second budget. Replacement-parent custody
+        remains a separate required precondition for execution.
+        """
+        import math
+        import time
+        from cloud_backup_operation import ApprovedBackupOperation
+        try:
+            if type(backup) is not ApprovedBackupOperation or backup.consent.journal is not self._journal:raise ValueError()
+            with self._journal.lock:
+                wall=backup.consent.clock
+                def valid(v):return type(v) in (int,float) and math.isfinite(v) and v>=0
+                start,tick=wall(),time.monotonic()
+                if not valid(start) or not valid(tick):raise ValueError()
+                last_wall,last_tick=start,tick
+                def check(report=None):
+                    nonlocal last_wall,last_tick
+                    now,elapsed=wall(),time.monotonic()
+                    if (not valid(now) or not valid(elapsed) or not last_wall<=now<=start+30
+                            or not last_tick<=elapsed<=tick+30):raise ValueError()
+                    last_wall,last_tick=now,elapsed
+                    if report is not None and (type(report.get('observed_at')) is not int
+                            or not int(start)<=report['observed_at']<=now):raise ValueError()
+                    return int(now)
+                record=backup.private_record()
+                before=backup.recheck_metadata(token);check(before)
+                report=self.inspect_backup_held(backup,supervised_roles=supervised_roles,reconcile_role=reconcile_role)
+                check(report)
+                after=backup.recheck_metadata(token);check(after)
+                for metadata in (before,after):
+                    if (metadata.get('result')!='backup_metadata_match'
+                            or any(metadata.get(k) is not False for k in ('held_source_continuity_verified',
+                                'archive_content_reverified','source_authenticated','recovery_verified','execution_authorized'))
+                            or metadata.get('metadata_digest')!=record['metadata_digest']
+                            or metadata.get('historical_archive_sha256')!=record['archive_sha256']
+                            or metadata.get('approved_source_binding_digest')!=record['approved_source_binding_digest']):raise ValueError()
+                if ({k:v for k,v in before.items() if k!='observed_at'}!=
+                        {k:v for k,v in after.items() if k!='observed_at'}
+                        or report.get('backup_maintenance_baseline_matched') is not True
+                        or report.get('execution_authorized') is not False
+                        or backup.private_record()!=record):raise ValueError()
+                return dict(report,observed_at=check(),backup_metadata_continuity_verified=True)
+        except Exception:
+            raise ValueError('Backup and held-state continuity unavailable or changed') from None
+
 
 def initialize_inspection_configuration(directory, configuration, *, snapshot, bindings, platform):
     """Exclusively persist the reviewed descriptor; return its non-secret SHA-256.

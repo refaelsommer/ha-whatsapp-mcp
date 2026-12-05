@@ -7,6 +7,11 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Candidate composed backup/held inspection now brackets the held-state read
+  with metadata-only rechecks, uses one wall/monotonic freshness budget and
+  rejects late revocation or changed private evidence. Local focused regression:
+  58 tests passed; no authority is promoted. Replacement-parent custody and
+  final source authentication remain required before executor integration.
 - Backup metadata continuity can now be checked after a planned parent
   replacement without querying the retired parent. The operation preserves its
   original backup selection, consent gate, single-call ownership and shutdown

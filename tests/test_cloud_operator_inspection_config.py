@@ -220,6 +220,48 @@ class OperatorInspectionConfigTests(unittest.TestCase):
             with self.assertRaises(ValueError):provider.inspect_backup_held(backup)
             inspect.assert_not_called()
 
+    def test_backup_continuity_brackets_inspection_and_rejects_drift_and_expiry(self):
+        from types import SimpleNamespace
+        from cloud_backup_operation import ApprovedBackupOperation
+        from cloud_operator_inspection_config import RolloutPhaseInspection
+        journal,_,target=self.phase_fixture();provider=RolloutPhaseInspection(self.config,target,journal)
+        backup=object.__new__(ApprovedBackupOperation)
+        now=[100]
+        backup.consent=SimpleNamespace(journal=journal,clock=lambda:now[0])
+        record=dict(metadata_digest='a'*64,archive_sha256='b'*64,approved_source_binding_digest='c'*64)
+        backup.private_record=Mock(side_effect=lambda:copy.deepcopy(record))
+        metadata=dict(result='backup_metadata_match',observed_at=100,metadata_digest='a'*64,
+            historical_archive_sha256='b'*64,approved_source_binding_digest='c'*64,
+            **dict.fromkeys(('held_source_continuity_verified','archive_content_reverified',
+                            'source_authenticated','recovery_verified','execution_authorized'),False))
+        events=[]
+        backup.recheck_metadata=Mock(side_effect=lambda token:(events.append('metadata'),copy.deepcopy(metadata))[1])
+        report=dict(observed_at=100,backup_maintenance_baseline_matched=True,execution_authorized=False)
+        def inspect(*args,**kwargs):events.append('held');return dict(report)
+        with patch.object(provider,'inspect_backup_held',side_effect=inspect) as held:
+            result=provider.inspect_backup_continuity(backup,'private-token')
+            self.assertEqual(events,['metadata','held','metadata'])
+            self.assertTrue(result['backup_metadata_continuity_verified'])
+            self.assertFalse(result['execution_authorized'])
+            for change in ({'metadata_digest':'d'*64},{'execution_authorized':True},{'observed_at':99}):
+                backup.recheck_metadata.side_effect=[dict(metadata),dict(metadata,**change)]
+                with self.assertRaises(ValueError):provider.inspect_backup_continuity(backup,'private-token')
+            backup.recheck_metadata.side_effect=lambda token:dict(metadata)
+            for delta in (-1,31):
+                now[0]=100
+                def delayed(*args,**kwargs):now[0]+=delta;return dict(report)
+                held.side_effect=delayed
+                with self.assertRaises(ValueError):provider.inspect_backup_continuity(backup,'private-token')
+            now[0]=100;held.side_effect=inspect
+            with patch('time.monotonic',side_effect=[10,41]):
+                with self.assertRaises(ValueError):provider.inspect_backup_continuity(backup,'private-token')
+            backup.private_record.side_effect=[copy.deepcopy(record),ValueError('revoked secret')]
+            with self.assertRaisesRegex(ValueError,'^Backup and held-state continuity unavailable or changed$'):
+                provider.inspect_backup_continuity(backup,'private-token')
+            backup.consent.journal=object();held.reset_mock()
+            with self.assertRaises(ValueError):provider.inspect_backup_continuity(backup,'private-token')
+            held.assert_not_called()
+
     def test_private_descriptor_roundtrip_has_no_provider_calls_or_authority(self):
         import hashlib
         module,directory,args=self.private_fixture()

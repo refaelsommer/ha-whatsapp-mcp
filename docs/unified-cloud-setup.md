@@ -1185,6 +1185,16 @@ evidence is rejected with a redacted error. A successful report adds
 This internal comparison does not rehash the backup or establish replacement
 custody, current backup metadata, live connection health or final preflight.
 
+`inspect_backup_continuity(backup, token, supervised_roles=..., reconcile_role=...)`
+composes the held comparison with metadata-only backup checks before and after
+the inspection. It enforces one 30-second wall/monotonic budget, rejects old or
+changed evidence, and rechecks the private backup record and consent at the end.
+Successful reports add `backup_metadata_continuity_verified: true` without
+granting execution authority. The token is supplied by trusted operator code;
+it is not placed in the report or retained by the inspection provider. This
+composition still requires separately verified replacement-parent custody and
+final source-authentication checks before rollout execution can be enabled.
+
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.
 Pass the original `inspection_directory`/`inspection_digest` and the target

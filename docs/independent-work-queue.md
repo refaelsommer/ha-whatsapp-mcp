@@ -1096,4 +1096,6 @@ or cloud-visible management method exists.
 
 - [x] Correct operator STOP listener double removal found in native logs; add
   a real-Core ERROR assertion to direct and packaged lifecycle acceptance.
-  Two local bundle tests pass; corrected native validation pending.
+  Two local bundle tests pass. Native run `47471579082` passed direct/packaged
+  real-Core STOP acceptance on amd64/arm64 without the previous logged error,
+  exact source `04c1b3af11e19c40c0b612bca13ad9f7782d4145`.

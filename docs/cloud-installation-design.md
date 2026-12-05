@@ -3288,6 +3288,9 @@ unchanged. This avoids double removal while retaining explicit manual unload.
 The native real-Core fixture now fails on any Core ERROR during the stop sequence,
 in addition to verifying journal closure, cancellation barriers and reload rules.
 The same fixture exercises the isolated packaged operator. Two local bundle tests
-and syntax checks pass; corrected native validation is pending. Historical passes
-prove their stated closure assertions, not absence of this previously unchecked
+and syntax checks pass. Corrected native run `47471579082` passed direct and
+packaged real-Core STOP acceptance on amd64/arm64, exact source
+`04c1b3af11e19c40c0b612bca13ad9f7782d4145`. The new Core ERROR assertion passed
+and the previous duplicate-removal traceback is absent from both native logs.
+Historical passes prove their stated closure assertions, not absence of this previously unchecked
 Core error. No deployed HA integration or running app was changed.

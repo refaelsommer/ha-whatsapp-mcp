@@ -3197,7 +3197,8 @@ and tunnel identities are untouched.
 
 Local tests pass: four assembled gateway/panel cases, three observation lifecycle
 cases, five binding cases and thirteen maintenance-supervision cases. Native
-acceptance is pending. A new fixture uses the actual assembled modules, root TLS
+run `47470220219` passed on amd64/arm64 at exact source
+`8df2e4007fbff552a85a94d4046d4cc1b42074b6`. The fixture uses actual assembled modules, root TLS
 service, UID 65532 maintenance child, a harmless real worker, and ledger inspection
 after clean shutdown. It uses synthetic data only; no real tunnel or WhatsApp.
 The trusted installer/launcher, provisioning and live acceptance remain required.
@@ -3209,5 +3210,6 @@ failed before the fix. Observation now preserves these counts without granting
 barrier or execution authority; ordinary account admission remains denied.
 Eight protocol tests and four local status tests pass (seven status cases require
 Linux). The first native attempts `47469751145` and `47469978064` did not pass;
-corrected native verification is pending. This fix also applies to held account
+corrected native run `47470220219` passed on both architectures, including eight
+protocol and all eleven status cases plus the assembled gateway fixture. This fix also applies to held account
 startup, not only gateway startup. No grant or gate-release behavior changed.

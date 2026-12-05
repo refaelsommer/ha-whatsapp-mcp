@@ -1066,10 +1066,14 @@ or cloud-visible management method exists.
 
 - [x] Wire opt-in gateway observation/lifecycle ownership into both candidate
   parent variants, with native Linux UID selection and failure-aware shutdown.
-  Local assembled/lifecycle/binding/supervision tests pass; native pending.
-- [ ] Verify the assembled gateway root/non-root/TLS fixture natively, then
-  complete trusted launcher/provisioning and explicit deployment acceptance.
+  Local assembled/lifecycle/binding/supervision tests pass. Native run
+  `47470220219` passed on amd64/arm64, exact source
+  `8df2e4007fbff552a85a94d4046d4cc1b42074b6`.
+- [x] Verify the assembled gateway root/non-root/TLS fixture natively: passed
+  on both architectures in `47470220219`. Synthetic fixture only.
+- [ ] Complete trusted launcher/provisioning and explicit deployment acceptance.
 
 - [x] Fix held-supervision observation mismatch found by the native gateway
   fixture; retain active/unknown counts and false authority flags. Regression
-  reproduced failure before the fix; corrected native acceptance pending.
+  reproduced failure before the fix; eight protocol/all eleven status cases and
+  the gateway fixture passed natively on both architectures in `47470220219`.

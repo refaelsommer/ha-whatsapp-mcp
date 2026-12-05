@@ -1603,9 +1603,44 @@ on another thread while holding its journal lock, all three roles, exact request
 binding, revocation, uncommitted visibility, storage/owner changes and timeout.
 Database bytes and modification time remain unchanged by the read.
 
-Native run `47485072129` is validating reader source
-`47d2c7a72d6ff4823da7edf19205df84e3215451` on ARM64 and AMD64; results are pending.
+Native run `47485072129` passed on ARM64 and AMD64 for reader source
+`47d2c7a72d6ff4823da7edf19205df84e3215451`, including all thirteen consent checks,
+actual cross-thread dispatch callbacks and closed/replaced owner-lock denial.
 The authenticated callback protocol,
 response freshness/expiry checks, server lifecycle, credential distribution and
 HA operator composition remain required before activation. This reader alone is
 not a remotely callable authorization service and does not authorize deployment.
+
+
+## Authenticated consent callback — source only
+
+`cloud_standby_authorization` adds an explicit private HTTPS read endpoint,
+`/internal/standby-consent`, with an independent callback credential distinct from
+both parent-control and observation credentials. Its exact `check` packet contains
+a nonce and the six-field standby request; no approve/revoke/write operation is
+accepted. The server uses one exact `StandbyConsentReader` bound to the reviewed
+account/profile/boot/approval and returns only a boolean decision, request digest,
+nonce and timing fields. It never records permission or returns journal rows.
+
+The parent-side callable checks the entire request digest, unique nonce, exact
+schema, boolean result, response freshness and expiry **after arrival**. A private
+CA and IP-bound TLS transport have a one-second callback timeout; there are no
+cached decisions or automatic retries. Server close invalidates pending results
+before waiting for listener shutdown. A closed/late/mismatched/expired/denied
+callback returns false to the parent and cannot set its standby event.
+
+Ten local tests pass, including nested real TLS exchanges for Person A, Person B
+and gateway: committed operator dispatch → parent request → authenticated consent
+callback → independent read-only transaction → parent acceptance. The dispatch
+thread retains its journal lock throughout, without deadlock. Tests also cover
+replay/forgery, distinct credentials, revocation, expiry on arrival, closure during
+read, private CA and protocol boundaries. Isolated subprocess imports prove the
+packaged parent client imports neither the operator journal nor consent-reader
+module. Two operator-bundle checks pass. Native validation remains pending.
+
+The client module is packaged in the generated candidates but remains inactive.
+Trusted startup must establish parent identity, bind/start the operator callback,
+and only then make standby dispatch available. Callback TLS/credential provisioning,
+private configuration distribution, HA lifecycle/reader composition and explicit
+approved activation remain unfinished. No live port, permission or integration
+was changed by these source-only fixtures.

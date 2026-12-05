@@ -112,7 +112,7 @@ def prepare(repo, output, account, revision, *, reactions=False):
     for name in ('cloud_maintenance_gate.py', 'cloud_maintenance_client.py', 'cloud_maintenance_config.py',
                  'cloud_maintenance_rpc.py', 'cloud_maintenance_controller.py', 'cloud_maintenance_provision.py',
                  'cloud_maintenance_status.py', 'cloud_maintenance_status_config.py',
-                 'cloud_standby_request.py', 'cloud_standby_transport.py', 'cloud_standby_service.py', 'cloud_observation_provision.py', 'cloud_account_observation.py', 'cloud_observation_server.py', 'cloud_observation_transport.py',
+                 'cloud_standby_request.py', 'cloud_standby_transport.py', 'cloud_standby_service.py', 'cloud_standby_authorization.py', 'cloud_observation_provision.py', 'cloud_account_observation.py', 'cloud_observation_server.py', 'cloud_observation_transport.py',
                  'cloud_observation_service.py', 'cloud_observation_startup.py', 'cloud_account_state_reader.py',
                  'cloud_protected_inventory.py', 'cloud_protected_files.py'):
         shutil.copy(repo / 'scripts' / name, media_dir / name)

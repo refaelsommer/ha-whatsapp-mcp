@@ -910,13 +910,15 @@ or cloud-visible management method exists.
   expected size, fixed Supervisor origin, bounded chunks/deadline, generic errors
   and no retry. Native run `47457943642` passed all five loopback cases on
   both architectures at `eb46366`; strict MIME type matches pinned Supervisor.
-- [ ] Compose metadata review, private staging, download, resource-limited archive
-  verification and metadata recheck; verify normal/error/crash cleanup before
-  wiring any live acquisition or trusted recovery evidence.
+- [x] Compose metadata review, private staging, download, resource-limited archive
+  verification and metadata recheck; native run `47458485374` passed both
+  architectures with full synthetic acquisition and normal/error/crash cleanup.
+  Live acquisition and trusted recovery evidence remain unapproved/unwired.
 - [x] Implement acquisition composition and exclusive private staging: repeated
   metadata, exact download/hash/size binding, worker verification, cleanup before
-  success, failure cleanup and next-entry orphan reaping. Six local cases pass;
-  the real HTTP/archive-worker composition is pending native CI.
+  success, failure cleanup and next-entry orphan reaping. Six local/native cases
+  and the real HTTP/archive-worker composition pass on `84c711b` in native run
+  `47458485374` for ARM64 and AMD64.
 - [ ] Connect startup orphan reconciliation and trusted operator provisioning;
   current acquisition code is not installed or exposed. Namespace deletion does
   not establish physical media erasure or operational recovery.

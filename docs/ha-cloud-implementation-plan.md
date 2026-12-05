@@ -5134,3 +5134,11 @@ The native fixture now joins actual HTTP transports, encrypted synthetic archive
 real worker and cleanup. Native evidence is pending. Startup integration, trusted
 credentials/key provisioning and usable recovery remain unfinished. No HA access,
 new permissions, deployment, production version change or notification occurred.
+
+Acquisition native acceptance: run `47458485374` passed on `84c711b` for ARM64
+and AMD64. Both logs confirm HTTP metadata/download -> protected v3 archive ->
+real resource-limited worker -> metadata recheck -> private-copy removal, plus
+all six cleanup/crash cases. Existing bridge/transport/archive/process tests also
+passed. This is synthetic integration evidence only. The startup hook, trusted
+operator source/key provisioning and supported recovery evidence remain pending;
+no live acquisition, deployment or permission change occurred.

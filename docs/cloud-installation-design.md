@@ -2541,7 +2541,7 @@ type to Supervisor's `application/tar` before this accepted run; the superseded
 run `47457906475` was cancelled and is not acceptance evidence. No real backup
 was downloaded.
 
-### Private backup acquisition composition (candidate, native check pending)
+### Private backup acquisition composition (native-tested, uninstalled)
 
 `cloud_backup_acquisition.acquire_backup_review` combines explicit named-backup
 metadata reads, the exact-copy downloader, the real bounded archive worker and
@@ -2573,7 +2573,9 @@ remanence. Blocked filesystem I/O remains outside socket deadline guarantees.
 Six local cases cover composition, partial/error cleanup, cleanup failure,
 concurrent ownership, a real abruptly exiting subprocess, and refusal to remove
 foreign/symlink entries. Native CI additionally exercises HTTP metadata/download
-through the real worker with a synthetic protected v3 archive. Results are pending;
-no production staging root, password or backup was accessed. Live authorization,
+through the real worker with a synthetic protected v3 archive. Native run `47458485374`
+passed on `84c711b` for ARM64 and AMD64: both logs contain the full acquisition
+PASS marker and all six cleanup tests passed. No production staging root,
+password or backup was accessed. Live authorization,
 trusted provisioning, startup reconciliation and supported restore acceptance
 remain separate unfinished work.

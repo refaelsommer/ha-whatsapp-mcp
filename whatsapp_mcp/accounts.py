@@ -16,6 +16,30 @@ class Accounts:
             db.execute('CREATE TABLE IF NOT EXISTS accounts '
                        '(ref TEXT PRIMARY KEY, name TEXT NOT NULL, request_key TEXT UNIQUE NOT NULL)')
 
+            db.execute('CREATE TABLE IF NOT EXISTS deleting (ref TEXT PRIMARY KEY)')
+
+    def generation(self, ref):
+        with closing(self.connect()) as db:
+            row = db.execute('SELECT request_key FROM accounts WHERE ref=?', (ref,)).fetchone()
+            return row[0] if row else None
+
+    def begin_delete(self, ref, generation):
+        with closing(self.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            if not db.execute('SELECT 1 FROM accounts WHERE ref=? AND request_key=?',
+                              (ref, generation)).fetchone():
+                raise ValueError('Account changed')
+            db.execute('INSERT OR IGNORE INTO deleting VALUES (?)', (ref,))
+
+    def deleting(self):
+        with closing(self.connect()) as db:
+            return {row[0] for row in db.execute('SELECT ref FROM deleting')}
+
+    def finish_delete(self, ref):
+        with closing(self.connect()) as db, db:
+            db.execute('DELETE FROM accounts WHERE ref=? AND ref IN (SELECT ref FROM deleting)', (ref,))
+            db.execute('DELETE FROM deleting WHERE ref=?', (ref,))
+
     def connect(self):
         return sqlite3.connect(self.database, timeout=10)
 

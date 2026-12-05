@@ -6,6 +6,16 @@ from pathlib import Path
 
 
 def main():
+    if sys.argv[1:] == ['--check-unpaired']:
+        import sqlite3
+        if not Path('whatsapp.db').exists():
+            sys.exit(0 if not any(Path('.').glob('whatsapp.db*')) else 1)
+        with sqlite3.connect('file:whatsapp.db?mode=ro', uri=True) as db:
+            db.execute('PRAGMA trusted_schema=OFF')
+            for table in ('whatsmeow_device', 'messages', 'chats'):
+                if db.execute(f'SELECT 1 FROM {table} LIMIT 1').fetchone():
+                    sys.exit(1)
+        return
     directory = Path(os.environ['TMPDIR'])
     directory.mkdir(mode=0o700, exist_ok=True)
     fd = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)

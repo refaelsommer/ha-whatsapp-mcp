@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from pathlib import Path
 import os
 import secrets
+import shutil
+from threading import RLock
 import subprocess
 import sys
 import time
@@ -28,6 +30,8 @@ class Workers:
         self.storage.mkdir(mode=0o711, parents=True, exist_ok=True)
         self.profiles = profiles or {}
         self.binary = binary
+        self.lock = RLock()
+        self.bound_routes = set()
         self.running = {}
         self.retry_at = {}
         self.failures = {}
@@ -65,9 +69,57 @@ class Workers:
                                    stderr=subprocess.DEVNULL)
         return Worker(process, token, port, time.monotonic())
 
+    def removable(self, ref):
+        return (ref in SLOTS and ref not in self.profiles and ref not in self.bound_routes
+                and not (self.accounts.reserve_legacy and ref in SLOTS[:2]))
+
+    def remove(self, ref, generation, unpaired):
+        with self.lock:
+            if not self.removable(ref) or generation != self.accounts.generation(ref):
+                raise ValueError('Account is protected or has changed')
+            worker = self.running.get(ref)
+            if worker and worker.process.poll() is None:
+                worker.process.terminate()
+                worker.process.wait(timeout=10)
+            self.running.pop(ref, None)
+            if unpaired:
+                store = self.storage / ref
+                uid = 63000 + SLOTS.index(ref)
+                if store.exists():
+                    script = Path(__file__).resolve().with_name('worker_entry.py')
+                    result = subprocess.run([sys.executable, '-I', str(script), '--check-unpaired'],
+                        cwd=store, user=uid, group=uid, extra_groups=[], env={},
+                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL, timeout=5)
+                    if result.returncode:
+                        raise ValueError('Pairing state changed or could not be verified')
+            self.accounts.begin_delete(ref, generation)
+            self._finish_delete(ref)
+
+    def _finish_delete(self, ref):
+        # The durable marker prevents a restart or slot reuse until cleanup finishes.
+        for path in (self.storage / ref, self.accounts.root / ref,
+                     self.storage.parent / 'account-config' / ref):
+            if path.exists():
+                shutil.rmtree(path)
+        self.retry_at.pop(ref, None)
+        self.failures.pop(ref, None)
+        self.accounts.finish_delete(ref)
+
     def reconcile(self):
+        with self.lock:
+            self._reconcile()
+
+    def _reconcile(self):
         now = time.monotonic()
+        deleting = self.accounts.deleting()
         for ref, _ in self.accounts.list():
+            if ref in deleting:
+                try:
+                    self._finish_delete(ref)
+                except OSError:
+                    pass
+                continue
             worker = self.running.get(ref)
             if worker and worker.process.poll() is None:
                 if now - worker.started > 60:

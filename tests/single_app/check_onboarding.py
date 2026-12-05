@@ -1,7 +1,6 @@
 """Exercise the admin form and pairing page using disposable worker health."""
 from http.client import HTTPConnection
 from pathlib import Path
-from types import SimpleNamespace
 from threading import Thread
 from unittest.mock import patch
 from urllib.parse import urlencode
@@ -12,6 +11,7 @@ import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
 from accounts import Accounts
 from dashboard import Dashboard
+from workers import Workers
 
 
 class TestDashboard(Dashboard):
@@ -21,7 +21,7 @@ class TestDashboard(Dashboard):
 
 with tempfile.TemporaryDirectory() as tmp:
     registry = Accounts(Path(tmp), reserve_legacy=True)
-    server = TestDashboard(('127.0.0.1', 0), registry, SimpleNamespace(running={}))
+    server = TestDashboard(('127.0.0.1', 0), registry, Workers(registry, Path(tmp) / 'workers'))
     server.tunnel = None
     thread = Thread(target=server.serve_forever)
     thread.start()
@@ -51,6 +51,25 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert 'Test &amp; phone' in page
                 assert ('../pair/person-c' in page) == (state == 'Awaiting QR scan')
                 assert ('http-equiv="refresh"' in page) == (state != 'Logged in')
+        def ticket_form(page):
+            return dict(re.findall(r'name="(stage|mode|ticket)" value="([^"]+)"', page))
+
+        with patch('dashboard.account_health', return_value='Logged in'):
+            assert 'Danger zone' in request('GET', '/setup/person-c')[2]
+            first = ticket_form(request('GET', '/delete/person-c')[2])
+        assert first['mode'] == 'linked'
+        forged = dict(first, stage='confirm')
+        assert request('POST', '/delete/person-c', urlencode(forged))[0] == 403
+        code, _, page = request('POST', '/delete/person-c', urlencode(first))
+        assert code == 200 and 'Final confirmation' in page and len(registry.list()) == 1
+        final = ticket_form(page)
+        local = server.workers.storage / 'person-c'
+        local.mkdir()
+        (local / 'archive-fixture').touch()
+        assert request('POST', '/delete/person-c', urlencode(final))[0] == 303
+        assert not local.exists() and not registry.list()
+        assert registry.add('New account', 'fresh-key') == 'person-c'
+        assert request('POST', '/delete/person-c', urlencode(final))[0] == 403
         assert request('GET', '/setup/person-a')[0] == 404
     finally:
         server.shutdown()

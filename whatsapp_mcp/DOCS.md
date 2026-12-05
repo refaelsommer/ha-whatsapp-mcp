@@ -5,3 +5,8 @@ Install this app alongside the existing workers during the migration pilot. Befo
 Choose **Open Web UI**, enter a display name and select **＋ Add account**. Open WhatsApp on the test phone, choose **Linked devices → Link a device**, and scan that worker’s QR code. The account page refreshes while the worker starts, displays the current QR and confirms when the account is linked. Select **All accounts** to return to the dashboard. Each account keeps a separate database in the app’s persistent data volume.
 
 This preview runs local read-only workers. The existing apps continue handling production cloud calls, signals and transfers. Migration and tunnel cutover follow the staged project plan.
+
+
+### Remove a dashboard account
+
+Open **View account → Danger zone → Delete account**, review what will be erased, select **Continue to final confirmation**, then **Permanently delete account**. Cancel on either screen to keep the account. This works during pairing and after login. Deletion stops the worker, removes its local session, archive and scratch files, and frees the slot. Recovery through the dashboard is impossible. WhatsApp on the phone, delivered messages and existing backups remain. Check Linked devices on the phone to revoke any remaining device entry. Reserved migration accounts and accounts with an operator-configured policy or shared route are protected while those bindings exist.

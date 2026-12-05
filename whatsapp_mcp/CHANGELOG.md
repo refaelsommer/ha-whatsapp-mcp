@@ -1,3 +1,7 @@
+## 0.0.4
+
+- Delete a dashboard-managed account during QR setup or after linking, with two confirmations and cleanup isolated to its account slot.
+
 ## 0.0.3
 
 - Serve the dashboard and account pages when an ingress URL includes a query string. Support HEAD requests for the same routes.

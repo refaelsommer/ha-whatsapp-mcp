@@ -63,6 +63,11 @@ try:
                                 'import os,sys; sys.exit(0 if os.access(sys.argv[1], os.R_OK) else 1)',
                                 str(policy)], user=uid, group=uid, extra_groups=[])
         assert check.returncode == (0 if expected else 1)
+    # An unpaired native database is removable; a retained archive prevents QR-stage deletion.
+    ref = SLOTS[-1]
+    workers.remove(ref, 'package-9', unpaired=True)
+    assert not (workers.storage / ref).exists() and accounts.generation(ref) is None
+    assert accounts.generation(SLOTS[-2]) == 'package-8'
     print('All ten native workers initialized separate account-owned databases offline')
 finally:
     workers.close()

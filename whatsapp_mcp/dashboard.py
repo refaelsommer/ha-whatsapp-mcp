@@ -1,6 +1,8 @@
 """Supervisor ingress dashboard for the single-app pairing candidate."""
 import hmac
 import secrets
+import subprocess
+import time
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
@@ -60,6 +62,30 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != 'HEAD':
             self.wfile.write(data)
 
+    def delete_page(self, ref, stage, mode, ticket):
+        name = dict(self.server.accounts.list()).get(ref)
+        if name is None:
+            return self.reply(404, 'Unknown account')
+        button = 'Continue to final confirmation' if stage == 'review' else 'Permanently delete account'
+        title = 'Delete account?' if stage == 'review' else 'Final confirmation'
+        return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>
+<style>body{{font:16px system-ui;margin:auto;max-width:520px;padding:24px;background:#fff;color:#202820}}
+button,a{{font:inherit}}button{{background:#a21c24;color:white;border:0;border-radius:6px;padding:12px}}</style>
+<main><a href="../setup/{ref}">Cancel and return to account</a><h1>{title}</h1>
+<p>Deleting <strong>{escape(name)}</strong> permanently removes its linked session, archived messages,
+reactions and temporary files from this app and frees its slot. This action cannot be undone in the dashboard.
+Pairing again starts a new local archive.</p>
+<p>Your WhatsApp account, chats on your phone, previously delivered files and existing backups remain.
+You can review this device in WhatsApp → Linked devices.</p>
+<form method="post"><input type="hidden" name="stage" value="{stage}"><input type="hidden"
+name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
+<button>{button}</button></form></main></html>''')
+
+    def delete_ticket(self, ref, generation, stage, mode, expires):
+        data = repr((ref, generation, stage, mode, expires)).encode()
+        return str(expires) + '.' + hmac.digest(self.server.form_token.encode(), data, 'sha256').hex()
+
     def do_HEAD(self):
         self.do_GET()
 
@@ -89,6 +115,15 @@ main{{max-width:760px;margin:auto;padding:clamp(16px,5vw,48px)}}article,form{{ba
 h1,h2{{margin:.3em 0}}label,input{{display:block}}input,button{{padding:10px;border:1px solid #93aa9e;border-radius:6px;margin-top:8px;font:inherit;max-width:100%}}
 button{{background:#12523d;color:white}}a{{color:#12523d}}</style><main><h1>WhatsApp accounts</h1>
 <p>Dashboard running · {self.server.tunnel.status() if self.server.tunnel else "Shared tunnel disabled"} · {len(accounts)} of 10 account slots used</p>{''.join(rows)}{form}</main></html>''')
+        if path.startswith('/delete/'):
+            ref = path.removeprefix('/delete/')
+            generation = self.server.accounts.generation(ref)
+            if generation is None or not self.server.workers.removable(ref):
+                return self.reply(404, 'Account unavailable for removal')
+            state = account_health(ref, self.server.workers.running.get(ref))
+            mode = 'linked' if state == 'Logged in' else 'unpaired'
+            ticket = self.delete_ticket(ref, generation, 'review', mode, int(time.time()) + 600)
+            return self.delete_page(ref, 'review', mode, ticket)
         if path.startswith('/setup/'):
             ref = path.removeprefix('/setup/')
             name = dict(self.server.accounts.list()).get(ref)
@@ -106,6 +141,9 @@ button{{background:#12523d;color:white}}a{{color:#12523d}}</style><main><h1>What
                 content = '<p>WhatsApp has ended the pairing session.</p>'
             else:
                 content = '<p>Waiting for WhatsApp. This page checks again automatically.</p>'
+            if self.server.workers.removable(ref):
+                content += (f'<section><h2>Danger zone</h2><a href="../delete/{ref}">Delete account</a>'
+                            '<p>Permanently remove this account and its local data from this app.</p></section>')
             return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">{refresh}
 <title>{escape(name)} · WhatsApp accounts</title><style>
@@ -136,13 +174,37 @@ a{{color:#12523d}}</style><main><a href="../">All accounts</a>
             conn.close()
 
     def do_POST(self):
-        if self.path != '/accounts':
+        deleting = self.path.startswith('/delete/')
+        if self.path != '/accounts' and not deleting:
             return self.reply(404, 'Unknown operation')
         try:
             size = int(self.headers.get('Content-Length', '0'))
             if not 0 < size <= 2048 or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
                 return self.reply(400, 'Invalid account form')
             form = parse_qs(self.rfile.read(size).decode(), strict_parsing=True, max_num_fields=3)
+            if deleting:
+                ref = self.path.removeprefix('/delete/')
+                stage, mode, ticket = (form[key][0] for key in ('stage', 'mode', 'ticket'))
+                generation = self.server.accounts.generation(ref)
+                expires = int(ticket.partition('.')[0])
+                if (generation is None or not self.server.workers.removable(ref)
+                        or stage not in ('review', 'confirm') or mode not in ('linked', 'unpaired')
+                        or expires < time.time()
+                        or not hmac.compare_digest(ticket.encode(), self.delete_ticket(
+                            ref, generation, stage, mode, expires).encode())):
+                    return self.reply(403, 'Confirmation expired. Return to the account and try again.')
+                if stage == 'review':
+                    return self.delete_page(ref, 'confirm', mode,
+                        self.delete_ticket(ref, generation, 'confirm', mode, expires))
+                try:
+                    self.server.workers.remove(ref, generation, mode == 'unpaired')
+                except (OSError, ValueError, subprocess.TimeoutExpired):
+                    return self.reply(409, 'Deletion could not be confirmed. Return to the dashboard to check the account.')
+                self.send_response(303)
+                self.send_header('Location', '../')
+                self.send_header('Cache-Control', 'no-store')
+                self.end_headers()
+                return
             if not hmac.compare_digest(form['token'][0].encode(), self.server.form_token.encode()):
                 return self.reply(403, 'Reload the dashboard and try again')
             ref = self.server.accounts.add(form['name'][0], form['request'][0])

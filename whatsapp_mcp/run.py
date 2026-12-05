@@ -42,6 +42,7 @@ def main():
     if options.get('shared_cloud_enabled') is True:
         try:
             catalog = configured_catalog(json.loads(options['shared_cloud_routes']), profiles)
+            workers.bound_routes = set(catalog.endpoints)
             if options.get('shared_tunnel_enabled') is True:
                 tunnel = Tunnel(options)
             cloud = CloudServer(18120, options['shared_cloud_token'], catalog)

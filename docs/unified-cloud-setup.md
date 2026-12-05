@@ -529,3 +529,10 @@ A malformed initialization response prevents subsequent tool dispatch. A malform
 reply after a write is not evidence that the write failed: retain its uncertain
 outcome and inspect persisted status; do not resend automatically. These checks
 apply to the shared read/write transport as well as the optional health probe.
+
+
+Strict response parsing passed all ten TLS tests inside the pinned Core container
+on AMD64 and ARM64 in run `47454220553` (`687b208`). Fixture certificates are
+created on the CI runner and mounted read-only because Core has no openssl CLI;
+TLS authentication/verification still executes normally. This validation does
+not imply that the new source is installed on HA.

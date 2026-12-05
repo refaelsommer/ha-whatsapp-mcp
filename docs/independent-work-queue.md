@@ -874,5 +874,6 @@ or cloud-visible management method exists.
 - [x] Reproduce and fix ambiguous upstream response parsing: duplicate JSON
   fields (including conflicting nested health), NaN/Infinity literals and RPC ID
   type coercion are rejected in JSON/SSE. Initial regression exposed five
-  accepted-invalid cases. Valid transport tests pass; final full/native checks
-  remain to record for the newest source. No automatic resend was introduced.
+  accepted-invalid cases. Full regression passed 665 tests (one Linux-only skip);
+  native run `47454220553` passed both architectures on `687b208`, including all
+  ten TLS tests, bridge lifecycle and private review. No automatic resend was introduced.

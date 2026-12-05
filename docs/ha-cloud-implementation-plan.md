@@ -4991,3 +4991,15 @@ Parser-change full regression passed: **665 tests, 664 passed and one Linux-only
 skip**. The final ten-test transport suite also passed after adding the explicit
 no-extra-dispatch assertion. Native loopback TLS checks are prepared in the pinned
 Core workflow, alongside bridge lifecycle and private review composition.
+
+
+Strict-parser native acceptance passed in `47454220553` on exact source
+`687b208dd9147a2fad280228d8d01df4f4b93dc2`: both AMD64 and ARM64 completed
+all ten loopback TLS tests, including ambiguous JSON/ID rejection, plus the
+existing authenticated bridge/lifecycle and private-review composition checks.
+The initial run `47453985615` failed before TLS execution because the official
+Core image has no openssl executable. The test harness now generates disposable
+certificates on the CI runner, mounts them read-only, and removes them on exit;
+no production TLS validation was bypassed and no credentials were exposed.
+Published/installed versions remain unchanged. Trusted backend integration and
+approved production acceptance remain open.

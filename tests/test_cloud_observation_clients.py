@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import Mock,patch
 
 sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
-from cloud_observation_clients import initialize_client_bindings,open_preservation_collector
+from cloud_observation_clients import initialize_client_bindings,open_preservation_collector,initialize_clients_from_services
 from cloud_account_observation import AccountObservationError
 from cloud_artifact_check import COMPONENTS
 from cloud_observation_transport import ObservationTransport
@@ -20,6 +20,7 @@ class ClientBoundaryTests(unittest.TestCase):
         request=Mock()
         with tempfile.TemporaryDirectory() as temp,patch('cloud_observation_clients.os.geteuid',return_value=65532):
             with self.assertRaises(AccountObservationError):initialize_client_bindings(Path(temp)/'private',{})
+            with self.assertRaises(AccountObservationError):initialize_clients_from_services(Path(temp)/'private',{}, {})
             with self.assertRaises(AccountObservationError):open_preservation_collector(temp,request,{}, {})
             self.assertEqual(list(Path(temp).iterdir()),[]);request.assert_not_called()
 
@@ -90,6 +91,67 @@ class PrivateClientTests(unittest.TestCase):
         saved=self.directory/'saved.json';path.rename(saved);path.symlink_to(saved)
         with self.assertRaises(AccountObservationError):self.open()
         self.request.assert_not_called()
+
+
+    def services(self):
+        roots={};urls={}
+        for index,role in enumerate(COMPONENTS):
+            root=self.root/role;root.mkdir(mode=0o700)
+            source=root/'cloud-observation';source.mkdir(mode=0o700)
+            config=dict(version=1,account=role,bind_host='127.0.0.1',bind_port=9000+index,
+                        token=self.bindings[role]['token'])
+            for name,value in {'service.json':json.dumps(config),'tls-cert.pem':self.bindings[role]['ca_pem']}.items():
+                path=source/name;path.write_text(value);path.chmod(0o600)
+            roots[role]=root;urls[role]=self.bindings[role]['url']
+        return roots,urls
+
+    def test_service_transfer_copies_only_connection_fields_without_network(self):
+        roots,urls=self.services()
+        with patch('socket.create_connection') as connect:
+            self.assertIsNone(initialize_clients_from_services(self.directory,roots,urls))
+            self.assertTrue(callable(self.open()));connect.assert_not_called()
+        value=json.loads((self.directory/'clients.json').read_text())
+        self.assertEqual(value,dict(version=1,accounts=self.bindings))
+        self.assertEqual(set(p.name for p in self.directory.iterdir()),{'clients.json','preservation.key'})
+        before=(self.directory/'clients.json').read_bytes()
+        with self.assertRaises(AccountObservationError):initialize_clients_from_services(self.directory,roots,urls)
+        self.assertEqual((self.directory/'clients.json').read_bytes(),before)
+
+    def test_service_transfer_rejects_foreign_account_endpoint_and_unsafe_source(self):
+        roots,urls=self.services();path=roots['person-b']/'cloud-observation/service.json'
+        original=path.read_text()
+        for mode in ('foreign','endpoint','extra','public_mode','symlink'):
+            with self.subTest(mode=mode):
+                config=json.loads(original)
+                if mode=='foreign':config['account']='person-a'
+                if mode=='endpoint':config['bind_port']=9999
+                if mode=='extra':config['private_field']='PRIVATE_SOURCE'
+                path.write_text(json.dumps(config))
+                if mode=='public_mode':path.chmod(0o644)
+                if mode=='symlink':
+                    path.rename(path.with_name('saved.json'));path.symlink_to('saved.json')
+                with self.assertRaises(AccountObservationError) as error:
+                    initialize_clients_from_services(self.directory,roots,urls)
+                self.assertNotIn('PRIVATE_SOURCE',str(error.exception))
+                self.assertFalse(self.directory.exists())
+                if mode=='symlink':path.unlink();path.with_name('saved.json').rename(path)
+                path.chmod(0o600);path.write_text(original)
+
+    def test_service_transfer_rechecks_sources_before_destination_creation(self):
+        roots,urls=self.services()
+        from cloud_observation_clients import _private_file
+        target=roots['person-a']/'cloud-observation/service.json'
+        calls=0
+        def changed(path):
+            nonlocal calls
+            value=_private_file(path)
+            if path==target:
+                calls+=1
+                if calls==2:return (value[0]+b' ',value[1])
+            return value
+        with patch('cloud_observation_clients._private_file',side_effect=changed):
+            with self.assertRaises(AccountObservationError):initialize_clients_from_services(self.directory,roots,urls)
+        self.assertFalse(self.directory.exists())
 
 
 if __name__=='__main__':unittest.main()

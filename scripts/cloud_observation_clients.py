@@ -75,3 +75,46 @@ def open_preservation_collector(directory,request,host_bindings,expected_profile
         return RemotePreservationCollector(request,host_bindings,clients,key)
     except Exception:
         raise AccountObservationError('Private observation client bindings unavailable') from None
+
+
+def initialize_clients_from_services(directory, service_roots, expected_urls):
+    """Copy private connection material from explicitly mounted service roots.
+
+    Installer-only, root-only and offline. Reviewed URLs are an independent input;
+    service credentials cannot redirect the operator. No TLS private keys or
+    service preservation keys are copied, returned or logged. This is not remote
+    discovery, image attestation, listener activation or approval.
+    """
+    try:
+        if (os.geteuid()!=0 or type(service_roots) is not dict
+                or set(service_roots)!=set(COMPONENTS) or type(expected_urls) is not dict
+                or set(expected_urls)!=set(COMPONENTS)):raise ValueError()
+        loaded={};bindings={};identities=set()
+        for role in COMPONENTS:
+            root=Path(service_roots[role])
+            if not root.is_absolute() or root!=root.resolve(strict=True):raise ValueError()
+            source=root/'cloud-observation';identity=_private_directory(source)
+            if identity in identities:raise ValueError()
+            identities.add(identity)
+            files={name:_private_file(source/name) for name in ('service.json','tls-cert.pem')}
+            config=_decode(files['service.json'][0])
+            if (type(config) is not dict
+                    or set(config)!={'version','account','bind_host','bind_port','token'}
+                    or type(config['version']) is not int or config['version']!=1
+                    or config['account']!=role or type(config['bind_host']) is not str
+                    or type(config['bind_port']) is not int or not 1<=config['bind_port']<=65535
+                    or not _token(config['token'])):raise ValueError()
+            ip=ipaddress.ip_address(config['bind_host'])
+            host=f'[{ip}]' if ip.version==6 else str(ip)
+            url=f'https://{host}:{config["bind_port"]}{ObservationTransport.PATH}'
+            if type(expected_urls[role]) is not str or expected_urls[role]!=url:raise ValueError()
+            bindings[role]=dict(url=url,ca_pem=files['tls-cert.pem'][0].decode('ascii'),token=config['token'])
+            loaded[role]=(source,identity,files)
+        # Validate the entire roster before creating any destination files.
+        _bindings(bindings)
+        for source,identity,files in loaded.values():
+            if (_private_directory(source)!=identity
+                    or any(_private_file(source/name)!=value for name,value in files.items())):raise ValueError()
+        initialize_client_bindings(directory,bindings)
+    except Exception:
+        raise AccountObservationError('Observation binding transfer failed; existing state requires review') from None

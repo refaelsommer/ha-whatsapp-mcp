@@ -5877,3 +5877,25 @@ redaction, recovery after error and identity-reset clearing. Desktop 1200px and
 mobile 390px screenshots were visually inspected; the mobile page had no
 horizontal overflow. No live Home Assistant or WhatsApp calls were made.
 This panel is source-only and has not been installed or published as an image.
+
+
+### Private observation binding transfer — candidate source
+
+`initialize_clients_from_services` now lets the trusted installer initialize the
+operator's private connection directory from three explicitly mounted service
+data roots. It validates exact account identities against independently supplied
+reviewed URLs, private root-owned source files, unique endpoints/tokens and CA
+parsing, then rechecks source identities/content before destination creation.
+Only URL, CA certificate and HTTP token are transferred. TLS private keys and
+service preservation keys are neither read nor copied. The operator gets its own
+preservation key. Existing/partial destination state is never overwritten.
+
+This helper performs no network calls, activation, approval or permission changes.
+It requires trusted filesystem mounts; it does not create or discover them. The
+installer must still bind verified artifacts, provision mounts, activate services
+and validate live endpoints through the reviewed transaction. It does not prove
+that a listener is running or that a certificate is valid for an active endpoint.
+
+Local non-root denial passes; seven root/TLS cases require native CI, including
+three new transfer cases for private round trips, foreign/mismatched/unsafe
+sources and changed-source rejection. Native evidence is pending.

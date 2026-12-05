@@ -1123,3 +1123,10 @@ or cloud-visible management method exists.
   administrator-only reads, owner-only approval, error redaction and snapshot
   reset on identity change. Nine coordinator and three panel-build tests pass.
   Source only; no live HA installation or permission change.
+
+- [x] Implement an offline, root-only service-to-operator binding transfer with
+  exact reviewed URLs, per-account source validation and source rechecks. No
+  private service keys are copied and existing destination files are preserved.
+  Local non-root denial passes; seven root/TLS cases await native CI.
+- [ ] Connect this transfer to trusted installer mounts and activation; the helper
+  alone does not establish deployment or endpoint health.

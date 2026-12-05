@@ -93,7 +93,8 @@ async def main():
                  patch(package+'cloud_installation_inspection.open_preservation_collector',return_value=preservation):
                 for _ in range(2):
                     assert not hass.data.get(entry_api._BINDINGS_KEY)
-                    assert await hass.config_entries.async_setup(entry.entry_id)
+                    # Reload handles the intentionally retained SETUP_ERROR state.
+                    assert await hass.config_entries.async_reload(entry.entry_id)
                     controller=entry.runtime_data.runtime._state.controller
                     assert not controller.approval.enabled
                     assert not controller.status(actor_id='fixture')['consent_active']

@@ -5990,7 +5990,10 @@ operator review; it is never automatically overwritten, deleted or reused.
 Installer orchestration, reviewed pending-state cleanup and actual rollback
 acceptance remain unfinished. Do not present this helper as a complete installer.
 
-Seven local startup cases pass. Six root-specific cases await native execution,
-including four new tests covering all-role replacement/retry/reverse, scope drift
-and lock contention, retained interrupted staging, and lost acknowledgement after
-atomic replacement. No live services or grants changed.
+Seven local startup cases pass. Native run `47475979060` passed all thirteen
+startup cases on AMD64 and ARM64 at exact source
+`55efe491b493293bf2277739d36e45d128e67c5e`, including six root-specific cases.
+The four new tests cover all-role replacement/retry/reverse, scope drift and lock
+contention, retained interrupted staging, and lost acknowledgement after atomic
+replacement. The existing HA lifecycle, gateway routing and TLS checks also
+passed. No live services or grants changed.

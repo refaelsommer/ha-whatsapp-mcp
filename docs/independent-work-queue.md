@@ -1159,7 +1159,9 @@ or cloud-visible management method exists.
 
 - [x] Implement root-only exact startup binding replacement and inverse operation;
   prevent account/feature changes, preserve interrupted staging and distinguish
-  an already-observed target. Seven local startup cases pass; six root cases await
-  native CI. This helper does not authorize or activate an installation.
+  an already-observed target. All thirteen startup cases passed natively on both
+  architectures in `47475979060`, exact source
+  `55efe491b493293bf2277739d36e45d128e67c5e`. This helper does not authorize or
+  activate an installation.
 - [ ] Connect transitions and reviewed pending-state cleanup to the installer
   journal, verified image checks and owner consent; test actual upgrade/rollback.

@@ -3966,8 +3966,10 @@ startup returns/failures. Successful service closure is idempotent.
 Local generated-parent tests cover both accounts and both gateway panel profiles,
 explicit startup, no authorizer call during startup, startup failure and listener
 loss while held. Six gateway ownership tests and sixteen account runtime tests
-include listener-close failure while remaining cleanup proceeds. Full regression
-and native validation for this ownership extension remain pending.
+include listener-close failure while remaining cleanup proceeds. Full local
+regression passed: 870 tests, 825 passed and 45 Linux/root skips. Native run
+`47484543546` is validating source `1d7764f7fc7b8e97b39c098fe6f8ffb051c8fe3a`
+on ARM64 and AMD64; its results remain pending.
 
 The live authorization provider and HA/operator credential composition are still
 required. In particular, do not implement the parent callback by reacquiring the

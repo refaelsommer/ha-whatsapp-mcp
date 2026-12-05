@@ -938,6 +938,10 @@ or cloud-visible management method exists.
   journal cases and the existing HA/startup/acquisition checks.
 - [x] Implement explicit operator resource ownership: staging reconciliation,
   journal/consent/adapter/controller initialization, failure/cancellation cleanup,
-  command registration and drain-before-journal-close lifecycle. Native HA
-  lifecycle tests are prepared but pending execution. No automatic provider call
+  command registration and drain-before-journal-close lifecycle. Native run
+  `47459744968` passed on `33435dc` for both architectures. No automatic provider call
   or consent is introduced; trusted providers/provisioning remain to connect.
+
+- [ ] Track/drain cancelled startup cleanup before integration-wide executor
+  teardown; the resource-owner callback is verified while HA remains running,
+  not against teardown of the executor itself.

@@ -2625,7 +2625,7 @@ Native run `47459352415` passed on `094fcb0` for ARM64 and AMD64, including
 all eleven journal tests and existing HA startup/acquisition checks. Trusted provisioning must
 select proper private storage rather than rely on implicit permission repair.
 
-### Operator resource owner (candidate, native verification pending)
+### Operator resource owner (native-tested, uninstalled)
 
 `candidates/setup-admin/ha_operator.py` composes the journal, durable consent,
 Supervisor adapter and admin controller from explicit server-owned inputs. It
@@ -2648,6 +2648,13 @@ cleanup; this is not a general process supervisor.
 
 Native tests have been added for failed/cancelled initialization, duplicate
 registration, journal reopen, no automatic consent/provider calls, cancelled
-unload and repeat stop. Results are pending. This resource owner remains
+unload and repeat stop. Native run `47459744968` passed on `33435dc` for
+ARM64 and AMD64; both logs contain the lifecycle PASS marker. This resource owner remains
 uninstalled; authenticated collector channel, configured source/key provisioning,
 actual integration packaging and approved live deployment are still pending.
+
+The full integration still needs a tracked shutdown barrier for startup tasks
+that were cancelled before returning a runtime. Their current cleanup callback
+requires HA's executor to remain available; process-wide executor teardown while
+that callback is pending has not been accepted. Do not describe the helper alone
+as complete integration shutdown ownership.

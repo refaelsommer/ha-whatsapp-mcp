@@ -5187,3 +5187,10 @@ and failed registration close journal ownership; unload drains before closure,
 with a shielded shared stop task. Native HA tests now exercise these ownership
 paths. Results pending. Collector provisioning and approved packaging/deployment
 remain unfinished. No live HA operation or notification occurred.
+
+Operator lifecycle native acceptance: `47459744968` passed on `33435dc` for
+ARM64 and AMD64, with explicit failure/cancellation ownership, no provider/consent
+calls, drain-before-close and repeat-stop PASS markers. Existing startup,
+authentication, backup and journal tests also passed. The integration still needs
+a tracked barrier for cancelled startup cleanup before executor teardown, plus
+trusted collector provisioning and approved deployment. No live changes occurred.

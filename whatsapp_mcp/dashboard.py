@@ -140,8 +140,9 @@ button{{background:var(--action);color:white}}</style><main><header style="displ
             generation = self.server.accounts.generation(ref)
             if generation is None or not self.server.workers.removable(ref):
                 return self.reply(404, 'Account unavailable for removal')
-            state = account_health(ref, self.server.workers.running.get(ref))
-            mode = 'linked' if state == 'Logged in' else 'unpaired'
+            # QR status can follow a logout while the slot still holds an archive.
+            # Both confirmation pages explicitly authorize full local removal.
+            mode = 'full'
             ticket = self.delete_ticket(ref, generation, 'review', mode, int(time.time()) + 600)
             return self.delete_page(ref, 'review', mode, ticket)
         if path.startswith('/setup/'):
@@ -233,7 +234,7 @@ main{{max-width:540px;margin:auto;padding:24px}}img{{display:block;width:100%;ma
                 generation = self.server.accounts.generation(ref)
                 expires = int(ticket.partition('.')[0])
                 if (generation is None or not self.server.workers.removable(ref)
-                        or stage not in ('review', 'confirm') or mode not in ('linked', 'unpaired')
+                        or stage not in ('review', 'confirm') or mode != 'full'
                         or expires < time.time()
                         or not hmac.compare_digest(ticket.encode(), self.delete_ticket(
                             ref, generation, stage, mode, expires).encode())):
@@ -242,7 +243,7 @@ main{{max-width:540px;margin:auto;padding:24px}}img{{display:block;width:100%;ma
                     return self.delete_page(ref, 'confirm', mode,
                         self.delete_ticket(ref, generation, 'confirm', mode, expires))
                 try:
-                    self.server.workers.remove(ref, generation, mode == 'unpaired')
+                    self.server.workers.remove(ref, generation, False)
                 except (OSError, ValueError, subprocess.TimeoutExpired):
                     return self.reply(409, 'Deletion could not be confirmed. Return to the dashboard to check the account.')
                 self.send_response(303)

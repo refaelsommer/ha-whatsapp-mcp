@@ -1,3 +1,7 @@
+## 0.0.10
+
+- Allow removal of a previously linked account after phone logout using both full local-data deletion confirmations. Reserved accounts remain protected.
+
 ## 0.0.9
 
 - Add owner-issued approval references for invoked chats on explicitly configured native account routes. Dot can record the approved chat for bounded reads and text replies. The worker applies the approval at startup.

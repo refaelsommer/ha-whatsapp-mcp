@@ -54,10 +54,10 @@ with tempfile.TemporaryDirectory() as tmp:
         def ticket_form(page):
             return dict(re.findall(r'name="(stage|mode|ticket)" value="([^"]+)"', page))
 
-        with patch('dashboard.account_health', return_value='Logged in'):
+        with patch('dashboard.account_health', return_value='Awaiting QR scan'):
             assert 'Danger zone' in request('GET', '/setup/person-c')[2]
             first = ticket_form(request('GET', '/delete/person-c')[2])
-        assert first['mode'] == 'linked'
+        assert first['mode'] == 'full'
         forged = dict(first, stage='confirm')
         assert request('POST', '/delete/person-c', urlencode(forged))[0] == 403
         code, _, page = request('POST', '/delete/person-c', urlencode(first))

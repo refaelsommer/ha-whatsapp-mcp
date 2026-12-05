@@ -988,8 +988,13 @@ or cloud-visible management method exists.
   readers, with private credential/certificate provisioning and startup lifecycle.
 
 - [x] Implement explicit private observation TLS listener with bounded concurrency,
-  closed request contract and stop/retry ownership. Eight local tests pass; native
-  validation pending. No startup activation or provisioned credentials.
+  closed request contract and stop/retry ownership. Eight tests pass locally and
+  on amd64/arm64 in native run `47463127998`, exact source
+  `ef515214bbe86fb459ac519a555e75396b2a2f65`. No startup activation or provisioned credentials.
 - [ ] Connect the listener to actual account-owned readers and private provisioned
   credentials/certificates; prove full preservation coverage separately from the
   read-only digest/count response.
+- [ ] Separate local protected-state observation from the full host configuration
+  digest before reader wiring: current full snapshot requires Supervisor system
+  options, which an account-local reader alone cannot supply. Compose verified
+  sources at the operator without granting the account privileged host APIs.

@@ -2850,6 +2850,18 @@ This library is not a complete deployment or proof of account-state completeness
 Eight local tests pass, including DNS-free startup, an actual server/client TLS round trip, invalid
 route/framing/method rejection before reader access, account/token isolation,
 stalled TLS/headers, shutdown during handshake and blocked-reader shutdown/retry.
-Native amd64/arm64 validation is pending. Private credential/certificate
+Native run `47463127998` passed all eight on amd64 and arm64 for exact source
+`ef515214bbe86fb459ac519a555e75396b2a2f65`. Private credential/certificate
 provisioning, real account readers and approved activation remain outstanding.
 No live HA change or notification was made.
+
+Reader wiring constraint: `cloud_configuration_digest.configuration_digest`
+currently requires options, Supervisor system options and protected state;
+`SupervisorSnapshotProvider` supplies those host-owned system options through
+exact app-info calls. An account-local file reader cannot truthfully substitute
+for that complete snapshot. Before production reader wiring, define a versioned
+local protected-state observation and compose it with separately authenticated
+host metadata at the operator. Do not fill missing host fields with defaults,
+copy a stale configuration digest, expand app privileges implicitly or promote
+the protocol's false completeness/authority flags. This remains implementation
+work, not a new requirement for user input.

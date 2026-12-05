@@ -8657,3 +8657,16 @@ drift rejection, unexpected-file rejection and staging cleanup. This uses isolat
 synthetic state and replaced Supervisor I/O; actual restoration and physical live
 cleanup remain unverified. Payload-auditor run `47515969873` at `b1034ac` remains
 active. No restart, live grant or notification was issued.
+
+### December 5 cloud automation and Drive rollout
+
+Authenticated discovery on the two HA account endpoints now returns
+`send_media`, `send_poll` and `typing`. Typing is constrained to each account’s
+existing poll recipients. Dot discovery after this change is pending. Source
+adds server enforcement of Person B's quoted, robot-prefixed text replies;
+the focused scope and reply-contract tests passed. Before enabling reads and
+Person A edits, reconcile the existing automation chat scopes and edit rule.
+The Drive candidate image build for accounts 0.1.38 and gateway 0.0.16 passed
+([publication](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47544608489)).
+These images predate the Person B reply guard. The installed account images
+were still 0.1.30 with the media coordinator disabled during this check.

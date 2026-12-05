@@ -5,6 +5,43 @@ acting; follow the linked contracts for aliases and large media. Account names
 are generic. Never infer the account from a contact's name or reuse another
 account's token, aliases or approvals.
 
+## First connection from a new Dot
+
+1. In the authorized ChatGPT workspace, discover the two private plugins named
+   **Person A Connectivity Pilot** and **Person B Connectivity Pilot**. If either
+   is missing, have the workspace operator connect that private plugin to Dot.
+   For a different ChatGPT account, follow the [workspace setup runbook](cloud-account-migration.md).
+   WhatsApp pairing and Google credentials belong on HA. Dot needs neither.
+2. List the tools in each plugin independently. In this installation the runtime
+   prefixes are `mcp__codex_apps__person_a_connectivity_pilot_` and
+   `mcp__codex_apps__person_b_connectivity_pilot_`. Append the discovered tool
+   suffix to the matching prefix. Read its current description, schema and scope.
+   If HA exposes a tool that Dot cannot discover, have the operator refresh that
+   private plugin's catalog; rediscover in Dot after the refresh.
+3. On a Slack invocation, select the account in the event and keep its AUTO tag
+   with that account throughout the request. Use the owner's recorded chat-name
+   confirmation and write approval, or request them once for a newly invoked chat.
+   Follow the [invocation contract](auto-chat-aliases.md). An ambiguous account
+   or unresolved chat blocks the operation.
+4. Select the operation below only when discovery and the owner's current scope
+   both cover it. Use the [tool reference](pinned-tool-reference.md) for schemas
+   of other upstream operations. The runtime catalog is authoritative for availability.
+
+| Task | Cloud operation and completion check |
+| --- | --- |
+| Read the invocation | Call `list_messages` for its approved chat. Match the triggering message ID. Use `message_context` with the same chat and ID only within the approved history scope. |
+| Identify a group | Call `group_info` for the approved group using its discovered address field. Keep results within the task. |
+| Reply | Use `typing` with `chat_jid` and boolean `on` when available. Call `send_message` with the approved recipient and text. For Person B include exactly those two fields and a nonempty `reply_to` from that chat, and start the text with 🤖. Clear typing when finished or abandoned. Record the send receipt. |
+| Correct a reply | Use `edit_message` only where the existing edit permission covers that specific message and chat. Preserve the original message ID. Person B has no historical edit grant. |
+| Create a poll | Call `send_poll` with approved `recipient`, `question`, 2–12 distinct `options` and optional boolean `multiple`. Record the receipt. |
+| Send an image or document | Use `send_media` within its runtime limits. On a definite size rejection, retain the original bytes and follow the [Drive upload procedure](#private-drive-fallback-for-a-size-rejection-pending-ha-rollout). For an ambiguous send, reconcile the original job first. |
+| Receive a file | Discover the account's authorized download tools and receipt scope. Follow the [download procedure](dot-media-download-acceptance.md) for mechanics. The dated pilot grants have expired. |
+
+For a first connection, report the account, actual tool names and any missing
+scope. Discovery alone does not send a test message. Once the owner authorizes
+a test, report the called tool, timestamp, result and receipt; for Drive also
+report original size, SHA-256 and confirmed cleanup. Keep session URLs private.
+
 ## Cloud automation routing (December 5)
 
 Dot reports that all 12 active automations now select the matching account’s
@@ -37,8 +74,8 @@ Person B’s reply and prefix rules, and Person A’s edit restrictions.
   cleanup remain unverified; see [the job contract](cloud-media-next-stage.md).
   The newer multi-file v2 implementation is a tested candidate, not an installed
   capability. Use it only after approved installation, matching discovery and scope.
-- The existing installation's local Python clients now accept `send_media`,
-  `--file` and `--dry-run`. The fix is on the client host, not an HA update.
+- The Mac clients for this installation have been retired. Use the private cloud plugins.
+  Shell examples below document historical client behavior only.
 - Authenticated discovery on both servers and local PDF dry-runs passed. No PDF
   was sent during validation. A real 2 GB transfer is still unverified.
 - Server capability, local command availability, recipient eligibility and user
@@ -77,9 +114,9 @@ For cloud execution, select the correct private Person A/B plugin and use only
 its currently exposed and authorized tools. Tool suffixes/schemas come from
 runtime discovery; approvals and AUTO aliases remain account-qualified.
 
-The following commands describe the **legacy Mac path**, available only when that
+The following commands describe the **historical Mac path** for deployments where that
 computer and its approved local execution connection are available. They are not
-required for the new HA cloud path. For the existing installation, generic entry points on the connected computer are:
+required for the HA cloud path. Historical entry points were:
 
 ```sh
 python3 "$HOME/.local/share/ha-whatsapp-mcp/person-a-client.py" --help

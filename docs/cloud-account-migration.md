@@ -36,7 +36,7 @@ metadata discovery and a separately approved test scope.
 | Raspberry Pi / HA installation | Keep in place. |
 | Existing Person A/B WhatsApp apps and linked sessions | Keep in place; no re-pairing for this pilot migration. |
 | WhatsApp recipient lists and AUTO mappings | Preserve exactly; never copy one account's list into the other. |
-| Existing Mac clients | Preserve as fallback. |
+| Existing Mac clients | Retired for this installation. Dot uses the private cloud plugins. |
 | Pilot app code | Reuse; no account email is hard-coded. |
 | Platform tunnel identities | Reuse only with an authorized target association, or create two target-owned identities. |
 | Runtime keys | Reuse only where deliberately retaining source ownership; use new restricted target-owned keys for independent ownership. |
@@ -83,7 +83,7 @@ See [official tunnel documentation](https://developers.openai.com/api/docs/guide
   ephemeral, but production media/operation journals retain retry and uncertain
   outcome records. Do not clear those records or replay jobs into the target.
   Invoke cleanup tools only within their active authorization.
-- Leave both existing WhatsApp apps and Mac scripts untouched.
+- Keep both existing WhatsApp sessions linked during migration.
 - At a future live cutover, stop the old Dot's automatic responders first so
   two Dots cannot respond to the same invocation. Record outstanding/uncertain
   sends and reconcile them; do not replay them into the target account.

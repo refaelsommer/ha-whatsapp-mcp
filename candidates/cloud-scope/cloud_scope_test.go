@@ -121,3 +121,23 @@ func TestCloudScopeReusesToolsAndRestrictsSources(t *testing.T) {
 		t.Fatal("existing integration catalog changed")
 	}
 }
+
+func TestPersonBCloudReplyContract(t *testing.T) {
+	for _, tc := range []struct {
+		tool string
+		args map[string]any
+		want bool
+	}{
+		{"send_message", map[string]any{"recipient": "r", "text": "🤖 hi", "reply_to": "id"}, true},
+		{"send_message", map[string]any{"recipient": "r", "text": "hi", "reply_to": "id"}, false},
+		{"send_message", map[string]any{"recipient": "r", "text": "🤖 hi", "reply_to": " "}, false},
+		{"send_message", map[string]any{"recipient": "r", "text": "🤖 hi", "reply_to": "id", "TEXT": "override"}, false},
+		{"typing", map[string]any{"chat_jid": "r", "on": false}, true},
+		{"typing", map[string]any{"chat_jid": "r", "on": "false"}, false},
+		{"edit_message", map[string]any{}, false},
+	} {
+		if validPersonBCloudWrite(tc.tool, tc.args) != tc.want {
+			t.Fatalf("unexpected result for %s %v", tc.tool, tc.args)
+		}
+	}
+}

@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+**New Dot setup:** Start with [First connection from a new Dot](docs/dot-operating-guide.md#first-connection-from-a-new-dot) for account selection, tool discovery, invocation handling, and file transfer.
+
 Cloud migration remains in progress. Both accounts independently passed bounded
 cloud read, text and 35-byte media upload/download tests; those historical grants
 have expired. Full tool parity, physical HA cleanup, production media/recovery and

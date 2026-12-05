@@ -59,6 +59,10 @@ type compiledCloudGrant struct {
 // Grants are deep-copied; changing the caller's maps cannot change authorization.
 // No WhatsApp tool is reimplemented here, and no write retry is performed.
 func CloudScope(grants []CloudGrant, clock func() time.Time) (mcp.Middleware, error) {
+	return accountCloudScope("", grants, clock)
+}
+
+func accountCloudScope(account string, grants []CloudGrant, clock func() time.Time) (mcp.Middleware, error) {
 	if clock == nil {
 		clock = time.Now
 	}
@@ -139,6 +143,9 @@ func CloudScope(grants []CloudGrant, clock func() time.Time) (mcp.Middleware, er
 				if decodeCloudJSON(original, &originalArgs) != nil || originalArgs == nil {
 					return denied()
 				}
+				if account == "person-b" && !validPersonBCloudWrite(call.Params.Name, originalArgs) {
+					return denied()
+				}
 				// encoding/json matches struct fields case-insensitively. A second
 				// spelling must not override an exact constrained field downstream.
 				for field := range grant.arguments {
@@ -202,4 +209,23 @@ func CloudScope(grants []CloudGrant, clock func() time.Time) (mcp.Middleware, er
 			}
 		}
 	}, nil
+}
+
+// Keep the reply-only contract of the previously authorized Person B client.
+func validPersonBCloudWrite(tool string, args map[string]any) bool {
+	switch tool {
+	case "send_message":
+		recipient, _ := args["recipient"].(string)
+		text, _ := args["text"].(string)
+		reply, _ := args["reply_to"].(string)
+		return len(args) == 3 && recipient != "" && strings.HasPrefix(text, "🤖") && strings.TrimSpace(reply) != ""
+	case "typing":
+		chat, _ := args["chat_jid"].(string)
+		_, boolean := args["on"].(bool)
+		return len(args) == 2 && chat != "" && boolean
+	case "edit_message":
+		return false
+	default:
+		return true
+	}
 }

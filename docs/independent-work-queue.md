@@ -1997,3 +1997,26 @@ request-shape checks; four local tests pass. Prior async owner native run
 client/server and trusted lifecycle provisioning, then final installer composition.
 User reconfirmed: **do not send Home Assistant notifications**. Continue independent
 work without requesting input while actionable work remains; do not widen live grants.
+
+
+### Private recovery TLS/client implementation
+
+Source now includes a dedicated `/internal/recovery-collections` TLS endpoint and
+client, using the bounded private HTTP framing and explicitly supplied CA. Only
+private literal IP addresses and the fixed path are accepted. Construction does
+not activate a listener; nothing has been installed on HA. The client checks
+nonce/account/profile/operation/job binding, fixed reviewed inventory, optional
+absence rules, size/hash facts, requested maintenance cycle and result age (at
+most 300 seconds). This age check is **not** the final 30-second installer
+preflight or evidence of current source consistency. Fresh collection keys and
+before/after source aggregation remain required in that integration.
+
+No transport retries occur automatically. Reconcile an uncertain begin using the
+same explicit request key. Listener shutdown precedes collection-owner cleanup;
+failed cleanup retains the owner for a subsequent close. Six local tests cover
+actual TLS round trips for all three roles, authentication/account denial before
+collection, response tampering, stale/foreign results, path restrictions and
+shutdown retry. Package checks pass. Native validation is pending. Credential
+provisioning, service startup/shutdown integration, trusted operator aggregation,
+backup recovery proof and the final installer are still unfinished. No live
+WhatsApp calls, permission changes or Home Assistant notifications occurred.

@@ -12,11 +12,15 @@ preparation command; this does not activate the proposal or grant live access.
 Version 2 of that command also prepares the three operator callback/parent
 bindings offline. Parent-side configuration distribution and approved resume
 remain separate incomplete lifecycle work. Grouped operator TLS provisioning
-passed native ARM64/AMD64 run `47528777042`; full composed preparation and the
-new packaged HA entry denial test still await their separate native results.
+passed native ARM64/AMD64 run `47528777042`; composed preparation passed
+`47529221233`, and packaged HA entry denial passed `47528890532` on both platforms.
 Parent callback provisioning now has a stdin-only source CLI for all three roles;
 native command validation, reviewed distribution/activation and resume remain
 unfinished. This change is not automatically present in published runtime images.
+The local release primitive now atomically reserves the next supervised runtime
+with reviewed gate release (42 local tests passed). Native run `47529822793` is
+active. It has no remote/HA exposure; approved resume and worker startup remain
+unfinished, so this does not enable any live release operation.
 
 Validation correction (December 5): native runs `47519582902` and
 `47519765179` passed included checks; the latter confirmed combined recovery

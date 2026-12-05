@@ -13,6 +13,7 @@ no questions or blocked status while independent work remains.
   reservation unknown and recloses admission. Gate/controller local tests: 42
   passed (one test typo corrected before the final run). No RPC, daemon, HA or
   Dot exposure; approval/evidence and parent lifecycle wiring still unfinished.
+  Source `8378b0b` is pushed; native run `47529822793` is active.
 - Composed version-2 private TLS native run `47529221233` at `b12452d` passed
   both architectures. Both logs confirm real private provider preparation and
   selected reload with sockets prohibited:

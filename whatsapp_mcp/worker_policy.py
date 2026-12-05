@@ -21,7 +21,8 @@ def parse_profiles(raw):
     labels = set()
     for ref, profile in profiles.items():
         if (not isinstance(profile, dict) or not {'token', 'policy'} <= profile.keys()
-                or profile.keys() - {'token', 'policy', 'reaction_chats', 'send_recipients', 'signal', 'media'}):
+                or profile.keys() - {'token', 'policy', 'reaction_chats', 'send_recipients', 'signal', 'media',
+                                     'cloud_read_identity', 'cloud_write_preflight'}):
             raise ValueError('Invalid worker policy fields')
         token, policy = profile['token'], profile['policy']
         if (not isinstance(token, str) or not re.fullmatch('[A-Za-z0-9_-]{32,512}', token)
@@ -38,6 +39,9 @@ def parse_profiles(raw):
                         r'(?:[0-9]+(?:-[0-9]+)?@g\.us|[0-9]+@(?:s\.whatsapp\.net|lid))', chat)
                                for chat in chats)):
                 raise ValueError('Exact account-local chat IDs required for ' + field)
+        for flag in ('cloud_read_identity', 'cloud_write_preflight'):
+            if flag in profile and type(profile[flag]) is not bool:
+                raise ValueError('Invalid native cloud check setting')
         if 'media' in profile:
             from media_admission_config import parse_media_admission_config
             media = profile['media']
@@ -82,6 +86,8 @@ def provision(profiles, root, ref, uid, env):
                'cloud_endpoint_policy': profile['policy']}
     if not configure_cloud(options, slot, ref, env['WHATSAPP_MCP_TOKEN'], uid, uid, env):
         raise OSError('Unable to provision account policy')
+    for flag in ('cloud_read_identity', 'cloud_write_preflight'):
+        env['HA_DOT_' + flag.upper()] = 'true' if profile.get(flag) is True else 'false'
     chats = profile.get('reaction_chats', [])
     env['HA_DOT_REACTION_CHATS'] = ','.join(chats)
     env['HA_DOT_REACTION_READ'] = 'true' if chats else 'false'

@@ -30,7 +30,8 @@ accounts = Accounts(root / 'registry')
 for idx, ref in enumerate(SLOTS):
     assert accounts.add(f'Disposable {idx}', f'package-{idx}') == ref
 fixture = json.dumps({'account': 'person-a', 'grants': []})
-profile = {'token': 't' * 48, 'policy': fixture, 'send_recipients': ['123456789@g.us']}
+profile = {'token': 't' * 48, 'policy': fixture, 'send_recipients': ['123456789@g.us'],
+           'cloud_read_identity': True, 'cloud_write_preflight': True}
 profiles = parse_profiles(json.dumps({'person-a': profile}))
 for bad in [{'person-a': dict(profile, send_recipients=['*'])}, {'person-b': profile}, {'person-a': profile, 'person-b': {
         'token': profile['token'], 'policy': '{"account":"person-b"}'}}]:
@@ -44,6 +45,7 @@ env = {'WHATSAPP_MCP_TOKEN': 'legacy-fixture'}
 provision(profiles, root / 'account-config', 'person-a', 63000, env)
 assert env['WHATSAPP_MCP_ALLOW_RECIPIENTS'] == '123456789@g.us'
 assert env['WHATSAPP_MCP_READ_ONLY'] == 'false'
+assert env['HA_DOT_CLOUD_READ_IDENTITY'] == env['HA_DOT_CLOUD_WRITE_PREFLIGHT'] == 'true'
 provision(profiles, root / 'account-config', 'person-b', 63001, env)
 assert env['WHATSAPP_MCP_READ_ONLY'] == 'true' and not env['WHATSAPP_MCP_ALLOW_RECIPIENTS']
 assert env['HA_DOT_CLOUD_ENABLED'] == 'false'

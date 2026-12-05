@@ -121,3 +121,8 @@ Candidate account builds now include drive_begin, drive_commit and drive_status
 when v2 account media and a private Drive configuration are enabled. Sending
 uses the account's existing admission policy and provider. Candidate runtime
 and cleanup verification are pending; production tool discovery is not yet ready.
+
+December 5: created distinct private staging folders for A and B. A setup-host
+test uploaded 100,000,000 bytes using resumable PUTs to the Person A folder,
+read the bytes back (SHA-256 5775b33226f152a0b1640906a59c1081149f8832aa4f7d0113453d0a864e8a22),
+and verified permanent deletion. Dot-to-WhatsApp delivery from HA remains pending.

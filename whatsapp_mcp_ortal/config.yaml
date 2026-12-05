@@ -38,6 +38,7 @@ options:
   invocation_names: "העוזר האישי שלי,דוט שלי"
   account_label: "PERSONAL_B"
 schema:
+  cloud_drive_config: password?
   cloud_media_enabled: bool?
   cloud_media_config: str?
   cloud_download_enabled: bool?

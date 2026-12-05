@@ -53,6 +53,11 @@ def stage_session(source, staging, reference, expected_digest, expected_device):
                 raise ValueError('Session integrity check failed')
             if db.execute('PRAGMA foreign_key_check').fetchone():
                 raise ValueError('Session foreign-key check failed')
+            archive_tables = {row[0] for row in db.execute(
+                "SELECT name FROM sqlite_schema WHERE type='table' "
+                "AND name IN ('chats','messages','receipts','poll_votes')")}
+            if archive_tables != {'chats', 'messages', 'receipts', 'poll_votes'}:
+                raise ValueError('Backup is missing WhatsApp archive tables')
             if db.execute("SELECT type FROM sqlite_schema WHERE name='whatsmeow_device'").fetchall() != [('table',)]:
                 raise ValueError('Missing paired device table')
             if db.execute('SELECT jid FROM whatsmeow_device').fetchmany(2) != [(expected_device,)]:

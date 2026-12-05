@@ -57,6 +57,16 @@ class SessionRestore(unittest.TestCase):
             with closing(sqlite3.connect(source)) as db, db:
                 db.execute('CREATE TABLE whatsmeow_device(jid TEXT PRIMARY KEY)')
                 db.execute("INSERT INTO whatsmeow_device VALUES ('synthetic-device')")
+            incomplete_digest = hashlib.sha256(source.read_bytes()).hexdigest()
+            with self.assertRaisesRegex(ValueError, 'archive tables'):
+                stage_session(source, root / 'stage', 'person-a', incomplete_digest, 'synthetic-device')
+            self.assertFalse(any((root / 'stage/person-a').iterdir()))
+            with closing(sqlite3.connect(source)) as db, db:
+                db.execute('CREATE TABLE chats(jid TEXT)')
+                db.execute('CREATE TABLE messages(message_id TEXT)')
+                db.execute('CREATE TABLE receipts(message_id TEXT)')
+                db.execute('CREATE TABLE poll_votes(poll_id TEXT)')
+                db.execute("INSERT INTO messages VALUES ('fixture-message')")
             original = source.read_bytes()
             digest = hashlib.sha256(original).hexdigest()
             def stage(ref='person-a', sha=digest, device='synthetic-device'):

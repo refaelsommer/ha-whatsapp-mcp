@@ -7534,3 +7534,34 @@ coverage is added to the existing isolated test job and remains pending.
 Required-content native run `47494963872` passed ARM64/AMD64, including all six
 plain/v2/v3 compressed/uncompressed modes, content mismatch denials and bounded
 worker equality. Required-absence tests are newer and await their own native run.
+
+
+## Bounded recovery-manifest worker — source only
+
+`cloud_recovery_worker.collect_recovery_in_worker` now owns a separate Linux child
+for source-file collection. The caller supplies an explicit private status socket,
+account credential, expected peer UID and current cycle fingerprint. The child
+constructs the read-only maintenance client; it never opens the owner's SQLite
+database. Secrets travel only in bounded anonymous-pipe input, not argv, environment
+or files. The existing bounded exchange owns the child process group and deadline.
+The child limits CPU/address space, disables core dumps and regular-file writes,
+and returns no result unless collection and clean process exit succeed.
+
+The parent validates exact account, requested path set, optional-absence decisions,
+size/hash facts and false authority flags before returning sensitive internal
+manifest data. Requests and responses are limited to 16 KiB, so the wire limit may
+be reached before the collector's maximum entry count. No retry, token discovery,
+public MCP exposure or live invocation is introduced. The worker is a resource
+boundary, not a filesystem/network sandbox. Inventory completeness, runtime source
+binding, backup-time correlation and logical restore compatibility remain required.
+
+Local recovery tests: 10 cases, nine passed/one Linux-only skip; two package tests
+pass. Added native acceptance uses an actual child, private owner socket, held
+cycle and temporary files; it checks hash/absence equality, no created data files
+and denial when supervision is active. Native execution remains pending. The
+source collector is now available through a bounded API, but production recovery
+provider composition and installer deployment are unfinished.
+
+Earlier required-content and fixture-cleanup run `47495065583` completed on both
+architectures. Warning removal still needs explicit log review; a green run alone
+is not used to claim that every prior diagnostic disappeared.

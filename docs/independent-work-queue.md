@@ -1924,3 +1924,10 @@ entries. [Source collector and remaining production wiring](ha-cloud-implementat
 Six local reader tests and two package tests pass. Required-content archive native
 run `47494963872` passed both architectures; absence/source-reader native tests
 remain pending. Live recovery and installation are not yet approved or complete.
+
+
+A bounded Linux worker now wraps recovery-manifest collection, with private-socket
+status binding, pipe-only credentials and strict response/inventory validation.
+[Worker contract](ha-cloud-implementation-plan.md#bounded-recovery-manifest-worker--source-only).
+Nine local recovery cases pass, one requires Linux; package checks pass. Actual
+child/socket acceptance is added to native CI and pending. No live invocation.

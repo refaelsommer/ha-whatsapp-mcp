@@ -4902,3 +4902,18 @@ rejected client input; private server data remains separately checked for redact
 The initial fixture failures were missing registry initialization and confusing a
 client-supplied sentinel with server-private data; corrected runs retained actual
 authentication and server privacy assertions. No live HA configuration changed.
+
+
+### Bridge shutdown/drain verified
+
+The uninstalled command bridge now returns an async stop hook that closes
+admission, unregisters only its own commands and drains executor work before
+backend resources may close. Worker completion remains observable when a handler
+or shutdown waiter is cancelled. It does not cancel or retry Supervisor work.
+
+Native run `47452127613` passed on source `d83b0322fe0af51862140f7e0820646029b2253e`
+for AMD64 and ARM64. Both logs include lifecycle and authenticated-session PASS
+markers. Tests hold a worker open, cancel/repeat the drain wait, reject a late
+handler and preserve an unrelated replacement registration. Integration bootstrap
+and trusted provider packaging remain open; this is not a deployed unload test.
+No live configuration, WhatsApp activity or notifications occurred.

@@ -447,3 +447,26 @@ owner gates, authenticated consent identity, unknown retry and revocation passed
 This uses a minimal HTTP test app and synthetic rollout operations, not a deployed
 integration or full browser session. Trusted collector initialization, integration
 packaging and separately approved live acceptance remain required.
+
+
+#### Backend shutdown contract
+
+`stop_bridge = ha_bridge.register(hass, controller)` returns an async shutdown
+hook. The trusted integration must `await stop_bridge()` on the HA event loop
+**before** closing the controller's journal or underlying provider resources.
+The hook first stops admission, removes only the commands owned by that
+registration, then waits for dispatched executor futures. Already-scheduled
+handlers reject new work. Calls are repeatable; another registration's replacement
+commands are preserved.
+
+Cancellation of the stop waiter does not cancel a running worker and does not
+permit storage closure. Await the hook again before cleanup. A hung provider can
+therefore prevent unload; providers still need bounded I/O and unknown outcomes
+must remain in the journal. Do not impose an unload timeout that closes storage
+while workers are active. Browser disconnection is likewise not proof that a
+submitted operation stopped. No automatic retry or resume is introduced.
+
+Pinned-Core run `47452127613` on `d83b032` passed both architectures, including
+pending-worker drain, cancelled-waiter recovery, late-handler denial, repeated
+stop and replacement-command preservation. Full integration initialization and
+approved deployed unload remain unverified.

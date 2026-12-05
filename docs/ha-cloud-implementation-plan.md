@@ -5290,8 +5290,8 @@ JSON response framing, a four-second total network deadline and socket shutdown
 cover delayed headers and trickled response bytes. The protocol client still
 validates account/profile/nonce/time and keeps all authority flags false.
 
-Six local loopback TLS tests pass: real protocol round trip, account/profile/token
-isolation, malformed framing/no retry, total deadlines, untrusted CA/wrong identity,
+Seven local loopback TLS tests pass: real protocol round trip, account/profile/token
+isolation, malformed framing/no retry, total deadlines including stalled TLS handshakes, untrusted CA/wrong identity,
 and invalid configuration/mutation rejection before connection. Native validation
 is pending. This client does not add a production listener, provision keys, wire
 account readers or activate any live access. Those remain necessary before the

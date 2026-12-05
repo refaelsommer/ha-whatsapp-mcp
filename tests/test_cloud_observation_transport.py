@@ -2,6 +2,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import socket
 import ssl
 import subprocess
 import sys
@@ -121,6 +122,30 @@ class ObservationTLSTests(unittest.TestCase):
             start = time.monotonic()
             with self.subTest(mode=mode), self.assertRaises(AccountObservationError): self.client(timeout=.15).observe()
             self.assertLess(time.monotonic()-start,.6)
+
+    def test_tls_handshake_has_same_total_deadline(self):
+        listener = socket.socket()
+        listener.bind(('127.0.0.1',0)); listener.listen(1)
+        received = []
+        def peer():
+            conn, _ = listener.accept()
+            with conn:
+                received.append(conn.recv(4096))
+                time.sleep(.3)  # Never send a TLS ServerHello.
+        thread = threading.Thread(target=peer,daemon=True)
+        thread.start()
+        try:
+            transport = ObservationTransport('https://127.0.0.1:'+str(listener.getsockname()[1])+
+                ObservationTransport.PATH,self.cert.read_text(),timeout=.1)
+            start = time.monotonic()
+            with self.assertRaises(AccountObservationError):
+                AccountObservationClient('person-a','a'*64,'t'*32,transport).observe()
+            self.assertLess(time.monotonic()-start,.4)
+        finally:
+            listener.close(); thread.join(timeout=1)
+        self.assertTrue(received)
+        self.assertNotIn(b'Bearer',received[0])
+        self.assertEqual(self.calls,[])
 
     def test_untrusted_ca_and_wrong_ip_never_send_credentials(self):
         transport = ObservationTransport(self.url,self.cert.read_text())

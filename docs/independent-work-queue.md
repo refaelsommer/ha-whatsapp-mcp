@@ -980,7 +980,7 @@ or cloud-visible management method exists.
   provenance or usable rollout preflight.
 
 - [x] Implement opt-in observation HTTPS client with explicit account CA/IP,
-  fixed observe route, bounded framing and total network deadline. Six loopback
+  fixed observe route, bounded framing and total network deadline. Seven loopback
   TLS tests pass locally; native validation pending. No production listener,
   credentials or live reader is activated.
 - [ ] Wire a separately authenticated observation endpoint and real account-owned

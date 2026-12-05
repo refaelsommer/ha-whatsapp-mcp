@@ -60,8 +60,18 @@ class ObservationTransport:
         timer.daemon = True
         timer.start()
         try:
-            conn.connect()
+            # Keep both TCP and TLS phases inside the same deadline. Register
+            # the TLS socket before its handshake so the timer can interrupt it.
+            conn.sock = socket.create_connection((self._host, self._port), timeout=self._timeout)
             sockets.append(conn.sock)
+            remaining = deadline - time.monotonic()
+            if expired.is_set() or remaining <= 0:
+                raise ValueError()
+            conn.sock = self._context.wrap_socket(conn.sock, server_hostname=self._host,
+                do_handshake_on_connect=False)
+            sockets.append(conn.sock)
+            conn.sock.settimeout(remaining)
+            conn.sock.do_handshake()
             if expired.is_set() or time.monotonic() >= deadline:
                 raise ValueError()
             conn.request('POST', self.PATH, body, {'Authorization': 'Bearer ' + token,

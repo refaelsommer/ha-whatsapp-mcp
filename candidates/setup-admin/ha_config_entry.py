@@ -4,6 +4,10 @@ No credentials, file paths or authority are accepted from config-entry data/opti
 This module does not register a config flow or install a custom integration.
 """
 from copy import deepcopy
+from functools import partial
+import platform as host_platform
+
+from cloud_operator_bootstrap import DIRECTORY, load_review_bootstrap
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
@@ -45,8 +49,15 @@ async def async_setup_entry(hass,entry):
         _entry(entry)
         if getattr(entry,'runtime_data',None) is not None:raise ValueError()
         registry=hass.data.get(_BINDINGS_KEY,{})
-        if type(registry) is not dict or entry.entry_id not in registry:raise ValueError()
-        owner=await async_load_operator_integration(hass,**registry[entry.entry_id])
+        if type(registry) is not dict:raise ValueError()
+        if entry.entry_id in registry:
+            bindings=registry[entry.entry_id]
+        else:
+            # The location is fixed by the integration, never an entry option.
+            architecture={'aarch64':'arm64','arm64':'arm64','x86_64':'amd64','AMD64':'amd64'}.get(host_platform.machine())
+            bindings=await hass.async_add_executor_job(partial(load_review_bootstrap,
+                hass.config.path(DIRECTORY),entry.unique_id,platform=architecture))
+        owner=await async_load_operator_integration(hass,**bindings)
         entry.runtime_data=owner
     except Exception:
         # Generic initialization failures include retained cleanup ownership, so

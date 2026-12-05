@@ -8,19 +8,28 @@ no questions or blocked status while independent work remains.
 ## Engineering that can proceed without Dot
 
 Current focus: finish trusted backup/preflight and installer activation composition.
+The config-entry candidate now reconstructs a disabled review session from a
+fixed root-private bootstrap when no in-memory binding exists. Entry identity,
+host architecture, saved plan and descriptor pin are checked; prior consent is
+not restored. Four bootstrap and six package tests pass locally; the new native
+empty-registry reload fixture is pending. User setup/provisioning, approved
+execution activation and full recovery preflight remain unfinished.
+The prior working-tree regression run passed 1,087 tests (1,011 passes, 76 skips),
+`/tmp/wa-inspection-persistence-full-suite.log`; it predates the bootstrap fixture
+and is not a full-suite claim for the newest code.
 The reviewed inspection descriptor can now be saved privately and restored by
 operator startup using an independently retained SHA-256 pin and exact plan
 fingerprint. Provisioning/loading performs no remote calls or consent revival.
 Eight descriptor/composition and two package tests pass locally; the newest
-persisted-descriptor HA fixture is queued in `47506641690` at exact source
-`f7c43df7f2e1d1a993761fe79e586bf284c579e1` (outcome unverified). Trusted bootstrap
+persisted-descriptor HA fixture passed both architectures in `47506641690` at
+exact source `f7c43df7f2e1d1a993761fe79e586bf284c579e1`. Trusted bootstrap
 registration and preservation of the separate trust anchor remain unfinished.
 Trusted operator startup now accepts a private inspection descriptor, binds its
 slugs/target to the validated saved plan, checks role/architecture image digests,
 and reconstructs read-only inspection without remote calls or consent. Registration
 and manager startup freeze the descriptor. Five composition and two package tests
-pass locally; actual-HA fixture run `47506381897` is queued at exact source
-`15e1bf6b25145ae0ec0df01ffea5248869c916d9` (not yet verified). Persistent trusted
+pass locally; actual-HA fixture run `47506381897` passed both architectures at exact source
+`15e1bf6b25145ae0ec0df01ffea5248869c916d9`. Persistent trusted
 descriptor provisioning, recovery preflight and the user setup flow remain open.
 Inspection now composes saved Supervisor, Docker, health and observation clients
 without startup requests. The Supervisor inspection loader permits metadata GETs

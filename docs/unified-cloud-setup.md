@@ -654,3 +654,35 @@ private clients. Paths, the integrity pin and the approved plan must still come
 from trusted integration bootstrap, never from Dot arguments or config-entry data.
 Automatic bootstrap registration and the installer flow that persist that trust
 anchor remain unfinished; a saved descriptor alone is not an installed integration.
+
+### HA review bootstrap without in-memory registration
+
+The candidate config-entry loader now has a fixed restart path. When there is no
+explicit trusted in-memory registration for an otherwise valid empty entry, it
+looks only in `hass.config.path("whatsapp_cloud_setup_private")`. It does not
+search other directories or accept a path from entry data/options, YAML or Dot.
+Explicit existing registrations retain their current behavior.
+
+The trusted installer provisions that directory using
+`initialize_review_bootstrap` with the entry's immutable `unique_id`, private
+journal/staging/inspection directories, the inspection integrity pin and native
+platform. `bootstrap.json` contains exactly those fields and version 1. It must
+be root-owned, private, regular and single-linked; its directory is 0700. The
+parent HA configuration directory may remain 0755, but must be root-owned,
+canonical and not group/world-writable. Nothing chmods the HA configuration root.
+Provisioning is exclusive and does not modify existing files or credentials.
+
+On setup the file is loaded in HA's executor, matched to the exact entry identity
+and actual host architecture, and checked against the saved plan and pinned
+inspection descriptor. The resulting session has a deliberately disabled,
+expired review proposal (window 0–1); its update, observation-for-execution and
+preflight providers reject calls. It cannot inherit prior execution consent or
+acquire rollout consent through the setup panel. Only explicit inspection uses
+its separately scoped read-only clients. Startup itself makes no remote calls.
+
+The native fixture exercises two entry reloads from disk with an empty binding
+registry, inactive consent, denied approval and no provider calls. This is not
+yet physical HA restart evidence. User-facing config-flow creation, installer
+provisioning of this trust anchor, a fresh owner-approved execution proposal and
+complete recovery/preflight composition remain required for production setup.
+No candidate integration has been installed on the live HA system.

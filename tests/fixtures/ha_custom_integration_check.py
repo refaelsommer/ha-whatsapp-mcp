@@ -3,6 +3,8 @@ import asyncio
 import importlib
 import io
 import json
+import platform
+from unittest.mock import Mock, patch
 from pathlib import Path
 import sys
 import tempfile
@@ -19,6 +21,7 @@ from homeassistant.helpers import device_registry, entity_registry, issue_regist
 
 async def main():
     with tempfile.TemporaryDirectory(prefix='ha-custom-integration-') as directory:
+        architecture={"aarch64":"arm64","x86_64":"amd64","arm64":"arm64","AMD64":"amd64"}[platform.machine()]
         root=Path(directory)
         with zipfile.ZipFile(io.BytesIO(build())) as archive:archive.extractall(root)
         sys.path.insert(0,str(root))
@@ -44,12 +47,12 @@ async def main():
                 store_version=bundles[-1]['components'][r]['version'],available=True) for r in artifacts.COMPONENTS})
             bindings={r:dict(slug='fixture_'+r,configuration_digest=str(i)*64) for i,r in enumerate(artifacts.COMPONENTS)}
             stage=root/'stage';stage.mkdir(mode=0o700);path=root/'journal'
-            journal=journal_module.RolloutJournal(path,snapshot,bindings,'arm64')
+            journal=journal_module.RolloutJournal(path,snapshot,bindings,architecture)
             approval=approval_module.MaintenanceApproval('fixture',journal.fingerprint,'recovery',900,1500,True)
             journal.close()
             def forbidden(*args):raise AssertionError('Live provider called')
             kwargs=dict(journal_directory=path,staging_directory=stage,snapshot=snapshot,bindings=bindings,
-                platform='arm64',approval=approval,request=forbidden,observe=forbidden,preflight=forbidden,clock=lambda:1000)
+                platform=architecture,approval=approval,request=forbidden,observe=forbidden,preflight=forbidden,clock=lambda:1000)
             entry=ConfigEntry(version=1,minor_version=1,domain=DOMAIN,title='WhatsApp setup',data={},options={},
                 source='user',unique_id='fixture',discovery_keys=MappingProxyType({}),subentries_data=[])
             remove=entry_api.register_entry_bindings(hass,entry,kwargs)
@@ -66,6 +69,42 @@ async def main():
             remove()
             assert not await hass.config_entries.async_setup(entry.entry_id)
             assert entry.state is ConfigEntryState.SETUP_ERROR
+            bootstrap=importlib.import_module(package+'cloud_operator_bootstrap')
+            inspection=importlib.import_module(package+'cloud_operator_inspection_config')
+            roles=artifacts.COMPONENTS;old=bundles[0]
+            descriptor=dict(observation_directory='/private/observation',supervisor_directory='/private/supervisor',
+                docker_directory='/private/docker',health_directory='/private/health',repositories=dict.fromkeys(roles,'fixture'),
+                expected_profiles=dict.fromkeys(roles,'a'*64),expected_bundles=dict.fromkeys(roles,old['id']),
+                health_urls=dict.fromkeys(roles[:2],'fixture'),docker_reviewed=dict(version=1,mode='name',
+                    socket_path='/private/docker.sock',owner_uid=0,api_version='v1.45',bindings={r:dict(
+                        container_name='/fixture_'+r,image_id=old['components'][r]['config_digests'][architecture]) for r in roles}))
+            descriptor_path=root/'inspection'
+            digest=await hass.async_add_executor_job(lambda:inspection.initialize_inspection_configuration(
+                descriptor_path,descriptor,snapshot=snapshot,bindings=bindings,platform=architecture))
+            await hass.async_add_executor_job(lambda:bootstrap.initialize_review_bootstrap(root/bootstrap.DIRECTORY,
+                entry_unique_id=entry.unique_id,journal_directory=path,staging_directory=stage,
+                platform=architecture,inspection_directory=descriptor_path,inspection_digest=digest))
+            request,docker,preservation=Mock(side_effect=forbidden),Mock(),Mock(side_effect=forbidden)
+            health={r:Mock() for r in roles[:2]}
+            # No registry binding survives here: each reload reconstructs from disk.
+            with patch(package+'cloud_installation_inspection.load_operator_inventory',return_value=request), \
+                 patch(package+'cloud_installation_inspection.load_operator_docker',return_value=docker), \
+                 patch(package+'cloud_installation_inspection.load_operator_health',return_value=health), \
+                 patch(package+'cloud_installation_inspection.open_preservation_collector',return_value=preservation):
+                for _ in range(2):
+                    assert not hass.data.get(entry_api._BINDINGS_KEY)
+                    assert await hass.config_entries.async_setup(entry.entry_id)
+                    controller=entry.runtime_data.runtime._state.controller
+                    assert not controller.approval.enabled
+                    assert not controller.status(actor_id='fixture')['consent_active']
+                    assert controller.executor.advance()['result']=='maintenance_approval_inactive'
+                    try:controller.dispatch('approve',dict(plan_fingerprint=controller.journal.fingerprint,
+                        approval_id=controller.approval.approval_id),actor_id='fixture')
+                    except ValueError:pass
+                    else:raise AssertionError('Review bootstrap acquired execution consent')
+                    for provider in (request,docker,preservation,*health.values()):assert not provider.mock_calls
+                    assert await hass.config_entries.async_unload(entry.entry_id)
+            print('HA private review bootstrap: empty registration, two disk reconstructions, no provider calls or execution authority PASS')
             flow=importlib.import_module('custom_components.'+DOMAIN+'.config_flow').WhatsAppSetupFlow()
             flow.hass=hass
             result=await flow.async_step_user({'private_path':'/not/authority'})

@@ -11,8 +11,9 @@ no questions or blocked status while independent work remains.
   Default startup remains disabled. Ordered held-state commands are bounded and
   acknowledgement resets phase flags; the controller starts no worker. Real
   subprocess tests passed all three roles and subsequent clean hold. Supervisor
-  suite: 18 passes; daemon suite: nine passes/one skip before adding additional
-  malformed-command tests. Generated parents do not opt in; approval/evidence,
+  suite: 18 passes; final daemon suite: ten passes/one skip including malformed
+  command rejection. Native run `47530093036` at `b34372e` is active.
+  Generated parents do not opt in; approval/evidence,
   worker-start and health wiring remain incomplete. No live release endpoint.
 - Added atomic reviewed gate release plus next supervised-runtime reservation,
   and a trusted controller method requiring stopped held state. Failed database

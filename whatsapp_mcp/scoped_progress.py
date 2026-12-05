@@ -2,6 +2,8 @@
 from contextlib import closing
 from copy import deepcopy
 import hashlib
+import hmac
+import time
 import re
 import sqlite3
 
@@ -13,7 +15,8 @@ SYNC = 'drive_sync_progress'
 
 
 class ScopedNoticeProvider:
-    def __init__(self, db_path, endpoint):
+    def __init__(self, db_path, endpoint, signing_key=None):
+        self.signing_key = signing_key
         self.database, self.endpoint = db_path, endpoint
         with closing(sqlite3.connect(db_path)) as db, db:
             db.execute('CREATE TABLE IF NOT EXISTS notice_targets '
@@ -35,8 +38,16 @@ class ScopedNoticeProvider:
         return message.get('id')
 
     def edit(self, job, receipt, text):
-        jid, _ = self.target(job)
-        response = self.endpoint.call_tool('edit_message',dict(chat_jid=jid,message_id=receipt,text=text))
+        jid, quote = self.target(job)
+        args = dict(chat_jid=jid,message_id=receipt,text=text)
+        tool = 'edit_message'
+        if self.signing_key:
+            tool = 'edit_transfer_notice'
+            expires = int(time.time()) + 25
+            fields = ['notice-edit-v1', self.endpoint.ref, job, jid, receipt, quote, text, str(expires)]
+            proof = hmac.new(bytes.fromhex(self.signing_key), chr(0).join(fields).encode(), hashlib.sha256).hexdigest()
+            args.update(job=job,reply_to=quote,expires=expires,proof=proof)
+        response = self.endpoint.call_tool(tool,args)
         message = response.get('structuredContent') or {}
         if response.get('isError') and message.get('error_code') == 'EDIT_WINDOW_CLOSED':
             raise EditWindowClosed()
@@ -73,14 +84,17 @@ def poll_notices(accounts, endpoint, stop):
             continue
 
 
-def bind(endpoint, accounts):
+def bind(endpoint, accounts, signing_key=None):
     required = {'drive_begin','drive_commit','drive_status','drive_report_upload','send_message','edit_message'}
+    if signing_key:
+        required.remove('edit_message')
     if not required <= endpoint.allowed_tools:
         raise ValueError('Existing scoped send, edit and Drive operations required')
 
     def discover():
         tools = endpoint.list_tools()
-        if not required <= {t['name'] for t in tools}:
+        available = {t['name'] for t in tools}
+        if not required <= available or (signing_key and 'edit_transfer_notice' not in available):
             return tools
         tool = deepcopy(next(t for t in tools if t['name']=='drive_begin'))
         tool.update(name=BEGIN,description='Begin a Drive transfer and request quoted progress notices in its destination.')
@@ -101,7 +115,7 @@ def bind(endpoint, accounts):
             raise ValueError('Account unavailable')
         accounts.directory(endpoint.ref)
         path = notice_database(accounts, endpoint.ref, generation)
-        provider = ScopedNoticeProvider(path,endpoint)
+        provider = ScopedNoticeProvider(path,endpoint,signing_key)
         notices = TransferNotices(path,provider)
         if name==BEGIN:
             native = dict(args)

@@ -107,6 +107,9 @@ func newApprovedCloudEndpointJobs(version string, whatsapp WhatsApp, st *store.S
 		return nil, err
 	}
 	RegisterDownloadJobTools(server, downloads)
+	if err := registerNoticeEdit(server, whatsapp, st, opts, account); err != nil {
+		return nil, err
+	}
 	// Registration precedes catalog binding. No handler is exposed until the same
 	// manifest is strictly validated below against the resulting full catalog.
 	if os.Getenv("HA_DOT_AUTHORIZATION_STATUS") == "true" {

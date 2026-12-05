@@ -112,6 +112,8 @@ def configured_catalog(routes, profiles=None, approvals=None):
         permitted = route['tools']
         if not isinstance(permitted, list) or not permitted or not all(isinstance(t,str) for t in permitted):
             raise ValueError('Explicit tool grants required')
+        if 'edit_transfer_notice' in permitted:
+            raise ValueError('Internal job-bound operation cannot be published')
         if 'url' in route:
             client = ScopedClient(route['url'], route['token'], route['ca_pem'])
             address = client.host, client.port
@@ -149,7 +151,7 @@ def configured_catalog(routes, profiles=None, approvals=None):
             if approvals is None or 'url' in route:
                 raise ValueError('Progress notices require a native account')
             from scoped_progress import bind as bind_progress
-            endpoint = bind_progress(endpoint, approvals.accounts)
+            endpoint = bind_progress(endpoint, approvals.accounts, profiles[endpoint.ref].get('notice_edit_key'))
         if 'resolve_chat_by_name' in permitted:
             if approvals is None or 'url' in route:
                 raise ValueError('Named lookup requires an account-local archive')

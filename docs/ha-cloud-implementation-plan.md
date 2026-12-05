@@ -22,6 +22,9 @@ separate from process liveness.
 The optional managed parent loop now adopts replacement handles after the
 one-use handoff, and final cleanup selects those same handles. Generated startup
 still needs to construct/pass the owned lifecycle and private resume listener.
+The invocation publisher now has a one-use clean-stop replacement factory that
+rebinds its consumed event socket while preserving saved configuration. Selecting
+that factory in generated startup is still pending.
 
 The local atomic transition and opt-in inherited-pipe command are prerequisites,
 not a live resume feature. Complete these before enabling generated parents or

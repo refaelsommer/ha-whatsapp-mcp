@@ -7,6 +7,19 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Found that publisher startup transfers/closes the parent event socket, so a
+  restart cannot reuse it. Added explicit one-use clean-stop replacement with
+  saved configuration and exact old socket/directory identity checks. Rebind
+  preserves ownership/mode; failure retains state and forbids retry. Actual child
+  tests verify both accounts deliver after replacement, configuration mutation
+  cannot leak in, changed paths/unclean exit deny, and failed startup is reaped.
+  Eight publisher and nine generated-entrypoint tests pass locally. Added this
+  publisher suite explicitly to native validation. Generated startup factory
+  selection and complete resume listener wiring remain pending.
+- Reserved startup native run `47533828336` passed both architectures; logs
+  confirm start expiry/drain and partial failure tests in
+  `/tmp/wa-reserved-worker-start-native-pass.log`.
+
 - The optional managed parent loop now consumes the acknowledged start handoff,
   adopts replacement handles and monitors them. Final cleanup receives the same
   owned worker object and selects the new handles, automatically retaining failed

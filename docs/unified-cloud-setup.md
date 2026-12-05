@@ -1731,3 +1731,24 @@ cleanup. A missing/mismatched controller owner is rejected before waiting or
 cleanup. Default callers remain unchanged. Generated account/gateway startup
 still needs explicit construction/configuration of this lifecycle and the real
 resume listener before it can be activated.
+
+
+### Invocation publisher replacement
+
+The publisher owns its event socket after successful startup; the parent copy is
+closed. Do not reuse that closed socket in a restart factory. The candidate
+`InvocationChild.replacement()` is an explicit one-use factory after confirmed
+clean child stop. It preserves the original serialized configuration and process
+identity, verifies the old socket and parent directory identities/modes, then
+rebinds the same address and restores its ownership/mode before child handoff.
+It does not change invocation names, mappings, recipient permissions or Slack
+configuration. Caller mutation of the original configuration cannot change the
+saved replacement configuration.
+
+Changed socket/directory identity or unclean exit denies replacement. After the
+first filesystem mutation, a failure retains the new socket state for review
+and cannot be retried from the same old child. A failed child startup is reaped;
+no fallback publisher is launched. The replacement object owns the new process.
+This factory supplies no resume permission itself; the managed parent must call
+it only through the acknowledged worker-start lifecycle. Generated parents have
+not yet selected this factory automatically.

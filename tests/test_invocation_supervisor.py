@@ -71,6 +71,48 @@ raise SystemExit(main())
             queue=InvocationQueue(state/'invocations',account);self.assertEqual(queue.counts(),{'delivered':1});queue.close()
             with self.assertRaises(MaintenanceError):child.check()
 
+    def test_explicit_replacement_preserves_config_and_delivers_on_rebound_socket(self):
+        for account in ('person-a','person-b'):
+            root,state,event,config,controller=self.fixture(account,opened=True)
+            record=root/'published'
+            with patch('invocation_supervisor.subprocess.Popen',side_effect=self.launcher(root,state,account,record)) as spawn:
+                child=InvocationChild(account,65532,65532,config,event)
+                with self.assertRaises(MaintenanceError):child.replacement()
+                self.assertTrue(child.stop())
+                config['unexpected']='must not leak into saved configuration'
+                replacement=child.replacement();replacement.check()
+                self.send(root);self.wait_signal(record)
+                self.assertTrue(replacement.stop())
+                with self.assertRaises(MaintenanceError):child.replacement()
+                self.assertEqual(spawn.call_count,2)
+            queue=InvocationQueue(state/'invocations',account)
+            self.assertEqual(queue.counts(),{'delivered':1});queue.close()
+
+    def test_replacement_denies_changed_socket_and_unclean_exit_without_unlink(self):
+        for account in ('person-a','person-b'):
+            root,state,event,config,controller=self.fixture(account)
+            with patch('invocation_supervisor.subprocess.Popen',side_effect=self.launcher(root,state,account,root/'published')) as spawn:
+                child=InvocationChild(account,65532,65532,config,event)
+                if account=='person-b':
+                    child.process.kill();child.process.wait(timeout=5);self.assertFalse(child.stop())
+                else:self.assertTrue(child.stop())
+                path=root/'events.sock';path.unlink();path.write_text('replacement must preserve this')
+                with self.assertRaises(MaintenanceError):child.replacement()
+                self.assertEqual(path.read_text(),'replacement must preserve this');self.assertEqual(spawn.call_count,1)
+
+    def test_failed_replacement_is_not_retried_and_retains_new_socket(self):
+        root,state,event,config,controller=self.fixture('person-a')
+        with patch('invocation_supervisor.subprocess.Popen',side_effect=self.launcher(root,state,'person-a',root/'published')):
+            child=InvocationChild('person-a',65532,65532,config,event,startup_timeout=.5)
+            self.assertTrue(child.stop())
+        wrong="import time; print('unexpected',flush=True); time.sleep(10)"
+        with patch('invocation_supervisor.subprocess.Popen',side_effect=self.launcher(root,state,'person-a',root/'unused',wrong)) as spawn:
+            with self.assertRaises(MaintenanceError):child.replacement()
+            self.assertTrue((root/'events.sock').is_socket())
+            self.assertIsNotNone(self.children[-1].poll())
+            with self.assertRaises(MaintenanceError):child.replacement()
+            self.assertEqual(spawn.call_count,1)
+
     def test_failed_start_reaps_child_but_preserves_parent_socket_for_cleanup(self):
         root,state,event,config,controller=self.fixture('person-a')
         wrong="import time; print('maintenance_controller_ready',flush=True); time.sleep(10)"

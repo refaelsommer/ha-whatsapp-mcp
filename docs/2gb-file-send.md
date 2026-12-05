@@ -109,3 +109,10 @@ integration, delivery and cleanup tests are pending. For one-time consent,
 supply a Google Desktop OAuth client JSON outside the repo, with Drive API
 enabled; scripts/authorize_drive_staging.py opens Google's consent page and
 writes an exclusive 0600 credential file. Never paste credentials into chat.
+
+The dedicated project OAuth grant passed a private upload, byte-for-byte
+readback and deletion check on the setup Mac. The account coordinator adapter
+now feeds verified Drive bytes into the existing media controller and separates
+cleanup from dispatch. Local tests cover chunk boundaries, corrupt content,
+ambiguous send outcomes and cleanup failure after a receipt. These are
+component tests; no deployed Drive MCP job or Mac-off delivery has passed.

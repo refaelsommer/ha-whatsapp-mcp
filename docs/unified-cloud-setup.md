@@ -628,3 +628,29 @@ also checks saved-plan startup, unchanged inactive consent and absence of remote
 provider calls. Native execution of the newest fixture is required before treating
 that lifecycle behavior as verified. Persistent trusted provisioning of this
 descriptor across a full HA restart, recovery preflight and the setup UI remain open.
+
+### Persist the reviewed inspection descriptor
+
+`initialize_inspection_configuration(directory, configuration, snapshot=…,
+bindings=…, platform=…)` now exclusively writes a root-private
+`inspection.json` in a new 0700 directory with mode 0600. Its envelope contains
+only version 1, the exact validated plan fingerprint and the reviewed descriptor.
+Provisioning validates the descriptor without opening its provider files or making
+network calls. Existing/partial directories are retained for review, not overwritten.
+The returned SHA-256 is a non-secret integrity pin that the trusted installer must
+retain separately from this descriptor.
+
+For startup, pass `inspection_directory` and `inspection_digest` together to
+`initialize_operator`. They can accompany `saved_plan_directory`; do not also
+pass `inspection_configuration` or `inspection`. The loader requires a matching
+external pin, exact plan fingerprint, valid role/architecture artifact bindings,
+root-owned private regular single-link files and stable reads. It rejects changed
+files, mismatched plans, symlinks, hardlinks and unsafe permissions without repair.
+Provider construction follows only after this validation succeeds.
+
+This persistence path stores neither approval nor consent, operation history,
+credentials or a grant extension. The descriptor references separately provisioned
+private clients. Paths, the integrity pin and the approved plan must still come
+from trusted integration bootstrap, never from Dot arguments or config-entry data.
+Automatic bootstrap registration and the installer flow that persist that trust
+anchor remain unfinished; a saved descriptor alone is not an installed integration.

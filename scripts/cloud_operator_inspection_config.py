@@ -1,54 +1,119 @@
 """Reconstruct inspection providers from trusted installer configuration.
 
-No discovery, live requests, file writes, approval reconstruction or auto-setup.
+Explicit private provisioning only; no discovery, live requests, approval
+reconstruction or auto-setup.
 Config-entry/browser arguments must never supply this private configuration.
 """
 import copy
+import hashlib
 import json
+import re
 from pathlib import Path
 
 from cloud_artifact_check import CATALOG, COMPONENTS, unique_pairs
-from cloud_account_observation import _hex
+from cloud_account_observation import _hex, _decode
 from cloud_installation_inspection import RemoteInstallationInspection
-from cloud_rollout_journal import identifier, rollout_spec
+from cloud_rollout_journal import identifier, rollout_spec, canonical
+from cloud_maintenance_provision import _write, _sync
+from cloud_observation_service import _private_directory, _private_file
 
 FIELDS = {'observation_directory','supervisor_directory','docker_directory',
           'docker_reviewed','health_directory','health_urls','expected_profiles',
           'expected_bundles','repositories'}
 
 
+def _review(configuration, snapshot, bindings, platform):
+    config,saved,bound=copy.deepcopy((configuration,snapshot,bindings))
+    rollout_spec(saved,bound,platform)
+    if type(config) is not dict or set(config)!=FIELDS:raise ValueError()
+    for key in ('observation_directory','supervisor_directory','docker_directory','health_directory'):
+        if type(config[key]) is not str or not Path(config[key]).is_absolute():raise ValueError()
+    for key in ('expected_profiles','expected_bundles','repositories'):
+        if type(config[key]) is not dict or set(config[key])!=set(COMPONENTS):raise ValueError()
+    if any(not _hex(v,64) for v in config['expected_profiles'].values()):raise ValueError()
+    if any(not identifier(v) for v in config['repositories'].values()):raise ValueError()
+    catalog=json.loads(CATALOG.read_text(),object_pairs_hook=unique_pairs)
+    bundles={b['id']:b for b in catalog['bundles']}
+    docker=config['docker_reviewed']
+    if (type(docker) is not dict
+            or set(docker)!={'version','mode','socket_path','owner_uid','api_version','bindings'}
+            or type(docker['version']) is not int or docker['version']!=1
+            or type(docker['socket_path']) is not str or not Path(docker['socket_path']).is_absolute()
+            or type(docker['owner_uid']) is not int or docker['owner_uid']<0
+            or type(docker['api_version']) is not str or not re.fullmatch(r'v1\.[0-9]{2,3}',docker['api_version'])
+            or docker.get('mode')!='name'
+            or type(docker.get('bindings')) is not dict
+            or set(docker['bindings'])!=set(COMPONENTS)):raise ValueError()
+    names={}
+    for role in COMPONENTS:
+        bundle=config['expected_bundles'][role]
+        if type(bundle) is not str or bundle not in bundles:raise ValueError()
+        image=docker['bindings'][role]
+        if (type(image) is not dict or set(image)!={'container_name','image_id'}
+                or image['image_id']!=bundles[bundle]['components'][role]['config_digests'][platform]):raise ValueError()
+        name=image['container_name']
+        if type(name) is not str or not re.fullmatch(r'/[A-Za-z0-9][A-Za-z0-9_.-]{0,127}',name):raise ValueError()
+        names[role]=name
+    if len(set(names.values()))!=len(COMPONENTS):raise ValueError()
+    urls=config['health_urls']
+    if (type(urls) is not dict or set(urls)!=set(COMPONENTS[:2])
+            or any(type(v) is not str or not v for v in urls.values())):raise ValueError()
+    hosts={role:dict(slug=bound[role]['slug'],repository=config['repositories'][role]) for role in COMPONENTS}
+    return config,saved,hosts,names
+
+
 def open_operator_inspection(configuration, *, snapshot, bindings, platform):
     """Explicit executor-only reconstruction, bound to the same validated plan."""
     try:
-        config,saved,bound=copy.deepcopy((configuration,snapshot,bindings))
-        rollout_spec(saved,bound,platform)
-        if type(config) is not dict or set(config)!=FIELDS:raise ValueError()
-        for key in ('observation_directory','supervisor_directory','docker_directory','health_directory'):
-            if type(config[key]) is not str or not Path(config[key]).is_absolute():raise ValueError()
-        for key in ('expected_profiles','expected_bundles','repositories'):
-            if type(config[key]) is not dict or set(config[key])!=set(COMPONENTS):raise ValueError()
-        if any(not _hex(v,64) for v in config['expected_profiles'].values()):raise ValueError()
-        if any(not identifier(v) for v in config['repositories'].values()):raise ValueError()
-        catalog=json.loads(CATALOG.read_text(),object_pairs_hook=unique_pairs)
-        bundles={b['id']:b for b in catalog['bundles']}
-        docker=config['docker_reviewed']
-        if (type(docker) is not dict or docker.get('mode')!='name'
-                or type(docker.get('bindings')) is not dict
-                or set(docker['bindings'])!=set(COMPONENTS)):raise ValueError()
-        names={}
-        for role in COMPONENTS:
-            bundle=config['expected_bundles'][role]
-            if type(bundle) is not str or bundle not in bundles:raise ValueError()
-            image=docker['bindings'][role]
-            if (type(image) is not dict or set(image)!={'container_name','image_id'}
-                    or image['image_id']!=bundles[bundle]['components'][role]['config_digests'][platform]):raise ValueError()
-            names[role]=image['container_name']
-        hosts={role:dict(slug=bound[role]['slug'],repository=config['repositories'][role]) for role in COMPONENTS}
+        config,saved,hosts,names=_review(configuration,snapshot,bindings,platform)
         return RemoteInstallationInspection(config['observation_directory'],None,None,hosts,None,
             platform=platform,expected_profiles=config['expected_profiles'],
             expected_bundles=config['expected_bundles'],target_bundle=saved['target_bundle'],
             container_names=names,supervisor_directory=config['supervisor_directory'],
-            docker_directory=config['docker_directory'],docker_reviewed=docker,
+            docker_directory=config['docker_directory'],docker_reviewed=config['docker_reviewed'],
             health_directory=config['health_directory'],health_urls=config['health_urls'])
     except Exception:
         raise ValueError('Private operator inspection reconstruction unavailable') from None
+
+
+def initialize_inspection_configuration(directory, configuration, *, snapshot, bindings, platform):
+    """Exclusively persist the reviewed descriptor; return its non-secret SHA-256.
+
+    Keep the returned pin in trusted installer state, separate from this file.
+    No private provider material is read and no connections are made here.
+    """
+    try:
+        config,_,_,_=_review(configuration,snapshot,bindings,platform)
+        fingerprint=hashlib.sha256(canonical(rollout_spec(snapshot,bindings,platform)).encode()).hexdigest()
+        raw=canonical(dict(version=1,plan_fingerprint=fingerprint,configuration=config)).encode()
+        _decode(raw)  # Same size/UTF-8/unique-key constraints as restart loading.
+        root=Path(directory)
+        if not root.is_absolute():raise ValueError()
+        parent=_private_directory(root.parent)
+        root.mkdir(mode=0o700);_sync(root.parent)
+        identity=_private_directory(root)
+        if _private_directory(root.parent)!=parent or _private_directory(root)!=identity:raise ValueError()
+        _write(root/'inspection.json',raw)
+        return hashlib.sha256(raw).hexdigest()
+    except Exception:
+        raise ValueError('Inspection provisioning failed; existing state requires review') from None
+
+
+def load_inspection_configuration(directory, expected_digest, *, snapshot, bindings, platform):
+    """Restore a pinned private descriptor, never consent or operation outcomes."""
+    try:
+        if not _hex(expected_digest,64):raise ValueError()
+        root=Path(directory)
+        if not root.is_absolute():raise ValueError()
+        identity=_private_directory(root);loaded=_private_file(root/'inspection.json')
+        if hashlib.sha256(loaded[0]).hexdigest()!=expected_digest:raise ValueError()
+        value=_decode(loaded[0])
+        fingerprint=hashlib.sha256(canonical(rollout_spec(snapshot,bindings,platform)).encode()).hexdigest()
+        if (type(value) is not dict or set(value)!={'version','plan_fingerprint','configuration'}
+                or type(value['version']) is not int or value['version']!=1
+                or value['plan_fingerprint']!=fingerprint):raise ValueError()
+        config,_,_,_=_review(value['configuration'],snapshot,bindings,platform)
+        if _private_directory(root)!=identity or _private_file(root/'inspection.json')!=loaded:raise ValueError()
+        return config
+    except Exception:
+        raise ValueError('Saved inspection configuration unavailable; review private provisioning') from None

@@ -57,7 +57,7 @@ async def check_operator(hass, snapshot, bindings):
             docker_directory='/private/docker',health_directory='/private/health',
             repositories=dict.fromkeys(COMPONENTS,'fixture'),expected_profiles=dict.fromkeys(COMPONENTS,'a'*64),
             expected_bundles=dict.fromkeys(COMPONENTS,old['id']),health_urls=dict.fromkeys(COMPONENTS[:2],'fixture'),
-            docker_reviewed=dict(mode='name',bindings={r:dict(container_name='/fixture_'+r,
+            docker_reviewed=dict(version=1,mode='name',socket_path='/private/docker.sock',owner_uid=0,api_version='v1.45',bindings={r:dict(container_name='/fixture_'+r,
                 image_id=old['components'][r]['config_digests']['arm64']) for r in COMPONENTS}))
         request,docker,preservation=Mock(side_effect=forbidden),Mock(),Mock(side_effect=forbidden)
         health={r:Mock() for r in COMPONENTS[:2]}
@@ -75,11 +75,28 @@ async def check_operator(hass, snapshot, bindings):
                 assert state.controller.executor.advance()['result']=='maintenance_approval_inactive'
                 for provider in (request,docker,preservation,*health.values()):assert not provider.mock_calls
             finally:await hass.async_add_executor_job(state.close)
+            from cloud_operator_inspection_config import initialize_inspection_configuration
+            inspection_path=root/'saved-inspection'
+            digest=await hass.async_add_executor_job(lambda:initialize_inspection_configuration(
+                inspection_path,inspection_config,snapshot=snapshot,bindings=bindings,platform='arm64'))
+            persisted_args=dict(saved_args,inspection_directory=inspection_path,inspection_digest=digest)
+            state=await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(**persisted_args))
+            try:
+                assert state.controller._inspection._bindings==inspection._bindings
+                assert not state.controller.status(actor_id='fixture')['consent_active']
+                assert state.controller.executor.advance()['result']=='maintenance_approval_inactive'
+                for provider in (request,docker,preservation,*health.values()):assert not provider.mock_calls
+            finally:await hass.async_add_executor_job(state.close)
+            for change in (dict(inspection_digest='0'*64),dict(inspection_digest=None),
+                           dict(inspection_directory=None),dict(inspection_configuration=inspection_config)):
+                try:await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(**dict(persisted_args,**change)))
+                except ValueError:pass
+                else:raise AssertionError('Conflicting or unpinned saved inspection accepted')
             try:await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(
                 **dict(saved_args,inspection_configuration=inspection_config,inspection=inspection)))
             except ValueError:pass
             else:raise AssertionError('Conflicting saved inspection sources accepted')
-        print('HA operator inspection startup: saved plan and private providers composed, no startup calls or renewed consent PASS')
+        print('HA operator inspection startup: saved plan and pinned private descriptor restored, no startup calls or renewed consent PASS')
 
         try:await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(**dict(args,standby_bindings={})))
         except ValueError:pass

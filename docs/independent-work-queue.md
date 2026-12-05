@@ -8,6 +8,12 @@ no questions or blocked status while independent work remains.
 ## Engineering that can proceed without Dot
 
 Current focus: finish trusted backup/preflight and installer activation composition.
+The reviewed inspection descriptor can now be saved privately and restored by
+operator startup using an independently retained SHA-256 pin and exact plan
+fingerprint. Provisioning/loading performs no remote calls or consent revival.
+Eight descriptor/composition and two package tests pass locally; the newest
+persisted-descriptor HA fixture still needs native validation. Trusted bootstrap
+registration and preservation of the separate trust anchor remain unfinished.
 Trusted operator startup now accepts a private inspection descriptor, binds its
 slugs/target to the validated saved plan, checks role/architecture image digests,
 and reconstructs read-only inspection without remote calls or consent. Registration

@@ -45,7 +45,9 @@ to the HA operator lifecycle and owner-only `backup_review` command, with admin
 the real worker before closing the journal. Duplicate starts do not repeat the
 read, and advance/reconcile/standby are held while it runs. Reviewed backup slug,
 installed versions and account bindings must match the proposal. Local operation,
-controller and packaging checks: 21 passes. Native integration validation pending.
+controller and packaging checks: 21 passes; frontend coordinator: 14 passes.
+Native integration run `47521090711` at `25d518d` is in progress; retain that
+specific handle and confirm its HA backup-operation marker and test module.
 No credentials enter browser arguments or public status. Success remains
 historical copy evidence with recovery/execution flags false. The private result
 is memory-only; restart never resumes acquisition or assumes prior success.

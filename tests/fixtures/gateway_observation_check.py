@@ -8,6 +8,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+from unittest.mock import patch
 
 REPO=Path(__file__).parents[2]
 sys.path.insert(0,str(REPO/'scripts'))
@@ -49,7 +50,26 @@ initialize_status(root/'observation','gateway',client_uid=0)
         write(private/'preservation.key',b'k'*32)
         with socket.socket() as reserve:reserve.bind(('127.0.0.1',0));port=reserve.getsockname()[1]
         write(private/'service.json',json.dumps(dict(version=1,account='gateway',bind_host='127.0.0.1',bind_port=port,token='t'*32)).encode())
-        owner=GatewayObservation(data,'a'*64)
+        # Synthetic-fixture diagnostics only; production children suppress stderr.
+        processes=[];real_spawn=subprocess.Popen
+        def capture(*args,**kwargs):
+            kwargs['stderr']=subprocess.PIPE
+            process=real_spawn(*args,**kwargs);processes.append(process);return process
+        import gateway_observation as implementation
+        real_open=implementation.open_observation
+        def observed_open(*args,**kwargs):
+            print('Gateway fixture: lifecycle child ready',flush=True)
+            return real_open(*args,**kwargs)
+        try:
+            with patch('maintenance_supervisor.subprocess.Popen',side_effect=capture),patch.object(implementation,'open_observation',side_effect=observed_open):
+                owner=GatewayObservation(data,'a'*64)
+        except Exception:
+            for process in processes:
+                if process.poll() is not None:print('Synthetic child diagnostic:',process.stderr.read(4096).decode(errors='replace'),flush=True)
+            raise
+        finally:
+            for process in processes:
+                if process.stderr is not None:process.stderr.close()
         worker=None
         class Certificates:
             cleaned=False

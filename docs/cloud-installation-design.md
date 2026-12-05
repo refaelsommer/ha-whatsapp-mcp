@@ -2823,3 +2823,33 @@ This client does not add a production listener, provision keys, wire
 account readers or activate any live access. Those remain necessary before the
 channel can supply real account observations. No HA settings or advertised app
 versions changed; no notification was sent.
+
+### Private observation listener candidate (disabled)
+
+`scripts/cloud_observation_server.py` implements the server side of the private
+observation channel. An explicit owner supplies an IP bind address, TLS server
+context/certificate and already account-bound `AccountObservationRPC`. Construction
+does not bind/listen; `start()` does. Wildcard, public and multicast binds, client
+TLS contexts and TLS versions below 1.2 are rejected. There is no default runtime
+port, credential discovery, app option, MCP registration or production activation.
+
+The single-request listener bounds concurrent work and uses a two-second network
+deadline across TLS handshake, HTTP headers and body. Only the exact observation
+POST route with one authorization/content-length/content-type header is accepted;
+transfer encoding, compression, Expect, malformed JSON and mutation operations
+are rejected. All error bodies are generic and HTTP logging is disabled. Timers
+are bound to individual sockets so a previous request cannot abort a later one.
+
+`close()` interrupts stalled network I/O, waits for the serving thread and is
+idempotent after success. A trusted reader itself must be bounded: socket shutdown
+cannot interrupt Python/filesystem work. If it remains running after two seconds,
+close raises and retains ownership; a later close can finish after the reader
+returns. It never reports that blocked work stopped or opens a replacement owner.
+This library is not a complete deployment or proof of account-state completeness.
+
+Seven local tests pass, including an actual server/client TLS round trip, invalid
+route/framing/method rejection before reader access, account/token isolation,
+stalled TLS/headers, shutdown during handshake and blocked-reader shutdown/retry.
+Native amd64/arm64 validation is pending. Private credential/certificate
+provisioning, real account readers and approved activation remain outstanding.
+No live HA change or notification was made.

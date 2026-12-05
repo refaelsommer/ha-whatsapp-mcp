@@ -12,6 +12,7 @@ no questions or blocked status while independent work remains.
   the existing account-file/backup checks. Replacement preparation requires that
   result. Focused regression passed 44 tests, including per-role configuration
   drift rejection. Live settings were not read or changed.
+  Source `5777edc` is pushed; native validation is running as `47525802147`.
 - Native approved replacement inspection run `47525234760` at `26a5c43` passed
   ARM64 and AMD64; both logs confirm original client/phase binding and late
   consent checks. Log: `/tmp/wa-approved-replacement-native-pass.log`.

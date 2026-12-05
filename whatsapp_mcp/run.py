@@ -44,6 +44,7 @@ def main():
         signal.signal(sig, lambda *_: stop.set())
     server = Dashboard(('0.0.0.0', 8100), accounts, workers)
     server.signal_lists = lists
+    progress_threads = []
     cloud = None
     tunnel = None
     if options.get("shared_tunnel_enabled") and not options.get("shared_cloud_enabled"):
@@ -63,6 +64,12 @@ def main():
             server.server_close()
             raise SystemExit('Invalid private shared cloud configuration') from None
         Thread(target=cloud.serve_forever, daemon=True).start()
+        from scoped_progress import BEGIN, SYNC, poll_notices
+        for endpoint in catalog.endpoints.values():
+            if {BEGIN, SYNC} <= endpoint.allowed_tools:
+                monitor = Thread(target=poll_notices, args=(accounts, endpoint, stop), daemon=True)
+                monitor.start()
+                progress_threads.append(monitor)
     server.tunnel = tunnel
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -73,6 +80,9 @@ def main():
             workers.reconcile()
             stop.wait(0.5)
     finally:
+        stop.set()
+        for monitor in progress_threads:
+            monitor.join(timeout=2)
         if tunnel:
             tunnel.close()
         if cloud:

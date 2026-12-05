@@ -45,6 +45,34 @@ class ScopedNoticeProvider:
             raise RuntimeError('Progress edit unconfirmed')
 
 
+def notice_database(accounts, ref, generation):
+    return accounts.root / ref / ('notices-'+hashlib.sha256(generation.encode()).hexdigest()+'.sqlite')
+
+
+def poll_notices(accounts, endpoint, stop):
+    # Only an explicitly configured progress route can run this loop.
+    while not stop.wait(10):
+        try:
+            generation = accounts.generation(endpoint.ref)
+            if not generation or endpoint.ref in accounts.deleting():
+                continue
+            path = notice_database(accounts, endpoint.ref, generation)
+            if not path.exists():
+                continue
+            with closing(sqlite3.connect(path.as_uri()+'?mode=ro', uri=True)) as db:
+                jobs = db.execute("SELECT job FROM transfer_notices WHERE state IN ('ready','window_closed') "
+                                  "AND step < 84 AND enabled_at > unixepoch()-86400").fetchall()
+            for (job,) in jobs:
+                if stop.is_set() or generation != accounts.generation(endpoint.ref):
+                    break
+                try:
+                    endpoint.call_tool(SYNC, {'job':job})
+                except (ValueError, OSError, RuntimeError, sqlite3.Error):
+                    continue
+        except (ValueError, OSError, RuntimeError, sqlite3.Error):
+            continue
+
+
 def bind(endpoint, accounts):
     required = {'drive_begin','drive_commit','drive_status','drive_report_upload','send_message','edit_message'}
     if not required <= endpoint.allowed_tools:
@@ -71,7 +99,8 @@ def bind(endpoint, accounts):
         generation = accounts.generation(endpoint.ref)
         if not generation or endpoint.ref in accounts.deleting():
             raise ValueError('Account unavailable')
-        path = accounts.directory(endpoint.ref) / ('notices-'+hashlib.sha256(generation.encode()).hexdigest()+'.sqlite')
+        accounts.directory(endpoint.ref)
+        path = notice_database(accounts, endpoint.ref, generation)
         provider = ScopedNoticeProvider(path,endpoint)
         notices = TransferNotices(path,provider)
         if name==BEGIN:

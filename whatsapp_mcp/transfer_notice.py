@@ -26,11 +26,15 @@ class TransferNotices:
                        'language TEXT NOT NULL, receipt TEXT, step INTEGER NOT NULL DEFAULT -1, '
                        "state TEXT NOT NULL DEFAULT 'ready')")
 
+            db.execute('BEGIN IMMEDIATE')
+            if 'enabled_at' not in {row[1] for row in db.execute('PRAGMA table_info(transfer_notices)')}:
+                db.execute('ALTER TABLE transfer_notices ADD COLUMN enabled_at INTEGER NOT NULL DEFAULT 0')
+
     def enable(self, job, language):
         if language not in TEXT:
             raise ValueError('Unsupported progress language')
         with closing(sqlite3.connect(self.database)) as db, db:
-            db.execute('INSERT OR IGNORE INTO transfer_notices(job,language) VALUES(?,?)',(job,language))
+            db.execute('INSERT OR IGNORE INTO transfer_notices(job,language,enabled_at) VALUES(?,?,unixepoch())',(job,language))
             if db.execute('SELECT language FROM transfer_notices WHERE job=?',(job,)).fetchone() != (language,):
                 raise ValueError('Progress language already selected')
 

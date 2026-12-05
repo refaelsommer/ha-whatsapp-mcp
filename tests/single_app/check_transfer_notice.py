@@ -6,7 +6,7 @@ from unittest.mock import Mock
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'whatsapp_mcp'))
 from accounts import Accounts
 from cloud_catalog import AccountEndpoint
-from scoped_progress import bind, BEGIN, SYNC
+from scoped_progress import bind, BEGIN, SYNC, poll_notices
 from transfer_notice import TransferNotices, EditWindowClosed
 
 
@@ -59,7 +59,11 @@ class NoticesTest(unittest.TestCase):
             gateway.call_tool('drive_report_upload',dict(job=job,acknowledged_bytes=20))
             gateway.call_tool('drive_status',dict(job=job))
             self.assertEqual(len(writes),2)
-            gateway.call_tool(SYNC,dict(job=job))
+            stop=Mock()
+            stop.wait.side_effect=[False,True]
+            stop.is_set.return_value=False
+            poll_notices(accounts,gateway,stop)
+            self.assertEqual(len(writes),3)
             gateway.call_tool(SYNC,dict(job=job))
             self.assertEqual(len(writes),3)
             self.assertEqual(writes[0][1]['reply_to'],'source')

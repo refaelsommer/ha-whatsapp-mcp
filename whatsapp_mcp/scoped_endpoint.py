@@ -7,6 +7,8 @@ import ssl
 from urllib.parse import urlsplit
 
 from cloud_catalog import AccountEndpoint
+from worker_http import WorkerConnection
+from accounts import SLOTS
 
 
 class ScopedClient:
@@ -23,12 +25,15 @@ class ScopedClient:
         self.context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         self.context.load_verify_locations(cadata=ca_pem)
 
+    def connection(self):
+        return http.client.HTTPSConnection(self.host, self.port, context=self.context, timeout=30)
+
     def _exchange(self, method, body, session=None):
         headers = {'Authorization': 'Bearer ' + self.token, 'Content-Type':'application/json',
                    'Accept':'application/json, text/event-stream','MCP-Protocol-Version':'2025-03-26'}
         if session:
             headers['Mcp-Session-Id'] = session
-        conn = http.client.HTTPSConnection(self.host, self.port, context=self.context, timeout=30)
+        conn = self.connection()
         try:
             conn.request(method, '/cloud/mcp', json.dumps(body).encode() if body else None, headers)
             response = conn.getresponse()
@@ -84,7 +89,16 @@ class ScopedClient:
             lambda name, args: self.request('tools/call', {'name':name,'arguments':args}))
 
 
-def configured_catalog(routes):
+class NativeScopedClient(ScopedClient):
+    def __init__(self, ref, token):
+        self.ref = ref
+        self.token = token
+
+    def connection(self):
+        return WorkerConnection(self.ref, timeout=30)
+
+
+def configured_catalog(routes, profiles=None):
     from cloud_catalog import CloudCatalog
     if not isinstance(routes, list) or not 1 <= len(routes) <= 10:
         raise ValueError('Expected one to ten scoped routes')
@@ -92,13 +106,21 @@ def configured_catalog(routes):
     addresses = set()
     tokens = set()
     for route in routes:
-        if not isinstance(route, dict) or set(route) != {'ref','url','token','ca_pem','tools'}:
+        if not isinstance(route, dict) or set(route) not in (
+                {'ref','url','token','ca_pem','tools'}, {'ref','tools'}):
             raise ValueError('Invalid scoped route')
         permitted = route['tools']
         if not isinstance(permitted, list) or not permitted or not all(isinstance(t,str) for t in permitted):
             raise ValueError('Explicit tool grants required')
-        client = ScopedClient(route['url'], route['token'], route['ca_pem'])
-        address = client.host, client.port
+        if 'url' in route:
+            client = ScopedClient(route['url'], route['token'], route['ca_pem'])
+            address = client.host, client.port
+        else:
+            ref = route['ref']
+            if ref not in SLOTS or ref not in (profiles or {}):
+                raise ValueError('Native route requires an account policy')
+            client = NativeScopedClient(ref, profiles[ref]['token'])
+            address = '127.0.0.1', 18100 + SLOTS.index(ref)
         if address in addresses or client.token in tokens:
             raise ValueError('Overlapping account bindings')
         addresses.add(address)

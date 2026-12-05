@@ -41,7 +41,7 @@ def main():
         raise SystemExit("The shared tunnel requires the scoped listener")
     if options.get('shared_cloud_enabled') is True:
         try:
-            catalog = configured_catalog(json.loads(options['shared_cloud_routes']))
+            catalog = configured_catalog(json.loads(options['shared_cloud_routes']), profiles)
             if options.get('shared_tunnel_enabled') is True:
                 tunnel = Tunnel(options)
             cloud = CloudServer(18120, options['shared_cloud_token'], catalog)

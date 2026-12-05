@@ -143,3 +143,34 @@ class StandbyDispatch:
                 return self._report('standby_status_recorded', observed_now=True)
         except Exception:
             raise StandbyDispatchError('Standby reconciliation unavailable') from None
+
+    def observe_approved_hold(self):
+        """Read fresh parent hold evidence for this exact active approval.
+
+        Unlike historical reconciliation this fails on expiry, revoked consent,
+        another approval's intent or an unavailable/non-held parent. It never
+        dispatches standby, changes the boot binding, or certifies recovery/image
+        provenance. The private result is input for trusted rollout preflight,
+        not public authorization or a replacement for complete maintenance proof.
+        """
+        try:
+            with self.journal.lock:
+                if not self.consent.is_active(self.approval): raise ValueError()
+                row = self._row()
+                if row is None: raise ValueError()
+                document = json.loads(row['document'])
+                if document['approval_id'] != self.approval.approval_id: raise ValueError()
+                self._exchange(row, 'status')
+                # A revoked/expired approval cannot acquire fresh usable evidence
+                # merely because the parent remains physically held.
+                if not self.consent.is_active(self.approval): raise ValueError()
+                current = self._row()
+                if current['phase'] != 'held': raise ValueError()
+                return dict(account=self.account, profile_digest=self.profile,
+                    runtime_id=self.runtime, request_id=current['request_id'],
+                    approval_id=self.approval.approval_id,
+                    plan_fingerprint=self.journal.fingerprint, phase='held',
+                    observed_now=True, live_barrier_verified=False,
+                    execution_authorized=False)
+        except Exception:
+            raise StandbyDispatchError('Current approved parent hold unavailable') from None

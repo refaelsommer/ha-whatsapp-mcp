@@ -18,7 +18,7 @@ HA metadata Dec 5 at 04:00 UTC: all three started, matching store versions. A/B
 auto-update remains enabled; gateway auto-update is disabled. Core 2026.12.0 on
 ARM64 matches the native target. This does not establish WhatsApp/cloud health.
 
-The latest full local Python suite ran 918 tests: 858 passed and 60 Linux/root
+The latest full local Python suite ran 927 tests: 867 passed and 60 Linux/root
 fixture skips. The gateway routing fixture now explicitly supplies the disabled
 startup binding and verifies that read; production behavior was unchanged. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
@@ -1765,3 +1765,9 @@ remain open. Existing bindings are never silently replaced.
 Installation inspection now optionally uses fresh exact-name image binding on each
 call, then pins that run for the complete review. See [inspection composition](ha-cloud-implementation-plan.md#fresh-bindings-in-installation-inspection--source-only).
 This connects replacement acquisition to the review path, not to execution authority.
+
+
+The standby dispatcher now exposes a read-only current-approval hold check;
+[details and remaining preflight requirements](ha-cloud-implementation-plan.md#current-approved-hold-observation--source-only).
+Historical holds cannot satisfy it, and it neither sends standby nor grants rollout.
+Fifteen dispatch tests pass locally; latest native validation remains pending.

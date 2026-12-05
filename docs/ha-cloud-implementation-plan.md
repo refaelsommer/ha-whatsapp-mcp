@@ -34,7 +34,7 @@ Historical entries below retain their original dates and do not renew grants.
 | Tool transport/permissions | Original catalog/schema preservation plus A/B synthetic TLS coverage for messages, mutations, groups, metadata, listings and original media. Native run `47396246193` passed all four jobs. | Every production parity-matrix row still requires appropriately scoped independent Dot evidence. |
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
 | Operator preservation source | Explicit source inventories, private-file HMAC reader, bound Supervisor snapshots, two-pass drift checks and private-stdin operator command. Full synthetic file-to-journal pipeline passed both architectures in `47441785459`; command implementation run `47442373200` passed; expanded private-stdin/key entry-point run `47442672862` passed both architectures. | Exact deployed source/profile/root bindings, actual private state and source authenticity, maintenance/recovery/health evidence and trusted rollout integration. No operator command has run against live HA. |
-| Managed-runtime candidate | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest full local Python suite: 918 total, 858 passed and 60 Linux/root fixture skips; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Approved cutover, managed activation and actual Pi/runtime coverage before claiming a held live barrier. Included in published 0.1.34 candidates; activation remains default-off. |
+| Managed-runtime candidate | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest full local Python suite: 927 total, 867 passed and 60 Linux/root fixture skips; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Approved cutover, managed activation and actual Pi/runtime coverage before claiming a held live barrier. Included in published 0.1.34 candidates; activation remains default-off. |
 | HA admin review candidate | Maintenance panel supports explicit review/status/inspection and owner approval, revocation, step execution and reconciliation through a server-bound coordinator. Inspection displays versions, configuration comparison and auto-update blockers. Owner-only standby preparation and read-only per-role status are now included; matching server/panel schemas are required. Desktop/mobile synthetic checks and native HA bridge/packaging run `47482489011` passed on both architectures. Parent lifecycle binding also passed native run `47483070905`; private standby TLS passed `47483643458`. Private service provisioning and corrected profile binding passed `47484075171`. Parent-owned listener startup passed `47484543546`; independent committed-consent reading passed `47485072129`. Authenticated callback transport passed `47485567680`; operator-owned callback startup/cleanup passed native run `47486320244`. Persisted parent configuration passed `47487163998`; operator TLS/config loading passed `47487524722`. Explicit parent identity bootstrap passed `47487818911`; saved private endpoint composition passed `47488104947`. The config-entry adapter passed `47488477410`; custom-integration loader/manager acceptance passed `47489659578`. Scoped Supervisor transport passed `47489961596`; saved private Supervisor configuration and HA startup passed `47490266736` on both architectures. Persistent private provisioning and a user setup flow remain unfinished. | Trusted integration bootstrap/provider wiring, actual HA registration and UI acceptance, and approved deployment. Source implementation is not an installed setup experience. |
 | Optional setup panel source | Explicit candidate-only ingress profile; fixed generic route view; supervised UID/GID 65531 with no supplementary groups/effective capabilities; private data/options prerequisite. Native identity run `47438218861`, storage-prerequisite run `47438620216` and actual private-file denial probe `47438969624` passed both architectures. | Trusted full setup observations, external coordinator/consent wiring and actual HA provisioning/ingress acceptance. No panel image published or installed. |
 | Unpublished recovery source | Authenticated ticket origin, bounded correlated inspection, explicit unknown/terminal invocation review, saved exact requests and offline resume command. The preceding native runs through `47427562450` passed; no automatic replay or admission release. | Trusted supervisor/runtime-outcome review, orphan/unattributed ticket procedures, operational recovery UI and actual Pi failure/recovery evidence. |
@@ -6900,8 +6900,9 @@ maintenance, recovery or execution authorization.
 Eight local running-image/binding tests pass, including replacement between reads,
 foreign names/images, unknown targets, unchanged prior bindings and total deadline.
 Nineteen related review tests also pass. The native HA workflow now runs this test
-file on both architectures. Native run `47490811640` is queued/running for source
-`aa6417c01e8596f3690ad176efb5c2a24a557e68`; results remain pending. This
+file on both architectures. Native run `47490811640` passed on ARM64 and AMD64 for source
+`aa6417c01e8596f3690ad176efb5c2a24a557e68`; both job logs include the replacement,
+restart-race and whole-acquisition deadline tests. This
 helper is not yet connected to a production observation provider or installed.
 
 
@@ -6929,6 +6930,27 @@ Nothing was installed or enabled on live HA.
 
 
 Inspection composition native run `47491041287` is in progress for source
-`20493a8206057149d9f6c4db88abd829e6daf119`. Full local regression was also
-started; neither result is claimed as passed yet. The earlier binding-only native
-run `47490811640` was still running at the last check.
+`20493a8206057149d9f6c4db88abd829e6daf119`. Full local regression passed: 927 tests, 867 passed and 60 Linux/root skips.
+Native inspection results remain pending. The earlier binding-only native run
+`47490811640` passed on both architectures.
+
+
+## Current approved hold observation — source only
+
+`StandbyDispatch.observe_approved_hold` supplies private, fresh status evidence for
+an already committed standby intent. It requires active durable consent before
+and after the read, exact approval identity in the saved intent, the bound parent
+boot/profile and a current `held` response. Missing intent, requested/failed phase,
+unavailable parent, expiry, revocation and another approval's old hold all fail.
+It sends only `status`; it cannot dispatch standby, rebind a parent or renew consent.
+
+Historical reconciliation remains available after expiry, but is deliberately a
+separate API. A hold observed here is still not complete rollout preflight: callers
+must establish authenticated parent/image provenance, recovery readiness and fresh
+whole-operation timing. The response keeps `live_barrier_verified` and
+`execution_authorized` false. No tool or live permission was added.
+
+Fifteen local dispatch tests pass, including the three new approval/current-status
+cases and consent loss during the read. Existing native workflow coverage includes
+this test file; native validation of this addition is pending. Full provider
+composition and persistent installer wiring remain unfinished.

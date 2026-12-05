@@ -163,5 +163,43 @@ class StandbyDispatchTests(unittest.TestCase):
         self.assertEqual(sender.reconcile()['phase'],'requested')
         self.assertEqual([v['operation'] for v in self.calls],['standby','status','status'])
 
+    def test_current_hold_requires_existing_exact_intent_and_fresh_held_status(self):
+        self.approve();sender=self.dispatcher()
+        with self.assertRaises(StandbyDispatchError):sender.observe_approved_hold()
+        self.assertEqual(self.calls,[])
+        sender.dispatch()
+        with self.assertRaises(StandbyDispatchError):sender.observe_approved_hold()
+        self.parents['person-a'].mark_held()
+        result=sender.observe_approved_hold()
+        self.assertEqual(result['runtime_id'],sender.runtime)
+        self.assertEqual(result['approval_id'],self.approval.approval_id)
+        self.assertEqual(result['request_id'],self.calls[0]['request_id'])
+        self.assertFalse(result['live_barrier_verified'])
+        self.assertFalse(result['execution_authorized'])
+        self.assertEqual([v['operation'] for v in self.calls],['standby','status','status'])
+        self.unavailable=True
+        with self.assertRaises(StandbyDispatchError):sender.observe_approved_hold()
+
+    def test_current_hold_cannot_use_expired_revoked_or_replaced_approval(self):
+        self.approve();sender=self.dispatcher();sender.dispatch()
+        self.parents['person-a'].mark_held()
+        self.now=1500
+        with self.assertRaises(StandbyDispatchError):sender.observe_approved_hold()
+        self.now=1000
+        self.consent.revoke('approval',actor_id='owner')
+        with self.assertRaises(StandbyDispatchError):sender.observe_approved_hold()
+        self.approval=MaintenanceApproval('new_approval',self.journal.fingerprint,'recovery',900,1500,True)
+        self.approve();replacement=self.dispatcher()
+        with self.assertRaises(StandbyDispatchError):replacement.observe_approved_hold()
+        self.assertEqual(len(self.calls),1)
+
+    def test_current_hold_rechecks_consent_after_read(self):
+        self.approve();sender=self.dispatcher();sender.dispatch()
+        self.parents['person-a'].mark_held()
+        with patch.object(self.consent,'is_active',side_effect=[True,False]):
+            with self.assertRaises(StandbyDispatchError):sender.observe_approved_hold()
+        # Historical status remains available without granting maintenance.
+        self.assertEqual(sender.reconcile()['phase'],'held')
+
 
 if __name__ == '__main__': unittest.main()

@@ -15,6 +15,7 @@ import time
 import threading
 
 MAX_WIRE = 16384
+BACKUP_MAX_WIRE = 65536
 ERROR = 'Bound backup worker failed or exceeded limits'
 
 
@@ -22,12 +23,13 @@ class BackupWorkerError(ValueError):
     pass
 
 
-def _exchange(command, payload, wall_seconds, *, stop=None):
+def _exchange(command, payload, wall_seconds, *, stop=None, max_wire=MAX_WIRE):
     """Bound pipe traffic and lifetime, including failed or stuck child workers."""
     process = None
     try:
         if stop is not None and (type(stop) is not threading.Event or stop.is_set()):raise ValueError()
-        if len(payload) > MAX_WIRE:
+        if type(max_wire) is not int or max_wire not in (MAX_WIRE, BACKUP_MAX_WIRE):raise ValueError()
+        if len(payload) > max_wire:
             raise ValueError()
         deadline = time.monotonic() + wall_seconds
         process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -58,7 +60,7 @@ def _exchange(command, payload, wall_seconds, *, stop=None):
                             process.stdout.close()
                         else:
                             output.extend(chunk)
-                            if len(output) > MAX_WIRE:
+                            if len(output) > max_wire:
                                 raise ValueError()
             remaining = deadline - time.monotonic()
             if stop is None:
@@ -118,7 +120,7 @@ def verify_backup_in_worker(path, backup_slug, bindings, expected_sha256, *,
         payload = json.dumps(dict(request=request, cpu_seconds=cpu_seconds,
             memory_bytes=memory_bytes), allow_nan=False, separators=(',', ':')).encode()
         raw = _exchange([sys.executable, '-E', '-s', '-B', str(Path(__file__).resolve()),
-                         '--worker'], payload, wall_seconds,stop=stop)
+                         '--worker'], payload, wall_seconds,stop=stop,max_wire=BACKUP_MAX_WIRE)
         report = json.loads(raw)
         if (type(report) is not dict or report.get('result') != 'bound_archive_read_verified'
                 or any(report.get(key) is not False for key in
@@ -151,8 +153,8 @@ def _worker():
         resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
         resource.setrlimit(resource.RLIMIT_AS, (1024**3, 1024**3))
         resource.setrlimit(resource.RLIMIT_CPU, (300, 300))
-        payload = sys.stdin.buffer.read(MAX_WIRE + 1)
-        if len(payload) > MAX_WIRE:
+        payload = sys.stdin.buffer.read(BACKUP_MAX_WIRE + 1)
+        if len(payload) > BACKUP_MAX_WIRE:
             raise ValueError()
         data = json.loads(payload)
         cpu, memory = data['cpu_seconds'], data['memory_bytes']
@@ -164,7 +166,7 @@ def _worker():
         from cloud_backup_archive import verify_backup_archive
         result = verify_backup_archive(**data['request'])
         output = json.dumps(result, allow_nan=False, separators=(',', ':')).encode()
-        if len(output) > MAX_WIRE:
+        if len(output) > BACKUP_MAX_WIRE:
             raise ValueError()
         sys.stdout.buffer.write(output)
         sys.stdout.buffer.flush()

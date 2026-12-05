@@ -2279,3 +2279,22 @@ and test the next verifier requirements. Cancellation native run `47499586893`
 passed both architectures. Final backup/restore verification, preflight wiring,
 trusted activation and production acceptance remain incomplete. No live changes
 or Home Assistant notifications occurred.
+
+
+### Private backup-worker capacity correction
+
+A full current three-component catalog plus an accepted 4,096-character Unicode
+backup password exceeds the old 16 KiB worker payload bound. Backup verification
+now explicitly uses a 64 KiB anonymous-pipe bound; its child enforces that same
+limit before parsing. The generic exchange defaults to 16 KiB, and account source
+workers and recovery HTTPS still retain their original 16 KiB bounds. No network
+or public MCP limits changed. Payloads exceeding the selected bound fail before
+spawn; oversized output still terminates the worker. Resource/time limits remain.
+
+Eight local worker checks pass with one Linux skip, including an actual 64 KiB
+child round trip, overflow/default-limit rejection and the full catalog with a
+maximum Unicode password. Three recovery-worker checks pass with one Linux skip;
+two packaging tests pass. Native managed-schema run `47499764660` passed both
+architectures; the pinned WhatsApp schema fixture remains active. New capacity
+native validation is pending. Final recovery/preflight/activation acceptance is
+unfinished. No live changes or HA notifications occurred.

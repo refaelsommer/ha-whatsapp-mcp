@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from cloud_backup_worker import _exchange, verify_backup_in_worker, BackupWorkerError, ERROR, MAX_WIRE
+from cloud_backup_worker import _exchange, verify_backup_in_worker, BackupWorkerError, ERROR, MAX_WIRE, BACKUP_MAX_WIRE
 
 
 class WorkerTests(unittest.TestCase):
@@ -20,6 +20,33 @@ class WorkerTests(unittest.TestCase):
     def test_bounded_roundtrip(self):
         data = b'x' * MAX_WIRE
         self.assertEqual(self.run_child('import sys;sys.stdout.buffer.write(sys.stdin.buffer.read())', data), data)
+
+    def test_backup_private_pipe_bound_keeps_default_recovery_limit(self):
+        code='import sys;sys.stdout.buffer.write(sys.stdin.buffer.read())'
+        command=[sys.executable,'-E','-s','-B','-c',code]
+        data=b'x'*BACKUP_MAX_WIRE
+        self.assertEqual(_exchange(command,data,2,max_wire=BACKUP_MAX_WIRE),data)
+        for limit,payload in ((MAX_WIRE,data),(BACKUP_MAX_WIRE,data+b'x'),(BACKUP_MAX_WIRE+1,b'x')):
+            with self.assertRaises(BackupWorkerError):_exchange(command,payload,2,max_wire=limit)
+
+    def test_full_catalog_and_maximum_unicode_password_fit_private_backup_pipe(self):
+        from cloud_protected_inventory import FEATURES
+        from cloud_recovery_inventory import recovery_inventory
+        roles=('person-a','person-b','gateway');required={}
+        for role in roles:
+            features={} if role=='gateway' else dict.fromkeys(FEATURES,True)
+            catalog=recovery_inventory(role,features,'a'*64)
+            required[role]={'data/'+path:dict(size=1,sha256='b'*64) for path in catalog['inventory']}
+        report=dict(result='bound_archive_read_verified',source_authenticated=False,recovery_verified=False,
+                    execution_authorized=False,plaintext_written=False,required_content_verified=True,
+                    components={role:dict(required_files_verified=len(required[role]),required_absences_verified=0,
+                                          sqlite_files_verified=0) for role in roles})
+        with patch('cloud_backup_worker.sys.platform','linux'),patch('cloud_backup_worker._exchange',return_value=json.dumps(report).encode()) as exchange:
+            verify_backup_in_worker('/fixture','fixture',{r:dict(slug=r,version='fixture') for r in roles},
+                                    'a'*64,required_files=required,password='🔑'*4096)
+        size=len(exchange.call_args.args[1])
+        self.assertGreater(size,MAX_WIRE);self.assertLessEqual(size,BACKUP_MAX_WIRE)
+        self.assertEqual(exchange.call_args.kwargs['max_wire'],BACKUP_MAX_WIRE)
 
     def test_limits_and_failures_are_redacted(self):
         cases = [

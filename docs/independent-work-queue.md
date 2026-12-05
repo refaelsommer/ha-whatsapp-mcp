@@ -7,6 +7,16 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Added atomic reviewed gate release plus next supervised-runtime reservation,
+  and a trusted controller method requiring stopped held state. Failed database
+  mutation rolls back release and reservation together; owner loss makes the new
+  reservation unknown and recloses admission. Gate/controller local tests: 42
+  passed (one test typo corrected before the final run). No RPC, daemon, HA or
+  Dot exposure; approval/evidence and parent lifecycle wiring still unfinished.
+- Composed version-2 private TLS native run `47529221233` at `b12452d` passed
+  both architectures. Both logs confirm real private provider preparation and
+  selected reload with sockets prohibited:
+  `/tmp/wa-composed-maintenance-tls-native-pass.log`.
 - Added stdin-only parent callback provisioning to the existing runtime module,
   covering Person A, Person B and gateway without manual Python calls. It uses
   existing account-bound private services, writes exclusively, emits redacted

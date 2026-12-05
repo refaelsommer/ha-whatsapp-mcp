@@ -22,6 +22,27 @@ class MaintenanceGateTests(unittest.TestCase):
 
     def start(self):self.gate.release_after_review('initial_setup','a'*64)
 
+    def test_reviewed_release_reserves_runtime_and_crash_closes_admission(self):
+        gate=self.gate
+        self.assertEqual(gate.release_for_supervised_restart('initial_setup','a'*64,'runtime_next'),'runtime_next')
+        state=gate.status()
+        self.assertEqual((state['phase'],state['active'],state['supervision_active']),('open',1,1))
+        with self.assertRaises(MaintenanceError):gate.release_for_supervised_restart('initial_setup','a'*64,'retry')
+        gate.close();self.gate=MaintenanceGate(self.path,'person-a')
+        self.assertEqual(self.gate.status()['phase'],'draining')
+        self.assertEqual(self.gate.status()['unknown'],1)
+        with self.assertRaises(MaintenanceError):self.gate.admit('unreviewed','original_call')
+
+    def test_supervised_release_rolls_back_both_transitions_on_commit_failure(self):
+        gate=self.gate
+        gate.db.execute("CREATE TRIGGER reject_release BEFORE UPDATE ON cycles BEGIN SELECT RAISE(ABORT,'fixture'); END")
+        with self.assertRaises(sqlite3.IntegrityError):gate.release_for_supervised_restart('initial_setup','a'*64,'runtime_next')
+        self.assertEqual(gate.status()['phase'],'held')
+        self.assertEqual(gate.status()['active'],0)
+        self.assertIsNone(gate.db.execute('SELECT 1 FROM work WHERE id=?',('runtime_next',)).fetchone())
+        self.assertIsNone(gate.db.execute('SELECT 1 FROM supervision_runs WHERE work_id=?',('runtime_next',)).fetchone())
+        self.assertEqual(gate.db.execute('SELECT released FROM cycles WHERE id=?',('initial_setup',)).fetchone()[0],0)
+
     def test_supervision_sequence_is_atomic_durable_and_not_lexical(self):
         self.gate.begin_supervision('runtime_z');self.gate.finish('runtime_z')
         self.gate.close();self.gate=MaintenanceGate(self.path,'person-a')

@@ -305,3 +305,24 @@ class MaintenanceGate:
                 raise MaintenanceError('Maintenance release requires held reviewed state')
             self.db.execute("UPDATE gate SET phase='open',owner=NULL,release_evidence=? WHERE id=1",(evidence_digest,))
             self.db.execute("UPDATE cycles SET released=1,evidence=? WHERE id=?",(evidence_digest,maintenance_id))
+
+    def release_for_supervised_restart(self,maintenance_id,evidence_digest,work_id):
+        """Trusted reviewed release plus next runtime reservation in one commit.
+
+        Records supplied review, not proof of approval. No participant RPC exposes
+        this transition. A lost owner leaves the new reservation unknown on reopen.
+        """
+        _id(maintenance_id);_evidence(evidence_digest);_id(work_id)
+        with self.lock,self.db:
+            state=self.status()
+            if state['phase']!='held' or state['maintenance_id']!=maintenance_id or state['active'] or state['unknown']:
+                raise MaintenanceError('Supervised release requires held reviewed state')
+            if self.db.execute('SELECT 1 FROM work WHERE id=?',(work_id,)).fetchone():
+                raise MaintenanceError('Supervision identity already recorded')
+            if self.db.execute('SELECT count(*) FROM work').fetchone()[0]>=self.capacity:
+                raise MaintenanceError('Maintenance record capacity reached')
+            self.db.execute("INSERT INTO work (id,kind,state,evidence,participant,local_id) VALUES (?,'supervisor','active',NULL,NULL,NULL)",(work_id,))
+            self.db.execute('INSERT INTO supervision_runs (work_id) VALUES (?)',(work_id,))
+            self.db.execute("UPDATE gate SET phase='open',owner=NULL,release_evidence=? WHERE id=1",(evidence_digest,))
+            self.db.execute("UPDATE cycles SET released=1,evidence=? WHERE id=?",(evidence_digest,maintenance_id))
+        return work_id

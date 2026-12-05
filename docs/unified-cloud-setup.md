@@ -1439,6 +1439,18 @@ input limit is 64 KiB. Activation requires the separate reviewed parent lifecycl
 This CLI is a new source capability: previously published images are not assumed
 to include it; rebuild/review the candidate before choosing the container command.
 
+The candidate local controller now includes `prepare_reviewed_restart`, which
+atomically records reviewed gate release and reserves the next supervised runtime.
+It requires a stopped, held, inactive runtime and the exact maintenance cycle;
+repeated calls cannot create a second reservation. A transaction failure leaves
+both admission and reservation unchanged. Losing the owner after this transition
+marks that reservation unknown and closes admission on reopen. This is a trusted
+internal primitive, not proof of owner approval: an evidence digest records the
+caller's review only. It is not exposed through participant RPC, parent control,
+HA actions or Dot, and starts no worker. Authenticated resume authorization,
+fresh rollout evidence, parent restart wiring and post-resume health/acceptance
+remain required before a production release action can use it.
+
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.
 Pass the original `inspection_directory`/`inspection_digest` and the target

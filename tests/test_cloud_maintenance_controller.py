@@ -70,6 +70,24 @@ class ControllerTests(unittest.TestCase):
             self.assertTrue(owner.close(0))
             with self.assertRaises(MaintenanceError):owner.confirm_workers_stopped()
 
+    def test_reviewed_restart_owns_next_runtime_without_starting_workers(self):
+        for account in ('person-a','person-b','gateway'):
+            gate,endpoints=self.prepare(account)
+            owner=MaintenanceController(gate,account,{} if account=='gateway' else endpoints)
+            old=owner.begin_supervision()
+            with self.assertRaises(MaintenanceError):owner.prepare_reviewed_restart('wrong','a'*64)
+            owner.begin_drain();owner.confirm_workers_stopped();held=owner.hold_stopped_runtime()
+            with self.assertRaises(MaintenanceError):owner.prepare_reviewed_restart('wrong','a'*64)
+            self.assertEqual(owner.status()['phase'],'held')
+            ticket=owner.prepare_reviewed_restart(held['maintenance_id'],'a'*64)
+            self.assertNotEqual(ticket,old)
+            self.assertEqual((owner.status()['phase'],owner.status()['supervision_active']),('open',1))
+            self.assertFalse(owner._workers_stopped)
+            with self.assertRaises(MaintenanceError):owner.prepare_reviewed_restart(held['maintenance_id'],'a'*64)
+            with self.assertRaises(MaintenanceError):owner.hold_stopped_runtime()
+            self.assertFalse(owner.close(0))
+            owner.confirm_workers_stopped();self.assertTrue(owner.close(0))
+
     def test_runtime_confirmation_does_not_clear_unknown_account_work(self):
         gate,endpoints=self.prepare()
         owner=MaintenanceController(gate,'person-a',endpoints);owner.begin_supervision()

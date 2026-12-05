@@ -140,6 +140,21 @@ class MaintenanceController:
             self.gate.hold(state['maintenance_id'])
             return self.status()
 
+    def prepare_reviewed_restart(self,maintenance_id,evidence_digest):
+        """Trusted parent only: reserve the next run atomically with release.
+
+        Caller must separately establish approval and current evidence. This
+        starts no worker and is not reachable through participant IPC.
+        """
+        with self._lock:
+            if self._closed or not self._workers_stopped:
+                raise MaintenanceError('Stopped runtime confirmation required')
+            ticket='runtime_'+secrets.token_hex(16)
+            self.gate.release_for_supervised_restart(maintenance_id,evidence_digest,ticket)
+            self._supervision=ticket
+            self._workers_stopped=False
+            return ticket
+
     def close(self, timeout=30):
         """Close admission, wait at most timeout for work, then close listeners.
 

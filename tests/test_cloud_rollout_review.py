@@ -50,10 +50,10 @@ class RolloutReviewTests(unittest.TestCase):
                 system_options={'protected':True},protected_state={'file':'PRIVATE'})).encode()
         return collect_configuration_digests(read,self.bindings,b'k'*32,clock=lambda:self.now)
 
-    def collect(self,preservation=None):
+    def collect(self,preservation=None,account_health=None):
         return collect_rollout_review(self.request,self.docker,self.bindings,self.images,platform='arm64',
             expected_bundles={role:self.old['id'] for role in COMPONENTS},target_bundle=self.target['id'],
-            preservation=preservation or self.preservation,clock=lambda:self.now,monotonic=lambda:self.tick)
+            account_health=account_health,preservation=preservation or self.preservation,clock=lambda:self.now,monotonic=lambda:self.tick)
 
     def test_join_real_collectors_without_authority_or_raw_configuration(self):
         result=self.collect()
@@ -108,3 +108,37 @@ class RolloutReviewTests(unittest.TestCase):
                 self.now+=2
             return saved[0]
         with self.assertRaises(RolloutReviewError):self.collect(cached)
+
+
+    def test_optional_health_is_fresh_redacted_and_does_not_grant_authority(self):
+        calls=[]
+        def probe(role):
+            calls.append(role)
+            return dict(connected=role=='person-a',logged_in=True,pairing=False)
+        result=self.collect(account_health={role:lambda role=role:probe(role) for role in ('person-a','person-b')})
+        self.assertEqual(calls,['person-a','person-b'])
+        health=result['account_connection_health']
+        self.assertTrue(health['person-a']['connected_ready'])
+        self.assertFalse(health['person-b']['connected_ready'])
+        self.assertEqual(health['person-a']['observed_at'],self.now)
+        self.assertFalse(result['runtime_health_verified'])
+        self.assertFalse(result['execution_authorized'])
+        self.assertNotIn('PRIVATE',json.dumps(result))
+        self.assertNotIn('account_connection_health',self.collect())
+
+    def test_health_error_shape_restart_and_deadline_reject_whole_review(self):
+        def good():return dict(connected=True,logged_in=True,pairing=False)
+        def bad():raise RuntimeError('PRIVATE')
+        def extra():return dict(good(),account='PRIVATE')
+        def malformed():return dict(connected=1,logged_in=True,pairing=False)
+        def restart():
+            self.containers['person-a']['State']['Pid']+=1
+            return good()
+        def late():
+            self.tick+=31
+            return good()
+        for probe in (bad,extra,malformed,restart,late):
+            with self.subTest(probe=probe.__name__),self.assertRaises(RolloutReviewError) as error:
+                self.collect(account_health={'person-a':probe,'person-b':good})
+            self.assertNotIn('PRIVATE',str(error.exception))
+        with self.assertRaises(RolloutReviewError):self.collect(account_health={'person-a':good})

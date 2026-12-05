@@ -20,7 +20,7 @@ class RolloutReviewError(ValueError):
 
 def collect_rollout_review(request, docker, bindings, image_bindings, *, platform,
                            expected_bundles, target_bundle, preservation,
-                           clock=time.time, monotonic=time.monotonic):
+                           clock=time.time, monotonic=time.monotonic, account_health=None):
     """Bracket image/preservation collection with inventory and digest rechecks.
 
     `preservation()` must invoke the bound private collector, not load a previous
@@ -28,6 +28,12 @@ def collect_rollout_review(request, docker, bindings, image_bindings, *, platfor
     Callback I/O must have its own deadline; no worker threads or retries occur.
     """
     try:
+        probes = None
+        if account_health is not None:
+            if type(account_health) is not dict or set(account_health) != {'person-a','person-b'}:
+                raise ValueError()
+            probes = dict(account_health)
+            if any(not callable(probe) for probe in probes.values()): raise ValueError()
         start = monotonic()
         wall_start = clock()
         def valid(value):
@@ -74,6 +80,17 @@ def collect_rollout_review(request, docker, bindings, image_bindings, *, platfor
                 result[role] = digest
             return result
         before = digests()
+        health = {}
+        if probes is not None:
+            for role in ('person-a','person-b'):
+                requested_at = check()
+                status = probes[role]()
+                observed_at = check()
+                if (type(status) is not dict or set(status) != {'connected','logged_in','pairing'}
+                        or any(type(value) is not bool for value in status.values())): raise ValueError()
+                health[role] = dict(status=dict(status), requested_at=requested_at,
+                    observed_at=observed_at,
+                    connected_ready=status['connected'] and status['logged_in'] and not status['pairing'])
         final = collect_inventory(request, bound, clock=check)
         after = digests()
         final_images = collect_running_images(docker, images, platform=platform,
@@ -89,10 +106,13 @@ def collect_rollout_review(request, docker, bindings, image_bindings, *, platfor
                 configuration_digest=after[role])
         artifact_review = review_artifacts(dict(platform=platform,
             components={role:row['artifact'] for role,row in components.items()}))
-        return dict(result='rollout_review_collected',observed_at=int(check()),
+        report = dict(result='rollout_review_collected',observed_at=int(check()),
             components=components,artifact_review=artifact_review,rollout=proposal,
             source_authenticated=False,configuration_completeness_verified=False,
             runtime_health_verified=False,recovery_verified=False,
             maintenance_verified=False,execution_authorized=False)
+        if probes is not None:
+            report['account_connection_health'] = health
+        return report
     except Exception:
         raise RolloutReviewError('Combined rollout review unavailable or inconsistent') from None

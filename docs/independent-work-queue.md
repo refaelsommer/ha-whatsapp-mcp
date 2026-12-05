@@ -860,3 +860,11 @@ or cloud-visible management method exists.
 - [ ] Verify the new health probe against real Go MCP in native CI, then wire
   fresh, account-bound health evidence into the trusted operator observation
   provider. Endpoint metadata alone is not cloud, media or recipient acceptance.
+- [x] Connect optional A/B health probes inside the read-only review's repeated
+  image/configuration checks. The CLI takes explicit private endpoint/CA/token
+  bindings, enforces separate tokens and fixed five-second transport deadlines.
+  Eleven focused review/CLI tests pass; malformed probes, errors, restarts and
+  elapsed deadlines reject the whole review. Unhealthy states remain explicit.
+- [ ] Verify this newer joined health path natively and finish trusted executor
+  observation/preflight wiring. Review output still grants no execution authority
+  and does not establish gateway health, account identity provenance or recovery.

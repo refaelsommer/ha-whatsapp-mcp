@@ -91,7 +91,7 @@ jobs:
           docker run --rm --network none --mount "type=bind,source=$PWD/tests/fixtures/setup_panel_container_check.py,target=/verify.py,readonly" --entrypoint python3 wa-cloud-gateway-setup:test /verify.py
       - name: Verify protected-file preservation pipeline
         run: |
-          docker run --rm --network none --mount "type=bind,source=$PWD/scripts,target=/verification/scripts,readonly" --mount "type=bind,source=$PWD/docs/reviewed-artifact-bundles.json,target=/verification/docs/reviewed-artifact-bundles.json,readonly" --mount "type=bind,source=$PWD/tests/fixtures/preservation_pipeline_container_check.py,target=/verify.py,readonly" --entrypoint python3 wa-cloud-gateway-setup:test /verify.py ${{ matrix.arch }}
+          docker run --rm --network none --mount "type=bind,source=$PWD/scripts,target=/verification/scripts,readonly" --mount "type=bind,source=$PWD/whatsapp_mcp_gateway,target=/verification/whatsapp_mcp_gateway,readonly" --mount "type=bind,source=$PWD/docs/reviewed-artifact-bundles.json,target=/verification/docs/reviewed-artifact-bundles.json,readonly" --mount "type=bind,source=$PWD/tests/fixtures/preservation_pipeline_container_check.py,target=/verify.py,readonly" --entrypoint python3 wa-cloud-gateway-setup:test /verify.py ${{ matrix.arch }}
   reaction_postgres:
     if: ${{ inputs.reactions }}
     strategy:

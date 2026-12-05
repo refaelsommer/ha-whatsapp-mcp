@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, Mock, call
 
 sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
 import cloud_review_installation as cli
@@ -36,6 +36,22 @@ class ReviewCommandTests(unittest.TestCase):
                 code,raw=self.invoke(json.dumps(config).encode())
                 self.assertEqual(code,0);self.assertNotIn('PRIVATE',raw)
                 preserve.assert_called_once_with(supervisor.return_value,config['bindings'],{}, {},b'k'*32,traversable_directories=False)
+                self.assertIsNone(review.call_args.kwargs['account_health'])
+                config['account_health']={r:dict(url='https://127.0.0.1/mcp',token='PRIVATE_'+r,ca_pem='PRIVATE_CA')
+                    for r in ('person-a','person-b')}
+                a,b=Mock(),Mock()
+                with patch.object(cli,'AccountHealthTransport',side_effect=[a,b]) as health:
+                    code,raw=self.invoke(json.dumps(config).encode())
+                    self.assertEqual(code,0);self.assertNotIn('PRIVATE',raw)
+                    self.assertEqual(health.call_args_list,[call(**config['account_health'][r],timeout=5)
+                        for r in ('person-a','person-b')])
+                    self.assertEqual(review.call_args.kwargs['account_health'],{
+                        'person-a':a.connection_status,'person-b':b.connection_status})
+                config['account_health']['person-b']['token']=config['account_health']['person-a']['token']
+                with patch.object(cli,'AccountHealthTransport') as health:
+                    code,raw=self.invoke(json.dumps(config).encode())
+                    self.assertEqual(code,2);health.assert_not_called()
+
 
     def test_bad_private_input_is_generic_before_transports(self):
         for raw in (b'PRIVATE',b'x'*32769,b'{"docker":{},"docker":{}}'):

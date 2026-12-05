@@ -8,7 +8,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
@@ -24,3 +28,14 @@ jobs:
             -v "$PWD/candidates/setup-admin:/verification/bridge:ro" \
             ghcr.io/home-assistant/home-assistant@sha256:c9919da0a62f34530d1c640e15c4ec145e86360e22c30d6c55fb59304824f6b6 \
             /verification/tests/fixtures/ha_admin_bridge_check.py
+      - name: Verify private operator review and health composition
+        run: |
+          docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,size=128m \
+            --entrypoint python \
+            -e PYTHONDONTWRITEBYTECODE=1 \
+            -v "$PWD/scripts:/verification/scripts:ro" \
+            -v "$PWD/whatsapp_mcp_gateway:/verification/whatsapp_mcp_gateway:ro" \
+            -v "$PWD/docs/reviewed-artifact-bundles.json:/verification/docs/reviewed-artifact-bundles.json:ro" \
+            -v "$PWD/tests:/verification/tests:ro" \
+            ghcr.io/home-assistant/home-assistant@sha256:c9919da0a62f34530d1c640e15c4ec145e86360e22c30d6c55fb59304824f6b6 \
+            /verification/tests/fixtures/preservation_pipeline_container_check.py ${{ matrix.arch }}

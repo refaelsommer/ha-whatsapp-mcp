@@ -14,6 +14,9 @@ from cloud_preservation_key import load_key
 from cloud_rollout_review import collect_rollout_review
 from supervisor_transport import SupervisorInventoryTransport
 
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'whatsapp_mcp_gateway'))
+from upstream import AccountHealthTransport
+
 
 def main():
     try:
@@ -23,7 +26,14 @@ def main():
             parse_constant=lambda _:(_ for _ in ()).throw(ValueError()))
         fields={'supervisor_token','bindings','roots','features','key_directory',
             'traversable_directories','docker','platform','expected_bundles','target_bundle'}
-        if type(config) is not dict or set(config)!=fields:raise ValueError()
+        if type(config) is not dict or set(config) not in (fields,fields|{'account_health'}):raise ValueError()
+        probes=None
+        if 'account_health' in config:
+            health=config['account_health']
+            if type(health) is not dict or set(health)!={'person-a','person-b'}:raise ValueError()
+            if any(type(v) is not dict or set(v)!={'url','token','ca_pem'} for v in health.values()):raise ValueError()
+            if health['person-a']['token']==health['person-b']['token']:raise ValueError()
+            probes={role:AccountHealthTransport(**item,timeout=5).connection_status for role,item in health.items()}
         docker=config['docker']
         if type(docker) is not dict or set(docker)!={'socket_path','owner_uid','api_version','timeout','bindings'}:raise ValueError()
         if type(config['key_directory']) is not str:raise ValueError()
@@ -39,7 +49,7 @@ def main():
                 traversable_directories=config['traversable_directories'])
         report=collect_rollout_review(request,inspection,config['bindings'],docker['bindings'],
             platform=config['platform'],expected_bundles=config['expected_bundles'],
-            target_bundle=config['target_bundle'],preservation=preservation)
+            target_bundle=config['target_bundle'],preservation=preservation,account_health=probes)
         print(json.dumps(report,sort_keys=True))
         return 0 if report['rollout']['result']=='plan_prepared' else 2
     except Exception:

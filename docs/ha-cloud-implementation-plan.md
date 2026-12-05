@@ -4936,3 +4936,25 @@ Native run `47452778749` was dispatched on exact source
 large_payload=false. Track this run to completion and inspect the A/B real Go
 MCP/TLS health fixture before claiming native acceptance. No image publication
 or deployment is part of this run.
+
+### Health metadata joined to read-only installation review
+
+The review command now optionally constructs separate A/B connection-health
+transports from explicit private bindings. Probes run between the existing
+repeated image/inventory/preservation collections; restarts, drift, malformed
+responses, errors and deadline overruns reject the entire report. Eleven focused
+review/CLI tests pass. Unhealthy states are returned explicitly; broad health,
+recovery and execution flags remain false. The native preservation fixture now
+mounts the exact gateway transport source read-only for this new dependency.
+
+This newer joined source is not covered by the running `47452778749` workflow,
+which validates the preceding standalone probe commit. Full local regression is
+running; later native verification is required. No live probe, configuration,
+permission, deployment or notification has occurred.
+
+Joined-health local regression passed: **664 tests, 663 passed and one Linux-only
+skip**. The subsequent native-fixture expansion adds the optional health binding
+to actual Linux private-file/HMAC review, with synthetic endpoint responses and
+one disconnected account. The pinned-Core workflow now runs this operator fixture
+as a second isolated step; this avoids rebuilding unchanged account images.
+Native results for this newer source remain pending.

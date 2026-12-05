@@ -491,3 +491,24 @@ Expired/denied credentials fail; this probe cannot bypass them or renew a grant.
 Nine local transport tests passed, including JSON/SSE, TLS/authentication failure,
 malformed health fields, restricted calls and redaction. Real Go MCP A/B acceptance
 was added to the native fixture and remains pending. No live probe was executed.
+
+The read-only `cloud_review_installation.py` command optionally accepts an
+`account_health` field alongside its existing private input. It must contain
+exactly `person-a` and `person-b`; each has exactly `url`, `token`, `ca_pem`, for
+an already authorized and independently bound account endpoint. The tokens must
+be distinct. Each probe uses a fixed five-second transport deadline and the
+whole joined review retains its thirty-second collection bound. Omit the field
+to preserve the previous metadata-only review behavior. Supplying it authorizes
+no new access on the server; denied/expired credentials fail the whole review.
+
+Health requests occur between the first and repeated inventory/image/preservation
+collections. A detected restart, changed configuration, malformed/failed response
+or elapsed collection deadline rejects the review without partial output. The
+optional `account_connection_health` report contains only the three boolean status
+fields, per-call request/observation times and derived `connected_ready` per account.
+Disconnected or pairing states remain visible as false readiness rather than
+transport errors. `runtime_health_verified` and `execution_authorized` remain
+false: gateway, source provenance, recovery and maintenance evidence are separate.
+Exit 0 still means a review/plan was collected, not that health or rollout passed.
+The command requires the matching `whatsapp_mcp_gateway/upstream.py` source beside
+`scripts`; native verification mounts that exact source read-only.

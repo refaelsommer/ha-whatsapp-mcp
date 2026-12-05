@@ -10,6 +10,7 @@ from pathlib import Path
 import sys
 import tempfile
 from unittest.mock import patch
+from types import SimpleNamespace
 
 sys.path.insert(0,'/verification/scripts')
 from cloud_artifact_check import CATALOG,COMPONENTS
@@ -104,12 +105,17 @@ def main(platform):
             expected_bundles={r:bundles[0]['id'] for r in COMPONENTS},
             docker=dict(socket_path='/synthetic/engine.sock',owner_uid=0,api_version='v1.47',timeout=2,
                 bindings=image_bindings))
+        review_request['account_health']={r:dict(url='https://127.0.0.1/mcp',
+            token='PRIVATE_SYNTHETIC_'+r,ca_pem='PRIVATE_SYNTHETIC_CA') for r in ('person-a','person-b')}
         for change in (False,True):
             class Input:buffer=io.BytesIO(json.dumps(review_request).encode())
             output=io.StringIO()
             with patch.object(review_command.sys,'stdin',Input()),patch.object(review_command.sys,'stdout',output),\
                  patch.object(review_command,'SupervisorInventoryTransport',return_value=request),\
-                 patch.object(review_command,'DockerInspectionTransport',return_value=Inspection(change)):
+                 patch.object(review_command,'DockerInspectionTransport',return_value=Inspection(change)),\
+                 patch.object(review_command,'AccountHealthTransport',side_effect=[
+                     SimpleNamespace(connection_status=lambda:dict(connected=True,logged_in=True,pairing=False)),
+                     SimpleNamespace(connection_status=lambda:dict(connected=False,logged_in=True,pairing=False))]):
                 code=review_command.main()
             text=output.getvalue();report=json.loads(text)
             assert 'PRIVATE_SYNTHETIC' not in text and key.hex() not in text
@@ -118,6 +124,8 @@ def main(platform):
                 assert report['result']=='rollout_review_collected'
                 assert {r:dict(configuration_digest=report['components'][r]['configuration_digest']) for r in COMPONENTS}==baseline
                 assert not report['runtime_health_verified'] and not report['source_authenticated']
+                assert report['account_connection_health']['person-a']['connected_ready']
+                assert not report['account_connection_health']['person-b']['connected_ready']
         plan=dict(target_bundle=target['id'],components={r:dict(installed_version=bundles[0]['components'][r]['version'],
             store_version=target['components'][r]['version'],available=True) for r in COMPONENTS})
         journal_bindings={r:dict(slug=bindings[r]['slug'],**baseline[r]) for r in COMPONENTS}
@@ -148,7 +156,7 @@ def main(platform):
         finally:journal.close()
         for file in (base/'journal').iterdir():
             if file.is_file():assert b'PRIVATE_SYNTHETIC' not in file.read_bytes() and key not in file.read_bytes()
-    print('Three-component private review/key/root preservation, running identity drift and redacted journal PASS')
+    print('Three-component private review/key/root preservation, running identity drift, bounded health composition and redacted journal PASS')
 
 
 if __name__=='__main__':main(sys.argv[1])

@@ -7,6 +7,7 @@ later retry and never reports a blocked reader as stopped.
 import http.server
 import ipaddress
 import socket
+import socketserver
 import ssl
 import threading
 
@@ -62,6 +63,12 @@ class _Server(http.server.HTTPServer):
     allow_reuse_address = False
     request_queue_size = 4
     timeout = .05
+
+    def server_bind(self):
+        # HTTPServer normally performs reverse DNS for its display name. This
+        # private IP-bound listener needs no resolver dependency at startup.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
     def handle_error(self, *args):
         pass

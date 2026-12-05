@@ -11,6 +11,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parents[1] / 'scripts'))
 from cloud_account_observation import AccountObservationRPC, AccountObservationClient, AccountObservationError
@@ -155,6 +156,15 @@ class ObservationServerTests(unittest.TestCase):
         self.release.set(); thread.join(2); self.server.close()
         self.assertFalse(self.server._thread.is_alive())
         self.assertTrue(errors)
+
+    def test_start_does_not_resolve_names(self):
+        server = ObservationServer('127.0.0.1',0,self.server._server.context,self.rpc)
+        try:
+            with patch('socket.getfqdn',side_effect=AssertionError('No DNS allowed')):
+                server.start()
+            self.assertGreater(server.address[1],0)
+        finally:
+            server.close()
 
     def test_invalid_binding_cannot_listen(self):
         for host in ('0.0.0.0','8.8.8.8','localhost','224.0.0.1'):

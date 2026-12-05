@@ -2847,7 +2847,7 @@ close raises and retains ownership; a later close can finish after the reader
 returns. It never reports that blocked work stopped or opens a replacement owner.
 This library is not a complete deployment or proof of account-state completeness.
 
-Seven local tests pass, including an actual server/client TLS round trip, invalid
+Eight local tests pass, including DNS-free startup, an actual server/client TLS round trip, invalid
 route/framing/method rejection before reader access, account/token isolation,
 stalled TLS/headers, shutdown during handshake and blocked-reader shutdown/retry.
 Native amd64/arm64 validation is pending. Private credential/certificate

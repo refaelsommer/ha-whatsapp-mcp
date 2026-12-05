@@ -12,7 +12,8 @@ no questions or blocked status while independent work remains.
   record; absence retains disabled review, while invalid/stale/non-private
   selection fails without fallback. It preserves the stored window and writes
   no consent. Ten bootstrap and six package tests passed locally. Native HA
-  validation of this loader change is pending. No deployment or live access.
+  validation of this loader change is running as `47528265295` at `fe0ec1c`.
+  No deployment or live access.
 - Native runs `47527432499` (shared preservation startup) and `47527797389`
   (private maintenance configuration) passed both architectures. Relevant test
   markers are present in `/tmp/wa-shared-preservation-native-pass.log` and

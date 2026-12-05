@@ -996,8 +996,10 @@ or cloud-visible management method exists.
   read-only digest/count response.
 - [x] Separate local protected-state observation from the full host configuration
   digest: protocol v2 uses protected_state_digest and rejects v1. Real file/gate
-  reader is implemented; local profile binding passes, eight UID-specific tests
-  await native acceptance.
+  reader is implemented; all nine tests, including eight real UID-specific cases,
+  passed on amd64/arm64 in native run `47463694326`, exact source
+  `0e2c4fcbdd22b123b5f781bb2ad33809d6b61493`. Local profile binding also passes;
+  UID-specific cases are not claimed as Mac acceptance.
 - [ ] Compose verified account-local fingerprints with host metadata at the
   operator without granting the account privileged host APIs; verify runtime
   source roots, UID access and artifact/profile provenance before activation.

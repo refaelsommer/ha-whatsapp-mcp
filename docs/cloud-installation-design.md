@@ -2852,7 +2852,7 @@ route/framing/method rejection before reader access, account/token isolation,
 stalled TLS/headers, shutdown during handshake and blocked-reader shutdown/retry.
 Native run `47463127998` passed all eight on amd64 and arm64 for exact source
 `ef515214bbe86fb459ac519a555e75396b2a2f65`. Private credential/certificate
-provisioning, real account readers and approved activation remain outstanding.
+provisioning, runtime reader wiring and approved activation remain outstanding.
 No live HA change or notification was made.
 
 Reader wiring constraint: `cloud_configuration_digest.configuration_digest`
@@ -2896,8 +2896,10 @@ before wiring. Existing app privileges were not changed.
 
 Validation: the local profile-binding test passes; eight real UID 0/65532 file
 and SQLite-gate cases require the native Linux container and were skipped on the
-Mac. Native acceptance is pending. Existing protocol/TLS tests are updated for
-version 2, including rejection of version 1. Tests cover file changes, modes,
+Mac. Native run `47463694326` passed all nine reader tests without skips on
+amd64 and arm64 for exact source `0e2c4fcbdd22b123b5f781bb2ad33809d6b61493`.
+The same run passed the updated version 2 protocol, transport and listener suites,
+including rejection of version 1. Tests cover file changes, modes,
 optional presence, required-file loss, wrong owners/links, root replacement,
 closed/contended gates, two-pass drift, deadlines, live gate counters and separate
 Person A/Person B/gateway profiles. No

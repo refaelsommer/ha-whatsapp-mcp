@@ -1112,3 +1112,25 @@ Provisioning this optional private startup configuration and final fresh preflig
 composition remain pending. These commands are not Dot
 tools and do not change WhatsApp access. The installed HA instances do not yet
 expose this candidate implementation.
+
+## Inspection during a partially completed update
+
+Trusted startup can provide `inspection_target_configuration` alongside the
+existing original inspection descriptor. The operator freezes both and binds
+them to its actual rollout journal. Each inspection reconstructs its expectations:
+pending components use the original image/profile; components awaiting final
+verification or already verified use the reviewed target image/profile. All
+image config digests, revisions and platform manifests must match the artifact
+catalog and the exact original/target plan. Profiles remain independently
+reviewed inputs; this does not infer them from version strings.
+
+Source and target descriptors must retain the same private provider directories,
+repositories, health endpoints, Docker socket/owner/API and exact container names.
+The original private Docker descriptor is revalidated before constructing the
+selected read-only transport. Unknown, claimed, waiting and failed journal states
+are rejected; this path cannot guess whether an uncertain update finished.
+It performs no startup network calls, provisioning, image updates or approval.
+
+This is candidate read-only inspection wiring. Persisting the target descriptor,
+handling uncertain-operation reconciliation and composing approved maintenance,
+backup and final execution checks remain separate unfinished integration work.

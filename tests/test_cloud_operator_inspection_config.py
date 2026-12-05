@@ -85,6 +85,77 @@ class OperatorInspectionConfigTests(unittest.TestCase):
         self.enterContext(patch.object(module,'_private_file',side_effect=lambda p:_private_file(p,owner=os.geteuid())))
         return module,root/'inspection',dict(snapshot=self.snapshot,bindings=self.bindings,platform='arm64')
 
+    def phase_fixture(self):
+        import tempfile
+        from cloud_rollout_journal import RolloutJournal
+        from test_cloud_rollout_executor import FakeHA
+        root=Path(self.enterContext(tempfile.TemporaryDirectory()))
+        journal=RolloutJournal(root/'journal',self.snapshot,self.bindings,'arm64');self.addCleanup(journal.close)
+        target=next(b for b in json.loads(CATALOG.read_text())['bundles'] if b['id']==self.snapshot['target_bundle'])
+        config=copy.deepcopy(self.config)
+        for role in COMPONENTS:
+            config['expected_bundles'][role]=target['id'];config['expected_profiles'][role]='b'*64
+            config['docker_reviewed']['bindings'][role]['image_id']=target['components'][role]['config_digests']['arm64']
+        return journal,FakeHA(journal,[1000]),config
+
+    def test_mixed_phase_selects_exact_before_and_after_images_without_requests(self):
+        from cloud_operator_inspection_config import open_rollout_phase_inspection
+        journal,backend,target=self.phase_fixture()
+        with patch('cloud_operator_docker_config.load_operator_docker') as saved, \
+                patch('cloud_operator_docker_config._transport',return_value=self.docker) as transport:
+            selected=[]
+            for role in COMPONENTS:
+                initial=open_rollout_phase_inspection(self.config,target,journal)
+                self.assertEqual(initial._expected,{r:target['expected_bundles'][r] if r in selected else self.old['id'] for r in COMPONENTS})
+                slug=self.bindings[role]['slug'];journal.claim(role,backend.observe(slug)['observation'])
+                journal.record_job(role,'job_'+role);journal.record_result(role,'job_'+role,'succeeded')
+                selected.append(role)
+                provider=open_rollout_phase_inspection(self.config,target,journal)
+                self.assertEqual(provider._expected,{r:target['expected_bundles'][r] if r in selected else self.old['id'] for r in COMPONENTS})
+                expected={r:(target if r in selected else self.config)['docker_reviewed']['bindings'][r] for r in COMPONENTS}
+                self.assertEqual(transport.call_args.args[0]['bindings'],expected)
+                self.assertEqual(self.preserve.call_args.args[-1],{r:('b' if r in selected else 'a')*64 for r in COMPONENTS})
+                backend.current[role]=journal.expected[role]['after']
+                journal.verify(role,backend.observe(slug)['observation'])
+            saved.assert_called_with('/private/docker',self.config['docker_reviewed'])
+        self.request.assert_not_called();self.docker.assert_not_called();self.preservation.assert_not_called()
+
+    def test_phase_uncertainty_never_loads_or_guesses_an_image(self):
+        from cloud_operator_inspection_config import open_rollout_phase_inspection
+        for state in ('claimed','waiting','unknown','failed'):
+            journal,backend,target=self.phase_fixture();role=COMPONENTS[0]
+            journal.claim(role,backend.observe(self.bindings[role]['slug'])['observation'])
+            if state=='unknown':journal.record_unknown(role)
+            if state in ('waiting','failed'):journal.record_job(role,'job_fixture')
+            if state=='failed':journal.record_result(role,'job_fixture','failed')
+            with self.subTest(state=state),patch('cloud_operator_docker_config.load_operator_docker') as loader:
+                with self.assertRaises(ValueError):open_rollout_phase_inspection(self.config,target,journal)
+                loader.assert_not_called()
+
+    def test_phase_provider_freezes_descriptors_and_reconstructs_each_read(self):
+        from cloud_operator_inspection_config import RolloutPhaseInspection
+        journal,_,target=self.phase_fixture();before=copy.deepcopy(self.config);after=copy.deepcopy(target)
+        provider=RolloutPhaseInspection(self.config,target,journal)
+        self.config['expected_profiles']['person-a']='changed';target['expected_profiles']['person-b']='changed'
+        reader=Mock(return_value={'synthetic':'read'})
+        with patch('cloud_operator_inspection_config.open_rollout_phase_inspection',return_value=reader) as factory:
+            self.assertEqual(provider(),{'synthetic':'read'});provider()
+            self.assertEqual(factory.call_count,2)
+            factory.assert_called_with(before,after,journal)
+            self.assertEqual(reader.call_count,2)
+
+    def test_phase_cannot_change_endpoints_names_or_select_unreviewed_target(self):
+        from cloud_operator_inspection_config import open_rollout_phase_inspection
+        journal,_,target=self.phase_fixture()
+        for mutate in (lambda c:c.update(observation_directory='/other'),
+                       lambda c:c['docker_reviewed'].update(socket_path='/other.sock'),
+                       lambda c:c['docker_reviewed']['bindings']['person-a'].update(container_name='/other'),
+                       lambda c:c['expected_bundles'].update({'person-a':self.old['id']})):
+            changed=copy.deepcopy(target);mutate(changed)
+            with patch('cloud_operator_docker_config.load_operator_docker') as loader:
+                with self.assertRaises(ValueError):open_rollout_phase_inspection(self.config,changed,journal)
+                loader.assert_not_called()
+
     def test_private_descriptor_roundtrip_has_no_provider_calls_or_authority(self):
         import hashlib
         module,directory,args=self.private_fixture()

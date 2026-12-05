@@ -72,8 +72,9 @@ to the existing metadata/hold checker; it does not yet compose final preflight,
 rehash the archive or support replaced-parent continuity. Full local regression
 at `601351a`: 1,162 tests, 1,078 passes and 84 platform skips, 131.285 seconds,
 exit zero. Log `/tmp/wa-backup-panel-full-suite.log`; nonfatal SQLite resource
-warnings remain in the test output. Native recheck validation is running as
-`47521726455` at `601351a`; this is distinct from panel run `47521462371`.
+warnings remain in the test output. Native recheck run `47521726455` at
+`601351a` passed both architectures; logs contain both frozen-selection and
+shutdown-drain cases. This is distinct from panel run `47521462371`.
 
 Backup worker fault tests reproduced a cancellation race across a blocked
 consent read: failed watchdog startup could otherwise let acquisition be entered
@@ -85,6 +86,16 @@ Focused operation/controller/acquisition/packaging regression: 40 passes.
 These later fault fixes are not covered by the earlier 1,162-test full-suite run.
 Native fault-regression run `47522036959` at `3ec7909` is active on both
 architectures. Follow this handle separately from continuity run `47521726455`.
+
+Mixed-version inspection is implemented in candidate source: trusted original
+and target descriptors are frozen into the HA operator, and every read derives
+exact per-role image/profile expectations from its live journal. Pending uses
+original artifacts; verify/verified uses target artifacts. In-flight, unknown
+and failed states are denied, with unchanged endpoints/names/socket bindings.
+The original private Docker descriptor must still match. Local inspection and
+packaging checks: 26 passes. Native lifecycle validation is pending. Target
+descriptor persistence, uncertain-operation reconciliation, maintenance/backup
+composition and final preflight remain unfinished; no live capability is enabled.
 
 The final trusted recovery/preflight composition and executable setup activation
 are still unfinished. The existing source includes authenticated review UI,

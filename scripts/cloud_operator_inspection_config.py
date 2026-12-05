@@ -76,6 +76,72 @@ def open_operator_inspection(configuration, *, snapshot, bindings, platform):
         raise ValueError('Private operator inspection reconstruction unavailable') from None
 
 
+def open_rollout_phase_inspection(configuration, target_configuration, journal):
+    """Reconstruct exact mixed-version read bindings from a live local journal.
+
+    Trusted startup supplies both reviewed descriptors. No browser phase/image
+    selector, fallback, provider write, network request or execution grant.
+    Reconstruct for every phase; never reuse an old provider after an update.
+    Unknown/in-flight/failed operations need their separate reconciliation path.
+    """
+    from cloud_rollout_journal import RolloutJournal
+    from cloud_operator_docker_config import load_operator_docker, _transport
+    try:
+        if type(journal) is not RolloutJournal:raise ValueError()
+        with journal.lock:
+            snapshot=journal.spec['snapshot'];bindings=journal.spec['bindings'];platform=journal.spec['platform']
+            before,_,hosts,names=_review(configuration,snapshot,bindings,platform)
+            after,_,target_hosts,target_names=_review(target_configuration,snapshot,bindings,platform)
+            changing={'expected_profiles','expected_bundles','docker_reviewed'}
+            if (any(before[k]!=after[k] for k in FIELDS-changing)
+                    or hosts!=target_hosts or names!=target_names
+                    or any(before['docker_reviewed'][k]!=after['docker_reviewed'][k]
+                           for k in before['docker_reviewed'] if k!='bindings')):raise ValueError()
+            catalog=json.loads(CATALOG.read_text(),object_pairs_hook=unique_pairs)
+            bundles={value['id']:value for value in catalog['bundles']}
+            selected=copy.deepcopy(before)
+            rows=journal.status()['components']
+            for row in rows:
+                role=row['role'];state=row['state']
+                if state not in ('pending','verify','verified'):raise ValueError()
+                original=bundles[before['expected_bundles'][role]]['components'][role]
+                if (original['version']!=snapshot['components'][role]['installed_version']
+                        or after['expected_bundles'][role]!=snapshot['target_bundle']):raise ValueError()
+                descriptor=before if state=='pending' else after
+                artifact=bundles[descriptor['expected_bundles'][role]]['components'][role]
+                expected=journal.expected[role]['before' if state=='pending' else 'after']
+                if expected!=dict(version=artifact['version'],revision=artifact['revision'],
+                                  manifest_digest=artifact['platforms'][platform]):raise ValueError()
+                for key in ('expected_profiles','expected_bundles'):
+                    selected[key][role]=descriptor[key][role]
+                selected['docker_reviewed']['bindings'][role]=copy.deepcopy(descriptor['docker_reviewed']['bindings'][role])
+            # Verify the original private socket/name/image descriptor still
+            # matches disk before deriving read access to reviewed target images.
+            # The new transport retains exactly those names and socket metadata.
+            load_operator_docker(before['docker_directory'],before['docker_reviewed'])
+            docker=_transport(selected['docker_reviewed'])
+            return RemoteInstallationInspection(selected['observation_directory'],None,docker,hosts,None,
+                platform=platform,expected_profiles=selected['expected_profiles'],
+                expected_bundles=selected['expected_bundles'],target_bundle=snapshot['target_bundle'],
+                container_names=names,supervisor_directory=selected['supervisor_directory'],
+                health_directory=selected['health_directory'],health_urls=selected['health_urls'])
+    except Exception:
+        raise ValueError('Rollout phase inspection unavailable; review the saved operation') from None
+
+
+class RolloutPhaseInspection:
+    """Read-only provider that reconstructs exact expectations on every call."""
+    def __init__(self, configuration, target_configuration, journal):
+        from cloud_rollout_journal import RolloutJournal
+        if type(journal) is not RolloutJournal:raise ValueError('Bound rollout journal required')
+        self._before,self._after=copy.deepcopy((configuration,target_configuration))
+        self._journal=journal
+
+    def __call__(self):
+        with self._journal.lock:
+            return open_rollout_phase_inspection(self._before,self._after,self._journal)()
+
+
 def initialize_inspection_configuration(directory, configuration, *, snapshot, bindings, platform):
     """Exclusively persist the reviewed descriptor; return its non-secret SHA-256.
 

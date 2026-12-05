@@ -1,5 +1,6 @@
 """Actual HA executor/registry lifecycle, synthetic providers, no live access."""
 import asyncio
+import copy
 from dataclasses import replace
 from pathlib import Path
 import tempfile
@@ -76,6 +77,24 @@ async def check_operator(hass, snapshot, bindings):
                 for provider in (request,docker,preservation,*health.values()):assert not provider.mock_calls
             finally:await hass.async_add_executor_job(state.close)
             from cloud_operator_inspection_config import initialize_inspection_configuration
+            from cloud_operator_inspection_config import RolloutPhaseInspection
+            target_config=copy.deepcopy(inspection_config)
+            target=next(b for b in json.loads(CATALOG.read_text())['bundles'] if b['id']==snapshot['target_bundle'])
+            for role in COMPONENTS:
+                target_config['expected_bundles'][role]=target['id']
+                target_config['expected_profiles'][role]='b'*64
+                target_config['docker_reviewed']['bindings'][role]['image_id']=target['components'][role]['config_digests']['arm64']
+            state=await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(
+                **dict(saved_args,inspection_configuration=inspection_config,inspection_target_configuration=target_config)))
+            try:
+                assert type(state.controller._inspection) is RolloutPhaseInspection
+                assert state.controller._inspection._journal is state.journal
+                target_config['expected_profiles']['person-a']='changed'
+                assert state.controller._inspection._after['expected_profiles']['person-a']=='b'*64
+                assert not state.controller.status(actor_id='fixture')['consent_active']
+                for provider in (request,docker,preservation,*health.values()):assert not provider.mock_calls
+            finally:await hass.async_add_executor_job(state.close)
+            print('HA phase inspection: journal-bound frozen source/target descriptors, no startup reads or consent PASS')
             inspection_path=root/'saved-inspection'
             digest=await hass.async_add_executor_job(lambda:initialize_inspection_configuration(
                 inspection_path,inspection_config,snapshot=snapshot,bindings=bindings,platform='arm64'))

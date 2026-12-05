@@ -16,7 +16,7 @@ from cloud_operator_recovery_config import load_operator_recovery_configuration
 from cloud_setup_recovery import load_setup_recovery
 from cloud_remote_preservation import RemotePreservationCollector
 from cloud_operator_saved_plan import load_saved_plan
-from cloud_operator_inspection_config import open_operator_inspection, load_inspection_configuration
+from cloud_operator_inspection_config import open_operator_inspection, load_inspection_configuration, RolloutPhaseInspection
 from cloud_installation_inspection import RemoteInstallationInspection
 from cloud_rollout_admin import RolloutAdminController
 from cloud_rollout_consent import RolloutConsent
@@ -52,7 +52,7 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot=None, 
                         standby_bindings=None, standby_callbacks=None, standby_callback_directory=None, standby_clients=None, standby_private_directory=None, supervisor_directory=None,
                         recovery_clients=None, recovery_preservation=None, recovery_directory=None, recovery_setup_directory=None,
                         recovery_reviewed=None, recovery_other_tokens=None, recovery_device_jids=None, recovery_digest=None, saved_plan_directory=None, backup_configuration=None,
-                        inspection_configuration=None, inspection_directory=None, inspection_digest=None):
+                        inspection_configuration=None, inspection_directory=None, inspection_digest=None, inspection_target_configuration=None):
     """Trusted initializer; optional explicit parent identity reads, never writes."""
     journal = None
     try:
@@ -80,6 +80,8 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot=None, 
                                                 bindings=bindings,platform=platform)
         if inspection is not None and type(inspection) is not RemoteInstallationInspection:
             raise ValueError('Bound remote inspection provider required')
+        if inspection_target_configuration is not None and inspection_configuration is None:
+            raise ValueError('Phase inspection requires both reviewed descriptors')
         if standby_private_directory is not None:
             if any(value is not None for value in (standby_clients,standby_bindings,standby_callbacks,standby_callback_directory)):
                 raise ValueError('Conflicting private startup bindings')
@@ -123,6 +125,8 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot=None, 
         journal = RolloutJournal(journal_directory, copy.deepcopy(snapshot), copy.deepcopy(bindings), platform)
         if approval.plan_fingerprint != journal.fingerprint:
             raise ValueError()
+        if inspection_target_configuration is not None:
+            inspection=RolloutPhaseInspection(inspection_configuration,inspection_target_configuration,journal)
         consent = RolloutConsent(journal, clock=clock)
         adapter = SupervisorRolloutAdapter(journal, request, observe, preflight)
         standby = None
@@ -206,7 +210,7 @@ class OperatorManager:
         if self._stopping:
             raise ValueError('Operator is stopping')
         frozen = dict(bindings)
-        for key in ('snapshot', 'bindings', 'inspection_configuration', 'recovery_device_jids', 'backup_configuration'):
+        for key in ('snapshot', 'bindings', 'inspection_configuration', 'inspection_target_configuration', 'recovery_device_jids', 'backup_configuration'):
             if key in frozen:
                 frozen[key] = copy.deepcopy(frozen[key])
         if frozen.get('recovery_clients') is not None:

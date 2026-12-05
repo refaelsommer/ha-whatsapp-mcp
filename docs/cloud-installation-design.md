@@ -3401,3 +3401,26 @@ now runs both sides alongside real HA WebSocket and packaged lifecycle tests.
 Run `47473174502` passed on amd64/arm64, exact source
 `c6a693d9a60fa8e1c333f910b94e2516bffe96f6`, including all nine Node and seven
 admin cases. No live HA or plugin changes occurred.
+
+
+### Installation inspection panel — source implementation
+
+The maintenance panel now provides **Inspect installation** after a proposal has
+been reviewed. It displays a timestamped snapshot of installed/store versions,
+store availability and configuration comparison for Person A, Person B and the
+cloud gateway. Inspection is an explicit administrator read; it does not approve
+maintenance or establish WhatsApp cloud acceptance. Owner-only write controls and
+the uncertain-write restriction remain in effect.
+
+A new review, write, inspection failure, changed proposal or administrator identity
+clears the snapshot. A same-plan status refresh may retain the timestamped
+historical snapshot; use Inspect installation again for current observations.
+No automatic polling or retries were introduced. Errors remain generic.
+
+Validation: nine coordinator tests and three panel-build tests passed. An isolated
+browser using synthetic responses verified review-before-inspect, non-owner
+administrator access with approval disabled, exact read command packets, error
+redaction, recovery after error and identity-reset clearing. Desktop 1200px and
+mobile 390px screenshots were visually inspected; the mobile page had no
+horizontal overflow. No live Home Assistant or WhatsApp calls were made.
+This panel is source-only and has not been installed or published as an image.

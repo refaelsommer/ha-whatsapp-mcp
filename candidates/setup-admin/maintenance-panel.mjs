@@ -2,13 +2,13 @@ import { createSetupCoordinator } from './coordinator.mjs';
 const LABELS = {'person-a':'Person A','person-b':'Person B',gateway:'Cloud gateway'};
 const TEMPLATE = `<style>
 :host{display:block;margin-top:22px;color:#18343d;font:16px/1.5 system-ui,sans-serif}*{box-sizing:border-box}
-section{background:white;border:1px solid #d5e1e5;border-radius:14px;padding:24px}h2{font-size:21px;margin:0 0 12px}p{margin:0 0 14px}.muted{color:#526c75}
+section{background:white;border:1px solid #d5e1e5;border-radius:14px;padding:24px}h2{font-size:21px;margin:0 0 12px}h3{font-size:18px;margin:0 0 10px}.inspection{margin:20px 0;padding:18px;border:1px solid #d5e1e5;border-radius:10px;background:#f5f9fa}p{margin:0 0 14px}.muted{color:#526c75}
 .actions{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}button{border:0;border-radius:9px;padding:12px 18px;font:inherit;font-weight:650;background:#235e72;color:white;cursor:pointer}.secondary{background:#e7eff2;color:#18343d}button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus-visible{outline:3px solid #448fbb;outline-offset:3px}
 ul{padding:0;list-style:none}li{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid #e1e8eb}li span{overflow-wrap:anywhere}.state{color:#526c75;text-align:end}label{display:flex;gap:12px;align-items:start;cursor:pointer}input{width:20px;height:20px;flex:0 0 20px;margin-top:3px}#window{overflow-wrap:anywhere}#notice{margin-bottom:0} [hidden]{display:none!important}
 @media(max-width:760px){section{padding:20px}li{flex-direction:column;gap:4px}.state{text-align:start}.actions button{flex:1 1 160px}}
 </style><section><h2>Maintenance plan</h2><p class="muted">Review the server’s plan before approving app changes. WhatsApp recipient and source permissions stay separate.</p>
-<div class="actions"><button id="review">Review plan</button><button id="status" class="secondary">Refresh status</button></div>
-<div id="details" hidden><p id="window"></p><ul id="changes"></ul><p id="consent"></p>
+<div class="actions"><button id="review">Review plan</button><button id="status" class="secondary">Refresh status</button><button id="inspect" class="secondary">Inspect installation</button></div>
+<div id="details" hidden><p id="window"></p><ul id="changes"></ul><div id="inspection" class="inspection" hidden><h3>Installation snapshot</h3><p id="inspection-time" class="muted"></p><ul id="inspection-rows"></ul><p class="muted">This snapshot compares app versions and configuration with the reviewed plan. Approval and WhatsApp cloud acceptance remain separate checks.</p></div><p id="consent"></p>
 <label><input id="confirm" type="checkbox"><span>I approve these app changes during the displayed maintenance window.</span></label>
 <div class="actions"><button id="approve">Approve plan</button><button id="advance">Run next step</button><button id="revoke" class="secondary">Revoke consent</button><button id="reconcile" class="secondary">Recheck uncertain outcome</button></div>
 <p class="muted">Each step checks recovery and current state on the server. Rechecking an uncertain outcome does not resend the operation.</p></div>
@@ -16,7 +16,7 @@ ul{padding:0;list-style:none}li{display:flex;justify-content:space-between;gap:1
 export class MaintenanceReview extends HTMLElement {
   constructor() {
     super(); this.attachShadow({mode:'open'}); this._generation=0; this._busy=false;
-    this._uncertain=false; this._plan=null; this._status=null; this._confirmed=false; this._notice='';
+    this._uncertain=false; this._inspection=null; this._plan=null; this._status=null; this._confirmed=false; this._notice='';
   }
   set hass(value) {
     const old=this._hass; this._hass=value;
@@ -29,7 +29,7 @@ export class MaintenanceReview extends HTMLElement {
   _reset(){
     if(this._pendingWrite)this._uncertain=true;
     this._client?.close();this._client=null;this._generation++;this._busy=false;this._pendingWrite=false;
-    this._plan=null;this._status=null;this._confirmed=false;this._notice='';clearTimeout(this._timer);
+    this._inspection=null;this._plan=null;this._status=null;this._confirmed=false;this._notice='';clearTimeout(this._timer);
   }
   _canRead(){return this.isConnected&&this._hass?.user?.is_admin===true&&this._hass?.connection?.connected!==false&&typeof this._hass?.callWS==='function';}
   _owner(){return this._canRead()&&this._hass?.user?.is_owner===true;}
@@ -37,6 +37,7 @@ export class MaintenanceReview extends HTMLElement {
   _allowed(action){
     if(!this._canRead()||this._busy)return false;
     if(['review','status'].includes(action))return true;
+    if(action==='inspect')return !!this._plan;
     if(!this._owner()||this._uncertain||!this._plan)return false;
     if(action==='revoke')return this._status?.consent_active===true;
     if(!this._activeWindow())return false;
@@ -49,30 +50,32 @@ export class MaintenanceReview extends HTMLElement {
     if(!this._allowed(action))return;
     if(!this._client){const generation=this._generation;const callWS=this._hass.callWS.bind(this._hass);
       this._client=createSetupCoordinator(callWS,{canRead:()=>generation===this._generation&&this._canRead(),canWrite:()=>generation===this._generation&&this._owner()&&!this._uncertain});}
-    const generation=this._generation,write=!['review','status'].includes(action);
+    const generation=this._generation,write=!['review','status','inspect'].includes(action);
+    if(action!=='status')this._inspection=null;
     this._busy=true;this._pendingWrite=write;this._notice='Waiting for the server…';this._render();
     try{
       const response=await this._client[action]();
       if(generation!==this._generation)return;
+      if(action==='inspect'){this._inspection=response;this._notice='Inspection snapshot refreshed.';return;}
       const status=write?response.status:response;
       if(action==='review'){this._plan=response;this._confirmed=false;}
-      else if(this._plan&&['plan_fingerprint','approval_id','starts','expires'].some(k=>this._plan[k]!==status[k])){this._plan=null;this._confirmed=false;}
+      else if(this._plan&&['plan_fingerprint','approval_id','starts','expires'].some(k=>this._plan[k]!==status[k])){this._plan=null;this._inspection=null;this._confirmed=false;}
       this._status=status;
       this._notice=write?response.result.replaceAll('_',' '):'Server state refreshed. No operation was started by this read.';
       if(action==='approve'||action==='revoke')this._confirmed=false;
     }catch{
       if(generation!==this._generation)return;
       if(write)this._uncertain=true;
-      this._plan=null;this._confirmed=false;
+      this._plan=null;this._inspection=null;this._confirmed=false;
       this._notice='Request unavailable. Inspect server status before another action.';
     }finally{if(generation===this._generation){this._busy=false;this._pendingWrite=false;this._render();}}
   }
   _render(){
     if(!this.isConnected)return;
     if(!this.shadowRoot.firstChild){this.shadowRoot.innerHTML=TEMPLATE;
-      for(const action of ['review','status','approve','advance','revoke','reconcile'])this.shadowRoot.getElementById(action).addEventListener('click',()=>this._act(action));
+      for(const action of ['review','status','inspect','approve','advance','revoke','reconcile'])this.shadowRoot.getElementById(action).addEventListener('click',()=>this._act(action));
       this.shadowRoot.getElementById('confirm').addEventListener('change',e=>{this._confirmed=e.target.checked;this._render();});}
-    for(const action of ['review','status','approve','advance','revoke','reconcile'])this.shadowRoot.getElementById(action).disabled=!this._allowed(action);
+    for(const action of ['review','status','inspect','approve','advance','revoke','reconcile'])this.shadowRoot.getElementById(action).disabled=!this._allowed(action);
     const current=this._status?.components.find(row=>row.state!=='verified');
     this.shadowRoot.getElementById('advance').textContent=current?.state==='waiting'?'Check operation':current?.state==='verify'?'Verify app':this._status?.installation_observations_complete?'Verify installation':'Run next step';
     const plan=this._plan;this.shadowRoot.getElementById('details').hidden=!plan;
@@ -85,6 +88,17 @@ export class MaintenanceReview extends HTMLElement {
         text.textContent=`${LABELS[change.component]}: ${change.action.replaceAll('_',' ')} ${change.installed_version??'not installed'} → ${change.target_version}`;
         state.className='state';state.textContent=this._status?.components.find(r=>r.component===change.component)?.state??'unknown';li.append(text,state);list.append(li);}
       this.shadowRoot.getElementById('consent').textContent=this._status?.consent_active?'Consent is active. Each operation still requires server checks.':'No active consent for this plan.';
+    }
+    const inspection=this._inspection;
+    const showInspection=!!plan&&inspection?.plan_fingerprint===plan.plan_fingerprint;
+    this.shadowRoot.getElementById('inspection').hidden=!showInspection;
+    if(showInspection){
+      this.shadowRoot.getElementById('inspection-time').textContent=`Checked (UTC): ${new Date(inspection.observed_at*1000).toISOString().replace('T',' ').replace('.000Z','')}. Inspect again for a fresh snapshot.`;
+      const rows=this.shadowRoot.getElementById('inspection-rows');rows.replaceChildren();
+      for(const row of inspection.components){const li=document.createElement('li'),text=document.createElement('span'),state=document.createElement('span');
+        text.textContent=`${LABELS[row.component]}: installed ${row.installed_version}; store ${row.store_version}${row.available?'':' (unavailable)'}`;
+        state.className='state';state.textContent=row.configuration_matches_review?'Configuration matches review':'Configuration differs from review';
+        li.append(text,state);rows.append(li);}
     }
     this.shadowRoot.getElementById('notice').textContent=this._uncertain?'A write outcome is uncertain. This view allows reads only; an operator must inspect the persisted outcome.':!this._canRead()?'An active administrator connection is required.':this._notice||'No plan loaded. Review is read-only; only the HA owner can approve maintenance.';
     clearTimeout(this._timer);

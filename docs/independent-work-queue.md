@@ -1118,5 +1118,8 @@ or cloud-visible management method exists.
   tests pass locally and on both native runners in `47473174502`, exact source
   `c6a693d9a60fa8e1c333f910b94e2516bffe96f6`, alongside real HA access and
   packaged lifecycle checks.
-- [ ] Add the explicit inspection control/display to the setup panel and verify
-  it visually; do not represent the coordinator method alone as completed UI.
+- [x] Add the explicit inspection control/display to the setup panel. Synthetic
+  browser checks at 1200px and 390px confirm readable rows without overflow,
+  administrator-only reads, owner-only approval, error redaction and snapshot
+  reset on identity change. Nine coordinator and three panel-build tests pass.
+  Source only; no live HA installation or permission change.

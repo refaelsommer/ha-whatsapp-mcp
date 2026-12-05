@@ -40,6 +40,7 @@ class MaintenanceChild(PrivateChild):
         self._workers_confirmed=False
         self._held_confirmed=False
         self._reviewed_restart=reviewed_restart
+        self._restart_uncertain=False
         command = ['su-exec',f'{uid}:{gid}','python3','/maintenance_daemon.py','--account',account,'--drain-timeout','60','--track-runtime','--parent-control']
         identity={}
         if direct_identity:
@@ -65,6 +66,7 @@ class MaintenanceChild(PrivateChild):
         _timeout(timeout,10)
         with self._lock:
             self.check()
+            if self._restart_uncertain:raise MaintenanceError('Restart outcome requires review')
             if self._drain_confirmed:return
             deadline=time.monotonic()+timeout
             self._input(b'drain\n',deadline)
@@ -76,6 +78,7 @@ class MaintenanceChild(PrivateChild):
         _timeout(timeout,10)
         with self._lock:
             self.check()
+            if self._restart_uncertain:raise MaintenanceError('Restart outcome requires review')
             if not self._drain_confirmed:raise MaintenanceError('Admission closure must be acknowledged first')
             if self._workers_confirmed:return
             deadline=time.monotonic()+timeout
@@ -88,6 +91,7 @@ class MaintenanceChild(PrivateChild):
         _timeout(timeout,10)
         with self._lock:
             self.check()
+            if self._restart_uncertain:raise MaintenanceError('Restart outcome requires review')
             if not self._workers_confirmed:raise MaintenanceError('Worker confirmation required before hold')
             if self._held_confirmed:return
             deadline=time.monotonic()+timeout
@@ -100,12 +104,17 @@ class MaintenanceChild(PrivateChild):
         _id(maintenance_id);_evidence(evidence_digest);_timeout(timeout,10)
         with self._lock:
             self.check()
+            if self._restart_uncertain:raise MaintenanceError('Restart outcome requires review')
             if not self._reviewed_restart or not self._held_confirmed:
                 raise MaintenanceError('Reviewed restart not enabled or held')
             deadline=time.monotonic()+timeout
+            # A partial write or lost acknowledgement cannot be replayed using
+            # stale held/worker flags. Only clean acknowledgement clears this.
+            self._restart_uncertain=True
             self._input(('restart '+maintenance_id+' '+evidence_digest+'\n').encode('ascii'),deadline)
             self._ready(max(0,deadline-time.monotonic()),RESTART_RESERVED)
             self._drain_confirmed=False;self._workers_confirmed=False;self._held_confirmed=False
+            self._restart_uncertain=False
 
     def stop(self,timeout=45):
         _timeout(timeout,65,zero=True)

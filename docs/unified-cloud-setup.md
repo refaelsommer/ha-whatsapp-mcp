@@ -1454,7 +1454,12 @@ acknowledgements, `prepare_reviewed_restart(cycle, evidence_digest)` sends a bou
 private pipe command and waits for the atomic reservation acknowledgement. It
 then resets local phase flags for the next supervision cycle. Wrong phase, invalid
 fields, multiple commands in one frame and default non-opted-in startup reject
-the command. Lost acknowledgement must be reviewed, not blindly retried.
+the command. Before sending, the helper marks the outcome uncertain; only the
+exact successful acknowledgement clears it. A partial write or lost acknowledgement
+blocks repeat reservation and further drain/stopped/hold commands through that
+helper, so stale local flags cannot clear the new runtime. Explicit shutdown
+remains available; an unconfirmed reservation is retained as unknown on reopen.
+Lost acknowledgement must be reviewed, not blindly retried.
 
 The pipe is a trusted local process boundary, not owner authorization. Generated
 account/gateway parents do not opt in or start workers through this path yet.

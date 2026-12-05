@@ -84,6 +84,29 @@ class MaintenanceSupervisorTests(unittest.TestCase):
         with self.assertRaises(MaintenanceError):child.prepare_reviewed_restart('initial_setup','a'*64)
         self.assertTrue(child.stop())
 
+    def test_lost_restart_acknowledgement_denies_replay_and_keeps_unknown_runtime(self):
+        directory=self.root/'uncertain';initialize(directory,'gateway',{})
+        with patch('maintenance_supervisor.subprocess.Popen',side_effect=self.launcher(directory)):
+            child=MaintenanceChild('gateway',65532,65532,gateway=True,reviewed_restart=True)
+        child.request_drain();child.confirm_workers_stopped();child.hold_stopped_runtime()
+        original=child._ready
+        def lose_ack(*args):
+            original(*args)  # Real daemon committed the reservation.
+            raise MaintenanceError('Synthetic lost acknowledgement')
+        with patch.object(child,'_ready',side_effect=lose_ack):
+            with self.assertRaises(MaintenanceError):child.prepare_reviewed_restart('initial_setup','a'*64)
+        self.assertTrue(child._restart_uncertain)
+        with patch.object(child,'_input') as send:
+            for action in (lambda:child.prepare_reviewed_restart('initial_setup','a'*64),
+                           child.request_drain,child.confirm_workers_stopped,child.hold_stopped_runtime):
+                with self.assertRaises(MaintenanceError):action()
+            send.assert_not_called()
+        self.assertFalse(child.stop())
+        gate=MaintenanceGate(directory/'gate','gateway')
+        self.assertEqual((gate.status()['phase'],gate.status()['unknown']),('draining',1))
+        self.assertEqual(gate.db.execute('SELECT count(*) FROM supervision_runs').fetchone()[0],2)
+        gate.close()
+
     def test_gateway_lifecycle_only_actual_process_and_unknown_exit(self):
         for confirmed in (True,False):
             directory=self.root/('gateway-clean' if confirmed else 'gateway-uncertain')

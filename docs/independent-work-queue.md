@@ -7,6 +7,18 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Fixed restart-acknowledgement uncertainty: the parent helper latches uncertainty
+  before writing and clears it only after the exact acknowledgement. Failed
+  delivery/ack blocks replay and subsequent control commands, leaving shutdown
+  available. Real subprocess lost-ack test confirms one new reservation retained
+  as unknown and closed admission after shutdown/reopen. All 19 supervisor tests
+  passed locally; source remains opt-in and unconnected to live parents.
+- Native atomic release run `47529822793` at `8378b0b` passed ARM64/AMD64;
+  logs confirm atomic rollback, crash closure and controller ownership tests:
+  `/tmp/wa-atomic-restart-native-pass.log`.
+- Parent callback command native run `47529622686` at `a78287b` passed both
+  architectures; logs confirm all-role stdin preparation without activation:
+  `/tmp/wa-parent-callback-command-native-pass.log`.
 - Added opt-in reviewed restart reservation over the inherited parent pipe.
   Default startup remains disabled. Ordered held-state commands are bounded and
   acknowledgement resets phase flags; the controller starts no worker. Real

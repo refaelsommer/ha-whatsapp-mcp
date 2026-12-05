@@ -14,6 +14,7 @@ no questions or blocked status while independent work remains.
   rechecks consent before returning. It does not re-download archive bytes or
   claim a physical HA restore/live WhatsApp health. Focused regression passed 64
   tests. Production initializer wiring remains unfinished; no deployment.
+  Source `c2def23` is pushed; native validation is running as `47527062942`.
 - Current parent custody is now checked around backup/configuration continuity
   for all three roles, bound to exact journal/consent/approval, phase profiles and
   original-versus-replacement runtimes. Changed holds or approval deny the read;

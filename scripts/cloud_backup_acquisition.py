@@ -1,0 +1,148 @@
+"""Compose exact-copy review/download/verification with private crash cleanup.
+
+Trusted operator code supplies every binding and secret. No credential discovery,
+restore, live grant, MCP exposure or claim of usable recovery is provided here.
+"""
+from contextlib import contextmanager
+import fcntl
+import os
+from pathlib import Path
+import re
+import stat
+import uuid
+
+from cloud_backup_review import collect_backup_review
+from cloud_backup_worker import verify_backup_in_worker
+from supervisor_transport import SupervisorBackupReviewTransport
+from supervisor_backup_download import SupervisorBackupDownloadTransport
+
+
+class BackupAcquisitionError(ValueError):
+    pass
+
+
+_LOCK = '.backup-review.lock'
+_TEMP = re.compile(r'\.backup-review-[a-f0-9]{32}\.tar')
+
+
+def _private_file(info):
+    return (stat.S_ISREG(info.st_mode) and info.st_uid == os.geteuid()
+            and stat.S_IMODE(info.st_mode) == 0o600 and info.st_nlink == 1)
+
+
+@contextmanager
+def private_backup_stage(directory):
+    """Exclusive dedicated directory; reap only validated reserved stale files.
+
+    Caller owns the directory (0700). Keep the small lock file permanently so
+    simultaneous callers never lock different inodes. SIGKILL cleanup occurs on
+    next entry, not at crash time. No secure-erasure or power-loss claim.
+    """
+    root_fd = lock_fd = None
+    name = None
+    locked = False
+    created = False
+    try:
+        root = Path(directory)
+        if not root.is_absolute() or root != root.resolve(strict=True):
+            raise ValueError()
+        root_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        info = os.fstat(root_fd)
+        if (info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o700
+                or not stat.S_ISDIR(info.st_mode)):
+            raise ValueError()
+        def check_root():
+            current = root.lstat()
+            if ((current.st_dev, current.st_ino) != (info.st_dev, info.st_ino)
+                    or not stat.S_ISDIR(current.st_mode) or current.st_uid != os.geteuid()
+                    or stat.S_IMODE(current.st_mode) != 0o700):
+                raise ValueError()
+        lock_fd = os.open(_LOCK, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600, dir_fd=root_fd)
+        lock_info = os.fstat(lock_fd)
+        if not _private_file(lock_info):
+            raise ValueError()
+        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        locked = True
+        current_lock = os.stat(_LOCK, dir_fd=root_fd, follow_symlinks=False)
+        if (current_lock.st_dev, current_lock.st_ino) != (lock_info.st_dev, lock_info.st_ino):
+            raise ValueError()
+        entries = os.listdir(root_fd)
+        if len(entries) > 128:
+            raise ValueError()
+        stale = []
+        for entry in entries:
+            if entry == _LOCK:
+                continue
+            if not _TEMP.fullmatch(entry) or not _private_file(os.stat(entry, dir_fd=root_fd, follow_symlinks=False)):
+                raise ValueError()
+            stale.append(entry)
+        check_root()
+        for entry in stale:
+            os.unlink(entry, dir_fd=root_fd)
+        os.fsync(root_fd)
+        name = '.backup-review-' + uuid.uuid4().hex + '.tar'
+        fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=root_fd)
+        created = True
+        with os.fdopen(fd, 'wb') as sink:
+            check_root()
+            yield root / name, sink
+            check_root()
+    finally:
+        try:
+            if created:
+                os.unlink(name, dir_fd=root_fd)
+                os.fsync(root_fd)
+        finally:
+            if lock_fd is not None:
+                if locked:
+                    fcntl.flock(lock_fd, fcntl.LOCK_UN)
+                os.close(lock_fd)
+            if root_fd is not None:
+                os.close(root_fd)
+
+
+def acquire_backup_review(token, backup_slug, bindings, *, directory, location,
+                          created_after, created_before, password):
+    """Read one explicitly selected protected copy and return evidence after cleanup.
+
+    Requires operator-approved backup-read/key access. Internal HTTP and a hash
+    do not authenticate the server; trusted provisioning remains a separate gate.
+    Normal errors are redacted, and no result returns until staging is removed.
+    """
+    try:
+        if type(password) is not str or not 0 < len(password) <= 4096:
+            raise ValueError()
+        # Freeze caller bindings; neither network activity nor callbacks may
+        # substitute a different account/version between review and verification.
+        import copy
+        bound = copy.deepcopy(bindings)
+        metadata_io = SupervisorBackupReviewTransport(token, backup_slug)
+        def review():
+            return collect_backup_review(metadata_io, backup_slug, bound, location=location,
+                created_after=created_after, created_before=created_before)
+        with private_backup_stage(directory) as (path, sink):
+            before = review()
+            if before['protected'] is not True:
+                raise ValueError()
+            transport = SupervisorBackupDownloadTransport(token, backup_slug,
+                location=location, expected_size=before['size_bytes'])
+            copied = transport.download_to(sink)
+            sink.flush()
+            os.fsync(sink.fileno())
+            verified = verify_backup_in_worker(path, backup_slug, bound,
+                copied['archive_sha256'], password=password)
+            after = review()
+            if (before['metadata_digest'] != after['metadata_digest']
+                    or verified['archive_bytes'] != before['size_bytes']
+                    or copied['archive_bytes'] != before['size_bytes']
+                    or verified['archive_sha256'] != copied['archive_sha256']):
+                raise ValueError()
+            result = dict(result='backup_copy_read_verified', metadata_digest=after['metadata_digest'],
+                observed_at=after['observed_at'], archive_sha256=verified['archive_sha256'],
+                archive_bytes=verified['archive_bytes'], components=verified['components'],
+                authenticated_encryption_verified=verified['authenticated_encryption_verified'],
+                source_authenticated=False, recovery_verified=False, execution_authorized=False,
+                temporary_copy_removed=True, plaintext_written=False)
+        return result
+    except Exception:
+        raise BackupAcquisitionError('Bound backup acquisition unavailable or inconsistent') from None

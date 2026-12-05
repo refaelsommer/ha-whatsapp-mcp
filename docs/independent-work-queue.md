@@ -913,3 +913,10 @@ or cloud-visible management method exists.
 - [ ] Compose metadata review, private staging, download, resource-limited archive
   verification and metadata recheck; verify normal/error/crash cleanup before
   wiring any live acquisition or trusted recovery evidence.
+- [x] Implement acquisition composition and exclusive private staging: repeated
+  metadata, exact download/hash/size binding, worker verification, cleanup before
+  success, failure cleanup and next-entry orphan reaping. Six local cases pass;
+  the real HTTP/archive-worker composition is pending native CI.
+- [ ] Connect startup orphan reconciliation and trusted operator provisioning;
+  current acquisition code is not installed or exposed. Namespace deletion does
+  not establish physical media erasure or operational recovery.

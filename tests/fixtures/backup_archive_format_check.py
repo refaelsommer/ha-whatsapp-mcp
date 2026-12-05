@@ -120,6 +120,8 @@ def main():
                     assert validates(path)==[True]*3
                     assert validates(path,password='wrong-synthetic-password')==[False]*3
         good=root/'v3-gz.tar'
+        from backup_acquisition_check import check_acquisition
+        check_acquisition(good,PASSWORD,bindings)
         for truncated in (False,True):
             target=root/('truncated.tar' if truncated else 'corrupted.tar')
             damage(good,target,truncate=truncated)

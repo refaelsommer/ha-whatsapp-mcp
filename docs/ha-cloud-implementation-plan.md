@@ -5121,3 +5121,16 @@ the existing bridge, review, TLS, archive and process-limit checks. Pinned sourc
 review caught and corrected the MIME type to `application/tar`; superseded run
 `47457906475` was cancelled. No real Supervisor request, backup download or
 permission change occurred. Private staging and cleanup orchestration remain next.
+
+### Backup acquisition composition candidate
+
+Added `cloud_backup_acquisition.py`: protected-copy metadata review, fixed-location
+streaming, private 0600 staging, bounded worker verification, metadata recheck and
+cleanup before returning evidence. Dedicated 0700 storage is serialized with a
+permanent private lock; active work cannot be reaped by another invocation.
+Six local tests pass, including partial/failure cleanup, refusal to return success
+on cleanup failure and orphan reaping after an actual abrupt subprocess exit.
+The native fixture now joins actual HTTP transports, encrypted synthetic archive,
+real worker and cleanup. Native evidence is pending. Startup integration, trusted
+credentials/key provisioning and usable recovery remain unfinished. No HA access,
+new permissions, deployment, production version change or notification occurred.

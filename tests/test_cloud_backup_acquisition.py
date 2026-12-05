@@ -1,0 +1,96 @@
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+SCRIPTS=Path(__file__).resolve().parents[1]/'scripts'
+sys.path.insert(0,str(SCRIPTS))
+from cloud_backup_acquisition import acquire_backup_review, private_backup_stage, BackupAcquisitionError
+
+
+class AcquisitionTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        self.root=Path(self.tmp.name).resolve();self.root.chmod(0o700)
+        self.payload=b'synthetic-encrypted-placeholder';self.digest=hashlib.sha256(self.payload).hexdigest()
+        self.bound={r:dict(slug=r,version='fixture') for r in ('person-a','person-b','gateway')}
+        self.metadata=dict(protected=True,size_bytes=len(self.payload),metadata_digest='a'*64,observed_at=1)
+        self.calls=[]
+    def run_review(self, *, fail=None):
+        outer=self
+        class Download:
+            def __init__(self,*args,**kwargs):outer.calls.append(('download_init',args,kwargs))
+            def download_to(self,sink):
+                sink.write(outer.payload)
+                if fail=='download':raise OSError('private secret')
+                return dict(archive_sha256=outer.digest,archive_bytes=len(outer.payload))
+        def verify(path,slug,bound,digest,**kwargs):
+            outer.calls.append(('verify',slug,bound,digest))
+            self.assertEqual(path.read_bytes(),self.payload)
+            self.assertEqual(path.stat().st_mode & 0o777,0o600)
+            if fail=='worker':raise ValueError('private password')
+            return dict(archive_sha256=self.digest,archive_bytes=len(self.payload),components={},authenticated_encryption_verified=True)
+        snapshots=[dict(self.metadata),dict(self.metadata)]
+        if fail=='drift':snapshots[1]['metadata_digest']='b'*64
+        if fail=='unprotected':snapshots[0]['protected']=False
+        with patch('cloud_backup_acquisition.SupervisorBackupReviewTransport'),patch('cloud_backup_acquisition.collect_backup_review',side_effect=snapshots),patch('cloud_backup_acquisition.SupervisorBackupDownloadTransport',Download),patch('cloud_backup_acquisition.verify_backup_in_worker',verify):
+            return acquire_backup_review('x'*32,'fixture',self.bound,directory=self.root,location=None,created_after=1,created_before=2,password='synthetic-password')
+    def assert_clean(self):
+        self.assertEqual([p.name for p in self.root.iterdir()],['.backup-review.lock'])
+    def test_composes_hash_binding_and_removes_success_copy(self):
+        result=self.run_review();self.assert_clean()
+        self.assertTrue(result['temporary_copy_removed']);self.assertFalse(result['recovery_verified'])
+        self.assertNotIn('password',json.dumps(result));self.assertNotIn(str(self.root),json.dumps(result))
+        self.assertEqual(self.calls[1],('verify','fixture',self.bound,self.digest))
+    def test_removes_partial_worker_and_metadata_failures(self):
+        for failure in ('download','worker','drift','unprotected'):
+            with self.subTest(failure=failure),self.assertRaises(BackupAcquisitionError) as error:self.run_review(fail=failure)
+            self.assertEqual(str(error.exception),'Bound backup acquisition unavailable or inconsistent');self.assert_clean()
+    def test_cleanup_failure_cannot_return_success(self):
+        original=os.unlink
+        def refuse_stage(path,**kwargs):
+            if str(path).endswith('.tar'):
+                raise OSError('private cleanup detail')
+            return original(path,**kwargs)
+        with patch('cloud_backup_acquisition.os.unlink',side_effect=refuse_stage):
+            with self.assertRaises(BackupAcquisitionError) as error:self.run_review()
+        self.assertEqual(str(error.exception),'Bound backup acquisition unavailable or inconsistent')
+        self.assertEqual(len([p for p in self.root.iterdir() if p.suffix=='.tar']),1)
+        with private_backup_stage(self.root):pass
+        self.assert_clean()
+
+    def test_active_stage_cannot_be_reaped(self):
+        with private_backup_stage(self.root) as (path,sink):
+            sink.write(b'active');sink.flush()
+            with self.assertRaises(BlockingIOError):
+                with private_backup_stage(self.root):pass
+            self.assertEqual(path.read_bytes(),b'active')
+        self.assert_clean()
+    def test_crashed_stage_reaped_on_next_entry(self):
+        code='import sys,os;sys.path.insert(0,sys.argv[1]);from cloud_backup_acquisition import private_backup_stage\nwith private_backup_stage(sys.argv[2]) as (path,sink):\n sink.write(b"synthetic abandoned bytes");sink.flush();os._exit(7)'
+        child=subprocess.run([sys.executable,'-B','-c',code,str(SCRIPTS),str(self.root)],capture_output=True)
+        self.assertEqual(child.returncode,7)
+        stale=[p for p in self.root.iterdir() if p.suffix=='.tar'];self.assertEqual(len(stale),1)
+        with private_backup_stage(self.root) as (path,sink):
+            self.assertFalse(stale[0].exists());self.assertTrue(path.exists())
+        self.assert_clean()
+    def test_unsafe_directory_and_foreign_entries_are_preserved(self):
+        foreign=self.root/'unrelated';foreign.write_bytes(b'keep')
+        with self.assertRaises(ValueError):
+            with private_backup_stage(self.root):pass
+        self.assertEqual(foreign.read_bytes(),b'keep');foreign.unlink()
+        link=self.root/('.backup-review-'+'a'*32+'.tar');link.symlink_to('/nonexistent')
+        with self.assertRaises(ValueError):
+            with private_backup_stage(self.root):pass
+        self.assertTrue(link.is_symlink());link.unlink()
+        self.root.chmod(0o755)
+        with self.assertRaises(ValueError):
+            with private_backup_stage(self.root):pass
+
+
+if __name__=='__main__':unittest.main()

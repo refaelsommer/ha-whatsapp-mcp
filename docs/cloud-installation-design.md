@@ -2540,3 +2540,40 @@ five transport tests passing on each. Source review corrected the expected MIME
 type to Supervisor's `application/tar` before this accepted run; the superseded
 run `47457906475` was cancelled and is not acceptance evidence. No real backup
 was downloaded.
+
+### Private backup acquisition composition (candidate, native check pending)
+
+`cloud_backup_acquisition.acquire_backup_review` combines explicit named-backup
+metadata reads, the exact-copy downloader, the real bounded archive worker and
+repeated metadata review. It accepts only a protected selected copy and an
+explicit password, freezes the three app bindings, compares the before/after
+metadata digest, and checks the downloaded/verified hash and size. Credentials
+are supplied by trusted operator code; no tokens or keys are discovered or saved.
+The report remains non-authoritative: internal HTTP is not authenticated server
+provenance, and a readable archive is not proof of usable recovery.
+
+The caller supplies a dedicated, canonical, owner-only 0700 staging directory.
+An owner-only 0600 permanent lock file serializes reviews; it must not be deleted
+while the service is running. Temporary archives use random reserved filenames,
+0600 permissions and exclusive creation. File I/O is anchored to the directory
+FD; renamed/replaced roots, unsafe entries, links and foreign files cause refusal.
+Only validated reserved stale files are removed, under the exclusive lock, before
+another acquisition. Another active review fails immediately without reaping its
+file. The staging directory must not contain unrelated files.
+
+The result is released only after the temporary archive is closed, removed and
+the directory synchronized. Download, worker and metadata failures also remove
+the partial copy. A cleanup error suppresses success. Abrupt process exit leaves
+an orphan that is reaped at the **next invocation**, not immediately; a deployment
+startup hook must invoke reconciliation before serving operator requests. The
+small lock remains, containing no archive data or credentials. This is namespace
+cleanup, not secure erasure, backup/snapshot removal or proof against power-loss
+remanence. Blocked filesystem I/O remains outside socket deadline guarantees.
+
+Six local cases cover composition, partial/error cleanup, cleanup failure,
+concurrent ownership, a real abruptly exiting subprocess, and refusal to remove
+foreign/symlink entries. Native CI additionally exercises HTTP metadata/download
+through the real worker with a synthetic protected v3 archive. Results are pending;
+no production staging root, password or backup was accessed. Live authorization,
+trusted provisioning, startup reconciliation and supported restore acceptance
+remain separate unfinished work.

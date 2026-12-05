@@ -7871,3 +7871,22 @@ run `47498262488` uses that same pre-fix workflow and is not success evidence.
 Parent entrypoint integration, trusted installer credential provisioning, operator
 configuration/wiring and final recovery/production acceptance remain incomplete.
 No live service activated, grants changed or HA notifications sent.
+
+
+### Recovery-aware parent lifecycle hooks
+
+Managed account polling now accepts an explicitly owned recovery service, checks
+its listener in active and held states, and closes it before the status owner
+exits. Account and gateway shutdown attempt recovery cleanup before observation
+and controller cleanup; a failed recovery close suppresses clean-worker
+confirmation and resource release while still attempting other owner shutdowns.
+The optional argument preserves existing startup behavior. Parent entrypoint
+creation/loading of this service is still pending; these hooks alone do not enable
+it or claim completed startup integration.
+
+The full local suite at `040337c` passed: 1,026 tests, 75 platform-specific skips
+(`/tmp/wa-recovery-service-suite.log`). With these lifecycle changes, 18 managed
+runtime tests, seven gateway ownership tests and eight assembled managed-entrypoint
+tests pass. Native service validation `47498503176` remains in progress. Continue
+explicit startup/configuration composition, then final trusted installer wiring.
+No live integrations, recipient permissions, tunnels or HA notifications changed.

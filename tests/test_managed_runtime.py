@@ -24,6 +24,29 @@ class ManagedRuntimeTests(unittest.TestCase):
         owner.close.side_effect=lambda:order.append('owner')
         return order,controller,publisher,media,backend,owner
 
+    def test_recovery_stops_before_status_owner_and_failure_blocks_release(self):
+        for failed in (False,True):
+            order,c,p,m,b,o=self.fixture();recovery=Mock()
+            def close():
+                order.append('recovery')
+                if failed:raise RuntimeError('worker still alive')
+            recovery.close.side_effect=close
+            if failed:
+                with self.assertRaises(MaintenanceError):
+                    finish_managed_children(c,p,m,b,o,recovery_service=recovery)
+                c.confirm_workers_stopped.assert_not_called();o.close.assert_not_called()
+            else:
+                finish_managed_children(c,p,m,b,o,recovery_service=recovery)
+                o.close.assert_called_once()
+            self.assertLess(order.index('recovery'),order.index('controller'))
+
+    def test_recovery_listener_failure_stops_active_parent_polling(self):
+        order,c,p,m,b,o=self.fixture();recovery=Mock()
+        recovery.check.side_effect=RuntimeError('listener lost')
+        with self.assertRaises(RuntimeError):
+            wait_managed_backend(b,c,p,threading.Event(),m,recovery_service=recovery)
+        recovery.check.assert_called_once()
+
     def test_drain_first_controller_wait_and_owner_release_last(self):
         order,c,p,m,b,o=self.fixture();finish_managed_children(c,p,m,b,o)
         self.assertEqual(order,['drain','publisher','media','backend','backend-exited','confirmed','controller','owner'])

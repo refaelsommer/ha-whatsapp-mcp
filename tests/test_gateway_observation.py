@@ -52,6 +52,21 @@ class GatewayObservationTests(unittest.TestCase):
         service.close.assert_called_once();o.close.assert_called_once();c.stop.assert_called_once()
         child.terminate.assert_called_once();c.confirm_workers_stopped.assert_not_called();cert.cleanup.assert_not_called()
 
+    def test_recovery_cleanup_order_and_failure_retains_resources(self):
+        for failed in (False,True):
+            owner,c,o,cert=self.fixture();order=[];service=Mock()
+            def close():
+                order.append('recovery')
+                if failed:raise RuntimeError('worker retained')
+            service.close.side_effect=close
+            o.close.side_effect=lambda:order.append('observer')
+            c.stop.side_effect=lambda:order.append('controller') or True
+            if failed:
+                with self.assertRaises(MaintenanceError):owner.close([],None,cert,recovery_service=service)
+                c.confirm_workers_stopped.assert_not_called();cert.cleanup.assert_not_called()
+            else:owner.close([],None,cert,recovery_service=service)
+            self.assertEqual(order,['recovery','observer','controller'])
+
     def test_standby_checks_clean_routes_and_retains_observer_until_final_close(self):
         owner,c,o,cert=self.fixture();child=Mock();child.poll.return_value=None;child.wait.return_value=0
         owner.standby([child],None)

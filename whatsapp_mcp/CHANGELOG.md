@@ -1,3 +1,7 @@
+## 0.0.9
+
+- Add owner-issued approval references for invoked chats on explicitly configured native account routes. Dot can record the approved chat for bounded reads and text replies. The worker applies the approval at startup.
+
 ## 0.0.8
 
 - Package the offline migration commands for reserved accounts and their Drive receipts. Support account-specific media coordinators, recipient grants, identity checks and write preflight. Existing accounts require an explicit import.

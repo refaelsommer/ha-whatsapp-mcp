@@ -3236,7 +3236,9 @@ Provisioning does not distribute the operator credential/CA binding or attest th
 running image; those installer steps remain separate.
 
 Local non-root denial and actual in-memory TLS/IP tests pass; five root-only
-cases require native execution. Native acceptance is pending. The gateway native
-fixture now uses this initializer rather than hand-writing its root observation
+cases passed natively in run `47470652228` on amd64 and arm64, exact source
+`4bf57e520d749b707f2f1b540cad41db1cf53b6d`: all seven provisioning cases and the
+assembled gateway composition passed. The gateway native fixture now uses this
+initializer rather than hand-writing its root observation
 configuration, then exercises the existing real TLS/status/lifecycle path.
 No live Home Assistant files or credentials were created or changed.

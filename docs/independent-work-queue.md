@@ -1080,6 +1080,8 @@ or cloud-visible management method exists.
 
 - [x] Implement exclusive root observation-file provisioning with in-memory TLS
   identity verification, independent secrets and refusal to repair partial state.
-  Two local cases pass; five root cases and gateway composition pending native CI.
+  Two local cases pass. All seven cases and gateway composition passed natively
+  on amd64/arm64 in `47470652228`, exact source
+  `4bf57e520d749b707f2f1b540cad41db1cf53b6d`.
 - [ ] Wire explicit provisioning into the reviewed installer transaction and
   distribute private endpoint/CA/token bindings without exposing credentials.

@@ -22,6 +22,7 @@ no questions or blocked status while independent work remains.
   validation passed in the TLS test. Gateway hook, provisioning/consent/evidence,
   new artifacts and live acceptance remain unfinished. Full local regression is
   running in session `11957`, output `/tmp/wa-account-resume-hook-full-suite.log`.
+  Source `b18d60f` is pushed; native run `47534904520` was dispatched.
 
 - Found that publisher startup transfers/closes the parent event socket, so a
   restart cannot reuse it. Added explicit one-use clean-stop replacement with

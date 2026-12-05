@@ -1,3 +1,7 @@
+## 0.0.5
+
+- Display the WhatsApp MCP icon in the HA app store, app details and account dashboard.
+
 ## 0.0.4
 
 - Delete a dashboard-managed account during QR setup or after linking, with two confirmations and cleanup isolated to its account slot.

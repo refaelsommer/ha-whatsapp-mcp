@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+<img src="whatsapp_mcp/icon.png" width="96" height="96" alt="Codex connected to WhatsApp through MCP">
+
 The [single-app dashboard migration plan](docs/multi-account.md) tracks the next architecture and its acceptance tests.
 
 **New Dot setup:** Start with [First connection from a new Dot](docs/dot-operating-guide.md#first-connection-from-a-new-dot) for account selection, tool discovery, invocation handling, and file transfer.

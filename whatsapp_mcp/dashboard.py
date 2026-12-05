@@ -1,4 +1,5 @@
 """Supervisor ingress dashboard for the single-app pairing candidate."""
+from pathlib import Path
 import hmac
 import secrets
 import subprocess
@@ -91,6 +92,8 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
 
     def do_GET(self):
         path = self.path.partition('?')[0]
+        if path == '/icon.png':
+            return self.reply(200, Path(__file__).with_name('icon.png').read_bytes(), 'image/png')
         if path == '/':
             accounts = self.server.accounts.list()
             with ThreadPoolExecutor(max_workers=10) as pool:
@@ -113,7 +116,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
 <style>*{{box-sizing:border-box}}body{{background:#f4f7f5;color:#17392f;font:16px system-ui;margin:0}}
 main{{max-width:760px;margin:auto;padding:clamp(16px,5vw,48px)}}article,form{{background:white;border:1px solid #cbdad3;padding:18px;border-radius:12px;margin:12px 0}}
 h1,h2{{margin:.3em 0}}label,input{{display:block}}input,button{{padding:10px;border:1px solid #93aa9e;border-radius:6px;margin-top:8px;font:inherit;max-width:100%}}
-button{{background:#12523d;color:white}}a{{color:#12523d}}</style><main><h1>WhatsApp accounts</h1>
+button{{background:#12523d;color:white}}a{{color:#12523d}}</style><main><header style="display:flex;align-items:center;gap:12px"><img src="icon.png" alt="" width="48" height="48" style="border-radius:10px"><h1>WhatsApp accounts</h1></header>
 <p>Dashboard running · {self.server.tunnel.status() if self.server.tunnel else "Shared tunnel disabled"} · {len(accounts)} of 10 account slots used</p>{''.join(rows)}{form}</main></html>''')
         if path.startswith('/delete/'):
             ref = path.removeprefix('/delete/')

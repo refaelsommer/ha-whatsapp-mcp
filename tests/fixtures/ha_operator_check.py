@@ -419,11 +419,15 @@ async def check_operator(hass, snapshot, bindings):
             'c'*32,parent.call) for role,parent in replacement_parents.items()}
         before=copy.deepcopy(inspection_config);after=copy.deepcopy(target_config)
         before['expected_profiles']={r:c.profile_digest for r,c in observation_clients.items()}
-        state=await hass.async_add_executor_job(lambda:original(**dict(recovery_args,
-            journal_directory=root/'replacement-wiring',standby_bindings=None,
-            standby_clients=replacement_clients,standby_callbacks=callback_bindings,
-            backup_configuration=backup_configuration,inspection_configuration=before,
-            inspection_target_configuration=after)))
+        with patch('cloud_installation_inspection.load_operator_inventory',return_value=Mock(side_effect=forbidden)), \
+             patch('cloud_installation_inspection.load_operator_docker',return_value=Mock()), \
+             patch('cloud_installation_inspection.load_operator_health',return_value={r:Mock() for r in COMPONENTS[:2]}), \
+             patch('cloud_installation_inspection.open_preservation_collector',return_value=preservation):
+            state=await hass.async_add_executor_job(lambda:original(**dict(recovery_args,
+                journal_directory=root/'replacement-wiring',standby_bindings=None,
+                standby_clients=replacement_clients,standby_callbacks=callback_bindings,
+                backup_configuration=backup_configuration,inspection_configuration=before,
+                inspection_target_configuration=after)))
         try:
             assert state.controller._replacement_standby is not None
             saved_client=replacement_clients['person-a'];replacement_clients['person-a']=None

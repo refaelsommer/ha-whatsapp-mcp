@@ -7,6 +7,18 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Native HA lifecycle run `47526227506` at `b5e4858` failed on both architectures
+  in the new replacement-wiring fixture: that fixture left private provider
+  loaders unmocked and attempted to open synthetic `/private/...` paths. The
+  initializer denied startup; no replacement lifecycle pass is claimed. The
+  fixture now scopes synthetic providers around construction, matching the
+  earlier inspection fixture. Compilation and 17 focused controller/build tests
+  passed locally; the corrected native HA fixture still requires execution.
+  Failure log: `/tmp/wa-ha-replacement-wiring-failure.log`.
+- Integrated all-role replacement control-path run `47525973200` at `a7ccca9`
+  passed ARM64 and AMD64. Both logs confirm the full synthetic identity,
+  callback and durable dispatch round trip without duplicate requests. Log:
+  `/tmp/wa-integrated-replacement-native-pass.log`.
 - Private rollout observations now explicitly distinguish maintenance readiness
   from live `healthy` evidence. Exact held-mode fields preserve artifact/config
   checks and existing executor approval/backup/quiescence gates, without claiming

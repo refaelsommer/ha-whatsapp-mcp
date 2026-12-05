@@ -39,6 +39,12 @@ class ParentStandbyRequests:
         self._phase = 'idle'
         self._closed = False
 
+    def verify_binding(self, account, profile_digest):
+        """Validate against the owning parent's loaded observation profile."""
+        with self._lock:
+            if self._closed or account != self._account or profile_digest != self._profile:
+                raise StandbyRequestError('Parent standby binding mismatch')
+
     @property
     def event(self):
         """For the owning parent loop only; clearing it is never a resume action."""

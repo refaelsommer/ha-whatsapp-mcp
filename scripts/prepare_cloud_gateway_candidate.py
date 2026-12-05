@@ -3,7 +3,7 @@ import argparse
 from pathlib import Path
 import shutil
 
-from prepare_cloud_account_candidate import replace_once, ensure_config_fields
+from prepare_cloud_account_candidate import replace_once, ensure_config_fields, wire_standby_owner
 
 
 def prepare_gateway(repo, output, *, setup_panel=False):
@@ -68,7 +68,7 @@ def prepare_gateway(repo, output, *, setup_panel=False):
     observer_files = ('gateway_observation.py','maintenance_supervisor.py','maintenance_daemon.py','private_child.py')
     observer_scripts = ('cloud_maintenance_gate.py','cloud_maintenance_client.py','cloud_maintenance_config.py',
         'cloud_maintenance_rpc.py','cloud_maintenance_controller.py','cloud_maintenance_provision.py',
-        'cloud_maintenance_status.py','cloud_maintenance_status_config.py','cloud_account_observation.py',
+        'cloud_maintenance_status.py','cloud_maintenance_status_config.py','cloud_standby_request.py','cloud_account_observation.py',
         'cloud_observation_server.py','cloud_observation_transport.py','cloud_observation_service.py',
         'cloud_observation_startup.py','cloud_account_state_reader.py','cloud_protected_inventory.py','cloud_protected_files.py')
     for name in observer_files:shutil.copy(repo/'candidates'/name,output/name)
@@ -108,10 +108,12 @@ def prepare_gateway(repo, output, *, setup_panel=False):
         '        while all(child.poll() is None for child in children):\n'
         '            if standby_requested is not None and standby_requested.is_set():\n'
         f'                observation.standby(children,{panel_arg})\n'
+        '                if standby_requests is not None:standby_requests.mark_held()\n'
         '                while not stopping:\n'
         '                    observation.check()\n'
         '                    time.sleep(.25)\n'
         '                return 0\n')
+    source = wire_standby_owner(source, 'gateway')
     compile(source, str(output / 'run.py'), 'exec')
     (output / 'run.py').write_text(source)
     config = (output / 'config.yaml').read_text()

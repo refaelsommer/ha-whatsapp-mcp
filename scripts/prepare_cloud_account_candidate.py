@@ -40,6 +40,34 @@ def ensure_config_fields(text, section, fields):
     return text[:start] + ''.join(missing) + text[start:]
 
 
+def wire_standby_owner(source, role):
+    source = replace_once(source, 'def main(*, observation_binding=None, standby_requested=None):',
+        'def _run_parent(*, observation_binding=None, standby_requested=None, standby_requests=None):')
+    guard = "        if standby_requested is not None and not observation_artifact:"
+    source = replace_once(source, guard,
+        f"        if standby_requests is not None:standby_requests.verify_binding('{role}', observation_artifact)\n" + guard)
+    # Invalidate status before the existing cleanup can tear down its evidence.
+    cleanup = '    finally:\n        if observation is not None:' if role == 'gateway' else '    finally:\n        try:\n            finish_managed_children('
+    source = replace_once(source, cleanup,
+        cleanup.replace('    finally:\n', '    finally:\n        if standby_requests is not None:standby_requests.close()\n', 1))
+    wrapper = """
+def main(*, observation_binding=None, standby_requested=None, standby_requests=None):
+    if standby_requests is not None:
+        from cloud_standby_request import ParentStandbyRequests
+        if type(standby_requests) is not ParentStandbyRequests or standby_requested is not None:
+            raise ValueError('Invalid parent standby owner')
+        standby_requested = standby_requests.event
+    try:
+        return _run_parent(observation_binding=observation_binding,
+            standby_requested=standby_requested, standby_requests=standby_requests)
+    finally:
+        if standby_requests is not None:standby_requests.close()
+
+"""
+    marker = source.index('\nif __name__')
+    return source[:marker] + '\n' + wrapper + source[marker:]
+
+
 def prepare(repo, output, account, revision, *, reactions=False):
     if account not in ('a', 'b') or not re.fullmatch(r'[a-f0-9]{40}', revision):
         raise ValueError('Invalid candidate build identity')
@@ -65,7 +93,7 @@ def prepare(repo, output, account, revision, *, reactions=False):
     for name in ('cloud_maintenance_gate.py', 'cloud_maintenance_client.py', 'cloud_maintenance_config.py',
                  'cloud_maintenance_rpc.py', 'cloud_maintenance_controller.py', 'cloud_maintenance_provision.py',
                  'cloud_maintenance_status.py', 'cloud_maintenance_status_config.py',
-                 'cloud_account_observation.py', 'cloud_observation_server.py', 'cloud_observation_transport.py',
+                 'cloud_standby_request.py', 'cloud_account_observation.py', 'cloud_observation_server.py', 'cloud_observation_transport.py',
                  'cloud_observation_service.py', 'cloud_observation_startup.py', 'cloud_account_state_reader.py',
                  'cloud_protected_inventory.py', 'cloud_protected_files.py'):
         shutil.copy(repo / 'scripts' / name, media_dir / name)
@@ -195,6 +223,9 @@ def prepare(repo, output, account, revision, *, reactions=False):
         "        if standby_requested is not None and not observation_artifact:\n            raise ValueError('Standby requires bound observation')\n        if maintenance_enabled:\n            signal.signal")
     entrypoint = replace_once(entrypoint, 'managed_stop, media_child, observation=observation) if maintenance_enabled',
         'managed_stop, media_child, observation=observation, standby_requested=standby_requested) if maintenance_enabled')
+    entrypoint = replace_once(entrypoint, 'standby_requested=standby_requested) if maintenance_enabled',
+        'standby_requested=standby_requested, standby_requests=standby_requests) if maintenance_enabled')
+    entrypoint = wire_standby_owner(entrypoint, 'person-'+account)
     compile(entrypoint, str(output / 'run.py'), 'exec')
     (output / 'run.py').write_text(entrypoint)
     config = (output / 'config.yaml').read_text()

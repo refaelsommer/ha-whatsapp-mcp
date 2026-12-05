@@ -4,15 +4,24 @@ from cloud_maintenance_gate import MaintenanceError
 from media_supervisor import finish_media_children
 
 
-def wait_managed_backend(backend, controller, publisher, stop, media=None, *, observation=None, standby_requested=None):
+def wait_managed_backend(backend, controller, publisher, stop, media=None, *, observation=None, standby_requested=None, standby_requests=None):
     if standby_requested is not None and (type(standby_requested) is not threading.Event or observation is None):
         raise MaintenanceError('Standby requires an explicit parent event and observation')
+    if standby_requests is not None:
+        from cloud_standby_request import ParentStandbyRequests
+        if type(standby_requests) is not ParentStandbyRequests or standby_requests.event is not standby_requested:
+            raise MaintenanceError('Standby request owner mismatch')
     while backend.poll() is None:
         if stop.is_set(): return 0
         controller.check()
         if observation is not None:observation.check()
         if standby_requested is not None and standby_requested.is_set():
-            enter_managed_standby(controller,publisher,media,backend,observation=observation)
+            try:
+                enter_managed_standby(controller,publisher,media,backend,observation=observation)
+                if standby_requests is not None:standby_requests.mark_held()
+            except Exception:
+                if standby_requests is not None:standby_requests.mark_failed()
+                raise
             # Do not poll/restart stopped workers. Only final stop or ownership
             # failure exits this state; an expired request never resumes work.
             while not stop.is_set():

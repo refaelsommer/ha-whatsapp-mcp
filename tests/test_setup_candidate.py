@@ -13,6 +13,8 @@ sys.path.insert(0,str(Path(__file__).parents[1]/'candidates'))
 from prepare_cloud_gateway_candidate import prepare_gateway
 from setup_view import gateway_page
 from cloud_maintenance_gate import MaintenanceError
+from cloud_standby_request import StandbyRequestError
+from standby_fixture import accepted_standby
 
 
 class SetupCandidateTests(unittest.TestCase):
@@ -77,7 +79,7 @@ class SetupCandidateTests(unittest.TestCase):
 
     def test_generated_gateway_standby_waits_without_restarting_routes(self):
         for panel_enabled in (False,True):
-            for lost in (False,True):
+            for lost in (False,True,'binding'):
                 with tempfile.TemporaryDirectory() as directory:
                     output=Path(directory)/'gateway';prepare_gateway(Path(__file__).parents[1],output,setup_panel=panel_enabled)
                     spec=importlib.util.spec_from_file_location('standby_gateway_fixture',output/'run.py')
@@ -85,21 +87,27 @@ class SetupCandidateTests(unittest.TestCase):
                     options={f'person_{a}_{field}':value for a in ('a','b') for field,value in
                              [('tunnel_id','tunnel_'+a*32),('runtime_key','PRIVATE_'+a)]}
                     binding=dict(version=1,account='gateway',artifact_digest='a'*64,features={})
-                    request=threading.Event();request.set();handlers={};children=[];held=[]
+                    requests,status=accepted_standby('gateway',('b' if lost=='binding' else 'a')*64)
+                    request=requests.event;handlers={};children=[];held=[]
                     owner=Mock();panel=Mock()
                     def launch(*args,**kwargs):
                         child=Mock();child.poll.return_value=None;children.append(child);return child
                     def standby(routes,view):
                         self.assertEqual(routes,children);self.assertIs(view,panel if panel_enabled else None)
+                        self.assertEqual(status()['phase'],'requested')
                         for child in children:child.poll.return_value=0
                         request.clear();held.append(True)
                     owner.standby.side_effect=standby
                     def check():
                         if held:
+                            self.assertEqual(status()['phase'],'held')
                             owner.close.assert_not_called()
                             if lost:raise MaintenanceError('fixture observer loss')
                             handlers[module.signal.SIGTERM]()
                     owner.check.side_effect=check
+                    def closing(*args,**kwargs):
+                        with self.assertRaises(StandbyRequestError):status()
+                    owner.close.side_effect=closing
                     with ExitStack() as stack:
                         stack.enter_context(patch.object(module.Path,'read_text',return_value=json.dumps(options)))
                         stack.enter_context(patch.object(module.signal,'signal',side_effect=lambda key,fn:handlers.__setitem__(key,fn)))
@@ -110,9 +118,15 @@ class SetupCandidateTests(unittest.TestCase):
                         if panel_enabled:
                             stack.enter_context(patch.object(module,'SetupChild',return_value=panel))
                             stack.enter_context(patch.object(module,'check_private_storage'))
+                        if lost=='binding':
+                            self.assertEqual(module.main(observation_binding=binding,standby_requests=requests),1)
+                            with self.assertRaises(StandbyRequestError):status()
+                            spawn.assert_not_called();owner.standby.assert_not_called()
+                            continue
                         if lost:
-                            with self.assertRaises(MaintenanceError):module.main(observation_binding=binding,standby_requested=request)
-                        else:self.assertEqual(module.main(observation_binding=binding,standby_requested=request),0)
+                            with self.assertRaises(MaintenanceError):module.main(observation_binding=binding,standby_requests=requests)
+                        else:self.assertEqual(module.main(observation_binding=binding,standby_requests=requests),0)
+                        with self.assertRaises(StandbyRequestError):status()
                         self.assertEqual(spawn.call_count,3);owner.standby.assert_called_once();owner.close.assert_called_once()
                         self.assertEqual(owner.close.call_args.kwargs['failure_pending'],lost)
                         owner.close.call_args.args[2].cleanup()

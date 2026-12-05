@@ -1424,7 +1424,34 @@ Twelve coordinator, ten controller and three panel-build tests passed locally.
 Synthetic desktop (1200×1000) and mobile (390×844) visual checks passed with no
 horizontal overflow; owner, configured-provider and pending-operation button
 guards were exercised. The isolated browser and local preview were closed.
-Native run `47482489011` is validating this panel extension on source
-`fcf6edc258d05001ba194a5ca06a43da1824d66c`; no result is claimed yet. Authenticated parent
+Native run `47482489011` passed on ARM64 and AMD64 for source
+`fcf6edc258d05001ba194a5ca06a43da1824d66c`, including all twelve coordinator tests
+and actual HA owner/schema, startup-binding and no-resend checks. Authenticated parent
 transport/provisioning, lifecycle progress callbacks and installed HA acceptance
 remain required.
+
+
+## Parent request lifecycle integration — source only
+
+Generated Person A/B and gateway parents now accept an optional server-owned
+`ParentStandbyRequests` instance. The entry point requires the exact handler type,
+rejects a simultaneous external event, and validates account/profile against its
+loaded observation binding before starting workers. Account mode must still be
+managed. The handler is packaged with each candidate; no option or listener
+constructs it automatically.
+
+The account wait loop and gateway parent mark the accepted request held only
+after the existing clean-worker-exit and controller-hold sequence returns.
+Final cleanup closes the request channel **before** dismantling the observation
+and controller; the outer wrapper also closes it on early return or startup
+failure. Closing never clears the request event or resumes workers. This is
+local lifecycle evidence, not rollout permission or production acceptance.
+
+Local coverage: eight generated-account tests (both accounts, successful hold,
+failed acknowledgement and wrong-profile startup), five gateway assembly tests
+(with/without panel, observer loss, wrong profile and status denial during
+cleanup), fourteen parent-handler tests and fifteen managed-runtime tests passed.
+Native validation of this lifecycle extension remains pending. Trusted transport,
+credential provisioning, current authorization-provider composition and actual
+HA activation are still required. Existing installed images, tunnels, recipient
+permissions and expired live scopes are unchanged.

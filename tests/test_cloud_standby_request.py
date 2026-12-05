@@ -23,6 +23,13 @@ class StandbyRequestTests(unittest.TestCase):
         values.update(kwargs)
         return ParentStandbyRequests(**values)
 
+    def test_parent_binding_rejects_foreign_profile_role_and_closed_owner(self):
+        self.owner.verify_binding('person-a','a'*64)
+        for role,profile in [('person-b','a'*64),('person-a','b'*64),('person-a',None)]:
+            with self.assertRaises(StandbyRequestError):self.owner.verify_binding(role,profile)
+        self.owner.close()
+        with self.assertRaises(StandbyRequestError):self.owner.verify_binding('person-a','a'*64)
+
     def call(self, owner=None, operation='identity', **changes):
         owner = owner or self.owner
         request = dict(operation=operation, nonce='0'*32, account='person-a', profile_digest='a'*64)

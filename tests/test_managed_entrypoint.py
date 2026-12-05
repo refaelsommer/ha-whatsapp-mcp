@@ -12,6 +12,8 @@ sys.path.insert(0,str(ROOT/'scripts'));sys.path.insert(0,str(ROOT/'candidates'))
 from prepare_cloud_account_candidate import prepare
 from invocation_registry import migrate_registry
 from cloud_maintenance_gate import MaintenanceError
+from cloud_standby_request import StandbyRequestError
+from standby_fixture import accepted_standby
 
 
 class ManagedEntrypointTests(unittest.TestCase):
@@ -56,14 +58,25 @@ class ManagedEntrypointTests(unittest.TestCase):
                               archive=False,managed=enabled,publisher=True))
             handlers={}
             request=module.threading.Event() if standby else None
+            requests=status=None
+            if standby in ('owned','owned_failure','owned_bad'):
+                requests,status=accepted_standby('person-'+account,('c' if standby=='owned_bad' else 'b')*64)
+                request=requests.event
+            if status:
+                def closing():
+                    with self.assertRaises(StandbyRequestError):status()
+                    order.append('observation-exit')
+                observation.close.side_effect=closing
             held_checks=[]
             if standby:
                 request.set();backend.poll.side_effect=None;backend.poll.return_value=None
                 backend.terminate.side_effect=lambda:setattr(backend.poll,'return_value',0)
                 controller.hold_stopped_runtime.side_effect=lambda:order.append('held')
+                if standby=='owned_failure':controller.hold_stopped_runtime.side_effect=RuntimeError('fixture hold failure')
                 def observed_check():
                     if 'held' in order:
                         self.assertNotIn('owner-release',order);self.assertNotIn('controller-exit',order)
+                        if status and held_checks:self.assertEqual(status()['phase'],'held')
                         held_checks.append(True)
                         request.clear()
                         if len(held_checks)==2:handlers[module.signal.SIGTERM]()
@@ -114,7 +127,21 @@ class ManagedEntrypointTests(unittest.TestCase):
                     controller.confirm_workers_stopped.assert_not_called()
                     self.assertEqual(media.check.call_count,2 if media_failure=='runtime' else 1)
                     return
-                self.assertEqual(module.main(observation_binding=None if observation_mode=='persisted' else binding,standby_requested=request),0)
+                kwargs=dict(observation_binding=None if observation_mode=='persisted' else binding,
+                            standby_requested=None if requests else request,standby_requests=requests)
+                if standby=='owned_bad':
+                    with self.assertRaises(StandbyRequestError):module.main(**kwargs)
+                    with self.assertRaises(StandbyRequestError):status()
+                    spawn.assert_not_called();controller_factory.assert_not_called()
+                    return
+                if standby=='owned_failure':
+                    with self.assertRaises(MaintenanceError):module.main(**kwargs)
+                    with self.assertRaises(StandbyRequestError):status()
+                    owner.close.assert_not_called()
+                    return
+                self.assertEqual(module.main(**kwargs),0)
+                if status:
+                    with self.assertRaises(StandbyRequestError):status()
                 if standby:
                     self.assertEqual(len(held_checks),2);self.assertEqual(spawn.call_count,1)
                     controller.hold_stopped_runtime.assert_called_once();backend.terminate.assert_called_once()
@@ -155,6 +182,11 @@ class ManagedEntrypointTests(unittest.TestCase):
 
     def test_generated_accounts_serve_observation_while_held_until_parent_stop(self):
         for account in ('a','b'):self.run_parent(account,observation_mode='enabled',standby=True)
+
+    def test_generated_accounts_publish_hold_only_after_lifecycle_acknowledgement(self):
+        for account in ('a','b'):
+            for mode in ('owned','owned_failure','owned_bad'):
+                self.run_parent(account,observation_mode='enabled',standby=mode)
 
     def test_explicit_observation_binding_lifecycle_for_both_accounts(self):
         for account in ('a','b'):

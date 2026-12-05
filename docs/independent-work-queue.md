@@ -7,6 +7,14 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Added an actual packaged HA entry-manager negative test: a present invalid
+  maintenance selection fails setup, owns no runtime/panel and calls no provider;
+  explicit fixture removal restores disabled review. Syntax checked locally;
+  native execution pending (HA is not installed in the local test environment).
+- Preparation command native run `47528441287` at `0171e80` passed both
+  architectures. Logs confirm private selection and retained-partial-state tests:
+  `/tmp/wa-maintenance-command-native-pass.log`. Grouped provider run `47528777042`
+  remains active and is separate evidence.
 - Maintenance preparation version 2 now provisions all three operator callback
   and parent bindings from explicit private inputs, deriving profiles from the
   pinned original inspection. It requires distinct tokens/addresses, performs no

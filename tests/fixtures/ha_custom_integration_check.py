@@ -152,6 +152,25 @@ async def main():
                     else:raise AssertionError('Unloaded frontend bytes retained')
                     async with http_client.get(asset_url) as unloaded:
                         assert unloaded.status==404,unloaded.status
+                # Exercise the actual packaged entry loader, not only the helper:
+                # a present invalid maintenance selection must not silently load
+                # the still-valid disabled review bootstrap or retain a panel.
+                selection=root/bootstrap.DIRECTORY/'maintenance-selection.json'
+                def invalid_selection():
+                    import os
+                    fd=os.open(selection,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+                    with os.fdopen(fd,'w') as target:target.write('{"version":1}')
+                await hass.async_add_executor_job(invalid_selection)
+                assert not await hass.config_entries.async_reload(entry.entry_id)
+                assert entry.state is ConfigEntryState.SETUP_ERROR
+                assert getattr(entry,'runtime_data',None) is None
+                assert not frontend.async_panel_exists(hass,panel_api.PANEL_PATH)
+                for provider in (request,docker,preservation,*health.values()):assert not provider.mock_calls
+                await hass.async_add_executor_job(selection.unlink)
+                assert await hass.config_entries.async_reload(entry.entry_id)
+                assert not entry.runtime_data.runtime._state.controller.approval.enabled
+                assert await hass.config_entries.async_unload(entry.entry_id)
+                print('Packaged HA entry: invalid maintenance selection denied without review fallback or provider calls PASS')
                 frontend.async_register_built_in_panel(hass,'custom',frontend_url_path=panel_api.PANEL_PATH,
                     sidebar_title='Unrelated fixture',require_admin=True)
                 foreign=hass.data[frontend.DATA_PANELS][panel_api.PANEL_PATH]

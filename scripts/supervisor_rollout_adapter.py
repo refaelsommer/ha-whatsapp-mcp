@@ -5,7 +5,7 @@ The observation/preflight providers must verify live artifacts, preservation,
 recovery and quiescence; ordinary Supervisor app metadata is insufficient.
 """
 from cloud_rollout_journal import RolloutError
-from supervisor_job_protocol import submission_receipt, job_status
+from supervisor_job_protocol import submission_receipt, job_status, _data
 
 
 class SupervisorRolloutAdapter:
@@ -25,7 +25,26 @@ class SupervisorRolloutAdapter:
 
     def preflight(self, slug, recovery_reference):
         self._role(slug)
-        return self.preflight_provider(slug,recovery_reference)
+        # Sample recovery first so the executor's existing freshness deadline
+        # covers these additional reads too. Never change automatic-update settings.
+        result = self.preflight_provider(slug,recovery_reference)
+        try:
+            states = {row['role']:row['state'] for row in self.journal.status()['components']}
+            for role,binding in self.journal.spec['bindings'].items():
+                current_slug = binding['slug']
+                store = _data(self.request('GET','/store/addons/'+current_slug,None))
+                if (type(store) is not dict or store.get('slug')!=current_slug
+                        or type(store.get('installed')) is not bool):raise ValueError()
+                if not store['installed']:
+                    # Only an as-yet unclaimed first installation may be absent.
+                    if self.journal.expected[role]['before'] is not None or states[role]!='pending':raise ValueError()
+                    continue
+                info = _data(self.request('GET','/addons/'+current_slug+'/info',None))
+                if (type(info) is not dict or info.get('slug')!=current_slug
+                        or info.get('auto_update') is not False):raise ValueError()
+            return result
+        except Exception:
+            raise RolloutError('Automatic update precondition unavailable or not satisfied') from None
 
     def submit(self, slug, action):
         role = self._role(slug)

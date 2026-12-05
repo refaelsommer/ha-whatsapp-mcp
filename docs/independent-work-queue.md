@@ -1173,3 +1173,9 @@ or cloud-visible management method exists.
   (Dec 5, 04:00–04:01 UTC). Versions and started state remain as above; host reports
   healthy/supported. Record A/B auto-update as a rollout coordination requirement;
   do not promote candidate versions to the stable store before approved deployment.
+
+- [x] Add read-only automatic-update checks to the actual Supervisor adapter
+  preflight before journal claim/mutation. Eight local cases pass; native checks
+  are pending. The guard changes no app settings and is not a maintenance barrier.
+- [ ] Integrate explicitly approved automatic-update coordination/restoration
+  with the reviewed installer baseline and existing recovery/quiescence checks.

@@ -6028,3 +6028,29 @@ connectivity or runtime recovery. Those gates remain open. A/B auto-update makes
 public store version changes deployment-relevant: keep uninstalled candidate tags
 separate from stable app manifests until the owner-approved rollout explicitly
 addresses automatic updates. No auto-update setting was changed in this check.
+
+
+### Automatic-update rollout guard — source candidate
+
+The Supervisor rollout adapter now samples the existing recovery/quiescence
+provider first, then reads store installation state and installed app-info for all
+three journal-bound components. Every installed app must report literal
+`auto_update: false`. Missing, malformed, foreign or unavailable metadata is
+rejected before the executor claims or submits an operation. An absent app is
+accepted only for a first-install baseline whose step is still pending; previously
+installed or already-advanced components cannot disappear. The original preflight
+timestamp is retained, so these extra reads cannot refresh old evidence.
+
+This guard does not change auto-update settings, cancel jobs or establish a
+maintenance barrier. Independent fresh recovery, job quiescence, image and
+preservation checks remain mandatory. Changes to automatic-update settings must
+be part of an explicitly reviewed maintenance action, with a new preservation
+baseline afterward and an agreed restoration step. Current live A/B settings are
+still enabled, so the new adapter would deny an attempted rollout against that
+state. No settings were changed to make a check pass.
+
+Eight local adapter cases pass: normal update sequence and job outcomes, unknown
+receipt handling, automatic-update denials across all roles, malformed/foreign
+responses, re-enabling a previously checked component, freshness and first
+installation. The native workflow now includes the adapter suite; native results
+are pending. This is source-only and does not activate maintenance or live access.

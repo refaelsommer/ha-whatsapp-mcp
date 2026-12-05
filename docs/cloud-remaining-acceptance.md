@@ -41,7 +41,11 @@ Before requesting approval, the operator must privately collect and verify:
   Keep candidate tags separate from stable store manifests until the approved
   maintenance plan addresses this; publishing a new stable version can trigger
   installation without a separate manual update click. Preserve current settings
-  unless the reviewed maintenance scope explicitly changes them.
+  unless the reviewed maintenance scope explicitly changes them. The newer
+  source adapter requires all installed apps to report auto-update disabled
+  before rollout, without changing settings itself. Review the temporary change,
+  collect a new preservation baseline and define restoration before execution;
+  also verify that no earlier update job remains active.
 - Exact tools and argument constraints, recipient/source identities, message/file
   fixtures, counts, retry keys and absolute UTC start/expiry for the next stage.
   Use separate approvals for fixture writes and maintenance; a deployment does

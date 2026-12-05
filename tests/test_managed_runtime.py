@@ -3,7 +3,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import Mock
 sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'));sys.path.insert(0,str(Path(__file__).parents[1]/'candidates'))
-from managed_runtime import finish_managed_children,wait_managed_backend
+from managed_runtime import finish_managed_children,wait_managed_backend,enter_managed_standby
 from cloud_maintenance_gate import MaintenanceError
 
 
@@ -84,6 +84,35 @@ class ManagedRuntimeTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,'listener stopped'):
             wait_managed_backend(backend,controller,publisher,stop,observation=observation)
         stop.wait.assert_not_called();backend.terminate.assert_not_called()
+
+    def test_standby_retains_observation_controller_and_owner_until_final_close(self):
+        order,c,p,m,b,o=self.fixture();observation=Mock()
+        c.hold_stopped_runtime.side_effect=lambda:order.append('held')
+        enter_managed_standby(c,p,m,b,observation=observation)
+        self.assertEqual(order,['drain','publisher','media','backend','backend-exited','confirmed','held'])
+        observation.close.assert_not_called();c.stop.assert_not_called();o.close.assert_not_called()
+        finish_managed_children(c,p,m,b,o,observation=observation)
+        observation.close.assert_called_once();c.stop.assert_called_once();o.close.assert_called_once()
+
+    def test_standby_failure_never_confirms_or_releases(self):
+        for failure in ('drain','publisher','media','backend'):
+            order,c,p,m,b,o=self.fixture();observation=Mock()
+            if failure=='drain':c.request_drain.side_effect=RuntimeError('fixture')
+            if failure=='publisher':p.stop.side_effect=lambda:False
+            if failure=='media':m.stop.side_effect=lambda:False
+            if failure=='backend':b.returncode=1
+            with self.assertRaises(MaintenanceError):enter_managed_standby(c,p,m,b,observation=observation)
+            c.confirm_workers_stopped.assert_not_called();c.hold_stopped_runtime.assert_not_called()
+            observation.close.assert_not_called();c.stop.assert_not_called();o.close.assert_not_called()
+            b.terminate.assert_called_once()
+
+    def test_standby_unknown_hold_or_observer_loss_is_not_success(self):
+        for failure in ('hold','observer'):
+            order,c,p,m,b,o=self.fixture();observation=Mock()
+            if failure=='hold':c.hold_stopped_runtime.side_effect=RuntimeError('unknown job')
+            else:observation.check.side_effect=[None,RuntimeError('lost')]
+            with self.assertRaises(MaintenanceError):enter_managed_standby(c,p,m,b,observation=observation)
+            c.stop.assert_not_called();observation.close.assert_not_called();o.close.assert_not_called()
 
     def test_disabled_path_keeps_existing_media_backend_ownership_order(self):
         order,c,p,m,b,o=self.fixture();finish_managed_children(None,None,m,b,o)

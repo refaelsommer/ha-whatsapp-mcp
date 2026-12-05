@@ -198,6 +198,29 @@ class MaintenanceSupervisorTests(unittest.TestCase):
             self.assertFalse(child._workers_confirmed)
             self.assertTrue(child.stop())
 
+    def test_actual_standby_retains_controller_until_explicit_final_cleanup(self):
+        from managed_runtime import enter_managed_standby,finish_managed_children
+        from unittest.mock import Mock
+        for account in ('person-a','person-b'):
+            directory=self.root/account;initialize(directory,account,component_roles())
+            with patch('maintenance_supervisor.subprocess.Popen',side_effect=self.launcher(directory)):
+                child=MaintenanceChild(account,65532,65532)
+            with self.assertRaises(MaintenanceError):child.hold_stopped_runtime()
+            backend=self.spawn([sys.executable,'-c',
+                "import signal,time;signal.signal(signal.SIGTERM,lambda *_:exit(0));print('ready',flush=True);time.sleep(60)"],stdout=subprocess.PIPE)
+            self.processes.append(backend);self.addCleanup(backend.stdout.close)
+            import select
+            self.assertTrue(select.select([backend.stdout],[],[],5)[0]);self.assertEqual(backend.stdout.readline(),b'ready\n')
+            observer=Mock();owner=Mock()
+            enter_managed_standby(child,None,None,backend,observation=observer)
+            self.assertEqual(backend.returncode,0);child.check();self.assertTrue(child._held_confirmed)
+            observer.close.assert_not_called();owner.close.assert_not_called()
+            client=load_participants(directory/'legacy',account,('original',))['original']
+            with self.assertRaises(MaintenanceError):client.admit('held','original_call')
+            enter_managed_standby(child,None,None,backend,observation=observer)
+            finish_managed_children(child,None,None,backend,owner,observation=observer)
+            observer.close.assert_called_once();owner.close.assert_called_once()
+
     def test_unsolicited_signals_cannot_confirm_runtime_completion(self):
         for account in ('person-a','person-b','gateway'):
             directory=self.root/account
@@ -213,7 +236,7 @@ class MaintenanceSupervisorTests(unittest.TestCase):
             finally:gate.close()
 
     def test_closed_or_malformed_control_retains_unconfirmed_runtime(self):
-        for index,command in enumerate((None,b'workers_stopped\n',b'bad\n',b'x'*33,
+        for index,command in enumerate((None,b'workers_stopped\n',b'hold\n',b'bad\n',b'x'*33,
                                         b'drain\nworkers_stopped\n')):
             directory=self.root/str(index)
             initialize(directory,'person-a',component_roles())

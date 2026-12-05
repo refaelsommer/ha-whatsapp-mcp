@@ -18,7 +18,7 @@ HA metadata Dec 5 at 04:00 UTC: all three started, matching store versions. A/B
 auto-update remains enabled; gateway auto-update is disabled. Core 2026.12.0 on
 ARM64 matches the native target. This does not establish WhatsApp/cloud health.
 
-The latest full local Python suite ran 809 tests: 772 passed and 37 Linux/root
+The latest full local Python suite ran 816 tests: 779 passed and 37 Linux/root
 fixture skips. The gateway routing fixture now explicitly supplies the disabled
 startup binding and verifies that read; production behavior was unchanged. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
@@ -1247,6 +1247,8 @@ retained-exit inspection cannot fill this gap reliably.
 - [ ] Implement an explicit parent-owned maintenance state: close admission,
   confirm clean publisher/media/backend exits, retain controller and read-only
   observation, and hold only when both active and unknown work are zero.
+  Parent lifecycle APIs are now implemented (see below); generated entrypoint
+  request/wait integration and installed acceptance remain pending.
 - [ ] Exercise failure, parent loss and repeated requests without automatic worker
   restart, release, replay or uncertain-outcome erasure. Add an authenticated
   operator control path separately; observation credentials must remain read-only.
@@ -1259,3 +1261,27 @@ retained-exit inspection cannot fill this gap reliably.
   Full account health must be checked during the separately authorized resume.
 
 These are implementation obligations, not permission to stop or resume live apps.
+
+## Observed standby lifecycle — source candidate
+
+The trusted account-parent API `enter_managed_standby` now drains admission,
+stops publisher/media/backend and checks clean exits, confirms supervision,
+then requests a hold while retaining the controller and read-only observer.
+`GatewayObservation.standby` performs the corresponding route-worker/panel stop.
+Neither path releases external media ownership or route certificates. Final
+shutdown still closes readers before the status owner and cleans resources last.
+
+The inherited parent protocol adds ordered `hold` after `workers_stopped`. The
+controller requires its own completed supervision and refuses active or unknown
+participant work. Repeated successful calls remain held; no worker restart,
+resume, reconciliation or permission change is provided. Missing owners, failed
+drain, unclean exits and lost observation/hold confirmation fail without claiming
+standby success. The caller still owns final cleanup on errors.
+
+These are parent lifecycle APIs, not an installed operator action. Generated
+entrypoints do not yet accept a maintenance request or wait in standby. A separate
+authenticated control path, exact runtime/image/consent binding, maintained parent
+wait loop, recovery verification and authorized resume remain required. Observation
+credentials remain read-only and all observation authority flags remain false.
+Full local regression passed: 816 tests, 779 passed and 37 Linux/root skips.
+Native retained-observer acceptance is pending. No live apps or published images changed.

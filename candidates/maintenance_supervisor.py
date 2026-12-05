@@ -11,7 +11,7 @@ import time
 import subprocess
 import sys
 from cloud_maintenance_gate import MaintenanceError, _id
-from maintenance_daemon import READY,DRAINED,WORKERS_STOPPED,component_roles
+from maintenance_daemon import READY,DRAINED,WORKERS_STOPPED,HELD,component_roles
 from private_child import PrivateChild, _timeout
 
 
@@ -36,6 +36,7 @@ class MaintenanceChild(PrivateChild):
         super().__init__()
         self._drain_confirmed=False
         self._workers_confirmed=False
+        self._held_confirmed=False
         command = ['su-exec',f'{uid}:{gid}','python3','/maintenance_daemon.py','--account',account,'--drain-timeout','60','--track-runtime','--parent-control']
         identity={}
         if direct_identity:
@@ -77,6 +78,18 @@ class MaintenanceChild(PrivateChild):
             self._input(b'workers_stopped\n',deadline)
             self._ready(max(0,deadline-time.monotonic()),WORKERS_STOPPED)
             self._workers_confirmed=True
+
+    def hold_stopped_runtime(self,timeout=5):
+        """Retain the controller after all parent-owned worker exits were checked."""
+        _timeout(timeout,10)
+        with self._lock:
+            self.check()
+            if not self._workers_confirmed:raise MaintenanceError('Worker confirmation required before hold')
+            if self._held_confirmed:return
+            deadline=time.monotonic()+timeout
+            self._input(b'hold\n',deadline)
+            self._ready(max(0,deadline-time.monotonic()),HELD)
+            self._held_confirmed=True
 
     def stop(self,timeout=45):
         _timeout(timeout,65,zero=True)

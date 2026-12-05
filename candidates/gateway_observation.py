@@ -30,16 +30,9 @@ class GatewayObservation:
         if self._closed:raise MaintenanceError('Gateway observation stopped')
         self.controller.check();self.observer.check()
 
-    def close(self,children,panel,certificates,*,failure_pending=False):
-        """Attempt every shutdown; acknowledge only confirmed clean exits.
-
-        A forced or failed child exit preserves durable uncertainty. This does
-        not reconcile downstream sends or prove per-request gateway coverage.
-        """
-        if self._closed:return
-        failures=['parent'] if failure_pending else []
-        try:self.controller.request_drain()
-        except Exception:failures.append('drain')
+    @staticmethod
+    def _stop_children(children,panel):
+        failures=[]
         for child in children:
             try:
                 if child.poll() is None:child.terminate()
@@ -56,6 +49,38 @@ class GatewayObservation:
             try:
                 if not panel.stop(timeout=5):failures.append('panel')
             except Exception:failures.append('panel')
+        return failures
+
+    def standby(self,children,panel):
+        """Trusted parent transition; retain observer and route certificates.
+
+        No network action exposes this method. Caller must not start new route
+        workers and must keep this owner alive until final cleanup.
+        """
+        self.check()
+        failures=[]
+        try:self.controller.request_drain()
+        except Exception:failures.append('drain')
+        failures.extend(self._stop_children(children,panel))
+        if failures:raise MaintenanceError('Gateway standby requires review')
+        try:
+            self.observer.check()
+            self.controller.confirm_workers_stopped()
+            self.controller.hold_stopped_runtime()
+            self.check()
+        except Exception:raise MaintenanceError('Gateway standby unavailable') from None
+
+    def close(self,children,panel,certificates,*,failure_pending=False):
+        """Attempt every shutdown; acknowledge only confirmed clean exits.
+
+        A forced or failed child exit preserves durable uncertainty. This does
+        not reconcile downstream sends or prove per-request gateway coverage.
+        """
+        if self._closed:return
+        failures=['parent'] if failure_pending else []
+        try:self.controller.request_drain()
+        except Exception:failures.append('drain')
+        failures.extend(self._stop_children(children,panel))
         try:self.observer.close()
         except Exception:failures.append('observer')
         if not failures:

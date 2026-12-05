@@ -47,3 +47,38 @@ def finish_managed_children(controller, publisher, media, backend, owner, *, fai
     if failures:
         raise MaintenanceError('Managed shutdown requires review; ownership not released')
     if owner is not None:owner.close()
+
+
+def enter_managed_standby(controller, publisher, media, backend, *, observation):
+    """Stop owned workers but retain controller, reader and external media owner.
+
+    Trusted parent entry only; not a remote control or automatic lifecycle hook.
+    Caller must retain these owners and perform final cleanup on exit/failure.
+    Repeated calls cannot restart workers or release admission. A successful
+    return is local lifecycle evidence, not a live rollout authorization.
+    """
+    if controller is None or backend is None or observation is None:
+        raise MaintenanceError('Managed standby requires controller, backend and observation')
+    failures=[]
+    try:
+        controller.check()
+        observation.check()
+        controller.request_drain()
+    except Exception:failures.append('admission closure')
+    # Attempt all dependent exits even if one reports failure. Never acknowledge
+    # runtime completion on a failed drain or unclean child exit.
+    if publisher is not None:
+        try:
+            if publisher.stop() is not True:failures.append('publisher exit')
+        except Exception:failures.append('publisher exit')
+    try:finish_media_children(media,backend,None,require_clean=True)
+    except Exception:failures.append('media/backend exit')
+    if failures:raise MaintenanceError('Managed standby requires review; ownership retained')
+    try:
+        observation.check()
+        controller.confirm_workers_stopped()
+        controller.hold_stopped_runtime()
+        controller.check()
+        observation.check()
+    except Exception:
+        raise MaintenanceError('Managed standby unavailable; ownership retained') from None

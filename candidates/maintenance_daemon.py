@@ -21,6 +21,7 @@ from cloud_maintenance_status_config import open_status
 READY = 'maintenance_controller_ready'
 DRAINED = 'maintenance_admission_closed'
 WORKERS_STOPPED = 'maintenance_workers_stopped'
+HELD = 'maintenance_runtime_held'
 
 
 def parent_commands(fd):
@@ -45,11 +46,12 @@ def parent_commands(fd):
         if b'\n' not in pending:return None
         raw=bytes(pending);pending.clear()
         # The parent waits for acknowledgement before sending the next command.
-        if raw not in (b'drain\n',b'workers_stopped\n'):
+        if raw not in (b'drain\n',b'workers_stopped\n',b'hold\n'):
             raise MaintenanceError('Invalid parent control command')
-        if (stage==0 and raw!=b'drain\n') or stage==2:
+        allowed={0:(b'drain\n',),1:(b'drain\n',b'workers_stopped\n'),2:(b'hold\n',),3:()}
+        if raw not in allowed[stage]:
             raise MaintenanceError('Parent control command out of order')
-        stage=1 if raw==b'drain\n' else 2
+        stage={b'drain\n':1,b'workers_stopped\n':2,b'hold\n':3}[raw]
         return raw[:-1].decode('ascii')
     return read
 
@@ -72,13 +74,13 @@ def component_roles(*, cloud=False, download=False, media=False, archive=False, 
 
 def run(directory, account, components, stop, ready, *, drain_timeout=30, recover_stale=False,
         drain_requested=None,drained=None,track_runtime=False,workers_stopped=None,confirmed=None,
-        status_directory=None,control=None):
+        status_directory=None,control=None,held=None):
     if type(drain_timeout) not in (int, float) or not math.isfinite(drain_timeout) or not 0 <= drain_timeout <= 60:
         raise MaintenanceError('Invalid maintenance drain deadline')
     if type(track_runtime) is not bool or (track_runtime and
             (drain_requested is None or workers_stopped is None or not callable(confirmed))):
         raise MaintenanceError('Invalid supervision confirmation channel')
-    if control is not None and (not callable(control) or not track_runtime):
+    if control is not None and (not callable(control) or not callable(held) or not track_runtime):
         raise MaintenanceError('Invalid parent control channel')
     controller = open_controller(directory, account, components, recover_stale=recover_stale)
     status=None
@@ -92,6 +94,9 @@ def run(directory, account, components, stop, ready, *, drain_timeout=30, recove
                 command=control() if control is not None else None
                 if command=='drain':drain_requested.set()
                 elif command=='workers_stopped':workers_stopped.set()
+                elif command=='hold':
+                    controller.hold_stopped_runtime()
+                    held()
                 if drain_requested.is_set():
                     drain_requested.clear()
                     controller.begin_drain()
@@ -141,7 +146,7 @@ def main():
             lambda: print(READY, flush=True), drain_timeout=args.drain_timeout, recover_stale=args.recover_stale,
             drain_requested=drain_requested,drained=lambda:print(DRAINED,flush=True),
             track_runtime=args.track_runtime,workers_stopped=workers_stopped,
-            confirmed=lambda:print(WORKERS_STOPPED,flush=True),status_directory=args.status_directory,control=control)
+            confirmed=lambda:print(WORKERS_STOPPED,flush=True),status_directory=args.status_directory,control=control,held=lambda:print(HELD,flush=True))
         if result:
             print('Maintenance controller stopped with unresolved work; review required.', file=sys.stderr, flush=True)
         return result

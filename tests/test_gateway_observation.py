@@ -45,6 +45,27 @@ class GatewayObservationTests(unittest.TestCase):
             children[1].wait.assert_called_once();o.close.assert_called_once();c.stop.assert_called_once()
             c.confirm_workers_stopped.assert_not_called();cert.cleanup.assert_not_called()
 
+    def test_standby_checks_clean_routes_and_retains_observer_until_final_close(self):
+        owner,c,o,cert=self.fixture();child=Mock();child.poll.return_value=None;child.wait.return_value=0
+        owner.standby([child],None)
+        c.confirm_workers_stopped.assert_called_once();c.hold_stopped_runtime.assert_called_once()
+        c.stop.assert_not_called();o.close.assert_not_called();cert.cleanup.assert_not_called()
+        self.assertFalse(owner._closed)
+        owner.close([child],None,cert)
+        c.stop.assert_called_once();o.close.assert_called_once();cert.cleanup.assert_called_once()
+
+    def test_standby_failure_retains_owner_without_confirming_workers(self):
+        for failure in ('timeout','exit','drain','panel'):
+            owner,c,o,cert=self.fixture();children=[Mock(),Mock()];panel=Mock();panel.stop.return_value=True
+            for child in children:child.poll.return_value=None;child.wait.return_value=0
+            if failure=='timeout':children[0].wait.side_effect=[subprocess.TimeoutExpired('fixture',1),0]
+            if failure=='exit':children[0].wait.return_value=1
+            if failure=='drain':c.request_drain.side_effect=RuntimeError('fixture')
+            if failure=='panel':panel.stop.return_value=False
+            with self.assertRaises(MaintenanceError):owner.standby(children,panel)
+            children[1].wait.assert_called_once();c.confirm_workers_stopped.assert_not_called()
+            c.hold_stopped_runtime.assert_not_called();c.stop.assert_not_called();o.close.assert_not_called()
+
     def test_partial_startup_stops_owner_without_finishing_ticket(self):
         controller=Mock()
         with patch('gateway_observation.MaintenanceChild',return_value=controller),patch('gateway_observation.open_observation',side_effect=RuntimeError('private')):

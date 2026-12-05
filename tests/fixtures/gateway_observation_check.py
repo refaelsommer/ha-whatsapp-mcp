@@ -91,6 +91,14 @@ initialize_status(root/'observation','gateway',client_uid=0)
             with selectors.DefaultSelector() as selector:
                 selector.register(worker.stdout,selectors.EVENT_READ)
                 assert selector.select(5) and worker.stdout.readline()==b'ready\n'
+            owner.standby([worker],None)
+            assert worker.returncode==0 and not certificates.cleaned and status_socket.exists()
+            held=client.observe()
+            assert held['maintenance']['phase']=='held'
+            assert all(held['maintenance'][k]==0 for k in ('active','supervision_active','unknown'))
+            assert held['execution_authorized'] is False and held['live_barrier_verified'] is False
+            owner.check()
+            owner.standby([worker],None)
             owner.close([worker],None,certificates)
             assert worker.returncode==0 and certificates.cleaned and not status_socket.exists()
             inspector="""import json,sys
@@ -109,6 +117,7 @@ gate.close()
                 try:owner.close([],None,certificates,failure_pending=True)
                 except Exception:pass
         print('Assembled gateway root observer / actual UID 65532 lifecycle child / TLS / clean child exit PASS')
+        print('Gateway standby: stopped worker, retained TLS observation/status, held zero counters, repeat and final cleanup PASS')
 
 
 if __name__=='__main__':main()

@@ -80,6 +80,26 @@ class ControllerTests(unittest.TestCase):
         owner.gate.reconcile(ticket,'b'*64)
         self.assertTrue(owner.close(0))
 
+    def test_held_runtime_retains_listeners_and_requires_all_work_known(self):
+        for account in ('person-a','person-b'):
+            gate,endpoints=self.prepare(account)
+            owner=MaintenanceController(gate,account,endpoints);owner.begin_supervision()
+            client=self.client(endpoints);client.admit('pending','original_call')
+            owner.begin_drain()
+            with self.assertRaises(MaintenanceError):owner.hold_stopped_runtime()
+            owner.confirm_workers_stopped()
+            with self.assertRaises(MaintenanceError):owner.hold_stopped_runtime()
+            client.finish('pending',unknown=True)
+            with self.assertRaises(MaintenanceError):owner.hold_stopped_runtime()
+            ticket=hashlib.sha256(b'cloud_original\0pending').hexdigest()
+            owner.gate.reconcile(ticket,'b'*64)
+            held=owner.hold_stopped_runtime()
+            self.assertEqual((held['phase'],held['active'],held['unknown']),('held',0,0))
+            self.assertFalse(held['closed']);self.assertFalse(held['execution_authorized'])
+            with self.assertRaises(MaintenanceError):client.admit('later','original_call')
+            with self.assertRaises(MaintenanceError):MaintenanceGate(gate,account)
+            owner.hold_stopped_runtime();self.assertTrue(owner.close(0))
+
     def test_timeout_keeps_finish_available_and_owner_lock_held(self):
         gate, endpoints = self.prepare()
         owner = MaintenanceController(gate, 'person-a', endpoints)

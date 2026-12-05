@@ -64,6 +64,7 @@ class MaintenanceController:
         self._sockets = []
         self._closed = False
         self._supervision = None
+        self._workers_stopped = False
         self._components = tuple(item[0] for item in configured)
         # Ordinary startup must never create a fresh ledger or release a gate.
         self.gate = MaintenanceGate(directory, account)
@@ -122,6 +123,21 @@ class MaintenanceController:
             if self._closed or self._supervision is None or self.gate.status()['phase']=='open':
                 raise MaintenanceError('Closed supervised runtime confirmation required')
             self.gate.finish(self._supervision)
+            self._workers_stopped = True
+            return self.status()
+
+    def hold_stopped_runtime(self):
+        """Hold after the parent confirmation, retaining status and ownership.
+
+        Unknown or active participant work still prevents a hold. No release or
+        restart is provided; this is not operator consent or image attestation.
+        """
+        with self._lock:
+            if self._closed or not self._workers_stopped:
+                raise MaintenanceError('Stopped runtime confirmation required')
+            state=self.gate.status()
+            if state['phase']=='open':raise MaintenanceError('Closed admission required')
+            self.gate.hold(state['maintenance_id'])
             return self.status()
 
     def close(self, timeout=30):

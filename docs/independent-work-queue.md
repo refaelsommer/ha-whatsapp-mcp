@@ -877,3 +877,11 @@ or cloud-visible management method exists.
   accepted-invalid cases. Full regression passed 665 tests (one Linux-only skip);
   native run `47454220553` passed both architectures on `687b208`, including all
   ten TLS tests, bridge lifecycle and private review. No automatic resend was introduced.
+- [x] Add exact named-backup metadata review with a read-only transport. Two
+  bounded reads require the selected copy, three baseline app versions and an
+  explicit creation window; mismatches fail without returning raw identifiers.
+  Five local cases pass. Metadata never sets recovery_verified or authorizes
+  a restore/update.
+- [ ] Establish archive integrity/decryptability and supported recovery evidence,
+  then connect that evidence to trusted preflight. Backup metadata alone is not
+  sufficient. No live backup read, creation, download or restore has occurred.

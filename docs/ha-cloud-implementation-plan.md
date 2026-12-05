@@ -5003,3 +5003,21 @@ certificates on the CI runner, mounts them read-only, and removes them on exit;
 no production TLS validation was bypassed and no credentials were exposed.
 Published/installed versions remain unchanged. Trusted backend integration and
 approved production acceptance remain open.
+
+### Bound backup coverage review implemented
+
+Official Supervisor backup API research confirmed per-app version coverage and
+per-location protection/size metadata, distinct from archive/restore usability.
+Added an exact-backup GET-only transport and two-read metadata collector with
+explicit baseline role/version bindings and creation bounds. It rejects missing,
+duplicate or wrong apps, unavailable copies, malformed dates/types, drift and
+collection-clock failures. Reports omit raw names and mark archive integrity,
+recovery, source authentication and execution unverified.
+
+Five focused backup tests passed. This is an operator library, not a newly enabled
+preflight or installed HA integration. Actual archive verification and approved
+recovery tests remain required. No backup reads or changes were made on HA.
+
+All 32 existing Supervisor protocol/transport/preservation/adapter tests also
+passed after the new read-only transport was added. No native or live backup
+acceptance is claimed by these local tests.

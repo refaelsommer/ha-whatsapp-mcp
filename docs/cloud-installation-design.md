@@ -2377,3 +2377,37 @@ uncertain-write latch. Auth/config loss clears plan/confirmation; a pending-writ
 loss preserves read-only uncertainty. The bundle includes all four transitive
 frontend modules under the content-addressed directory. Local synthetic browser
 checks and responsive visual inspection passed; see the unified setup guide.
+
+### Exact backup metadata review (operator candidate)
+
+Official [Supervisor backup API documentation](https://contributors.home-assistant.io/apps/supervisor-api/backups/)
+provides a named backup's app versions and per-location size/protection fields.
+Those facts do not prove decryptability, archive integrity, image availability or
+successful restore. The existing executor's `recovery_verified` precondition
+must not be set from a backup name or this metadata report.
+
+`cloud_backup_review.collect_backup_review` takes authenticated read I/O, an
+explicit backup slug, three exact role-to-`{slug, version}` bindings, a selected
+location and inclusive creation-time bounds. It reads only that backup's `/info`
+route twice within a bounded collection window. Both reads must match the chosen
+copy and all three baseline app versions. Missing/duplicate app entries, absent
+copies, invalid dates/types, changed metadata or clock/deadline anomalies fail.
+A null location selects `.local`; other named locations must be explicitly bound.
+Cloud-backup storage is outside this collector's location contract.
+
+`SupervisorBackupReviewTransport(token, backup_slug)` restricts network requests
+to that one metadata GET on the existing fixed internal Supervisor origin. It
+cannot list backups, download archives, create/restore/delete backups or discover
+credentials. Existing approved Supervisor backup-read authority is required;
+no app permissions or startup configuration are changed by this source.
+
+The redacted report includes only bound role versions, creation/observation times,
+selected-copy size/protection and a metadata comparison digest. Raw backup/app/
+location names, unrelated app details and credentials are omitted. The digest
+identifies compared metadata, **not archive bytes**. Source authentication,
+archive integrity, recovery and execution remain explicitly unverified. The
+function is not yet wired to a live preflight or the administrator UI.
+
+Five local cases cover coverage/version/copy checks, drift, dates, private error
+redaction and transport route restrictions. Archive verification, supported key
+handling and approved restore/recovery acceptance remain unfinished.

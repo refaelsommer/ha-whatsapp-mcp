@@ -111,3 +111,15 @@ class SupervisorInventoryTransport(SupervisorTransport):
 
     def _allowed(self, method, path, payload):
         return method == 'GET' and type(path) is str and path in self._routes and payload is None
+
+
+class SupervisorBackupReviewTransport(SupervisorTransport):
+    """Exact named-backup metadata GET only; no list, download or mutation."""
+    def __init__(self, token, backup_slug, timeout=10):
+        if type(backup_slug) is not str or re.fullmatch(r'[A-Za-z0-9_-]{1,128}',backup_slug) is None:
+            raise SupervisorTransportError('Invalid backup binding')
+        super().__init__(token,timeout)
+        self._route='/backups/'+backup_slug+'/info'
+
+    def _allowed(self, method, path, payload):
+        return method=='GET' and type(path) is str and path==self._route and payload is None

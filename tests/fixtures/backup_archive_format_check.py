@@ -25,11 +25,14 @@ ROLES=('person-a','person-b','gateway')
 PASSWORD='synthetic-fixture-password-only'
 
 
-def create(path,payload,*,protected,compressed,cipher=3,file_mode=0o600,member_path='data/fixture.bin',extra_data_role=None):
+def create(path,payload,*,protected,compressed,cipher=3,file_mode=0o600,member_path='data/fixture.bin',extra_data_role=None,directory_mode=None):
     with SecureTarArchive(path,'w',password=PASSWORD if protected else None,create_version=cipher) as outer:
         for role in ROLES:
             name=role+'.tar'+('.gz' if compressed else '')
             with outer.create_tar('./'+name,gzip=compressed) as inner:
+                if directory_mode is not None:
+                    parent=tarfile.TarInfo('./data');parent.type=tarfile.DIRTYPE;parent.mode=directory_mode
+                    inner.addfile(parent)
                 data=payload[role] if type(payload) is dict else payload
                 member=tarfile.TarInfo('./'+(member_path[role] if type(member_path) is dict else member_path));member.size=len(data);member.mode=file_mode
                 inner.addfile(member,io.BytesIO(data))
@@ -306,6 +309,22 @@ def main():
             except ValueError:pass
             else:raise AssertionError('Worker accepted unreviewed data file')
         print('Explicit data-file coverage: exact manifest accepted, extra account/gateway files rejected in archive and worker PASS')
+        for mode in (0o700,0o755,0o777,0o1700,0o2700,0o4700,0o600):
+            create(coverage_archive,payload,protected=True,compressed=True,directory_mode=mode)
+            if mode in (0o700,0o755):
+                verify(coverage_archive,password=PASSWORD,required_files=permission_required,require_data_coverage=True)
+                verify_backup_in_worker(coverage_archive,'fixture',bindings,
+                    hashlib.sha256(coverage_archive.read_bytes()).hexdigest(),password=PASSWORD,
+                    required_files=permission_required,require_data_coverage=True)
+            else:
+                denied(coverage_archive,password=PASSWORD,required_files=permission_required,require_data_coverage=True)
+                try:
+                    verify_backup_in_worker(coverage_archive,'fixture',bindings,
+                        hashlib.sha256(coverage_archive.read_bytes()).hexdigest(),password=PASSWORD,
+                        required_files=permission_required,require_data_coverage=True)
+                except BackupWorkerError:pass
+                else:raise AssertionError('Worker accepted unsafe data directory')
+        print('Strict archive data-directory modes: safe accepted, writable/special/unsearchable rejected in reader and worker PASS')
         from cloud_whatsapp_schema import TABLE_COLUMNS
         device_ids={'person-a':'31600000001:7@s.whatsapp.net','person-b':'31600000002:9@s.whatsapp.net'}
         device_payload={'gateway':b'synthetic gateway'}

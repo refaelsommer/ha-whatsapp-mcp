@@ -92,6 +92,12 @@ def _required_permissions(key, mode):
         raise ValueError()
 
 
+def _required_directory_permissions(mode):
+    # This is a safe-mode floor only, not exact source directory attestation.
+    if (type(mode) is not int or not 0<=mode<=0o7777 or mode&0o7022
+            or mode&0o500!=0o500):raise ValueError()
+
+
 def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=None,
                           max_archive_bytes=2_000_000_000,max_plaintext_bytes=4_000_000_000,
                           max_members=100000,timeout=120,monotonic=time.monotonic,required_files=None,require_data_coverage=False):
@@ -207,6 +213,9 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
                                 if any(key==p or key.startswith(p+'/') for p in absent):raise ValueError()
                                 if key in seen:raise ValueError()
                                 seen.add(key)
+                                if require_data_coverage and part.isdir() and (key=='data' or key.startswith('data/')):
+                                    if part.size!=0:raise ValueError()
+                                    _required_directory_permissions(part.mode)
                                 if part.isfile():
                                     if not 0<=part.size<=max_plaintext_bytes:raise ValueError()
                                     files+=1;size=0

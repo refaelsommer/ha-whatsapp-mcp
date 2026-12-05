@@ -438,7 +438,8 @@ results cannot be promoted. Temporary archive cleanup still precedes success.
 
 Nine approved-session tests and 38 backup tests (one platform skip) pass locally,
 including default enforcement, rejection before I/O and missing/false/numeric
-coverage evidence. Native acceptance for this adapter change is pending. The
+coverage evidence. Run `47513648898` at `ee54ec9` passed both architectures;
+the opt-out and downgraded-evidence tests executed successfully. The
 result still has `recovery_verified: false`, `source_authenticated: false` and
 `execution_authorized: false`; directory restore verification and trusted final
 preflight remain necessary. No live backup access or new grant was performed.
@@ -466,3 +467,23 @@ without chmod repair. A pre-existing unclosed read-only SQLite connection in an
 invocation recovery test was identified with allocation tracing and explicitly
 closed; no runtime change was needed for that warning. Native validation of the
 permission changes is pending. No deployment, live access or notifications occurred.
+
+
+## Strict archive directory mode checks
+
+When `require_data_coverage=True` (mandatory through the approved adapter), every
+explicit archive directory at `data` or below it must have owner read/search
+permission, no group/world write permission, and no set-ID/sticky bits. Directory
+entries must have size zero. Unsafe directory metadata rejects the archive before
+any restore; no content is extracted or chmod applied. Low-level partial archive
+inspection retains its prior behavior and cannot certify directory safety.
+
+This is a minimum permission check, not exact source-directory equality. Missing
+explicit directory entries, directory UID/GID, empty-directory coverage and actual
+restored ownership/modes remain to be bound and verified. The archive still does
+not claim `recovery_verified` or `source_authenticated`.
+
+The local backup suite passes 39 tests with one platform skip. Native fixtures
+now exercise safe 0700/0755 and unsafe writable, set-ID/sticky and unsearchable
+parents through both encrypted archive reader and bounded worker. New native
+results are pending; no live backup or installation was touched.

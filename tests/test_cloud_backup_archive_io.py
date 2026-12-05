@@ -5,7 +5,7 @@ import tarfile
 import unittest
 
 sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
-from cloud_backup_archive import _CheckedReader, _required_files, _required_permissions
+from cloud_backup_archive import _CheckedReader, _required_files, _required_permissions, _required_directory_permissions
 from cloud_artifact_check import COMPONENTS
 
 
@@ -107,3 +107,10 @@ class RequiredContentTests(unittest.TestCase):
             with self.assertRaises(ValueError):_required_files(changed)
         value['person-a']['data/session.db']['size']=129*1024*1024
         with self.assertRaises(ValueError):_required_files(value)
+
+
+class RequiredDirectoryModeTests(unittest.TestCase):
+    def test_directory_modes_require_owner_access_without_special_or_write_bits(self):
+        for mode in (0o500,0o700,0o750,0o755):_required_directory_permissions(mode)
+        for mode in (True,None,'700',-1,0o10000,0o000,0o300,0o600,0o777,0o770,0o1700,0o2700,0o4700):
+            with self.subTest(mode=mode),self.assertRaises(ValueError):_required_directory_permissions(mode)

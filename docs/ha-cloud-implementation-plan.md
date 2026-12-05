@@ -8395,3 +8395,16 @@ and no-read failure on unsafe parent modes. Related recovery suite: 104 tests,
 98 pass and six platform skips. A traced test-only SQLite connection leak was
 closed; warning-enabled rerun is clean. New native acceptance pending. Exact
 restored-directory metadata and final trusted recovery certification remain open.
+
+
+### Approved-adapter native acceptance and archive directory modes
+
+Native run `47513648898` at `ee54ec9` passed both architectures, including approved
+backup opt-out and downgraded evidence rejection. It predates directory-mode work.
+
+Strict archive coverage now enforces safe owner-readable/searchable directory
+modes without writable others or set-ID/sticky bits, and zero directory size.
+Local backup suite: 39 tests, 38 passes, one platform skip. Native safe/unsafe
+parent cases run through encrypted reader and bounded worker; results pending.
+Exact source-directory UID/GID/mode equality, empty-directory completeness and
+actual restore behavior remain unfinished. No deployment or live scope changed.

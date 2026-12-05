@@ -12,11 +12,9 @@ from cloud_collect_preservation import collect as collect_preservation
 from cloud_docker_inspection import DockerInspectionTransport
 from cloud_preservation_key import load_key
 from cloud_observation_clients import open_preservation_collector
+from cloud_operator_health_config import _clients as parse_health_bindings
 from cloud_rollout_review import collect_rollout_review
 from supervisor_transport import SupervisorInventoryTransport
-
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'whatsapp_mcp_gateway'))
-from upstream import AccountHealthTransport
 
 
 def main():
@@ -38,7 +36,8 @@ def main():
             if type(health) is not dict or set(health)!={'person-a','person-b'}:raise ValueError()
             if any(type(v) is not dict or set(v)!={'url','token','ca_pem'} for v in health.values()):raise ValueError()
             if health['person-a']['token']==health['person-b']['token']:raise ValueError()
-            probes={role:AccountHealthTransport(**item,timeout=5).connection_status for role,item in health.items()}
+            _,clients=parse_health_bindings(json.dumps(dict(version=1,accounts=health)).encode())
+            probes={role:client.connection_status for role,client in clients.items()}
         docker=config['docker']
         if type(docker) is not dict or set(docker)!={'socket_path','owner_uid','api_version','timeout','bindings'}:raise ValueError()
         if remote_config is None:

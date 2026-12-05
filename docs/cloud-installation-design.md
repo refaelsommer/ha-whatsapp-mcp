@@ -3306,7 +3306,7 @@ review composition; it does not convert review output into executor authority.
 
 Private JSON stdin has two mutually exclusive preservation modes. Both use
 `supervisor_token`, exact `bindings`, `docker`, `platform`, `expected_bundles` and
-`target_bundle`, with optional `account_health` as previously documented. Local
+`target_bundle`, with optional `account_health` using the private health contract below. Local
 mode retains `roots`, `features`, `key_directory`, `traversable_directories`.
 Remote mode replaces those four fields with exactly:
 
@@ -4149,3 +4149,24 @@ AMD64, including actual HA startup and the three root-private configuration test
 Complete persistent installer recipes and observation/preflight providers remain
 open; see [the current composition review](ha-cloud-implementation-plan.md#remaining-production-provider-composition--code-review-december-5)
 for the concrete restart, image replacement, maintenance and recovery dependencies.
+
+
+### Installation-review CLI private health contract
+
+`scripts/cloud_review_installation.py` now uses the dedicated TLS operator-health
+endpoint for optional `account_health`, matching the installation inspection
+provider. It no longer imports the gateway's MCP health transport or modifies
+`sys.path` to load gateway code. Supply exactly `person-a` and `person-b`, each
+with `url`, `ca_pem` and `token`. The URL must identify the private literal IP and
+`/internal/operator-health` path. Both normalized endpoints and credentials must
+be distinct; use the separately provisioned health credentials, never legacy MCP
+or cloud credentials. The shared offline parser validates the complete roster
+before any inventory or health request. A legacy `/mcp` URL is rejected, with no
+fallback to WhatsApp tools.
+
+Each health call is a nonce-bound GET with a four-second overall deadline and
+returns only connected/logged-in/pairing flags. It cannot read chats or send
+messages. This route exists only on a reviewed account candidate with explicitly
+provisioned health material; the currently installed older images do not acquire
+it from this source change. Omitting `account_health` still performs review
+without a connection-health claim. Review output is never rollout authorization.

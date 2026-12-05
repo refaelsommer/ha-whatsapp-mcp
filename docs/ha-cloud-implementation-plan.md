@@ -7365,3 +7365,19 @@ Targeted local tests: 13 preservation and 9 inspection tests passed, covering ol
 holds, supervised replacements, wrong phases, unknown/work tickets, changed cycles,
 configuration drift, elapsed-budget/clock failure and review bracketing. Native
 run `47494046726` for the preceding protocol/UID-fixture revision is still running.
+
+
+## Private health consistency in installation CLI — source only
+
+The installation review CLI now shares the strict A/B private health parser and
+client with trusted inspection, removing the stale gateway MCP health dependency.
+It rejects legacy MCP URLs and shared account endpoints/credentials, and requires
+no normal WhatsApp admission during a maintenance review. Five command tests and
+three local TLS client tests pass; three root-private configuration tests skip on
+this Mac and have prior native coverage. No live health call or deployment.
+
+Protocol-5/UID-fixture native run `47494046726` completed successfully on ARM64
+and AMD64. Logs explicitly show real cycle-evidence/configuration-independence,
+assembled gateway and root-reader/non-root-owner checks passing. Phase-aware
+inspection run `47494203909` remains in progress. Final maintenance preflight,
+recovery verification and durable installer reconstruction are still required.

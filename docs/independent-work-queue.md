@@ -1874,3 +1874,10 @@ exact cycles and distinguishing stopped parents from supervised replacements.
 Local preservation/inspection tests pass (22 cases). This is read-only evidence,
 not rollout authorization. Recovery verification, approved-parent/run correlation
 and persistent installer construction remain outstanding. No notifications sent.
+
+
+The installation CLI now uses the same dedicated private health endpoint as the
+inspection provider; legacy MCP health fallback was removed. [Usage contract](cloud-installation-design.md#installation-review-cli-private-health-contract).
+Protocol-5 cycle evidence passed both native architectures in `47494046726`,
+including actual owner UID separation. Phase-aware inspection validation remains
+in progress; production deployment and final recovery/preflight are not complete.

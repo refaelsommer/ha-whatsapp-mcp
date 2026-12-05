@@ -96,13 +96,14 @@ def review_inspection_pair(configuration,target_configuration,*,snapshot,binding
     return before,after,hosts,names
 
 
-def open_rollout_phase_inspection(configuration, target_configuration, journal):
+def open_rollout_phase_inspection(configuration, target_configuration, journal, *, reconcile_role=None):
     """Reconstruct exact mixed-version read bindings from a live local journal.
 
     Trusted startup supplies both reviewed descriptors. No browser phase/image
     selector, fallback, provider write, network request or execution grant.
     Reconstruct for every phase; never reuse an old provider after an update.
-    Unknown/in-flight/failed operations need their separate reconciliation path.
+    An explicit reconciliation probe may select the reviewed target only for
+    the current unknown operation, without altering its outcome or resending it.
     """
     from cloud_rollout_journal import RolloutJournal
     from cloud_operator_docker_config import load_operator_docker, _transport
@@ -116,9 +117,14 @@ def open_rollout_phase_inspection(configuration, target_configuration, journal):
             bundles={value['id']:value for value in catalog['bundles']}
             selected=copy.deepcopy(before)
             rows=journal.status()['components']
+            if reconcile_role is not None:
+                current=next((row for row in rows if row['state']!='verified'),None)
+                if (type(reconcile_role) is not str or reconcile_role not in COMPONENTS
+                        or current is None or current['role']!=reconcile_role
+                        or current['state']!='unknown' or current['job'] is not None):raise ValueError()
             for row in rows:
                 role=row['role'];state=row['state']
-                if state not in ('pending','verify','verified'):raise ValueError()
+                if state not in ('pending','verify','verified') and not (role==reconcile_role and state=='unknown'):raise ValueError()
                 original=bundles[before['expected_bundles'][role]]['components'][role]
                 if (original['version']!=snapshot['components'][role]['installed_version']
                         or after['expected_bundles'][role]!=snapshot['target_bundle']):raise ValueError()
@@ -157,6 +163,11 @@ class RolloutPhaseInspection:
     def __call__(self):
         with self._journal.lock:
             return open_rollout_phase_inspection(self._before,self._after,self._journal)()
+
+    def inspect_unknown_target(self, role):
+        """Trusted reconciliation read only; never mark success or retry update."""
+        with self._journal.lock:
+            return open_rollout_phase_inspection(self._before,self._after,self._journal,reconcile_role=role)()
 
 
 def initialize_inspection_configuration(directory, configuration, *, snapshot, bindings, platform):

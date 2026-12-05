@@ -144,6 +144,36 @@ class OperatorInspectionConfigTests(unittest.TestCase):
             factory.assert_called_with(before,after,journal)
             self.assertEqual(reader.call_count,2)
 
+    def test_explicit_unknown_target_probe_is_current_role_only_and_never_records_success(self):
+        from cloud_operator_inspection_config import open_rollout_phase_inspection
+        journal,backend,target=self.phase_fixture();role=COMPONENTS[0]
+        journal.claim(role,backend.observe(self.bindings[role]['slug'])['observation']);journal.record_unknown(role)
+        saved=journal.status()
+        with patch('cloud_operator_docker_config.load_operator_docker') as loader, \
+                patch('cloud_operator_docker_config._transport',return_value=self.docker) as transport:
+            with self.assertRaises(ValueError):open_rollout_phase_inspection(self.config,target,journal)
+            loader.assert_not_called()
+            for selected in (COMPONENTS[1],COMPONENTS[2],'foreign',True):
+                with self.assertRaises(ValueError):open_rollout_phase_inspection(self.config,target,journal,reconcile_role=selected)
+            loader.assert_not_called()
+            provider=open_rollout_phase_inspection(self.config,target,journal,reconcile_role=role)
+            self.assertEqual(provider._expected,{r:target['expected_bundles'][r] if r==role else self.old['id'] for r in COMPONENTS})
+            self.assertEqual(transport.call_args.args[0]['bindings'][role],target['docker_reviewed']['bindings'][role])
+        self.assertEqual(journal.status(),saved)
+        self.request.assert_not_called();self.docker.assert_not_called()
+
+    def test_target_probe_does_not_treat_pending_or_live_jobs_as_unknown(self):
+        from cloud_operator_inspection_config import open_rollout_phase_inspection
+        journal,backend,target=self.phase_fixture();role=COMPONENTS[0]
+        with patch('cloud_operator_docker_config.load_operator_docker') as loader:
+            for state in ('pending','claimed','waiting','failed'):
+                if state=='claimed':journal.claim(role,backend.observe(self.bindings[role]['slug'])['observation'])
+                if state=='waiting':journal.record_job(role,'fixture_job')
+                if state=='failed':journal.record_result(role,'fixture_job','failed')
+                with self.subTest(state=state),self.assertRaises(ValueError):
+                    open_rollout_phase_inspection(self.config,target,journal,reconcile_role=role)
+            loader.assert_not_called()
+
     def test_phase_cannot_change_endpoints_names_or_select_unreviewed_target(self):
         from cloud_operator_inspection_config import open_rollout_phase_inspection
         journal,_,target=self.phase_fixture()

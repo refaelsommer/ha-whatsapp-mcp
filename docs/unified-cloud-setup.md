@@ -1127,9 +1127,20 @@ reviewed inputs; this does not infer them from version strings.
 Source and target descriptors must retain the same private provider directories,
 repositories, health endpoints, Docker socket/owner/API and exact container names.
 The original private Docker descriptor is revalidated before constructing the
-selected read-only transport. Unknown, claimed, waiting and failed journal states
-are rejected; this path cannot guess whether an uncertain update finished.
+selected read-only transport. Ordinary phase reads reject unknown, claimed,
+waiting and failed journal states.
 It performs no startup network calls, provisioning, image updates or approval.
+
+Trusted reconciliation code can separately call
+`RolloutPhaseInspection.inspect_unknown_target(role)`. This selects the reviewed
+target image/profile only for the journal's current `unknown` component, whose
+submission has no receipt. Earlier verified components remain target-bound and
+later pending components remain original-bound. Foreign/later roles, pending,
+claimed, running and failed operations are rejected. The probe verifies actual
+target observations; it never guesses success, changes the journal or resends
+an update. Consent, backup/maintenance checks and durable reconciliation remain
+the caller's separate required responsibilities; this is not a browser or Dot
+command and is not yet wired into final execution preflight.
 
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.

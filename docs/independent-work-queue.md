@@ -135,6 +135,15 @@ native lifecycle checks are running as `47522907997` at `ea36d1e`; verify the
 root combined-target case as well as the ordinary test modules. Final maintenance/backup preflight and
 uncertain-operation reconciliation are still unfinished; nothing was deployed.
 
+An explicit read-only unknown-target inspection path is now implemented for
+trusted reconciliation composition. Only the current unknown/no-receipt journal
+role may be selected; ordinary inspection still rejects uncertainty. Other roles
+keep their exact original/target expectations. Pending, claimed, live-job and
+failed states cannot use the probe. Tests confirm no journal mutation or provider
+request during reconstruction. Focused phase/executor/packaging checks: 42 passes.
+It does not authorize reconciliation or resend and still needs the final trusted
+consent, backup and maintenance composition before executor use.
+
 The final trusted recovery/preflight composition and executable setup activation
 are still unfinished. The existing source includes authenticated review UI,
 private provisioning, collectors, journals and approval controls; the installed

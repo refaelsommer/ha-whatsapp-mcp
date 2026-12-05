@@ -2,7 +2,8 @@
 
 Owner narrowed the task on December 5: permanent file sending on Person A/B
 without the Mac. Broader migration and restart infrastructure are out of scope.
-No HA notifications.
+Owner re-enabled HA notifications on December 5 for needed input and Dot tests;
+respect quiet hours. Owner is available for test handoffs again.
 
 ## Verified current state
 
@@ -15,7 +16,7 @@ No HA notifications.
 - Secure MCP Tunnel has a 120-second absolute request deadline and 10 MiB
   serialized envelope limit: https://developers.openai.com/api/docs/guides/secure-mcp-tunnels
 - Dot verified a 29-byte Library upload, but cookie-free download returned 401.
-  Dot reports no connected storage service with verified 2 GB upload, temporary
+  At the initial check Dot reported no service with verified 2 GB upload, temporary
   download links and deletion. Its cloud computer has approximately 19.9 GB free.
 - Earlier live cloud acceptance proved only small-file sends/downloads.
 
@@ -34,8 +35,10 @@ these tools. No new HA permissions have been applied.
 
 ## Remaining work
 
-1. Owner selects/approves a file-transfer route. R2 is a possible private
-   temporary store, but no account/billing/bucket changes are authorized yet.
+1. Owner approved private Google Drive staging for both accounts. Route by raw
+   byte length: 1–10,000,000 through MCP in chunks of at most 262,144 bytes;
+   10,000,001–2,000,000,000 through Drive. Check empty-file support separately.
+   Test the Drive path with a small fixture before attempting large transfers.
 2. Local background tools and disabled configuration are integrated. Build and
    deploy only after the transfer route is approved; configure each account with
    its existing allowed recipients and pinned private upstream. Preserve tunnels
@@ -48,5 +51,16 @@ these tools. No new HA permissions have been applied.
 
 Do not claim completion until both actual 2 GB sends and cleanup are verified.
 
-R2 private temporary storage was proposed; owner approval is still pending.
-Do not interpret an automatic goal continuation as that approval.
+Acceptance requires the Mac powered off for the small-file and full-size tests.
+Verify permanent deletion of each staged Drive file and cleanup on HA.
+Neither the production routing nor the 2 GB sends have been verified.
+
+## December 5 — Dot's private Drive acceptance
+
+Dot reported a cloud-only round trip of 100,000,000 bytes. Upload using a local
+file reference took 17.95 seconds. Source and downloaded bytes matched, with
+SHA-256 a993f8c574e0fea8c1cdcbcd9408d9e2e107ee6e4d120edcfa11decd53fa0cae.
+Permanent deletion was followed by a file-ID lookup returning 404; Dot verified
+both local copies were absent. Retention of the connector's temporary readback
+reference is unverified. Next acceptance covers a private authenticated HA
+download, WhatsApp delivery and cleanup before full-size A/B sends.

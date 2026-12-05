@@ -3743,7 +3743,9 @@ All responses retain false barrier/execution authority flags.
 Thirteen local tests pass, including concurrent identical/conflicting requests,
 read-token denial, cross-binding/restart denial, lost-response reconciliation,
 malformed/evidence-field rejection, authorization failure/delay, and closure during
-authorization. Native verification is pending.
+authorization. Native run `47480724281` passed on ARM64 and AMD64 for source
+`6712ebd724d81a84817b211a28fa093e63a516d5`; logs confirm concurrent retry/conflict
+and restart isolation checks. This does not establish live transport or consent provenance.
 
 This module is not yet packaged or instantiated by the generated parents. There
 is no new listener, network route, credential provisioning or live invocation.
@@ -3751,3 +3753,30 @@ Authorization-provider provenance, parent held/failure callbacks, TLS transport,
 HA owner-consent wiring and durable operator intent/reconciliation must be composed
 before use. In-memory parent status is not a durable operator journal or proof
 of a real deployed barrier. Existing integrations and permissions are unchanged.
+
+## Durable standby dispatch — source only
+
+`cloud_standby_dispatch.StandbyDispatch` uses the existing private rollout journal
+and durable consent. A trusted caller supplies an independently verified exact
+account/profile/parent-run binding and authenticated, bounded transport callback.
+It commits one immutable intent before its one possible standby submission,
+rechecks consent after commit, and never resubmits an existing intent. Construction
+after process loss converts abandoned claims to unknown. There is no discovery,
+approval creation, new listener, reset operation or automatic replacement key.
+
+Reconciliation sends only status for the same stored request, including after
+approval expiry. Replies must match the nonce, account, profile, boot and request,
+use the exact schema, and arrive within the checked five-second interval. Failed
+or late reads retain historical evidence with `observed_now=false`; a saved held
+phase never becomes proof of a current barrier. Unknown, requested and failed
+intents block a new parent request for that account. After a previously observed
+hold, a separately verified new parent binding may receive its own distinct
+intent under still-active consent; this is not replay to a replacement boot.
+
+Twelve local tests pass. They use real SQLite and the parent request handler;
+a separate SQLite connection proves the claim is committed before callback I/O.
+Coverage includes all roles, concurrent callers, lost acknowledgements, restart,
+revocation/expiry, binding drift, malformed/late replies and storage failure.
+Native verification is pending. HA action integration, actual authenticated
+transport and parent lifecycle callbacks remain unfinished. No deployment or
+live permissions changed.

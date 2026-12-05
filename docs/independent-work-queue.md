@@ -11,7 +11,8 @@ Current focus: finish trusted backup/preflight and installer activation composit
 The candidate now offers HA confirmation-based entry creation for an already
 provisioned private bootstrap. It accepts no fields, validates identity/digest
 before confirmation and creation, and starts only the disabled review session.
-Five bootstrap and six package checks pass; actual HA flow-manager acceptance and
+Five bootstrap and six package checks pass; HA flow-manager run `47507817683` is
+queued at exact source `698bcafb2a847cb9e72173578bb18ad590adf0a6`. Its result and
 frontend rendering are pending. Initial private provisioning, execution activation
 and full recovery preflight remain open.
 The setup panel now distinguishes disabled review from an enabled maintenance

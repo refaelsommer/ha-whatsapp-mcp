@@ -11,6 +11,7 @@ import time
 
 from accounts import SLOTS
 from worker_policy import provision
+from worker_signals import SignalPublisher
 
 
 @dataclass
@@ -32,6 +33,7 @@ class Workers:
         self.binary = binary
         self.lock = RLock()
         self.bound_routes = set()
+        self.publishers = {}
         self.running = {}
         self.retry_at = {}
         self.failures = {}
@@ -65,6 +67,14 @@ class Workers:
             'WHATSAPP_MCP_LOG_LEVEL': 'warn',
         }
         provision(self.profiles, self.storage.parent / 'account-config', ref, uid, env)
+        signal_config = self.profiles.get(ref, {}).get('signal')
+        if signal_config:
+            publisher = self.publishers.get(ref)
+            if not publisher or not publisher.thread.is_alive():
+                slot = self.storage.parent / 'account-config' / ref
+                publisher = self.publishers[ref] = SignalPublisher(signal_config, slot, uid)
+            env['HA_DOT_EVENT_SOCKET'] = str(publisher.path)
+            env['HA_DOT_INVOCATION_NAMES'] = signal_config['invocation_names']
         launcher = Path(__file__).resolve().with_name('worker_entry.py')
         process = subprocess.Popen([sys.executable, str(launcher), self.binary], cwd=store, env=env,
                                    user=uid, group=uid, extra_groups=[], umask=0o077,
@@ -153,3 +163,6 @@ class Workers:
                 child.kill()
                 child.wait()
         self.running.clear()
+        for publisher in self.publishers.values():
+            publisher.close()
+        self.publishers.clear()

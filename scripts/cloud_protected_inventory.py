@@ -4,6 +4,10 @@ Caller must bind the exact candidate artifact, account and effective feature
 profile. Existing optional files are always fingerprinted, even when disabled.
 Mutable databases/queues/payloads need separate recovery and quiescence evidence.
 """
+import hashlib
+import json
+import re
+
 FEATURES=('generated_token','tls','cloud','download','media','archive','managed','publisher')
 
 
@@ -45,3 +49,22 @@ def source_inventory(account,features):
                               ('media',features['media']),('publisher',features['publisher'])):
         add('maintenance_'+component,'cloud-maintenance/'+component+'/participants.json',65532,features['managed'] and enabled)
     return result
+
+
+def observation_profile(account,features,artifact_digest,*,root_owner,traversable_directories):
+    """Derive public expected bindings without files, credentials or network.
+
+    Use reviewed artifact/layout inputs, never trust a live response to choose
+    its own expected software identity. Inventory equality excludes software.
+    """
+    if (type(artifact_digest) is not str or re.fullmatch(r'[a-f0-9]{64}',artifact_digest) is None
+            or type(root_owner) is not int or root_owner<0 or type(traversable_directories) is not bool):
+        raise ValueError('Invalid observation profile binding')
+    inventory=source_inventory(account,features)
+    profile=dict(version=1,account=account,artifact_digest=artifact_digest,inventory=inventory,
+                 traversable_directories=traversable_directories,root_owner=root_owner)
+    layout={k:v for k,v in profile.items() if k!='artifact_digest'}
+    encode=lambda value:json.dumps(value,sort_keys=True,separators=(',',':')).encode()
+    return dict(inventory=inventory,
+        profile_digest=hashlib.sha256(b'ha-whatsapp-mcp/account-profile/v1\0'+encode(profile)).hexdigest(),
+        inventory_digest=hashlib.sha256(b'ha-whatsapp-mcp/account-inventory/v1\0'+encode(layout)).hexdigest())

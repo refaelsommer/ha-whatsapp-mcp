@@ -14,7 +14,7 @@ from supervisor_preservation import BOOL_FIELDS,NULLABLE_FIELDS
 class RemotePreservationTests(unittest.TestCase):
     def setUp(self):
         self.bindings={r:dict(slug='fixture_'+r.replace('-','_'),repository='fixture_repo') for r in COMPONENTS}
-        self.facts={r:dict(protected_state_digest=str(i+1)*64,
+        self.facts={r:dict(inventory_digest='d'*64,protected_state_digest=str(i+1)*64,
             maintenance=dict(phase='open',active=0,unknown=0,completed=0)) for i,r in enumerate(COMPONENTS)}
         self.host_calls=[];self.account_calls=[];self.clients={};self.mode=None
         for i,role in enumerate(COMPONENTS):
@@ -24,6 +24,7 @@ class RemotePreservationTests(unittest.TestCase):
                 # Valid counter drift is not configuration drift or approval.
                 value['maintenance']['active']=len(self.account_calls)
                 if self.mode=='local_drift' and len(self.account_calls)>3:value['protected_state_digest']='f'*64
+                if self.mode=='inventory_drift' and len(self.account_calls)>3:value['inventory_digest']='f'*64
                 return value
             token=chr(97+i)*32;profile=chr(97+i)*64
             rpc=AccountObservationRPC(role,profile,token,read)
@@ -51,11 +52,28 @@ class RemotePreservationTests(unittest.TestCase):
         again=collector();self.assertEqual(result['components'],again['components'])
         self.assertEqual(len(self.account_calls),12)  # No cached observation.
 
+    def test_artifact_profile_change_alone_preserves_configuration(self):
+        before=self.collector()()['components']
+        for role in self.clients:
+            facts=copy.deepcopy(self.facts[role])
+            rpc=AccountObservationRPC(role,'e'*64,'t'*32,lambda facts=facts:facts)
+            self.clients[role]=AccountObservationClient(role,'e'*64,'t'*32,rpc.call)
+        after=self.collector()()['components']
+        self.assertEqual(before,after)
+
     def test_either_source_drift_denies_without_partial_report(self):
-        for mode in ('local_drift','host_drift'):
+        for mode in ('local_drift','host_drift','inventory_drift'):
             self.mode=mode;self.account_calls.clear();self.host_calls.clear()
             with self.subTest(mode=mode),self.assertRaises(RemotePreservationError) as error:self.collector()()
             self.assertEqual(str(error.exception),'Remote preservation unavailable or changed')
+
+    def test_inventory_change_is_still_configuration_change(self):
+        before=self.collector()()['components']
+        self.facts['person-a']['inventory_digest']='f'*64
+        after=self.collector()()['components']
+        self.assertNotEqual(before['person-a'],after['person-a'])
+        self.assertEqual(before['person-b'],after['person-b'])
+        self.assertEqual(before['gateway'],after['gateway'])
 
     def test_wrong_host_is_denied_before_account_read(self):
         self.mode='wrong_host'

@@ -1028,11 +1028,11 @@ or cloud-visible management method exists.
   service fixture and nine listener cases on amd64/arm64, exact source
   `95bb6b8bd83593e1ebab731500f59ab74c1b06d1`, including same-port restart and
   rejection of encrypted keys without password prompts.
-- [ ] Separate artifact/profile authentication from configuration-preservation
-  equality before upgrade comparisons: current account protected-state HMAC and
-  remote collector both include profile_digest, which also covers artifact_digest.
-  An artifact-only update must not masquerade as changed configuration. Keep
-  account/inventory binding and require the expected artifact separately.
-  Reproduced locally with unchanged host settings and protected-state values:
-  changing only each client's authenticated profile changes all three collected
-  configuration digests. Add a regression test before correcting this behavior.
+- [x] Separate artifact authentication from preservation equality in protocol v3.
+  Reproduced the false-drift bug with a failing regression, then excluded artifact
+  binding from material HMAC/full-config equality while retaining account/inventory
+  binding and expected software-profile validation. Eight collector cases pass
+  locally; native artifact-replacement/TLS/real-reader acceptance pending.
+- [ ] Wire expected before/target profiles from reviewed artifacts into operator
+  setup/upgrade configuration; never adopt a server-advertised profile as approval.
+  Treat inventory coverage changes as a separate reviewed baseline transition.

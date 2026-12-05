@@ -56,13 +56,29 @@ class AccountStateReaderTests(unittest.TestCase):
     def test_real_files_gate_and_protocol_redaction(self):
         rpc=AccountObservationRPC('person-a',self.reader.profile_digest,'t'*32,self.reader)
         result=AccountObservationClient('person-a',self.reader.profile_digest,'t'*32,rpc.call).observe()
-        self.assertEqual(result['protocol'],2)
+        self.assertEqual(result['protocol'],3)
         self.assertEqual(result['maintenance'],dict(phase='held',active=0,unknown=0,completed=0))
         self.assertEqual(len(result['protected_state_digest']),64)
         self.assertNotIn('fixture-secret',json.dumps(result));self.assertNotIn('configuration_digest',result)
         self.assertFalse(result['snapshot_complete']);self.assertFalse(result['execution_authorized'])
         self.assertEqual(self.reader(),self.reader())
         self.assertEqual(self.options.read_text(),'{"private":"fixture-secret"}')
+
+    def test_artifact_only_change_preserves_material_but_not_authenticated_profile(self):
+        before=self.reader()
+        upgraded=AccountStateReader('person-a',self.data,self.features,'b'*64,b'k'*32,self.gate,root_owner=0)
+        self.assertNotEqual(self.reader.profile_digest,upgraded.profile_digest)
+        self.assertEqual(self.reader.inventory_digest,upgraded.inventory_digest)
+        self.assertEqual(before['protected_state_digest'],upgraded()['protected_state_digest'])
+        rpc=AccountObservationRPC('person-a',upgraded.profile_digest,'t'*32,upgraded)
+        stale=AccountObservationClient('person-a',self.reader.profile_digest,'t'*32,rpc.call)
+        with self.assertRaises(AccountObservationError):stale.observe()
+        current=AccountObservationClient('person-a',upgraded.profile_digest,'t'*32,rpc.call)
+        self.assertEqual(current.observe()['protected_state_digest'],before['protected_state_digest'])
+        changed=AccountStateReader('person-a',self.data,self.features,'b'*64,b'k'*32,self.gate,
+            root_owner=0,traversable_directories=True)
+        self.assertNotEqual(upgraded.inventory_digest,changed.inventory_digest)
+        self.assertNotEqual(upgraded()['protected_state_digest'],changed()['protected_state_digest'])
 
     def test_person_b_and_gateway_have_distinct_bound_profiles(self):
         digests = {self.reader()['protected_state_digest']}

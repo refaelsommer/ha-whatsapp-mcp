@@ -3,7 +3,7 @@ import sys
 import unittest
 
 sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
-from cloud_protected_inventory import source_inventory,FEATURES
+from cloud_protected_inventory import source_inventory,FEATURES,observation_profile
 
 
 class ProtectedInventoryTests(unittest.TestCase):
@@ -26,6 +26,19 @@ class ProtectedInventoryTests(unittest.TestCase):
         for updates in ({'cloud':1},{'media':True},{'download':True},{'archive':True}):
             profile=dict.fromkeys(FEATURES,False);profile.update(updates)
             with self.assertRaises(ValueError):source_inventory('person-a',profile)
+
+    def test_expected_profile_derivation_needs_no_files_or_live_response(self):
+        features=dict.fromkeys(FEATURES,False)
+        def derive(artifact='a'*64,**kwargs):
+            return observation_profile('person-a',features,artifact,root_owner=0,
+                traversable_directories=kwargs.get('traversable',True))
+        first=derive();second=derive('b'*64)
+        self.assertNotEqual(first['profile_digest'],second['profile_digest'])
+        self.assertEqual(first['inventory_digest'],second['inventory_digest'])
+        self.assertEqual(first['inventory'],second['inventory'])
+        self.assertEqual(first,derive())
+        self.assertNotEqual(first['inventory_digest'],derive(traversable=False)['inventory_digest'])
+        with self.assertRaises(ValueError):derive('unknown')
 
     def test_managed_base_and_optional_components(self):
         profile=dict.fromkeys(FEATURES,False);profile['managed']=True

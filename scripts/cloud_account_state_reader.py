@@ -16,7 +16,7 @@ import time
 from cloud_account_observation import AccountObservationError, _facts, _hex
 from cloud_maintenance_gate import MaintenanceGate
 from cloud_maintenance_status import MaintenanceStatusClient
-from cloud_protected_inventory import source_inventory
+from cloud_protected_inventory import observation_profile
 from cloud_protected_files import fingerprint_files
 
 
@@ -29,7 +29,9 @@ class AccountStateReader:
                     or type(root_owner) is not int or root_owner < 0
                     or type(traversable_directories) is not bool):
                 raise ValueError()
-            inventory = source_inventory(account, features)
+            binding = observation_profile(account,features,artifact_digest,root_owner=root_owner,
+                traversable_directories=traversable_directories)
+            inventory = binding['inventory']
             path = Path(root)
             if not path.is_absolute() or path != path.resolve(strict=True):
                 raise ValueError()
@@ -37,11 +39,8 @@ class AccountStateReader:
             if (not stat.S_ISDIR(info.st_mode) or info.st_uid != root_owner
                     or stat.S_IMODE(info.st_mode) & (0o022 if traversable_directories else 0o077)):
                 raise ValueError()
-            profile = dict(version=1,account=account,artifact_digest=artifact_digest,
-                           inventory=inventory,traversable_directories=traversable_directories,
-                           root_owner=root_owner)
-            encoded = json.dumps(profile,sort_keys=True,separators=(',',':')).encode()
-            self._profile_digest = hashlib.sha256(b'ha-whatsapp-mcp/account-profile/v1\0'+encoded).hexdigest()
+            self._profile_digest = binding['profile_digest']
+            self._inventory_digest = binding['inventory_digest']
             self._account, self._root, self._inventory = account, path, inventory
             self._key, self._gate, self._owner = key, gate, root_owner
             self._identity = (info.st_dev, info.st_ino)
@@ -52,6 +51,10 @@ class AccountStateReader:
     @property
     def profile_digest(self):
         return self._profile_digest
+
+    @property
+    def inventory_digest(self):
+        return self._inventory_digest
 
     @contextmanager
     def _locked_gate(self):
@@ -99,11 +102,11 @@ class AccountStateReader:
                 fields = ('phase','active','unknown','completed')
                 if any(before[k] != after[k] for k in fields):
                     raise ValueError()
-                encoded = json.dumps(dict(account=self._account,profile_digest=self.profile_digest,
+                encoded = json.dumps(dict(account=self._account,inventory_digest=self.inventory_digest,
                     protected_state=first),sort_keys=True,separators=(',',':')).encode()
-                digest = hmac.new(self._key,b'ha-whatsapp-mcp/account-protected-state/v1\0'+encoded,
+                digest = hmac.new(self._key,b'ha-whatsapp-mcp/account-protected-state/v2\0'+encoded,
                                   hashlib.sha256).hexdigest()
                 within()
-                return _facts(dict(protected_state_digest=digest,maintenance={k:after[k] for k in fields}))
+                return _facts(dict(protected_state_digest=digest,inventory_digest=self.inventory_digest,maintenance={k:after[k] for k in fields}))
         except Exception:
             raise AccountObservationError('Account-local protected state unavailable or changed') from None

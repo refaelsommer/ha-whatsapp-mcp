@@ -8,13 +8,13 @@ import tempfile
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'scripts'))
-from cloud_account_observation import AccountObservationRPC,AccountObservationClient
+from cloud_account_observation import AccountObservationRPC,AccountObservationClient,AccountObservationError
 from cloud_account_state_reader import AccountStateReader
 from cloud_artifact_check import COMPONENTS
 from cloud_maintenance_gate import MaintenanceGate
 from cloud_observation_server import ObservationServer
 from cloud_observation_transport import ObservationTransport
-from cloud_protected_inventory import FEATURES
+from cloud_protected_inventory import FEATURES,observation_profile
 from cloud_remote_preservation import RemotePreservationCollector,RemotePreservationError
 from supervisor_preservation import BOOL_FIELDS,NULLABLE_FIELDS
 
@@ -64,6 +64,28 @@ def main():
             assert first['stable_across_reads'] is True
             assert all(first[k] is False for k in ('source_authenticated','snapshot_complete','maintenance_barrier_verified','execution_authorized'))
             assert 'never-return' not in json.dumps(first)
+            # Change only the authenticated artifact binding. Config material
+            # must stay equal, but clients retaining the old profile must fail.
+            for i,role in enumerate(COMPONENTS):
+                old=clients[role];port=servers[i].address[1];servers[i].close()
+                features={} if role=='gateway' else dict.fromkeys(FEATURES,False)
+                upgraded=AccountStateReader(role,root/role,features,'b'*64,b'k'*32,gates[i],root_owner=0)
+                expected=observation_profile(role,features,'b'*64,root_owner=0,traversable_directories=False)['profile_digest']
+                assert upgraded.profile_digest==expected and expected!=old.profile_digest
+                def read(reader=upgraded,role=role):
+                    reads[role]+=1
+                    return reader()
+                token=chr(97+i)*32
+                server=ObservationServer('127.0.0.1',port,context,
+                    AccountObservationRPC(role,upgraded.profile_digest,token,read))
+                server.start();servers[i]=server
+                try:old.observe()
+                except AccountObservationError:pass
+                else:raise AssertionError('Old artifact profile accepted after replacement')
+                clients[role]=AccountObservationClient(role,expected,token,
+                    ObservationTransport('https://127.0.0.1:'+str(port)+ObservationTransport.PATH,ca))
+            collector=RemotePreservationCollector(request,bindings,clients,b'z'*32)
+            assert collector()['components']==first['components'],'Artifact-only change caused configuration drift'
             options['person-a'].write_text('{"synthetic_secret":"changed-once"}')
             second=collector()
             assert first['components']['person-a']!=second['components']['person-a']
@@ -85,7 +107,7 @@ def main():
             except RemotePreservationError:pass
             else:raise AssertionError('Foreign account endpoint accepted')
             assert reads==before
-            print('Real account files/gates through TLS and host composition: all three roles, drift, isolation and redaction PASS')
+            print('Real account files/gates through TLS and host composition: all three roles, artifact-independent preservation, stale-profile denial, drift, isolation and redaction PASS')
         finally:
             for server in reversed(servers):server.close()
             for gate in reversed(gates):gate.close()

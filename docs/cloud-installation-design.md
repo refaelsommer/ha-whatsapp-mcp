@@ -2868,7 +2868,7 @@ work, not a new requirement for user input.
 
 ### Account-local reader and versioned source boundary
 
-The uninstalled observation protocol is now **version 2**. Its response contains
+Historical protocol v2 milestone (superseded by current protocol v3 below). Its response contains
 `protected_state_digest`, never the full `configuration_digest`; version 1
 responses are rejected. This corrects the source boundary before deployment:
 account-local evidence cannot supply Supervisor system options. The existing
@@ -3052,3 +3052,37 @@ same-port restart, rejects bad/missing/public configuration and password-protect
 TLS keys without interactive prompts, and proves no material was created or repaired. It is not live HA activation. Account startup flags,
 root child supervision and operator provisioning still remain to wire. No live
 HA changes or notifications occurred.
+
+### Artifact authentication versus preservation equality — protocol v3
+
+A regression reproduced false configuration drift when only the authenticated
+software profile changed. The fix separates those meanings. Current observation
+wire protocol is **3**, rejecting versions 1 and 2. `profile_digest` still binds
+account, reviewed artifact, inventory and directory/owner policy, and every client
+still rejects an unexpected software profile. New `inventory_digest` binds the
+same public source layout/policy excluding the artifact. The protected-state HMAC
+now binds account, inventory digest and actual file fingerprints with a new v2
+HMAC domain; it excludes the artifact-bound profile. Host composition includes
+the inventory and protected-state digests, not the software profile. Thus a
+software-only change preserves configuration equality, while files, owner/mode,
+keys, inventory or host settings changes still alter it or fail collection.
+
+`observation_profile()` derives expected public profile/inventory bindings from
+reviewed inputs without filesystem access, credentials or a live response. An
+operator must supply the expected target artifact/profile independently; it must
+not accept whatever profile the remote server advertises. Equal preservation
+hashes are not evidence that the new software identity is approved. Inventory
+coverage changes still require review and may require a new comparison baseline;
+old v2 reports are not silently treated as comparable v3 evidence. All authority,
+completeness and maintenance-barrier flags remain false.
+
+Validation: the new local collector regression failed before the fix and passes
+after it. Eight collector, seven protocol, sixteen TLS/client/listener and four
+public-inventory cases pass locally. Real UID-bound reader tests remain native
+only on this Mac. Native acceptance is pending. The integration fixture now
+replaces each synthetic TLS server with a different reviewed artifact binding,
+rejects the old client profile, connects with an independently derived new profile
+and requires identical full configuration fingerprints for all three roles.
+Existing file/inventory drift and account-isolation checks remain in place. This
+is synthetic acceptance, not a deployed image upgrade. No HA changes, permission
+changes, cloud-plugin refresh or notifications occurred.

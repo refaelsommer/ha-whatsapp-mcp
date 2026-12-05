@@ -47,7 +47,9 @@ class RemotePreservationCollector:
         # Only stable preservation material participates in the configuration
         # digest. Fresh nonce/time and changing work counters must not create
         # false configuration drift, nor be treated as a maintenance grant.
-        return dict(source='account-observation-v2',profile_digest=observed['profile_digest'],
+        # The software-bound profile was checked by the client; including it
+        # here would turn an artifact-only upgrade into false settings drift.
+        return dict(source='account-observation-v3',inventory_digest=observed['inventory_digest'],
                     protected_state_digest=observed['protected_state_digest'])
 
     def __call__(self):

@@ -220,7 +220,8 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
                                         if digest.hexdigest()!=expected['sha256']:raise ValueError()
                                         verified.add(key)
                                     if sqlite_data is not None:
-                                        kind={'data/cloud-maintenance/gate/maintenance.sqlite3':'maintenance',
+                                        kind={'data/store/whatsapp.db':'whatsapp',
+                                              'data/cloud-maintenance/gate/maintenance.sqlite3':'maintenance',
                                               'data/cloud-maintenance/invocations/invocations.sqlite3':'invocation',
                                               'data/cloud-media/ledger/media.sqlite3':'media'}.get(key)
                                         verify_sqlite_image(sqlite_data,check,kind=kind,account=role if kind else None)

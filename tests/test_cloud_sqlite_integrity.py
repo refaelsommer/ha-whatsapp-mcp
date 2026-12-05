@@ -96,5 +96,21 @@ class SQLiteImageTests(unittest.TestCase):
         finally:db.close()
         verify_sqlite_image(valid,lambda:None)
 
+    def test_whatsapp_schema_matches_recorded_native_evidence(self):
+        import json
+        from cloud_whatsapp_schema import TABLE_COLUMNS, UPSTREAM_REVISION
+        evidence=json.loads((Path(__file__).parents[1]/'docs/recovery-whatsapp-schema.json').read_text())
+        self.assertEqual(UPSTREAM_REVISION,evidence['upstream_revision'])
+        self.assertEqual(TABLE_COLUMNS,{name:set(columns) for name,columns in evidence['tables'].items()})
+
+    @unittest.skipUnless(hasattr(sqlite3.Connection,'serialize'),'SQLite serialization support')
+    def test_structurally_valid_unrelated_database_cannot_be_whatsapp_backup(self):
+        db=sqlite3.connect(':memory:')
+        try:
+            db.execute('CREATE TABLE fixture(id INTEGER PRIMARY KEY)');data=db.serialize()
+        finally:db.close()
+        verify_sqlite_image(data,lambda:None)
+        with self.assertRaises(ValueError):verify_sqlite_image(data,lambda:None,kind='whatsapp',account='person-a')
+
 
 if __name__=='__main__':unittest.main()

@@ -108,3 +108,13 @@ ARM64 and AMD64 in native run `47500025678`. The schema-only evidence is saved i
 [recovery-whatsapp-schema.json](recovery-whatsapp-schema.json), for the cloud-scope
 profile without reactions. It contains no user rows or device keys. Runtime
 comparison against this layout and restored account identity remain pending.
+
+
+The runtime verifier now compares canonical `data/store/whatsapp.db` against the
+27-table/column baseline in `cloud_whatsapp_schema.py`, with a parity test against
+the native evidence JSON. It accepts no missing/changed baseline columns; extra
+unrelated tables are not certified by this check. The native constructor fixture
+now closes the synthetic DB, confirms sidecar absence, and invokes the actual
+Python image verifier. That new interoperation run is pending. This does not
+validate a restored device JID, live connection, future schema or reaction-table
+semantics; those remain separate requirements.

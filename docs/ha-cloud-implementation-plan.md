@@ -8127,3 +8127,18 @@ schema-only evidence: `docs/recovery-whatsapp-schema.json`; raw test log:
 without claiming recovered account identity or production usability. Final
 installer/preflight activation and acceptance remain incomplete. No live changes
 or Home Assistant notifications occurred.
+
+
+### Pinned WhatsApp backup schema comparison
+
+Canonical WhatsApp backup SQLite verification now selects the source-owned
+27-table/column baseline derived from identical native evidence. A parity test
+binds the Python constant to the recorded upstream revision/layout. Structurally
+valid unrelated databases fail. The native Go fixture now closes the real
+constructor-created empty database, verifies sidecars are absent, and runs the
+actual Python verifier; its execution remains pending. No WhatsApp connection,
+pairing or private device state is involved. Seven local SQLite tests pass on
+Python 3.14; backup suite: 33 tests, 32 passes/one Linux skip; two package tests pass.
+Native capacity run `47500150244` passed both architectures. Restored account
+identity, semantic recovery/replay safety, final preflight/activation and production
+acceptance remain open. No live changes or Home Assistant notifications occurred.

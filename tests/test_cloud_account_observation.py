@@ -11,7 +11,7 @@ from cloud_account_observation import AccountObservationRPC, AccountObservationC
 class ObservationTests(unittest.TestCase):
     def setUp(self):
         self.calls=0;self.now=1000;self.tick=100
-        self.facts=dict(inventory_digest='d'*64,protected_state_digest='a'*64,maintenance=dict(phase='held',active=0,supervision_active=0,unknown=0,completed=3))
+        self.facts=dict(inventory_digest='d'*64,maintenance_cycle_digest='e'*64,protected_state_digest='a'*64,maintenance=dict(phase='held',active=0,supervision_active=0,unknown=0,completed=3))
         self.rpc=AccountObservationRPC('person-a','b'*64,'x'*32,self.read,clock=lambda:self.now,monotonic=lambda:self.tick)
     def read(self):self.calls+=1;return copy.deepcopy(self.facts)
     def client(self,request=None,account='person-a',profile='b'*64,token='x'*32):
@@ -19,7 +19,7 @@ class ObservationTests(unittest.TestCase):
     def test_bound_read_redaction_and_no_authority(self):
         report=self.client().observe();self.assertEqual(self.calls,1)
         self.assertEqual(report['maintenance'],self.facts['maintenance'])
-        self.assertEqual(report['protocol'],4)
+        self.assertEqual(report['protocol'],5)
         self.assertTrue(all(report[k] is False for k in ('snapshot_complete','live_barrier_verified','execution_authorized')))
         self.assertNotIn('x'*32,json.dumps(report));self.assertNotIn('x'*32,repr(self.rpc))
     def test_held_supervision_counts_are_observed_without_barrier_authority(self):
@@ -46,7 +46,7 @@ class ObservationTests(unittest.TestCase):
         with self.assertRaises(AccountObservationError):client.observe()
         self.assertEqual(self.calls,1)
     def test_malformed_and_privilege_promoting_responses_denied(self):
-        for field,value in [('protocol',True),('protocol',1),('protocol',2),('protocol',3),('inventory_digest','bad'),('observed_at',999),('snapshot_complete',True),('live_barrier_verified',True),('execution_authorized',True),('nonce','0'*32)]:
+        for field,value in [('protocol',True),('protocol',1),('protocol',2),('protocol',3),('protocol',4),('maintenance_cycle_digest','bad'),('inventory_digest','bad'),('observed_at',999),('snapshot_complete',True),('live_barrier_verified',True),('execution_authorized',True),('nonce','0'*32)]:
             def altered(token,body):
                 result=json.loads(self.rpc.call(token,body));result[field]=value
                 return json.dumps(result).encode()

@@ -1856,3 +1856,13 @@ counters, using internal IPC protocol 3 and a private cycle fingerprint.
 Local related tests pass; root/native continuity acceptance remains pending. External
 account observation still lacks the cycle evidence needed by production preflight.
 Health preservation inventory passed native run `47493201113` on both architectures.
+
+
+Account observation now carries private maintenance-cycle evidence through strict
+protocol 5; configuration preservation keeps that evidence separate from drift.
+[Current contract](ha-cloud-implementation-plan.md#account-maintenance-cycle-evidence--source-only).
+Full local regression passed: 952 cases, 71 environment skips. Native validation
+is pending for this protocol revision. Parent health activation passed both native
+architectures in `47493453878`. Production preflight and recovery verification
+remain unfinished; no live access or deployments were changed. HA notifications
+remain disabled under the owner's standing instruction.

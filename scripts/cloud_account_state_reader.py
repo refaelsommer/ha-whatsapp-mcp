@@ -108,6 +108,9 @@ class AccountStateReader:
                 digest = hmac.new(self._key,b'ha-whatsapp-mcp/account-protected-state/v2\0'+encoded,
                                   hashlib.sha256).hexdigest()
                 within()
-                return _facts(dict(protected_state_digest=digest,inventory_digest=self.inventory_digest,maintenance={k:after[k] for k in fields}))
+                cycle=json.dumps([self._account,after[cycle_field]],separators=(',',':')).encode()
+                cycle_digest=hmac.new(self._key,b'wa-account-maintenance-cycle-v1\0'+cycle,hashlib.sha256).hexdigest()
+                return _facts(dict(protected_state_digest=digest,inventory_digest=self.inventory_digest,
+                    maintenance_cycle_digest=cycle_digest,maintenance={k:after[k] for k in fields}))
         except Exception:
             raise AccountObservationError('Account-local protected state unavailable or changed') from None

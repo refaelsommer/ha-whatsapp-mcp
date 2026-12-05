@@ -7310,3 +7310,25 @@ source is required; mixed protocol versions fail closed. No live IPC was changed
 Private-health preservation native run `47493201113` passed on ARM64 and AMD64,
 including the optional health-file mutation/ownership/redaction test. Current
 cycle-continuity native validation and external preflight composition remain open.
+
+
+## Account maintenance-cycle evidence — source only
+
+Account observation protocol 5 now exposes `maintenance_cycle_digest`, a keyed,
+account-bound digest separate from protected configuration and inventory digests.
+It lets a future phase-aware coordinator compare durable hold cycles without
+publishing raw maintenance IDs. Matching reader credentials and the same reader
+path are required for comparisons; credential rotation invalidates continuity.
+The reader still rejects a cycle change during observation. Strict clients reject
+older protocols and malformed digests instead of silently accepting missing evidence.
+
+Preservation deliberately excludes this cycle digest from its configuration hash:
+a new maintenance cycle is not a configuration change. Neither observation nor
+preservation now grants execution or proves a live maintenance barrier. Production
+phase-aware preflight, recovery verification and installer reconstruction remain
+outstanding. No live service, grant, tunnel, or recipient permission changed.
+
+Local full regression: 952 tests, 881 passed and 71 environment-dependent skips.
+Root-only cycle continuity and assembled gateway checks require native validation.
+Generated-parent health activation passed native ARM64/AMD64 run `47493453878`;
+internal IPC cycle-continuity run `47493668655` was still running at this update.

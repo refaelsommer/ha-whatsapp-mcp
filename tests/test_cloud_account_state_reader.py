@@ -56,7 +56,7 @@ class AccountStateReaderTests(unittest.TestCase):
     def test_real_files_gate_and_protocol_redaction(self):
         rpc=AccountObservationRPC('person-a',self.reader.profile_digest,'t'*32,self.reader)
         result=AccountObservationClient('person-a',self.reader.profile_digest,'t'*32,rpc.call).observe()
-        self.assertEqual(result['protocol'],4)
+        self.assertEqual(result['protocol'],5)
         self.assertEqual(result['maintenance'],dict(phase='held',active=0,supervision_active=0,unknown=0,completed=0))
         self.assertEqual(len(result['protected_state_digest']),64)
         self.assertNotIn('fixture-secret',json.dumps(result));self.assertNotIn('configuration_digest',result)
@@ -151,6 +151,17 @@ class AccountStateReaderTests(unittest.TestCase):
         with patch('cloud_account_state_reader.fingerprint_files',side_effect=collect):
             with self.assertRaises(AccountObservationError):self.reader()
         self.assertEqual(len(calls),2)
+
+    def test_cycle_evidence_changes_independently_from_preserved_configuration(self):
+        first=self.reader()
+        self.assertEqual(first['maintenance_cycle_digest'],self.reader()['maintenance_cycle_digest'])
+        self.gate.release_after_review('initial_setup','a'*64)
+        self.gate.drain('replacement_cycle');self.gate.hold('replacement_cycle')
+        second=self.reader()
+        self.assertNotEqual(first['maintenance_cycle_digest'],second['maintenance_cycle_digest'])
+        self.assertEqual(first['protected_state_digest'],second['protected_state_digest'])
+        self.assertEqual(first['maintenance'],second['maintenance'])
+        self.assertNotIn('replacement_cycle',json.dumps(second))
 
     def test_new_hold_cycle_between_file_passes_is_not_mistaken_for_same_hold(self):
         calls=[]

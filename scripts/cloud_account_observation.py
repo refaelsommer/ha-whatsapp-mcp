@@ -51,9 +51,10 @@ def _maintenance(state):
 
 
 def _facts(value):
-    if (type(value) is not dict or set(value)!={'protected_state_digest','inventory_digest','maintenance'}
-            or not _hex(value['protected_state_digest'],64) or not _hex(value['inventory_digest'],64)):raise ValueError()
-    return dict(protected_state_digest=value['protected_state_digest'],inventory_digest=value['inventory_digest'],maintenance=_maintenance(value['maintenance']))
+    if (type(value) is not dict or set(value)!={'protected_state_digest','inventory_digest','maintenance_cycle_digest','maintenance'}
+            or not _hex(value['protected_state_digest'],64) or not _hex(value['inventory_digest'],64)
+            or not _hex(value['maintenance_cycle_digest'],64)):raise ValueError()
+    return dict(protected_state_digest=value['protected_state_digest'],inventory_digest=value['inventory_digest'],maintenance_cycle_digest=value['maintenance_cycle_digest'],maintenance=_maintenance(value['maintenance']))
 
 
 def _time(clock):
@@ -79,7 +80,7 @@ class AccountObservationRPC:
             facts=_facts(self._reader())
             after,elapsed=_time(self._clock),_time(self._monotonic)-tick
             if not 0<=after-before<=5 or not 0<=elapsed<=5:raise ValueError()
-            result=dict(protocol=4,account=self._account,profile_digest=self._profile,
+            result=dict(protocol=5,account=self._account,profile_digest=self._profile,
                 nonce=request['nonce'],observed_at=int(after),**facts,snapshot_complete=False,
                 live_barrier_verified=False,execution_authorized=False)
             return json.dumps(result,sort_keys=True,separators=(',',':')).encode()
@@ -116,13 +117,13 @@ class AccountObservationClient:
             if not 0<=after-before<=5 or not 0<=elapsed<=5:raise ValueError()
             result=_decode(raw)
             fields={'protocol','account','profile_digest','nonce','observed_at','protected_state_digest','inventory_digest',
-                    'maintenance','snapshot_complete','live_barrier_verified','execution_authorized'}
+                    'maintenance','maintenance_cycle_digest','snapshot_complete','live_barrier_verified','execution_authorized'}
             if (type(result) is not dict or set(result)!=fields or type(result['protocol']) is not int
-                    or result['protocol']!=4 or result['account']!=self._account
+                    or result['protocol']!=5 or result['account']!=self._account
                     or result['profile_digest']!=self._profile or result['nonce']!=nonce
                     or type(result['observed_at']) is not int or not int(before)<=result['observed_at']<=int(after)
                     or any(result[k] is not False for k in ('snapshot_complete','live_barrier_verified','execution_authorized'))):raise ValueError()
-            facts=_facts({k:result[k] for k in ('protected_state_digest','inventory_digest','maintenance')})
+            facts=_facts({k:result[k] for k in ('protected_state_digest','inventory_digest','maintenance_cycle_digest','maintenance')})
             return dict(result,**facts)
         except Exception:
             raise AccountObservationError('Bound account observation unavailable; do not infer readiness') from None

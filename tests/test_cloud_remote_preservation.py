@@ -14,7 +14,7 @@ from supervisor_preservation import BOOL_FIELDS,NULLABLE_FIELDS
 class RemotePreservationTests(unittest.TestCase):
     def setUp(self):
         self.bindings={r:dict(slug='fixture_'+r.replace('-','_'),repository='fixture_repo') for r in COMPONENTS}
-        self.facts={r:dict(inventory_digest='d'*64,protected_state_digest=str(i+1)*64,
+        self.facts={r:dict(inventory_digest='d'*64,maintenance_cycle_digest='e'*64,protected_state_digest=str(i+1)*64,
             maintenance=dict(phase='open',active=0,supervision_active=0,unknown=0,completed=0)) for i,r in enumerate(COMPONENTS)}
         self.host_calls=[];self.account_calls=[];self.clients={};self.mode=None
         for i,role in enumerate(COMPONENTS):
@@ -60,6 +60,14 @@ class RemotePreservationTests(unittest.TestCase):
             self.clients[role]=AccountObservationClient(role,'e'*64,'t'*32,rpc.call)
         after=self.collector()()['components']
         self.assertEqual(before,after)
+
+    def test_maintenance_cycle_changes_do_not_masquerade_as_configuration_drift(self):
+        before=self.collector()()['components']
+        for role in self.facts:self.facts[role]['maintenance_cycle_digest']='f'*64
+        after=self.collector()()['components']
+        self.assertEqual(before,after)
+        # Preservation deliberately remains insufficient for maintenance approval.
+        self.assertFalse(self.collector()()['maintenance_barrier_verified'])
 
     def test_either_source_drift_denies_without_partial_report(self):
         for mode in ('local_drift','host_drift','inventory_drift'):

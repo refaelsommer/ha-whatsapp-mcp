@@ -50,7 +50,8 @@ class RemotePreservationCollector:
         # The software-bound profile was checked by the client; including it
         # here would turn an artifact-only upgrade into false settings drift.
         # Preservation material stays v3 even when observation wire versions
-        # change; work-counter fields never enter this configuration fingerprint.
+        # change; work-counter and maintenance-cycle fields never enter this
+        # configuration fingerprint. Preflight must inspect cycle evidence separately.
         return dict(source='account-observation-v3',inventory_digest=observed['inventory_digest'],
                     protected_state_digest=observed['protected_state_digest'])
 

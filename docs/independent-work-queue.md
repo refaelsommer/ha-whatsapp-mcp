@@ -12,6 +12,10 @@ no questions or blocked status while independent work remains.
   rejects late revocation or changed private evidence. Local focused regression:
   58 tests passed; no authority is promoted. Replacement-parent custody and
   final source authentication remain required before executor integration.
+  Source `673bdc7` is pushed; native validation handle `47524687416` is pending.
+  The focused 16-test inspection module was rerun after adding monotonic-budget
+  coverage and passed. Earlier native handles `47524298631` and `47524502039`
+  were still running at this checkpoint; no terminal result is inferred.
 - Backup metadata continuity can now be checked after a planned parent
   replacement without querying the retired parent. The operation preserves its
   original backup selection, consent gate, single-call ownership and shutdown

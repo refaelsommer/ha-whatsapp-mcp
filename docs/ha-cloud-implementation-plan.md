@@ -4958,3 +4958,20 @@ to actual Linux private-file/HMAC review, with synthetic endpoint responses and
 one disconnected account. The pinned-Core workflow now runs this operator fixture
 as a second isolated step; this avoids rebuilding unchanged account images.
 Native results for this newer source remain pending.
+
+
+### Account-health native verification complete
+
+Standalone probe source `88e436f7a79ff5f3d8e3984663e7fdeef015eae7` passed all four
+jobs in `47452778749`, including the A/B real Go MCP/TLS health checks on AMD64 and
+ARM64, both PostgreSQL suites and candidate builds. This run did not publish or
+install images. Its Python suite ran 662 tests; the newer joined-review source
+passed 664 locally (663 passed, one Linux-only skip).
+
+Joined-review source `cd913dde26689a1c218960c2591f27fa77376b46` passed both jobs in
+`47453319637`. Each log contains authenticated bridge/lifecycle PASS markers and
+private-file preservation/running-identity/health-composition PASS. The latter
+uses actual Linux private files and key handling, with synthetic transport
+responses. This establishes composition, not deployed source provenance or live
+account identity. Trusted executor observation/preflight and approved deployment
+remain open. No HA changes, live probes, credentials or notifications involved.

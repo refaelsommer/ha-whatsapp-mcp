@@ -15,7 +15,7 @@ review requests and an offline resume command. These changes are now included in
 the published, registry-verified 0.1.34 / 0.0.12 candidate, with managed activation
 default-off. The last verified installation remains 0.1.30 / 0.0.8.
 
-The latest full Python suite ran 652 tests: 651 passed and 1 Linux-only skip. Integrated lifecycle native run
+The latest full local Python suite ran 664 tests: 663 passed and 1 Linux-only skip. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
 on ARM64 and AMD64. Offline runtime-review run `47429463688` also passed. Container-exit observation run `47430139661` passed on `1308e06`. Keep the active
 [source/deployment status table](ha-cloud-implementation-plan.md#current-engineering-and-remaining-gates)
@@ -857,14 +857,17 @@ or cloud-visible management method exists.
   connected/logged_in/pairing fields, preserves unhealthy observations and never
   changes grants. Nine local TLS transport tests pass. A real Go MCP A/B fixture
   now checks this path too; local execution could not start because Go is absent.
-- [ ] Verify the new health probe against real Go MCP in native CI, then wire
-  fresh, account-bound health evidence into the trusted operator observation
-  provider. Endpoint metadata alone is not cloud, media or recipient acceptance.
+- [x] Verify the new health probe against real Go MCP in native CI: run
+  `47452778749` passed all four jobs on `88e436f`, including both A/B TLS steps.
+  Endpoint metadata alone is not cloud, media or recipient acceptance.
 - [x] Connect optional A/B health probes inside the read-only review's repeated
   image/configuration checks. The CLI takes explicit private endpoint/CA/token
   bindings, enforces separate tokens and fixed five-second transport deadlines.
   Eleven focused review/CLI tests pass; malformed probes, errors, restarts and
   elapsed deadlines reject the whole review. Unhealthy states remain explicit.
-- [ ] Verify this newer joined health path natively and finish trusted executor
-  observation/preflight wiring. Review output still grants no execution authority
-  and does not establish gateway health, account identity provenance or recovery.
+- [x] Verify the joined health path natively: `47453319637` passed both
+  architectures on `cd913dd`, including private-file/HMAC health composition
+  and authenticated bridge lifecycle checks.
+- [ ] Finish trusted executor observation/preflight wiring. Review output still
+  grants no execution authority and does not establish gateway health, account
+  identity provenance or recovery.

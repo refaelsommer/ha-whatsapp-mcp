@@ -490,7 +490,8 @@ Expired/denied credentials fail; this probe cannot bypass them or renew a grant.
 
 Nine local transport tests passed, including JSON/SSE, TLS/authentication failure,
 malformed health fields, restricted calls and redaction. Real Go MCP A/B acceptance
-was added to the native fixture and remains pending. No live probe was executed.
+passed in native run `47452778749` on `88e436f` for both architectures. No live
+probe was executed.
 
 The read-only `cloud_review_installation.py` command optionally accepts an
 `account_health` field alongside its existing private input. It must contain
@@ -512,3 +513,11 @@ false: gateway, source provenance, recovery and maintenance evidence are separat
 Exit 0 still means a review/plan was collected, not that health or rollout passed.
 The command requires the matching `whatsapp_mcp_gateway/upstream.py` source beside
 `scripts`; native verification mounts that exact source read-only.
+
+
+Joined-review native validation passed in run `47453319637` on `cd913dd` for
+AMD64 and ARM64. That fixture uses actual private Linux files/key/HMAC collection
+with synthetic Supervisor, Docker and health endpoint responses, including a
+visible disconnected account and rejection of changed process identity. The
+standalone probe's actual Go MCP/TLS compatibility is separately covered by run
+`47452778749`; neither run establishes live HA health or collector provenance.

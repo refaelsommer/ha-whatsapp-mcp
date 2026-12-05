@@ -1,3 +1,7 @@
+## 0.0.12
+
+- Package offline account staging for an authorized HA-local handoff. The importer checks the paired session, invocation aliases and settled Drive ledgers before registration.
+
 ## 0.0.11
 
 - Use a plain display-label box with autofill disabled when adding an account to reduce saved-login suggestions.

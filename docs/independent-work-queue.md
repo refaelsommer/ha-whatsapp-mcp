@@ -12,6 +12,9 @@ no questions or blocked status while independent work remains.
   durable dispatcher without sending a request or creating an intent. It checks
   the same journal file/approval and a common freshness budget. The focused
   regression passed 52 tests. HA action/executor wiring remains unfinished.
+  Source `81dd783` is pushed; native validation is running as `47525673187`.
+  The 18-test inspection module passed again after adding the common monotonic
+  budget. No live requests, deployments, grants or notifications were made.
 - Native replacement identity run `47525116623` at `fd7c93f` passed ARM64 and
   AMD64. Logs confirm all-role old-pin preservation, same-boot denial and
   mid-read restart rejection: `/tmp/wa-replacement-identity-native-pass.log`.

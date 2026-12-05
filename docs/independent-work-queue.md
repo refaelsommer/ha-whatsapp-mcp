@@ -1966,3 +1966,10 @@ contract](ha-cloud-implementation-plan.md#fresh-source-manifests-around-backup-a
 Local backup checks pass (27 cases, one skip), plus package checks. Native full
 held-source-worker/archive/cleanup composition is pending; this is preparation,
 not recovery approval or final installer readiness.
+
+
+Fixed account-local recovery provider now connects the reviewed inventory to its
+owned worker and binds before/after status to the observation cycle digest.
+[Provider contract and pending service wiring](ha-cloud-implementation-plan.md#fixed-account-local-recovery-provider--source-only).
+Five local provider tests and two package tests pass. Corrected SQLite/archive
+native run `47496457868` passed both architectures. No live endpoint activated.

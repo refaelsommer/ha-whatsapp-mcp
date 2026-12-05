@@ -7684,3 +7684,33 @@ backups, permissions, deployments or notifications were accessed/changed.
 The preceding full local regression completed: 988 cases, 915 passed and 73
 environment-dependent skips. Source changes in this section have their targeted
 checks above and await the next complete/native regression.
+
+
+## Fixed account-local recovery provider — source only
+
+`AccountRecoverySource` now connects reviewed source inventory to the bounded
+worker for each account/gateway root. Trusted startup binds the artifact/features,
+independently expected profile, private status credential and preservation key.
+Construction performs no I/O. Calls accept no arbitrary paths, selectors or
+account parameters: the status socket path and owner UID 65532 are fixed by the
+reviewed root layout. The worker receives only the catalog's explicit inventory.
+
+Fresh status before and after the worker must show the same stopped held cycle
+and counters. One monotonic/wall budget covers status plus child execution. The
+private result includes the same keyed account/cycle digest as observation
+protocol 5, allowing later operator correlation without publishing a raw cycle ID
+or token. It includes sensitive content facts for private backup verification,
+never a public MCP result. Completeness, recovery and execution flags remain false.
+No listener, public tool, grant or live invocation was added. Private asynchronous
+service ownership and operator-side aggregation remain to be wired before use.
+
+Five local provider tests pass, covering all three roles, fixed bindings, no I/O
+at construction, fresh repeated calls, active-work denial, post-worker cycle/counter
+drift and total budget expiry. Two package checks pass. Native provider tests are
+added to CI and pending. The real worker/status-source path has earlier native
+coverage; these provider unit tests do not replace final service integration.
+
+SQLite/archive run `47496457868` passed both native architectures, including the
+corrected exact fixture-file cleanup assertion. Logs confirm actual in-memory
+SQLite, closed WAL-header normalization, corrupt-page denial and bounded-worker
+comparison, plus the SQLite deadline unit test. No live database was accessed.

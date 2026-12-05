@@ -224,6 +224,30 @@ class StandbyServiceTests(unittest.TestCase):
                 callback_token=str(index+1)*64,parent_control_token='a'*64,observation_token='b'*64,**self.tls)
         return root
 
+    def test_grouped_standby_provisioning_validates_all_roles_without_network(self):
+        from cloud_setup_standby import provision_setup_standby
+        from cloud_operator_callback_config import load_operator_callbacks
+        from cloud_operator_parent_config import load_operator_parents
+        roles=('person-a','person-b','gateway')
+        profiles=dict.fromkeys(roles,'a'*64)
+        accounts={role:dict(host='127.0.0.1',port=9500+i,
+            certificate=self.tls['certificate'].decode(),private_key=self.tls['private_key'].decode(),
+            callback_token=str(i*3+1)*64,parent_control_token=str(i*3+2)*64,observation_token=str(i*3+3)*64,
+            parent_url='https://127.0.0.1:'+str(9600+i)+StandbyTransport.PATH,
+            parent_ca=self.tls['certificate'].decode()) for i,role in enumerate(roles)}
+        parent=self.root/'private';parent.mkdir(mode=0o700);root=parent/'standby'
+        with patch('socket.socket',side_effect=AssertionError('provisioning cannot connect or listen')):
+            provision_setup_standby(root,accounts,profiles)
+            callbacks=load_operator_callbacks(root);clients=load_operator_parents(root,callbacks)
+        self.assertEqual(set(clients),set(roles))
+        self.assertTrue(all(c.profile=='a'*64 and c._runtime is None for c in clients.values()))
+        for path in root.rglob('*'):
+            self.assertEqual(path.stat().st_mode&0o777,0o700 if path.is_dir() else 0o600)
+        with self.assertRaises(ValueError):provision_setup_standby(root,accounts,profiles)
+        accounts['person-b']['callback_token']=accounts['person-a']['parent_control_token']
+        with self.assertRaises(ValueError):provision_setup_standby(parent/'invalid',accounts,profiles)
+        self.assertFalse((parent/'invalid').exists())
+
     def test_operator_callback_private_configuration_is_offline(self):
         from cloud_operator_callback_config import load_operator_callbacks
         with patch('socket.socket',side_effect=AssertionError('configuration must not connect')):

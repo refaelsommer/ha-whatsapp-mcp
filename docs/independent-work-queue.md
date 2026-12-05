@@ -7,6 +7,16 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Maintenance preparation version 2 now provisions all three operator callback
+  and parent bindings from explicit private inputs, deriving profiles from the
+  pinned original inspection. It requires distinct tokens/addresses, performs no
+  network I/O or consent, and retains partial state for review. Fourteen local
+  bootstrap tests and seven packaging tests passed. A real root/TLS offline
+  provisioning test was added to the existing native standby suite; pending.
+- HA entry selection native run `47528265295` at `fe0ec1c` passed both
+  architectures. Logs confirm selection/pin tests:
+  `/tmp/wa-maintenance-selection-native-pass.log`. The preparation-command run
+  `47528441287` remains active; do not infer its outcome from this earlier run.
 - Added a packaged stdin-only maintenance preparation command, combining the
   private record and selection APIs without manual Python-object wiring. It
   preserves exact proposals, outputs no private details, records no consent and

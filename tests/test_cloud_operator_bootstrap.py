@@ -223,6 +223,26 @@ class ReviewBootstrapTests(unittest.TestCase):
             self.assertEqual(result.stderr,b'')
             self.assertEqual(json.loads(result.stdout)['result'],'maintenance_preparation_unavailable')
 
+    def test_preparation_v2_derives_standby_path_and_reviews_before_write(self):
+        _,document,_=self.maintenance_fixture()
+        document.pop('standby_private_directory')
+        value=dict(version=2,ha_config_directory=str(self.root),entry_unique_id='fixture',
+            platform='arm64',maintenance=document,standby={'synthetic':'provider'})
+        def provision(path,accounts,profiles):
+            self.assertEqual(Path(path),self.path/'standby')
+            self.assertEqual(profiles,self.config['expected_profiles'])
+            Path(path).mkdir(mode=0o700)
+        with patch.object(maintenance,'review_setup_standby',side_effect=ValueError('invalid')):
+            with self.assertRaises(ValueError):maintenance.provision_maintenance(value)
+        self.assertFalse((self.path/'standby').exists())
+        self.assertFalse((self.path/'maintenance').exists())
+        with patch.object(maintenance,'review_setup_standby') as reviewed,patch.object(maintenance,'provision_setup_standby',side_effect=provision):
+            self.assertEqual(maintenance.provision_maintenance(value)['result'],'maintenance_prepared')
+            reviewed.assert_called_once_with(value['standby'],self.config['expected_profiles'])
+        loaded=bootstrap.load_entry_bootstrap(self.path,'fixture',platform='arm64')
+        self.assertEqual(loaded['standby_private_directory'],str(self.path/'standby'))
+        self.assertEqual(loaded['approval'].expires,1500)
+
     def test_non_private_or_writable_parent_and_active_journal_rejected(self):
         self.root.chmod(0o777)
         with self.assertRaises(ValueError):bootstrap.initialize_review_bootstrap(self.path,**self.args)

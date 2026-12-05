@@ -1388,6 +1388,29 @@ Any existing output prevents rerun. A failure after writing the private record
 retains that record for review and leaves the original disabled review bootstrap
 usable; it never silently repairs or resumes a partial preparation.
 
+Maintenance input version 2 additionally accepts `standby`, an exact map with
+`person-a`, `person-b` and `gateway` keys. Each role contains exactly `host`,
+`port`, `certificate`, `private_key`, `callback_token`, `parent_control_token`,
+`observation_token`, `parent_url`, and `parent_ca`. Certificates/keys are ASCII PEM
+strings (at most 16 KiB each). The host is an explicit private/loopback IP and
+port is 1–65535; all three callback addresses and parent URLs must differ. All
+nine tokens must be distinct. Supply already reviewed credentials matching the
+corresponding parent services; this command does not generate or distribute them.
+The parent profile is derived from the pinned original inspection descriptor,
+never accepted as an input override.
+
+In version 2 omit `maintenance.standby_private_directory`: the command derives
+`whatsapp_cloud_setup_private/standby`. It validates the proposal and all endpoint
+shapes before writing, then provisions private callback TLS and parent bindings,
+checks matching TLS material and loads their actual client types offline before
+selecting maintenance startup. A TLS mismatch or later failure retains partial
+private files and denies automatic rerun. It does not read parent identity, open
+listeners, provision the parent-side callback configuration or request standby.
+Those parent-side bindings must already be installed consistently through the
+explicit parent provisioning path. End-to-end activation and resume still require
+their separately reviewed lifecycle; version 1 continues to use existing provider
+directories unchanged.
+
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.
 Pass the original `inspection_directory`/`inspection_digest` and the target

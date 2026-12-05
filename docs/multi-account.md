@@ -1,5 +1,10 @@
 # Single-app WhatsApp MCP migration
 
+## Shared-plugin cutover outcome — December 5, 2026
+
+Dot saved and reopened all 12 automation definitions with shared-plugin routing. Four were fully migrated and eight retained inactive branches. Normal authorized runs confirmed an A text send and a B scoped message read. These results supersede the earlier discovery-only audit below. Backup portability and receiver handoff are tracked in [the implementation plan](ha-cloud-implementation-plan.md).
+
+
 **Goal:** one entry under Home Assistant Settings → Apps. Open Web UI lists up to ten named WhatsApp accounts, their connection state and gateway health. Add account starts a dedicated worker and shows its protected pairing QR. Each worker is a separate process inside the app. An app update restarts all local workers.
 
 The new app must also let Dot read observed emoji reactions on an individual approved message for both migrated accounts through the shared tunnel.

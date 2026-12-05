@@ -1,5 +1,10 @@
 # Focused 2 GB file sending
 
+## Accepted transfer results — December 5, 2026
+
+Dot verified private Drive document delivery of a 2,948,433-byte PNG from A, a 100,000,000-byte document from both A and B, and one 2,000,000,000-byte document from A with a WhatsApp receipt. The owner confirmed the 2 GB document in WhatsApp and waived a second full-size send from B. The Mac was outside the transfer path. All jobs reported Drive deletion through MCP status. Independent inspection of Drive absence and physical HA temporary storage remains unverified. In-chat progress updates remain a separate planned feature.
+
+
 Owner narrowed the task on December 5: permanent file sending on Person A/B
 without the Mac. Broader migration and restart infrastructure are out of scope.
 Owner re-enabled HA notifications on December 5 for needed input and Dot tests;

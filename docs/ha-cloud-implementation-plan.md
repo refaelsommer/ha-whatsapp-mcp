@@ -1,5 +1,19 @@
 # Goal and implementation plan — Person A and Person B
 
+## Current status — December 5, 2026, after the automation export
+
+The combined HA app serves two linked accounts through one shared plugin. All 12 automation definitions use the shared routes. Dot verified normal execution through A (text send) and B (scoped message list). Earlier pilot entries below describe their status at the time of each test.
+
+- [x] Private Drive document delivery: 100,000,000 bytes from each account and 2,000,000,000 bytes from A. The owner waived the 2 GB B test. MCP reported Drive deletion.
+- [x] Portable backup: Dot independently verified all 12 definitions. An encrypted HA app snapshot was taken after export. Release 0.0.19 adds optional readable descriptions.
+- [ ] Finish checkpoint coverage and verify that normal runs keep it current. The dashboard showed 9 saved and 3 awaiting a checkpoint at this review. A saved revision alone does not establish complete historical coverage.
+- [ ] Verify the 12 readable names and descriptions. Complete a disabled restore rehearsal with a separately authorized agent, validate scheduler and Slack bindings, reconcile uncertain actions and test exclusive handoff before activation. Refresh the encrypted HA snapshot after verified metadata and checkpoint updates.
+- [ ] Follow up on the automation branches Dot reported inactive, including scoped incoming attachments, OCR/transcription and message reactions. Check actual shared-tool availability before enabling a branch.
+- [ ] Optional transfer progress and independent storage cleanup checks remain tracked in [the file-send plan](2gb-file-send.md).
+
+See [the backup and handoff guide](dot-automation-library.md) and [the account cutover record](multi-account.md).
+
+
 ## Cloud automation status (December 5)
 
 Dot reports all 12 automation definitions migrated to cloud-only routing.

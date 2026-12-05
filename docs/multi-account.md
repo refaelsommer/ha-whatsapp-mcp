@@ -44,6 +44,16 @@ The single-app build packages the pinned tunnel client and supports one optional
 
 The native worker candidate resolves its protected cloud, media, download and maintenance configuration beneath a fixed account-specific directory. All ten references and a conflicting cross-account binding were tested in the patched upstream Go build. Separate installed apps retain their existing directory layout. The preview remains read-only; this change prepares the native binary for policy migration.
 
+### Stage a stopped account on the Pi
+
+With an authorized local operator shell and access to an offline copy of one source app’s private data, use the packaged `stage_account.py` command. Provide the independently verified paired-device identity on standard input. The command validates the source policy’s account, stages the session with committed WAL frames, verifies the aliases against manual watches and checks that enabled Drive/media ledgers are settled. It publishes the account directory after all checks pass. Standard output contains the registration manifest with file digests. Store it privately. The command leaves the new worker offline.
+
+```sh
+python3 /app/single/stage_account.py person-a /private/source-data /data/session-staging < /private/expected-device.txt > /private/cutover.json
+```
+
+The operator environment must supply the stopped source files. The installed dashboard has no mount into a sibling app’s private data. A rehearsal with the first account’s earlier backup passed this combined staging operation. Live Pi-to-Pi staging is pending.
+
 ### Stage a backup inside the replacement app
 
 The first account’s initial backup passed an offline rehearsal using the replacement session importer and the Drive ledger validator. For a backup containing SQLite write-ahead logs, extract the database and its matching WAL together into a private temporary directory. Open that copy and use SQLite’s backup API to write a separate snapshot. Switch the snapshot to DELETE journal mode and close both connections before copying the snapshot’s main file to an empty private directory. Compute the manifest digest on that final file. This procedure preserved the paired-device row and passed the importer’s archive, integrity and foreign-key checks. Use a fresh stopped-source snapshot for the actual handover.

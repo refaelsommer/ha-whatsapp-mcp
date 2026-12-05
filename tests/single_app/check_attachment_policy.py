@@ -45,6 +45,20 @@ class AttachmentPolicy(unittest.TestCase):
             with self.assertRaises(ValueError):
                 native_policy(dict(profile, **changes))
 
+    def test_notice_fixture_cannot_add_general_edit_or_new_recipient(self):
+        send=dict(tool='send_message',argument_scope='constrained',arguments=dict(recipient=['chat']),
+                  starts_at='2026-01-01T00:00:00Z',expires_at='2027-01-01T00:00:00Z')
+        fixture=dict(chat_jid='chat',reply_to='source',request_key='one',catalog_sha256='a'*64,
+                     starts_at='2026-12-06T01:00:00Z',expires_at='2026-12-06T02:00:00Z')
+        profile=dict(policy=json.dumps(dict(grants=[send])),notice_fixture=fixture,
+                     notice_edit_key='b'*64,send_recipients=['chat','other'])
+        grant=json.loads(native_policy(profile))['grants'][-1]
+        self.assertEqual(grant['tool'],'edit_transfer_notice')
+        self.assertEqual(grant['arguments'],dict(chat_jid=['chat'],reply_to=['source']))
+        for changes in [dict(chat_jid='other'),dict(expires_at='2026-12-06T02:01:00Z')]:
+            with self.assertRaises(ValueError):
+                native_policy(dict(profile,notice_fixture=dict(fixture,**changes)))
+
     def test_packaged_rebind_preserves_stored_approval_fingerprint(self):
         old, new = 'a'*40, 'b'*40
         raw = json.dumps(dict(account='person-b',backend_revision=old,catalog_sha256='c'*64,grants=[self.source]))

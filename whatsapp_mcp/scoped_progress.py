@@ -1,6 +1,7 @@
 """Progress notices using the account's existing scoped WhatsApp endpoint."""
 from contextlib import closing
 from copy import deepcopy
+from datetime import datetime
 import hashlib
 import hmac
 import time
@@ -84,7 +85,13 @@ def poll_notices(accounts, endpoint, stop):
             continue
 
 
-def bind(endpoint, accounts, signing_key=None):
+def active_fixture(fixture):
+    start, end = (datetime.fromisoformat(fixture[k].replace('Z','+00:00')).timestamp()
+                  for k in ('starts_at','expires_at'))
+    return start <= time.time() < end
+
+
+def bind(endpoint, accounts, signing_key=None, fixture=None):
     required = {'drive_begin','drive_commit','drive_status','drive_report_upload','send_message','edit_message'}
     if signing_key:
         required.remove('edit_message')
@@ -123,6 +130,11 @@ def bind(endpoint, accounts, signing_key=None):
             quote = native.pop('reply_to',None)
             if language not in ('en','he') or not isinstance(quote,str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,128}',quote):
                 raise ValueError('Invalid notice options')
+            if fixture:
+                if (not active_fixture(fixture) or quote != fixture['reply_to']
+                        or native.get('recipient') != fixture['chat_jid']
+                        or native.get('request_key') != fixture['request_key']):
+                    raise ValueError('Outside approved progress test')
             response = endpoint.call_tool('drive_begin',native)
             status = response.get('structuredContent') or {}
             job = status.get('job')
@@ -132,12 +144,24 @@ def bind(endpoint, accounts, signing_key=None):
                 db.execute('INSERT OR IGNORE INTO notice_targets VALUES (?,?,?)',(job,native['recipient'],quote))
             if provider.target(job)!=(native['recipient'],quote):
                 raise ValueError('Progress binding conflict')
+            if fixture:
+                with closing(sqlite3.connect(path)) as db, db:
+                    db.execute('CREATE TABLE IF NOT EXISTS notice_fixture_jobs (request_key TEXT PRIMARY KEY,job TEXT UNIQUE)')
+                    db.execute('INSERT OR IGNORE INTO notice_fixture_jobs VALUES(?,?)',(fixture['request_key'],job))
             notices.enable(job,language)
             status = dict(job=job,upload_percent=0)
         else:
             response = endpoint.call_tool('drive_status' if name==SYNC else name,args)
             status = response.get('structuredContent') or {}
             job = args.get('job')
+        if fixture:
+            if not active_fixture(fixture):
+                return response
+            with closing(sqlite3.connect(path)) as db:
+                table = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='notice_fixture_jobs'").fetchone()
+                if not table or not db.execute('SELECT 1 FROM notice_fixture_jobs WHERE request_key=? AND job=?',
+                                               (fixture['request_key'],job)).fetchone():
+                    return response
         if not response.get('isError') and job and accounts.generation(endpoint.ref)==generation:
             try:
                 notices.update(job,status)

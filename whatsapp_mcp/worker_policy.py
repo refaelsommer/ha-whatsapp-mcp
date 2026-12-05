@@ -23,7 +23,7 @@ def parse_profiles(raw):
     for ref, profile in profiles.items():
         if (not isinstance(profile, dict) or not {'token', 'policy'} <= profile.keys()
                 or profile.keys() - {'token', 'policy', 'reaction_chats', 'send_recipients', 'signal', 'media',
-                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats', 'attachment_fixture', 'reaction_fixture', 'named_read_grants', 'notice_edit_key'}):
+                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats', 'attachment_fixture', 'reaction_fixture', 'named_read_grants', 'notice_edit_key', 'notice_fixture'}):
             raise ValueError('Invalid worker policy fields')
         token, policy = profile['token'], profile['policy']
         if (not isinstance(token, str) or not re.fullmatch('[A-Za-z0-9_-]{32,512}', token)
@@ -113,7 +113,7 @@ def attachment_policy(profile):
     return json.dumps(manifest, separators=(',', ':'))
 
 
-def native_policy(profile):
+def reaction_policy(profile):
     policy = attachment_policy(profile)
     if 'reaction_fixture' not in profile:
         return policy
@@ -138,6 +138,43 @@ def native_policy(profile):
     manifest['grants'].append(grant)
     manifest['catalog_sha256'] = fixture['catalog_sha256']
     return json.dumps(manifest, separators=(',', ':'))
+
+
+def native_policy(profile):
+    raw = reaction_policy(profile)
+    if 'notice_fixture' not in profile:
+        return raw
+    fixture = profile['notice_fixture']
+    fields = {'chat_jid','reply_to','request_key','starts_at','expires_at','catalog_sha256'}
+    if (not isinstance(fixture,dict) or set(fixture)!=fields
+            or not all(isinstance(v,str) and v for v in fixture.values())
+            or not re.fullmatch('[a-f0-9]{64}',fixture['catalog_sha256'])
+            or not all(re.fullmatch('[A-Za-z0-9_-]{1,128}',fixture[k]) for k in ('reply_to','request_key'))
+            or fixture['chat_jid'] not in profile.get('send_recipients',[])
+            or not profile.get('notice_edit_key')):
+        raise ValueError('Invalid notice fixture')
+    manifest = json.loads(raw)
+    if 'reaction_fixture' in profile and manifest['catalog_sha256']!=fixture['catalog_sha256']:
+        raise ValueError('Conflicting catalog reviews')
+    send = [g for g in manifest['grants'] if g['tool']=='send_message']
+    if (len(send)!=1 or send[0].get('argument_scope')!='constrained'
+            or fixture['chat_jid'] not in send[0].get('arguments',{}).get('recipient',[])
+            or any(g['tool']=='edit_transfer_notice' for g in manifest['grants'])):
+        raise ValueError('Notice fixture requires an existing exact send grant')
+    def stamp(text):
+        value = datetime.fromisoformat(text.replace('Z','+00:00'))
+        if value.utcoffset() is None:
+            raise ValueError('Expected timezone-aware notice window')
+        return value
+    start,end = stamp(fixture['starts_at']),stamp(fixture['expires_at'])
+    if not (stamp(send[0]['starts_at'])<=start<end<=stamp(send[0]['expires_at'])
+            and end-start<=timedelta(hours=1)):
+        raise ValueError('Notice test exceeds authorized window')
+    manifest['grants'].append(dict(tool='edit_transfer_notice',argument_scope='constrained',
+                                   starts_at=fixture['starts_at'],expires_at=fixture['expires_at'],
+                                   arguments=dict(chat_jid=[fixture['chat_jid']],reply_to=[fixture['reply_to']])))
+    manifest['catalog_sha256']=fixture['catalog_sha256']
+    return json.dumps(manifest,separators=(',',':'))
 
 
 def packaged_policy(profile, ref, revision_pair):

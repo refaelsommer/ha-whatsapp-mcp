@@ -88,3 +88,7 @@ based on base64-encoding the media ceiling plus 1 MiB; the exact hop issuing
 the 413 is unknown. A successful small PDF does not establish the inline limit.
 For a preview, encode a smaller JPEG locally before calling send_media.
 Preserving the original bytes requires the chunked or staged transfer path.
+
+The owner confirmed that the smaller JPEG reached the Personal A self-chat.
+The exact delivered size and receipt were not reported. This verifies image
+delivery for that example; the original PNG and the inline limit remain unverified.

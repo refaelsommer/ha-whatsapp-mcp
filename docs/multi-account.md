@@ -41,3 +41,5 @@ python3 /app/single/session_restore.py person-a /private/backup.db < /private/ma
 ```
 
 On success, the verified database is at `/data/session-staging/person-a/whatsapp.db`. Use `person-b` for the second migration. Staging refuses an occupied destination and leaves the account offline until a separate activation step.
+
+The [ten-slot build check](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47556855659) passed on December 5. Native workers initialized ten separate UID-owned WhatsApp databases on both arm64 and amd64. In a separate Linux process test, all ten synthetic workers started, one was killed and restarted, and the other nine stayed alive with their original processes. The native fixtures had networking disabled. Recovery of a real paired session still requires the test phone.

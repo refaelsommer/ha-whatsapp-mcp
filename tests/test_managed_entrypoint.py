@@ -21,7 +21,8 @@ from cloud_protected_inventory import observation_profile
 class ManagedEntrypointTests(unittest.TestCase):
     def test_explicit_recovery_service_owned_by_both_account_parents(self):
         for account in ('a','b'):
-            self.run_parent(account,observation_mode='bound',recovery=True)
+            for recovery in (True,'persisted'):
+                self.run_parent(account,observation_mode='bound',recovery=recovery)
 
     def run_parent(self,account,enabled=True,publisher_failure=False,stop_during_start=False,media_failure=None,observation_mode=None,standby=False,recovery=False):
         with tempfile.TemporaryDirectory(prefix='entry-',dir='/tmp') as directory:
@@ -108,6 +109,8 @@ class ManagedEntrypointTests(unittest.TestCase):
             def backend_start(*args,**kwargs):order.append('backend-start');return backend
             cfg={'mcp_token':'fixture-token-'*4,'account_label':'PERSON_'+account.upper(),
                  'slack_webhook':'https://hooks.slack.com/services/T/B/fixture'}
+            recovery_factory=Mock(return_value=recovery_server)
+            recovery_loader=Mock(return_value=('t'*32,) if recovery=='persisted' else None)
             with patch.dict(os.environ,{'HA_DOT_MAINTENANCE_ENABLED':'true' if enabled else 'false','HA_DOT_OPERATOR_HEALTH_ENABLED':'true'}), \
                  patch.object(module,'options',return_value=cfg), \
                  patch.object(module,'load_parent_callback',return_value=authorize if standby=='persisted_service' else None) as callback_loader, \
@@ -118,7 +121,7 @@ class ManagedEntrypointTests(unittest.TestCase):
                  patch.object(module,'configure_archive'), \
                  patch.object(module,'open_standby',side_effect=StandbyRequestError('fixture startup') if standby=='service_startup' else None,return_value=service) as standby_factory, \
                  patch.object(module,'open_observation',side_effect=observation_start) as observation_factory, \
-                 patch('cloud_recovery_service.open_recovery',return_value=recovery_server) as recovery_factory, \
+                 patch.multiple('cloud_recovery_service',open_recovery=recovery_factory,load_recovery_activation=recovery_loader), \
                  patch.object(module,'MaintenanceChild',side_effect=controller_start) as controller_factory, \
                  patch.object(module,'InvocationChild',side_effect=publisher_start) as publisher_factory, \
                  patch.object(module,'MediaChild',side_effect=media_start), \
@@ -167,9 +170,11 @@ class ManagedEntrypointTests(unittest.TestCase):
                     with self.assertRaises(StandbyRequestError):status()
                     owner.close.assert_not_called()
                     return
-                if recovery:kwargs['recovery_tokens']=('t'*32,)
+                if recovery is True:kwargs['recovery_tokens']=('t'*32,)
                 self.assertEqual(module.main(**kwargs),0)
                 if recovery:
+                    if recovery=='persisted':recovery_loader.assert_called_once_with(data,'person-'+account)
+                    else:recovery_loader.assert_not_called()
                     recovery_factory.assert_called_once_with(data,'person-'+account,'b'*64,binding['features'],other_tokens=('t'*32,))
                     self.assertGreaterEqual(recovery_server.check.call_count,2)
                     self.assertGreaterEqual(recovery_server.close.call_count,1)

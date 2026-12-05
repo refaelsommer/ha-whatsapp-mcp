@@ -115,7 +115,10 @@ def wire_recovery_owner(source, role):
     features = '{}' if role == 'gateway' else 'observation_features'
     hook = "            observation=GatewayObservation('/data',observation_artifact)" if role == 'gateway' else '            observation.check()'
     source = replace_once(source, hook, hook +
-        "\n        if recovery_tokens is not None:\n"
+        "\n        if recovery_tokens is None:\n"
+        "            from cloud_recovery_service import load_recovery_activation\n"
+        f"            recovery_tokens = load_recovery_activation({root}, '{role}')\n"
+        "        if recovery_tokens is not None:\n"
         "            if not observation_artifact:raise ValueError('Recovery requires bound observation')\n"
         "            from cloud_recovery_service import open_recovery\n"
         f"            recovery_service = open_recovery({root}, '{role}', observation_artifact, {features}, other_tokens=recovery_tokens)\n"

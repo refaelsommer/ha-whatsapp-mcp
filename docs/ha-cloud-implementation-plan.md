@@ -8160,3 +8160,26 @@ SecureTar matrix execution is pending; do not count fixture additions as passes.
 Referential-integrity native run `47500229825` passed both architectures. Pending
 WhatsApp interoperation and final recovery/preflight/activation requirements remain.
 No live calls, permission changes or Home Assistant notifications occurred.
+
+
+### Explicit persistent recovery activation
+
+Added exclusive root-private `cloud-recovery/activation.json` provisioning and
+strict loading. The marker records account, explicit enabled state and other
+service tokens for credential-separation checks. It is written only after existing
+service/TLS/status material validates; existing markers are not overwritten.
+Candidate startup loads this marker only when no trusted in-process recovery
+binding was supplied. Missing marker stays disabled; invalid/private-state errors
+fail startup. Merely provisioning a TLS listener config never auto-enables it.
+The marker participates in protected inventory (36 account entries), so reviewed
+profile digests change. No marker has been created on live HA.
+
+Local tests cover absent activation and both direct/persisted account startup;
+root-private persistence/exclusivity cases are queued for native CI. Nine assembled
+account-entrypoint, six gateway-candidate and four inventory tests pass. The added
+inventory entry exposed a maximum-Unicode-password request just above 64 KiB with
+ASCII escaping. Backup IPC now uses standard UTF-8 JSON encoding, preserving the
+exact password and retaining the 64 KiB bound; eight worker tests pass/one Linux
+skip, including round-trip password equality. Installer creation of the marker
+still requires the staged owner-approved activation; production remains unchanged.
+No Home Assistant notifications occurred.

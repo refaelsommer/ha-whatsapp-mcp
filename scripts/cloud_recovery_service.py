@@ -13,7 +13,7 @@ from cloud_account_recovery import AccountRecoverySource
 from cloud_recovery_jobs import RecoveryJobs
 from cloud_recovery_rpc import RecoveryRPC, RecoveryRPCError
 from cloud_recovery_transport import RecoveryServer
-from cloud_account_observation import _token
+from cloud_account_observation import _token, ROLES
 
 FILES = ('service.json', 'tls-cert.pem', 'tls-key.pem')
 
@@ -82,3 +82,58 @@ def open_recovery(data_root, account, artifact_digest, features, *, other_tokens
         if server is not None: server.close()
         elif owner is not None: owner.close()
         raise RecoveryRPCError('Provisioned recovery service unavailable') from None
+
+
+def _activation(raw, account):
+    from cloud_account_observation import _decode
+    value = _decode(raw)
+    if (type(value) is not dict or set(value) != {'version','account','enabled','other_tokens'}
+            or type(value['version']) is not int or value['version'] != 1
+            or value['account'] != account or value['enabled'] is not True
+            or type(value['other_tokens']) is not list or len(value['other_tokens']) > 32
+            or any(not _token(t) for t in value['other_tokens'])
+            or len(set(value['other_tokens'])) != len(value['other_tokens'])):
+        raise ValueError()
+    return tuple(value['other_tokens'])
+
+
+def initialize_recovery_activation(data_root, account, *, other_tokens):
+    """Explicit exclusive activation marker; no listener or live collection."""
+    try:
+        root, identity = _root(data_root, account)
+        if type(other_tokens) not in (tuple,list): raise ValueError()
+        raw = json.dumps(dict(version=1,account=account,enabled=True,other_tokens=list(other_tokens)),
+                         sort_keys=True,separators=(',',':')).encode()
+        tokens = _activation(raw,account)
+        bindings = _bindings(root,account,tokens)
+        directory = root/'cloud-recovery'; directory_id = _private_directory(directory)
+        loaded = {name:_private_file(directory/name) for name in FILES}
+        config = _config(loaded['service.json'][0],account)
+        if config['token'] in bindings[3]: raise ValueError()
+        _verify_tls(directory,loaded['tls-cert.pem'][0],config['bind_host'])
+        if (_root(root,account)[1] != identity or _private_directory(directory) != directory_id
+                or _bindings(root,account,tokens) != bindings
+                or any(_private_file(directory/name) != loaded[name] for name in FILES)): raise ValueError()
+        _write(directory/'activation.json',raw)
+    except Exception:
+        raise RecoveryRPCError('Recovery activation provisioning failed; existing state requires review') from None
+
+
+def load_recovery_activation(data_root, account):
+    """Absent explicit marker stays disabled; malformed/private state fails closed."""
+    from pathlib import Path
+    try:
+        root = Path(data_root)
+        if not root.is_absolute() or account not in ROLES: raise ValueError()
+        target = root/'cloud-recovery/activation.json'
+        try: target.lstat()
+        except FileNotFoundError: return None
+        root, identity = _root(root,account)
+        directory_id = _private_directory(target.parent)
+        loaded = _private_file(target)
+        tokens = _activation(loaded[0],account)
+        if (_root(root,account)[1] != identity or _private_directory(target.parent) != directory_id
+                or _private_file(target) != loaded): raise ValueError()
+        return tokens
+    except Exception:
+        raise RecoveryRPCError('Private recovery activation unavailable') from None

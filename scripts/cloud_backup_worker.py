@@ -118,7 +118,7 @@ def verify_backup_in_worker(path, backup_slug, bindings, expected_sha256, *,
             max_archive_bytes=max_archive_bytes, max_plaintext_bytes=max_plaintext_bytes,
             max_members=max_members, timeout=wall_seconds,required_files=required)
         payload = json.dumps(dict(request=request, cpu_seconds=cpu_seconds,
-            memory_bytes=memory_bytes), allow_nan=False, separators=(',', ':')).encode()
+            memory_bytes=memory_bytes), allow_nan=False, ensure_ascii=False, separators=(',', ':')).encode()
         raw = _exchange([sys.executable, '-E', '-s', '-B', str(Path(__file__).resolve()),
                          '--worker'], payload, wall_seconds,stop=stop,max_wire=BACKUP_MAX_WIRE)
         report = json.loads(raw)

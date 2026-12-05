@@ -28,7 +28,7 @@ def source_inventory(account,features):
                        ('observation_tls_key','tls-key.pem'),('observation_preservation_key','preservation.key')):
         add(alias,'cloud-observation/'+name,0,False)
     for alias,name in (('recovery_config','service.json'),('recovery_certificate','tls-cert.pem'),
-                       ('recovery_tls_key','tls-key.pem')):
+                       ('recovery_tls_key','tls-key.pem'),('recovery_activation','activation.json')):
         add(alias,'cloud-recovery/'+name,0,False)
     add('observation_status','cloud-maintenance/observation/credentials.json',65532,False)
     for alias,name in (('standby_config','service.json'),('standby_certificate','tls-cert.pem'),

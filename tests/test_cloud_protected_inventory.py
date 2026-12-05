@@ -23,7 +23,7 @@ class ProtectedInventoryTests(unittest.TestCase):
         self.assertFalse(any(v['path'].endswith(('.db','.sqlite','.sock')) for v in a.values()))
 
     def test_gateway_options_and_optional_observer_material_without_implicit_profile(self):
-        self.assertEqual(set(source_inventory('gateway',{})),{'recovery_config','recovery_certificate','recovery_tls_key','effective_options','observation_config','observation_certificate','observation_tls_key','observation_preservation_key','observation_status','maintenance_manifest','standby_config','standby_certificate','standby_tls_key','standby_callback','standby_callback_ca'})
+        self.assertEqual(set(source_inventory('gateway',{})),{'recovery_activation','recovery_config','recovery_certificate','recovery_tls_key','effective_options','observation_config','observation_certificate','observation_tls_key','observation_preservation_key','observation_status','maintenance_manifest','standby_config','standby_certificate','standby_tls_key','standby_callback','standby_callback_ca'})
         self.assertTrue(all(v['optional'] for k,v in source_inventory('gateway',{}).items() if k!='effective_options'))
         for account,profile in [('gateway',dict.fromkeys(FEATURES,False)),('person-a',{}),('other',{})]:
             with self.assertRaises(ValueError):source_inventory(account,profile)

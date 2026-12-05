@@ -44,6 +44,7 @@ class WorkerTests(unittest.TestCase):
         with patch('cloud_backup_worker.sys.platform','linux'),patch('cloud_backup_worker._exchange',return_value=json.dumps(report).encode()) as exchange:
             verify_backup_in_worker('/fixture','fixture',{r:dict(slug=r,version='fixture') for r in roles},
                                     'a'*64,required_files=required,password='🔑'*4096)
+        self.assertEqual(json.loads(exchange.call_args.args[1])['request']['password'],'🔑'*4096)
         size=len(exchange.call_args.args[1])
         self.assertGreater(size,MAX_WIRE);self.assertLessEqual(size,BACKUP_MAX_WIRE)
         self.assertEqual(exchange.call_args.kwargs['max_wire'],BACKUP_MAX_WIRE)

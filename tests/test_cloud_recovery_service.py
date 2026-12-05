@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).parents[1]/'scripts'))
 from cloud_observation_provision import initialize_observation
-from cloud_recovery_service import initialize_recovery, open_recovery
+from cloud_recovery_service import initialize_recovery, open_recovery, initialize_recovery_activation, load_recovery_activation
 from cloud_recovery_rpc import RecoveryRPCError
 from cloud_protected_inventory import source_inventory
 
@@ -21,6 +21,10 @@ class RecoveryServiceBoundaryTests(unittest.TestCase):
                                     certificate=b'x', private_key=b'x', other_tokens=[])
             with self.assertRaises(RecoveryRPCError): open_recovery(path, 'gateway', 'a'*64, {}, other_tokens=[])
             self.assertFalse(list(Path(path).iterdir()))
+
+    def test_missing_activation_is_disabled(self):
+        with tempfile.TemporaryDirectory() as path:
+            self.assertIsNone(load_recovery_activation(path,'person-a'))
 
     def test_recovery_material_in_protected_inventory(self):
         paths = {v['path'] for v in source_inventory('gateway', {}).values()}
@@ -50,6 +54,17 @@ class RecoveryServiceNativeTests(unittest.TestCase):
         service.check(); self.assertFalse(service._server.rpc._owner._jobs)
         service.close(); service.close()
         self.assertTrue(service._server.rpc._owner._closed)
+
+    def test_explicit_activation_is_private_persistent_and_exclusive(self):
+        initialize_recovery(self.root,'gateway',**self.args)
+        self.assertIsNone(load_recovery_activation(self.root,'gateway'))
+        initialize_recovery_activation(self.root,'gateway',other_tokens=['t'*32])
+        self.assertEqual(load_recovery_activation(self.root,'gateway'),('t'*32,))
+        path=self.root/'cloud-recovery/activation.json';before=path.read_bytes()
+        with self.assertRaises(RecoveryRPCError):initialize_recovery_activation(self.root,'gateway',other_tokens=['z'*32])
+        self.assertEqual(path.read_bytes(),before)
+        path.chmod(0o644)
+        with self.assertRaises(RecoveryRPCError):load_recovery_activation(self.root,'gateway')
 
     def test_partial_existing_and_reused_token_rejected(self):
         initialize_recovery(self.root,'gateway',**self.args)

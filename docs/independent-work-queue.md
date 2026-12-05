@@ -119,7 +119,8 @@ permission validation passed both architectures in `47513905799` at `c280b4b`;
 exact restored-directory metadata remains open.
 Strict archive coverage now rejects explicitly stored data directories with unsafe
 permission bits or nonzero sizes. Local backup suite: 39 tests (one skip). Native
-encrypted reader/worker mode cases are pending. This is a safe-mode floor, not
+encrypted reader/worker mode cases passed both architectures in `47514091105`
+at `85b3f32`. This is a safe-mode floor, not
 exact source directory UID/GID/empty-directory attestation.
 
 Current candidate runtime: both generated parents supervise controller,

@@ -78,7 +78,7 @@ sections and linked implementation documents.
   `47513648898` at `ee54ec9`, both architectures passed.
 - Source permission parity: `47513905799` at `c280b4b`, both architectures passed.
   Related local recovery suite: 104 tests, 98 passes, six platform skips.
-- Strict archive directory modes: `47514091105` at `85b3f32`, native result pending.
+- Strict archive directory modes: `47514091105` at `85b3f32`, both architectures passed.
   Local backup suite: 39 tests, 38 passes, one platform skip.
 
 These targeted results are not a current-head full-suite claim. The published
@@ -8442,3 +8442,10 @@ retains the complete goal and all external gates; dated evidence is unchanged.
 Source-permission run `47513905799` at `c280b4b` subsequently passed both
 architectures. Logs confirm file-mode parity and pre-read unsafe-parent rejection.
 Archive directory-mode run `47514091105` remains pending as of this update.
+
+
+Archive directory-mode run `47514091105` at `85b3f32` subsequently passed both
+architectures. Logs confirm safe/unsafe data-directory tests through encrypted
+reader and bounded worker. There are no pending runs from this validation batch.
+Exact source/restored-directory metadata and final recovery certification remain
+open; this result does not authorize deployment or complete production acceptance.

@@ -488,4 +488,6 @@ not claim `recovery_verified` or `source_authenticated`.
 The local backup suite passes 39 tests with one platform skip. Native fixtures
 now exercise safe 0700/0755 and unsafe writable, set-ID/sticky and unsearchable
 parents through both encrypted archive reader and bounded worker. New native
-results are pending; no live backup or installation was touched.
+results passed on both architectures in `47514091105` at `85b3f32`; the
+reader/worker mode-test markers were confirmed. No live backup or installation
+was touched.

@@ -1895,3 +1895,11 @@ Native CLI validation found one stale integration-fixture mock for the removed M
 health transport. The fixture now exercises the real private health roster parser
 and verifies exact A/B client binding; fresh native validation is required.
 [Failure and correction](ha-cloud-implementation-plan.md#native-cli-fixture-correction).
+
+
+Backup verification now supports exact required-content manifests through
+acquisition and the bounded worker, without extracting plaintext. [Contract and
+limits](ha-cloud-implementation-plan.md#required-recovery-content-verification--source-only).
+Local backup checks pass (23 cases, one Linux skip), plus two package checks.
+Native encrypted-format/content tests are queued; deriving a complete quiescent
+state inventory and proving restore compatibility remain required before rollout.

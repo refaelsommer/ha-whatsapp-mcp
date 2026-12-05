@@ -21,7 +21,7 @@ class AcquisitionTests(unittest.TestCase):
         self.bound={r:dict(slug=r,version='fixture') for r in ('person-a','person-b','gateway')}
         self.metadata=dict(protected=True,size_bytes=len(self.payload),metadata_digest='a'*64,observed_at=1)
         self.calls=[]
-    def run_review(self, *, fail=None):
+    def run_review(self, *, fail=None,required=None):
         outer=self
         class Download:
             def __init__(self,*args,**kwargs):outer.calls.append(('download_init',args,kwargs))
@@ -34,12 +34,14 @@ class AcquisitionTests(unittest.TestCase):
             self.assertEqual(path.read_bytes(),self.payload)
             self.assertEqual(path.stat().st_mode & 0o777,0o600)
             if fail=='worker':raise ValueError('private password')
-            return dict(archive_sha256=self.digest,archive_bytes=len(self.payload),components={},authenticated_encryption_verified=True)
+            self.assertEqual(kwargs['required_files'],required)
+            return dict(archive_sha256=self.digest,archive_bytes=len(self.payload),components={},authenticated_encryption_verified=True,
+                required_content_verified=required is not None and fail!='content_evidence')
         snapshots=[dict(self.metadata),dict(self.metadata)]
         if fail=='drift':snapshots[1]['metadata_digest']='b'*64
         if fail=='unprotected':snapshots[0]['protected']=False
         with patch('cloud_backup_acquisition.SupervisorBackupReviewTransport'),patch('cloud_backup_acquisition.collect_backup_review',side_effect=snapshots),patch('cloud_backup_acquisition.SupervisorBackupDownloadTransport',Download),patch('cloud_backup_acquisition.verify_backup_in_worker',verify):
-            return acquire_backup_review('x'*32,'fixture',self.bound,directory=self.root,location=None,created_after=1,created_before=2,password='synthetic-password')
+            return acquire_backup_review('x'*32,'fixture',self.bound,directory=self.root,location=None,created_after=1,created_before=2,password='synthetic-password',required_files=required)
     def assert_clean(self):
         self.assertEqual([p.name for p in self.root.iterdir()],['.backup-review.lock'])
     def test_composes_hash_binding_and_removes_success_copy(self):
@@ -47,6 +49,13 @@ class AcquisitionTests(unittest.TestCase):
         self.assertTrue(result['temporary_copy_removed']);self.assertFalse(result['recovery_verified'])
         self.assertNotIn('password',json.dumps(result));self.assertNotIn(str(self.root),json.dumps(result))
         self.assertEqual(self.calls[1],('verify','fixture',self.bound,self.digest))
+    def test_required_content_manifest_reaches_worker_and_missing_evidence_cleans_up(self):
+        required={r:{'data/state':dict(size=1,sha256='a'*64)} for r in self.bound}
+        result=self.run_review(required=required);self.assert_clean()
+        self.assertTrue(result['required_content_verified']);self.assertFalse(result['recovery_verified'])
+        with self.assertRaises(BackupAcquisitionError):self.run_review(required=required,fail='content_evidence')
+        self.assert_clean()
+
     def test_removes_partial_worker_and_metadata_failures(self):
         for failure in ('download','worker','drift','unprotected'):
             with self.subTest(failure=failure),self.assertRaises(BackupAcquisitionError) as error:self.run_review(fail=failure)

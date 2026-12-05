@@ -45,9 +45,30 @@ class _CheckedReader:
         return getattr(self.source,'seekable',lambda:False)()
 
 
+def _required_files(value):
+    """Copy a bounded caller-reviewed content manifest; never discover paths."""
+    if value is None:return None
+    if type(value) is not dict or set(value)!=set(COMPONENTS):raise ValueError()
+    result={};count=0
+    for role,items in value.items():
+        if type(items) is not dict or not items:raise ValueError()
+        result[role]={}
+        for name,item in items.items():
+            count+=1
+            if (count>256 or type(name) is not str or not 0<len(name)<=512
+                    or '\\' in name or '\0' in name or name.startswith('/')
+                    or any(part in ('','.','..') for part in name.split('/'))
+                    or type(item) is not dict or set(item)!={'size','sha256'}
+                    or type(item['size']) is not int or not 0<=item['size']<=2**40
+                    or type(item['sha256']) is not str
+                    or re.fullmatch('[a-f0-9]{64}',item['sha256']) is None):raise ValueError()
+            result[role][name]=dict(item)
+    return result
+
+
 def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=None,
                           max_archive_bytes=2_000_000_000,max_plaintext_bytes=4_000_000_000,
-                          max_members=100000,timeout=120,monotonic=time.monotonic):
+                          max_members=100000,timeout=120,monotonic=time.monotonic,required_files=None):
     """Verify a caller-bound private copy without opening any other source.
 
     Expected hash and role identities must come from trusted acquisition/state;
@@ -55,6 +76,7 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
     No plaintext paths, names, passwords or raw metadata leave the function.
     """
     try:
+        required=_required_files(required_files)
         from securetar import SecureTarDecryptStream, SecureTarHeader, SecureTarRootKeyContext
         if version('securetar')!='2026.10.0':raise ValueError()
         if (not identifier(backup_slug) or type(bindings) is not dict or set(bindings)!=set(COMPONENTS)
@@ -149,7 +171,7 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
                         else:decoded=checked
                         plain=stack.enter_context(gzip.GzipFile(fileobj=decoded,mode='rb')) if data['compressed'] else decoded
                         bounded=_CheckedReader(plain,check,consume)
-                        seen=set();files=0;file_bytes=0
+                        seen=set();files=0;file_bytes=0;verified=set()
                         with tarfile.open(fileobj=bounded,mode='r|') as inner:
                             for part in inner:
                                 key=name(part)
@@ -158,15 +180,23 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
                                 if part.isfile():
                                     if not 0<=part.size<=max_plaintext_bytes:raise ValueError()
                                     files+=1;size=0
+                                    expected=None if required is None else required[role].get(key)
+                                    if expected is not None and part.size!=expected['size']:raise ValueError()
+                                    digest=hashlib.sha256() if expected is not None else None
                                     with inner.extractfile(part) as content:
-                                        while chunk:=content.read(65536):check();size+=len(chunk)
+                                        while chunk:=content.read(65536):
+                                            check();size+=len(chunk)
+                                            if digest is not None:digest.update(chunk)
                                     if size!=part.size:raise ValueError()
+                                    if expected is not None:
+                                        if digest.hexdigest()!=expected['sha256']:raise ValueError()
+                                        verified.add(key)
                                     file_bytes+=size
                         # Consume trailers/final ciphertext frames even after tar EOF.
                         while bounded.read(65536):pass
-                        if files==0:raise ValueError()
+                        if files==0 or (required is not None and verified!=set(required[role])):raise ValueError()
                         results[role]=dict(version=item['version'],files=files,file_bytes=file_bytes,
-                            cipher_version=cipher)
+                            cipher_version=cipher,required_files_verified=len(verified))
             hash_file()
             if identity(os.fstat(source.fileno()))!=identity(initial) or identity(path.lstat())!=identity(initial):raise ValueError()
         check()
@@ -174,6 +204,6 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
             archive_bytes=initial.st_size,plaintext_bytes=plain_bytes,components=results,
             authenticated_encryption_verified=all(v['cipher_version']==3 for v in results.values()),
             source_authenticated=False,recovery_verified=False,execution_authorized=False,
-            plaintext_written=False)
+            plaintext_written=False,required_content_verified=required is not None)
     except Exception:
         raise BackupArchiveError('Bound backup archive unavailable or inconsistent') from None

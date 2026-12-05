@@ -85,7 +85,7 @@ def _exchange(command, payload, wall_seconds):
 def verify_backup_in_worker(path, backup_slug, bindings, expected_sha256, *,
                             password=None, max_archive_bytes=2_000_000_000,
                             max_plaintext_bytes=4_000_000_000, max_members=100000,
-                            wall_seconds=120, cpu_seconds=60, memory_bytes=512*1024*1024):
+                            wall_seconds=120, cpu_seconds=60, memory_bytes=512*1024*1024,required_files=None):
     """Return core verification evidence only after a bounded child exits cleanly.
 
     Linux only. RLIMIT_AS/CPU/CORE/FSIZE apply before archive/parser imports.
@@ -98,10 +98,12 @@ def verify_backup_in_worker(path, backup_slug, bindings, expected_sha256, *,
                 or type(cpu_seconds) is not int or not 1 <= cpu_seconds <= 300
                 or type(memory_bytes) is not int or not 128*1024*1024 <= memory_bytes <= 1024**3):
             raise ValueError()
+        from cloud_backup_archive import _required_files
+        required=_required_files(required_files)
         request = dict(path=str(path), backup_slug=backup_slug, bindings=bindings,
             expected_sha256=expected_sha256, password=password,
             max_archive_bytes=max_archive_bytes, max_plaintext_bytes=max_plaintext_bytes,
-            max_members=max_members, timeout=wall_seconds)
+            max_members=max_members, timeout=wall_seconds,required_files=required)
         payload = json.dumps(dict(request=request, cpu_seconds=cpu_seconds,
             memory_bytes=memory_bytes), allow_nan=False, separators=(',', ':')).encode()
         raw = _exchange([sys.executable, '-E', '-s', '-B', str(Path(__file__).resolve()),
@@ -111,6 +113,12 @@ def verify_backup_in_worker(path, backup_slug, bindings, expected_sha256, *,
                 or any(report.get(key) is not False for key in
                        ('source_authenticated', 'recovery_verified', 'execution_authorized', 'plaintext_written'))):
             raise ValueError()
+        if report.get('required_content_verified') is not (required is not None):raise ValueError()
+        if required is not None:
+            if type(report.get('components')) is not dict or set(report['components'])!=set(required):raise ValueError()
+            for role,items in required.items():
+                count=report['components'][role].get('required_files_verified')
+                if type(count) is not int or count!=len(items):raise ValueError()
         return report
     except Exception:
         raise BackupWorkerError(ERROR) from None

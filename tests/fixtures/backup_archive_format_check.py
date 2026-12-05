@@ -108,6 +108,22 @@ def main():
                     raise
                 worker_report=verify_backup_in_worker(path,'fixture',bindings,hashlib.sha256(path.read_bytes()).hexdigest(),password=PASSWORD if protected else None)
                 assert worker_report==report
+                required={role:{'data/fixture.bin':dict(size=len(payload),sha256=hashlib.sha256(payload).hexdigest())}
+                    for role in ROLES}
+                bound_report=verify(path,password=PASSWORD if protected else None,required_files=required)
+                bound_worker=verify_backup_in_worker(path,'fixture',bindings,hashlib.sha256(path.read_bytes()).hexdigest(),
+                    password=PASSWORD if protected else None,required_files=required)
+                assert bound_report==bound_worker and bound_report['required_content_verified']
+                assert not bound_report['recovery_verified'] and not bound_report['plaintext_written']
+                assert all(row['required_files_verified']==1 for row in bound_report['components'].values())
+                assert 'fixture.bin' not in json.dumps(bound_report)
+                for mismatch in ('hash','size','missing'):
+                    invalid=copy.deepcopy(required)
+                    if mismatch=='hash':invalid['person-b']['data/fixture.bin']['sha256']='0'*64
+                    elif mismatch=='size':invalid['person-b']['data/fixture.bin']['size']+=1
+                    else:invalid['person-b']['data/missing.bin']=invalid['person-b'].pop('data/fixture.bin')
+                    denied(path,password=PASSWORD if protected else None,required_files=invalid)
+
                 assert report['authenticated_encryption_verified']==(protected and cipher==3)
                 assert not report['recovery_verified'] and not report['execution_authorized']
                 assert not report['plaintext_written']

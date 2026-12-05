@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 import time
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from cloud_backup_worker import _exchange, verify_backup_in_worker, BackupWorkerError, ERROR, MAX_WIRE
@@ -57,6 +58,26 @@ class WorkerTests(unittest.TestCase):
         with self.assertRaises(BackupWorkerError):
             execute('def verify(**kwargs):\n while True: pass', timeout=8)
         self.assertLess(time.monotonic()-started, 5)
+
+    def test_requested_content_evidence_cannot_be_omitted_by_worker(self):
+        roles=('person-a','person-b','gateway')
+        required={r:{'data/state':dict(size=1,sha256='a'*64)} for r in roles}
+        report=dict(result='bound_archive_read_verified',source_authenticated=False,
+            recovery_verified=False,execution_authorized=False,plaintext_written=False,
+            required_content_verified=True,components={r:dict(required_files_verified=1) for r in roles})
+        with patch('cloud_backup_worker.sys.platform','linux'),patch('cloud_backup_worker._exchange') as exchange:
+            exchange.return_value=json.dumps(report).encode()
+            self.assertEqual(verify_backup_in_worker('/fixture','fixture',{},'a'*64,required_files=required),report)
+            payload=json.loads(exchange.call_args.args[1])
+            self.assertEqual(payload['request']['required_files'],required)
+            for change in ('flag','count','missing'):
+                value=json.loads(json.dumps(report))
+                if change=='flag':value['required_content_verified']=False
+                elif change=='count':value['components']['person-b']['required_files_verified']=0
+                else:del value['components']['person-b']
+                exchange.return_value=json.dumps(value).encode()
+                with self.subTest(change=change),self.assertRaises(BackupWorkerError):
+                    verify_backup_in_worker('/fixture','fixture',{},'a'*64,required_files=required)
 
     def test_rejects_invalid_options(self):
         for options in ({'wall_seconds':float('nan')}, {'cpu_seconds':True}, {'memory_bytes':1}):

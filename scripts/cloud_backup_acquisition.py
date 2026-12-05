@@ -13,6 +13,7 @@ import uuid
 
 from cloud_backup_review import collect_backup_review
 from cloud_backup_worker import verify_backup_in_worker
+from cloud_backup_archive import _required_files
 from supervisor_transport import SupervisorBackupReviewTransport
 from supervisor_backup_download import SupervisorBackupDownloadTransport
 
@@ -121,7 +122,7 @@ def private_backup_stage(directory):
 
 
 def acquire_backup_review(token, backup_slug, bindings, *, directory, location,
-                          created_after, created_before, password):
+                          created_after, created_before, password,required_files=None):
     """Read one explicitly selected protected copy and return evidence after cleanup.
 
     Requires operator-approved backup-read/key access. Internal HTTP and a hash
@@ -135,6 +136,7 @@ def acquire_backup_review(token, backup_slug, bindings, *, directory, location,
         # substitute a different account/version between review and verification.
         import copy
         bound = copy.deepcopy(bindings)
+        required=_required_files(required_files)
         metadata_io = SupervisorBackupReviewTransport(token, backup_slug)
         def review():
             return collect_backup_review(metadata_io, backup_slug, bound, location=location,
@@ -149,9 +151,10 @@ def acquire_backup_review(token, backup_slug, bindings, *, directory, location,
             sink.flush()
             os.fsync(sink.fileno())
             verified = verify_backup_in_worker(path, backup_slug, bound,
-                copied['archive_sha256'], password=password)
+                copied['archive_sha256'], password=password,required_files=required)
             after = review()
-            if (before['metadata_digest'] != after['metadata_digest']
+            if (verified.get('required_content_verified',False) is not (required is not None)
+                    or before['metadata_digest'] != after['metadata_digest']
                     or verified['archive_bytes'] != before['size_bytes']
                     or copied['archive_bytes'] != before['size_bytes']
                     or verified['archive_sha256'] != copied['archive_sha256']):
@@ -161,7 +164,7 @@ def acquire_backup_review(token, backup_slug, bindings, *, directory, location,
                 archive_bytes=verified['archive_bytes'], components=verified['components'],
                 authenticated_encryption_verified=verified['authenticated_encryption_verified'],
                 source_authenticated=False, recovery_verified=False, execution_authorized=False,
-                temporary_copy_removed=True, plaintext_written=False)
+                temporary_copy_removed=True, plaintext_written=False,required_content_verified=required is not None)
         return result
     except Exception:
         raise BackupAcquisitionError('Bound backup acquisition unavailable or inconsistent') from None

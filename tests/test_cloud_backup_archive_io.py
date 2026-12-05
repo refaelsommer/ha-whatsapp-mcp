@@ -5,7 +5,8 @@ import tarfile
 import unittest
 
 sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
-from cloud_backup_archive import _CheckedReader
+from cloud_backup_archive import _CheckedReader, _required_files
+from cloud_artifact_check import COMPONENTS
 
 
 class BackupReaderTests(unittest.TestCase):
@@ -24,3 +25,28 @@ class BackupReaderTests(unittest.TestCase):
                 wrapped.seek(0)
                 self.assertEqual(wrapped.read(64),b'h'*32+b'p'*32)
         with self.assertRaises(ValueError):checked.read(2*1024*1024+1)
+
+
+class RequiredContentTests(unittest.TestCase):
+    def manifest(self):
+        return {role:{'data/session.db':dict(size=1024,sha256='a'*64)} for role in COMPONENTS}
+
+    def test_exact_roster_copied_and_optional_mode_explicit(self):
+        value=self.manifest();result=_required_files(value)
+        value['person-a']['data/session.db']['size']=3
+        self.assertEqual(result['person-a']['data/session.db']['size'],1024)
+        self.assertIsNone(_required_files(None))
+
+    def test_noncanonical_names_and_invalid_file_facts_rejected(self):
+        for name in ('../secret','/data/x','data//x','./data/x','data/./x','data/../x','data/','a\\b','a\0b'):
+            value=self.manifest();value['person-a']={name:dict(size=1,sha256='a'*64)}
+            with self.subTest(name=name),self.assertRaises(ValueError):_required_files(value)
+        for facts in ({'size':True,'sha256':'a'*64},{'size':-1,'sha256':'a'*64},
+                      {'size':1,'sha256':'bad'},{'size':1,'sha256':'a'*64,'extra':True}):
+            value=self.manifest();value['person-a']['data/session.db']=facts
+            with self.assertRaises(ValueError):_required_files(value)
+
+    def test_empty_missing_foreign_and_oversized_rosters_rejected(self):
+        for value in ({},dict(self.manifest(),other={}),dict(self.manifest(),**{'person-a':{}}),
+                      {role:{'data/'+str(i):dict(size=0,sha256='a'*64) for i in range(100)} for role in COMPONENTS}):
+            with self.assertRaises(ValueError):_required_files(value)

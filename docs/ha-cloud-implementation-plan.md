@@ -7434,3 +7434,34 @@ journal assertions remain intact. Syntax checks pass locally; this root fixture
 requires a new native run. This is not a live health or recovery result.
 Run `47494619996` predates the correction and cannot establish complete acceptance
 of the current CLI source. No live configuration, permission or notification change.
+
+
+## Required recovery content verification — source only
+
+Backup archive verification, its bounded worker and acquisition now accept an
+optional trusted `required_files` manifest. It has exactly the three component
+roles, each mapping canonical archive-relative file paths to exact `size` and
+`sha256` values. All roles need at least one requirement; the total is capped at
+256 files. Paths, facts and roles are validated/copied before acquisition. The
+worker's existing 16 KiB request limit also applies. Missing files, wrong sizes or
+hashes reject the whole archive. Digests are computed during bounded streaming;
+no archive member is extracted and no plaintext file is written.
+
+Evidence exposes only `required_content_verified` and per-component counts, not
+paths or content hashes. Omitting the manifest explicitly yields false. Worker
+and acquisition reject missing/false requested-content evidence, and acquisition
+still removes its temporary encrypted copy on verification failure. Existing
+transport provenance, archive integrity and encrypted format checks remain.
+
+This improves recovery preparation but is NOT restore verification: the caller
+must derive the manifest from the actual quiescent installation and its recovery
+inventory, including mutable session/journal state and any required SQLite sidecars.
+These functions do not assert that the supplied list is complete, that databases
+are logically consistent, or that a target version can restore them. The existing
+`recovery_verified=false` and `execution_authorized=false` remain mandatory.
+No live backup was accessed or created.
+
+Local backup tests: 23 cases, 22 passed/one Linux-only skip; two package tests pass.
+Native SecureTar fixtures now check exact content and missing/size/hash denials in
+all plain/v2/v3, compressed/uncompressed modes, including the real bounded worker.
+Those new native cases are pending. Final recovery/installer work remains open.

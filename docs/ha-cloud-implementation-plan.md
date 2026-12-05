@@ -6491,7 +6491,8 @@ schema, boolean result, response freshness and expiry **after arrival**. A priva
 CA and IP-bound TLS transport have a one-second callback timeout; there are no
 cached decisions or automatic retries. Server close invalidates pending results
 before waiting for listener shutdown. A closed/late/mismatched/expired/denied
-callback returns false to the parent and cannot set its standby event.
+callback returns false to the parent and cannot set its standby event. Closure
+does not undo a previously accepted request or resume stopped workers.
 
 Ten local tests pass, including nested real TLS exchanges for Person A, Person B
 and gateway: committed operator dispatch → parent request → authenticated consent
@@ -6500,7 +6501,9 @@ thread retains its journal lock throughout, without deadlock. Tests also cover
 replay/forgery, distinct credentials, revocation, expiry on arrival, closure during
 read, private CA and protocol boundaries. Isolated subprocess imports prove the
 packaged parent client imports neither the operator journal nor consent-reader
-module. Two operator-bundle checks pass. Native validation remains pending.
+module. Two operator-bundle checks pass. Native run `47485567680` is validating
+source `98f0d04e7fecc9f91ebf1d68a4f9ad8d7d67ae1b` on ARM64 and AMD64; results
+remain pending.
 
 The client module is packaged in the generated candidates but remains inactive.
 Trusted startup must establish parent identity, bind/start the operator callback,

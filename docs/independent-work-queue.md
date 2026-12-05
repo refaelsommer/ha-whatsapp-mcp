@@ -1931,3 +1931,9 @@ status binding, pipe-only credentials and strict response/inventory validation.
 [Worker contract](ha-cloud-implementation-plan.md#bounded-recovery-manifest-worker--source-only).
 Nine local recovery cases pass, one requires Linux; package checks pass. Actual
 child/socket acceptance is added to native CI and pending. No live invocation.
+
+
+Recovery layout review identifies actual database paths and WAL/DELETE behavior:
+[verified source facts and remaining consistency requirements](cloud-recovery-layout.md).
+Required-absence native run `47495212806` passed both architectures; complete log
+review found no prior SQLite resource warnings. Collector/worker validation pending.

@@ -1,0 +1,44 @@
+# Recovery layout review
+
+Source review only; no live files read, no complete recovery inventory certified.
+Applies to the reviewed A/B managed-runtime source and pinned upstream commit
+`cae6b92eb3d750957beebf4b7d7f64c8033f9097`. A new artifact/layout requires review.
+The root is each component's own `/data`; archive requirements use `data/` relative
+paths inside that component's backup member.
+
+| State | Relative path | Source evidence | Journal behavior |
+| --- | --- | --- | --- |
+| Person A/B WhatsApp archive and WhatsApp device session | `store/whatsapp.db` | Account startup sets `DATABASE_URL`; pinned `cmd/whatsapp-mcp/main.go` opens that database and `internal/wa/client.go` passes its SQL connection to `sqlstore.NewWithDB`. | Pinned `internal/db/db.go` explicitly sets WAL. Do not assume stopping one reader removes WAL/SHM files or proves checkpoint completion. |
+| Component maintenance state | `cloud-maintenance/gate/maintenance.sqlite3` | [Provisioning](../scripts/cloud_maintenance_provision.py) opens the gate subdirectory; [gate](../scripts/cloud_maintenance_gate.py) owns the database. | DELETE, synchronous FULL. The status owner remains alive while ordinary work is held. Do not open its SQLite database through another process as an owner. |
+| A/B invocation queue | `cloud-maintenance/invocations/invocations.sqlite3` | [Publisher daemon](../candidates/invocation_daemon.py) supplies the `invocations` directory; [queue](../candidates/invocation_queue.py) owns the database. | DELETE, synchronous FULL. Retain unresolved outcomes; never interpret recovery as permission to replay sends. |
+| A/B media ledger | `cloud-media/ledger/media.sqlite3` | [Media service](../candidates/media_service.py) supplies the ledger subdirectory; [ledger](../candidates/media_ledger.py) owns the database. | DELETE. Retain dispatch identities and uncertain outcomes; completed payload cleanup is distinct from ledger retention. |
+
+Static configuration, aliases, tokens, certificates and component participant
+records are described by [protected inventory](../scripts/cloud_protected_inventory.py).
+That inventory deliberately excludes mutable databases and cannot alone establish
+recovery coverage. Feature switches affect required files. Account and gateway
+inventories must remain separate; do not copy one account's state to the other.
+
+Managed child startup sets `umask=0o077` in
+[the owned supervisor](../candidates/maintenance_supervisor.py). This is source
+behavior for new files, not evidence that existing or legacy files have safe modes.
+Observe ownership/modes without silently repairing them or weakening checks.
+
+## Required next checks
+
+- Bind a complete inventory to the exact reviewed artifact and enabled features,
+  including relevant startup bindings, journals, sidecars and configuration.
+- Correlate source hashes and expected absences with the same approved stopped
+  cycle and backup time. A matching old backup or two unchanged reads is insufficient.
+- For WAL databases, verify a supported consistent recovery strategy. Do not ignore
+  WAL bytes with an immutable SQLite read or assume that a database-file hash covers
+  uncheckpointed transactions. Never run a checkpoint on live state implicitly.
+- Verify logical database integrity and expected schema compatibility under bounded
+  execution. File hashes prove byte identity, not database usability.
+- Verify source and restored permissions, account isolation, fail-closed startup,
+  expired-grant behavior and unresolved-job reconciliation before recovery approval.
+- Keep sensitive manifest paths/hashes in the private worker/acquisition flow;
+  return only bounded redacted evidence to the administrator UI.
+
+The new source collector and archive verifier are building blocks. They do not yet
+satisfy all these checks, and their `recovery_verified` flags remain false.

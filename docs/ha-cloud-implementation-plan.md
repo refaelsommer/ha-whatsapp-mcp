@@ -7565,3 +7565,19 @@ provider composition and installer deployment are unfinished.
 Earlier required-content and fixture-cleanup run `47495065583` completed on both
 architectures. Warning removal still needs explicit log review; a green run alone
 is not used to claim that every prior diagnostic disappeared.
+
+
+## Recovery layout evidence and required-absence native result
+
+[The recovery layout review](cloud-recovery-layout.md) now records source-verified
+account/gateway database locations, shared WhatsApp session/archive storage, WAL
+versus DELETE journaling and managed child umask. This is a source inventory review,
+not live data inspection or a complete recovery manifest. In particular, immutable
+SQLite reads must not be used to ignore potentially uncheckpointed WhatsApp WAL.
+Logical consistency and restore compatibility remain open production requirements.
+
+Required-absence run `47495212806` passed ARM64 and AMD64, including its encrypted
+archive matrix and worker checks. Its complete logs contain no `ResourceWarning`
+or `unclosed database` diagnostics, providing follow-up evidence for the fixture
+connection-close correction. Source collector and worker runs remain pending.
+No live data, permissions, deployments or notification changes.

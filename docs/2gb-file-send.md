@@ -5,7 +5,21 @@ without the Mac. Broader migration and restart infrastructure are out of scope.
 Owner re-enabled HA notifications on December 5 for needed input and Dot tests;
 respect quiet hours. Owner is available for test handoffs again.
 
-## Verified current state
+## Live size acceptance
+
+Dot verified the cloud → private Drive → HA → WhatsApp path with the same
+100,000,000-byte document on both accounts. Its SHA-256 was
+`3b5558ac805df50059b8f03cc1c36c8c74791c4f974fb8d145d7b3a88ca6f97f`.
+Each upload used 12 acknowledged chunks and returned HTTP 200. Each account
+produced a WhatsApp receipt from one commit. Person A took 134 seconds and
+Person B took 143 seconds. Both jobs reported `media_state=succeeded` and
+`drive_state=deleted`. Dot removed the generated cloud fixture. Independent
+Drive inspection and physical HA payload cleanup remain unverified.
+
+Person B's size testing is complete. The remaining live size test is one
+2,000,000,000-byte document from Person A to the same approved test destination.
+
+## Earlier implementation and checks
 
 - HA reports A/B 0.1.30 and gateway 0.0.8 started. Both accounts allow sends;
   their existing recipient lists must remain unchanged.

@@ -873,4 +873,4 @@ recipient. If a previous send has an uncertain outcome, reconcile it first.
    and cleanup still needs verification. Never open a replacement job to fix
    cleanup or an uncertain send. Delete only test fixtures on the cloud computer.
 
-For this rollout, test 100,000,000 bytes on both accounts. Once both pass delivery and cleanup, run the 2,000,000,000-byte test on Person A only. Record Person B as verified through 100 MB.
+This rollout passed 100,000,000 bytes on both accounts. Person B size testing is complete. Use Person A only for the remaining 2,000,000,000-byte test.

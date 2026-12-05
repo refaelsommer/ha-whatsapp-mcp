@@ -8679,4 +8679,4 @@ December 5 deployment: Person A and B now run verified accounts 0.1.40. Authenti
 
 December 5 acceptance: Dot sent an original 2,948,433-byte PNG as a document from Person A through private Drive using its cloud computer. Google returned HTTP 200. Dot reported a WhatsApp receipt, media_state=succeeded and drive_state=deleted. Cleanup was confirmed through MCP status only. Independent Drive inspection, physical Pi cleanup, Person B delivery, 100 MB and the Person A 2 GB send remain unverified.
 
-Person B finishes live file acceptance at 100,000,000 bytes after delivery and cleanup. Only Person A runs the 2,000,000,000-byte test.
+Dot reported successful 100,000,000-byte sends and MCP-confirmed Drive deletion on both accounts. Person B size testing is complete. Only Person A runs the 2,000,000,000-byte test. See [live size acceptance](2gb-file-send.md#live-size-acceptance).

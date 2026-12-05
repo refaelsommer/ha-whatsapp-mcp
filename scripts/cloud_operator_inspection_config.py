@@ -96,7 +96,8 @@ def review_inspection_pair(configuration,target_configuration,*,snapshot,binding
     return before,after,hosts,names
 
 
-def open_rollout_phase_inspection(configuration, target_configuration, journal, *, reconcile_role=None):
+def open_rollout_phase_inspection(configuration, target_configuration, journal, *, reconcile_role=None,
+                                  maintenance_cycles=None,supervised_roles=(),maintenance_only=False):
     """Reconstruct exact mixed-version read bindings from a live local journal.
 
     Trusted startup supplies both reviewed descriptors. No browser phase/image
@@ -145,7 +146,8 @@ def open_rollout_phase_inspection(configuration, target_configuration, journal, 
                 platform=platform,expected_profiles=selected['expected_profiles'],
                 expected_bundles=selected['expected_bundles'],target_bundle=snapshot['target_bundle'],
                 container_names=names,supervisor_directory=selected['supervisor_directory'],
-                health_directory=selected['health_directory'],health_urls=selected['health_urls'])
+                health_directory=selected['health_directory'],health_urls=selected['health_urls'],
+                maintenance_cycles=maintenance_cycles,supervised_roles=supervised_roles,maintenance_only=maintenance_only)
     except Exception:
         raise ValueError('Rollout phase inspection unavailable; review the saved operation') from None
 
@@ -168,6 +170,13 @@ class RolloutPhaseInspection:
         """Trusted reconciliation read only; never mark success or retry update."""
         with self._journal.lock:
             return open_rollout_phase_inspection(self._before,self._after,self._journal,reconcile_role=role)()
+
+    def inspect_held(self, cycles, *, supervised_roles=(), reconcile_role=None):
+        """Explicit held-cycle read; does not claim live WhatsApp health."""
+        with self._journal.lock:
+            return open_rollout_phase_inspection(self._before,self._after,self._journal,
+                maintenance_cycles=cycles,supervised_roles=supervised_roles,
+                maintenance_only=True,reconcile_role=reconcile_role)()
 
 
 def initialize_inspection_configuration(directory, configuration, *, snapshot, bindings, platform):

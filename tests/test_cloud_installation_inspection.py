@@ -150,6 +150,37 @@ class FreshInspectionTests(unittest.TestCase):
         self.assertNotIn('fixture_',str(second))
         self.assertNotIn('PRIVATE',str(second))
 
+    def test_explicit_held_mode_collects_images_and_state_without_calling_stopped_backend(self):
+        from cloud_rollout_review import RolloutReviewError
+        f=self.fixture;cycles={role:'e'*64 for role in f.bindings}
+        evidence=dict(components={role:dict(maintenance_cycle_digest='e'*64) for role in f.bindings},
+                      live_barrier_verified=False,execution_authorized=False)
+        preserve=Mock(side_effect=f.preservation);preserve.observe_held.return_value=evidence
+        probes={role:Mock(side_effect=ConnectionError('backend deliberately stopped')) for role in ('person-a','person-b')}
+        with patch('cloud_installation_inspection.open_preservation_collector',return_value=preserve):
+            provider=RemoteInstallationInspection('/private',f.request,f.docker,f.bindings,None,
+                platform='arm64',expected_profiles={},expected_bundles={role:f.old['id'] for role in f.bindings},
+                target_bundle=f.target['id'],container_names=self.names,clock=lambda:f.now,monotonic=lambda:f.tick,
+                account_health=probes,maintenance_cycles=cycles,maintenance_only=True)
+        report=provider()
+        self.assertEqual(report['inspection_mode'],'maintenance_held')
+        self.assertFalse(report['account_connection_health_observed'])
+        self.assertNotIn('account_connection_health',report)
+        for key in ('runtime_health_verified','recovery_verified','execution_authorized'):self.assertFalse(report[key])
+        self.assertEqual(preserve.observe_held.call_count,2)
+        for probe in probes.values():probe.assert_not_called()
+        with self.assertRaises(RolloutReviewError):self.provider(account_health=probes)()
+        self.assertEqual(probes['person-a'].call_count,1)
+        preserve.observe_held.side_effect=[evidence,dict(components={'changed':True})]
+        with self.assertRaises(RolloutReviewError):provider()
+
+    def test_maintenance_only_cannot_silently_disable_health_without_hold_bindings(self):
+        with patch('cloud_installation_inspection.open_preservation_collector') as load:
+            with self.assertRaises(ValueError):
+                RemoteInstallationInspection('/private',Mock(),Mock(),{}, {},platform='arm64',
+                    expected_profiles={},expected_bundles={},target_bundle='target',maintenance_only=True)
+            load.assert_not_called()
+
     def test_conflicting_binding_sources_rejected_before_private_loading(self):
         with patch('cloud_installation_inspection.open_preservation_collector') as load:
             with self.assertRaises(ValueError):

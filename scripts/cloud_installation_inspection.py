@@ -17,8 +17,12 @@ class RemoteInstallationInspection:
                  expected_profiles,expected_bundles,target_bundle,account_health=None,
                  container_names=None,clock=time.time,monotonic=time.monotonic,
                  health_directory=None,health_urls=None,maintenance_cycles=None,supervised_roles=(),approved_holds=None,
-                 docker_directory=None,docker_reviewed=None,supervisor_directory=None):
+                 docker_directory=None,docker_reviewed=None,supervisor_directory=None,maintenance_only=False):
         # Construct in the integration's executor, using server-owned bindings.
+        if (type(maintenance_only) is not bool or maintenance_only and
+                maintenance_cycles is None and approved_holds is None):
+            raise ValueError('Maintenance-only inspection requires explicit hold bindings')
+        self._maintenance_only=maintenance_only
         if supervisor_directory is not None:
             if request is not None:
                 raise ValueError('Conflicting private Supervisor inspection bindings')
@@ -105,7 +109,7 @@ class RemoteInstallationInspection:
                 images=acquired['bindings']
             result=collect_rollout_review(self._request,self._docker,self._bindings,images,
                 platform=self._platform,expected_bundles=self._expected,target_bundle=self._target,
-                preservation=self._preservation,account_health=self._health,clock=wall,monotonic=tick)
+                preservation=self._preservation,account_health=None if self._maintenance_only else self._health,clock=wall,monotonic=tick)
             if self._approved_holds is not None:
                 held_after=self._preservation.observe_approved_holds(self._approved_holds)
                 if (held_before['components']!=held_after['components']
@@ -115,6 +119,9 @@ class RemoteInstallationInspection:
                 held_after=self._preservation.observe_held(self._cycles,self._supervised)
                 if held_before['components']!=held_after['components']:raise ValueError()
                 result['held_account_observations']=held_after
+            if self._maintenance_only:
+                result['inspection_mode']='maintenance_held'
+                result['account_connection_health_observed']=False
             tick();wall()
             return result
         except Exception:

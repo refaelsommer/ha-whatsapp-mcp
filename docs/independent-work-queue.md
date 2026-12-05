@@ -15,8 +15,9 @@ no questions or blocked status while independent work remains.
   passed both architectures; actual HA restart and changed-pin rejection markers
   were confirmed. It preserves disabled/expired review approval.
 - Unified private setup of both descriptors is implemented at `ea36d1e` and
-  under native validation in `47522907997`. Do not infer its root-only provisioning
-  result from the earlier separate descriptor/HA restart tests.
+  passed native validation in `47522907997` on both architectures. Logs explicitly
+  confirm root-private combined target provisioning, paired reload and partial
+  second-descriptor failure without a bootstrap.
 - Remaining independent integration: bind authenticated source, backup continuity,
   maintenance cycles and current image/health observations into final preflight;
   handle uncertain replacement outcomes without resend; provision activation
@@ -145,6 +146,16 @@ It does not authorize reconciliation or resend and still needs the final trusted
 consent, backup and maintenance composition before executor use.
 Native run `47523248640` at `11230af` is active; confirm the explicit current-role
 and non-unknown rejection cases in its logs before claiming native coverage.
+
+Lifecycle integration finding: `enter_managed_standby` stops the WhatsApp backend,
+so a normal connection-health probe cannot certify the held maintenance phase.
+An explicit `inspect_held` path now uses cycle-bound bracketed maintenance reads
+without probing the stopped backend. Results identify maintenance-held inspection
+and explicitly deny observed connection health/authority. Normal inspection still
+fails on unavailable backend health. Missing bindings or changed held evidence
+are rejected. Forty focused inspection/review/packaging tests passed; the final
+health assertion was also rerun in the 13-test inspection module. Native coverage
+for this mode is pending; live WhatsApp readiness remains a separate requirement.
 
 The final trusted recovery/preflight composition and executable setup activation
 are still unfinished. The existing source includes authenticated review UI,

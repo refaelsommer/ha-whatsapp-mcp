@@ -1142,6 +1142,18 @@ an update. Consent, backup/maintenance checks and durable reconciliation remain
 the caller's separate required responsibilities; this is not a browser or Dot
 command and is not yet wired into final execution preflight.
 
+Managed standby deliberately stops the backend, so live WhatsApp connection
+health is unavailable during that interval. Trusted maintenance code must use
+`RolloutPhaseInspection.inspect_held(cycles, supervised_roles=..., reconcile_role=...)`
+with explicitly bound maintenance cycles. This brackets image/configuration reads
+with fresh held-state checks and rejects changed cycles/state. It does not call
+the stopped backend's connection-health endpoint. Reports explicitly contain
+`inspection_mode: maintenance_held` and `account_connection_health_observed: false`;
+runtime-health, recovery and execution authority remain false. Ordinary inspection
+keeps its normal health probes, and the maintenance-only mode is rejected without
+hold bindings. A final preflight must verify maintenance custody separately;
+this mode never proves that WhatsApp is connected or that cloud acceptance passed.
+
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.
 Pass the original `inspection_directory`/`inspection_digest` and the target

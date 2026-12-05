@@ -1,12 +1,13 @@
 """Explicit controller child ownership; parent integration remains opt-in.
 
+Control commands use a dedicated inherited stdin pipe, not process signals.
 No implicit restart, provisioning or release. Call check() during parent operation
 and stop() only as part of coordinated worker shutdown. Readiness is transport
 readiness, never proof of permission or complete maintenance coverage.
 """
 import os
 from pathlib import Path
-import signal
+import time
 import subprocess
 import sys
 from cloud_maintenance_gate import MaintenanceError, _id
@@ -35,7 +36,7 @@ class MaintenanceChild(PrivateChild):
         super().__init__()
         self._drain_confirmed=False
         self._workers_confirmed=False
-        command = ['su-exec',f'{uid}:{gid}','python3','/maintenance_daemon.py','--account',account,'--drain-timeout','60','--track-runtime']
+        command = ['su-exec',f'{uid}:{gid}','python3','/maintenance_daemon.py','--account',account,'--drain-timeout','60','--track-runtime','--parent-control']
         identity={}
         if direct_identity:
             command=[sys.executable,str(Path(__file__).with_name('maintenance_daemon.py'))]+command[4:]
@@ -44,7 +45,7 @@ class MaintenanceChild(PrivateChild):
         command += ['--'+name for name,enabled in flags.items() if enabled]
         if status_directory is not None:command += ['--status-directory',status_directory]
         try:
-            self.process = subprocess.Popen(command, stdin=subprocess.DEVNULL,
+            self.process = subprocess.Popen(command, stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **identity,
                 env={'PATH':os.environ.get('PATH','/usr/local/bin:/usr/bin:/bin'),'PYTHONUNBUFFERED':'1'})
             self._ready(startup_timeout, READY)
@@ -60,8 +61,9 @@ class MaintenanceChild(PrivateChild):
         with self._lock:
             self.check()
             if self._drain_confirmed:return
-            self.process.send_signal(signal.SIGUSR1)
-            self._ready(timeout,DRAINED)
+            deadline=time.monotonic()+timeout
+            self._input(b'drain\n',deadline)
+            self._ready(max(0,deadline-time.monotonic()),DRAINED)
             self._drain_confirmed=True
 
     def confirm_workers_stopped(self,timeout=5):
@@ -71,12 +73,15 @@ class MaintenanceChild(PrivateChild):
             self.check()
             if not self._drain_confirmed:raise MaintenanceError('Admission closure must be acknowledged first')
             if self._workers_confirmed:return
-            self.process.send_signal(signal.SIGUSR2)
-            self._ready(timeout,WORKERS_STOPPED)
+            deadline=time.monotonic()+timeout
+            self._input(b'workers_stopped\n',deadline)
+            self._ready(max(0,deadline-time.monotonic()),WORKERS_STOPPED)
             self._workers_confirmed=True
 
     def stop(self,timeout=45):
         _timeout(timeout,65,zero=True)
         try:return super().stop(timeout)
         finally:
-            if self.process is not None and self.process.stdout is not None:self.process.stdout.close()
+            if self.process is not None:
+                for stream in (self.process.stdin,self.process.stdout):
+                    if stream is not None:stream.close()

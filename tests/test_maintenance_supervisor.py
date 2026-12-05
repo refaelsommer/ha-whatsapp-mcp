@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 import subprocess
+import signal
 import sys
 import tempfile
 import time
@@ -148,8 +149,8 @@ class MaintenanceSupervisorTests(unittest.TestCase):
 
     def test_missing_wrong_drain_ack_fails_without_implicit_restart(self):
         for handler in ('pass',"print('unexpected',flush=True)"):
-            fixture=("import signal,time\ndef drain(*args): "+handler+"\n"
-                "signal.signal(signal.SIGUSR1,drain)\nprint('maintenance_controller_ready',flush=True)\ntime.sleep(10)")
+            fixture=("import sys,time\nprint('maintenance_controller_ready',flush=True)\n"
+                "assert sys.stdin.readline()=='drain\\n'\n"+handler+"\ntime.sleep(10)")
             with patch('maintenance_supervisor.subprocess.Popen',side_effect=self.launcher(self.root,fixture)) as spawn:
                 child=MaintenanceChild('person-a',65532,65532)
                 with self.assertRaises(MaintenanceError):child.request_drain(timeout=.1)
@@ -184,17 +185,49 @@ class MaintenanceSupervisorTests(unittest.TestCase):
     def test_worker_completion_ack_must_match_and_never_implies_release(self):
         for acknowledgement in ('pass',"print('unexpected',flush=True)"):
             fixture=("import signal,time,sys\n"
-                "signal.signal(signal.SIGUSR1,lambda *a:print('maintenance_admission_closed',flush=True))\n"
-                "def confirm(*args): "+acknowledgement+"\n"
-                "signal.signal(signal.SIGUSR2,confirm)\n"
                 "signal.signal(signal.SIGTERM,lambda *a:sys.exit(0))\n"
-                "print('maintenance_controller_ready',flush=True)\ntime.sleep(10)")
+                "print('maintenance_controller_ready',flush=True)\n"
+                "assert sys.stdin.readline()=='drain\\n'\n"
+                "print('maintenance_admission_closed',flush=True)\n"
+                "assert sys.stdin.readline()=='workers_stopped\\n'\n"
+                +acknowledgement+"\ntime.sleep(10)")
             with patch('maintenance_supervisor.subprocess.Popen',side_effect=self.launcher(self.root,fixture)):
                 child=MaintenanceChild('person-a',65532,65532)
             child.request_drain()
             with self.assertRaises(MaintenanceError):child.confirm_workers_stopped(timeout=.1)
             self.assertFalse(child._workers_confirmed)
             self.assertTrue(child.stop())
+
+    def test_unsolicited_signals_cannot_confirm_runtime_completion(self):
+        for account in ('person-a','person-b','gateway'):
+            directory=self.root/account
+            initialize(directory,account,component_roles(gateway=account=='gateway'))
+            with patch('maintenance_supervisor.subprocess.Popen',side_effect=self.launcher(directory)):
+                child=MaintenanceChild(account,65532,65532,gateway=account=='gateway')
+            child.process.send_signal(signal.SIGUSR1)
+            child.process.send_signal(signal.SIGUSR2)
+            time.sleep(.15);child.check()
+            self.assertFalse(child.stop())
+            gate=MaintenanceGate(directory/'gate',account)
+            try:self.assertEqual(gate.status()['unknown'],1)
+            finally:gate.close()
+
+    def test_closed_or_malformed_control_retains_unconfirmed_runtime(self):
+        for index,command in enumerate((None,b'workers_stopped\n',b'bad\n',b'x'*33,
+                                        b'drain\nworkers_stopped\n')):
+            directory=self.root/str(index)
+            initialize(directory,'person-a',component_roles())
+            with patch('maintenance_supervisor.subprocess.Popen',side_effect=self.launcher(directory)):
+                child=MaintenanceChild('person-a',65532,65532)
+            # Fresh held state alone must not authorize a completion command.
+            if command is not None:
+                child.process.stdin.write(command);child.process.stdin.flush()
+            else:child.process.stdin.close()
+            child.process.wait(timeout=5)
+            self.assertFalse(child.stop())
+            gate=MaintenanceGate(directory/'gate','person-a')
+            try:self.assertEqual(gate.status()['unknown'],1)
+            finally:gate.close()
 
 
 if __name__=='__main__':unittest.main()

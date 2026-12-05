@@ -63,6 +63,21 @@ class MaintenanceDaemonTests(unittest.TestCase):
             self.assertFalse((status/'status.sock').exists())
             self.assertEqual(load_status(status,account,owner_uid=os.geteuid()),binding)
 
+    def test_tracked_runtime_requires_explicit_inherited_pipe_before_readiness(self):
+        for index,flags in enumerate((('--track-runtime',),('--parent-control',),
+                                      ('--track-runtime','--parent-control'))):
+            directory=self.provision('binding'+str(index))
+            # spawn() uses DEVNULL: even matching flags must reject that input.
+            process=self.spawn(directory,'binding'+str(index),extra=flags)
+            out,err=process.communicate(timeout=5)
+            self.assertNotEqual(process.returncode,0)
+            self.assertNotIn(READY.encode(),out)
+            gate=MaintenanceGate(directory/'gate','binding'+str(index))
+            try:
+                self.assertEqual(gate.status()['unknown'],0)
+                self.assertEqual(gate.status()['active'],0)
+            finally:gate.close()
+
     def test_missing_status_provisioning_never_reports_ready_or_creates_credentials(self):
         directory=self.provision('person-a');status=self.root/'unprovisioned'
         process=self.spawn(directory,'person-a',extra=('--status-directory',str(status)))

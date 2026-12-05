@@ -18,7 +18,7 @@ HA metadata Dec 5 at 04:00 UTC: all three started, matching store versions. A/B
 auto-update remains enabled; gateway auto-update is disabled. Core 2026.12.0 on
 ARM64 matches the native target. This does not establish WhatsApp/cloud health.
 
-The latest full local Python suite ran 806 tests: 769 passed and 37 Linux/root
+The latest full local Python suite ran 809 tests: 772 passed and 37 Linux/root
 fixture skips. The gateway routing fixture now explicitly supplies the disabled
 startup binding and verifies that read; production behavior was unchanged. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
@@ -1212,3 +1212,21 @@ ARM64 and AMD64 for source `8116b1239d438dc885784dba9defc1e7ac41cda3`. Logs
 confirm tracked/untracked counter checks, malformed-response rejection, held-gate
 admission denial, actual UID-separated status and assembled gateway TLS coverage.
 This is source validation, not image publication or HA installation.
+
+## Parent control channel — source candidate
+
+Managed Person A/B and gateway controllers now require a dedicated inherited
+stdin pipe for ordered `drain` then `workers_stopped` commands. The parent uses
+one deadline for writing and waiting for the exact acknowledgement. Tracked
+controllers ignore SIGUSR1/SIGUSR2; those signals cannot complete supervision.
+EOF, malformed/oversized/combined commands and confirmation before drain fail
+closed. Unconfirmed runtime work remains unknown on restart. Ordinary untracked
+cleanup remains available, but tracked startup without its pipe is rejected.
+
+This replaces the earlier signal handshake in source only. There is no network
+management endpoint, admission release or live change. Matching parent/controller
+bundles are required. Descriptor possession is not protection against privileged
+or same-UID OS debugging compromise. Trusted deployment/process isolation and a
+live held barrier remain separate requirements. Full local regression passed:
+809 tests, 772 passed and 37 Linux/root skips. Native validation is pending;
+no candidate image has been published for this change.

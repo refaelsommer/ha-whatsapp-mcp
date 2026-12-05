@@ -1458,7 +1458,8 @@ When the ledger had no tracked work, that controller could exit before backend
 shutdown completed. This was not complete background-process quiescence, and no
 live coverage claim was made; the parent lifecycle now separates those stages.
 
-`MaintenanceChild.request_drain` sends SIGUSR1 and waits at most five seconds for
+`MaintenanceChild.request_drain` sends `drain` over its inherited command pipe
+and waits at most five seconds for
 an exact private stdout acknowledgement. The daemon first durably closes admission
 using `begin_drain`, then acknowledges. It keeps its ledger lock and participant
 listeners until the parent performs final `stop`/SIGTERM after publisher, media
@@ -1466,7 +1467,7 @@ and backend cleanup. An empty tracked ledger no longer makes the drain request
 terminate the controller. Already admitted workers can still report completion.
 Readiness/admission-closed markers contain no credentials or private account data.
 
-The signal uses the existing parent-owned process, not a remote admin endpoint.
+The command pipe belongs to the existing parent-owned process, not a remote admin endpoint.
 Missing/invalid acknowledgement is a managed-shutdown failure: dependent cleanup
 is still attempted, but parent media ownership is not explicitly released. There
 is no process restart, implicit release or fallback to unacknowledged shutdown.
@@ -1556,15 +1557,15 @@ unclean completion must remain unknown, not be automatically finished on SIGTERM
 
 ### Managed runtime record activation and clean-exit acknowledgement
 
-The generated managed parent now launches its controller with `--track-runtime`.
+The generated managed parent now launches its controller with `--track-runtime --parent-control`.
 The daemon reserves durable supervision responsibility before printing readiness,
 so dependents are not launched before that record commits. Ordinary standalone
 controller mode remains untracked unless explicitly selected; neither mode is a
 claim of complete runtime/physical storage acceptance.
 
-Shutdown closes admission via the existing acknowledged SIGUSR1 stage, stops
+Shutdown closes admission via the acknowledged parent-pipe `drain` stage, stops
 publisher/media/backend, then calls `confirm_workers_stopped` only if no parent
-exception or cleanup failure is pending. That method sends SIGUSR2 and waits for
+exception or cleanup failure is pending. That method sends `workers_stopped` through the same pipe and waits for
 an exact private stdout acknowledgement after durable runtime completion. The
 controller is terminated last. A partial-startup exception is passed into cleanup
 and cannot silently authorize runtime completion merely because a failed child
@@ -3606,3 +3607,21 @@ ARM64 and AMD64 for source `8116b1239d438dc885784dba9defc1e7ac41cda3`. Logs
 confirm tracked/untracked counter checks, malformed-response rejection, held-gate
 admission denial, actual UID-separated status and assembled gateway TLS coverage.
 This is source validation, not image publication or HA installation.
+
+## Parent control channel — source candidate
+
+Managed Person A/B and gateway controllers now require a dedicated inherited
+stdin pipe for ordered `drain` then `workers_stopped` commands. The parent uses
+one deadline for writing and waiting for the exact acknowledgement. Tracked
+controllers ignore SIGUSR1/SIGUSR2; those signals cannot complete supervision.
+EOF, malformed/oversized/combined commands and confirmation before drain fail
+closed. Unconfirmed runtime work remains unknown on restart. Ordinary untracked
+cleanup remains available, but tracked startup without its pipe is rejected.
+
+This replaces the earlier signal handshake in source only. There is no network
+management endpoint, admission release or live change. Matching parent/controller
+bundles are required. Descriptor possession is not protection against privileged
+or same-UID OS debugging compromise. Trusted deployment/process isolation and a
+live held barrier remain separate requirements. Full local regression passed:
+809 tests, 772 passed and 37 Linux/root skips. Native validation is pending;
+no candidate image has been published for this change.

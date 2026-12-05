@@ -34,7 +34,7 @@ Historical entries below retain their original dates and do not renew grants.
 | Tool transport/permissions | Original catalog/schema preservation plus A/B synthetic TLS coverage for messages, mutations, groups, metadata, listings and original media. Native run `47396246193` passed all four jobs. | Every production parity-matrix row still requires appropriately scoped independent Dot evidence. |
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
 | Operator preservation source | Explicit source inventories, private-file HMAC reader, bound Supervisor snapshots, two-pass drift checks and private-stdin operator command. Full synthetic file-to-journal pipeline passed both architectures in `47441785459`; command implementation run `47442373200` passed; expanded private-stdin/key entry-point run `47442672862` passed both architectures. | Exact deployed source/profile/root bindings, actual private state and source authenticity, maintenance/recovery/health evidence and trusted rollout integration. No operator command has run against live HA. |
-| Managed-runtime candidate | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest full local Python suite: 806 total, 769 passed and 37 Linux/root fixture skips; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Approved cutover, managed activation and actual Pi/runtime coverage before claiming a held live barrier. Included in published 0.1.34 candidates; activation remains default-off. |
+| Managed-runtime candidate | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest full local Python suite: 809 total, 772 passed and 37 Linux/root fixture skips; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Approved cutover, managed activation and actual Pi/runtime coverage before claiming a held live barrier. Included in published 0.1.34 candidates; activation remains default-off. |
 | HA admin review candidate | Maintenance panel supports explicit review/status/inspection and owner approval, revocation, step execution and reconciliation through a server-bound coordinator. Inspection displays versions, configuration comparison and auto-update blockers. Desktop/mobile synthetic checks and native HA bridge/packaging run `47477312376` passed on both architectures. | Trusted integration bootstrap/provider wiring, actual HA registration and UI acceptance, and approved deployment. Source implementation is not an installed setup experience. |
 | Optional setup panel source | Explicit candidate-only ingress profile; fixed generic route view; supervised UID/GID 65531 with no supplementary groups/effective capabilities; private data/options prerequisite. Native identity run `47438218861`, storage-prerequisite run `47438620216` and actual private-file denial probe `47438969624` passed both architectures. | Trusted full setup observations, external coordinator/consent wiring and actual HA provisioning/ingress acceptance. No panel image published or installed. |
 | Unpublished recovery source | Authenticated ticket origin, bounded correlated inspection, explicit unknown/terminal invocation review, saved exact requests and offline resume command. The preceding native runs through `47427562450` passed; no automatic replay or admission release. | Trusted supervisor/runtime-outcome review, orphan/unattributed ticket procedures, operational recovery UI and actual Pi failure/recovery evidence. |
@@ -3863,7 +3863,7 @@ run `47424367938` remains in progress. No publication or deployment.
 
 Source inspection found the managed parent could terminate the controller as soon
 as tracked work drained, before confirming backend process exit. Added a separate
-SIGUSR1 admission-close request with exact bounded acknowledgement after durable
+parent-pipe admission-close request with exact bounded acknowledgement after durable
 drain. The controller retains listeners/ledger ownership until final SIGTERM after
 publisher/media/backend cleanup. Missing acknowledgements preserve failure state;
 no automatic restart, release or rollout authorization was introduced.
@@ -6107,3 +6107,21 @@ ARM64 and AMD64 for source `8116b1239d438dc885784dba9defc1e7ac41cda3`. Logs
 confirm tracked/untracked counter checks, malformed-response rejection, held-gate
 admission denial, actual UID-separated status and assembled gateway TLS coverage.
 This is source validation, not image publication or HA installation.
+
+## Parent control channel — source candidate
+
+Managed Person A/B and gateway controllers now require a dedicated inherited
+stdin pipe for ordered `drain` then `workers_stopped` commands. The parent uses
+one deadline for writing and waiting for the exact acknowledgement. Tracked
+controllers ignore SIGUSR1/SIGUSR2; those signals cannot complete supervision.
+EOF, malformed/oversized/combined commands and confirmation before drain fail
+closed. Unconfirmed runtime work remains unknown on restart. Ordinary untracked
+cleanup remains available, but tracked startup without its pipe is rejected.
+
+This replaces the earlier signal handshake in source only. There is no network
+management endpoint, admission release or live change. Matching parent/controller
+bundles are required. Descriptor possession is not protection against privileged
+or same-UID OS debugging compromise. Trusted deployment/process isolation and a
+live held barrier remain separate requirements. Full local regression passed:
+809 tests, 772 passed and 37 Linux/root skips. Native validation is pending;
+no candidate image has been published for this change.

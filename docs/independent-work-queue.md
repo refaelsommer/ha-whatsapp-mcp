@@ -15,6 +15,7 @@ no questions or blocked status while independent work remains.
   suites: 17 resume, five parent-handler and seven packaging tests passed.
   No listener or generated-parent activation; real authorization, fresh evidence,
   parent lifecycle and worker startup remain incomplete.
+  Source `8de4aa8` is pushed; native run `47531907784` is active.
 - Corrected resume receipt validation to freeze expected scope before transport
   I/O. A provider-mutated request can no longer redefine accepted account/runtime/
   nonce. Added final consent check immediately before transport; expiry retains

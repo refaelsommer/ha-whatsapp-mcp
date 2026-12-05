@@ -7,7 +7,7 @@ const roles = ['person-a','person-b','gateway'];
 const bindings = Object.fromEntries(roles.map(role => [role,{slug:'fixture_'+role.replaceAll('-','_'),repository:'fixture_repo'}]));
 let admin = true; let owner = true; let connected = true;
 const fixture = window.fixture = {calls:[],fail:false,delay:0,bindings,panel};
-fixture.coordinatorStatus={plan_fingerprint:'a'.repeat(64),approval_id:'fixture_approval',starts:Math.floor(Date.now()/1000)-60,expires:Math.floor(Date.now()/1000)+900,consent_active:false,components:roles.map(component=>({component,state:'pending'})),installation_observations_complete:false,cloud_acceptance_verified:false};
+fixture.coordinatorStatus={plan_fingerprint:'a'.repeat(64),approval_id:'fixture_approval',starts:Math.floor(Date.now()/1000)-60,expires:Math.floor(Date.now()/1000)+900,maintenance_enabled:true,standby_available:false,consent_active:false,components:roles.map(component=>({component,state:'pending'})),installation_observations_complete:false,cloud_acceptance_verified:false};
 async function callWS(packet) {
   fixture.calls.push(packet);
   if (fixture.delay) await new Promise(resolve => setTimeout(resolve, fixture.delay));

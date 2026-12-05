@@ -34,13 +34,13 @@ export class MaintenanceReview extends HTMLElement {
   }
   _canRead(){return this.isConnected&&this._hass?.user?.is_admin===true&&this._hass?.connection?.connected!==false&&typeof this._hass?.callWS==='function';}
   _owner(){return this._canRead()&&this._hass?.user?.is_owner===true;}
-  _activeWindow(){const n=Date.now()/1000;return this._plan&&this._plan.starts<=n&&n<this._plan.expires;}
+  _activeWindow(){const n=Date.now()/1000;return this._plan?.maintenance_enabled===true&&this._plan.starts<=n&&n<this._plan.expires;}
   _allowed(action){
     if(!this._canRead()||this._busy)return false;
     if(['review','status'].includes(action))return true;
     if(action==='inspect')return !!this._plan;
     if(action==='standby_status')return !!this._plan&&this._status?.standby_available===true;
-    if(!this._owner()||this._uncertain||!this._plan)return false;
+    if(!this._owner()||this._uncertain||this._plan?.maintenance_enabled!==true)return false;
     if(action==='revoke')return this._status?.consent_active===true;
     if(!this._activeWindow())return false;
     if(action==='approve')return this._confirmed&&!this._status?.consent_active;
@@ -64,7 +64,7 @@ export class MaintenanceReview extends HTMLElement {
       if(action==='inspect'){this._inspection=response;this._notice='Inspection snapshot refreshed.';return;}
       const status=write?response.status:response;
       if(action==='review'){this._plan=response;this._confirmed=false;}
-      else if(this._plan&&['plan_fingerprint','approval_id','starts','expires'].some(k=>this._plan[k]!==status[k])){this._plan=null;this._inspection=null;this._standby=null;this._confirmed=false;}
+      else if(this._plan&&['plan_fingerprint','approval_id','starts','expires','maintenance_enabled'].some(k=>this._plan[k]!==status[k])){this._plan=null;this._inspection=null;this._standby=null;this._confirmed=false;}
       this._status=status;
       this._notice=write?response.result.replaceAll('_',' '):'Server state refreshed. No operation was started by this read.';
       if(action==='approve'||action==='revoke')this._confirmed=false;
@@ -87,12 +87,12 @@ export class MaintenanceReview extends HTMLElement {
     const checkbox=this.shadowRoot.getElementById('confirm');checkbox.checked=this._confirmed;
     checkbox.disabled=!plan||!this._owner()||this._busy||this._uncertain||!this._activeWindow()||this._status?.consent_active===true;
     if(plan){
-      this.shadowRoot.getElementById('window').textContent=`Window (UTC): ${new Date(plan.starts*1000).toISOString().replace('T',' ').replace('.000Z','')} — ${new Date(plan.expires*1000).toISOString().replace('T',' ').replace('.000Z','')}`;
+      this.shadowRoot.getElementById('window').textContent=!plan.maintenance_enabled?'Review only. No maintenance window is enabled.':`Window (UTC): ${new Date(plan.starts*1000).toISOString().replace('T',' ').replace('.000Z','')} — ${new Date(plan.expires*1000).toISOString().replace('T',' ').replace('.000Z','')}`;
       const list=this.shadowRoot.getElementById('changes');list.replaceChildren();
       for(const change of plan.changes){const li=document.createElement('li'),text=document.createElement('span'),state=document.createElement('span');
         text.textContent=`${LABELS[change.component]}: ${change.action.replaceAll('_',' ')} ${change.installed_version??'not installed'} → ${change.target_version}`;
         state.className='state';state.textContent=this._status?.components.find(r=>r.component===change.component)?.state??'unknown';li.append(text,state);list.append(li);}
-      this.shadowRoot.getElementById('consent').textContent=this._status?.consent_active?'Consent is active. Each operation still requires server checks.':'No active consent for this plan.';
+      this.shadowRoot.getElementById('consent').textContent=!plan.maintenance_enabled?'App changes are disabled. A separately approved maintenance proposal is required.':this._status?.consent_active?'Consent is active. Each operation still requires server checks.':'No active consent for this plan.';
     }
     const inspection=this._inspection;
     const showInspection=!!plan&&inspection?.plan_fingerprint===plan.plan_fingerprint;
@@ -120,7 +120,7 @@ export class MaintenanceReview extends HTMLElement {
     }
     this.shadowRoot.getElementById('notice').textContent=this._uncertain?'A write outcome is uncertain. This view allows reads only; an operator must inspect the persisted outcome.':!this._canRead()?'An active administrator connection is required.':this._notice||'No plan loaded. Review is read-only; only the HA owner can approve maintenance.';
     clearTimeout(this._timer);
-    if(plan){const boundary=Date.now()<plan.starts*1000?plan.starts*1000:plan.expires*1000;
+    if(plan?.maintenance_enabled){const boundary=Date.now()<plan.starts*1000?plan.starts*1000:plan.expires*1000;
       if(boundary>Date.now())this._timer=setTimeout(()=>this._render(),Math.min(boundary-Date.now()+20,2147483647));}
   }
 }

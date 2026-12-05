@@ -56,6 +56,7 @@ class RolloutAdminController:
         return dict(plan_fingerprint=self.journal.fingerprint,
             approval_id=self.approval.approval_id,
             starts=self.approval.starts, expires=self.approval.expires,
+            maintenance_enabled=self.approval.enabled,
             consent_active=self.consent.is_active(self.approval),
             standby_available=self._standby is not None,
             components=[dict(component=row['role'],state=row['state']) for row in status['components']],

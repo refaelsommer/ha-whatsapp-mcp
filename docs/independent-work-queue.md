@@ -8,6 +8,12 @@ no questions or blocked status while independent work remains.
 ## Engineering that can proceed without Dot
 
 Current focus: finish trusted backup/preflight and installer activation composition.
+The setup panel now distinguishes disabled review from an enabled maintenance
+proposal via server-owned `maintenance_enabled` metadata. It suppresses placeholder
+1970 dates and blocks writes before dispatch; server approval checks remain
+independent. All 22 JS and 12 controller tests pass. Synthetic desktop/mobile
+visual checks show clear read-only status, no overflow or write dispatch. This
+new server/client contract needs matched deployment and native validation.
 The config-entry candidate now reconstructs a disabled review session from a
 fixed root-private bootstrap when no in-memory binding exists. Entry identity,
 host architecture, saved plan and descriptor pin are checked; prior consent is

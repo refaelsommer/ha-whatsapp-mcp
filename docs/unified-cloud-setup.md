@@ -686,3 +686,24 @@ yet physical HA restart evidence. User-facing config-flow creation, installer
 provisioning of this trust anchor, a fresh owner-approved execution proposal and
 complete recovery/preflight composition remain required for production setup.
 No candidate integration has been installed on the live HA system.
+
+### Review-only status in the setup panel
+
+Server review/status responses include the boolean `maintenance_enabled`, taken
+from the server-owned proposal. The browser requires this field, rejects a
+contradictory active consent on a disabled proposal and blocks every write when
+it is false. A change in the field invalidates the previously reviewed proposal.
+Ship the corresponding server, coordinator and panel together; older response
+shapes fail closed rather than being assumed writable.
+
+For a restored disabled session the panel displays “Review only. No maintenance
+window is enabled.” instead of the placeholder 1970 dates. Confirmation and
+maintenance actions remain disabled; review/status and explicit inspection are
+still available to an authorized administrator. The server independently rejects
+approval and execution even if a client bypasses these presentation controls.
+
+Validation: 22 JavaScript tests and 12 controller tests passed locally. Synthetic
+browser checks at 1280×1000 and 390×844 verified the text, disabled confirmation
+and write controls, no write requests and no narrow-screen horizontal overflow.
+Screenshots and browser evidence are retained locally in
+`/tmp/wa-review-ui-20261205-1003`. No live HA browser or service was used.

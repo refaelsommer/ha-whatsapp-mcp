@@ -7,7 +7,7 @@ const RESULTS = new Set(['consent_recorded', 'consent_revoked', 'maintenance_app
   'operation_running', 'operation_succeeded', 'operation_failed', 'operation_outcome_unknown',
   'operation_submitted', 'reconciliation_not_applicable', 'reconciliation_evidence_unavailable',
   'target_observation_reconciled', 'standby_requests_recorded', 'standby_requires_review']);
-const STATUS = ['plan_fingerprint', 'approval_id', 'starts', 'expires', 'consent_active',
+const STATUS = ['plan_fingerprint', 'approval_id', 'starts', 'expires', 'maintenance_enabled', 'consent_active',
   'standby_available', 'components', 'installation_observations_complete', 'cloud_acceptance_verified'];
 const keys = (v, names) => v !== null && typeof v === 'object' && !Array.isArray(v)
   && Object.keys(v).length === names.length && names.every(k => Object.hasOwn(v, k));
@@ -19,6 +19,7 @@ function validate(value, review = false) {
   if (!keys(value, fields) || typeof value.plan_fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(value.plan_fingerprint)
       || !identifier(value.approval_id) || !Number.isSafeInteger(value.starts) || !Number.isSafeInteger(value.expires)
       || !(0 <= value.starts && value.starts < value.expires && value.expires <= 253402300799 && value.expires - value.starts <= 3600)
+      || typeof value.maintenance_enabled !== 'boolean' || (!value.maintenance_enabled && value.consent_active === true)
       || typeof value.standby_available !== 'boolean' || typeof value.consent_active !== 'boolean' || typeof value.installation_observations_complete !== 'boolean'
       || value.cloud_acceptance_verified !== false || !Array.isArray(value.components) || value.components.length !== 3) throw fail();
   value.components.forEach((row, i) => {
@@ -69,7 +70,7 @@ function validateStandby(value, reviewed) {
   });
   return JSON.parse(JSON.stringify(value));
 }
-const samePlan = (a, b) => ['plan_fingerprint', 'approval_id', 'starts', 'expires'].every(k => a[k] === b[k]);
+const samePlan = (a, b) => ['plan_fingerprint', 'approval_id', 'starts', 'expires', 'maintenance_enabled'].every(k => a[k] === b[k]);
 
 export function createSetupCoordinator(callWS, { canRead, canWrite, now = () => Date.now() / 1000, timeoutMs = 30000 } = {}) {
   if (typeof callWS !== 'function' || typeof canRead !== 'function' || typeof canWrite !== 'function'
@@ -81,7 +82,7 @@ export function createSetupCoordinator(callWS, { canRead, canWrite, now = () => 
     if (['standby','standby_status'].includes(action) && reviewed?.standby_available !== true) throw fail();
     if (action === 'standby' && (reviewed?.consent_active !== true
         || reviewed.components.some(row => ['claimed','waiting','unknown','failed'].includes(row.state)))) throw fail();
-    if (closed || busy || canRead() !== true || (write && (uncertain || canWrite() !== true || !reviewed))) throw fail();
+    if (closed || busy || canRead() !== true || (write && (uncertain || canWrite() !== true || reviewed?.maintenance_enabled !== true))) throw fail();
     const bound = reviewed && { ...reviewed };
     if (write && action !== 'revoke') {
       const clock = now();

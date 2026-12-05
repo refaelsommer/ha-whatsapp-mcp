@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createSetupCoordinator } from '../../candidates/setup-admin/coordinator.mjs';
 const roles = ['person-a', 'person-b', 'gateway'];
 function status() { return { plan_fingerprint: 'a'.repeat(64), approval_id: 'approved_plan', starts: 900, expires: 1500,
-  consent_active: false, standby_available: false, components: roles.map(component => ({component, state: 'pending'})),
+  maintenance_enabled: true, consent_active: false, standby_available: false, components: roles.map(component => ({component, state: 'pending'})),
   installation_observations_complete: false, cloud_acceptance_verified: false }; }
 function review() { return {...status(), changes: roles.map(component => ({component, action: 'update', installed_version: '1.0.0', target_version: '1.0.1'})),
   fresh_execution_checks_required: true, whatsapp_scope_changed: false }; }
@@ -104,5 +104,18 @@ test('standby status rejects changed bindings, authority and false freshness',as
     v=>v.components[0].observed_now=false,v=>v.components[0].phase=null,v=>v.components[0].private='PRIVATE']){
     const value=standbyStatus();mutate(value);const c=client(async p=>p.type.endsWith('/review')?standbyReview():value);
     await c.review();await assert.rejects(c.standby_status());
+  }
+});
+
+test('disabled review permits reads but blocks every write before dispatch', async () => {
+  const calls=[];const disabled={...review(),maintenance_enabled:false};
+  const c=client(async p=>{calls.push(p);return p.type.endsWith('/review')?disabled:inspection();});
+  await c.review();await c.inspect();
+  for(const action of ['approve','advance','revoke','reconcile','standby'])await assert.rejects(c[action]());
+  assert.equal(calls.length,2);
+});
+test('missing or contradictory enabled metadata is rejected', async () => {
+  for(const change of [{maintenance_enabled:undefined},{maintenance_enabled:false,consent_active:true}]){
+    const c=client(async()=>({...review(),...change}));await assert.rejects(c.review());
   }
 });

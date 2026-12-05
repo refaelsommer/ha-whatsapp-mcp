@@ -45,6 +45,16 @@ class AdminControllerTests(unittest.TestCase):
         self.assertEqual(self.call('advance')['result'],'maintenance_approval_inactive')
         self.assertEqual(self.adapter.calls,[])
 
+    def test_disabled_review_reports_no_maintenance_and_cannot_approve(self):
+        from dataclasses import replace
+        disabled=replace(self.approval,enabled=False)
+        controller=RolloutAdminController(self.journal,disabled,self.adapter,self.consent,clock=lambda:self.now[0])
+        self.assertFalse(controller.review(actor_id='server_admin')['maintenance_enabled'])
+        self.assertFalse(controller.status(actor_id='server_admin')['maintenance_enabled'])
+        with self.assertRaises(AdminRolloutError):controller.dispatch('approve',self.request,actor_id='server_admin')
+        self.assertEqual(controller.dispatch('advance',self.request,actor_id='server_admin')['result'],'maintenance_approval_inactive')
+        self.assertEqual(self.adapter.calls,[])
+
     def bind_standby(self):
         self.parents={};self.standby_calls=[];senders={}
         for role in COMPONENTS:

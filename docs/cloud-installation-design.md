@@ -2816,8 +2816,10 @@ validates account/profile/nonce/time and keeps all authority flags false.
 
 Seven local loopback TLS tests pass: real protocol round trip, account/profile/token
 isolation, malformed framing/no retry, total deadlines including stalled TLS handshakes, untrusted CA/wrong identity,
-and invalid configuration/mutation rejection before connection. Native validation
-is pending. This client does not add a production listener, provision keys, wire
+and invalid configuration/mutation rejection before connection. Native run
+`47462546917` passed all seven on amd64 and arm64 for exact source
+`aec1809eccc508fd3ce70aad5cd59bd3db62df50`, including the stalled handshake.
+This client does not add a production listener, provision keys, wire
 account readers or activate any live access. Those remain necessary before the
 channel can supply real account observations. No HA settings or advertised app
 versions changed; no notification was sent.

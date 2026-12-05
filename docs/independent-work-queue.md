@@ -981,7 +981,8 @@ or cloud-visible management method exists.
 
 - [x] Implement opt-in observation HTTPS client with explicit account CA/IP,
   fixed observe route, bounded framing and total network deadline. Seven loopback
-  TLS tests pass locally; native validation pending. No production listener,
+  TLS tests pass locally and on amd64/arm64 in native run `47462546917`
+  (source `aec1809eccc508fd3ce70aad5cd59bd3db62df50`). No production listener,
   credentials or live reader is activated.
 - [ ] Wire a separately authenticated observation endpoint and real account-owned
   readers, with private credential/certificate provisioning and startup lifecycle.

@@ -69,7 +69,10 @@ rechecks, and drains/discards late results during shutdown. Focused operation,
 acquisition, source and packaging checks: 37 passes. This connects job evidence
 to the existing metadata/hold checker; it does not yet compose final preflight,
 rehash the archive or support replaced-parent continuity. Full local regression
-is running in session `16509`, log `/tmp/wa-backup-panel-full-suite.log`.
+at `601351a`: 1,162 tests, 1,078 passes and 84 platform skips, 131.285 seconds,
+exit zero. Log `/tmp/wa-backup-panel-full-suite.log`; nonfatal SQLite resource
+warnings remain in the test output. Native recheck validation is running as
+`47521726455` at `601351a`; this is distinct from panel run `47521462371`.
 
 The final trusted recovery/preflight composition and executable setup activation
 are still unfinished. The existing source includes authenticated review UI,

@@ -136,6 +136,10 @@ review without credentials in browser requests. Cancellation and shutdown drain
 the real worker; a copy result does not authorize recovery or rollout. Focused
 Python checks: 24 passes; client checks: 17 passes; synthetic desktop/mobile
 layout checked. Follow the current native runs in the independent queue.
+The internal job continuity recheck is now connected to the existing selected
+backup/approved-hold checker; it retains no backup password and does not promote
+historical integrity to recovery authority. Full local suite at `601351a`:
+1,162 tests, 1,078 passes and 84 platform skips, exit zero (131.285 seconds).
 
 1. Finish active native validation and correct any failures using the same run
    evidence; do not infer later results from earlier successful runs.

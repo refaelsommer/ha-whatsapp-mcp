@@ -5495,11 +5495,13 @@ The TCP listener now uses address reuse for TIME_WAIT recovery without enabling
 SO_REUSEPORT. Tests require both rejection of a second live owner and immediate
 replacement after the first closes. No Unix-socket replacement rule changed.
 
-Local inventory/file-verifier and listener validation is recorded alongside the
-new native fixture; native acceptance is pending. That fixture provisions only
+Local validation passed three inventory, seven file-verifier and nine listener
+checks. Native run `47467041961` passed on amd64 and arm64 for exact source
+`95bb6b8bd83593e1ebab731500f59ab74c1b06d1`, including the nine listener cases
+and the provisioned service fixture. That fixture provisions only
 synthetic temporary material, uses the real UID 65532 maintenance daemon and the
 root HTTPS setup for Person A, Person B and gateway, verifies TLS round trips and
-same-port restart, rejects bad/missing/public configuration, and proves no material
-was created or repaired. It is not live HA activation. Account startup flags,
+same-port restart, rejects bad/missing/public configuration and password-protected
+TLS keys without interactive prompts, and proves no material was created or repaired. It is not live HA activation. Account startup flags,
 root child supervision and operator provisioning still remain to wire. No live
 HA changes or notifications occurred.

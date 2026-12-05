@@ -1024,9 +1024,15 @@ or cloud-visible management method exists.
 
 - [x] Implement fixed-path root observation service setup and include its private
   files/status binding in preservation inventories. Local inventory/file checks
-  and isolated A/B imports pass; native service/restart acceptance pending.
+  and isolated A/B imports pass. Native run `47467041961` passed the provisioned
+  service fixture and nine listener cases on amd64/arm64, exact source
+  `95bb6b8bd83593e1ebab731500f59ab74c1b06d1`, including same-port restart and
+  rejection of encrypted keys without password prompts.
 - [ ] Separate artifact/profile authentication from configuration-preservation
   equality before upgrade comparisons: current account protected-state HMAC and
   remote collector both include profile_digest, which also covers artifact_digest.
   An artifact-only update must not masquerade as changed configuration. Keep
   account/inventory binding and require the expected artifact separately.
+  Reproduced locally with unchanged host settings and protected-state values:
+  changing only each client's authenticated profile changes all three collected
+  configuration digests. Add a regression test before correcting this behavior.

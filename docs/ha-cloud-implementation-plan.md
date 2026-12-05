@@ -8232,6 +8232,8 @@ it does not repair existing unsafe modes automatically.
 The broader local run found a setup readiness delay caused by Python HTTPServer's
 reverse-DNS display-name lookup. The presentation server now binds without that
 lookup; peer-IP authorization remains unchanged. All 25 setup tests pass after
-the fix. The full suite rerun and new native UID 65532 checks are pending.
+the fix. The full suite rerun on `8e76e10` passed: 1,059 tests, 983 passed and
+76 platform skips (`/tmp/wa-media-private-suite-final.log`). Native UID 65532
+checks are running in `47501921106` on ARM64 and AMD64.
 These source changes are not deployed. Production restore, final trusted
 preflight/installer composition and live Dot/WhatsApp acceptance remain open.

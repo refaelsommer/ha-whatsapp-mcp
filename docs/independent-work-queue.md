@@ -30,9 +30,9 @@ HA metadata Dec 5 at 04:00 UTC: all three started, matching store versions. A/B
 auto-update remains enabled; gateway auto-update is disabled. Core 2026.12.0 on
 ARM64 matches the native target. This does not establish WhatsApp/cloud health.
 
-The latest full local Python suite at `88ec213` ran 1,048 tests: 969 passed and
-79 platform-specific skips. Later changes have targeted checks and native runs;
-this is not a full-suite result for the current head. The gateway routing fixture now explicitly supplies the disabled
+The latest full local Python suite at `8e76e10` ran 1,059 tests: 983 passed and
+76 platform-specific skips (`/tmp/wa-media-private-suite-final.log`). Native
+run `47501921106` is pending for the new privacy/startup/restore checks. The gateway routing fixture now explicitly supplies the disabled
 startup binding and verifies that read; production behavior was unchanged. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
 on ARM64 and AMD64. Offline runtime-review run `47429463688` also passed. Container-exit observation run `47430139661` passed on `1308e06`. Keep the active
@@ -2464,7 +2464,8 @@ remain unknown, completed receipts persist, same-key retries retain job IDs,
 foreign-account status is denied, and no retained job can be claimed again.
 The checks repeat across two opens. Twelve ledger tests and nine SQLite/restore
 tests pass locally. The native workflow now runs both suites as UID/GID 65532;
-new execution is pending. Full local suite is running. These synthetic checks
+execution `47501921106` is pending. The full local suite passed: 1,059 tests,
+76 skips. These synthetic checks
 do not prove production restore, archive extraction or device-session identity.
 
 The full local run exposed two setup presentation readiness failures. A bounded
@@ -2472,6 +2473,6 @@ stack dump traced the delay to `HTTPServer.server_bind` calling `socket.getfqdn`
 Setup ingress now uses the bound address for its unused display-name field and
 does not perform reverse DNS. Peer-IP authorization is unchanged. A regression
 test makes DNS unavailable during construction, and all 25 setup tests pass.
-The full suite is being rerun after this correction; the initial run's two failures
-must not be reported as a passing full-suite result. Native UID 65532 coverage
+The full suite rerun passed after this correction; the initial run had two failures
+and was not a passing full-suite result. Native UID 65532 coverage
 also includes ingress, daemon readiness and supervised shutdown tests.

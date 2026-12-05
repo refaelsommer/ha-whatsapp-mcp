@@ -6926,3 +6926,9 @@ successive container replacements, mid-review restart, conflicting inputs, share
 time budget and failed acquisition followed by a fresh retry. Production executor
 observations, recovery verification and persistent installer wiring remain open.
 Nothing was installed or enabled on live HA.
+
+
+Inspection composition native run `47491041287` is in progress for source
+`20493a8206057149d9f6c4db88abd829e6daf119`. Full local regression was also
+started; neither result is claimed as passed yet. The earlier binding-only native
+run `47490811640` was still running at the last check.

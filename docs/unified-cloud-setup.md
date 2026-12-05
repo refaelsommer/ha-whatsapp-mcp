@@ -842,3 +842,49 @@ local provisioning tests also passed in each native container. The full local
 suite passed 1,104 tests (76 platform skips). Real loopback HTTP route checks are
 being added; actual HA frontend browser rendering remains unverified. No live
 integration or permissions were changed.
+
+
+### Local integration code installation — candidate
+
+After separately approving installation, a trusted operator can run:
+
+```sh
+python scripts/install_cloud_integration.py \
+  --archive /protected/integration.zip \
+  --sha256 <independently-reviewed-archive-sha256> \
+  --config-directory /config
+```
+
+Use the real HA configuration directory and root execution context. This command
+is also included in the operator library. It is not exposed to Dot or as an MCP
+tool. The expected SHA-256 must come from the reviewed artifact, not from metadata
+inside an untrusted ZIP. The archive's complete per-file manifest is checked as
+well: extra files, changed bytes, duplicate names, traversal, links and oversized
+content are rejected. Limits are 16 MiB compressed input, 32 MiB total expanded
+content, and 512 members.
+
+The command stages verified code privately under `custom_components`, using an
+exclusive persistent installer lock. It publishes the complete
+`whatsapp_cloud_setup` directory only after writing and syncing all files. It
+refuses existing code or existing staging and never performs an upgrade or
+rollback automatically. Failure retains staging for deliberate recovery. If the
+final directory was published before a sync failure, inspect that directory too;
+a failure response is not proof that no code was installed. Do not delete either
+location blindly and retry.
+
+Success reports `integration_installed`, with restart, entry registration,
+execution authority and live scope all false. This is a filesystem installation,
+not a live activation. Complete private provider preparation and the review
+provisioning command separately; an explicitly approved HA restart/entry setup is
+still required. No existing account app, tunnel, recipient list or credentials
+are changed. Five local tests cover exact bundled contents, hash rejection,
+malformed archives, existing-installation preservation and failed-publication
+retention. Native checks are pending. Credential onboarding, upgrades and complete
+recovery-backed execution remain unfinished parts of the unified installer.
+
+HTTP route acceptance run `47509840609`, source
+`1b9150bdfba4cc417365a99397ef6022f2f484fc`, passed ARM64 and AMD64.
+Requests used HA's actual HTTP stack through an isolated loopback client:
+packaged JavaScript matched byte-for-byte, unknown/private filenames returned
+404, and unloaded modules returned 404. This adds route-level evidence to the
+panel lifecycle tests; it is not a browser rendering or live HA deployment test.

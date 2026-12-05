@@ -46,7 +46,7 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot=None, 
                         platform, approval, request=None, observe, preflight, clock=time.time, inspection=None,
                         standby_bindings=None, standby_callbacks=None, standby_callback_directory=None, standby_clients=None, standby_private_directory=None, supervisor_directory=None,
                         recovery_clients=None, recovery_preservation=None, recovery_directory=None,
-                        recovery_reviewed=None, recovery_other_tokens=None, saved_plan_directory=None,
+                        recovery_reviewed=None, recovery_other_tokens=None, recovery_device_jids=None, saved_plan_directory=None,
                         inspection_configuration=None, inspection_directory=None, inspection_digest=None):
     """Trusted initializer; optional explicit parent identity reads, never writes."""
     journal = None
@@ -93,6 +93,10 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot=None, 
                                                        other_tokens=recovery_other_tokens)
         elif recovery_reviewed is not None or recovery_other_tokens is not None:
             raise ValueError('Recovery configuration requires its private directory')
+        if recovery_device_jids is not None:
+            from cloud_recovery_inventory import reviewed_device_bindings
+            if recovery_clients is None:raise ValueError('Recovery devices require bound sources')
+            recovery_device_jids=reviewed_device_bindings(recovery_device_jids)
         if (recovery_clients is None) != (recovery_preservation is None):
             raise ValueError('Recovery requires matched clients and approved observations')
         if standby_clients is not None:
@@ -115,7 +119,8 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot=None, 
         recovery_source = None
         if recovery_clients is not None:
             if standby is None:raise ValueError('Recovery requires approved standby bindings')
-            recovery_source = ApprovedRecoveryCollection(recovery_clients, recovery_preservation, standby)
+            recovery_source = ApprovedRecoveryCollection(recovery_clients, recovery_preservation, standby,
+                expected_device_jids=recovery_device_jids)
         callbacks = None if standby_callbacks is None else StandbyCallbacks(
             journal_directory,approval,standby_bindings,standby_callbacks,clock=clock)
         controller = RolloutAdminController(journal, approval, adapter, consent, clock=clock,
@@ -176,7 +181,7 @@ class OperatorManager:
         if self._stopping:
             raise ValueError('Operator is stopping')
         frozen = dict(bindings)
-        for key in ('snapshot', 'bindings', 'inspection_configuration'):
+        for key in ('snapshot', 'bindings', 'inspection_configuration', 'recovery_device_jids'):
             if key in frozen:
                 frozen[key] = copy.deepcopy(frozen[key])
         if frozen.get('recovery_clients') is not None:

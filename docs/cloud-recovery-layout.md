@@ -711,3 +711,24 @@ or a replacement for actual recovery/source-authenticity verification.
 All 33 relevant local tests passed, covering changed backup size/digest/protection,
 changed holds, incomplete records, deadline/clock reversal, existing acquisition
 and metadata checks, and deterministic operator packaging.
+
+## HA operator device identity binding
+
+Trusted `initialize_operator` callers may now supply `recovery_device_jids`, an
+exact map for Person A and Person B containing independently verified, distinct
+WhatsApp device IDs. Values are validated through the same shared device-binding
+validator and passed to `ApprovedRecoveryCollection`; no identity is discovered,
+inferred from a contact name or copied between accounts. Providing identities
+without bound recovery sources is rejected. Omitting them retains the existing
+partial collector and does not establish device identity verification.
+
+Both HA config-entry registration and asynchronous operator startup freeze this
+map before yielding, so caller mutation cannot replace identities before reload
+or deferred initialization. The collector also retains its own copy. These are
+private trusted startup bindings, never HA config-entry data or Dot parameters;
+no value is added to prompts, public Git configuration or error messages.
+
+Fourteen local collector/packaging tests passed and modified fixtures compile.
+The actual pinned HA fixtures now test constructor propagation, duplicate/missing
+identity rejection, registration-time freezing and mutation while the HA executor
+is waiting. Native results remain pending; this adds no live access or activation.

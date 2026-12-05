@@ -977,3 +977,18 @@ disabled bootstrap construction, cross-purpose token/image rejection and retaine
 partial state with retry denial. Socket connections were forbidden. This closes
 the tested local composition step, not live credential provisioning, endpoint
 activation or deployment authorization.
+
+
+### Reviewed device identities for operator recovery
+
+For a trusted operator deployment that binds actual account databases, pass
+`recovery_device_jids` to `initialize_operator` alongside the existing recovery
+clients/preservation and approved standby bindings. It must map exactly `person-a`
+and `person-b` to independently reviewed, distinct WhatsApp device IDs. Keep this
+input in private installer state; do not use HA entry data, browser form values,
+contact names or chat aliases as identity authority. Startup makes no discovery
+calls. Registration and deferred startup copy the map before yielding.
+
+Absent identities mean no account-device verification claim. This parameter does
+not enable the disabled review bootstrap, approve a backup, expand recipients or
+activate rollout. Complete trusted preflight and production setup remain required.

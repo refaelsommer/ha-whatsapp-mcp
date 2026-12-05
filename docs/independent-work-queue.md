@@ -2801,7 +2801,8 @@ including encrypted durable-state restore under UID/GID 65532. The new private
 backup continuity API returns a recheckable approved-source binding, rejecting
 hold/runtime/layout changes and retaining false recovery/execution authority.
 All 42 local dependency tests passed. Native run `47517838405` at `16e372b`
-is queued for the continuity API. Final preflight composition, trusted activation
+passed both architectures for the continuity API; exact binding tests were
+confirmed in both logs. Final preflight composition, trusted activation
 and actual Pi/Dot acceptance remain open.
 
 
@@ -2811,3 +2812,10 @@ It rejects changed/missing coverage and never relabels a historical archive hash
 as fresh content verification. All 33 local dependency tests passed. This adds
 no execution authority, network scope or installed behavior; final production
 preflight and activation remain incomplete.
+
+
+Fresh metadata/hold recheck run `47518117928` at `24474d1` is active. A separate
+HA integration gap is now fixed in source: reviewed device identities reach the
+recovery collector and are frozen at both entry registration and asynchronous
+startup. Fourteen local dependency tests passed; real HA lifecycle fixtures cover
+the remaining native validation. No live credentials, scopes or apps changed.

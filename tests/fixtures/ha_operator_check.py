@@ -119,11 +119,16 @@ async def check_operator(hass, snapshot, bindings):
         preservation=RemotePreservationCollector(forbidden,
             {role:dict(slug='fixture_'+role,repository='fixture') for role in bindings},
             observation_clients,b'k'*32)
+        devices={'person-a':'31600000001:7@s.whatsapp.net','person-b':'31600000002:9@s.whatsapp.net'}
         recovery_args=dict(args,standby_bindings=recovery_standby,recovery_clients=recovery_clients,
-                           recovery_preservation=preservation)
+                           recovery_preservation=preservation,recovery_device_jids=devices)
         state=await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(**recovery_args))
         try:
             assert state.recovery_source is not None
+            assert state.recovery_source._devices==devices
+            original_device=devices['person-a'];devices['person-a']='changed'
+            assert state.recovery_source._devices['person-a']==original_device
+            devices['person-a']=original_device
             assert state.recovery_source._dispatches==state.controller._standby
             assert not state.controller.status(actor_id='fixture')['consent_active']
             try:await hass.async_add_executor_job(state.recovery_source)
@@ -131,12 +136,35 @@ async def check_operator(hass, snapshot, bindings):
             else:raise AssertionError('Unapproved recovery collection accepted')
         finally:await hass.async_add_executor_job(state.close)
         for changes in (dict(recovery_preservation=None),dict(standby_bindings=None),
-                        dict(recovery_other_tokens=[])):
+                        dict(recovery_other_tokens=[]),dict(recovery_device_jids={}),
+                        dict(recovery_device_jids={'person-a':devices['person-a'],'person-b':devices['person-a']}),
+                        dict(recovery_clients=None,recovery_preservation=None)):
             try:await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(**dict(recovery_args,**changes)))
             except ValueError:pass
             else:raise AssertionError('Incomplete recovery binding initialized')
             reopened=RolloutJournal(path,snapshot,bindings,'arm64');reopened.close()
-        print('HA operator recovery: bound standby owners, no startup calls, unapproved collection denied, invalid initialization releases journal PASS')
+        # The executor may start after the caller changes its input mapping.
+        # Manager admission must freeze the reviewed identities before yielding.
+        entered_device=asyncio.Event();release_device=threading.Event()
+        original_device_init=ha_operator.initialize_operator
+        expected_devices=dict(devices);delayed_args=dict(recovery_args,recovery_device_jids=dict(devices))
+        manager_device=ha_operator.OperatorManager(hass)
+        def delayed_device_init(**kwargs):
+            hass.loop.call_soon_threadsafe(entered_device.set)
+            if not release_device.wait(5):raise AssertionError('Device-binding fixture stalled')
+            return original_device_init(**kwargs)
+        try:
+            with patch('ha_operator.initialize_operator',delayed_device_init):
+                pending_device=asyncio.create_task(manager_device.async_start(**delayed_args))
+                await asyncio.wait_for(entered_device.wait(),5)
+                delayed_args['recovery_device_jids'].clear()
+                release_device.set()
+                runtime_device=await asyncio.wait_for(pending_device,5)
+                assert runtime_device._state.recovery_source._devices==expected_devices
+        finally:
+            release_device.set()
+            await manager_device.async_stop()
+        print('HA operator recovery: bound standby owners/devices, immutable device input, no startup calls, unapproved collection denied, invalid initialization releases journal PASS')
         # Cancellation while a worker owns the journal must close it after return.
         entered=asyncio.Event();closed=asyncio.Event();release=threading.Event()
         original=ha_operator.initialize_operator

@@ -589,7 +589,9 @@ both must fail and still clean staging. Original fixture payloads remain unchang
 
 The fixture is syntax-checked and the 14 local acquisition tests pass. Actual
 fixture execution requires the pinned Linux/root/SecureTar environment and is
-pending native CI. It composes the real local collector/acquisition/worker path;
+verified on both architectures in `47515710328` at `bd9f56c`; the composed
+success/drift/cleanup marker was confirmed in both logs. It composes the real
+local collector/acquisition/worker path;
 it does not establish live Supervisor transport, remote source authenticity,
 actual restoration, or complete production recovery certification.
 

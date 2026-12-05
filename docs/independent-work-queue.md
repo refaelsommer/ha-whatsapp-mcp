@@ -137,7 +137,8 @@ A new native composed fixture uses real root/service source files and empty
 directories, real collection, encrypted archive creation and the acquisition
 worker, with only Supervisor I/O replaced. It checks normal completion plus
 directory-only drift and unexpected-file failures with staging cleanup. Syntax
-checks and 14 local acquisition tests pass; native fixture execution is pending.
+checks and 14 local acquisition tests pass; native fixture execution passed both
+architectures in `47515710328` at `bd9f56c`.
 
 Current candidate runtime: both generated parents supervise controller,
 publisher, media and backend behind the default-off maintenance switch. Shutdown

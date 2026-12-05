@@ -81,6 +81,12 @@ sections and linked implementation documents.
 - Strict archive directory modes: `47514091105` at `85b3f32`, both architectures passed.
   Local backup suite: 39 tests, 38 passes, one platform skip.
 
+- Exact directory verification: `47514814414`; source-directory propagation:
+  `47515432056`; composed real source/encrypted archive/acquisition worker:
+  `47515710328`; both architectures passed. These remain synthetic fixtures.
+- Payload-auditor exact ledger exclusions and real deleted-open handles:
+  `47515969873` at `b1034ac`, native validation is still running.
+
 These targeted results are not a current-head full-suite claim. The published
 runtime's earlier full suite and native evidence remain tied to its frozen source,
 not to later commits.
@@ -8504,3 +8510,13 @@ Unexpected ledger payloads/deleted-open descriptors can no longer hide behind th
 directory exclusion. Ten local tests pass with one Linux skip; the real Linux
 ledger-handle case is added to native runtime-UID validation and is pending. No
 live storage inspection, notification, deployment or permission change occurred.
+
+
+### Composed acquisition native acceptance
+
+Run `47515710328` at `bd9f56c` passed both architectures. Logs confirm the composed
+real source/directory → encrypted archive → bounded acquisition success, directory
+drift rejection, unexpected-file rejection and staging cleanup. This uses isolated
+synthetic state and replaced Supervisor I/O; actual restoration and physical live
+cleanup remain unverified. Payload-auditor run `47515969873` at `b1034ac` remains
+active. No restart, live grant or notification was issued.

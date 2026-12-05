@@ -5822,7 +5822,12 @@ recovery, quiescence, live cloud acceptance or permission to update. Inspection
 never records consent, modifies the proposal or advances a rollout.
 
 Local provider, admin-controller and bundle tests pass (2, 7 and 2 cases). Native
-validation is pending. The real HA WebSocket fixture now tests configured and
+run `47472784708` passed on amd64/arm64, exact source
+`a00b79d7bcbe2ad66c65d26f6bdaf7c1655d44ad`, including real HA WebSocket access,
+provider/admin tests and the isolated packaged operator. The first run
+`47472618359` exposed a missing read-only CI source mount for the newly reachable
+local queue dependency; the corrected mount retains namespaced packaging rather
+than relying on a bare external module. The real HA WebSocket fixture tests configured and
 unconfigured inspection, administrator/member access, argument rejection and
 no provider execution for rejected callers. Existing operator shutdown draining
 also covers this command. No live HA command or plugin was registered.

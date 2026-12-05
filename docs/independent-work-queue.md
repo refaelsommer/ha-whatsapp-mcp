@@ -1109,4 +1109,6 @@ or cloud-visible management method exists.
 - [x] Add optional server-bound remote inspection to the HA operator lifecycle,
   namespaced bundle and read-only authenticated `inspect` command; return only
   a fresh redacted summary without changing consent or rollout state. Local
-  provider/admin/bundle tests pass; real-WebSocket native validation pending.
+  provider/admin/bundle tests pass. Corrected native run `47472784708` passed
+  real-WebSocket access and isolated packaging on amd64/arm64, exact source
+  `a00b79d7bcbe2ad66c65d26f6bdaf7c1655d44ad`. No live registration.

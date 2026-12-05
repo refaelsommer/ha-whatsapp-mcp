@@ -21,6 +21,9 @@ class GatewayRoutesTests(unittest.TestCase):
     def setUpClass(cls):
         cls.temp = tempfile.TemporaryDirectory()
         root = Path(cls.temp.name)
+        if os.environ.get('WA_TEST_TLS_DIRECTORY'):
+            cls.ca = (Path(os.environ['WA_TEST_TLS_DIRECTORY']) / 'cert.pem').read_text()
+            return
         subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
                         '-keyout', str(root / 'key'), '-out', str(root / 'cert'),
                         '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1'],
@@ -117,12 +120,14 @@ class GatewayRoutesTests(unittest.TestCase):
                 launched.append((argv, env, child))
                 return child
 
-            with patch.object(supervisor.Path, 'read_text', return_value=json.dumps(options)), \
+            with patch.object(supervisor, 'load_startup_binding', return_value=None) as startup, \
+                    patch.object(supervisor.Path, 'read_text', return_value=json.dumps(options)), \
                     patch.object(supervisor, 'wait_for_server'), \
                     patch.object(supervisor.signal, 'signal'), \
                     patch.object(supervisor.subprocess, 'Popen', side_effect=launch), \
                     patch.dict(os.environ, {'MCP_EXTRA_HEADERS': 'ambient-value-must-not-cross'}):
                 self.assertEqual(supervisor.main(), 1)
+            startup.assert_called_once_with(Path('/data'),'gateway',{})
             self.assertEqual(len(launched), 3)
             self.assertEqual([child.code for _, _, child in launched[1:]], [0, 0])
             self.assertTrue(all(not path.exists() and not path.parent.exists() for path in certificate_paths))
@@ -131,10 +136,12 @@ class GatewayRoutesTests(unittest.TestCase):
             self.assertEqual(launched[1][1]['MCP_UPSTREAM_AUTHORIZATION'], 'Bearer bearer-' + 'a' * 32)
             self.assertEqual(launched[2][1]['MCP_UPSTREAM_AUTHORIZATION'], 'Bearer bearer-' + 'b' * 32)
             options['person_a_write_enabled'] = True
-            with patch.object(supervisor.Path, 'read_text', return_value=json.dumps(options)), \
+            with patch.object(supervisor, 'load_startup_binding', return_value=None) as startup, \
+                    patch.object(supervisor.Path, 'read_text', return_value=json.dumps(options)), \
                     patch.object(supervisor.subprocess, 'Popen') as popen, \
                     contextlib.redirect_stdout(io.StringIO()) as log:
                 self.assertEqual(supervisor.main(), 1)
+                startup.assert_called_once_with(Path('/data'),'gateway',{})
                 popen.assert_not_called()
                 self.assertNotIn('bearer-', log.getvalue())
 

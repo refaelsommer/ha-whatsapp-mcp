@@ -15,7 +15,9 @@ review requests and an offline resume command. These changes are now included in
 the published, registry-verified 0.1.34 / 0.0.12 candidate, with managed activation
 default-off. The last verified installation remains 0.1.30 / 0.0.8.
 
-The latest full local Python suite ran 665 tests: 664 passed and 1 Linux-only skip. Integrated lifecycle native run
+The latest full local Python suite ran 793 tests: 760 passed and 33 Linux/root
+fixture skips. The gateway routing fixture now explicitly supplies the disabled
+startup binding and verifies that read; production behavior was unchanged. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
 on ARM64 and AMD64. Offline runtime-review run `47429463688` also passed. Container-exit observation run `47430139661` passed on `1308e06`. Keep the active
 [source/deployment status table](ha-cloud-implementation-plan.md#current-engineering-and-remaining-gates)
@@ -1146,3 +1148,10 @@ or cloud-visible management method exists.
 - [ ] Implement reviewed startup-binding replacement/rollback in the installer
   transaction with independent image verification; binding metadata is not
   artifact attestation and cannot renew cloud grants.
+
+- [x] Run the full local regression suite after persisted startup binding work:
+  793 total, 760 passed, 33 platform/ownership fixture skips. Correct the old
+  gateway routing fixture to exercise route launch and overlap denial after the
+  new private startup read. Five focused gateway routing tests pass.
+- [ ] Verify those routing tests in the native workflow, using the existing
+  synthetic TLS certificate fixture rather than requiring OpenSSL inside Core.

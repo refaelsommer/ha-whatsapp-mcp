@@ -6,7 +6,22 @@ not mean the two ChatGPT logins. Never rename or swap the WhatsApp routes during
 a ChatGPT account migration. This is a procedure, not authorization to execute a
 migration or expand live access.
 
-## Scope and current evidence
+## Current single-app deployment
+
+The **WhatsApp MCP** HA app runs the dashboard, account workers, shared MCP listener and outbound tunnel client on the Pi. Dot discovered both migrated accounts through a single private plugin. The workspace plugin may still display the name of the first account. Select the WhatsApp identity using the account-qualified tool name.
+
+### Connect a target workspace
+
+1. Confirm the target workspace can install a private tunnel-backed MCP plugin and that its intended users may access every account published through that tunnel. Keep each worker's operation and recipient policies in effect.
+2. Have the workspace and Platform administrator verify the tunnel association. If independent ownership is required, provision one target-owned tunnel and runtime credential. Record the current HA configuration securely for rollback.
+3. In the combined app's Configuration, keep the worker profiles, shared routes and shared listener credential. When changing tunnel ownership, replace the shared tunnel ID and runtime key together, then restart the combined app. Allow for a brief interruption to all workers. Keep credentials in protected settings.
+4. Connect a private plugin to that tunnel in the target workspace. Refresh its tools and have the target Dot discover the catalog. Check both account prefixes, the expected operation counts for the configured policies, and the absence of unauthorized operations. A target workspace cutover still requires independent testing.
+5. Rebind each saved automation to its discovered account-qualified tools. Keep triggers, per-chat permissions and deduplication checkpoints. Verify a normally authorized call from each account before retiring the old connection. To roll back a tunnel switch, restore the saved tunnel settings and automation bindings and verify discovery again.
+
+See the [Dot operating guide](dot-operating-guide.md#first-connection-from-a-new-dot) for the verified two-account catalog. The remaining sections describe the earlier two-tunnel pilot and its historical tests. Use them when maintaining or recovering that deployment.
+
+## Historical two-tunnel pilot
+
 
 The Pi already hosts the server in the HA app **WhatsApp MCP Cloud Pilot
 (Person A and Person B)**. A Mac is useful for browser setup but is not the

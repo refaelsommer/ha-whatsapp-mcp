@@ -5944,8 +5944,10 @@ Reviewed binding replacement/rollback, trusted mounts, artifact verification and
 activation still need the installer transaction. No user permission is inferred
 from this file, and it cannot enable WhatsApp reads/writes.
 
-Local validation passed seven startup tests (two root cases await native CI), six
-A/B entrypoint tests and four gateway tests. Entrypoint fixtures exercise loaded
-bindings with controlled lifecycle providers; root service/TLS tests remain
-separate evidence. Native execution of this candidate is pending. No installed
-image, tunnel or live permission changed.
+Local validation passed seven startup tests, six A/B entrypoint tests and four
+gateway tests. Native run `47474888137` passed on AMD64 and ARM64 at exact source
+`515df9b3015200a79abc37007bc04d1625cf4ed1`, including all nine startup tests
+(two require root), account entrypoints, gateway composition and packaged HA
+lifecycle. Entrypoint fixtures exercise loaded bindings with controlled lifecycle
+providers; root service/TLS tests remain separate evidence. No installed image,
+tunnel or live permission changed.

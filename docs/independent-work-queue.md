@@ -1140,7 +1140,9 @@ or cloud-visible management method exists.
 
 - [x] Connect optional root-private startup binding loading to ordinary A/B and
   gateway entrypoints; add exclusive installer initialization with account checks.
-  Local startup/entrypoint tests pass; two root-file cases await native CI.
+  Native run `47474888137` passed all nine startup cases, account entrypoints
+  and gateway composition on AMD64/ARM64 at exact source
+  `515df9b3015200a79abc37007bc04d1625cf4ed1`.
 - [ ] Implement reviewed startup-binding replacement/rollback in the installer
   transaction with independent image verification; binding metadata is not
   artifact attestation and cannot renew cloud grants.

@@ -38,13 +38,13 @@ async def main():
         hass=HomeAssistant(directory)
         try:
             loader.async_setup(hass)
-            hass.auth=await auth.auth_manager_from_config(hass,[{"type":"homeassistant"}],[])
             hass.config_entries=ConfigEntries(hass,{})
             await hass.config_entries.async_initialize()
             device_registry.async_setup(hass)
             await device_registry.async_load(hass)
             await entity_registry.async_load(hass)
             await issue_registry.async_load(hass)
+            hass.auth=await auth.auth_manager_from_config(hass,[{"type":"homeassistant"}],[])
             integration=await loader.async_get_integration(hass,DOMAIN)
             assert integration.domain==DOMAIN and not integration.is_built_in
             frontend_integration=await loader.async_get_integration(hass,'frontend')

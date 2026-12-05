@@ -15,6 +15,7 @@ from cloud_observation_transport import ObservationTransport
 from cloud_observation_service import open_observation
 from cloud_protected_inventory import FEATURES
 from maintenance_status_uid_check import child
+from cryptography.hazmat.primitives import serialization
 
 
 def write(path,data):
@@ -81,6 +82,15 @@ def main():
                 except AccountObservationError:pass
                 else:raise AssertionError('Public key material accepted')
                 assert key.stat().st_mode&0o777==0o644;key.chmod(0o600)
+                private_key=serialization.load_pem_private_key((tls/'key.pem').read_bytes(),password=None)
+                encrypted=private_key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,
+                    serialization.BestAvailableEncryption(b'synthetic-password'))
+                write(configdir/'tls-key.pem',encrypted)
+                try:open_observation(data,role,'a'*64,features)
+                except AccountObservationError:pass
+                else:raise AssertionError('Password-protected key silently accepted')
+                assert (configdir/'tls-key.pem').read_bytes()==encrypted
+                write(configdir/'tls-key.pem',(tls/'key.pem').read_bytes())
                 process.stdin.write('stop\n');process.stdin.flush();process.wait(timeout=5)
                 assert process.returncode==0
                 try:open_observation(data,role,'a'*64,features)

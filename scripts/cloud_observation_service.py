@@ -80,7 +80,8 @@ def open_observation(data_root,account,artifact_digest,features):
                                   root_owner=0,traversable_directories=True)
         context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.minimum_version=ssl.TLSVersion.TLSv1_2
-        context.load_cert_chain(directory/'tls-cert.pem',directory/'tls-key.pem')
+        # Never let OpenSSL prompt on stdin for a misconfigured encrypted key.
+        context.load_cert_chain(directory/'tls-cert.pem',directory/'tls-key.pem',password=lambda:b'')
         if _private_directory(directory)!=identity:raise ValueError()
         if any(_private_file(directory/name)!=loaded[name] for name in FILES):raise ValueError()
         # Ensure this profile can actually read its declared files and owner.

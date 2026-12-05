@@ -8,18 +8,19 @@ no questions or blocked status while independent work remains.
 ## Engineering that can proceed without Dot
 
 Current focus: finish trusted backup/preflight and installer activation composition.
-Candidate 0.1.35 / 0.0.13 publication is active in `47504888612` at frozen runtime
+Candidate 0.1.35 / 0.0.13 publication passed in `47504888612` at frozen runtime
 source `ae88c77`; native HA and full reaction/2 GB synthetic validation passed.
-Wait for the existing publication run, then independently verify all registry
-artifacts before updating the catalog. Stable HA manifests remain unchanged.
-New private recovery services, approved source sessions, operator bindings and
-archive/schema checks are source candidates, **not included in the older published
-0.1.34 / 0.0.12 images**. Go-created WhatsApp DB → Python verifier passed both
+Independent registry verification passed for all six platform images and three
+indexes; the reviewed catalog records their immutable digests. Stable HA
+manifests remain unchanged. Private runtime recovery services are now included
+in this candidate. The separate operator/setup integration remains uninstalled
+and its trusted provider reconstruction and complete recovery certification remain
+unfinished. Go-created WhatsApp DB → Python verifier passed both
 architectures in `47500581273`; archive-permission native run `47500453442` passed.
 Persistent activation native runs `47500939450` and `47501048088` passed, as did
 archive UID-binding run `47501173643`. Synthetic journal restore run `47501459868`
 also passed both architectures. Complete restore/account-identity and uncertainty handling,
-trusted UI/provisioning, matching release artifacts and the existing live acceptance
+trusted UI/provisioning and the existing live acceptance
 gates. Do not substitute backup tests for full WhatsApp/Dot capability acceptance.
 
 
@@ -28,7 +29,7 @@ publisher, media and backend behind the default-off maintenance switch. Shutdown
 uses acknowledged admission closure, clean-exit checks and a durable runtime
 completion handshake. Invocation recovery has correlated inspection, exact saved
 review requests and an offline resume command. These changes are now included in
-the published, registry-verified 0.1.34 / 0.0.12 candidate, with managed activation
+the published, registry-verified 0.1.35 / 0.0.13 candidate, with managed activation
 default-off. The last verified installation remains 0.1.30 / 0.0.8, rechecked through read-only
 HA metadata Dec 5 at 04:00 UTC: all three started, matching store versions. A/B
 auto-update remains enabled; gateway auto-update is disabled. Core 2026.12.0 on

@@ -7,7 +7,7 @@ the invocation/reply flow with the Mac off still need acceptance. See the
 [current engineering status and remaining gates](docs/ha-cloud-implementation-plan.md#current-engineering-and-remaining-gates)
 and [recorded media results](docs/cloud-media-results-2026-12-04.md).
 
-The newer [0.1.34 account / 0.0.12 gateway candidate bundle](docs/cloud-candidate-0.1.34.md)
+The newer [0.1.35 account / 0.0.13 gateway candidate bundle](docs/cloud-candidate-0.1.35.md)
 is published and fully registry-verified, but is **not installed**. Repository HA
 version fields remain unchanged. Historical acceptance windows do not authorize
 new live calls, and 2 GB synthetic storage tests do not prove 2 GB cloud transfers.

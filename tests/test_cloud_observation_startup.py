@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 import unittest
 sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
-from cloud_observation_startup import validate_startup_binding, load_startup_binding, initialize_startup_binding
+from cloud_observation_startup import validate_startup_binding, load_startup_binding, initialize_startup_binding, replace_startup_binding
 from cloud_account_observation import AccountObservationError
 from cloud_protected_inventory import FEATURES
 
@@ -58,6 +58,7 @@ class StartupFileBoundaryTests(unittest.TestCase):
     def test_nonroot_cannot_provision(self):
         with tempfile.TemporaryDirectory() as temp,patch('os.geteuid',return_value=65532):
             with self.assertRaises(AccountObservationError):initialize_startup_binding(temp,{})
+            with self.assertRaises(AccountObservationError):replace_startup_binding(temp,{}, {})
             self.assertEqual(list(Path(temp).iterdir()),[])
 
 
@@ -104,6 +105,73 @@ class StartupFileTests(unittest.TestCase):
             with patch('cloud_observation_service._private_file',side_effect=read):
                 with self.assertRaises(AccountObservationError):initialize_startup_binding(root,binding)
             self.assertFalse((directory/'startup.json').exists())
+
+
+    def transition_fixture(self,root,account='gateway'):
+        directory=root/'cloud-observation';directory.mkdir(mode=0o700)
+        service=directory/'service.json';service.write_text(json.dumps(dict(version=1,account=account)));service.chmod(0o600)
+        features={} if account=='gateway' else dict.fromkeys(FEATURES,False)
+        if features:features['managed']=True
+        before=dict(version=1,account=account,artifact_digest='a'*64,features=features)
+        after=dict(before,artifact_digest='b'*64)
+        initialize_startup_binding(root,before)
+        return before,after,directory
+
+    def test_software_replacement_retry_and_reverse_for_all_roles(self):
+        for account in ('person-a','person-b','gateway'):
+            with self.subTest(account=account),tempfile.TemporaryDirectory() as temp:
+                root=Path(temp).resolve();before,after,directory=self.transition_fixture(root,account)
+                service=(directory/'service.json').read_bytes()
+                self.assertEqual(replace_startup_binding(root,before,after),'replaced')
+                self.assertEqual(load_startup_binding(root,account,after['features']),after)
+                self.assertEqual(replace_startup_binding(root,before,after),'already_target')
+                self.assertEqual(replace_startup_binding(root,after,before),'replaced')
+                self.assertEqual(load_startup_binding(root,account,before['features']),before)
+                self.assertEqual((directory/'service.json').read_bytes(),service)
+                self.assertEqual(set(p.name for p in directory.iterdir()),{'startup.json','service.json'})
+
+    def test_transition_rejects_scope_changes_drift_and_busy_owner(self):
+        import fcntl
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve();before,after,directory=self.transition_fixture(root,'person-a')
+            path=directory/'startup.json';original=path.read_bytes()
+            bad_targets=[dict(after,account='person-b'),dict(after,features=dict(after['features'],publisher=True)),before]
+            for target in bad_targets:
+                with self.assertRaises(AccountObservationError):replace_startup_binding(root,before,target)
+                self.assertEqual(path.read_bytes(),original)
+            path.write_text(json.dumps(dict(before,artifact_digest='c'*64)))
+            with self.assertRaises(AccountObservationError):replace_startup_binding(root,before,after)
+            path.write_bytes(original)
+            descriptor=os.open(directory,os.O_RDONLY|os.O_DIRECTORY)
+            try:
+                fcntl.flock(descriptor,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                with self.assertRaises(AccountObservationError):replace_startup_binding(root,before,after)
+            finally:os.close(descriptor)
+            self.assertEqual(path.read_bytes(),original)
+            self.assertFalse((directory/'.startup-next.json').exists())
+
+    def test_interrupted_staging_is_retained_and_never_reused(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve();before,after,directory=self.transition_fixture(root)
+            with patch('os.replace',side_effect=OSError('PRIVATE fixture')):
+                with self.assertRaises(AccountObservationError) as error:replace_startup_binding(root,before,after)
+                self.assertNotIn('PRIVATE',str(error.exception))
+            pending=directory/'.startup-next.json';retained=pending.read_bytes()
+            self.assertEqual(load_startup_binding(root,'gateway',{}),before)
+            with self.assertRaises(AccountObservationError):replace_startup_binding(root,before,after)
+            self.assertEqual(pending.read_bytes(),retained)
+
+    def test_failure_after_atomic_replace_is_reconciled_by_exact_target(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve();before,after,directory=self.transition_fixture(root)
+            actual=os.replace
+            def replace_then_fail(*args,**kwargs):
+                actual(*args,**kwargs);raise OSError('synthetic lost acknowledgement')
+            with patch('os.replace',side_effect=replace_then_fail):
+                with self.assertRaises(AccountObservationError):replace_startup_binding(root,before,after)
+            self.assertEqual(load_startup_binding(root,'gateway',{}),after)
+            self.assertEqual(replace_startup_binding(root,before,after),'already_target')
+            self.assertFalse((directory/'.startup-next.json').exists())
 
 
 if __name__=='__main__':unittest.main()

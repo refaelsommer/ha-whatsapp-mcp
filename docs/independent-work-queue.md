@@ -1156,3 +1156,10 @@ or cloud-visible management method exists.
 - [x] Verify those routing tests in the native workflow using the existing
   synthetic TLS certificate fixture. All five passed on AMD64/ARM64 in
   `47475529536`, exact source `26933e23ffbcd809936133f4a2a6a8540f196fca`.
+
+- [x] Implement root-only exact startup binding replacement and inverse operation;
+  prevent account/feature changes, preserve interrupted staging and distinguish
+  an already-observed target. Seven local startup cases pass; six root cases await
+  native CI. This helper does not authorize or activate an installation.
+- [ ] Connect transitions and reviewed pending-state cleanup to the installer
+  journal, verified image checks and owner consent; test actual upgrade/rollback.

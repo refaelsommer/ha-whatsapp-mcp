@@ -5968,3 +5968,29 @@ loopback TLS fixture. Run `47475529536` passed on AMD64 and ARM64 at exact
 source `26933e23ffbcd809936133f4a2a6a8540f196fca`; both logs confirm all five
 routing cases executed and passed, alongside the existing native workflow.
 This does not imply live deployment, Pi cleanup or Dot production acceptance.
+
+
+### Exact startup binding replacement — source candidate
+
+`replace_startup_binding(data_root, expected, target)` provides an installer-only
+software binding transition and the same operation in reverse for an explicitly
+reviewed rollback. It requires root-private storage, validates both bindings,
+requires unchanged account/features, and compares the current binding exactly.
+A nonblocking directory lock serializes cooperating replacements. It rechecks
+current and service files before an atomic replacement, then synchronizes the
+directory and verifies the resulting bytes. It does not change service credentials,
+feature flags, listeners, WhatsApp permissions or any image.
+
+The caller must already have recorded maintenance consent/intent and independently
+verified the expected/target images. The helper neither creates approval nor proves
+runtime health. An exact target on a later explicit call returns `already_target`
+after local durability checks; unexpected current content is denied. Interrupted
+`.startup-next.json` staging is retained and blocks further transitions pending
+operator review; it is never automatically overwritten, deleted or reused.
+Installer orchestration, reviewed pending-state cleanup and actual rollback
+acceptance remain unfinished. Do not present this helper as a complete installer.
+
+Seven local startup cases pass. Six root-specific cases await native execution,
+including four new tests covering all-role replacement/retry/reverse, scope drift
+and lock contention, retained interrupted staging, and lost acknowledgement after
+atomic replacement. No live services or grants changed.

@@ -7,12 +7,18 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Resume-authorization native run `47532405035` at `80018c5` passed both
+  architectures; logs confirm the actual TLS callback, credential separation and
+  nonce/digest/expiry checks: `/tmp/wa-resume-authorization-native-pass.log`.
+
 - Added an explicitly constructed private parent resume HTTPS transport and
   runtime-pinned client. A composed two-hop TLS test verifies durable intent,
   independent consent callback, one reservation, status and identical retry.
   Wrong credentials, foreign request scope, altered response scope/nonce/flags
   and late replies are denied without automatic retry. Local resume suite:
-  29 passes. Included in operator packaging and the native workflow test loop.
+  29 passes; operator/integration packaging: four passes. Included in packaging
+  and the native workflow test loop. Source `0ef0055` is pushed; native run
+  `47532930422` is queued.
   Production listener ownership/provisioning, real held-state evidence and worker
   startup remain unfinished; this does not enable live resume or WhatsApp access.
 - Native reader run `47532153822` and parent-handler run `47531907784` passed

@@ -5561,3 +5561,32 @@ cases plus the real provisioned root service fixture passed on each architecture
 Hooks are not activated in account startup; reviewed
 image binding, explicit configuration/provisioning and deployed acceptance remain.
 No installed versions, live integrations, permissions or notifications changed.
+
+### Explicit account observation startup binding
+
+The assembled Person A/B candidate entrypoint now accepts a keyword-only trusted
+launcher argument `main(observation_binding=...)`. Ordinary script execution
+calls `main()` and remains disabled. This is an internal launcher interface, not
+an MCP tool, new public HA option, environment fallback or permission grant.
+
+Binding schema: exactly `version: 1`, `account: person-a|person-b`,
+`artifact_digest: <64 lowercase hex>`, and `features` with all eight boolean
+inventory fields (`generated_token`, `tls`, `cloud`, `download`, `media`,
+`archive`, `managed`, `publisher`). The account and feature dictionary must match
+the effective startup state after existing provisioning, and managed mode must
+be enabled. Booleans are validated strictly. The launcher must independently
+verify the artifact; this argument cannot attest its own running image. No
+artifact binding is written into preserved options or credentials.
+
+When explicitly bound, the existing maintenance child receives the fixed private
+status directory. The root observer starts after ordinary configuration/TLS setup
+and before the runtime wait, reads only already-provisioned material, participates
+in dependency checks and closes before its status owner. Startup or runtime
+failure invokes coordinated cleanup and prevents clean ownership release. No
+credentials, files or permissions are created or repaired by this observer path.
+
+Four binding tests, six assembled-entrypoint tests (covering both accounts and
+observer startup/runtime failures), and ten runtime tests pass locally. Native
+validation is pending. A trusted installer/launcher and root private provisioning
+still need wiring and acceptance; this change does not activate deployed accounts
+or complete the end-to-end installation. Gateway startup remains separate work.

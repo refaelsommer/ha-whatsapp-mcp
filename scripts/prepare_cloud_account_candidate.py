@@ -66,7 +66,7 @@ def prepare(repo, output, account, revision, *, reactions=False):
                  'cloud_maintenance_rpc.py', 'cloud_maintenance_controller.py', 'cloud_maintenance_provision.py',
                  'cloud_maintenance_status.py', 'cloud_maintenance_status_config.py',
                  'cloud_account_observation.py', 'cloud_observation_server.py', 'cloud_observation_transport.py',
-                 'cloud_observation_service.py', 'cloud_account_state_reader.py',
+                 'cloud_observation_service.py', 'cloud_observation_startup.py', 'cloud_account_state_reader.py',
                  'cloud_protected_inventory.py', 'cloud_protected_files.py'):
         shutil.copy(repo / 'scripts' / name, media_dir / name)
     shutil.copy(candidate / 'main.patch', output / 'cloud-main.patch')
@@ -161,6 +161,30 @@ def prepare(repo, output, account, revision, *, reactions=False):
         '        code = wait_managed_backend(proc, controller_child, publisher_child, managed_stop, media_child) if maintenance_enabled else proc.wait()\n        if not maintenance_enabled: media_child.stop()')
     entrypoint = replace_once(entrypoint, '        finish_media_children(media_child, proc, media_owner)',
         '        try:\n            finish_managed_children(controller_child, publisher_child, media_child, proc, media_owner, failure_pending=sys.exc_info()[0] is not None)\n        finally:\n            if event_socket is not None: event_socket.close()')
+    entrypoint = replace_once(entrypoint, 'def main():', 'def main(*, observation_binding=None):')
+    entrypoint = replace_once(entrypoint, 'from maintenance_supervisor import MaintenanceChild',
+        'from maintenance_supervisor import MaintenanceChild\nfrom cloud_observation_startup import validate_startup_binding\nfrom cloud_observation_service import open_observation')
+    entrypoint = replace_once(entrypoint, '    controller_child = publisher_child = media_child = proc = None',
+        '    observation = None\n    controller_child = publisher_child = media_child = proc = None')
+    entrypoint = replace_once(entrypoint, '        if maintenance_enabled:\n            signal.signal',
+        f"""        observation_features = dict(generated_token=not bool(cfg.get('mcp_token', '').strip()),
+            tls=bool(cfg.get('tls_host', '').strip()), cloud=bool(cloud_ready),
+            download=env.get('HA_DOT_DOWNLOAD_ENABLED') == 'true', media=media_owner is not None,
+            archive=env.get('HA_DOT_ARCHIVE_ENABLED') == 'true', managed=maintenance_enabled,
+            publisher=bool(webhook or bot_token))
+        observation_artifact = validate_startup_binding(observation_binding, 'person-{account}', observation_features)
+        if maintenance_enabled:
+            signal.signal""")
+    entrypoint = replace_once(entrypoint, '                publisher=bool(webhook or bot_token))',
+        "                publisher=bool(webhook or bot_token),\n                status_directory=str(DATA / 'cloud-maintenance/observation') if observation_artifact else None)")
+    # Open after ordinary TLS/config startup has produced its declared files, but
+    # before entering the runtime wait. Private material is never provisioned here.
+    entrypoint = replace_once(entrypoint, '        code = wait_managed_backend(',
+        f"        if observation_artifact:\n            observation = open_observation(DATA, 'person-{account}', observation_artifact, observation_features)\n            observation.check()\n        code = wait_managed_backend(")
+    entrypoint = replace_once(entrypoint, 'managed_stop, media_child) if maintenance_enabled',
+        'managed_stop, media_child, observation=observation) if maintenance_enabled')
+    entrypoint = replace_once(entrypoint, 'failure_pending=sys.exc_info()[0] is not None)',
+        'failure_pending=sys.exc_info()[0] is not None, observation=observation)')
     compile(entrypoint, str(output / 'run.py'), 'exec')
     (output / 'run.py').write_text(entrypoint)
     config = (output / 'config.yaml').read_text()

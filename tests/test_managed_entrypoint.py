@@ -15,7 +15,7 @@ from cloud_maintenance_gate import MaintenanceError
 
 
 class ManagedEntrypointTests(unittest.TestCase):
-    def run_parent(self,account,enabled=True,publisher_failure=False,stop_during_start=False,media_failure=None):
+    def run_parent(self,account,enabled=True,publisher_failure=False,stop_during_start=False,media_failure=None,observation_mode=None):
         with tempfile.TemporaryDirectory(prefix='entry-',dir='/tmp') as directory:
             root=Path(directory).resolve();context=root/'context';prepare(ROOT,context,account,'a'*40)
             paths=[str(context),str(context/'cloud_media')]
@@ -42,6 +42,18 @@ class ManagedEntrypointTests(unittest.TestCase):
                 media.stop.side_effect=lambda:order.append('media-exit') or False
             owner.close.side_effect=lambda:order.append('owner-release')
             backend=Mock();backend.returncode=0;backend.poll.side_effect=[None,0,0];backend.wait.return_value=0
+            observation=Mock()
+            observation.close.side_effect=lambda:order.append('observation-exit')
+            if observation_mode=='runtime':observation.check.side_effect=[None,RuntimeError('fixture listener loss')]
+            def observation_start(*args):
+                order.append('observation-start')
+                self.assertEqual(args[1],'person-'+account)
+                self.assertEqual(args[2],'b'*64)
+                if observation_mode=='startup':raise RuntimeError('fixture observation setup failure')
+                return observation
+            binding=None if observation_mode is None else dict(version=1,account='person-'+account,artifact_digest='b'*64,
+                features=dict(generated_token=False,tls=False,cloud=True,download=False,media=True,
+                              archive=False,managed=enabled,publisher=True))
             handlers={}
             def controller_start(*args,**kwargs):
                 order.append('controller-start')
@@ -61,12 +73,19 @@ class ManagedEntrypointTests(unittest.TestCase):
                  patch.object(module,'configure_download',return_value=True), \
                  patch.object(module,'configure_media',return_value=owner), \
                  patch.object(module,'configure_archive'), \
+                 patch.object(module,'open_observation',side_effect=observation_start) as observation_factory, \
                  patch.object(module,'MaintenanceChild',side_effect=controller_start) as controller_factory, \
                  patch.object(module,'InvocationChild',side_effect=publisher_start) as publisher_factory, \
                  patch.object(module,'MediaChild',side_effect=media_start), \
                  patch.object(module.subprocess,'Popen',side_effect=backend_start) as spawn, \
                  patch.object(module.http.server,'ThreadingHTTPServer'), \
                  patch.object(module.threading.Thread,'start'),patch.object(module.signal,'signal',side_effect=lambda event,handler:handlers.__setitem__(event,handler)):
+                if observation_mode in ('startup','runtime'):
+                    with self.assertRaises(MaintenanceError):module.main(observation_binding=binding)
+                    controller.request_drain.assert_called_once();controller.stop.assert_called_once()
+                    controller.confirm_workers_stopped.assert_not_called();owner.close.assert_not_called()
+                    self.assertEqual(observation.close.call_count,1 if observation_mode=='runtime' else 0)
+                    return
                 if publisher_failure:
                     with self.assertRaises(MaintenanceError):module.main()
                     spawn.assert_not_called();controller.stop.assert_called_once()
@@ -81,7 +100,7 @@ class ManagedEntrypointTests(unittest.TestCase):
                     controller.confirm_workers_stopped.assert_not_called()
                     self.assertEqual(media.check.call_count,2 if media_failure=='runtime' else 1)
                     return
-                self.assertEqual(module.main(),0)
+                self.assertEqual(module.main(observation_binding=binding),0)
                 if stop_during_start:
                     spawn.assert_not_called();publisher_factory.assert_not_called()
                     self.assertEqual(order,['controller-start','drain','confirmed','controller-exit','owner-release'])
@@ -92,7 +111,17 @@ class ManagedEntrypointTests(unittest.TestCase):
                 if enabled:
                     self.assertEqual(runtime_env['HA_DOT_MAINTENANCE_ACCOUNT'],'person-'+account)
                     self.assertEqual(order[:4],['controller-start','publisher-start','media-start','backend-start'])
-                    self.assertEqual(order[-6:],['drain','publisher-exit','media-exit','confirmed','controller-exit','owner-release'])
+                    ending=['drain','publisher-exit','media-exit']
+                    if observation_mode:ending.append('observation-exit')
+                    ending+=['confirmed','controller-exit','owner-release']
+                    self.assertEqual(order[-len(ending):],ending)
+                    if observation_mode:
+                        self.assertEqual(controller_factory.call_args.kwargs['status_directory'],str(data/'cloud-maintenance/observation'))
+                        self.assertEqual(observation.check.call_count,2)
+                        observation_factory.assert_called_once()
+                    else:
+                        self.assertIsNone(controller_factory.call_args.kwargs['status_directory'])
+                        observation_factory.assert_not_called()
                     controller.check.assert_called_once();publisher.check.assert_called_once()
                     self.assertEqual(media.check.call_count,2)
                     self.assertEqual(controller_factory.call_args.args[0],'person-'+account)
@@ -103,6 +132,10 @@ class ManagedEntrypointTests(unittest.TestCase):
                     self.assertEqual(order[:2],['media-start','backend-start'])
                     self.assertEqual(order[-1],'owner-release')
                 self.assertEqual(legacy.read_bytes(),b'{}')
+
+    def test_explicit_observation_binding_lifecycle_for_both_accounts(self):
+        for account in ('a','b'):
+            for mode in ('enabled','startup','runtime'):self.run_parent(account,observation_mode=mode)
 
     def test_both_accounts_start_and_stop_managed_children_in_order(self):
         for account in ('a','b'):self.run_parent(account)

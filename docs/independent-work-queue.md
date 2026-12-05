@@ -1044,3 +1044,11 @@ or cloud-visible management method exists.
   locally. Native run `47468245242` passed ten listener/ten runtime cases and
   the root service fixture on amd64/arm64, exact source
   `55a59783b0149c61c1250d327b38eec4bbafd8f3`. No account startup activation.
+
+- [x] Wire explicit trusted-launcher observation binding into both assembled account
+  entrypoints, fixed status path, dependency checks and ordered cleanup; default
+  script entrypoint stays disabled. Four binding, six entrypoint and ten runtime
+  tests pass locally; native validation pending.
+- [ ] Supply independently verified artifact bindings through the installer/launcher,
+  provision private observer material and wire the gateway startup path. No options
+  or server-advertised identity may stand in for independent image verification.

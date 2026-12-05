@@ -2479,7 +2479,7 @@ by the encrypted-member rewind case; the regression also passes locally. The
 fixture asserts that no extracted plaintext files remain. These are synthetic
 archive checks, not real backup acquisition, hard process-limit or restore tests.
 
-### Backup verifier child process (candidate, native verification pending)
+### Backup verifier child process (native-tested, uninstalled)
 
 `scripts/cloud_backup_worker.py` wraps the archive core in a dedicated Linux
 Python child. Password and request data use a bounded anonymous stdin pipe, not
@@ -2499,6 +2499,9 @@ kernel I/O may delay process reaping despite SIGKILL; the parent never waits
 indefinitely or turns that condition into successful evidence. No claim of secure
 memory erasure is made. No worker is wired into live HA yet.
 
-Local pipe/deadline/failure tests pass; Linux resource enforcement and six real
-archive profiles are covered by the native CI candidate and remain pending until
-that run finishes.
+Native run `47457382966` passed on `c68c46d` for ARM64 and AMD64. Both logs
+confirm six archive profiles match the core verifier through the bounded worker,
+and all five process tests pass, including actual CPU termination and memory
+allocation rejection under Linux limits. Local backup regression passed ten tests
+with the Linux-only resource test skipped. This is synthetic evidence, not live
+backup acquisition or recovery acceptance.

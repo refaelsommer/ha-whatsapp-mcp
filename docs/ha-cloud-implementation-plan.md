@@ -5095,3 +5095,12 @@ worker plus actual Linux resource exhaustion. Native results are pending; truste
 acquisition and restore evidence remain separate unfinished requirements. Existing
 apps, tunnels, permissions and advertised versions remain unchanged. No HA
 notifications were sent, per the owner's instruction.
+
+Native acceptance for the backup process boundary: `47457382966` passed on
+`c68c46d7fb83e30457dc17c7f730739f71cf78b7` for ARM64 and AMD64. Logs verify
+plain/v2/v3 compressed and uncompressed archives return identical evidence through
+the resource-limited child, and all five process tests pass, including actual
+Linux CPU/memory limits. The existing bridge, joined review and TLS checks also
+passed. This closes the worker implementation/testing item; trusted acquisition,
+key handling from an approved source, restore usability and live integration
+remain unfinished. No production version or runtime configuration changed.

@@ -891,9 +891,9 @@ or cloud-visible management method exists.
 - [x] Run synthetic archive conformance on both architectures: `47455391260`
   passed on `95295a2`, including plain/v2/v3 payload reads, password rejection,
   second-member corruption/truncation and temporary fixture cleanup.
-- [ ] Complete the isolated hard-limit worker around the implemented archive
-  verifier core, then wire independently approved recovery evidence. No real backup, password
-  or restore access was involved in format conformance.
+- [ ] Wire trusted backup acquisition and independently approved recovery evidence
+  around the native-tested verifier and worker. No real backup, password or
+  restore access was involved in format conformance.
 - [x] Verify the new archive verifier core natively: `47456701377` passed on
   `daf848a` for AMD64 and ARM64. It binds a private regular
   input to the caller's expected hash, checks all three app versions and streams
@@ -903,5 +903,6 @@ or cloud-visible management method exists.
   permissions, expansion/member/time limits and no plaintext output files.
 - [x] Implement a Linux child-process wrapper with bounded anonymous IPC, generic
   errors, minimal environment, CPU/address-space/core/file-growth limits and
-  parent wall timeout/process-group cleanup. Four local tests pass; the Linux
-  resource test is skipped on macOS. Native profile/resource checks are pending.
+  parent wall timeout/process-group cleanup. Native run `47457382966` passed on
+  `c68c46d` for both architectures: all six archive profiles match, and five
+  process/resource tests pass. Local backup regression: ten pass, one Linux skip.

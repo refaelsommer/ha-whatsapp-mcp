@@ -21,6 +21,7 @@ class DriveJobs:
         self.db = sqlite3.connect(root / 'drive-jobs.sqlite', check_same_thread=False)
         os.chmod(root / 'drive-jobs.sqlite', 0o600)
         self.db.execute('CREATE TABLE IF NOT EXISTS jobs (job TEXT PRIMARY KEY, args TEXT, file_id TEXT, session TEXT, state TEXT)')
+        self.db.execute('CREATE TABLE IF NOT EXISTS fetch_progress (job TEXT PRIMARY KEY, received INTEGER NOT NULL)')
         # An interrupted fetch can never be assumed delivered.
         with self.db:
             self.db.execute("UPDATE jobs SET state='reconcile' WHERE state='fetching'")
@@ -61,7 +62,10 @@ class DriveJobs:
 
     def _fetch(self, job, args, source):
         try:
-            stage_and_commit(source,self.controller,args)
+            def record_fetch(received):
+                with self.lock, self.db:
+                    self.db.execute('INSERT OR REPLACE INTO fetch_progress VALUES (?,?)', (job,received))
+            stage_and_commit(source,self.controller,args,on_fetch=record_fetch)
         except Exception:
             # Check the ledger before deciding whether cancellation is safe.
             if self.controller.status(job)['state'] == 'receiving':
@@ -73,9 +77,13 @@ class DriveJobs:
 
     def status(self, job):
         with self.lock:
-            _,_,state = self._record(job)
+            args,_,state = self._record(job)
+            row = self.db.execute('SELECT received FROM fetch_progress WHERE job=?',(job,)).fetchone()
         media = self.controller.status(job)
-        return dict(job=job,drive_state=state,media_state=media['state'],receipt=media.get('receipt'))
+        result = dict(job=job,drive_state=state,media_state=media['state'],receipt=media.get('receipt'))
+        if row:
+            result.update(ha_fetch_bytes=row[0], ha_fetch_percent=row[0]*100//args['size'])
+        return result
 
     def _reconcile(self):
         while not self.stop.wait(5):

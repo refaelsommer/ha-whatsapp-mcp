@@ -5,7 +5,7 @@ import re
 CHUNK = 256 * 1024
 
 
-def stage_and_commit(source, controller, arguments):
+def stage_and_commit(source, controller, arguments, on_fetch=None):
     """Controller belongs to the authenticated account and enforces recipients.
 
     Replaying begin with identical metadata returns the same media job. An
@@ -20,6 +20,7 @@ def stage_and_commit(source, controller, arguments):
     with source.open() as stream:
         digest = hashlib.sha256()
         offset = 0
+        last_bucket = 0
         while offset < source.size:
             chunk = stream.read(min(CHUNK, source.size - offset))
             if not chunk:
@@ -27,8 +28,14 @@ def stage_and_commit(source, controller, arguments):
             digest.update(chunk)
             controller.upload(job_id, offset, chunk, hashlib.sha256(chunk).hexdigest())
             offset += len(chunk)
+            bucket = offset * 20 // source.size
+            if on_fetch and bucket > last_bucket and offset < source.size:
+                on_fetch(offset)
+                last_bucket = bucket
         if stream.read(1) or digest.hexdigest() != source.digest:
             raise ValueError('Drive content mismatch')
+    if on_fetch:
+        on_fetch(source.size)
     return controller.commit(job_id)
 
 

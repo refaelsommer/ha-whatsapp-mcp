@@ -19,7 +19,9 @@ class DeliveryTests(unittest.TestCase):
         self.controller.begin.return_value = dict(job='j', state='receiving')
 
     def test_chunks_and_commit(self):
-        stage_and_commit(self.source, self.controller, self.args)
+        observed = []
+        stage_and_commit(self.source, self.controller, self.args, on_fetch=observed.append)
+        self.assertEqual(observed, [CHUNK, len(self.data)])
         calls = self.controller.upload.call_args_list
         self.assertEqual([c.args[1] for c in calls], [0, CHUNK])
         self.assertEqual(b''.join(c.args[2] for c in calls), self.data)
@@ -28,8 +30,10 @@ class DeliveryTests(unittest.TestCase):
 
     def test_changed_source_never_commits(self):
         self.source.open.return_value = io.BytesIO(b'z' * len(self.data))
+        observed = []
         with self.assertRaises(ValueError):
-            stage_and_commit(self.source, self.controller, self.args)
+            stage_and_commit(self.source, self.controller, self.args, on_fetch=observed.append)
+        self.assertNotIn(len(self.data), observed)
         self.controller.commit.assert_not_called()
 
     def test_uncertain_job_never_replays_or_deletes(self):

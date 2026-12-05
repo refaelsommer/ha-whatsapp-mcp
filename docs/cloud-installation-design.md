@@ -3601,4 +3601,8 @@ WhatsApp/archive work. Neither subtracting the count nor seeing a held phase
 permits backup, update or release. Admission/drain/release rules are unchanged;
 `live_barrier_verified` and `execution_authorized` remain false. No deployed
 service, permission or tunnel was changed. Full local regression: 806 tests,
-769 passed and 37 Linux/root fixture skips. Native verification is pending.
+769 passed and 37 Linux/root fixture skips. Native run `47478282859` passed on
+ARM64 and AMD64 for source `8116b1239d438dc885784dba9defc1e7ac41cda3`. Logs
+confirm tracked/untracked counter checks, malformed-response rejection, held-gate
+admission denial, actual UID-separated status and assembled gateway TLS coverage.
+This is source validation, not image publication or HA installation.

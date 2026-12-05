@@ -14,6 +14,7 @@ no questions or blocked status while independent work remains.
   closed RPC deny access. Local resume suite: 26 passes; packaging: seven passes.
   No production registration, provisioning or parent startup; callback lifecycle
   and complete production evidence remain unfinished.
+  Source `80018c5` is pushed; native run `47532405035` is active.
 - Receipt-pinning native run `47531655734` at `8d18f00` passed both architectures.
   Logs confirm request-mutation and immediate-pre-send expiry regressions:
   `/tmp/wa-resume-receipt-pin-native-pass.log`.

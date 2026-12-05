@@ -3,10 +3,13 @@
 ## Cloud automation status (December 5)
 
 Dot reports all 12 automation definitions migrated to cloud-only routing.
-Both cloud catalogs expose media sending and polls. Read, text, typing and
-edit parity remains pending account-specific scope verification and live
-acceptance. See [Dot operating guide](dot-operating-guide.md#cloud-automation-routing-december-5).
-The active delivery milestone is the Drive-backed file test on both accounts.
+The owner approved Dot enforcing each automation’s purpose. HA enforces account,
+chat, operation and technical limits. Person B's live catalog includes
+`list_messages`, `message_context`, and `send_message`; its private plugin refresh
+was requested. Wrong-chat calls were denied. Person A's corresponding grants
+are staged. Wait for its active 2 GB Drive transfer and cleanup before restarting
+the app. Person A’s restricted text edit requires a separate image with the
+text-only edit guard. See the [Dot operating guide](dot-operating-guide.md#automation-grants).
 
 ## Remaining resume integration — implementation order
 

@@ -81,7 +81,7 @@ Dot reports that all 12 active automations now select the matching account’s
 private cloud plugin. Their schedules, Slack triggers and approved recipients
 are unchanged. The latest HA account endpoint discovery returned `drive_begin`, `drive_commit`,
 `drive_status`, `group_info`, `typing`, `send_poll` and `send_media` for both accounts. Private plugin refreshes were
-requested. Dot’s last independent discovery confirmed the two send tools. If an automation requires a missing tool, report the missing account
+requested. Person B now additionally exposes `list_messages`, `message_context` and `send_message` at the HA endpoint. Person A has those grants staged for activation after its active transfer. If an automation requires a missing tool, report the missing account
 and tool. Keep the same account and cloud route. End-to-end execution of the
 converted automations is pending.
 

@@ -7,6 +7,13 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Coverage correction: native runs `47519582902` and `47519765179` passed
+  their configured checks, but omitted `test_provision_cloud_setup.py`.
+  The latter verified the HA initializer's combined-loader wiring on both
+  architectures; neither establishes the new version-2 root provisioning cases.
+  A dedicated root-private setup step now runs all eight setup tests with a
+  runner-generated synthetic TLS fixture. Native execution is pending.
+  Local focused regression: 17 tests, nine passes and eight root-only skips.
 - Published and registry-verified: accounts **0.1.36**, gateway **0.0.14**, frozen
   source `8e20563`; [artifact record](cloud-candidate-0.1.36.md). Not installed.
 - Native encrypted restoration of files/metadata passed `47516950742` on both

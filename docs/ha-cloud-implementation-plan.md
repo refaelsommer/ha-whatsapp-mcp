@@ -2,6 +2,13 @@
 
 ## Goal
 
+Validation correction (December 5): native runs `47519582902` and
+`47519765179` passed included checks; the latter confirmed combined recovery
+loader wiring in HA on both architectures. They did not run the newly extended
+root-private combined provisioning test module. That module now has an explicit
+native workflow step; its version-2 cases remain unverified until that step
+passes. See [independent queue](independent-work-queue.md).
+
 Dot must handle authorized WhatsApp invocations, reads, replies and media for
 **both Person A and Person B** through the Raspberry Pi running HA, with the Mac
 disconnected. Accounts, aliases, credentials and approvals stay isolated.

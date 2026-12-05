@@ -59,7 +59,11 @@ and `reply_to`. Ordinary JIDs and phone numbers remain supported.
 Manual labels such as `FAMILY` still use the receiver's existing manual mapping;
 this resolver specifically handles automatic tags.
 
-## One-time Dot approval (0.1.19)
+## Approval on the shared cloud plugin
+
+A registered alias identifies the chat. For an existing cloud grant, use the account-qualified operation with the alias and the task’s permitted scope. For a newly invoked chat outside that scope, obtain the owner’s one-time approval, then follow the [HA receipt and activation procedure](dot-operating-guide.md#applying-an-invoked-chat-approval-in-the-combined-app). An operator issues the receipt for the specific account, alias and destination. The cloud tool records it, and the worker applies it at its next startup. Keep a pending request until activation is confirmed. A repeat invocation or identical receipt does not require another consent decision.
+
+## Historical direct-client approval (0.1.19)
 
 The agreed workflow has two distinct layers:
 

@@ -64,6 +64,23 @@ class AccountStateReaderTests(unittest.TestCase):
         self.assertEqual(self.reader(),self.reader())
         self.assertEqual(self.options.read_text(),'{"private":"fixture-secret"}')
 
+    def test_person_b_and_gateway_have_distinct_bound_profiles(self):
+        digests = {self.reader()['protected_state_digest']}
+        for account,features in (('person-b',self.features),('gateway',{})):
+            data=self.root/account;data.mkdir(mode=0o700)
+            options=data/'options.json';options.write_bytes(self.options.read_bytes());options.chmod(0o600)
+            gate=MaintenanceGate(self.root/(account+'-gate'),account,initialize=True)
+            try:
+                reader=AccountStateReader(account,data,features,'a'*64,b'k'*32,gate,root_owner=0)
+                rpc=AccountObservationRPC(account,reader.profile_digest,'t'*32,reader)
+                result=AccountObservationClient(account,reader.profile_digest,'t'*32,rpc.call).observe()
+                self.assertEqual(result['account'],account)
+                self.assertEqual(result['maintenance']['phase'],'held')
+                self.assertNotIn(result['protected_state_digest'],digests)
+                digests.add(result['protected_state_digest'])
+            finally:gate.close()
+        self.assertEqual(len(digests),3)
+
     def test_changed_bytes_mode_optional_presence_and_key_change_digest(self):
         before=self.reader()['protected_state_digest']
         self.options.write_text('{"private":"changed"}')

@@ -5359,10 +5359,11 @@ All protocol authority/completeness flags remain false. The artifact/profile mus
 still be verified by trusted startup, and runtime UID/root access must be proven
 before wiring. Existing app privileges were not changed.
 
-Validation: the local profile-binding test passes; seven real UID 0/65532 file
+Validation: the local profile-binding test passes; eight real UID 0/65532 file
 and SQLite-gate cases require the native Linux container and were skipped on the
 Mac. Native acceptance is pending. Existing protocol/TLS tests are updated for
 version 2, including rejection of version 1. Tests cover file changes, modes,
 optional presence, required-file loss, wrong owners/links, root replacement,
-closed/contended gates, two-pass drift, deadlines and live gate counters. No
+closed/contended gates, two-pass drift, deadlines, live gate counters and separate
+Person A/Person B/gateway profiles. No
 production keys, listener activation, deployment or HA notifications occurred.

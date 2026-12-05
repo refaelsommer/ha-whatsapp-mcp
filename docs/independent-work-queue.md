@@ -996,7 +996,7 @@ or cloud-visible management method exists.
   read-only digest/count response.
 - [x] Separate local protected-state observation from the full host configuration
   digest: protocol v2 uses protected_state_digest and rejects v1. Real file/gate
-  reader is implemented; local profile binding passes, seven UID-specific tests
+  reader is implemented; local profile binding passes, eight UID-specific tests
   await native acceptance.
 - [ ] Compose verified account-local fingerprints with host metadata at the
   operator without granting the account privileged host APIs; verify runtime

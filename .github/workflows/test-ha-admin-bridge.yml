@@ -224,7 +224,7 @@ jobs:
           done
       - name: Verify gateway lifecycle-only maintenance
         run: |
-          for test_file in test_cloud_standby_request.py test_cloud_standby_dispatch.py test_cloud_maintenance_gate.py test_maintenance_supervisor.py test_cloud_maintenance_provision.py test_cloud_maintenance_controller.py test_cloud_protected_inventory.py; do
+          for test_file in test_cloud_standby_request.py test_cloud_standby_dispatch.py test_cloud_standby_consent.py test_cloud_maintenance_gate.py test_maintenance_supervisor.py test_cloud_maintenance_provision.py test_cloud_maintenance_controller.py test_cloud_protected_inventory.py; do
             docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,size=128m \
               --entrypoint python \
               -e PYTHONDONTWRITEBYTECODE=1 \

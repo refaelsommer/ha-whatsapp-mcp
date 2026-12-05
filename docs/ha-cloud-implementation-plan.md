@@ -35,7 +35,7 @@ Historical entries below retain their original dates and do not renew grants.
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
 | Operator preservation source | Explicit source inventories, private-file HMAC reader, bound Supervisor snapshots, two-pass drift checks and private-stdin operator command. Full synthetic file-to-journal pipeline passed both architectures in `47441785459`; command implementation run `47442373200` passed; expanded private-stdin/key entry-point run `47442672862` passed both architectures. | Exact deployed source/profile/root bindings, actual private state and source authenticity, maintenance/recovery/health evidence and trusted rollout integration. No operator command has run against live HA. |
 | Managed-runtime candidate | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest full local Python suite: 870 total, 825 passed and 45 Linux/root fixture skips; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Approved cutover, managed activation and actual Pi/runtime coverage before claiming a held live barrier. Included in published 0.1.34 candidates; activation remains default-off. |
-| HA admin review candidate | Maintenance panel supports explicit review/status/inspection and owner approval, revocation, step execution and reconciliation through a server-bound coordinator. Inspection displays versions, configuration comparison and auto-update blockers. Owner-only standby preparation and read-only per-role status are now included; matching server/panel schemas are required. Desktop/mobile synthetic checks and native HA bridge/packaging run `47482489011` passed on both architectures. Parent lifecycle binding also passed native run `47483070905`; private standby TLS passed `47483643458`. Private service provisioning and corrected profile binding passed `47484075171`. Parent-owned listener startup is newer source awaiting native validation. | Trusted integration bootstrap/provider wiring, actual HA registration and UI acceptance, and approved deployment. Source implementation is not an installed setup experience. |
+| HA admin review candidate | Maintenance panel supports explicit review/status/inspection and owner approval, revocation, step execution and reconciliation through a server-bound coordinator. Inspection displays versions, configuration comparison and auto-update blockers. Owner-only standby preparation and read-only per-role status are now included; matching server/panel schemas are required. Desktop/mobile synthetic checks and native HA bridge/packaging run `47482489011` passed on both architectures. Parent lifecycle binding also passed native run `47483070905`; private standby TLS passed `47483643458`. Private service provisioning and corrected profile binding passed `47484075171`. Parent-owned listener startup passed `47484543546`; independent committed-consent reading is newer source awaiting native validation. | Trusted integration bootstrap/provider wiring, actual HA registration and UI acceptance, and approved deployment. Source implementation is not an installed setup experience. |
 | Optional setup panel source | Explicit candidate-only ingress profile; fixed generic route view; supervised UID/GID 65531 with no supplementary groups/effective capabilities; private data/options prerequisite. Native identity run `47438218861`, storage-prerequisite run `47438620216` and actual private-file denial probe `47438969624` passed both architectures. | Trusted full setup observations, external coordinator/consent wiring and actual HA provisioning/ingress acceptance. No panel image published or installed. |
 | Unpublished recovery source | Authenticated ticket origin, bounded correlated inspection, explicit unknown/terminal invocation review, saved exact requests and offline resume command. The preceding native runs through `47427562450` passed; no automatic replay or admission release. | Trusted supervisor/runtime-outcome review, orphan/unattributed ticket procedures, operational recovery UI and actual Pi failure/recovery evidence. |
 | Media/storage | Synthetic round trips, local/native storage and recovery fixtures; historical 35-byte live round trips. | Progressive actual cloud transfer measurements, Pi physical cleanup/resource inspection and approved fault/restart recovery. No two-way 2 GB claim. |
@@ -6427,9 +6427,9 @@ Local generated-parent tests cover both accounts and both gateway panel profiles
 explicit startup, no authorizer call during startup, startup failure and listener
 loss while held. Six gateway ownership tests and sixteen account runtime tests
 include listener-close failure while remaining cleanup proceeds. Full local
-regression passed: 870 tests, 825 passed and 45 Linux/root skips. Native run
-`47484543546` is validating source `1d7764f7fc7b8e97b39c098fe6f8ffb051c8fe3a`
-on ARM64 and AMD64; its results remain pending.
+regression passed: 870 tests, 825 passed and 45 Linux/root skips. Native run `47484543546` passed on ARM64 and AMD64 for source
+`1d7764f7fc7b8e97b39c098fe6f8ffb051c8fe3a`, including generated A/B/gateway
+listener startup/loss and cleanup-failure ownership checks.
 
 The live authorization provider and HA/operator credential composition are still
 required. In particular, do not implement the parent callback by reacquiring the
@@ -6438,3 +6438,36 @@ and `RolloutConsent.is_active` also acquires it. A callback into that locked pat
 would deadlock. The integration must use a bounded independent read of committed
 intent/consent state, preserve revocation/expiry and exact request/account binding,
 and receive separate acceptance coverage. No live configuration changed.
+
+
+## Independent committed-consent reader — source only
+
+`StandbyConsentReader` checks the operator's existing private journal using a
+separate SQLite `mode=ro` connection with `query_only` and untrusted schema
+execution disabled. It never takes the dispatch thread's Python journal lock,
+creates tables/files, records approval or changes an intent. It belongs in the
+trusted operator environment; no journal is mounted into a WhatsApp container.
+
+The constructor binds an absolute, private, owner-matching directory/database,
+owner-lock identity, exact maintenance approval, account, profile and parent boot.
+Every call requires the exact six-field parent request. A consistent transaction
+must contain the matching plan, unrevoked durable consent from a recorded actor,
+and exact **committed claimed** intent. Missing/uncommitted, unknown, already
+accepted, mismatched, expired or busy-rollout state returns literal false. Each
+request rereads consent; there is no cached permission. A nonblocking kernel-lock
+probe denies orphaned claims when the operator has closed; it does not attest
+operator process identity or replace callback lifecycle ownership.
+
+Storage/sidecars are bounded to 16 MiB and retain private modes, no symlinks or
+hardlinks and the original file identities. SQLite waits at most 50 ms for locks;
+progress/final checks reject exchanges beyond 500 ms, clock regression or expiry.
+Filesystem/SQLite uncertainty denies access rather than repairing storage.
+Thirteen local tests pass, including a real dispatch invoking a parent callback
+on another thread while holding its journal lock, all three roles, exact request
+binding, revocation, uncommitted visibility, storage/owner changes and timeout.
+Database bytes and modification time remain unchanged by the read.
+
+Native validation of this reader is pending. The authenticated callback protocol,
+response freshness/expiry checks, server lifecycle, credential distribution and
+HA operator composition remain required before activation. This reader alone is
+not a remotely callable authorization service and does not authorize deployment.

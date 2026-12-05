@@ -1563,9 +1563,9 @@ Local generated-parent tests cover both accounts and both gateway panel profiles
 explicit startup, no authorizer call during startup, startup failure and listener
 loss while held. Six gateway ownership tests and sixteen account runtime tests
 include listener-close failure while remaining cleanup proceeds. Full local
-regression passed: 870 tests, 825 passed and 45 Linux/root skips. Native run
-`47484543546` is validating source `1d7764f7fc7b8e97b39c098fe6f8ffb051c8fe3a`
-on ARM64 and AMD64; its results remain pending.
+regression passed: 870 tests, 825 passed and 45 Linux/root skips. Native run `47484543546` passed on ARM64 and AMD64 for source
+`1d7764f7fc7b8e97b39c098fe6f8ffb051c8fe3a`, including generated A/B/gateway
+listener startup/loss and cleanup-failure ownership checks.
 
 The live authorization provider and HA/operator credential composition are still
 required. In particular, do not implement the parent callback by reacquiring the
@@ -1574,3 +1574,36 @@ and `RolloutConsent.is_active` also acquires it. A callback into that locked pat
 would deadlock. The integration must use a bounded independent read of committed
 intent/consent state, preserve revocation/expiry and exact request/account binding,
 and receive separate acceptance coverage. No live configuration changed.
+
+
+## Independent committed-consent reader — source only
+
+`StandbyConsentReader` checks the operator's existing private journal using a
+separate SQLite `mode=ro` connection with `query_only` and untrusted schema
+execution disabled. It never takes the dispatch thread's Python journal lock,
+creates tables/files, records approval or changes an intent. It belongs in the
+trusted operator environment; no journal is mounted into a WhatsApp container.
+
+The constructor binds an absolute, private, owner-matching directory/database,
+owner-lock identity, exact maintenance approval, account, profile and parent boot.
+Every call requires the exact six-field parent request. A consistent transaction
+must contain the matching plan, unrevoked durable consent from a recorded actor,
+and exact **committed claimed** intent. Missing/uncommitted, unknown, already
+accepted, mismatched, expired or busy-rollout state returns literal false. Each
+request rereads consent; there is no cached permission. A nonblocking kernel-lock
+probe denies orphaned claims when the operator has closed; it does not attest
+operator process identity or replace callback lifecycle ownership.
+
+Storage/sidecars are bounded to 16 MiB and retain private modes, no symlinks or
+hardlinks and the original file identities. SQLite waits at most 50 ms for locks;
+progress/final checks reject exchanges beyond 500 ms, clock regression or expiry.
+Filesystem/SQLite uncertainty denies access rather than repairing storage.
+Thirteen local tests pass, including a real dispatch invoking a parent callback
+on another thread while holding its journal lock, all three roles, exact request
+binding, revocation, uncommitted visibility, storage/owner changes and timeout.
+Database bytes and modification time remain unchanged by the read.
+
+Native validation of this reader is pending. The authenticated callback protocol,
+response freshness/expiry checks, server lifecycle, credential distribution and
+HA operator composition remain required before activation. This reader alone is
+not a remotely callable authorization service and does not authorize deployment.

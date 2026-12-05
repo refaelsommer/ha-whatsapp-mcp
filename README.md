@@ -10,8 +10,7 @@ the invocation/reply flow with the Mac off still need acceptance. See the
 and [recorded media results](docs/cloud-media-results-2026-12-04.md).
 
 The newer [0.1.36 account / 0.0.14 gateway candidate bundle](docs/cloud-candidate-0.1.36.md)
-is published and fully registry-verified, but is **not installed**. Repository HA
-version fields remain unchanged. Historical acceptance windows do not authorize
+is published and fully registry-verified, but is **not installed**. The account add-ons have since advanced to 0.1.40. Historical acceptance windows do not authorize
 new live calls, and 2 GB synthetic storage tests do not prove 2 GB cloud transfers.
 This candidate additionally supports explicitly configured v2 upload jobs
 up to 24 hours; existing v1 limits and live policies are unchanged. See the
@@ -39,7 +38,7 @@ Experimental HAOS wrapper for [Stephan Meijer's whatsapp-mcp](https://github.com
 It documents Person A / Person B selection, exact local commands, discovery,
 permissions, invocation aliases, text, media, cleanup and troubleshooting.
 
-Installed migration release: **0.1.30** for both accounts, with gateway
+Installed account release: **0.1.40** for both accounts, with gateway
 **0.0.8**. The owner-approved 35-byte cloud media pilot expired at
 2026-12-04T14:02:47Z; [independent results](docs/cloud-media-results-2026-12-04.md).
 Uploads and receipt-bound downloads passed for both accounts. Physical HA cleanup
@@ -47,7 +46,7 @@ acceptance remains pending. Legacy media support was introduced in **0.1.26**. L
 also requires the updated Python bridge and `clients/media_args.py`; updating HA
 alone does not update a client-side command list. Local PDF validation and
 server discovery passed for both accounts; no media was sent during that check.
-A real 2 GB transfer remains unverified.
+Both live HA endpoints expose the private Drive begin, commit and status tools. A real 2 GB cloud-to-WhatsApp transfer remains unverified.
 
 - [Complete Dot operating guide](docs/dot-operating-guide.md)
 - [Pinned tool inputs and complete schemas](docs/pinned-tool-reference.md)

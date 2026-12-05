@@ -56,6 +56,14 @@ class MediaAdmissionTests(unittest.TestCase):
         for accepted, now in ((999,1100), (1200,1100), (1100,5000), (True,1100)):
             with self.assertRaises(TransferError): self.policy().admit(self.declaration(), accepted_at=accepted, now=now)
 
+    def test_long_lived_account_policy_still_expires_each_file(self):
+        policy = replace(self.policy(), expires=253402300799)
+        accepted = 15 * 86400
+        job = policy.admit(self.declaration(), accepted_at=accepted, now=accepted)
+        self.assertEqual(job.expires, accepted + policy.job_seconds)
+        with self.assertRaises(TransferError):
+            policy.admit(self.declaration(), accepted_at=accepted, now=job.expires)
+
     def test_extended_grants_are_v2_only_and_keep_wire_identity(self):
         policy = replace(self.policy(), expires=100000, job_seconds=86400)
         grant = policy.admit(self.declaration(), accepted_at=1100, now=1100)

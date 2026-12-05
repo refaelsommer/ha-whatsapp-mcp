@@ -32,7 +32,6 @@ class MediaAdmissionPolicy:
                 or len(set(self.recipients)) != len(self.recipients)
                 or type(self.starts) is not int or type(self.expires) is not int
                 or not 0 <= self.starts < self.expires <= 253402300799
-                or not 0 < self.expires-self.starts <= 7*86400
                 or type(self.max_file_bytes) is not int or not 1 <= self.max_file_bytes <= 2_000_000_000
                 or type(self.max_active_jobs) is not int or not 1 <= self.max_active_jobs <= 64
                 or type(self.job_seconds) is not int or not 1 <= self.job_seconds <= AdmittedMediaGrant.MAX_SECONDS

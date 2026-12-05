@@ -9,8 +9,7 @@ respect quiet hours. Owner is available for test handoffs again.
 
 - HA reports A/B 0.1.30 and gateway 0.0.8 started. Both accounts allow sends;
   their existing recipient lists must remain unchanged.
-- Cloud policies still expose the expired December 4 receipt-bound download
-  pilot. No cloud file sending is currently enabled.
+- Both HA cloud endpoints expose inline media sending and polls. Drive staging still awaits deployment and end-to-end acceptance.
 - Existing account source supports HTTPS document streaming up to
   2,000,000,000 bytes and unlinked encrypted temporary upload storage.
 - Secure MCP Tunnel has a 120-second absolute request deadline and 10 MiB
@@ -126,3 +125,5 @@ December 5: created distinct private staging folders for A and B. A setup-host
 test uploaded 100,000,000 bytes using resumable PUTs to the Person A folder,
 read the bytes back (SHA-256 5775b33226f152a0b1640906a59c1081149f8832aa4f7d0113453d0a864e8a22),
 and verified permanent deletion. Dot-to-WhatsApp delivery from HA remains pending.
+
+The v2 admission policy accepts explicitly configured long-lived service windows. Each file still has a separate deadline of at most 24 hours and a fixed account, recipient, byte count and checksum. Existing expiry timestamps are respected.

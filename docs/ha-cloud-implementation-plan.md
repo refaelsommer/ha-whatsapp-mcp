@@ -8670,3 +8670,5 @@ The Drive candidate image build for accounts 0.1.38 and gateway 0.0.16 passed
 ([publication](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47544608489)).
 These images predate the Person B reply guard. The installed account images
 were still 0.1.30 with the media coordinator disabled during this check.
+
+The owner supplied a task-level inventory covering 12 automations. Live typing was narrowed to the intersection of mapped invocation routes and approved recipients. History, context and edits still need task-specific binding. Keep private route names outside the shared plan.

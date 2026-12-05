@@ -57,7 +57,7 @@ are expired; none authorizes new live calls, restarts or permission changes.
 | Managed maintenance | Candidate supervises controller, publisher, media and backend; admission closure, durable runtime responsibility and unknown-outcome quarantine have native tests. | Approved installation/activation, real Pi barrier coverage, orphan/runtime outcome review and operational recovery acceptance. No automatic uncertain-write replay. |
 | Unified installation | Local verified-code installer, private provider/review provisioning, HA config flow, panel/HTTP lifecycle and disabled bootstrap reconstruction have native tests. | Trusted endpoint credential creation/source bindings, final preflight and execution activation; actual HA UI/install acceptance. See [setup instructions](unified-cloud-setup.md). |
 | Preserved configuration and provenance | Account-separated protected inventories, private HMAC observations, reviewed image bindings and held-cycle continuity are implemented. | Exact deployed software/root/profile authenticity, actual protected state and health evidence, and trusted rollout integration. A digest alone does not attest its source. |
-| Backup and recovery | Bounded private collection, complete regular-file source scans, explicit socket rules, file UID/GID, inventory fingerprints, strict approved archive coverage, SQLite/schema/device checks and synthetic replay-safe reopen tests. | Source/backup directory integration passed native `47515432056`; actual restored metadata/runtime behavior, open-unlinked payload/process evidence and final trusted certification. `recovery_verified` remains false. See [recovery layout](cloud-recovery-layout.md). |
+| Backup and recovery | Complete source/archive file and directory coverage, SQLite/schema/device checks, native encrypted restoration of metadata and durable unknown-write/receipt state, and fresh backup/hold continuity checks. | Actual Pi restoration, source/backup authenticity, open-unlinked payload/process evidence and final trusted preflight certification. `recovery_verified` remains false. See [recovery layout](cloud-recovery-layout.md). |
 | Account portability and expansion | Generic Person A/B naming, separate identities and documented account-migration/expansion design. | Complete reusable onboarding; future Person C/D/etc. require explicit isolated account configuration and approval. They are not implicitly enabled. |
 
 ### Current evidence checkpoints
@@ -108,7 +108,11 @@ Synthetic 2 GB storage tests do not establish cloud/Pi transfer acceptance.
 
 - New private backup continuity API binds approved parent holds and reviewed
   inventory before/after acquisition for a later fresh preflight comparison.
-  Its 42 dependency tests pass locally. Full preflight/source-authenticity and
+  Its native run `47517838405` passed both architectures. Fresh backup metadata/hold
+  recheck run `47518117928` also passed. Device identity startup (`47518408244`)
+  passed both architectures. Pinned saved identity configuration (`47518695854`)
+  is under native validation. Full local regression at `b776a76` passed: 1,150
+  tests, 1,069 passes and 81 platform skips, exit zero. Final preflight and
   execution activation remain unfinished; no authority flag is promoted.
 
 ### Next independent work and external gates

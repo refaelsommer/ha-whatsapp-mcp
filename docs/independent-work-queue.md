@@ -5,11 +5,44 @@ including supported tools, invocation routing, reliable media and cleanup. This
 queue does not narrow completion to the existing pilots. No HA notifications;
 no questions or blocked status while independent work remains.
 
-## Engineering that can proceed without Dot
+## Current checkpoint
 
-Current focus: complete the recovery inventory and trusted
-recovery preflight and execution activation. Keep the full supported-tool, invocation,
-media and Mac-off acceptance requirements intact.
+- Published and registry-verified: accounts **0.1.36**, gateway **0.0.14**, frozen
+  source `8e20563`; [artifact record](cloud-candidate-0.1.36.md). Not installed.
+- Native encrypted restoration of files/metadata passed `47516950742` on both
+  architectures. Native actual maintenance/invocation/media database restoration
+  without replay passed `47517199169`, including service-UID execution.
+- The private approved-source continuity binding passed `47517838405`; fresh
+  backup metadata/hold rechecks passed `47518117928`, both architectures.
+- HA startup now carries and freezes independently reviewed device identities.
+  Native validation `47518408244` at `401a031` passed both architectures;
+  actual HA lifecycle and entry-reload markers were confirmed in both logs.
+- Source `b776a76` adds pinned version-2 private recovery configuration and restart
+  loading of those identities. Local checks: 19 tests, 17 passes, two root skips.
+  Native persistence/HA validation `47518695854` is active.
+- The full local suite at `b776a76` passed: **1,150 tests**, 1,069 passes and
+  81 platform skips, 130.402 seconds, exit zero. Log:
+  `/tmp/wa-recovery-startup-full-suite.log`.
+
+## Engineering and external dependencies
+
+The final trusted recovery/preflight composition and executable setup activation
+are still unfinished. The existing source includes authenticated review UI,
+private provisioning, collectors, journals and approval controls; the installed
+services do not gain those features from Git updates. The review bootstrap stays
+disabled and cannot become an executable rollout from a matching digest alone.
+
+Continue implementation and isolated verification without expanding live scope.
+Then obtain one concrete owner review for deployment and bounded acceptance.
+Physical Pi cleanup/recovery, full live tool and message-fidelity acceptance,
+large cloud transfers, and Mac-off invocation/edit → Slack → Dot reply still need
+actual authorized evidence. Keep both accounts, existing integrations and tunnel
+identities separate and intact. All HA notifications remain disabled.
+
+## Earlier implementation evidence
+
+The following records retain the chronology and limits of earlier work. Use the
+current checkpoint above and the main plan for current validation status.
 
 Current setup evidence (all candidate-only, no live installation):
 

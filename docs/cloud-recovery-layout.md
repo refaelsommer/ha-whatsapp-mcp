@@ -758,3 +758,11 @@ non-executable; final trusted production activation is still outstanding.
 Local validation: 19 tests, 17 passed and two root-only persistence skips. Native
 fixtures cover actual root-private provisioning/reload/change rejection and the
 HA initializer wiring. No credentials or real identities are emitted in results.
+
+
+HA identity startup native run `47518408244` at `401a031` passed on both
+architectures. Actual Core lifecycle and entry-registration/reload markers were
+confirmed in `/tmp/wa-device-startup-native-pass.log`. The full local suite at
+`b776a76` passed 1,150 tests (1,069 passes, 81 platform skips) in 130.402 seconds;
+log `/tmp/wa-recovery-startup-full-suite.log`. Pinned saved-configuration native
+run `47518695854` remains active. No production activation is implied.

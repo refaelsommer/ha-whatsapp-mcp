@@ -2790,3 +2790,7 @@ architectures. Actual HA restoration and complete production recovery preflight
 remain unverified; no live state was accessed or changed.
 
 Native durable-state restoration run: `47517199169` at `4bd1117`, currently active.
+
+Both native durable-state restore steps in `47517199169` passed under UID/GID
+65532; remaining workflow steps are still active. Follow the same run to its
+terminal result rather than rerunning it because observation pauses.

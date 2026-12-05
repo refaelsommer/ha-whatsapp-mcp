@@ -657,3 +657,9 @@ architectures. Both logs contain the restored bytes/ownership/modes/empty-direct
 and drift-detection pass, followed by the composed source/archive/acquisition
 success/drift/cleanup pass. Saved log: `/tmp/wa-isolated-restore-native-pass.log`.
 The additional durable-state restore run `47517199169` remains in progress.
+
+
+Both `Verify encrypted durable-state restore without replay` steps in
+`47517199169` now completed successfully under UID/GID 65532. The broader native
+workflow is still running; this is a pass for that exact restore step, not a claim
+that the entire workflow has completed.

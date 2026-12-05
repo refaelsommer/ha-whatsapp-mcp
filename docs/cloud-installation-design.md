@@ -4144,5 +4144,8 @@ No live HA or notification changes.
 Private saved Supervisor credentials can now be loaded by explicit HA startup,
 with an exact account/app mapping and no network or consent during loading.
 See [saved Supervisor binding](ha-cloud-implementation-plan.md#saved-private-supervisor-binding--source-only).
-This source remains uninstalled and validation is pending; complete persistent
-installer recipes and observation/preflight providers remain open.
+This source remains uninstalled. Native run `47490266736` passed on ARM64 and
+AMD64, including actual HA startup and the three root-private configuration tests.
+Complete persistent installer recipes and observation/preflight providers remain
+open; see [the current composition review](ha-cloud-implementation-plan.md#remaining-production-provider-composition--code-review-december-5)
+for the concrete restart, image replacement, maintenance and recovery dependencies.

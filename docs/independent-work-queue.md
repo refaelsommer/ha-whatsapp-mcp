@@ -16,6 +16,7 @@ no questions or blocked status while independent work remains.
   partial-failure cleanup through the new argument passed separately. An older
   standby test was changed from call-count mocking to a real stop event after its
   initial mock exhausted on the additional stop check. No production activation.
+  Source `654a47c` is pushed; native run `47534136057` was dispatched.
 - Resume listener lifecycle native run `47533511998` passed both architectures;
   logs confirm close-before-drain and running/held listener-loss coverage in
   `/tmp/wa-resume-listener-lifecycle-native-pass.log`.

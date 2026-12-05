@@ -12,7 +12,7 @@ import tarfile
 import tempfile
 from unittest.mock import patch
 
-from securetar import SecureTarArchive
+from securetar import SecureTarArchive, SecureTarFile
 from cloud_backup_acquisition import acquire_backup_review, BackupAcquisitionError
 from cloud_maintenance_gate import MaintenanceGate
 from cloud_recovery_manifest import collect_recovery_files
@@ -21,6 +21,72 @@ from cloud_recovery_inventory import bind_owner_checks
 
 ROLES=('person-a','person-b','gateway')
 PASSWORD='synthetic-source-roundtrip-only'
+
+
+
+def restore_fixture(archive, destination):
+    """Restore only this generated fixture, never an arbitrary or live backup.
+
+    Exact member names/types are required; no extractall or production restore
+    API is used. The caller owns the isolated temporary destination.
+    """
+    destination.mkdir(mode=0o700)
+    with tarfile.open(archive, 'r:') as outer:
+        members={member.name:member for member in outer}
+        assert set(members)=={'./backup.json',*(f'./{r}.tar.gz' for r in ROLES)}
+        for role in ROLES:
+            component=destination/role;component.mkdir(mode=0o700)
+            seen=set();directories=[]
+            with SecureTarFile(fileobj=outer.extractfile(members[f'./{role}.tar.gz']),
+                               gzip=True,password=PASSWORD) as inner:
+                for member in inner:
+                    assert member.name in ('./data','./data/empty','./data/fixture.bin')
+                    assert member.name not in seen
+                    seen.add(member.name)
+                    path=component/member.name.removeprefix('./')
+                    if member.name=='./data/fixture.bin':
+                        assert member.isfile() and member.size<1024
+                        with inner.extractfile(member) as source, path.open('xb') as target:
+                            content=source.read(1024)
+                            assert len(content)==member.size
+                            target.write(content)
+                        os.chown(path,member.uid,member.gid);path.chmod(member.mode)
+                    else:
+                        assert member.isdir() and member.size==0
+                        path.mkdir(mode=0o700)
+                        directories.append((path,member))
+                assert seen=={'./data','./data/empty','./data/fixture.bin'}
+            for path,member in reversed(directories):
+                os.chown(path,member.uid,member.gid);path.chmod(member.mode)
+    return {role:destination/role/'data' for role in ROLES}
+
+
+def verify_restored_fixture(archive, root, roots, gates, inventories):
+    restored=restore_fixture(archive,root/'restored')
+    def snapshot(data,role):
+        gate=gates[role]
+        value=collect_recovery_files(data,role,inventories[role],gate,
+            gate.status()['maintenance_id'],root_owner=0,socket_inventory={})
+        assert value['regular_file_coverage_verified'] is True
+        assert value['recovery_verified'] is False
+        return value['required_files'],value['required_directories']
+    for role in ROLES:
+        expected=snapshot(roots[role],role)
+        assert snapshot(restored[role],role)==expected
+        original=(roots[role]/'fixture.bin').stat()
+        copied=(restored[role]/'fixture.bin').stat()
+        assert (copied.st_uid,copied.st_gid,stat.S_IMODE(copied.st_mode))==(
+            original.st_uid,original.st_gid,stat.S_IMODE(original.st_mode))
+        # A readable but altered payload or directory must not count as recovery.
+        file=restored[role]/'fixture.bin';payload=file.read_bytes()
+        file.write_bytes(b'changed fixture\n')
+        assert snapshot(restored[role],role)!=expected
+        file.write_bytes(payload)
+        empty=restored[role]/'empty';empty.chmod(0o750)
+        assert snapshot(restored[role],role)!=expected
+        empty.chmod(0o700)
+        assert snapshot(restored[role],role)==expected
+    print('Isolated encrypted fixture restore: all roles, bytes, ownership, modes, empty directories and drift detection PASS')
 
 
 def main():
@@ -52,6 +118,7 @@ def main():
                     addons=[dict(slug=r,version='fixture') for r in ROLES])).encode()
                 member=tarfile.TarInfo('./backup.json');member.size=len(metadata)
                 outer.tar.addfile(member,io.BytesIO(metadata))
+            verify_restored_fixture(archive,root,roots,gates,inventories)
             encrypted=archive.read_bytes();digest=hashlib.sha256(encrypted).hexdigest()
             stage=root/'stage';stage.mkdir(mode=0o700)
             bindings={r:dict(slug=r,version='fixture') for r in ROLES}

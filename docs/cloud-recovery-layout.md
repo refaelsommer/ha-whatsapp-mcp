@@ -602,3 +602,19 @@ unlinked files within that subtree must be reported. Its Linux descriptor test i
 verified in native runtime-UID run `47515969873` on both architectures.
 This improves future cleanup evidence;
 no physical live Pi audit or new cleanup certification has been performed.
+
+## Isolated restoration fixture
+
+The composed encrypted-archive fixture now materializes its own synthetic A/B
+and gateway data into a separate temporary destination. It accepts only the exact
+fixture members and types, creates files exclusively, and restores UID, GID and
+mode, including the empty directory. The real source collector compares restored
+content and directory facts with the original source. Altered restored bytes and
+directory modes must produce a mismatch for each role; reverting those changes
+must restore equality. Source data remains untouched, and the enclosing temporary
+fixture removes both copies at exit.
+
+This is test-only restoration of generated fixtures, not a production restore API,
+HA Supervisor restore, or proof of durable WhatsApp/SQLite recovery. Production
+`recovery_verified` and execution flags remain false. Syntax validation passed;
+execution requires the pinned native Linux/root/SecureTar workflow.

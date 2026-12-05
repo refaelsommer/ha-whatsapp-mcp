@@ -2733,5 +2733,8 @@ strict controller/consent type checks.
 Two local tests pass for determinism, hash coverage, catalog location and isolation
 from bare modules. Native CI now runs the packaged HA lifecycle with conflicting
 bare-name sentinel modules plus a real protected-v3 archive through the packaged
-child worker. Results pending. External dependencies, trusted provider wiring,
-config-entry/manifest packaging and approved installation remain to finish.
+child worker. Native run `47461038441` passed on `34d1dee` for ARM64 and
+AMD64, with packaged lifecycle/worker PASS markers in both logs. Determinism is
+for a fixed builder Python version; AST formatting can vary across versions.
+External dependency installation, trusted provider wiring, config-entry/manifest
+packaging and approved installation remain to finish.

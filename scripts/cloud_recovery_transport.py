@@ -54,6 +54,7 @@ class RecoveryClient:
                 raise ValueError()
             self.account, self.profile = account, profile_digest
             self._inventory = catalog['inventory']
+            self._sqlite_paths = list(catalog['sqlite_paths'])
             self._token, self._transport = token, transport
         except Exception:
             raise RecoveryRPCError('Invalid recovery client binding') from None

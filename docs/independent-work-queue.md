@@ -2020,3 +2020,29 @@ shutdown retry. Package checks pass. Native validation is pending. Credential
 provisioning, service startup/shutdown integration, trusted operator aggregation,
 backup recovery proof and the final installer are still unfinished. No live
 WhatsApp calls, permission changes or Home Assistant notifications occurred.
+
+
+### Three-service recovery source aggregation — source only
+
+`RecoveryCollection` composes exactly Person A, Person B and gateway private
+clients into the existing backup-acquisition `source_manifest` callback contract.
+Each invocation starts fresh jobs/keys, observes maintenance cycles before and
+after, polls short status calls, requires results collected during that invocation,
+and binds sidecar-free SQLite integrity checks. Comparing two returned manifests
+remains the backup acquisition layer's responsibility. A changed cycle, old result,
+present SQLite sidecar, partial job failure or failed release rejects the collection.
+Every known job receives a release attempt on success or failure; an unacknowledged
+begin is owned by the server's autonomous expiry. No send or grant is involved.
+
+Collection has a 150-second cooperative deadline plus bounded client-call and
+cleanup overhead (up to three release calls). Trusted cycle observation must itself
+be bounded. Cancellation is checked between calls; HTTPS calls retain their own
+four-second deadline. Concurrent collection on the same owner is rejected.
+Seven local aggregation tests pass, including fresh before/after sources, cycle
+drift, pre/mid cancellation, partial begin/release failure, stale/WAL rejection
+and concurrent admission. Recovery suite: 40 tests, 39 passed, one Linux-only
+skip; two packaging tests pass. Native protocol/TLS runs `47497937035` and
+`47498094846` were still running when checked; new aggregation native validation
+is pending. This is not a deployed service or recovery attestation. Trusted service
+provisioning/lifetime, final operator wiring and installer acceptance remain open.
+No HA notifications were sent.

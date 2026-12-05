@@ -92,3 +92,13 @@ jobs:
             -v "$PWD/tests:/verification/tests:ro" \
             ghcr.io/home-assistant/home-assistant@sha256:c9919da0a62f34530d1c640e15c4ec145e86360e22c30d6c55fb59304824f6b6 \
             -m unittest discover -s /verification/tests -p test_cloud_backup_acquisition.py -v
+      - name: Verify private rollout journal storage
+        run: |
+          docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,size=128m \
+            --entrypoint python \
+            -e PYTHONDONTWRITEBYTECODE=1 \
+            -v "$PWD/scripts:/verification/scripts:ro" \
+            -v "$PWD/docs/reviewed-artifact-bundles.json:/verification/docs/reviewed-artifact-bundles.json:ro" \
+            -v "$PWD/tests:/verification/tests:ro" \
+            ghcr.io/home-assistant/home-assistant@sha256:c9919da0a62f34530d1c640e15c4ec145e86360e22c30d6c55fb59304824f6b6 \
+            -m unittest discover -s /verification/tests -p test_cloud_rollout_journal.py -v

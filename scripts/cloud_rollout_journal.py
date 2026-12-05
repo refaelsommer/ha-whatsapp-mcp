@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import stat
 import threading
 
 from cloud_artifact_check import CATALOG, COMPONENTS
@@ -60,13 +61,26 @@ class RolloutJournal:
         path = Path(directory)
         try:
             path.mkdir(mode=0o700, parents=True, exist_ok=True)
-            if path.is_symlink() or not path.is_dir(): raise ValueError()
-            path.chmod(0o700)
-            self.owner = os.open(path/'owner.lock', os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW, 0o600)
+            root = path.lstat()
+            if (not stat.S_ISDIR(root.st_mode) or root.st_uid != os.geteuid()
+                    or stat.S_IMODE(root.st_mode) != 0o700): raise ValueError()
+            def private(info):
+                if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
+                        or stat.S_IMODE(info.st_mode) != 0o600 or info.st_nlink != 1): raise ValueError()
+            # Validate recovery sidecars before SQLite can follow or mutate them.
+            # Never repair permissions on storage that may belong to another use.
+            for name in ('owner.lock','rollout.sqlite3','rollout.sqlite3-journal',
+                         'rollout.sqlite3-wal','rollout.sqlite3-shm'):
+                try: info = (path/name).lstat()
+                except FileNotFoundError: continue
+                private(info)
+            self.owner = os.open(path/'owner.lock', os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW|os.O_NONBLOCK, 0o600)
+            private(os.fstat(self.owner))
             fcntl.flock(self.owner, fcntl.LOCK_EX|fcntl.LOCK_NB)
             database = path/'rollout.sqlite3'
-            fd = os.open(database, os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW, 0o600)
-            os.fchmod(fd, 0o600); os.close(fd)
+            fd = os.open(database, os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW|os.O_NONBLOCK, 0o600)
+            try: private(os.fstat(fd))
+            finally: os.close(fd)
             self.db = sqlite3.connect(database, check_same_thread=False)
             self.db.row_factory = sqlite3.Row
             self.db.execute('PRAGMA journal_mode=DELETE')

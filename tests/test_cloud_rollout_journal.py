@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import sys
 import subprocess
@@ -28,6 +29,42 @@ class RolloutJournalTests(unittest.TestCase):
 
     def open(self):
         return RolloutJournal(self.path, self.snapshot, self.bindings, 'arm64')
+
+    def test_existing_storage_must_be_private_without_chmod(self):
+        self.journal.close()
+        for path,mode in ((self.path,0o755),(self.path/'owner.lock',0o644),(self.path/'rollout.sqlite3',0o644)):
+            original=path.stat().st_mode & 0o777
+            path.chmod(mode)
+            with self.subTest(path=path.name),self.assertRaises(RolloutError):
+                opened=self.open();opened.close()
+            self.assertEqual(path.stat().st_mode & 0o777,mode)
+            path.chmod(original)
+
+    def test_hardlinked_journal_files_are_rejected_unchanged(self):
+        self.journal.close()
+        for name in ('owner.lock','rollout.sqlite3','rollout.sqlite3-journal'):
+            path=self.path/name
+            existed=path.exists()
+            if not existed:path.write_bytes(b'synthetic sidecar');path.chmod(0o600)
+            alias=Path(self.temp.name)/'external'
+            os.link(path,alias);before=alias.read_bytes()
+            with self.subTest(name=name),self.assertRaises(RolloutError):
+                opened=self.open();opened.close()
+            self.assertEqual(alias.read_bytes(),before)
+            alias.unlink()
+            if not existed:path.unlink()
+
+    def test_sqlite_recovery_sidecar_links_and_nonregular_files_rejected(self):
+        self.journal.close()
+        target=Path(self.temp.name)/'external';target.write_bytes(b'keep')
+        for name in ('rollout.sqlite3-journal','rollout.sqlite3-wal','rollout.sqlite3-shm'):
+            path=self.path/name;path.symlink_to(target)
+            with self.subTest(name=name),self.assertRaises(RolloutError):
+                opened=self.open();opened.close()
+            self.assertTrue(path.is_symlink());self.assertEqual(target.read_bytes(),b'keep');path.unlink()
+        fifo=self.path/'rollout.sqlite3-journal';os.mkfifo(fifo,0o600)
+        with self.assertRaises(RolloutError):self.open()
+        fifo.unlink()
 
     def observe(self, role, after=False):
         bundle = BUNDLES[-1] if after else BUNDLES[0]

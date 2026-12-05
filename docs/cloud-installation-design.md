@@ -2604,3 +2604,21 @@ session/lifecycle tests. Native run `47458899422` passed on `0f8ebe5` for
 ARM64 and AMD64, with startup PASS markers and all seven acquisition/staging
 tests passing. The startup entry point has not been installed in Home Assistant;
 full integration bootstrap remains pending.
+
+### Private rollout-journal storage prerequisite
+
+Operator initialization must use an owner-controlled journal directory. The
+journal now rejects existing directories unless owned by its effective user and
+mode 0700; it no longer chmods existing paths. Lock/database files and any SQLite
+recovery sidecars must be regular owner-owned 0600 files with one link. Symlinks,
+hard links, FIFOs, foreign ownership and broader permissions are rejected before
+SQLite opens the database. Existing unsafe files are not repaired, deleted or
+reused. New lock/database files use exclusive process locking and private modes.
+This is validation within an operator-controlled directory, not protection from
+an adversary with the same Unix user or unrestricted ancestor-directory writes.
+
+Regression tests reproduced the old behavior (a 0755 directory was silently
+changed and a hard-linked lock accepted). The corrected rollout family passes
+61 local tests, including unchanged rejection of hard links, symlinked recovery
+sidecars and a FIFO. Native journal tests are pending. Trusted provisioning must
+select proper private storage rather than rely on implicit permission repair.

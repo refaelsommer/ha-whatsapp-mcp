@@ -930,3 +930,7 @@ or cloud-visible management method exists.
 - [ ] Provision the trusted integration bootstrap to use the staging gate and
   bind operator credentials/backup selection. A helper alone is not deployed
   startup cleanup or verified recovery.
+- [x] Harden the journal prerequisite for trusted operator initialization: reject
+  unsafe existing directory/file permissions, hard links, symlinked SQLite
+  sidecars and nonregular files without chmod/repair. Reproduced old acceptance;
+  61 local rollout cases now pass. Native storage checks pending.

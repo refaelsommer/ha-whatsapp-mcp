@@ -5160,3 +5160,12 @@ commands and successful cleanup precedes registration without consent/rollout.
 All seven staging tests and existing authentication/lifecycle/acquisition checks
 passed. Trusted integration provisioning and installation are still unfinished.
 No live HA access or notifications occurred.
+
+### Operator journal storage correction
+
+Reviewing the remaining initializer exposed implicit chmod and missing hard-link
+validation in the journal. Regressions reproduced unsafe acceptance; the fix now
+requires owner-only 0700 directories and regular owner-owned single-link 0600
+lock/database/SQLite sidecar files. Unsafe existing files are left unchanged.
+61 rollout-family tests pass locally; native storage checks were added. This is
+an operator provisioning prerequisite, not a live permission or deployment change.

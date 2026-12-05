@@ -75,18 +75,25 @@ class SessionRestore(unittest.TestCase):
             self.assertEqual(registry.list(), [('person-a','person-a'), ('person-b','person-b')])
 
     def test_legacy_profile_import(self):
-        policy = '{"account":"person-a","grants":[]}'
-        options = dict(cloud_endpoint_enabled=True, cloud_endpoint_token='a'*48, allow_send=True,
+        old, new, catalog = 'a'*40, 'b'*40, 'c'*64
+        policy = '{"account":"person-a","backend_revision":"%s","catalog_sha256":"%s","grants":[]}' % (old, catalog)
+        evidence = dict(backup_sha256=hashlib.sha256(policy.encode()).hexdigest(),
+                        previous_revision=old, replacement_revision=new, replacement_catalog=catalog)
+        options = dict(cloud_endpoint_policy=policy, cloud_endpoint_enabled=True, cloud_endpoint_token='a'*48, allow_send=True,
                        allowed_recipients='+31 (600) 000-001,0031600000002,123@g.us',
                        cloud_read_identity=True, cloud_write_preflight=True)
-        profile = import_profile(options, 'person-a', policy)
+        profile = import_profile(options, 'person-a', **evidence)
         self.assertEqual(profile['send_recipients'],
                          ['31600000001@s.whatsapp.net','31600000002@s.whatsapp.net','123@g.us'])
         self.assertTrue(profile['cloud_write_preflight'])
+        self.assertEqual(profile['policy'], policy.replace(old, new))
         with self.assertRaises(ValueError):
-            import_profile(options, 'person-b', policy)
+            import_profile(dict(options, cloud_endpoint_policy=policy.replace('[]', '[{"tool":"send_message"}]')),
+                           'person-a', **evidence)
         with self.assertRaises(ValueError):
-            import_profile(dict(options, allowed_recipients='0600000001'), 'person-a', policy)
+            import_profile(options, 'person-b', **evidence)
+        with self.assertRaises(ValueError):
+            import_profile(dict(options, allowed_recipients='0600000001'), 'person-a', **evidence)
 
     def test_alias_restore(self):
         with tempfile.TemporaryDirectory() as tmp:

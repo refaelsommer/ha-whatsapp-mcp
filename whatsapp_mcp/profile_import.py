@@ -2,6 +2,7 @@
 import json
 import re
 
+from policy_restore import rebind_policy
 from slack_signal import parse_watches
 from worker_policy import parse_profiles
 
@@ -17,10 +18,12 @@ def recipient_jid(value):
     return number.removeprefix('+').removeprefix('00') + '@s.whatsapp.net'
 
 
-def import_profile(options, reference, reviewed_policy):
+def import_profile(options, reference, *, backup_sha256, previous_revision, replacement_revision, replacement_catalog):
     if options.get('cloud_endpoint_enabled') is not True or options.get('cloud_download_enabled'):
         raise ValueError('Unsupported legacy cloud configuration')
-    profile = dict(token=options['cloud_endpoint_token'], policy=reviewed_policy)
+    policy = rebind_policy(options['cloud_endpoint_policy'].encode(), reference, backup_sha256,
+                           previous_revision, replacement_revision, replacement_catalog)
+    profile = dict(token=options['cloud_endpoint_token'], policy=policy.decode())
     for flag in ('cloud_read_identity', 'cloud_write_preflight'):
         profile[flag] = options.get(flag, False)
     if options.get('allow_send') is True:

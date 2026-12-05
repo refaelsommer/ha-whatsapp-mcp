@@ -1,6 +1,6 @@
 ## 0.0.7
 
-- Give the dashboard a viewport-sized paint layer on iOS to address blank first opens. Physical iPhone confirmation is pending.
+- Give the dashboard a viewport-sized paint layer on iOS to address blank first opens. The owner confirmed the fix on a physical iPhone.
 
 ## 0.0.6
 

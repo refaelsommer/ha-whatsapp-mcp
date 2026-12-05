@@ -40,6 +40,9 @@ class _CheckedReader:
     def seek(self,*args):
         self.check();result=self.source.seek(*args);self.check();return result
     def tell(self):return self.source.tell()
+    def seekable(self):
+        self.check()
+        return getattr(self.source,'seekable',lambda:False)()
 
 
 def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=None,

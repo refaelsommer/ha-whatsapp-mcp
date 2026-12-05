@@ -1219,6 +1219,18 @@ Consent and the private backup record are rechecked after identity acquisition.
 The call neither updates the journal nor dispatches standby; obtaining an
 identity still does not certify that the replacement is held or authorize resume.
 
+After that approved identity inspection, trusted lifecycle code can call
+`StandbyCallbacks.replace_parent(client, previous_runtime=...)` to switch one
+existing callback listener to the replacement. It accepts only the original
+transport and control credential, keeps the existing listener/TLS/callback token,
+and retains the same journal, account and maintenance approval. The RPC discards
+an in-flight authorization result if its reader was replaced during the check.
+The old process stops matching the callback; the replacement is still denied
+until its exact intent is committed and existing consent is active. Handoff does
+not create consent, dispatch standby, resume workers or change WhatsApp scope.
+This lifecycle method is not yet exposed as a user action or wired into final
+rollout execution; callers must use the approved phase inspection first.
+
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.
 Pass the original `inspection_directory`/`inspection_digest` and the target

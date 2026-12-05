@@ -6,6 +6,7 @@ import ssl
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from unittest.mock import Mock,patch
 
@@ -187,6 +188,48 @@ class StandbyAuthorizationTests(unittest.TestCase):
         group.close();group.close()
         with self.assertRaises(ValueError):group.start()
         with self.assertRaises(ValueError):group.check()
+
+
+    def test_callback_handoff_retains_listener_and_requires_new_committed_intent(self):
+        group,parents,bindings=self.callback_group();self.addCleanup(group.close)
+        role='person-a';transport=Mock()
+        original=StandbyClient(role,'a'*64,'c'*32,transport);original._runtime='b'*64
+        group._parents[role]['request']=original.request
+        group.start();server=group._servers[0][2];address=server.address
+        replacement=StandbyClient(role,'f'*64,'c'*32,transport);replacement._runtime='e'*64
+        group.replace_parent(replacement,previous_runtime='b'*64)
+        self.assertEqual(server.address,address);group.check()
+        rpc=group._servers[0][1]
+        old_client=StandbyAuthorizationClient(role,'a'*64,bindings[role]['callback_token'],rpc.call,clock=lambda:self.now)
+        self.assertFalse(old_client(self.request))
+        body=dict(self.request,profile_digest='f'*64,runtime_id='e'*64,request_id='replacement')
+        client=StandbyAuthorizationClient(role,'f'*64,bindings[role]['callback_token'],rpc.call,clock=lambda:self.now)
+        self.assertFalse(client(body))
+        with self.journal.db:self.journal.db.execute('INSERT INTO standby_intents VALUES (?,?,?,?,?)',
+            ('replacement',role,'e'*64,canonical(body),'claimed'))
+        self.assertTrue(client(body))
+        self.consent.revoke(self.approval.approval_id,actor_id='owner')
+        self.assertFalse(client(body));transport.assert_not_called()
+        with self.assertRaises(ValueError):group.replace_parent(replacement,previous_runtime='b'*64)
+
+    def test_callback_reader_swap_rejects_foreign_scope_and_discards_inflight_result(self):
+        replacement=self.make_reader('person-a','e'*64)
+        with self.assertRaises(StandbyAuthorizationError):self.rpc.replace_reader('b'*64,self.make_reader('person-b','e'*64))
+        with self.assertRaises(StandbyAuthorizationError):self.rpc.replace_reader('wrong',replacement)
+        other=MaintenanceApproval('other',self.journal.fingerprint,'recovery',900,1500,True)
+        foreign=StandbyConsentReader(self.directory,other,'person-a','a'*64,'e'*64,clock=lambda:self.now)
+        with self.assertRaises(StandbyAuthorizationError):self.rpc.replace_reader('b'*64,foreign)
+        entered=threading.Event();release=threading.Event();result=[]
+        self.addCleanup(release.set)
+        def delayed(reader,request):
+            entered.set();release.wait(3);return True
+        with patch.object(StandbyConsentReader,'__call__',delayed):
+            worker=threading.Thread(target=lambda:result.append(self.client(self.request)))
+            worker.start();self.assertTrue(entered.wait(3))
+            self.rpc.replace_reader('b'*64,replacement);release.set();worker.join(3)
+            self.assertFalse(worker.is_alive());self.assertEqual(result,[False])
+        self.rpc.close()
+        with self.assertRaises(StandbyAuthorizationError):self.rpc.replace_reader('e'*64,self.reader)
 
     def test_callback_group_partial_startup_is_still_owned_until_closed(self):
         group,_,_=self.callback_group();servers=[Mock(),Mock()]

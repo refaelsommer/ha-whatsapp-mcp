@@ -7,6 +7,12 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Candidate callback handoff now retains listeners and credentials while moving
+  one reader to a verified replacement identity. Journal/account/approval remain
+  fixed; in-flight old-reader results are discarded. A new committed intent and
+  active consent are still necessary. Focused transport, authorization,
+  inspection and packaging regression passed 50 tests, with a nonfatal SQLite
+  ResourceWarning. Final lifecycle/executor wiring remains unfinished.
 - Composed continuity native run `47524687416` at `673bdc7` passed ARM64 and
   AMD64; both logs explicitly confirm metadata bracketing, drift and expiry
   rejection. Log: `/tmp/wa-composed-continuity-native-pass.log`.

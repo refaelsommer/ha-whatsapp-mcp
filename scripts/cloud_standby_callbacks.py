@@ -63,6 +63,30 @@ class StandbyCallbacks:
         if self._phase!='running' or len(self._servers)!=len(ROLES):raise ValueError('Private callbacks unavailable')
         for _,_,server in self._servers:server.check()
 
+    def replace_parent(self, client, *, previous_runtime):
+        """Trusted identity handoff; no listener restart or approval creation.
+
+        Caller must first verify the replacement against the approved rollout.
+        A committed intent and active consent are still required on every check.
+        """
+        from cloud_standby_transport import StandbyClient
+        try:
+            self.check()
+            if type(client) is not StandbyClient:raise ValueError()
+            role=client.account;old=self._parents[role]
+            original=getattr(old['request'],'__self__',None)
+            if (type(original) is not StandbyClient or old['runtime_id']!=previous_runtime
+                    or not _hex(client._runtime,64) or client._runtime==previous_runtime
+                    or client._transport is not original._transport
+                    or client._token!=original._token):raise ValueError()
+            reader=StandbyConsentReader(self._directory,self._approval,role,
+                client.profile,client._runtime,clock=self._clock)
+            rpc=next(rpc for account,rpc,_ in self._servers if account==role)
+            rpc.replace_reader(previous_runtime,reader)
+            self._parents[role]=dict(profile_digest=client.profile,runtime_id=client._runtime,request=client.request)
+        except Exception:
+            raise ValueError('Private callback parent handoff unavailable') from None
+
     def close(self):
         if self._phase=='closed':return
         self._phase='closing'

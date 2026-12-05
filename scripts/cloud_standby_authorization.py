@@ -53,13 +53,28 @@ class StandbyAuthorizationRPC:
         self._reader,self._token=reader,callback_token
         self._clock,self._monotonic=clock,monotonic
         self._closed=threading.Event()
+        self._reader_lock=threading.Lock()
 
     def close(self):self._closed.set()
+
+    def replace_reader(self, expected_runtime, reader):
+        """Trusted handoff within one account, journal and existing approval."""
+        from cloud_standby_consent import StandbyConsentReader
+        with self._reader_lock:
+            old=self._reader
+            if (self._closed.is_set() or type(reader) is not StandbyConsentReader
+                    or expected_runtime!=old._runtime or reader._runtime==old._runtime
+                    or reader._account!=old._account or reader._directory!=old._directory
+                    or reader._identity!=old._identity or reader._approval!=old._approval
+                    or reader._owner!=old._owner):
+                raise StandbyAuthorizationError('Callback handoff binding mismatch')
+            self._reader=reader
 
     def call(self,token,raw):
         try:
             if self._closed.is_set() or not _token(token) or not hmac.compare_digest(token,self._token):raise ValueError()
-            packet=_packet(raw);request=packet['request'];reader=self._reader
+            packet=_packet(raw);request=packet['request']
+            with self._reader_lock:reader=self._reader
             if (request['account']!=reader._account or request['profile_digest']!=reader._profile
                     or request['runtime_id']!=reader._runtime or request['approval_id']!=reader._approval.approval_id
                     or request['plan_fingerprint']!=reader._approval.plan_fingerprint):raise ValueError()
@@ -68,9 +83,11 @@ class StandbyAuthorizationRPC:
             now=_clock(self._clock)
             if self._closed.is_set() or not 0 <= _clock(self._monotonic)-started <= 1 or now<before:raise ValueError()
             allowed=allowed and reader._approval.starts <= now < reader._approval.expires
-            return canonical(dict(protocol=1,nonce=packet['nonce'],
-                request_digest=hashlib.sha256(_request(request).encode()).hexdigest(),
-                allowed=allowed,checked_at=now,expires_at=reader._approval.expires)).encode()
+            with self._reader_lock:
+                if self._reader is not reader or self._closed.is_set():raise ValueError()
+                return canonical(dict(protocol=1,nonce=packet['nonce'],
+                    request_digest=hashlib.sha256(_request(request).encode()).hexdigest(),
+                    allowed=allowed,checked_at=now,expires_at=reader._approval.expires)).encode()
         except Exception:
             raise StandbyAuthorizationError('Standby authorization check unavailable or denied') from None
 

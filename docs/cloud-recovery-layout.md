@@ -628,3 +628,23 @@ requires exactly the generated fixture inventory. The restored payload round tri
 passed locally with the current UID; root/service ownership and full source
 comparison require the corrected native rerun. This was a fixture defect, not a
 runtime or published-image change.
+
+
+## Encrypted durable-state restoration without replay
+
+A separate fixture now creates the actual maintenance, invocation and media
+SQLite databases for both accounts, plus the gateway maintenance gate. It closes
+the owners, writes a SecureTar v3 encrypted archive, restores only its own exact
+fixture inventory into a new temporary directory, verifies contents and metadata,
+and opens the restored databases through their real runtime classes.
+
+The local pinned-SecureTar test passed: maintenance still refuses new work;
+claimed invocations become unknown and cannot be claimed again; uncertain media
+becomes `unknown_outcome`; successful media retains its receipt; identical retries
+reuse the original job; neither job is dispatched again; foreign-account status
+queries fail. This exercises durable-state semantics beyond byte equality. The
+native workflow adds the same fixture under UID/GID 65532 on ARM64 and AMD64.
+
+No WhatsApp connection, recipient, payload transfer or live backup participates.
+This does not prove actual HA Supervisor restoration or authorize reconciliation,
+rollout or new sends. Synthetic temporary copies are removed at fixture exit.

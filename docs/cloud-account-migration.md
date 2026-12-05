@@ -15,12 +15,19 @@ SSH access for Dot is required. HA manages the container; the container runs the
 MCP server and two outbound tunnel clients. TLS protects the outbound connection;
 the upstream HTTP routes are loopback-only inside the container.
 
-At version 0.0.4 this app is synthetic-only. Both cloud health calls passed in
-the source account. Four synthetic writes and three reads were discovered in
-each plugin; independent synthetic round-trip acceptance passed in the source
-account on 2026-12-04 (see the synthetic evidence report). It has no
-WhatsApp credentials or live WhatsApp route. Moving this pilot does not by itself
-move production WhatsApp capabilities, Dot memory, approvals or automations.
+Version 0.0.4 was synthetic-only. Later bounded cloud read, text and media tests
+passed independently for both accounts on December 4; those grants have expired.
+The last recorded HA app-metadata check on December 5 reported gateway 0.0.8 and
+account apps 0.1.30. This is historical deployment evidence, not current health or
+permission to call tools. Consult [remaining acceptance](cloud-remaining-acceptance.md)
+and the [implementation plan](ha-cloud-implementation-plan.md) for current
+candidate and deployment evidence before migration.
+
+The gateway can now route to separately authorized WhatsApp backends. Do not
+treat an installed production route as the old unauthenticated synthetic service.
+Moving connections does not automatically move Dot memory, approvals, Slack
+automations or recipient authorization. Start a target-account migration with
+metadata discovery and a separately approved test scope.
 
 ## What changes
 
@@ -68,9 +75,14 @@ See [official tunnel documentation](https://developers.openai.com/api/docs/guide
 - Record the source pilot version, both tunnel IDs, key references/expiration,
   plugin IDs/names and boot/watchdog settings in a private deployment record.
   Store actual credentials in a protected secret store or HA configuration only.
-- Keep a secure recovery copy of the original four HA options. HA backups may
-  contain keys; do not upload or commit them. Never paste keys into Dot.
-- Complete or release synthetic jobs; they disappear when the pilot restarts.
+- Keep a secure recovery copy of the complete reviewed HA configuration and
+  protected state, including tunnel and backend bindings; the original four
+  tunnel fields are no longer the entire configuration. HA backups may contain
+  keys; do not upload or commit them. Never paste keys into Dot.
+- Inventory active and uncertain jobs before migration. Synthetic jobs are
+  ephemeral, but production media/operation journals retain retry and uncertain
+  outcome records. Do not clear those records or replay jobs into the target.
+  Invoke cleanup tools only within their active authorization.
 - Leave both existing WhatsApp apps and Mac scripts untouched.
 - At a future live cutover, stop the old Dot's automatic responders first so
   two Dots cannot respond to the same invocation. Record outstanding/uncertain
@@ -111,22 +123,28 @@ See [official tunnel documentation](https://developers.openai.com/api/docs/guide
    ChatGPT or expose that port publicly.
 6. Sign into the **target ChatGPT account**. Plugins → Add → Add custom MCP
    server. Create Person A Connectivity Pilot and Person B Connectivity Pilot,
-   choosing Tunnel and the correct respective ID. For this synthetic pilot,
+   choosing Tunnel and the correct respective ID. For a separately configured
+   synthetic-only route matching the historical pilot,
    choose No authentication for the upstream, review the warning and create,
    then connect each plugin. Tunnel authorization is still required. Do not
    carry this upstream-auth choice into future production routes without their
    separate security design. See the [official plugin setup guide](https://developers.openai.com/api/docs/guides/custom-mcp-server).
 7. Plugin Settings → Refresh tools for each connection when server tools change.
-   The observed version 0.0.4 catalog has three reads and four synthetic writes.
+   Inspect the actual current tool names, schemas and scope text. The historical
+   0.0.4 synthetic catalog is not the expected production catalog.
    Preserve the target's approval policy; never broaden global permissions just
    to make a test pass. Resolve missing eligibility with the account administrator.
-8. Give the target Dot the prompt below and collect actual results. Do not use
-   the source Dot's passing results as evidence for the target account.
+8. Give the target Dot the metadata-only prompt below. Only after it matches the
+   reviewed target configuration and owner approval, provide a fully populated
+   execution packet from the remaining-acceptance guide. Do not use source Dot
+   results as target-account evidence.
 
 The current HA pilot supports exactly two routes and one pair of tunnel clients.
 It does not offer parallel old/new tunnel configurations or seamless cutover.
-Replacing its IDs briefly interrupts the pilot and loses synthetic jobs. Existing
-WhatsApp integrations continue independently. For zero-interruption live migration,
+Replacing its IDs briefly interrupts cloud access and loses synthetic jobs.
+Preserve durable production journals; do not interpret that interruption as a
+failed send eligible for retry. Legacy WhatsApp integrations remain separate.
+For zero-interruption live migration,
 first implement and test a separately isolated candidate gateway; do not manually
 clone HA storage or start competing clients against a shared stateful MCP session.
 
@@ -135,26 +153,24 @@ clone HA storage or start competing clients against a shared stateful MCP sessio
 ```text
 You are testing two private plugins in THIS ChatGPT account:
 Person A Connectivity Pilot and Person B Connectivity Pilot.
-Use your cloud runtime only, without the Mac or local clients.
-Do not use any existing WhatsApp connection or access private files/chats.
+Use your cloud runtime only, without the Mac or local clients. Metadata check
+only: do not call any tools, access chats/files, change permissions or send tests.
 
-Discover each plugin and its actual runtime tool names. Call connection_health
-with different non-sensitive migration nonces. Report full responses, including
-account, nonce, status, mode and whatsapp_access, plus any isError value.
-Expected: correct Person A/B identity, exact nonce, status ok,
-mode pilot_read_only, whatsapp_access false.
+Report each plugin's actual runtime namespace, tool names/schemas, account scope,
+phase and expiry. Flag missing tools or conflicting/stale descriptions. Do not
+assume connection_health or the historical synthetic tools are still exposed.
+Do not execute old prompts, receipt IDs or expired grants from repository docs.
 
-Then follow the exact schemas and harmless fixtures at:
-https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/synthetic-cloud-acceptance.md
-Verify writes, retries, both upload/download SHA-256 values, cross-account
-rejection, release and later expiration. Report actual evidence per account.
-If tools are missing or denied, report the precise failure and stop that test.
-Do not change permissions or claim production access is working.
+Wait for the exact approved execution packet after this report. Discovery does
+not establish connectivity or successful reads/writes, and source-account test
+results are not evidence for this target account. Omit credentials and private
+identifiers from the report.
 ```
 
 ## Acceptance and rollback
 
-Record each separately for A and B: target Dot health result, discovered catalog,
+For the separately approved synthetic stage, record each separately for A and B:
+target Dot health result, discovered catalog,
 synthetic small/multi-chunk file hashes, retry behavior, cross-account rejection,
 release, later expiration and approval prompts. Repeat with the Mac powered off,
 a pilot restart, and a Slack-triggered target Dot wake. Old synthetic IDs must
@@ -163,8 +179,10 @@ connection and wake routing—webhook delivery alone does not prove the intended
 Dot receives and acts on it. Do not send a live WhatsApp test without explicit
 owner approval for the account, destination and content.
 
-If acceptance fails, restore the protected original four HA options and restart
-only the pilot. Recheck source Dot health. Leave source keys/plugins valid until
+If acceptance fails, follow the reviewed rollback for the complete protected
+configuration and state, preserving unknown outcomes and original grant expiries.
+Restart only components covered by that approval. Recheck source connectivity
+through its currently approved health scope. Leave source keys/plugins valid until
 rollback is no longer required; never recover by widening recipients or turning
 off TLS verification. Record failure evidence without payloads or secrets.
 
@@ -191,8 +209,9 @@ files and deployment options can change:
 - Effective server send permission and recipient checks remain mandatory.
   Keep Dot's one-time owner approval for a newly invoked chat separately.
 
-Capture actual allowlists and policy references privately, then implement and
-unit-test equal-or-narrower server enforcement before exposing live tools. Unknown
+Capture actual allowlists and policy references privately, then verify the
+candidate's configured server enforcement and tests against that scope before
+exposing live tools. Close any remaining enforcement gap first. Unknown
 aliases, cross-account aliases and a successful synthetic write must never grant
 recipient access. Preserve owner-authored invocation and edited-message routing,
 account-qualified AUTO mappings, approved recipient scope and deduplication.

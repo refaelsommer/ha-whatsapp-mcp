@@ -2614,3 +2614,13 @@ run `47504099901` is also active. Neither run has been restarted or claimed pass
 Publication has not started and the verified artifact catalog is unchanged.
 Stable HA manifests remain 0.1.30 / 0.0.8; the currently published candidate remains
 0.1.34 / 0.0.12. The standalone operator is not installed by these image tags.
+
+HA native `47504099901` passed both architectures for frozen source `ae88c77`.
+Full candidate validation `47504295627` remains active; both reaction PostgreSQL
+jobs passed, while architecture build/integration jobs are still running.
+The account-portability guide now labels the old synthetic-only configuration as
+historical, preserves complete configuration and durable jobs during rollback,
+and gives target Dot a metadata-only first prompt. It no longer instructs a new
+account to call the old synthetic tools or restore only four tunnel fields.
+Concrete execution still requires the current approved packet; no live migration
+or configuration change was performed.

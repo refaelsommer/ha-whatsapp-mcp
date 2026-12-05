@@ -16,7 +16,7 @@ Profile: reactions enabled; managed runtime/recovery activation stays opt-in.
   controller-stop failure; its isolated rerun passed. The source now avoids a
   separately reproduced Event/signal-handler lock hazard. A passing rerun does
   not identify the exact cause of the earlier uncaptured failure.
-- HA native run: `47504099901`, pending for this source.
+- HA native run: `47504099901`, passed both ARM64 and AMD64 for this exact source.
 - Full candidate native run: `47504295627`, reactions and `large_payload=true`,
   pending. It must pass both architectures and reaction PostgreSQL jobs for the
   exact source before publication. The 2,000,000,000-byte fixture is local synthetic

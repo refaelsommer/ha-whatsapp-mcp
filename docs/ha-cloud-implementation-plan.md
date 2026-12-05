@@ -6808,4 +6808,5 @@ loopback HTTP for all three scoped app routes, rejected broader requests without
 connection and a lost submission response with no retry. The native workflow now
 includes the transport tests in both architecture jobs. Private startup provider
 composition remains unfinished; no live Supervisor request or permission change
-has occurred. Native validation for this new source remains pending.
+has occurred. Native run `47489961596` is in progress for source
+`2fa839fce785fcce80c73bc4a276b494c11603eb`; results remain pending.

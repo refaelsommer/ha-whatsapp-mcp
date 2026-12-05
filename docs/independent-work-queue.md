@@ -2260,3 +2260,22 @@ pending. HA operator run `47499440632` passed both architectures; logs explicitl
 confirm matched owners, unapproved collection denial and failed-init cleanup
 (`/tmp/wa-operator-recovery-native.log`). Final preflight/activation/production
 acceptance remain incomplete. No live changes or HA notifications occurred.
+
+
+### Pinned WhatsApp schema evidence fixture
+
+Source review confirms the shared archive/device database is created through
+`store.New` GORM migrations and `wa.New` WhatsMeow SQL-store upgrades. Added
+`TestRecoveryDatabaseLayout` to the pinned patched-backend native build: it creates
+an empty synthetic SQLite database through those actual constructors, checks core
+archive/device tables exist, and emits only table/column names for review. It never
+calls client Start, connects to WhatsApp or reads personal data. Both native
+architectures run the fixture alongside operator-health compilation.
+
+The local host has no Go executable, so execution/compilation remains pending in
+native CI; Python packaging tests pass. Do not claim WhatsApp schema compatibility
+from this source review or fixture addition. Use actual native output to select
+and test the next verifier requirements. Cancellation native run `47499586893`
+passed both architectures. Final backup/restore verification, preflight wiring,
+trusted activation and production acceptance remain incomplete. No live changes
+or Home Assistant notifications occurred.

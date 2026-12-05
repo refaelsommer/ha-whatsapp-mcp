@@ -2658,3 +2658,27 @@ that were cancelled before returning a runtime. Their current cleanup callback
 requires HA's executor to remain available; process-wide executor teardown while
 that callback is pending has not been accepted. Do not describe the helper alone
 as complete integration shutdown ownership.
+
+### Integration-wide operator shutdown barrier (candidate, native check pending)
+
+`OperatorManager` owns startup tasks, abandoned-start cleanup and returned
+runtimes. `async_stop` closes admission immediately, drains runtime commands and
+all pending initialization/cleanup, then confirms completion. A cancelled stop
+waiter leaves the shared barrier running; reawait it before executor teardown.
+If initialization completes after shutdown starts, its journal is closed without
+registering commands. A cancellation arriving just after registration retains
+ownership of that runtime and schedules tracked shutdown. Cleanup failure cannot
+be reported as a successful stop.
+
+The convenience entry points now share one manager in HA data:
+`async_start_operator` starts through it; `async_stop_operators` must be awaited
+on unload before shutting down HA's executor. A stopped manager rejects further
+starts. It is intentionally not silently reset: a future integration reload must
+explicitly provision a new lifecycle owner after the previous barrier completed.
+The standalone `OperatorManager` class permits that per-load ownership. No HA
+stop-event subscription or installed integration manifest is provided yet.
+
+The native fixture adds cancelled-startup/executor-drain overlap, cancellation of
+the stop waiter, repeat waiting, late-start rejection and ordinary startup racing
+shutdown. Syntax checks pass locally; native results are pending. This closes
+the previous callback-tracking design gap in candidate code, not live deployment.

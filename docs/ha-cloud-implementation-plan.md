@@ -5194,3 +5194,13 @@ calls, drain-before-close and repeat-stop PASS markers. Existing startup,
 authentication, backup and journal tests also passed. The integration still needs
 a tracked barrier for cancelled startup cleanup before executor teardown, plus
 trusted collector provisioning and approved deployment. No live changes occurred.
+
+### Operator startup/shutdown barrier candidate
+
+Replaced untracked abandoned-start callbacks with `OperatorManager` ownership of
+startup/cleanup tasks and runtimes. Its shielded stop barrier rejects starts,
+drains pending initialization and command work, and closes journals before
+success. Convenience start/stop entry points share that owner in HA data. Native
+HA tests now overlap cancelled/ordinary startup with shutdown and cancelled stop
+waiting. Native evidence pending. Integration stop-event/unload wiring and explicit
+reload provisioning remain unfinished. No live HA changes or notifications.

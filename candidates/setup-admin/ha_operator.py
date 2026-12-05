@@ -62,38 +62,105 @@ class OperatorRuntime:
         await asyncio.shield(self._stopping)
 
 
-async def async_start_operator(hass, **bindings):
-    """Acquire storage in the executor, register only after successful completion.
+class OperatorManager:
+    """Loop-owned barrier for startup, abandoned cleanup and runtime shutdown."""
+    def __init__(self, hass):
+        self._hass = hass
+        self._pending = set()
+        self._runtimes = set()
+        self._stopping = False
+        self._stop_task = None
+        self._cleanup_failed = False
 
-    Cancelling startup never registers commands. If initialization is still
-    running, its completed state is closed by an executor cleanup callback.
-    The caller must retain/await the returned runtime's stop hook on unload.
-    """
-    # Snapshot mutable configuration before scheduling; providers stay server-owned.
-    frozen = dict(bindings)
-    for key in ('snapshot', 'bindings'):
-        if key in frozen:
-            frozen[key] = copy.deepcopy(frozen[key])
-    future = hass.async_add_executor_job(partial(initialize_operator, **frozen))
-    try:
-        state = await asyncio.shield(future)
-    except asyncio.CancelledError:
-        def abandoned(done):
-            if done.cancelled():
-                return
+    def _track(self, task):
+        self._pending.add(task)
+        def finished(done):
+            self._pending.discard(done)
+            if not done.cancelled():
+                done.exception()
+        task.add_done_callback(finished)
+        return task
+
+    async def _close(self, state):
+        try:
+            await self._hass.async_add_executor_job(state.close)
+        except BaseException:
+            self._cleanup_failed = True
+            raise
+
+    async def async_start(self, **bindings):
+        if self._stopping:
+            raise ValueError('Operator is stopping')
+        frozen = dict(bindings)
+        for key in ('snapshot', 'bindings'):
+            if key in frozen:
+                frozen[key] = copy.deepcopy(frozen[key])
+        slot = dict(abandoned=False, runtime=None)
+        async def start():
+            state = await self._hass.async_add_executor_job(partial(initialize_operator, **frozen))
+            if self._stopping or slot['abandoned']:
+                await self._close(state)
+                return None
             try:
-                orphan = done.result()
-            except Exception:
-                return
-            cleanup = hass.async_add_executor_job(orphan.close)
-            cleanup.add_done_callback(lambda task: None if task.cancelled() else task.exception())
-        future.add_done_callback(abandoned)
-        raise
-    try:
-        stop_bridge = ha_bridge.register(hass, state.controller)
-    except BaseException:
-        cleanup = hass.async_add_executor_job(state.close)
-        cleanup.add_done_callback(lambda task: None if task.cancelled() else task.exception())
-        await asyncio.shield(cleanup)
-        raise
-    return OperatorRuntime(hass, state, stop_bridge)
+                stop_bridge = ha_bridge.register(self._hass, state.controller)
+            except BaseException:
+                await self._close(state)
+                raise
+            runtime = OperatorRuntime(self._hass, state, stop_bridge)
+            slot['runtime'] = runtime
+            self._runtimes.add(runtime)
+            return runtime
+        task = self._track(asyncio.create_task(start()))
+        try:
+            runtime = await asyncio.shield(task)
+            if runtime is None:
+                raise ValueError('Operator startup stopped')
+            return runtime
+        except asyncio.CancelledError:
+            slot['abandoned'] = True
+            # The inner task may already have registered just before the caller's
+            # cancellation was delivered. Its runtime still belongs to this owner.
+            if slot['runtime'] is not None:
+                self._track(asyncio.create_task(slot['runtime'].async_stop()))
+            raise
+
+    async def async_stop(self):
+        """Reject starts immediately; drain all owned tasks before executor teardown.
+
+        Cancelling a waiter does not cancel this barrier. Reawait to establish
+        completion. Do not shut down HA's executor until this returns successfully.
+        """
+        self._stopping = True
+        if self._stop_task is None:
+            async def stop():
+                results = await asyncio.gather(*(r.async_stop() for r in self._runtimes), return_exceptions=True)
+                while self._pending:
+                    await asyncio.gather(*tuple(self._pending), return_exceptions=True)
+                if self._cleanup_failed or any(isinstance(v, BaseException) for v in results):
+                    raise ValueError('Operator cleanup incomplete')
+                self._runtimes.clear()
+            self._stop_task = asyncio.create_task(stop())
+        await asyncio.shield(self._stop_task)
+
+
+_MANAGER_KEY = 'whatsapp_cloud_setup_operator_manager'
+
+
+async def async_start_operator(hass, **bindings):
+    """Compatibility entry point using one tracked lifecycle owner per HA instance."""
+    manager = hass.data.get(_MANAGER_KEY)
+    if manager is None:
+        manager = hass.data[_MANAGER_KEY] = OperatorManager(hass)
+    if type(manager) is not OperatorManager:
+        raise ValueError('Operator lifecycle owner unavailable')
+    return await manager.async_start(**bindings)
+
+
+async def async_stop_operators(hass):
+    """Integration unload must await this before HA executor teardown."""
+    manager = hass.data.get(_MANAGER_KEY)
+    if manager is None:
+        return
+    if type(manager) is not OperatorManager:
+        raise ValueError('Operator lifecycle owner unavailable')
+    await manager.async_stop()

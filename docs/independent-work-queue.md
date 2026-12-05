@@ -945,3 +945,8 @@ or cloud-visible management method exists.
 - [ ] Track/drain cancelled startup cleanup before integration-wide executor
   teardown; the resource-owner callback is verified while HA remains running,
   not against teardown of the executor itself.
+- [x] Implement shared operator lifecycle ownership and a shutdown barrier for
+  pending/cancelled startup cleanup. Stops reject new starts and retain runtime
+  ownership until journals close. Native overlapping-start/stop tests pending.
+- [ ] Wire the barrier into actual integration unload/HA stop and explicitly
+  provision a fresh owner on reload; no installed bootstrap or stop hook yet.

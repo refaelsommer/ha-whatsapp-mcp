@@ -76,5 +76,48 @@ async def check_operator(hass, snapshot, bindings):
         await runtime.async_stop()
         assert runtime._state.journal.db is None
         reopened=RolloutJournal(path,snapshot,bindings,'arm64');reopened.close()
+        await ha_operator.async_stop_operators(hass)
+        await ha_operator.async_stop_operators(hass)
+        try:await ha_operator.async_start_operator(hass,**args)
+        except ValueError:pass
+        else:raise AssertionError('Stopped lifecycle owner accepted startup')
+        # Integration-wide stop must retain cancelled startup cleanup, rather
+        # than return while an executor callback can still need journal closure.
+        manager=ha_operator.OperatorManager(hass)
+        entered.clear();closed.clear();release.clear()
+        with patch('ha_operator.initialize_operator',slow_init):
+            pending=asyncio.create_task(manager.async_start(**args))
+            await asyncio.wait_for(entered.wait(),5)
+            pending.cancel()
+            try:await pending
+            except asyncio.CancelledError:pass
+            stopper=asyncio.create_task(manager.async_stop())
+            await asyncio.sleep(0)
+            assert not stopper.done() and not closed.is_set()
+            try:await manager.async_start(**args)
+            except ValueError:pass
+            else:raise AssertionError('Drain accepted startup')
+            stopper.cancel()
+            try:await stopper
+            except asyncio.CancelledError:pass
+            assert not manager._stop_task.done()
+            release.set()
+            await asyncio.wait_for(manager.async_stop(),5)
+            assert closed.is_set() and not manager._pending and not hass.data['websocket_api']
+        reopened=RolloutJournal(path,snapshot,bindings,'arm64');reopened.close()
+        # A non-cancelled start racing stop is rejected after its state closes.
+        manager=ha_operator.OperatorManager(hass)
+        entered.clear();closed.clear();release.clear()
+        with patch('ha_operator.initialize_operator',slow_init):
+            pending=asyncio.create_task(manager.async_start(**args))
+            await asyncio.wait_for(entered.wait(),5)
+            stopper=asyncio.create_task(manager.async_stop())
+            await asyncio.sleep(0);release.set()
+            try:await asyncio.wait_for(pending,5)
+            except ValueError:pass
+            else:raise AssertionError('Startup registered during shutdown')
+            await asyncio.wait_for(stopper,5)
+            assert closed.is_set() and not hass.data['websocket_api']
         assert sorted(p.name for p in stage.iterdir())==['.backup-review.lock']
+        print('HA operator shutdown barrier: cancelled startup cleanup drained, cancelled stop reawaited, late starts denied and racing start closed PASS')
     print('HA operator lifecycle: initialization failure/cancellation releases journal; no automatic consent/provider calls; drain before close and repeat stop PASS')

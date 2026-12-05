@@ -7465,3 +7465,19 @@ Local backup tests: 23 cases, 22 passed/one Linux-only skip; two package tests p
 Native SecureTar fixtures now check exact content and missing/size/hash denials in
 all plain/v2/v3, compressed/uncompressed modes, including the real bounded worker.
 Those new native cases are pending. Final recovery/installer work remains open.
+
+
+## Approved-hold native acceptance and fixture cleanup
+
+Native run `47494701662` passed ARM64 and AMD64, including the real journal/consent/
+parent-RPC approval correlation, inspection bracketing, and corrected private
+health review/preservation fixture. This verifies synthetic composition only;
+container provenance, recovery and live deployment remain separate requirements.
+
+Log inspection also found ResourceWarnings from the standby test helper: SQLite's
+transaction context manager does not close its independent read connection. The
+helper now uses `contextlib.closing`, retaining the assertion that the standby
+intent is committed before dispatch. Fifteen standby tests and six approval-
+observation tests pass locally. A follow-up native run must verify warning removal;
+the previous green result alone does not establish leak-free test execution.
+Required-content encrypted-backup validation remains running in `47494963872`.

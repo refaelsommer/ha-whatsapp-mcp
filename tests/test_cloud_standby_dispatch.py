@@ -1,3 +1,4 @@
+from contextlib import closing
 import concurrent.futures
 import json
 from pathlib import Path
@@ -46,7 +47,7 @@ class StandbyDispatchTests(unittest.TestCase):
             self.calls.append(dict(body))
             if body['operation'] == 'standby':
                 # An independent connection must see the committed claim before I/O.
-                with sqlite3.connect(self.directory/'rollout.sqlite3') as db:
+                with closing(sqlite3.connect(self.directory/'rollout.sqlite3')) as db:
                     phase = db.execute('SELECT phase FROM standby_intents WHERE request_id=?',
                                        (body['request_id'],)).fetchone()[0]
                 self.assertEqual(phase, 'claimed')

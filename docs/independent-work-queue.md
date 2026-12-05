@@ -1903,3 +1903,9 @@ limits](ha-cloud-implementation-plan.md#required-recovery-content-verification--
 Local backup checks pass (23 cases, one Linux skip), plus two package checks.
 Native encrypted-format/content tests are queued; deriving a complete quiescent
 state inventory and proving restore compatibility remain required before rollout.
+
+
+Approved-hold composition and private health review passed both architectures in
+`47494701662`. A test-only SQLite read-connection leak observed in those logs is
+fixed; 21 related local tests pass, native warning-removal verification remains.
+[Evidence limits](ha-cloud-implementation-plan.md#approved-hold-native-acceptance-and-fixture-cleanup).

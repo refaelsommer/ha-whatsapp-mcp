@@ -1,0 +1,174 @@
+"""Private-file backup verification; never extract, restore or authorize rollout.
+
+Requires pinned SecureTar in the operator environment. Limits are checked before
+and after reads; a hosting worker must separately enforce hard CPU/memory/wall
+limits, because a cooperative deadline cannot interrupt blocked filesystem I/O.
+"""
+from contextlib import ExitStack
+import gzip
+import hashlib
+from importlib.metadata import version
+import json
+import math
+import os
+from pathlib import Path, PurePosixPath
+import re
+import stat
+import tarfile
+import time
+
+from cloud_artifact_check import COMPONENTS
+from cloud_rollout_journal import identifier
+from supervisor_job_protocol import _unique
+
+
+class BackupArchiveError(ValueError):
+    pass
+
+
+class _CheckedReader:
+    def __init__(self,source,check,consume=None):
+        self.source,self.check,self.consume=source,check,consume
+    def read(self,size):
+        self.check()
+        # Refuse giant PAX/header allocations and unbounded library reads.
+        if type(size) is not int or not 0<=size<=2*1024*1024: raise ValueError()
+        data=self.source.read(size)
+        self.check()
+        if self.consume is not None:self.consume(len(data))
+        return data
+    def seek(self,*args):
+        self.check();result=self.source.seek(*args);self.check();return result
+    def tell(self):return self.source.tell()
+
+
+def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=None,
+                          max_archive_bytes=2_000_000_000,max_plaintext_bytes=4_000_000_000,
+                          max_members=100000,timeout=120,monotonic=time.monotonic):
+    """Verify a caller-bound private copy without opening any other source.
+
+    Expected hash and role identities must come from trusted acquisition/state;
+    this function cannot authenticate their origin. Input is retained unchanged.
+    No plaintext paths, names, passwords or raw metadata leave the function.
+    """
+    try:
+        from securetar import SecureTarDecryptStream, SecureTarHeader, SecureTarRootKeyContext
+        if version('securetar')!='2026.10.0':raise ValueError()
+        if (not identifier(backup_slug) or type(bindings) is not dict or set(bindings)!=set(COMPONENTS)
+                or type(expected_sha256) is not str or re.fullmatch('[a-f0-9]{64}',expected_sha256) is None
+                or (password is not None and (type(password) is not str or not 0<len(password)<=4096))):raise ValueError()
+        for value,upper in ((max_archive_bytes,2**40),(max_plaintext_bytes,2**40),(max_members,1000000)):
+            if type(value) is not int or not 0<value<=upper:raise ValueError()
+        if type(timeout) not in (int,float) or not math.isfinite(timeout) or not 0<timeout<=300:raise ValueError()
+        bound={}
+        for role,item in bindings.items():
+            if (type(item) is not dict or set(item)!={'slug','version'} or not identifier(item['slug'])
+                    or type(item['version']) is not str or re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.+-]{0,127}',item['version']) is None):raise ValueError()
+            bound[role]=dict(item)
+        if len({v['slug'] for v in bound.values()})!=3:raise ValueError()
+        started=last=monotonic()
+        def check():
+            nonlocal last
+            now=monotonic()
+            if (type(now) not in (int,float) or not math.isfinite(now)
+                    or not 0<=started<=last<=now<=started+timeout):raise ValueError()
+            last=now
+        check()
+        path=Path(path)
+        if not path.is_absolute() or path!=path.resolve(strict=True):raise ValueError()
+        def identity(info):
+            return (info.st_dev,info.st_ino,info.st_size,info.st_mode,info.st_uid,info.st_nlink,info.st_mtime_ns,info.st_ctime_ns)
+        initial=path.lstat()
+        if (not stat.S_ISREG(initial.st_mode) or initial.st_uid!=os.geteuid()
+                or stat.S_IMODE(initial.st_mode)!=0o600 or initial.st_nlink!=1
+                or not 0<initial.st_size<=max_archive_bytes):raise ValueError()
+        plain_bytes=members=0
+        def consume(count):
+            nonlocal plain_bytes
+            plain_bytes+=count
+            if plain_bytes>max_plaintext_bytes:raise ValueError()
+        def name(member):
+            nonlocal members
+            members+=1
+            if members>max_members or '\\' in member.name or '\0' in member.name:raise ValueError()
+            value=PurePosixPath(member.name)
+            if value.is_absolute() or '..' in value.parts or not (member.isfile() or member.isdir()):raise ValueError()
+            return str(value)
+        with os.fdopen(os.open(path,os.O_RDONLY|os.O_NOFOLLOW),'rb') as source:
+            if identity(os.fstat(source.fileno()))!=identity(initial):raise ValueError()
+            def hash_file():
+                source.seek(0);digest=hashlib.sha256();total=0
+                while True:
+                    check();chunk=source.read(65536);check()
+                    if not chunk:break
+                    total+=len(chunk)
+                    if total>initial.st_size:raise ValueError()
+                    digest.update(chunk)
+                if total!=initial.st_size or digest.hexdigest()!=expected_sha256:raise ValueError()
+                source.seek(0)
+            hash_file()
+            with tarfile.open(fileobj=_CheckedReader(source,check),mode='r:') as outer:
+                entries={}
+                for member in outer:
+                    key=name(member)
+                    if key in entries:raise ValueError()
+                    entries[key]=member
+                meta=entries.get('backup.json')
+                if meta is None or not meta.isfile() or not 0<meta.size<=1024*1024:raise ValueError()
+                with outer.extractfile(meta) as stream:
+                    data=json.loads(stream.read(meta.size).decode('utf-8'),object_pairs_hook=_unique,
+                        parse_constant=lambda _:(_ for _ in ()).throw(ValueError()))
+                if (type(data) is not dict or data.get('slug')!=backup_slug
+                        or type(data.get('protected')) is not bool or type(data.get('compressed')) is not bool
+                        or data.get('version') not in (1,2) or type(data.get('version')) is not int
+                        or (password is not None)!=data['protected'] or type(data.get('addons')) is not list):raise ValueError()
+                apps={}
+                for app in data['addons']:
+                    if type(app) is not dict or not identifier(app.get('slug')) or app['slug'] in apps:raise ValueError()
+                    apps[app['slug']]=app.get('version')
+                if any(apps.get(item['slug'])!=item['version'] for item in bound.values()):raise ValueError()
+                root_key=SecureTarRootKeyContext(password) if password is not None else None
+                results={}
+                for role,item in bound.items():
+                    check()
+                    key=item['slug']+'.tar'+('.gz' if data['compressed'] else '')
+                    member=entries.get(key)
+                    if member is None or not member.isfile() or member.size<=0:raise ValueError()
+                    with ExitStack() as stack:
+                        raw=stack.enter_context(outer.extractfile(member))
+                        checked=_CheckedReader(raw,check)
+                        cipher=None
+                        if root_key is not None:
+                            cipher=SecureTarHeader.from_bytes(checked).version
+                            checked.seek(0)
+                            decoded=stack.enter_context(SecureTarDecryptStream(checked,ciphertext_size=member.size,root_key_context=root_key))
+                        else:decoded=checked
+                        plain=stack.enter_context(gzip.GzipFile(fileobj=decoded,mode='rb')) if data['compressed'] else decoded
+                        bounded=_CheckedReader(plain,check,consume)
+                        seen=set();files=0;file_bytes=0
+                        with tarfile.open(fileobj=bounded,mode='r|') as inner:
+                            for part in inner:
+                                key=name(part)
+                                if key in seen:raise ValueError()
+                                seen.add(key)
+                                if part.isfile():
+                                    files+=1;size=0
+                                    with inner.extractfile(part) as content:
+                                        while chunk:=content.read(65536):check();size+=len(chunk)
+                                    if size!=part.size:raise ValueError()
+                                    file_bytes+=size
+                        # Consume trailers/final ciphertext frames even after tar EOF.
+                        while bounded.read(65536):pass
+                        if files==0:raise ValueError()
+                        results[role]=dict(version=item['version'],files=files,file_bytes=file_bytes,
+                            cipher_version=cipher)
+            hash_file()
+            if identity(os.fstat(source.fileno()))!=identity(initial) or identity(path.lstat())!=identity(initial):raise ValueError()
+        check()
+        return dict(result='bound_archive_read_verified',archive_sha256=expected_sha256,
+            archive_bytes=initial.st_size,plaintext_bytes=plain_bytes,components=results,
+            authenticated_encryption_verified=all(v['cipher_version']==3 for v in results.values()),
+            source_authenticated=False,recovery_verified=False,execution_authorized=False,
+            plaintext_written=False)
+    except Exception:
+        raise BackupArchiveError('Bound backup archive unavailable or inconsistent') from None

@@ -5049,3 +5049,18 @@ and cannot promote a first-member/password check to recovery readiness. The
 resource-bounded production verifier, real backup provenance and approved restore
 acceptance remain unfinished. Existing bridge, private-review and TLS checks also
 passed in that run. No deployed configuration or live backup access changed.
+
+### Bound archive verifier core implemented
+
+Added a private-file verifier using the pinned SecureTar library, expected archive
+hash and exact three-app metadata bindings. It validates every required inner
+archive through EOF/trailers without plaintext extraction, rejects unsafe and
+ambiguous members, distinguishes authenticated v3 from legacy/plain data, and
+checks input/hash/identity stability. Byte/member/cooperative-time limits reject
+oversized or slow reads; an isolated worker with hard limits remains necessary.
+
+Expanded the native format fixture to exercise the actual verifier across all
+six supported fixture profiles, wrong passwords, corrupted/truncated ciphertext,
+bad hashes, unsafe/missing/duplicate members, input permissions and limits. Local
+syntax checks pass; this core has not yet passed native execution. It has no live
+entrypoint, credentials, download, restore or execution authority.

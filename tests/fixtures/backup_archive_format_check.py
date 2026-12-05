@@ -8,10 +8,14 @@ import hashlib
 from importlib.metadata import version
 import io
 import json
+import os
 from pathlib import Path
 import random
 import tarfile
 import tempfile
+import sys
+sys.path.insert(0,'/verification/scripts')
+from cloud_backup_archive import verify_backup_archive, BackupArchiveError
 
 from securetar import SecureTarArchive, SecureTarFile
 
@@ -74,6 +78,15 @@ def damage(source,target,*,truncate=False):
 def main():
     assert version('securetar')=='2026.10.0'
     payload=random.Random(1248).randbytes(1024*1024)
+    bindings={role:dict(slug=role,version='fixture') for role in ROLES}
+    def verify(path,**kwargs):
+        path.chmod(0o600)
+        return verify_backup_archive(path,'fixture',bindings,hashlib.sha256(path.read_bytes()).hexdigest(),**kwargs)
+    def denied(path,**kwargs):
+        try:verify(path,**kwargs)
+        except BackupArchiveError as error:
+            assert str(error)=='Bound backup archive unavailable or inconsistent'
+        else:raise AssertionError('Invalid archive accepted')
     with tempfile.TemporaryDirectory(prefix='backup-format-') as directory:
         root=Path(directory)
         for mode,protected,cipher in (('plain',False,3),('v2',True,2),('v3',True,3)):
@@ -81,6 +94,15 @@ def main():
                 path=root/(mode+('-gz' if compressed else '')+'.tar')
                 create(path,payload,protected=protected,compressed=compressed,cipher=cipher)
                 read_payloads(path,payload,protected=protected,compressed=compressed)
+                report=verify(path,password=PASSWORD if protected else None)
+                assert report['authenticated_encryption_verified']==(protected and cipher==3)
+                assert not report['recovery_verified'] and not report['execution_authorized']
+                assert not report['plaintext_written']
+                assert all(row['file_bytes']==len(payload) for row in report['components'].values())
+                assert PASSWORD not in json.dumps(report)
+                denied(path,password=PASSWORD if protected else None,max_plaintext_bytes=1024)
+                denied(path,password=PASSWORD if protected else None,max_members=1)
+                if protected:denied(path,password='wrong-synthetic-password')
                 if protected and compressed:
                     assert validates(path)==[True]*3
                     assert validates(path,password='wrong-synthetic-password')==[False]*3
@@ -91,10 +113,46 @@ def main():
             assert validates(target)==[True,False,True]
             # All initial frames remain intact: a password-only check passes.
             assert validates(target,basic=True)==[True]*3
+            denied(target,password=PASSWORD)
+        denied(good,password=PASSWORD,max_archive_bytes=1)
+        denied(good,password=PASSWORD,monotonic=iter((0,0,301)).__next__)
+        try:verify_backup_archive(good,'fixture',bindings,'0'*64,password=PASSWORD)
+        except BackupArchiveError:pass
+        else:raise AssertionError('Wrong archive hash accepted')
+        good.chmod(0o644)
+        try:verify_backup_archive(good,'fixture',bindings,hashlib.sha256(good.read_bytes()).hexdigest(),password=PASSWORD)
+        except BackupArchiveError:pass
+        else:raise AssertionError('Non-private archive accepted')
+        good.chmod(0o600)
+        malformed=root/'malformed.tar'
+        for mode in ('missing','duplicate','traversal','link','metadata'):
+            with tarfile.open(good,'r:') as original,tarfile.open(malformed,'w',format=tarfile.PAX_FORMAT) as output:
+                for member in original:
+                    key=member.name.removeprefix('./')
+                    if mode=='missing' and key=='person-b.tar.gz':continue
+                    raw=original.extractfile(member).read()
+                    if mode=='metadata' and key=='backup.json':
+                        raw=raw.replace(b'"slug": "fixture"',b'"slug": "fixture", "slug": "fixture"')
+                    item=copy.copy(member);item.size=len(raw)
+                    output.addfile(item,io.BytesIO(raw))
+                    if mode=='duplicate' and key=='backup.json':output.addfile(item,io.BytesIO(raw))
+                if mode in ('traversal','link'):
+                    item=tarfile.TarInfo('../outside' if mode=='traversal' else 'link')
+                    if mode=='link':item.type=tarfile.SYMTYPE;item.linkname='backup.json'
+                    output.addfile(item)
+            denied(malformed,password=PASSWORD)
+        alias=root/'alias.tar'
+        alias.symlink_to(good)
+        denied(alias,password=PASSWORD)
+        alias.unlink()
+        os.link(good,alias)
+        denied(good,password=PASSWORD)
+        alias.unlink()
         # The fixture never extracts plaintext contents into the filesystem.
-        assert len(list(root.iterdir()))==8
+        assert len(list(root.iterdir()))==9
         assert all(p.is_file() and p.suffix=='.tar' for p in root.iterdir())
     assert not root.exists()
+    print('Bound backup verifier: all required payloads, private input/hash, expansion/member/deadline limits and generic failures PASS')
     print('Pinned SecureTar: plain/v2/v3 compressed/uncompressed three-app reads, wrong password, second-member corruption/truncation and fixture cleanup PASS')
 
 

@@ -894,3 +894,9 @@ or cloud-visible management method exists.
 - [ ] Implement the production bounded archive verifier using the tested library,
   then wire independently approved recovery evidence. No real backup, password
   or restore access was involved in format conformance.
+- [ ] Verify the new archive verifier core natively. It binds a private regular
+  input to the caller's expected hash, checks all three app versions and streams
+  complete plaintext/ciphertext without extraction. Limits are cooperative;
+  hard resource enforcement and live provenance remain to integrate. Synthetic
+  cases include damaged archives, unsafe/duplicate members, bad hashes, input
+  permissions, expansion/member/time limits and no plaintext output files.

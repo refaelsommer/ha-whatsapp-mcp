@@ -2441,3 +2441,30 @@ It compares independently hashed payload bytes and removes its temporary fixture
 archives. Native run `47455391260` passed on `95295a2` for AMD64 and ARM64,
 including explicit fixture PASS markers. No real backup/password was used. This
 confirms the chosen library behavior, not production recovery readiness.
+
+### Archive verifier core (uninstalled, native checks pending)
+
+`cloud_backup_archive.verify_backup_archive` reads a caller-selected private
+regular file (owner-only mode 0600, single link, no symlink path) using the pinned
+SecureTar 2026.10.0 library. Callers supply its expected SHA-256, exact backup slug
+and three baseline app slug/version bindings. The function checks the hash before
+and after validation and compares file identity, size, ownership/mode and change
+timestamps. It does not download, delete or modify the input.
+
+It requires matching backup metadata and all required inner archives, rejects
+duplicate/traversing/link members, and reads every required regular payload plus
+remaining gzip/ciphertext trailers. Metadata/app names and plaintext never appear
+in results or errors. Decrypted data is streamed in memory, never extracted.
+Authenticated-encryption evidence is reported only when all required members are
+v3; legacy/plain reads do not acquire that claim. A successful result still sets
+source authentication, recovery and execution to false. Valid tar contents do not
+prove that the app can restore, log in or recover its operational state.
+
+Input size, total expanded bytes and member count are capped. Reads reject oversized
+allocation requests, and a monotonic deadline is checked around I/O. This is a
+**cooperative** core: a hosting process must impose hard wall/CPU/memory limits
+before live use, since blocked filesystem calls cannot be interrupted by these
+checks. Source/key acquisition, durable evidence binding and isolated worker
+lifecycle remain unfinished. No passwords are accepted via argv or an exposed API;
+this library takes an in-memory argument from trusted operator code. Memory
+zeroization is not claimed.

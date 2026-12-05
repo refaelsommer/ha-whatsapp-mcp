@@ -13,7 +13,15 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - run: sudo python3 tests/single_app/check_workers.py
+      - name: Exercise worker recovery under separate Linux users
+        run: |
+          fixture=$(mktemp -d)
+          trap 'rm -rf "$fixture"' EXIT
+          chmod 755 "$fixture"
+          mkdir -p "$fixture/tests"
+          cp -R whatsapp_mcp "$fixture/"
+          cp -R tests/single_app "$fixture/tests/"
+          sudo env PYTHONDONTWRITEBYTECODE=1 python3 "$fixture/tests/single_app/check_workers.py"
       - run: python3 tests/single_app/check_restore.py
       - run: python3 tests/single_app/check_cloud_catalog.py
       - run: python3 tests/single_app/check_listener.py

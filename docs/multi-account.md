@@ -2,12 +2,16 @@
 
 **Goal:** one entry under Home Assistant Settings → Apps. Open Web UI lists up to ten named WhatsApp accounts, their connection state and gateway health. Add account starts a dedicated worker and shows its protected pairing QR. Each worker is a separate process inside the app. An app update restarts all local workers.
 
+The new app must also let Dot read observed emoji reactions on an individual approved message for both migrated accounts through the shared tunnel.
+
 ## Implementation and acceptance
 
 - [x] Start a persistent, bounded account registry with stable references, transactional allocation and repeatable add requests. The registry is a local candidate.
 - [ ] Integrate the registry with admin ingress. Show worker health separately from WhatsApp login and tunnel connectivity. Support pairing, retry and recovery without exposing QR or tokens through cloud tools.
 - [ ] Supervise one process per account with separate credentials, database, storage, policy and job ownership. Test crashes, concurrent setup, restart, disk pressure and the ten-account limit.
 - [ ] Pair a test account and verify account isolation for reads, writes, invocation aliases, polls and private Drive transfers. Test a wrong-account request and an ambiguous or missing account reference.
+- [ ] Integrate the existing read-only `message_reactions` candidate into the new worker image, enable observation only for approved chats, and expose the tool on each account’s authorized route. Preserve the exact Unicode sequence and message identity, including skin-tone modifiers.
+- [ ] Have Dot verify both routes against known reactions in approved test chats. Check reaction replacement and removal, account and chat isolation, and the shopping example (👍🏻 purchased, 😢 unavailable). An empty observed result means the automation has no evidence of either state. Reading reactions never authorizes adding or removing one.
 - [ ] Back up existing workers and verify a restore before switching either account. Reserve the original two references during migration. Preserve deployment-specific names, sessions, allowlists, webhook mappings, outstanding jobs and receipts. Stop each old worker before opening its database with its replacement. Keep a rollback copy and avoid replaying completed sends.
 - [ ] Bind cloud requests to an authorized account on a shared tunnel. Verify both original identities independently with Dot before retiring either legacy route.
 - [ ] After owner acceptance and rollback review, retire the old apps and redundant tunnel. Publish installation, upgrade, rollback and account-onboarding instructions with generic names.

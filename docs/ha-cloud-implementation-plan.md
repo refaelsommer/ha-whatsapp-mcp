@@ -8689,3 +8689,6 @@ Person B’s authenticated HA catalog now includes list_messages, message_contex
 For Person A, the 0.1.41 release passed image integrity and provenance checks on arm64 and amd64. An offline integration check loaded the staged 11-tool policy against the matching backend catalog and verified that text editing is scoped to exactly three approved chats. After confirmed delivery and Drive deletion, HA activated Person A 0.1.41 and automatic updates were restored. Authenticated discovery verified 11 tools on A and 10 on B. The additional A tool is restricted text editing. A private plugin refresh was requested.
 
 **December 5 cloud catalog acceptance — passed.** Dot independently discovered `list_messages`, `message_context`, `group_info`, `typing`, and `send_message` on both accounts. It also discovered `edit_message` on Person A and verified its absence on Person B. This check used tool discovery only and performed no chat reads, sends, or edits.
+
+
+The single-app migration now includes read-only `message_reactions` for both accounts. Build integration, scoped grants, and cloud acceptance are tracked in the [multi-account plan](multi-account.md). Dot reported that neither current plugin exposes the tool.

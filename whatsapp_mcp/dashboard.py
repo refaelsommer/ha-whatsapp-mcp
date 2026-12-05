@@ -69,7 +69,7 @@ class Handler(BaseHTTPRequestHandler):
             rows = []
             for ref, name in accounts:
                 rows.append(f'<article><h2>{escape(name)}</h2><p>{ref} · {statuses[ref]}</p>'
-                            f'<a href="pair/{ref}">Open pairing QR</a></article>')
+                            f'<a href="setup/{ref}">View account</a></article>')
             form = ''
             used = {ref for ref, _ in accounts}
             available = SLOTS[2:] if self.server.accounts.reserve_legacy else SLOTS
@@ -84,6 +84,30 @@ main{{max-width:760px;margin:auto;padding:clamp(16px,5vw,48px)}}article,form{{ba
 h1,h2{{margin:.3em 0}}label,input{{display:block}}input,button{{padding:10px;border:1px solid #93aa9e;border-radius:6px;margin-top:8px;font:inherit;max-width:100%}}
 button{{background:#12523d;color:white}}a{{color:#12523d}}</style><main><h1>WhatsApp accounts</h1>
 <p>Dashboard running · {self.server.tunnel.status() if self.server.tunnel else "Shared tunnel disabled"} · {len(accounts)} of 10 account slots used</p>{''.join(rows)}{form}</main></html>''')
+        if self.path.startswith('/setup/'):
+            ref = self.path.removeprefix('/setup/')
+            name = dict(self.server.accounts.list()).get(ref)
+            if ref not in SLOTS or name is None:
+                return self.reply(404, 'Unknown account')
+            state = account_health(ref, self.server.workers.running.get(ref))
+            refresh = '<meta http-equiv="refresh" content="5">'
+            if state == 'Logged in':
+                refresh = ''
+                content = '<p>This account is linked.</p>'
+            elif state == 'Awaiting QR scan':
+                content = (f'<p>On your phone, open WhatsApp → Linked devices → Link a device.</p>'
+                           f'<img src="../pair/{ref}" alt="WhatsApp pairing QR code">')
+            elif state == 'Signed out':
+                content = '<p>WhatsApp has ended the pairing session.</p>'
+            else:
+                content = '<p>Waiting for WhatsApp. This page checks again automatically.</p>'
+            return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">{refresh}
+<title>{escape(name)} · WhatsApp accounts</title><style>
+body{{margin:0;background:#f4f7f5;color:#17392f;font:16px system-ui}}
+main{{max-width:540px;margin:auto;padding:24px}}img{{display:block;width:100%;max-width:360px;height:auto}}
+a{{color:#12523d}}</style><main><a href="../">All accounts</a>
+<h1>{escape(name)}</h1><p>{state}</p>{content}</main></html>''')
         prefix = '/pair/'
         ref = self.path[len(prefix):] if self.path.startswith(prefix) else None
         if ref not in SLOTS or ref not in dict(self.server.accounts.list()):
@@ -120,6 +144,6 @@ button{{background:#12523d;color:white}}a{{color:#12523d}}</style><main><h1>What
         except (KeyError, ValueError):
             return self.reply(400, 'Unable to add account. Reload and check available slots.')
         self.send_response(303)
-        self.send_header('Location', 'pair/' + ref)
+        self.send_header('Location', 'setup/' + ref)
         self.send_header('Cache-Control', 'no-store')
         self.end_headers()

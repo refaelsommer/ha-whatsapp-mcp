@@ -26,6 +26,7 @@ jobs:
       - run: python3 tests/single_app/check_restore.py
       - run: python3 tests/single_app/check_cloud_catalog.py
       - run: python3 tests/single_app/check_listener.py
+      - run: python3 tests/single_app/check_onboarding.py
   packaged:
     strategy:
       matrix:

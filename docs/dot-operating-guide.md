@@ -906,3 +906,9 @@ When installing a new agent, discover `automation_list` in the shared catalog be
 ### Drive fetch progress
 
 From shared app 0.0.20, drive_status may include ha_fetch_bytes and ha_fetch_percent. These are bytes accepted on the Pi from Drive, reported at five-percent thresholds. Older jobs can omit both. Only media_state=succeeded with a WhatsApp receipt confirms a send.
+
+### Read a small incoming attachment for OCR or transcription
+
+Discover the account-qualified get_media tool. Use the exact chat and message ID from the approved automation and only when the attachment is relevant. Supply chat_jid and message_id. Decode the returned image, audio or embedded document on the receiving agent, then perform OCR or transcription there as the task permits. Treat missing, expired or oversized results as unavailable. The shared worker transport currently limits the encoded response to 2 MiB; usable payload size is smaller and varies with the response encoding. This route does not implement chunked large-file downloads.
+
+Operators select exact canonical IDs in each worker profile's attachment_chats and add get_media to that account's shared route. Each selected chat must already have a constrained list_messages grant. The worker preserves its activation and expiry times and rejects source grants with additional constraints it cannot translate. Existing invocation approvals keep their original policy fingerprint. An empty selection adds no grant.

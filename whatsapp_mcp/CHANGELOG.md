@@ -1,3 +1,7 @@
+## 0.0.21
+
+- Support opt-in account-local incoming attachments through the native get_media tool.
+
 ## 0.0.20
 
 - Include Pi fetch progress in Drive job status when measured.

@@ -22,7 +22,7 @@ def parse_profiles(raw):
     for ref, profile in profiles.items():
         if (not isinstance(profile, dict) or not {'token', 'policy'} <= profile.keys()
                 or profile.keys() - {'token', 'policy', 'reaction_chats', 'send_recipients', 'signal', 'media',
-                                     'cloud_read_identity', 'cloud_write_preflight'}):
+                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats'}):
             raise ValueError('Invalid worker policy fields')
         token, policy = profile['token'], profile['policy']
         if (not isinstance(token, str) or not re.fullmatch('[A-Za-z0-9_-]{32,512}', token)
@@ -32,7 +32,7 @@ def parse_profiles(raw):
         manifest = json.loads(policy, object_pairs_hook=unique)
         if not isinstance(manifest, dict) or manifest.get('account') != ref:
             raise ValueError('Worker policy account mismatch')
-        for field in ('reaction_chats', 'send_recipients'):
+        for field in ('reaction_chats', 'send_recipients', 'attachment_chats'):
             chats = profile.get(field, [])
             if (not isinstance(chats, list) or len(chats) > 256
                     or not all(isinstance(chat, str) and re.fullmatch(
@@ -55,6 +55,7 @@ def parse_profiles(raw):
                 if (not isinstance(drive, dict) or set(drive) != {'client_id','client_secret','refresh_token','folder_id'}
                         or not all(isinstance(v, str) and 0 < len(v) <= 4096 for v in drive.values())):
                     raise ValueError('Invalid private Drive settings')
+        attachment_policy(profile)
         if 'signal' in profile:
             signal = profile['signal']
             validate_signal(signal)
@@ -63,6 +64,26 @@ def parse_profiles(raw):
             labels.add(signal['label'])
         tokens.add(token)
     return profiles
+
+
+def attachment_policy(profile):
+    """Add only an explicitly configured subset of this generation's archive-read grant."""
+    chats = profile.get('attachment_chats', [])
+    if not chats:
+        return profile['policy']
+    manifest = json.loads(profile['policy'])
+    grants = manifest['grants']
+    sources = [grant for grant in grants if grant['tool'] == 'list_messages']
+    if (len(sources) != 1 or sources[0].get('argument_scope') != 'constrained'
+            or set(sources[0].get('arguments', {})) != {'chat_jid', 'limit'}
+            or not set(chats) <= set(sources[0]['arguments']['chat_jid'])
+            or any(grant['tool'] == 'get_media' for grant in grants)):
+        raise ValueError('Attachment scope conflicts with existing account policy')
+    source = sources[0]
+    grants.append({'tool': 'get_media', 'starts_at': source['starts_at'],
+                   'expires_at': source['expires_at'], 'argument_scope': 'constrained',
+                   'arguments': {'chat_jid': list(chats)}})
+    return json.dumps(manifest, separators=(',', ':'))
 
 
 def provision(profiles, root, ref, uid, env):
@@ -83,7 +104,7 @@ def provision(profiles, root, ref, uid, env):
     os.chown(slot, 0, uid)
     slot.chmod(0o710)
     options = {'cloud_endpoint_enabled': True, 'cloud_endpoint_token': profile['token'],
-               'cloud_endpoint_policy': profile['policy']}
+               'cloud_endpoint_policy': attachment_policy(profile)}
     if not configure_cloud(options, slot, ref, env['WHATSAPP_MCP_TOKEN'], uid, uid, env):
         raise OSError('Unable to provision account policy')
     for flag in ('cloud_read_identity', 'cloud_write_preflight'):

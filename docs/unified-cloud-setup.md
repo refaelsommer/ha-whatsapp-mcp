@@ -1231,6 +1231,19 @@ not create consent, dispatch standby, resume workers or change WhatsApp scope.
 This lifecycle method is not yet exposed as a user action or wired into final
 rollout execution; callers must use the approved phase inspection first.
 
+`RolloutPhaseInspection.prepare_replacement_standby(backup, client, callbacks,
+token)` composes the existing checks for trusted operator lifecycle code. It
+requires the callback group to use the same journal file and approval, verifies
+backup/held continuity with exactly one replacement supervision ticket, verifies
+the replacement identity in its permitted rollout phase, and rechecks consent
+within a shared 30-second wall/monotonic budget. It then switches the callback
+and returns a `StandbyDispatch` bound to that replacement. Preparation itself
+sends no request and creates no standby intent. Retain the returned dispatcher:
+its existing `dispatch`/`reconcile` methods own durable request recording and
+retry handling. A failed preparation requires inspection of existing state;
+do not rebind callbacks or reconstruct dispatchers to retry a possible write.
+This internal composition is not yet connected to the HA action or executor.
+
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.
 Pass the original `inspection_directory`/`inspection_digest` and the target

@@ -293,6 +293,39 @@ class RolloutPhaseInspection:
         except Exception:
             raise ValueError('Backup and held-state continuity unavailable or changed') from None
 
+    def prepare_replacement_standby(self, backup, client, callbacks, token):
+        """Bind the verified replacement to the existing durable dispatch path.
+
+        Does not send standby. Retain the returned dispatcher and use its normal
+        dispatch/reconcile lifecycle; never reconstruct it to retry a write.
+        """
+        from cloud_standby_callbacks import StandbyCallbacks
+        from cloud_standby_dispatch import StandbyDispatch
+        import time
+        try:
+            with self._journal.lock:
+                if type(callbacks) is not StandbyCallbacks or callbacks._approval!=backup.approval:raise ValueError()
+                from cloud_account_observation import _time
+                started=_time(backup.consent.clock)
+                tick=time.monotonic()
+                database=next(row[2] for row in self._journal.db.execute('PRAGMA database_list') if row[1]=='main')
+                if (Path(callbacks._directory)/'rollout.sqlite3').resolve(strict=True)!=Path(database).resolve(strict=True):raise ValueError()
+                # The replacement owns one supervision ticket until its workers
+                # stop. Other components must already be held with no work.
+                evidence=self.inspect_backup_continuity(backup,token,supervised_roles=(client.account,))
+                replacement=self.inspect_replacement_parent(backup,client)
+                if (evidence.get('backup_metadata_continuity_verified') is not True
+                        or evidence.get('backup_maintenance_baseline_matched') is not True
+                        or evidence.get('execution_authorized') is not False):raise ValueError()
+                backup.private_record()  # Consent gate before callback mutation.
+                if (not 0<=_time(backup.consent.clock)-started<=30
+                        or not 0<=time.monotonic()-tick<=30):raise ValueError()
+                callbacks.replace_parent(replacement,previous_runtime=client._runtime)
+                return StandbyDispatch(self._journal,backup.approval,backup.consent,
+                    replacement.account,replacement.profile,replacement._runtime,replacement.request)
+        except Exception:
+            raise ValueError('Replacement standby preparation unavailable; inspect existing state') from None
+
 
 def initialize_inspection_configuration(directory, configuration, *, snapshot, bindings, platform):
     """Exclusively persist the reviewed descriptor; return its non-secret SHA-256.

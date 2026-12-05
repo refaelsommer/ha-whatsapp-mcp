@@ -300,6 +300,42 @@ class OperatorInspectionConfigTests(unittest.TestCase):
                     inspect.assert_not_called()
             self.assertEqual(journal.status(),saved)
 
+    def test_replacement_preparation_composes_evidence_callback_and_durable_dispatch_without_send(self):
+        from cloud_backup_operation import ApprovedBackupOperation
+        from cloud_standby_callbacks import StandbyCallbacks
+        from cloud_standby_transport import StandbyClient
+        from cloud_rollout_consent import RolloutConsent
+        from cloud_rollout_executor import MaintenanceApproval
+        from cloud_operator_inspection_config import RolloutPhaseInspection
+        journal,_,target=self.phase_fixture();provider=RolloutPhaseInspection(self.config,target,journal)
+        backup=object.__new__(ApprovedBackupOperation)
+        backup.approval=MaintenanceApproval('fixture',journal.fingerprint,'recovery',900,1500,True)
+        backup.consent=RolloutConsent(journal,clock=lambda:1000)
+        backup.private_record=Mock(return_value={'private':'baseline'})
+        callbacks=object.__new__(StandbyCallbacks);callbacks._approval=backup.approval
+        callbacks._directory=Path(next(row[2] for row in journal.db.execute('PRAGMA database_list') if row[1]=='main')).parent
+        callbacks.replace_parent=Mock()
+        transport=Mock()
+        client=StandbyClient('person-a','a'*64,'c'*32,transport);client._runtime='d'*64
+        replacement=StandbyClient('person-a','b'*64,'c'*32,transport);replacement._runtime='e'*64
+        evidence=dict(backup_metadata_continuity_verified=True,backup_maintenance_baseline_matched=True,execution_authorized=False)
+        with patch.object(provider,'inspect_backup_continuity',return_value=evidence) as inspect, \
+             patch.object(provider,'inspect_replacement_parent',return_value=replacement):
+            dispatcher=provider.prepare_replacement_standby(backup,client,callbacks,'private-token')
+            inspect.assert_called_once_with(backup,'private-token',supervised_roles=('person-a',))
+            callbacks.replace_parent.assert_called_once_with(replacement,previous_runtime='d'*64)
+            self.assertIs(dispatcher.journal,journal);self.assertIs(dispatcher.consent,backup.consent)
+            self.assertEqual(dispatcher.runtime,'e'*64)
+            self.assertIsNone(dispatcher._row());transport.assert_not_called()
+            callbacks.replace_parent.reset_mock()
+            backup.private_record.side_effect=ValueError('expired')
+            with self.assertRaises(ValueError):provider.prepare_replacement_standby(backup,client,callbacks,'private-token')
+            callbacks.replace_parent.assert_not_called()
+            backup.private_record.side_effect=None
+            inspect.return_value=dict(evidence,execution_authorized=True)
+            with self.assertRaises(ValueError):provider.prepare_replacement_standby(backup,client,callbacks,'private-token')
+            callbacks.replace_parent.assert_not_called()
+
     def test_private_descriptor_roundtrip_has_no_provider_calls_or_authority(self):
         import hashlib
         module,directory,args=self.private_fixture()

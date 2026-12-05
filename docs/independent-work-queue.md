@@ -7,6 +7,14 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Candidate replacement standby preparation now composes backup continuity,
+  phase-bound identity inspection and callback handoff, returning the existing
+  durable dispatcher without sending a request or creating an intent. It checks
+  the same journal file/approval and a common freshness budget. The focused
+  regression passed 52 tests. HA action/executor wiring remains unfinished.
+- Native replacement identity run `47525116623` at `fd7c93f` passed ARM64 and
+  AMD64. Logs confirm all-role old-pin preservation, same-boot denial and
+  mid-read restart rejection: `/tmp/wa-replacement-identity-native-pass.log`.
 - Candidate callback handoff now retains listeners and credentials while moving
   one reader to a verified replacement identity. Journal/account/approval remain
   fixed; in-flight old-reader results are discarded. A new committed intent and

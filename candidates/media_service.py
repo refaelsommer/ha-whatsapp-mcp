@@ -36,6 +36,7 @@ class MediaService:
                 or info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o700):
             raise TransferError('Private media service directory required')
         self.ledger = self.payloads = self.listener = self.workers = self.controller = None
+        self.drive = None
         self.closed = self.started = False
         try:
             provider = (AdmissionWhatsAppProvider(root/'provider.sock', grant) if protocol == 'v2'
@@ -52,6 +53,10 @@ class MediaService:
             self.workers = MediaWorkers([self.controller],
                 maintenance={grant.account:self.maintenance['provider']} if self.maintenance else None)
             self.listener = MediaSocket(root/'rpc.sock', self.controller, protocol=protocol)
+            if protocol == 'v2' and (root/'drive.json').is_file():
+                from media_drive import DriveJobs
+                self.drive = DriveJobs(root, self.controller)
+                self.listener.server.rpc.drive = self.drive
         except Exception:
             self.close()
             raise TransferError('Media service configuration unavailable') from None
@@ -81,6 +86,8 @@ class MediaService:
         if self.listener is not None:
             self.listener.close()
             self.listener = None
+        if self.drive is not None:
+            self.drive.close()
         if self.workers is not None and not self.workers.stop(timeout):
             return False
         if self.maintenance and self.controller is not None and not self.controller.close_staging():

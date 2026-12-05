@@ -84,6 +84,15 @@ class MediaAdmissionRPC(MediaRPC):
     FIELDS = dict(MediaRPC.FIELDS, media_begin={
         'request_key', 'recipient', 'filename', 'mime_type', 'caption', 'size', 'sha256'})
 
+    def call(self, envelope):
+        if getattr(self, 'drive', None) and type(envelope) is dict and set(envelope) == {'tool','arguments'}:
+            tool, args = envelope['tool'], envelope['arguments']
+            if tool == 'drive_begin' and type(args) is dict and set(args) == self.FIELDS['media_begin']:
+                return self.drive.begin(args)
+            if tool in ('drive_commit','drive_status') and type(args) is dict and set(args) == {'job'}:
+                return (self.drive.commit if tool == 'drive_commit' else self.drive.status)(args['job'])
+        return super().call(envelope)
+
     def begin(self, args):
         return self.controller.begin(args)
 

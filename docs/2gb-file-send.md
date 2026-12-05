@@ -116,3 +116,8 @@ now feeds verified Drive bytes into the existing media controller and separates
 cleanup from dispatch. Local tests cover chunk boundaries, corrupt content,
 ambiguous send outcomes and cleanup failure after a receipt. These are
 component tests; no deployed Drive MCP job or Mac-off delivery has passed.
+
+Candidate account builds now include drive_begin, drive_commit and drive_status
+when v2 account media and a private Drive configuration are enabled. Sending
+uses the account's existing admission policy and provider. Candidate runtime
+and cleanup verification are pending; production tool discovery is not yet ready.

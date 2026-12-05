@@ -81,12 +81,16 @@ func registerMediaJobTools(s *mcp.Server, socket string, policy *MediaAdmissionP
 		}
 		route = "/v2/call"
 	}
-	for _, name := range []string{"media_begin", "media_upload_chunk", "media_commit", "media_status", "media_cancel"} {
+	names := []string{"media_begin", "media_upload_chunk", "media_commit", "media_status", "media_cancel"}
+	if policy != nil && os.Getenv("HA_DOT_DRIVE_ENABLED") == "true" {
+		names = append(names, "drive_begin", "drive_commit", "drive_status")
+	}
+	for _, name := range names {
 		name := name
 		properties := map[string]any{"job": str(128)}
 		required := []string{"job"}
 		description := "Control an account-bound, explicitly approved media job. Does not change recipient permissions."
-		if name == "media_begin" {
+		if name == "media_begin" || name == "drive_begin" {
 			properties = map[string]any{"request_key": str(128)}
 			required = []string{"request_key"}
 			if policy != nil {
@@ -100,6 +104,9 @@ func registerMediaJobTools(s *mcp.Server, socket string, policy *MediaAdmissionP
 				description = "Begin a file transfer under this account's configured recipient policy. Reuse the same request_key and identical metadata for retries. A different key is a new send intent; never replace a key after an uncertain outcome. No recipient permissions are changed. Caption and policy deadlines are additionally enforced by the server."
 			}
 		}
+		if name == "drive_begin" { description = "Start a private Drive upload for this account. Upload original bytes directly to upload_url using Google resumable PUT. Keep the session URL private. Then call drive_commit with the job ID." }
+		if name == "drive_commit" { description = "After Drive upload completes, fetch and verify file bytes on HA and queue one WhatsApp document. Reuse the job ID; poll drive_status." }
+		if name == "drive_status" { description = "Check the WhatsApp receipt and Drive cleanup. Complete only when media_state is succeeded and drive_state is deleted." }
 		if name == "media_upload_chunk" {
 			properties["offset"] = map[string]any{"type": "integer", "minimum": 0, "maximum": 2000000000}
 			properties["data_base64"] = str(349528)
@@ -112,7 +119,7 @@ func registerMediaJobTools(s *mcp.Server, socket string, policy *MediaAdmissionP
 		}
 		s.AddTool(&mcp.Tool{Name: name, Description: description,
 			InputSchema: map[string]any{"type": "object", "properties": properties, "required": required, "additionalProperties": false},
-			Annotations: &mcp.ToolAnnotations{ReadOnlyHint: name == "media_status", IdempotentHint: true}},
+			Annotations: &mcp.ToolAnnotations{ReadOnlyHint: name == "media_status" || name == "drive_status", IdempotentHint: true}},
 			func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 				denied := func() (*mcp.CallToolResult, error) {
 					return mediaJobFailure("COORDINATOR_UNAVAILABLE", "Media coordinator response unavailable. Query the same job status before retrying a commit; never create a replacement request key."), nil

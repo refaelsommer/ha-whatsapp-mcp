@@ -155,6 +155,8 @@ def prepare(repo, output, account, revision, *, reactions=False):
             shutil.copy(path, go_dir / path.name)
     media_dir = output / 'cloud_media'
     media_dir.mkdir()
+    for name in ("drive_staging.py", "drive_delivery.py"):
+        shutil.copy(repo / "whatsapp_mcp_gateway" / name, media_dir / name)
     for path in (repo / 'candidates').glob('media_*.py'):
         shutil.copy(path, media_dir / path.name)
     for name in ('managed_runtime.py', 'private_child.py', 'invocation_supervisor.py', 'invocation_daemon.py', 'invocation_registry.py', 'invocation_queue.py', 'invocation_dispatch.py', 'invocation_lifecycle.py', 'maintenance_daemon.py', 'maintenance_supervisor.py'):
@@ -310,6 +312,7 @@ def prepare(repo, output, account, revision, *, reactions=False):
     compile(entrypoint, str(output / 'run.py'), 'exec')
     (output / 'run.py').write_text(entrypoint)
     config = (output / 'config.yaml').read_text()
+    config = ensure_config_fields(config, 'schema', '  cloud_drive_config: password?\n')
     config = ensure_config_fields(config, 'options', '  cloud_endpoint_enabled: false\n  cloud_endpoint_token: ""\n  cloud_endpoint_policy: ""\n')
     config = ensure_config_fields(config, 'schema', '  cloud_endpoint_enabled: bool?\n  cloud_endpoint_token: password?\n  cloud_endpoint_policy: str?\n')
     config = ensure_config_fields(config, 'options', '  cloud_media_enabled: false\n  cloud_media_config: ""\n')

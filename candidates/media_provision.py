@@ -1,6 +1,7 @@
 """Opt-in HA media provisioning. Never changes recipient lists or tunnel config."""
 import errno
 import fcntl
+import json
 import os
 from pathlib import Path
 import secrets
@@ -56,6 +57,7 @@ def configure_media(options,data_dir,account,cloud_ready,uid,gid,env):
     No disabled/failed path inherits activation from the environment. The caller
     must retain the returned owner until all account/media children have stopped.
     """
+    env['HA_DOT_DRIVE_ENABLED']='false'
     env['HA_DOT_MEDIA_ENABLED']='false'
     env['HA_DOT_MEDIA_PROTOCOL']='v1'
     env['HA_DOT_MEDIA_ACCOUNT']=account
@@ -75,6 +77,25 @@ def configure_media(options,data_dir,account,cloud_ready,uid,gid,env):
             owner=MediaOwner(directory)
             for name in ('provider.sock','rpc.sock'):
                 recover_media_socket(directory/name,uid)
+            drive = options.get('cloud_drive_config','')
+            if drive:
+                cfg = json.loads(drive)
+                if (configuration.protocol != 'v2' or set(cfg) != {'folder_id','client_id','client_secret','refresh_token'}
+                        or not all(isinstance(v,str) and v for v in cfg.values())):
+                    raise ValueError()
+                tmp = '.drive-'+secrets.token_hex(16)
+                fd = os.open(tmp,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600,dir_fd=root)
+                try:
+                    with os.fdopen(fd,'w') as out:
+                        os.fchown(out.fileno(),uid,gid)
+                        out.write(drive);out.flush();os.fsync(out.fileno())
+                    os.replace(tmp,'drive.json',src_dir_fd=root,dst_dir_fd=root)
+                finally:
+                    try:os.unlink(tmp,dir_fd=root)
+                    except FileNotFoundError:pass
+            else:
+                try:os.unlink('drive.json',dir_fd=root)
+                except FileNotFoundError:pass
             name='.media-config-'+secrets.token_hex(16)
             fd=os.open(name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=root)
             try:
@@ -91,6 +112,7 @@ def configure_media(options,data_dir,account,cloud_ready,uid,gid,env):
         if owner is not None:owner.close()
         print('Media jobs disabled: protected configuration unavailable.',flush=True)
         return None
+    env['HA_DOT_DRIVE_ENABLED']='true' if drive else 'false'
     env['HA_DOT_MEDIA_ENABLED']='true'
     env['HA_DOT_MEDIA_PROTOCOL']=configuration.protocol
     return owner

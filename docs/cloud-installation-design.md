@@ -2801,3 +2801,23 @@ permission change or default startup wiring is added. Seven local tests pass;
 Native run `47461835363` passed on amd64 and arm64 for exact source
 `00c6fe24e5b95537c14a6b706a23ac7049f5e8a0`, including all seven protocol
 tests per architecture. This does not establish a deployed channel.
+
+### Private account observation HTTPS transport candidate
+
+`scripts/cloud_observation_transport.py` supplies the private protocol client
+with a fixed HTTPS `/internal/account-observation` route. It requires an explicit
+IP endpoint and CA, verifies the certificate/IP against only that CA, accepts only
+`observe` plus nonce, and uses a separate caller-supplied observation credential.
+It does not discover credentials, follow redirects, retry, use environment proxies
+or dispatch WhatsApp/MCP operations. Requests and responses are bounded; exact
+JSON response framing, a four-second total network deadline and socket shutdown
+cover delayed headers and trickled response bytes. The protocol client still
+validates account/profile/nonce/time and keeps all authority flags false.
+
+Six local loopback TLS tests pass: real protocol round trip, account/profile/token
+isolation, malformed framing/no retry, total deadlines, untrusted CA/wrong identity,
+and invalid configuration/mutation rejection before connection. Native validation
+is pending. This client does not add a production listener, provision keys, wire
+account readers or activate any live access. Those remain necessary before the
+channel can supply real account observations. No HA settings or advertised app
+versions changed; no notification was sent.

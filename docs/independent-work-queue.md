@@ -978,3 +978,10 @@ or cloud-visible management method exists.
 - [ ] Connect authenticated bounded transport and account-owned complete-state
   readers; protocol authentication checks alone do not establish deployed source
   provenance or usable rollout preflight.
+
+- [x] Implement opt-in observation HTTPS client with explicit account CA/IP,
+  fixed observe route, bounded framing and total network deadline. Six loopback
+  TLS tests pass locally; native validation pending. No production listener,
+  credentials or live reader is activated.
+- [ ] Wire a separately authenticated observation endpoint and real account-owned
+  readers, with private credential/certificate provisioning and startup lifecycle.

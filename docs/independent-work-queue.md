@@ -7,6 +7,17 @@ no questions or blocked status while independent work remains.
 
 ## Engineering that can proceed without Dot
 
+Current focus: finish trusted backup/preflight and installer activation composition.
+New private recovery services, approved source sessions, operator bindings and
+archive/schema checks are source candidates, **not included in the older published
+0.1.34 / 0.0.12 images**. Go-created WhatsApp DB → Python verifier passed both
+architectures in `47500581273`; archive-permission native run `47500453442` passed.
+Persistent activation and the latest archive matrix still need their pending
+native results. Then complete restore/account-identity and uncertainty handling,
+trusted UI/provisioning, matching release artifacts and the existing live acceptance
+gates. Do not substitute backup tests for full WhatsApp/Dot capability acceptance.
+
+
 Current candidate runtime: both generated parents supervise controller,
 publisher, media and backend behind the default-off maintenance switch. Shutdown
 uses acknowledged admission closure, clean-exit checks and a durable runtime
@@ -18,8 +29,9 @@ HA metadata Dec 5 at 04:00 UTC: all three started, matching store versions. A/B
 auto-update remains enabled; gateway auto-update is disabled. Core 2026.12.0 on
 ARM64 matches the native target. This does not establish WhatsApp/cloud health.
 
-The latest full local Python suite ran 946 tests: 879 passed and 67 Linux/root
-fixture skips. The gateway routing fixture now explicitly supplies the disabled
+The latest full local Python suite at `88ec213` ran 1,048 tests: 969 passed and
+79 platform-specific skips. Later changes have targeted checks and native runs;
+this is not a full-suite result for the current head. The gateway routing fixture now explicitly supplies the disabled
 startup binding and verifies that read; production behavior was unchanged. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
 on ARM64 and AMD64. Offline runtime-review run `47429463688` also passed. Container-exit observation run `47430139661` passed on `1308e06`. Keep the active
@@ -2386,3 +2398,17 @@ exact password and retaining the 64 KiB bound; eight worker tests pass/one Linux
 skip, including round-trip password equality. Installer creation of the marker
 still requires the staged owner-approved activation; production remains unchanged.
 No Home Assistant notifications occurred.
+
+
+### Gateway persisted activation and current-status reconciliation
+
+Generated gateway tests now cover saved activation loading and malformed-marker
+rejection before route launch, with/without the setup panel; cleanup retains the
+same service-owner rules. All six local candidate tests pass. Native run
+`47500581273` passed both architectures and explicitly emitted
+`RECOVERY_SYNTHETIC_GO_TO_PYTHON=PASS`; evidence saved in
+`/tmp/wa-whatsapp-schema-interop.log`. Archive-permission native run `47500453442`
+also passed. The current-status summaries now distinguish newer unpublished
+recovery source from the older image bundle and record the actual latest full-suite
+scope. Final restore/preflight/installer and production acceptance remain open.
+No live changes or HA notifications occurred.

@@ -82,7 +82,7 @@ class SetupCandidateTests(unittest.TestCase):
 
     def test_gateway_recovery_startup_polling_failure_and_fallback_cleanup(self):
         for panel_enabled in (False,True):
-            for mode in ('normal','startup','poll'):
+            for mode in ('normal','startup','poll','persisted','bad_marker'):
                 with tempfile.TemporaryDirectory() as directory:
                     output=Path(directory)/'gateway'
                     prepare_gateway(Path(__file__).parents[1],output,setup_panel=panel_enabled)
@@ -103,18 +103,26 @@ class SetupCandidateTests(unittest.TestCase):
                         stack.enter_context(patch.object(module,'wait_for_server'))
                         stack.enter_context(patch.object(module,'GatewayObservation',return_value=owner))
                         spawn=stack.enter_context(patch.object(module.subprocess,'Popen',side_effect=launch))
+                        loader=stack.enter_context(patch('cloud_recovery_service.load_recovery_activation',return_value=('t'*32,),
+                            side_effect=ValueError('invalid private marker') if mode=='bad_marker' else None))
                         opener=stack.enter_context(patch('cloud_recovery_service.open_recovery',return_value=recovery,
                             side_effect=RuntimeError('fixture startup') if mode=='startup' else None))
                         if panel_enabled:
                             stack.enter_context(patch.object(module,'SetupChild',return_value=Mock()))
                             stack.enter_context(patch.object(module,'check_private_storage'))
-                        self.assertEqual(module.main(observation_binding=binding,recovery_tokens=['t'*32]),1)
-                        opener.assert_called_once_with(Path('/data'),'gateway','a'*64,{},other_tokens=('t'*32,))
+                        if mode=='bad_marker':
+                            with self.assertRaises(ValueError):module.main(observation_binding=binding)
+                            opener.assert_not_called()
+                        else:
+                            self.assertEqual(module.main(observation_binding=binding,recovery_tokens=None if mode=='persisted' else ['t'*32]),1)
+                            opener.assert_called_once_with(Path('/data'),'gateway','a'*64,{},other_tokens=('t'*32,))
+                        if mode in ('persisted','bad_marker'):loader.assert_called_once_with(Path('/data'),'gateway')
+                        else:loader.assert_not_called()
                         owner.close.assert_called_once()
                         self.assertTrue(owner.close.call_args.kwargs['failure_pending'])
-                        self.assertIs(owner.close.call_args.kwargs['recovery_service'],None if mode=='startup' else recovery)
+                        self.assertIs(owner.close.call_args.kwargs['recovery_service'],None if mode in ('startup','bad_marker') else recovery)
                         owner.close.call_args.args[2].cleanup()
-                        if mode=='startup': spawn.assert_not_called();recovery.close.assert_not_called()
+                        if mode in ('startup','bad_marker'): spawn.assert_not_called();recovery.close.assert_not_called()
                         else:
                             recovery.close.assert_called_once()  # fallback despite mocked parent owner
                             self.assertEqual(spawn.call_count,3)

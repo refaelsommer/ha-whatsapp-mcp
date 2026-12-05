@@ -3294,3 +3294,45 @@ packaged real-Core STOP acceptance on amd64/arm64, exact source
 and the previous duplicate-removal traceback is absent from both native logs.
 Historical passes prove their stated closure assertions, not absence of this previously unchecked
 Core error. No deployed HA integration or running app was changed.
+
+### Installation review using remote observation bindings
+
+The existing `scripts/cloud_review_installation.py` command can now construct its
+preservation provider from the private operator binding files, alongside the
+existing Supervisor inventory, running-image inspection and optional account
+health probes. This connects remote account-local file observations to the same
+review composition; it does not convert review output into executor authority.
+
+Private JSON stdin has two mutually exclusive preservation modes. Both use
+`supervisor_token`, exact `bindings`, `docker`, `platform`, `expected_bundles` and
+`target_bundle`, with optional `account_health` as previously documented. Local
+mode retains `roots`, `features`, `key_directory`, `traversable_directories`.
+Remote mode replaces those four fields with exactly:
+
+```json
+{
+  "observation_clients": {
+    "directory": "/private/operator-observation",
+    "expected_profiles": {
+      "person-a": "<independently reviewed 64-hex profile>",
+      "person-b": "<independently reviewed 64-hex profile>",
+      "gateway": "<independently reviewed 64-hex profile>"
+    }
+  }
+}
+```
+
+This fragment is not a complete executable request. The operator binding directory
+must already be explicitly provisioned; expected profiles come from reviewed
+artifact/layout inputs, never a server response. Remote mode does not load local
+account roots or the local-mode HMAC key. Binding-load failure stops review with
+a generic redacted error and no local fallback. Repeated preservation checks use
+fresh endpoint calls through the existing collector. Mixed/extra mode fields are
+rejected before transport construction. Input remains private and bounded to
+32 KiB; output remains review evidence with execution unauthorized.
+
+Four command cases and nine review-composition cases pass locally, including
+legacy-mode compatibility, remote wiring, repeated checks, mixed-mode rejection
+and redacted failure without fallback. Native verification is pending. This is
+an explicit operator command, not an installed HA config entry or a Dot tool;
+installer transaction, trusted launch configuration and live acceptance remain.

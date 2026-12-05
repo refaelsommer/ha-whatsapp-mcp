@@ -11,6 +11,7 @@ from cloud_artifact_check import COMPONENTS, unique_pairs
 from cloud_collect_preservation import collect as collect_preservation
 from cloud_docker_inspection import DockerInspectionTransport
 from cloud_preservation_key import load_key
+from cloud_observation_clients import open_preservation_collector
 from cloud_rollout_review import collect_rollout_review
 from supervisor_transport import SupervisorInventoryTransport
 
@@ -24,9 +25,13 @@ def main():
         if not 0<len(raw)<=32768:raise ValueError()
         config=json.loads(raw.decode('utf-8'),object_pairs_hook=unique_pairs,
             parse_constant=lambda _:(_ for _ in ()).throw(ValueError()))
-        fields={'supervisor_token','bindings','roots','features','key_directory',
-            'traversable_directories','docker','platform','expected_bundles','target_bundle'}
-        if type(config) is not dict or set(config) not in (fields,fields|{'account_health'}):raise ValueError()
+        common={'supervisor_token','bindings','docker','platform','expected_bundles','target_bundle'}
+        local=common|{'roots','features','key_directory','traversable_directories'}
+        remote=common|{'observation_clients'}
+        if type(config) is not dict or set(config) not in (local,local|{'account_health'},remote,remote|{'account_health'}):raise ValueError()
+        remote_config=config.get('observation_clients')
+        if 'observation_clients' in config and (type(remote_config) is not dict
+                or set(remote_config)!={'directory','expected_profiles'}):raise ValueError()
         probes=None
         if 'account_health' in config:
             health=config['account_health']
@@ -36,17 +41,23 @@ def main():
             probes={role:AccountHealthTransport(**item,timeout=5).connection_status for role,item in health.items()}
         docker=config['docker']
         if type(docker) is not dict or set(docker)!={'socket_path','owner_uid','api_version','timeout','bindings'}:raise ValueError()
-        if type(config['key_directory']) is not str:raise ValueError()
-        directory=Path(config['key_directory'])
-        if not directory.is_absolute() or directory!=directory.resolve(strict=True):raise ValueError()
-        key=load_key(directory)
+        if remote_config is None:
+            if type(config['key_directory']) is not str:raise ValueError()
+            directory=Path(config['key_directory'])
+            if not directory.is_absolute() or directory!=directory.resolve(strict=True):raise ValueError()
+            key=load_key(directory)
+        elif type(remote_config['directory']) is not str:
+            raise ValueError()
         request=SupervisorInventoryTransport(config['supervisor_token'],[config['bindings'][r]['slug'] for r in COMPONENTS])
         inspection=DockerInspectionTransport(docker['socket_path'],{role:{key:docker['bindings'][role][key]
             for key in ('container_id','image_id')} for role in COMPONENTS},
             owner_uid=docker['owner_uid'],api_version=docker['api_version'],timeout=docker['timeout'])
-        def preservation():
-            return collect_preservation(request,config['bindings'],config['roots'],config['features'],key,
-                traversable_directories=config['traversable_directories'])
+        if remote_config is not None:
+            preservation=open_preservation_collector(remote_config['directory'],request,config['bindings'],remote_config['expected_profiles'])
+        else:
+            def preservation():
+                return collect_preservation(request,config['bindings'],config['roots'],config['features'],key,
+                    traversable_directories=config['traversable_directories'])
         report=collect_rollout_review(request,inspection,config['bindings'],docker['bindings'],
             platform=config['platform'],expected_bundles=config['expected_bundles'],
             target_bundle=config['target_bundle'],preservation=preservation,account_health=probes)

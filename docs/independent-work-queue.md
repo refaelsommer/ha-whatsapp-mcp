@@ -1099,3 +1099,8 @@ or cloud-visible management method exists.
   Two local bundle tests pass. Native run `47471579082` passed direct/packaged
   real-Core STOP acceptance on amd64/arm64 without the previous logged error,
   exact source `04c1b3af11e19c40c0b612bca13ad9f7782d4145`.
+
+- [x] Connect remote private observation bindings to the existing installation
+  review command alongside image/inventory/health composition; reject mixed
+  modes and fail without local fallback. Four command/nine review cases pass
+  locally; native verification pending. This does not authorize execution.

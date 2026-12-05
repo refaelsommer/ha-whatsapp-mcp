@@ -438,3 +438,12 @@ loss during a pending write. Both layouts were visually inspected; no horizontal
 overflow occurred. All 14 client tests and three bundle tests passed, including
 transitive module links and default-disabled controls. This does not prove live HA
 WebSocket behavior or trusted backend initialization. The browser/server were closed.
+
+
+The separate pinned-Core authenticated-session fixture also passed on AMD64 and
+ARM64 (run `47451566011`, source `97df3e0`). Real loopback WebSocket token validation
+and HA user roles feed the registered bridge and durable controller. Member/admin/
+owner gates, authenticated consent identity, unknown retry and revocation passed.
+This uses a minimal HTTP test app and synthetic rollout operations, not a deployed
+integration or full browser session. Trusted collector initialization, integration
+packaging and separately approved live acceptance remain required.

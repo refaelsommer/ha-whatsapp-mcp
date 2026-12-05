@@ -4881,3 +4881,24 @@ owner gating, failure and connection-loss behavior; screenshots were visually
 inspected with no horizontal overflow. Fourteen JS and three packaging tests pass.
 The only browser console error was the synthetic fixture's absent favicon.
 No HA server registration, deployment, permission or WhatsApp operation occurred.
+
+
+### Authenticated Core WebSocket acceptance passed
+
+Native run [47451566011](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47451566011)
+passed AMD64 and ARM64 on source `97df3e07d55f90070c33b582ad3a865aa8f1f141`.
+The pinned official Core 2026.12.0 container now exercises a real loopback HTTP
+upgrade, auth_required/token/auth_ok exchange, HA users and ActiveConnection
+command dispatch. Member reads and non-owner admin approval are denied; the owner
+can approve and the journal records the authenticated HA user ID. Forged actor
+arguments are rejected. Durable revocation, executor-thread dispatch and uncertain
+submission retry without duplicate submission pass through the wire.
+
+The fixture uses a minimal aiohttp application and synthetic rollout adapter;
+it does not bootstrap the full integration, exercise browser-to-HA deployment,
+access WhatsApp or verify trusted collector channels. Ephemeral credentials stay
+inside the isolated no-external-network container. Core schema validation may echo
+rejected client input; private server data remains separately checked for redaction.
+The initial fixture failures were missing registry initialization and confusing a
+client-supplied sentinel with server-private data; corrected runs retained actual
+authentication and server privacy assertions. No live HA configuration changed.

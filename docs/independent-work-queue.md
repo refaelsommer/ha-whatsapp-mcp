@@ -833,9 +833,15 @@ or cloud-visible management method exists.
   default bundle config keeps them disabled. Uncertainty survives reconnects.
 - [ ] Connect the trusted backend initializer and validate actual HA session/UI
   behavior during separately approved installation. No live control is enabled.
-- [ ] Run the expanded pinned-Core fixture through loopback authenticated
+- [x] Run the expanded pinned-Core fixture through loopback authenticated
   WebSocket sessions on both architectures. It uses real ephemeral HA users,
   refresh/access tokens and ActiveConnection dispatch, checking member/admin/owner
   boundaries and server-derived consent identity. Only rollout operations remain
   synthetic; the HTTP app is a minimal test harness, not integration startup or
   deployed HA. Credentials stay inside the isolated container and are not printed.
+
+  Native run `47451566011` passed AMD64 and ARM64 on `97df3e0`, with
+  explicit authenticated WebSocket PASS markers in both logs. Earlier harness
+  runs exposed missing registry initialization and a client-value echo assertion;
+  both were corrected without bypassing authentication or weakening server-data
+  redaction. Deployed session/UI acceptance remains separate.

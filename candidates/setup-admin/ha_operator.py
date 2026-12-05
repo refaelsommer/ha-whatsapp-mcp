@@ -16,7 +16,7 @@ from cloud_operator_recovery_config import load_operator_recovery_configuration
 from cloud_setup_recovery import load_setup_recovery
 from cloud_remote_preservation import RemotePreservationCollector
 from cloud_operator_saved_plan import load_saved_plan
-from cloud_operator_inspection_config import open_operator_inspection, load_inspection_configuration, RolloutPhaseInspection
+from cloud_operator_inspection_config import open_operator_inspection, load_inspection_configuration, RolloutPhaseInspection, ApprovedMaintenanceExecutorEvidence
 from cloud_installation_inspection import RemoteInstallationInspection
 from cloud_rollout_admin import RolloutAdminController
 from cloud_rollout_consent import RolloutConsent
@@ -30,6 +30,10 @@ from cloud_operator_callback_config import load_operator_callbacks
 from cloud_operator_parent_config import load_operator_parents
 from cloud_operator_supervisor_config import load_operator_supervisor
 import ha_bridge
+
+
+def _maintenance_not_ready(*args):
+    raise ValueError('Approved maintenance evidence not bound')
 
 
 class OperatorState:
@@ -53,10 +57,14 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot=None, 
                         recovery_clients=None, recovery_preservation=None, recovery_directory=None, recovery_setup_directory=None,
                         recovery_reviewed=None, recovery_other_tokens=None, recovery_device_jids=None, recovery_digest=None, saved_plan_directory=None, backup_configuration=None,
                         inspection_configuration=None, inspection_directory=None, inspection_digest=None, inspection_target_configuration=None,
-                        inspection_target_directory=None, inspection_target_digest=None):
+                        inspection_target_directory=None, inspection_target_digest=None, maintenance_executor=False):
     """Trusted initializer; optional explicit parent identity reads, never writes."""
     journal = None
     try:
+        if type(maintenance_executor) is not bool:raise ValueError('Invalid maintenance executor selection')
+        if maintenance_executor:
+            if observe is not None or preflight is not None:raise ValueError('Competing executor evidence providers')
+            observe=preflight=_maintenance_not_ready
         if saved_plan_directory is not None:
             from pathlib import Path
             if (snapshot is not None or bindings is not None
@@ -169,6 +177,12 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot=None, 
         controller = RolloutAdminController(journal, approval, adapter, consent, clock=clock,
                                            inspection=inspection,standby=standby,standby_check=None if callbacks is None else callbacks.check,
                                            backup_operation=backup_operation,replacement_standby=replacement_standby)
+        if maintenance_executor:
+            if replacement_standby is None:raise ValueError('Complete approved maintenance providers required')
+            evidence=ApprovedMaintenanceExecutorEvidence(inspection,backup_operation,
+                backup_configuration['token'],controller._standby)
+            adapter.observe_provider=evidence.observe
+            adapter.preflight_provider=evidence.preflight
         return OperatorState(journal, controller, callbacks, recovery_source, backup_operation)
     except Exception:
         if journal is not None:

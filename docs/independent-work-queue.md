@@ -7,6 +7,19 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Trusted HA startup now has explicit `maintenance_executor=True` selection,
+  requiring `observe=None`, `preflight=None` and all owned maintenance providers.
+  It binds both executor interfaces to the same verified-evidence adapter and
+  live controller dispatcher map; default custom-provider behavior is preserved.
+  Focused regression passed 37 tests; native startup assertions added but pending.
+- Corrected HA lifecycle run `47526600500` at `8481cf6` passed ARM64 and AMD64.
+  Both logs confirm real HA replacement-provider wiring without startup writes,
+  plus journal maintenance-readiness validation. Log:
+  `/tmp/wa-corrected-ha-replacement-native-pass.log`.
+- Coverage correction: that workflow did not include the standalone
+  `test_cloud_rollout_executor.py` module. Its held-mode sequence was locally
+  tested, but earlier native green runs do not prove it. The module is now
+  explicitly included in native validation alongside the controller tests.
 - `ApprovedMaintenanceExecutorEvidence` now converts complete fresh approved
   custody/backup/configuration evidence into the executor's preflight and held
   observation interfaces. It rejects stale/incomplete evidence, foreign recovery

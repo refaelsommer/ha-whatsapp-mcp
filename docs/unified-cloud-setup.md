@@ -1306,7 +1306,17 @@ bytes were downloaded again on that call or that a physical HA restore was
 performed. Those evidence limits remain unchanged. Observations use only explicit
 maintenance readiness, never a fabricated live-health flag. Approval is checked
 again before returning. The adapter is implemented but not yet installed or
-wired into production execution; live resume and cloud acceptance remain required.
+wired into a deployed installation; live resume and cloud acceptance remain required.
+
+Trusted `initialize_operator` startup can now select `maintenance_executor=True`
+with `observe=None` and `preflight=None`. This explicit mode requires the complete
+backup, paired inspection, private callbacks and original-client configuration;
+competing custom providers or incomplete inputs are rejected. The adapter reads
+the controller's owned dispatcher map, so approved replacement handoffs are seen
+by subsequent preflight calls. The default mode retains existing custom providers.
+No browser field selects this mode, and initialization does not grant consent,
+start callbacks, verify a backup or submit an update. Persisted activation and
+approved resume are still separate unfinished work.
 
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.

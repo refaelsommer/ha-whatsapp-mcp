@@ -419,6 +419,11 @@ async def check_operator(hass, snapshot, bindings):
             'c'*32,parent.call) for role,parent in replacement_parents.items()}
         before=copy.deepcopy(inspection_config);after=copy.deepcopy(target_config)
         before['expected_profiles']={r:c.profile_digest for r,c in observation_clients.items()}
+        for invalid in (dict(maintenance_executor='true'),dict(maintenance_executor=True),
+                        dict(maintenance_executor=True,observe=None,preflight=None)):
+            try:await hass.async_add_executor_job(lambda:original(**dict(args,**invalid)))
+            except ValueError:pass
+            else:raise AssertionError('Invalid, competing or incomplete maintenance executor accepted')
         with patch('cloud_installation_inspection.load_operator_inventory',return_value=Mock(side_effect=forbidden)), \
              patch('cloud_installation_inspection.load_operator_docker',return_value=Mock()), \
              patch('cloud_installation_inspection.load_operator_health',return_value={r:Mock() for r in COMPONENTS[:2]}), \
@@ -427,9 +432,17 @@ async def check_operator(hass, snapshot, bindings):
                 journal_directory=root/'replacement-wiring',standby_bindings=None,
                 standby_clients=replacement_clients,standby_callbacks=callback_bindings,
                 backup_configuration=backup_configuration,inspection_configuration=before,
-                inspection_target_configuration=after)))
+                inspection_target_configuration=after,maintenance_executor=True,observe=None,preflight=None)))
         try:
             assert state.controller._replacement_standby is not None
+            from cloud_operator_inspection_config import ApprovedMaintenanceExecutorEvidence
+            adapter=state.controller.executor.adapter
+            evidence=adapter.observe_provider.__self__
+            assert type(evidence) is ApprovedMaintenanceExecutorEvidence
+            assert adapter.preflight_provider.__self__ is evidence
+            assert evidence._dispatches is state.controller._standby
+            assert evidence._backup is state.backup_operation
+            assert state.controller.executor.advance()['result']=='maintenance_approval_inactive'
             saved_client=replacement_clients['person-a'];replacement_clients['person-a']=None
             with patch.object(state.controller._inspection,'prepare_replacement_standby',return_value='synthetic-dispatch') as prepare:
                 assert await hass.async_add_executor_job(state.controller._replacement_standby,'person-a')=='synthetic-dispatch'
@@ -439,6 +452,7 @@ async def check_operator(hass, snapshot, bindings):
             assert state.journal.db.execute('SELECT count(*) FROM standby_intents').fetchone()[0]==0
         finally:await hass.async_add_executor_job(state.close)
         print('HA replacement standby wiring: frozen original clients, phase inspector, backup and callbacks bound without startup writes PASS')
+        print('HA maintenance executor: explicit provider selection, shared owned dispatch map, no startup consent or updates PASS')
         callback_args=dict(args,standby_callbacks=callback_bindings)
         servers=[Mock(),Mock(),Mock()]
         with patch('cloud_standby_callbacks.StandbyAuthorizationServer',side_effect=servers) as factory:

@@ -1127,6 +1127,8 @@ or cloud-visible management method exists.
 - [x] Implement an offline, root-only service-to-operator binding transfer with
   exact reviewed URLs, per-account source validation and source rechecks. No
   private service keys are copied and existing destination files are preserved.
-  Local non-root denial passes; seven root/TLS cases await native CI.
+  All eight client-binding cases passed natively on AMD64/ARM64 in
+  `47474061285`, exact source `2024c423b5cd8b76fe2d72a92fb71341eb61b384`,
+  alongside HA bridge, packaged lifecycle and TLS composition checks.
 - [ ] Connect this transfer to trusted installer mounts and activation; the helper
   alone does not establish deployment or endpoint health.

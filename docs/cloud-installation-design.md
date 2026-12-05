@@ -3443,6 +3443,9 @@ installer must still bind verified artifacts, provision mounts, activate service
 and validate live endpoints through the reviewed transaction. It does not prove
 that a listener is running or that a certificate is valid for an active endpoint.
 
-Local non-root denial passes; seven root/TLS cases require native CI, including
-three new transfer cases for private round trips, foreign/mismatched/unsafe
-sources and changed-source rejection. Native evidence is pending.
+Local non-root denial passes. Native run `47474061285` passed on AMD64 and
+ARM64 at exact source `2024c423b5cd8b76fe2d72a92fb71341eb61b384`. All eight
+client-binding tests executed, including seven root/TLS cases and the three new
+transfer cases for private round trips, foreign/mismatched/unsafe sources and
+changed-source rejection. HA bridge, packaged lifecycle and TLS composition
+checks also passed. No live installation was changed.

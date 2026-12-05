@@ -1,3 +1,7 @@
+## 0.0.25
+
+- Include the reviewed worker for job-bound transfer notice edits and preserve existing account policies during upgrade.
+
 ## 0.0.24
 
 - Resolve exact account-local chat names and issue separate bounded read permissions for their opaque aliases.

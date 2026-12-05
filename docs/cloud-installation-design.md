@@ -2620,5 +2620,7 @@ an adversary with the same Unix user or unrestricted ancestor-directory writes.
 Regression tests reproduced the old behavior (a 0755 directory was silently
 changed and a hard-linked lock accepted). The corrected rollout family passes
 61 local tests, including unchanged rejection of hard links, symlinked recovery
-sidecars and a FIFO. Native journal tests are pending. Trusted provisioning must
+sidecars and a FIFO. Nine additional adapter/configuration cases also pass.
+Native run `47459352415` passed on `094fcb0` for ARM64 and AMD64, including
+all eleven journal tests and existing HA startup/acquisition checks. Trusted provisioning must
 select proper private storage rather than rely on implicit permission repair.

@@ -933,4 +933,6 @@ or cloud-visible management method exists.
 - [x] Harden the journal prerequisite for trusted operator initialization: reject
   unsafe existing directory/file permissions, hard links, symlinked SQLite
   sidecars and nonregular files without chmod/repair. Reproduced old acceptance;
-  61 local rollout cases now pass. Native storage checks pending.
+  61 local rollout and nine adapter/configuration cases pass. Native run
+  `47459352415` passed on `094fcb0` for both architectures, including eleven
+  journal cases and the existing HA/startup/acquisition checks.

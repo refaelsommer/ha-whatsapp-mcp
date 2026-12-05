@@ -5169,3 +5169,10 @@ requires owner-only 0700 directories and regular owner-owned single-link 0600
 lock/database/SQLite sidecar files. Unsafe existing files are left unchanged.
 61 rollout-family tests pass locally; native storage checks were added. This is
 an operator provisioning prerequisite, not a live permission or deployment change.
+
+Journal storage acceptance: native run `47459352415` passed on `094fcb0` for
+ARM64 and AMD64. All eleven journal cases passed, including rejection of unsafe
+permissions, hard links, symlinked recovery sidecars and nonregular files without
+modifying them. Existing HA/startup/acquisition tests passed. Local evidence is
+61 rollout-family plus nine adapter/configuration cases. No live deployment or
+permission change occurred. Trusted operator initialization remains unfinished.

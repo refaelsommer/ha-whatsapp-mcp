@@ -15,7 +15,7 @@ from private_child import PrivateChild, _timeout
 
 class MaintenanceChild(PrivateChild):
     def __init__(self, account, uid, gid, *, cloud=False, download=False, media=False,
-                 archive=False, publisher=False, startup_timeout=10, status_directory=None):
+                 archive=False, publisher=False, startup_timeout=10, status_directory=None, gateway=False):
         _id(account)
         _timeout(startup_timeout,30)
         if any(type(value) is not int or not 0 <= value <= 2147483647 for value in (uid,gid)):
@@ -23,8 +23,9 @@ class MaintenanceChild(PrivateChild):
         if status_directory is not None and (type(status_directory) is not str or not 0<len(status_directory)<=4096
                 or '\0' in status_directory or not Path(status_directory).is_absolute() or '..' in Path(status_directory).parts):
             raise MaintenanceError('Invalid private status directory')
-        component_roles(cloud=cloud,download=download,media=media,archive=archive,publisher=publisher)
-        flags = {'cloud':cloud,'download':download,'media':media,'archive':archive,'publisher':publisher}
+        if gateway and account!='gateway':raise MaintenanceError('Gateway account binding required')
+        component_roles(cloud=cloud,download=download,media=media,archive=archive,publisher=publisher,gateway=gateway)
+        flags = {'cloud':cloud,'download':download,'media':media,'archive':archive,'publisher':publisher,'gateway':gateway}
         super().__init__()
         self._drain_confirmed=False
         self._workers_confirmed=False

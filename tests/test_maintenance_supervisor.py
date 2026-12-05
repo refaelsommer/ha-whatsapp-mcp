@@ -54,6 +54,32 @@ class MaintenanceSupervisorTests(unittest.TestCase):
             gate=MaintenanceGate(directory/'gate',account)
             self.assertEqual(gate.status()['phase'],'held');gate.close()
 
+    def test_gateway_lifecycle_only_actual_process_and_unknown_exit(self):
+        for confirmed in (True,False):
+            directory=self.root/('gateway-clean' if confirmed else 'gateway-uncertain')
+            initialize(directory,'gateway',component_roles(gateway=True))
+            with patch('maintenance_supervisor.subprocess.Popen',side_effect=self.launcher(directory)):
+                child=MaintenanceChild('gateway',65532,65532,gateway=True)
+            child.check()
+            self.assertFalse(list(directory.rglob('participants.json')))
+            self.assertFalse(list(directory.rglob('controller.sock')))
+            child.request_drain()
+            if confirmed:child.confirm_workers_stopped()
+            self.assertEqual(child.stop(),confirmed)
+            gate=MaintenanceGate(directory/'gate','gateway')
+            self.assertEqual(gate.status()['unknown'],0 if confirmed else 1)
+            # Fresh initialization was already held; unknown work still blocks reuse.
+            self.assertEqual(gate.status()['phase'],'held')
+            gate.close()
+
+    def test_gateway_profile_rejects_account_capabilities_before_spawn(self):
+        with patch('maintenance_supervisor.subprocess.Popen') as spawn:
+            for options in ({'account':'person-a','gateway':True},
+                            {'account':'gateway','gateway':True,'cloud':True},
+                            {'account':'gateway','gateway':1}):
+                with self.assertRaises(MaintenanceError):MaintenanceChild(uid=65532,gid=65532,**options)
+            spawn.assert_not_called()
+
     def test_missing_state_fails_start_and_reaps_child_without_fallback(self):
         directory=self.root/'missing'
         with patch('maintenance_supervisor.subprocess.Popen',side_effect=self.launcher(directory)) as spawn:

@@ -1054,3 +1054,9 @@ or cloud-visible management method exists.
 - [ ] Supply independently verified artifact bindings through the installer/launcher,
   provision private observer material and wire the gateway startup path. No options
   or server-advertised identity may stand in for independent image verification.
+
+- [x] Implement gateway-only empty participant roster with durable lifecycle
+  supervision, without claiming request admission coverage. Local provision,
+  actual-child supervision, controller and inventory tests pass; native pending.
+- [ ] Wire gateway parent to its lifecycle owner and root observer; preserve
+  tunnel behavior and retain uncertainty after forced/unconfirmed child exits.

@@ -29,8 +29,10 @@ def child():
     except PermissionError:pass
     else:raise AssertionError('Non-root owner could read root private data')
     root=Path(value['root'])
-    roles=component_roles()
+    roles=component_roles(gateway=value['account']=='gateway')
     initialize(root/'managed',value['account'],roles)
+    if value['account']=='gateway':
+        assert roles=={} and not list((root/'managed').rglob('participants.json'))
     initialize_status(root/'observation',value['account'],client_uid=0)
     stop=threading.Event()
     def wait_stop():

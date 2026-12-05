@@ -19,7 +19,7 @@ class ProtectedInventoryTests(unittest.TestCase):
         self.assertFalse(any(v['path'].endswith(('.db','.sqlite','.sock')) for v in a.values()))
 
     def test_gateway_options_and_optional_observer_material_without_implicit_profile(self):
-        self.assertEqual(set(source_inventory('gateway',{})),{'effective_options','observation_config','observation_certificate','observation_tls_key','observation_preservation_key','observation_status'})
+        self.assertEqual(set(source_inventory('gateway',{})),{'effective_options','observation_config','observation_certificate','observation_tls_key','observation_preservation_key','observation_status','maintenance_manifest'})
         self.assertTrue(all(v['optional'] for k,v in source_inventory('gateway',{}).items() if k!='effective_options'))
         for account,profile in [('gateway',dict.fromkeys(FEATURES,False)),('person-a',{}),('other',{})]:
             with self.assertRaises(ValueError):source_inventory(account,profile)

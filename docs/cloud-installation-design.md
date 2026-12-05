@@ -3143,3 +3143,29 @@ root service fixture exercises real TLS and cross-UID status, not a deployed app
 A trusted installer/launcher and root private provisioning
 still need wiring and acceptance; this change does not activate deployed accounts
 or complete the end-to-end installation. Gateway startup remains separate work.
+
+### Gateway lifecycle-only maintenance profile
+
+The gateway can now explicitly provision/open an empty participant roster. Empty
+rosters remain rejected for Person A/B. `component_roles(gateway=True)` and the
+maintenance daemon/child `--gateway` profile reject account capabilities and
+require the gateway account binding. This creates no account participant tokens
+or request-admission sockets. It uses the existing durable supervision ticket to
+track parent responsibility; only a confirmed stopped runtime can finish that
+ticket. An unconfirmed exit retains unknown work and cannot authorize reuse.
+A held phase alone does not prove absence of unresolved work.
+
+This is lifecycle accounting, not per-request tunnel/WhatsApp coverage. The
+controller still reports `coverage_verified=false`; observation authority and
+barrier flags remain false. The actual gateway parent has not yet adopted the
+profile. Its existing tunnel startup, credentials and installed container remain
+unchanged. The gateway protected inventory now includes optional-but-present
+`cloud-maintenance/complete.json`; this inventory change requires a reviewed
+baseline transition rather than treating old/new coverage hashes as equal.
+
+Local validation: thirteen child-supervision tests (including actual gateway
+subprocess clean/unconfirmed shutdown), seven provisioning, ten controller and
+four inventory cases pass. Eight daemon cases pass with one Linux-only skip on
+Mac. Native fixtures now use the empty gateway profile for the real non-root
+status owner; native validation is pending. Explicit initialization is still
+required; ordinary startup never provisions or repairs state.

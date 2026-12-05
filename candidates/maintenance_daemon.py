@@ -19,11 +19,15 @@ DRAINED = 'maintenance_admission_closed'
 WORKERS_STOPPED = 'maintenance_workers_stopped'
 
 
-def component_roles(*, cloud=False, download=False, media=False, archive=False, publisher=False):
-    values = (cloud, download, media, archive, publisher)
+def component_roles(*, cloud=False, download=False, media=False, archive=False, publisher=False, gateway=False):
+    values = (cloud, download, media, archive, publisher, gateway)
     if (any(type(value) is not bool for value in values)
             or (download and not cloud) or (archive and not media)):
         raise MaintenanceError('Invalid maintenance process profile')
+    if gateway:
+        if any((cloud,download,media,archive,publisher)):
+            raise MaintenanceError('Gateway lifecycle profile cannot include account participants')
+        return {}
     roles = {'legacy': ['original'], 'http': ['download']}
     if cloud: roles['cloud'] = ['original', 'download'] if download else ['original']
     if media: roles['media'] = ['upload', 'provider', 'reconciliation'] if archive else ['upload', 'provider']
@@ -74,6 +78,7 @@ def main():
     parser.add_argument('--directory', default='/data/cloud-maintenance')
     for capability in ('cloud', 'download', 'media', 'archive', 'publisher'):
         parser.add_argument('--'+capability, action='store_true')
+    parser.add_argument('--gateway',action='store_true',help='Gateway lifecycle ownership only; no request admission coverage')
     parser.add_argument('--drain-timeout', type=float, default=30)
     parser.add_argument('--recover-stale', action='store_true', help='Explicitly recover refused private sockets only while admission is closed')
     parser.add_argument('--track-runtime',action='store_true')
@@ -85,8 +90,9 @@ def main():
     signal.signal(signal.SIGUSR1,lambda *_:drain_requested.set())
     signal.signal(signal.SIGUSR2,lambda *_:workers_stopped.set())
     try:
+        if args.gateway and args.account!='gateway':raise MaintenanceError('Gateway account binding required')
         roles = component_roles(cloud=args.cloud, download=args.download,
-            media=args.media, archive=args.archive, publisher=args.publisher)
+            media=args.media, archive=args.archive, publisher=args.publisher, gateway=args.gateway)
         result = run(args.directory, args.account, roles, stop,
             lambda: print(READY, flush=True), drain_timeout=args.drain_timeout, recover_stale=args.recover_stale,
             drain_requested=drain_requested,drained=lambda:print(DRAINED,flush=True),

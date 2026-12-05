@@ -51,6 +51,26 @@ class ProvisionTests(unittest.TestCase):
             reopened = open_controller(directory, account, COMPONENTS)
             self.assertEqual(reopened.status()['phase'], 'held'); reopened.close(0)
 
+    def test_empty_roster_is_gateway_only_and_never_claims_request_coverage(self):
+        for account in ('person-a','person-b'):
+            with self.assertRaises(MaintenanceError):initialize(self.root/account,account,{})
+            self.assertFalse((self.root/account).exists())
+        directory=self.root/'gateway'
+        initialize(directory,'gateway',{})
+        owner=open_controller(directory,'gateway',{})
+        try:
+            self.assertEqual(owner.status()['components'],())
+            self.assertFalse(owner.status()['coverage_verified'])
+            owner.begin_supervision()
+            self.assertEqual(owner.status()['active'],1)
+            self.assertFalse(owner.close(0))
+            owner.begin_drain();owner.confirm_workers_stopped()
+            self.assertTrue(owner.close(0))
+        finally:
+            if not owner._closed:owner.gate.close()
+        self.assertFalse(list(directory.rglob('participants.json')))
+        self.assertFalse(list(directory.rglob('controller.sock')))
+
     def test_reinitialization_cannot_replace_tokens_or_journal(self):
         directory = self.root/'existing'; initialize(directory, 'person-a', COMPONENTS)
         original = {p.relative_to(directory): p.read_bytes() for p in directory.rglob('*') if p.is_file()}

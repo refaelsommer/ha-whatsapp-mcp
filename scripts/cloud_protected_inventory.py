@@ -26,6 +26,7 @@ def source_inventory(account,features):
     add('observation_status','cloud-maintenance/observation/credentials.json',65532,False)
 
     if account=='gateway':
+        add('maintenance_manifest','cloud-maintenance/complete.json',65532,False)
         if features:raise ValueError('Gateway profile has no account feature switches')
         return result
     if set(features)!=set(FEATURES) or any(type(v) is not bool for v in features.values()):

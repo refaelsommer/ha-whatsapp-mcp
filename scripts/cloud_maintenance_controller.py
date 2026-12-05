@@ -24,8 +24,8 @@ _ROLES = {
 }
 
 
-def _configuration(endpoints):
-    if type(endpoints) is not dict or not endpoints or not set(endpoints) <= set(_ROLES):
+def _configuration(endpoints, *, lifecycle_only=False):
+    if type(endpoints) is not dict or (not endpoints and not lifecycle_only) or not set(endpoints) <= set(_ROLES):
         raise MaintenanceError('Invalid controller endpoints')
     result = []; directories = set(); tokens = set()
     for component, config in endpoints.items():
@@ -59,7 +59,7 @@ def _configuration(endpoints):
 class MaintenanceController:
     def __init__(self, directory, account, endpoints, *, recover_stale=False):
         if type(recover_stale) is not bool: raise MaintenanceError('Invalid socket recovery request')
-        configured = _configuration(endpoints)
+        configured = _configuration(endpoints, lifecycle_only=account == 'gateway')
         self._lock = threading.RLock()
         self._sockets = []
         self._closed = False

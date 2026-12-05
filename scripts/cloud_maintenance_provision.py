@@ -17,7 +17,7 @@ from cloud_maintenance_gate import MaintenanceError, MaintenanceGate, _id
 
 def _manifest(account, components):
     _id(account)
-    if type(components) is not dict or not components or not set(components) <= set(_ROLES):
+    if type(components) is not dict or (not components and account != 'gateway') or not set(components) <= set(_ROLES):
         raise MaintenanceError('Invalid maintenance provisioning configuration')
     for name, roles in components.items():
         if (type(roles) not in (tuple, list) or any(type(role) is not str for role in roles)

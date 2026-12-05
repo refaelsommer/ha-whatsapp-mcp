@@ -2738,3 +2738,37 @@ AMD64, with packaged lifecycle/worker PASS markers in both logs. Determinism is
 for a fixed builder Python version; AST formatting can vary across versions.
 External dependency installation, trusted provider wiring, config-entry/manifest
 packaging and approved installation remain to finish.
+
+
+### Installed capability boundary recheck — December 5, 2026, 01:28 UTC
+
+A read-only installed-app inventory and three exact app metadata reads confirmed:
+
+| App | Version | Supervisor state | Protection | Auto-update |
+| --- | --- | --- | --- | --- |
+| Person A | 0.1.30 | started | enabled | enabled |
+| Person B | 0.1.30 | started | enabled | enabled |
+| Gateway | 0.0.8 | started | enabled | disabled |
+
+All three report `hassio_api=false`, `homeassistant_api=false`, `docker_api=false`,
+`full_access=false`, no privileged capabilities, and no host network/PID/IPC/D-Bus
+access. Repository advertised versions still match those installed versions. No
+app option, permission, tunnel, image, startup mode or recipient list was changed.
+No WhatsApp tools, backup downloads or health probes were called. Only selected
+non-secret metadata was retained in documentation; raw options were not published.
+
+This is evidence of the installed access boundary, not proof of current WhatsApp
+health or the ability of a future Core integration to reach app-private files.
+A gateway-hosted operator cannot assume Supervisor/Docker access under the current
+profile. A Core integration's administrator UI likewise does not automatically
+supply other apps' private roots, maintenance state or Docker observations.
+
+Next provider implementation must explicitly separate account-owned protected
+state/maintenance observations from host image/recovery observations, bind each
+to the correct account and installation, and authenticate the channel. Do not
+turn ordinary app metadata, catalog expectations, empty job counts or caller
+booleans into verified preflight facts. No extra privileges should be added to
+these working apps merely to make an initializer appear connected. Any proposed
+collector placement and new permission/mount requirements must be concrete and
+reviewable before live approval. Provider source wiring remains independent code
+work; deployment remains a separate owner-approved step.

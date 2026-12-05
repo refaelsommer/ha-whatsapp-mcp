@@ -960,3 +960,12 @@ or cloud-visible management method exists.
   relative imports, colocated catalog and source/generated hash manifests. Two
   local packaging tests pass. Native run `47461038441` passed on `34d1dee` for
   both architectures, including generated lifecycle and encrypted child worker.
+
+- [x] Recheck installed non-secret capability metadata (Dec 5, 01:28 UTC): A/B
+  0.1.30 and gateway 0.0.8 all report started/protected, with no Supervisor/Core/
+  Docker/full/host access. A/B auto-update remains enabled; advertised versions
+  remain unchanged. No WhatsApp read or runtime mutation was performed.
+- [ ] Define and implement the authenticated provider channel with explicit
+  account-owned state versus host image/recovery sources. The installed gateway
+  has no privileged API access; a Core admin UI does not itself supply the
+  missing app-private or Docker evidence. Preserve current permissions.

@@ -5247,3 +5247,21 @@ module names, packaged real-Core STOP lifecycle and the packaged encrypted
 archive child worker. Existing native suites also passed. This closes library
 bundling verification; trusted provider wiring, complete integration packaging
 and approved installation remain unfinished. No live changes or notifications.
+
+
+### Installed access boundary recheck — December 5, 2026, 01:28 UTC
+
+Read-only HA app metadata confirms accounts 0.1.30 and gateway 0.0.8 are all
+started and protected. All three have Supervisor/Core/Docker/full-access flags
+false, no privileged capabilities and no host namespace access. A/B auto-update
+remains enabled; gateway auto-update is disabled. Advertised repository versions
+remain unchanged. This is metadata evidence only, not WhatsApp health acceptance.
+No WhatsApp calls, backup access, permissions, options, recipients or tunnels were
+changed. No HA notification was sent.
+
+The concrete remaining provider gap is now revalidated against installed state:
+current gateway permissions cannot supply privileged host observations, and Core
+UI authorization alone does not establish access to app-private state. Continue
+with explicit authenticated provider/source design and implementation rather
+than implicit privilege expansion or browser-supplied preflight facts. Operator
+library/lifecycle packaging remains uninstalled and the full goal remains active.

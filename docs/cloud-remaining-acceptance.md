@@ -10,10 +10,10 @@ one consolidated owner/Dot handoff.
 
 | Item | Evidence and limit |
 | --- | --- |
-| Last verified installation | Both account apps 0.1.30; gateway 0.0.8. Reinspect before maintenance; this is not a current health assertion. |
+| Last verified installation | HA app metadata rechecked Dec 5, 2026, 01:28 UTC: both account apps 0.1.30 and gateway 0.0.8, all reporting started. This does not establish WhatsApp login, tool health or cloud connectivity; recheck before maintenance. |
 | Independent Dot passes | A/B cloud health, synthetic bytes, bounded reads/text, original-tool reads with emoji, and 35-byte upload/download. [Recorded results](cloud-media-results-2026-12-04.md). |
 | Latest reviewed runtime candidate | Accounts 0.1.34 and gateway 0.0.12, source `3b016bf2bab915deb852dadf254bbf7aa8ff9073`. [Exact immutable artifacts and rollback limits](cloud-candidate-0.1.34.md). Published and verified, not installed. |
-| New operator code | Installer planning, journaling, bounded transport, explicit outcome reconciliation and preservation-key storage. Not a connected installer or owner-consent UI; newer source is not automatically included in published runtime images. |
+| New operator code | Planning/journaling, bounded backup verification, cleanup, authenticated HA command lifecycle, stop/reload wiring and isolated library packaging have native evidence. Trusted provider wiring and complete integration packaging remain unfinished; newer source is not included automatically in the published runtime images. |
 | Remaining end-to-end evidence | Physical Pi cleanup, actual failure recovery, general capability acceptance, large cloud transfers, and owner-authored invocation/edited-invocation → Slack → Dot → permitted WhatsApp reply with Mac off. |
 
 The [main plan](ha-cloud-implementation-plan.md) and

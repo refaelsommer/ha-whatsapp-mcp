@@ -16,6 +16,11 @@ no questions or blocked status while independent work remains.
   operations to one journal, and rechecks consent after inspection. It does
   not grant execution authority or replace final custody/metadata preflight.
   The focused local regression covers drift, foreign journals and revocation.
+  All 42 focused tests passed at `bbd5269`; native ARM64/AMD64 validation is
+  running as `47524298631` (not yet accepted). Private-baseline source `1a188b3`
+  passed both architectures in `47523881871`; logs confirm the detached private
+  binding record omits parent/device identifiers. Log:
+  `/tmp/wa-backup-baseline-native-pass.log`.
 - Latest operator work (uninstalled): asynchronous backup review/status and
   cancellation, internal backup continuity checks, and journal-derived mixed
   original/target inspection are implemented. Native runs `47521462371`,

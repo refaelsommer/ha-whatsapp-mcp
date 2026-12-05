@@ -70,13 +70,46 @@ def stage(root, source, reference, manifest):
     return target
 
 
+def prepare_worker(root, ref, manifest):
+    from accounts import Accounts, SLOTS
+
+    if ref not in SLOTS[:2] or json.loads((root / 'options.json').read_text()).get('reserve_existing_accounts') is not True:
+        raise ValueError('Expected reserved migration slot')
+    accounts = Accounts(root / 'registry', reserve_legacy=True)
+    if accounts.generation(ref) is not None or ref in accounts.deleting():
+        raise ValueError('Target slot already in use')
+    slot = root / 'account-config' / ref
+    slot.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if slot.is_symlink() or slot.stat().st_mode & 0o027:
+        raise ValueError('Unsafe worker configuration directory')
+    target = slot / 'cloud-media'
+    if os.path.lexists(target):
+        raise ValueError('Media directory already exists')
+    uid = 63000 + SLOTS.index(ref)
+    source = root / 'session-staging' / ref / 'cloud-media'
+    with tempfile.TemporaryDirectory(dir=slot) as tmp:
+        prepared = stage(Path(tmp), source, ref, manifest)
+        for path in ('drive-jobs.sqlite', 'ledger/media.sqlite3', 'ledger', '.'):
+            os.chown(prepared / path, uid, uid)
+        prepared.rename(target)
+    return target
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('reference', choices=('person-a', 'person-b'))
     parser.add_argument('source', type=Path)
+    parser.add_argument('--prepare-worker', action='store_true')
     args = parser.parse_args()
     try:
-        stage(Path('/data/session-staging'), args.source, args.reference, json.load(sys.stdin))
+        root = Path('/data')
+        manifest = json.load(sys.stdin)
+        if args.prepare_worker:
+            if args.source != root / 'session-staging' / args.reference / 'cloud-media':
+                raise ValueError('Expected staged media directory')
+            prepare_worker(root, args.reference, manifest)
+        else:
+            stage(root / 'session-staging', args.source, args.reference, manifest)
     except (OSError, ValueError, sqlite3.Error):
         parser.exit(1, 'Media staging failed. Review offline backups and outstanding jobs.\n')
     print('Settled ledgers staged for ' + args.reference)

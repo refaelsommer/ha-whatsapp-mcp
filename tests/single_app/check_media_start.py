@@ -1,4 +1,7 @@
 """Start two real account-local Drive coordinators with offline provider sockets."""
+import hashlib
+import sqlite3
+from contextlib import closing
 import json
 import os
 from pathlib import Path
@@ -7,16 +10,24 @@ import sys
 import time
 
 sys.path.insert(0, '/app/single')
+from media_admission_config import parse_media_admission_config
+from media_ledger import MediaLedger
+from media_provider import _UnixHTTP
+from media_restore import stage, prepare_worker
 from worker_media import launch
 from worker_policy import parse_profiles
 from workers import Workers
 
+root = Path('/data')
+(root / 'options.json').write_text('{"reserve_existing_accounts":true}')
+(root / 'account-config').mkdir(mode=0o711)
+jobs = {}
 children = []
 sockets = []
 try:
     for index, ref in enumerate(('person-a', 'person-b')):
         uid = 63000 + index
-        slot = Path('/data') / ref
+        slot = root / 'account-config' / ref
         slot.mkdir(mode=0o710)
         os.chown(slot, 0, uid)
         recipient = str(index + 1) + '@g.us'
@@ -35,6 +46,26 @@ try:
             pass
         else:
             raise AssertionError('Media recipient exceeded worker permissions')
+        backup = root / ('backup-' + ref)
+        backup.mkdir(mode=0o700)
+        ledger = MediaLedger(backup / 'ledger')
+        args = dict(request_key='fixture', recipient=recipient, filename='sample.bin',
+                    mime_type='application/octet-stream', caption='', size=1, sha256='1'*64)
+        policy = parse_media_admission_config(json.dumps(config).encode(), ref).scope
+        job = ledger.begin_admitted(policy, args)[0]['job']
+        jobs[ref] = job
+        receipt = 'receipt_' + ref
+        with ledger.db:
+            ledger.db.execute("UPDATE transfers SET state='succeeded', receipt=? WHERE job=?", (receipt, job))
+        ledger.close()
+        with closing(sqlite3.connect(backup / 'drive-jobs.sqlite')) as db, db:
+            db.execute('CREATE TABLE jobs(job TEXT PRIMARY KEY,args TEXT,file_id TEXT,session TEXT,state TEXT)')
+            db.execute("INSERT INTO jobs VALUES (?,?,?,NULL,'deleted')", (job, json.dumps(args), 'fixture'))
+        manifest = dict(reference=ref,
+                        media_sha256=hashlib.sha256((backup/'ledger/media.sqlite3').read_bytes()).hexdigest(),
+                        drive_sha256=hashlib.sha256((backup/'drive-jobs.sqlite').read_bytes()).hexdigest())
+        stage(root / 'session-staging', backup, ref, manifest)
+        prepare_worker(root, ref, manifest)
         child = launch(slot, ref, uid, media)
         children.append(child)
         directory = slot / 'cloud-media'
@@ -50,6 +81,21 @@ try:
             time.sleep(.05)
         for path in ('rpc.sock', 'drive-jobs.sqlite', 'ledger/media.sqlite3'):
             assert (directory / path).stat().st_uid == uid
+    for ref in jobs:
+        for owner, job in jobs.items():
+            rpc = _UnixHTTP(root/'account-config'/ref/'cloud-media/rpc.sock', 3)
+            try:
+                rpc.request('POST', '/v2/call', json.dumps(dict(tool='drive_status', arguments=dict(job=job))),
+                            {'Content-Type':'application/json'})
+                response = rpc.getresponse()
+                result = json.loads(response.read())
+                if ref == owner:
+                    assert response.status == 200 and result['result'] == dict(
+                        job=job, receipt='receipt_' + ref, media_state='succeeded', drive_state='deleted')
+                else:
+                    assert response.status == 400 and 'result' not in result
+            finally:
+                rpc.close()
 finally:
     for child in children:
         Workers._stop_media(child)

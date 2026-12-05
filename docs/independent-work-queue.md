@@ -14,6 +14,7 @@ no questions or blocked status while independent work remains.
   subsequent changed cycle, default denial and lost-response shutdown. Supervisor
   suite: 20 passes; daemon: ten passes/one skip. Production proposal/evidence and
   parent integration remain incomplete; nothing is exposed through HA or Dot.
+  Source `d1f9c97` is pushed; native run `47531304236` is active.
 - Resume-consent native run `47530805880` at `c22e4bd` passed both architectures;
   logs confirm separation from maintenance consent and fractional/invalid clock
   rejection: `/tmp/wa-resume-consent-native-pass.log`. Intent run `47531020947`

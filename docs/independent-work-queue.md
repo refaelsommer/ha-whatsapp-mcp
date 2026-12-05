@@ -7,6 +7,18 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Added an independent read-only resume consent/claim reader, reusing private
+  file/owner checks without acquiring the operator application lock. Requires
+  exact active proposal, committed claimed intent and verified installation.
+  Composed callback-thread test passes while dispatch holds its lock; database
+  bytes remain unchanged. Local resume suite: 23 passes; packaging: seven passes.
+  Canonicalized a Mac temporary test path after initial fixture rejection; no
+  production path checks weakened. No callback transport or live wiring enabled.
+- Native held-cycle run `47531304236` and original resume-dispatch run
+  `47531553814` passed both architectures. Logs confirm lost-cycle-response
+  handling and commit-before-send/revocation checks:
+  `/tmp/wa-held-cycle-native-pass.log`, `/tmp/wa-resume-dispatch-native-pass.log`.
+  The later receipt-pinning fix and parent handler have separate pending runs.
 - Added an unregistered parent-local resume handler with exact scope/token checks,
   held-cycle checks around explicit authorization, a five-second processing budget
   and one reservation per parent instance. Ambiguous reservation stays unknown;

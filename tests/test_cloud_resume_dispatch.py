@@ -107,3 +107,21 @@ class ResumeDispatchTests(unittest.TestCase):
         self.assertEqual(dispatcher.dispatch(approval),result)
         reserve.assert_called_once_with(approval.maintenance_id,approval.evidence_digest)
         transport.assert_called_once()
+
+    def test_parent_authorization_reader_completes_on_callback_thread_while_dispatch_locked(self):
+        import json
+        from concurrent.futures import ThreadPoolExecutor
+        from pathlib import Path
+        from cloud_parent_resume import ParentResumeRequests
+        from cloud_resume_reader import ResumeConsentReader
+        approval,_,intents,check,_,_=self.configured()
+        reader=ResumeConsentReader((Path(self.temp.name)/'journal').resolve(),approval,clock=lambda:self.now[0])
+        reserve=Mock(return_value=None)
+        target=lambda:dict(account=approval.account,profile_digest=approval.profile_digest,
+            runtime_id=approval.runtime_id,maintenance_id=approval.maintenance_id,phase='held')
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            parent=ParentResumeRequests(approval.account,approval.profile_digest,approval.runtime_id,
+                't'*32,'o'*32,target,lambda request:pool.submit(reader,request).result(timeout=2),reserve)
+            dispatcher=ResumeDispatch(intents,check,lambda body:parent.call('t'*32,json.dumps(body).encode()))
+            self.assertEqual(dispatcher.dispatch(approval)['phase'],'reserved')
+        reserve.assert_called_once()

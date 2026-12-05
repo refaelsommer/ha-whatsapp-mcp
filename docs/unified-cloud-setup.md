@@ -1549,6 +1549,19 @@ handler→reservation callback only, not actual HA authorization or worker resta
 The local helper cannot replace the still-required fresh production evidence,
 authenticated owner action, callback transport, and post-resume acceptance.
 
+`cloud_resume_reader.ResumeConsentReader` provides an independent read-only
+authorization check in the trusted operator process. It opens the pinned private
+journal read-only without acquiring the dispatcher's application lock, allowing
+a callback thread to check the already committed claim while delivery is pending.
+It requires the exact proposal and request, active separate consent, all verified
+installation steps, a live journal owner and unchanged private file identities.
+It rejects unknown/terminal intentions, expired/revoked consent and orphaned
+claims, writes nothing, and bounds its read. Keep the journal on the operator
+side; do not mount it in WhatsApp containers. The result is an immediate check,
+not a reusable grant or a substitute for fresh held-state/preservation evidence.
+Authenticated callback transport and actual HA/parent lifecycle wiring are still
+required; this reader alone does not expose or enable a resume action.
+
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.
 Pass the original `inspection_directory`/`inspection_digest` and the target

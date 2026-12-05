@@ -1103,4 +1103,5 @@ or cloud-visible management method exists.
 - [x] Connect remote private observation bindings to the existing installation
   review command alongside image/inventory/health composition; reject mixed
   modes and fail without local fallback. Four command/nine review cases pass
-  locally; native verification pending. This does not authorize execution.
+  locally and natively on amd64/arm64 in `47472003467`, exact source
+  `2e0980b6b425e597c15a1e4cbd171454520e02a7`. This does not authorize execution.

@@ -5786,6 +5786,10 @@ rejected before transport construction. Input remains private and bounded to
 
 Four command cases and nine review-composition cases pass locally, including
 legacy-mode compatibility, remote wiring, repeated checks, mixed-mode rejection
-and redacted failure without fallback. Native verification is pending. This is
+and redacted failure without fallback. Native run `47472003467` passed these
+four command and nine review cases on amd64/arm64, exact source
+`2e0980b6b425e597c15a1e4cbd171454520e02a7`, alongside the existing real TLS
+composition and Core lifecycle fixtures. The command tests use controlled provider
+doubles; they are not a live Supervisor or WhatsApp review. This is
 an explicit operator command, not an installed HA config entry or a Dot tool;
 installer transaction, trusted launch configuration and live acceptance remain.

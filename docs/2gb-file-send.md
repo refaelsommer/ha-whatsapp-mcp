@@ -70,3 +70,10 @@ the upload before file creation because its local-file input limit is 536,870,91
 bytes. Dot removed the fixture. Use a Google Drive resumable upload session
 or split the input into private parts below the connector limit and verify the
 reassembled stream; neither alternative has passed the 2 GB test yet.
+
+December 5: both account policies now grant send_media for inline document or
+image data to the same explicit recipients as send_poll. Supply path="" and
+source_url="" explicitly. Both apps restarted and both plugin descriptions and
+tool catalogs were refreshed. Dot discovery and delivery under this grant remain
+unverified. Base64 and protocol overhead count toward request limits; this
+single-call route does not cover the full 10 MB range or the planned 2 GB route.

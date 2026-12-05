@@ -7,6 +7,12 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Prepared fresh uninstalled operator/integration artifacts from clean source
+  `559072d`, replacing neither the old frozen files nor live installation.
+  Both rebuild deterministically; every manifest hash and bounded integration
+  archive verification passed. Exact paths/hashes are in
+  `docs/cloud-operator-artifacts.md`. Native runs `47528777042` and `47528890532`
+  remain active; artifact preparation does not establish their success.
 - Added an actual packaged HA entry-manager negative test: a present invalid
   maintenance selection fails setup, owns no runtime/panel and calls no provider;
   explicit fixture removal restores disabled review. Syntax checked locally;

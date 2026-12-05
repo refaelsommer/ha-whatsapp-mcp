@@ -5,7 +5,30 @@ HA configuration or a live-access grant. They are separate from the account and
 gateway container images. Final trusted preflight and execution activation remain
 unfinished; all historical live pilot approvals are expired.
 
-## Frozen source
+## New prepared candidate — native validation pending
+
+Source `559072da08b964dea14434ecc82e8e66321bcd41` includes private maintenance
+records, pinned HA entry selection, the stdin preparation command and grouped
+operator standby provisioning. It is **not installed or approved for execution**.
+Native run `47528890532` tests the same implementation at `07741c0` (the following
+commit only updates tracking documentation); its result is pending. The preceding
+grouped-provider run `47528777042` also remains pending. Do not substitute these
+pending checks with the older native evidence below.
+
+| Artifact | Bytes | Manifested files | SHA-256 |
+| --- | ---: | ---: | --- |
+| Operator library ZIP | 211369 | 90 | `92b720a9916aeeaec9d39eb452331e9411d31d9862df4f938d1bc801a5c7166a` |
+| HA integration ZIP | 240209 | 101 | `18187ec4f0210759e28a6fa2bf89ca7a3af6f0cc0386be87c67698186d8323e2` |
+
+Prepared at `/tmp/wa-cloud-operator-559072d.zip` and
+`/tmp/wa-cloud-integration-559072d.zip`; temporary files are not durable hosting.
+Both rebuilt byte-for-byte locally, all manifested hashes matched, and the
+integration passed the installer's bounded archive verification without extraction.
+These checks establish package integrity, not runtime acceptance. No private
+configuration was read or packaged. Rebuild instructions below also apply to this
+source, using its own hashes and fresh paths; do not mix versions.
+
+## Earlier verified frozen source
 
 Source: `b776a767711895dd7ae360785b4b413e56b1dbd0`.
 

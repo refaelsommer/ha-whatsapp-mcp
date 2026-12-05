@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import stat
 import uuid
+import threading
 
 from cloud_backup_review import collect_backup_review
 from cloud_backup_worker import verify_backup_in_worker
@@ -122,7 +123,7 @@ def private_backup_stage(directory):
 
 
 def acquire_backup_review(token, backup_slug, bindings, *, directory, location,
-                          created_after, created_before, password,required_files=None,source_manifest=None):
+                          created_after, created_before, password,required_files=None,source_manifest=None,stop=None):
     """Read one explicitly selected protected copy and return evidence after cleanup.
 
     Requires operator-approved backup-read/key access. Internal HTTP and a hash
@@ -134,6 +135,10 @@ def acquire_backup_review(token, backup_slug, bindings, *, directory, location,
     gates: byte stability alone cannot certify recovery or authorize changes.
     """
     try:
+        if stop is not None and type(stop) is not threading.Event:raise ValueError()
+        def check():
+            if stop is not None and stop.is_set():raise ValueError()
+        check()
         if type(password) is not str or not 0 < len(password) <= 4096:
             raise ValueError()
         # Freeze caller bindings; neither network activity nor callbacks may
@@ -145,22 +150,28 @@ def acquire_backup_review(token, backup_slug, bindings, *, directory, location,
         # caller-selected JSON manifest is never silently treated as live state.
         required=_required_files(source_manifest() if source_manifest is not None else required_files)
         if source_manifest is not None and required is None:raise ValueError()
+        check()
         metadata_io = SupervisorBackupReviewTransport(token, backup_slug)
         def review():
             return collect_backup_review(metadata_io, backup_slug, bound, location=location,
                 created_after=created_after, created_before=created_before)
         with private_backup_stage(directory) as (path, sink):
+            check()
             before = review()
+            check()
             if before['protected'] is not True:
                 raise ValueError()
             transport = SupervisorBackupDownloadTransport(token, backup_slug,
                 location=location, expected_size=before['size_bytes'])
-            copied = transport.download_to(sink)
+            copied = transport.download_to(sink, **({'stop':stop} if stop is not None else {}))
+            check()
             sink.flush()
             os.fsync(sink.fileno())
             verified = verify_backup_in_worker(path, backup_slug, bound,
-                copied['archive_sha256'], password=password,required_files=required)
+                copied['archive_sha256'], password=password,required_files=required,**({'stop':stop} if stop is not None else {}))
+            check()
             after = review()
+            check()
             if source_manifest is not None and _required_files(source_manifest())!=required:raise ValueError()
             if (verified.get('required_content_verified',False) is not (required is not None)
                     or before['metadata_digest'] != after['metadata_digest']
@@ -168,6 +179,7 @@ def acquire_backup_review(token, backup_slug, bindings, *, directory, location,
                     or copied['archive_bytes'] != before['size_bytes']
                     or verified['archive_sha256'] != copied['archive_sha256']):
                 raise ValueError()
+            check()
             result = dict(result='backup_copy_read_verified', metadata_digest=after['metadata_digest'],
                 observed_at=after['observed_at'], archive_sha256=verified['archive_sha256'],
                 archive_bytes=verified['archive_bytes'], components=verified['components'],
@@ -194,6 +206,6 @@ def acquire_approved_backup_review(token, backup_slug, bindings, *, source, dire
         with source.session(stop=stop) as collect:
             return acquire_backup_review(token, backup_slug, bindings, directory=directory,
                 location=location, created_after=created_after, created_before=created_before,
-                password=password, source_manifest=collect)
+                password=password, source_manifest=collect, stop=stop)
     except Exception:
         raise BackupAcquisitionError('Approved backup acquisition unavailable or changed') from None

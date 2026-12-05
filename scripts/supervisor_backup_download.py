@@ -30,7 +30,7 @@ class SupervisorBackupDownloadTransport:
         self._token, self._size, self._timeout = token, expected_size, timeout
         self._route = '/backups/' + backup_slug + '/download?' + urlencode({'location': selected})
 
-    def download_to(self, sink):
+    def download_to(self, sink, *, stop=None):
         """Stream to a trusted binary sink; return no metadata from HTTP headers.
 
         Sink.write must consume and return the exact chunk length. No retries or
@@ -39,14 +39,16 @@ class SupervisorBackupDownloadTransport:
         """
         conn = None
         timer = None
+        watcher = None
+        finished = threading.Event()
         sockets = []
         expired = threading.Event()
         try:
-            if not callable(getattr(sink, 'write', None)):
+            if (stop is not None and type(stop) is not threading.Event) or not callable(getattr(sink, 'write', None)):
                 raise ValueError()
             deadline = time.monotonic() + self._timeout
             def check():
-                if expired.is_set() or time.monotonic() >= deadline:
+                if expired.is_set() or (stop is not None and stop.is_set()) or time.monotonic() >= deadline:
                     raise TimeoutError()
             def abort():
                 expired.set()
@@ -55,7 +57,16 @@ class SupervisorBackupDownloadTransport:
                         sock.shutdown(socket.SHUT_RDWR)
                     except OSError:
                         pass
+            check()
             conn = http.client.HTTPConnection('172.30.32.2', 80, timeout=self._timeout)
+            if stop is not None:
+                def watch():
+                    while not finished.wait(.05):
+                        if stop.is_set():
+                            abort()
+                            return
+                watcher = threading.Thread(target=watch, daemon=True)
+                watcher.start()
             timer = threading.Timer(self._timeout, abort)
             timer.daemon = True
             timer.start()
@@ -101,6 +112,8 @@ class SupervisorBackupDownloadTransport:
         except Exception:
             raise BackupDownloadError('Bound backup download unavailable or inconsistent') from None
         finally:
+            finished.set()
+            if watcher is not None:watcher.join()
             if timer is not None:
                 timer.cancel()
             if conn is not None:

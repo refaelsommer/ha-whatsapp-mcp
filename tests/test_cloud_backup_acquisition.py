@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -21,18 +22,20 @@ class AcquisitionTests(unittest.TestCase):
         self.bound={r:dict(slug=r,version='fixture') for r in ('person-a','person-b','gateway')}
         self.metadata=dict(protected=True,size_bytes=len(self.payload),metadata_digest='a'*64,observed_at=1)
         self.calls=[]
-    def run_review(self, *, fail=None,required=None,source=None):
+    def run_review(self, *, fail=None,required=None,source=None,stop=None):
         outer=self
         class Download:
             def __init__(self,*args,**kwargs):outer.calls.append(('download_init',args,kwargs))
-            def download_to(self,sink):
+            def download_to(self,sink,**kwargs):
                 sink.write(outer.payload)
+                if fail=='cancel_download':kwargs['stop'].set()
                 if fail=='download':raise OSError('private secret')
                 return dict(archive_sha256=outer.digest,archive_bytes=len(outer.payload))
         def verify(path,slug,bound,digest,**kwargs):
             outer.calls.append(('verify',slug,bound,digest))
             self.assertEqual(path.read_bytes(),self.payload)
             self.assertEqual(path.stat().st_mode & 0o777,0o600)
+            if stop is not None:self.assertIs(kwargs['stop'],stop)
             if fail=='worker':raise ValueError('private password')
             self.assertEqual(kwargs['required_files'],required)
             return dict(archive_sha256=self.digest,archive_bytes=len(self.payload),components={},authenticated_encryption_verified=True,
@@ -41,9 +44,17 @@ class AcquisitionTests(unittest.TestCase):
         if fail=='drift':snapshots[1]['metadata_digest']='b'*64
         if fail=='unprotected':snapshots[0]['protected']=False
         with patch('cloud_backup_acquisition.SupervisorBackupReviewTransport'),patch('cloud_backup_acquisition.collect_backup_review',side_effect=snapshots),patch('cloud_backup_acquisition.SupervisorBackupDownloadTransport',Download),patch('cloud_backup_acquisition.verify_backup_in_worker',verify):
-            return acquire_backup_review('x'*32,'fixture',self.bound,directory=self.root,location=None,created_after=1,created_before=2,password='synthetic-password',required_files=None if source else required,source_manifest=source)
+            return acquire_backup_review('x'*32,'fixture',self.bound,directory=self.root,location=None,created_after=1,created_before=2,password='synthetic-password',required_files=None if source else required,source_manifest=source,stop=stop)
     def assert_clean(self):
         self.assertEqual([p.name for p in self.root.iterdir()],['.backup-review.lock'])
+    def test_cancelled_download_cleans_copy_and_skips_verification(self):
+        stop=threading.Event()
+        with self.assertRaises(BackupAcquisitionError):self.run_review(fail='cancel_download',stop=stop)
+        self.assert_clean();self.assertFalse(any(call[0]=='verify' for call in self.calls))
+
+    def test_cancellation_binding_reaches_verification(self):
+        self.run_review(stop=threading.Event());self.assert_clean()
+
     def test_composes_hash_binding_and_removes_success_copy(self):
         result=self.run_review();self.assert_clean()
         self.assertTrue(result['temporary_copy_removed']);self.assertFalse(result['recovery_verified'])

@@ -2210,3 +2210,23 @@ of that runtime behavior. Gateway acceptance run `47499082612` passed both nativ
 architectures. Backup/preflight runtime command composition, persistent trusted
 activation and final production acceptance remain unfinished. No live changes or
 Home Assistant notifications occurred.
+
+
+### Backup acquisition cancellation propagation
+
+The approved backup adapter now propagates its stop event through acquisition and
+into the owned verifier child. Acquisition checks cancellation before source and
+metadata work and between download/verification/post-read phases, retaining the
+existing private-stage cleanup on every error. The download transport checks a
+pre-set stop before connecting and owns a short-lived watcher that interrupts an
+established socket on cancellation; the watcher is joined before returning.
+Connection establishment retains the existing deadline, and neither socket abort
+nor cooperative checks claim to interrupt a blocked filesystem sink write.
+
+Six HTTP transport tests and twelve acquisition tests pass, including cancellation
+while waiting for headers, no connection on pre-cancel, partial-copy cleanup,
+skipped verification after cancellation, and event propagation into verification.
+Six approved-source and two packaging tests also pass. Native validation is pending;
+prior approved-source/session runs remain active. Final operator command/preflight
+composition, trusted activation and production acceptance remain unfinished.
+No live calls, permission changes or HA notifications occurred.

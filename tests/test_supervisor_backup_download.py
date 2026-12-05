@@ -74,6 +74,18 @@ class BackupDownloadTests(unittest.TestCase):
             self.mode=mode;started=time.monotonic()
             with self.subTest(mode=mode),self.assertRaises(BackupDownloadError):self.transport().download_to(io.BytesIO())
             self.assertLess(time.monotonic()-started,.6)
+    def test_cancellation_before_connect_and_during_waiting_headers(self):
+        stop=threading.Event();stop.set()
+        with self.assertRaises(BackupDownloadError):self.transport().download_to(io.BytesIO(),stop=stop)
+        self.assertFalse(self.origins)
+        stop.clear();self.mode='headers'
+        timer=threading.Timer(.05,stop.set);timer.start()
+        started=time.monotonic()
+        try:
+            with self.assertRaises(BackupDownloadError):self.transport(timeout=5).download_to(io.BytesIO(),stop=stop)
+            self.assertLess(time.monotonic()-started,.35)
+        finally:timer.cancel();timer.join()
+
     def test_invalid_bindings_do_not_connect(self):
         for options in ({'location':'.cloud_backup'},{'location':'../bad'},{'expected_size':True},{'expected_size':2_000_000_001},{'timeout':float('nan')}):
             with self.assertRaises(BackupDownloadError):self.transport(**options)

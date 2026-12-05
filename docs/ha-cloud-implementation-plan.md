@@ -6123,5 +6123,10 @@ management endpoint, admission release or live change. Matching parent/controlle
 bundles are required. Descriptor possession is not protection against privileged
 or same-UID OS debugging compromise. Trusted deployment/process isolation and a
 live held barrier remain separate requirements. Full local regression passed:
-809 tests, 772 passed and 37 Linux/root skips. Native validation is pending;
-no candidate image has been published for this change.
+809 tests, 772 passed and 37 Linux/root skips. Native run `47478965955` passed
+on ARM64 and AMD64 for source `4b29f8077ab055a7e3a92af12359de9aeb93f49d`.
+Both logs confirm unsolicited-signal denial, invalid/closed pipe handling, startup
+binding rejection and assembled gateway/root-observer operation with UID 65532.
+The daemon suite remains in its existing native lifecycle step; a redundant
+second invocation was removed after reviewing the logs. No candidate image was
+published and no HA installation changed.

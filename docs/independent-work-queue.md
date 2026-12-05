@@ -1228,5 +1228,34 @@ management endpoint, admission release or live change. Matching parent/controlle
 bundles are required. Descriptor possession is not protection against privileged
 or same-UID OS debugging compromise. Trusted deployment/process isolation and a
 live held barrier remain separate requirements. Full local regression passed:
-809 tests, 772 passed and 37 Linux/root skips. Native validation is pending;
-no candidate image has been published for this change.
+809 tests, 772 passed and 37 Linux/root skips. Native run `47478965955` passed
+on ARM64 and AMD64 for source `4b29f8077ab055a7e3a92af12359de9aeb93f49d`.
+Both logs confirm unsolicited-signal denial, invalid/closed pipe handling, startup
+binding rejection and assembled gateway/root-observer operation with UID 65532.
+The daemon suite remains in its existing native lifecycle step; a redundant
+second invocation was removed after reviewing the logs. No candidate image was
+published and no HA installation changed.
+
+### Next barrier integration: keep observation alive after workers stop
+
+Source audit after native run `47478965955`: `finish_managed_children` closes the
+root observer before confirming worker completion, then exits the status owner.
+That is correct for final shutdown, but cannot supply a fresh remotely observed
+held barrier to the installer. Normal Supervisor stop also removes the container;
+retained-exit inspection cannot fill this gap reliably.
+
+- [ ] Implement an explicit parent-owned maintenance state: close admission,
+  confirm clean publisher/media/backend exits, retain controller and read-only
+  observation, and hold only when both active and unknown work are zero.
+- [ ] Exercise failure, parent loss and repeated requests without automatic worker
+  restart, release, replay or uncertain-outcome erasure. Add an authenticated
+  operator control path separately; observation credentials must remain read-only.
+- [ ] Bind that state to exact account/runtime/image and maintenance consent before
+  supplying rollout preflight facts. A counter snapshot still cannot authorize it.
+- [ ] Separate maintenance-process health from WhatsApp connection acceptance.
+  Current `connection_status` passes through admission middleware, so it is denied
+  while held; stopping the backend also makes it unavailable. Do not require a
+  live WhatsApp connection as proof of a stopped runtime or waive either test.
+  Full account health must be checked during the separately authorized resume.
+
+These are implementation obligations, not permission to stop or resume live apps.

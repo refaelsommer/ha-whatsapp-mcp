@@ -1057,6 +1057,9 @@ or cloud-visible management method exists.
 
 - [x] Implement gateway-only empty participant roster with durable lifecycle
   supervision, without claiming request admission coverage. Local provision,
-  actual-child supervision, controller and inventory tests pass; native pending.
+  actual-child supervision, controller and inventory tests pass. Native run
+  `47469168532` passed on amd64/arm64, exact source
+  `15b83614c3a8f98890f7edc0e4a4cd0bba5b1b95`, including the real cross-UID
+  status and root TLS fixtures with the gateway-only roster.
 - [ ] Wire gateway parent to its lifecycle owner and root observer; preserve
   tunnel behavior and retain uncertainty after forced/unconfirmed child exits.

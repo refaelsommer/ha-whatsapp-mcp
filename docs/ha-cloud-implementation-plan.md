@@ -5618,7 +5618,11 @@ baseline transition rather than treating old/new coverage hashes as equal.
 
 Local validation: thirteen child-supervision tests (including actual gateway
 subprocess clean/unconfirmed shutdown), seven provisioning, ten controller and
-four inventory cases pass. Eight daemon cases pass with one Linux-only skip on
-Mac. Native fixtures now use the empty gateway profile for the real non-root
-status owner; native validation is pending. Explicit initialization is still
+four inventory cases pass. The eight-case daemon suite has seven local passes
+and one Linux-only skip on Mac. Native run `47469168532` passed on amd64/arm64,
+exact source `15b83614c3a8f98890f7edc0e4a4cd0bba5b1b95`, including all thirteen
+supervision, seven provisioning, ten controller, four inventory and eight daemon
+cases. Real cross-UID and root TLS fixtures now use the empty gateway profile
+for the non-root status owner and passed on both architectures.
+Explicit initialization is still
 required; ordinary startup never provisions or repairs state.

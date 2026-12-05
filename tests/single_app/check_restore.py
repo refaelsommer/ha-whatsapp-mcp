@@ -13,10 +13,39 @@ from session_restore import prepare_worker, stage_session
 from unittest.mock import patch
 from register_restore import register
 from accounts import Accounts
+from media_restore import stage as stage_media
 from policy_restore import rebind_policy
 
 
 class SessionRestore(unittest.TestCase):
+    def test_media_ledger_pair(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'ledger').mkdir()
+            media = root / 'ledger/media.sqlite3'
+            drive = root / 'drive-jobs.sqlite'
+            with closing(sqlite3.connect(media)) as db, db:
+                db.execute('CREATE TABLE transfers(job, account, state, receipt)')
+                db.execute("INSERT INTO transfers VALUES ('job1','person-a','succeeded','receipt1')")
+            with closing(sqlite3.connect(drive)) as db, db:
+                db.execute('CREATE TABLE jobs(job, state, session)')
+                db.execute("INSERT INTO jobs VALUES ('job1','reconcile',NULL)")
+            def restore(ref):
+                return stage_media(root / 'staging', root, ref, dict(reference=ref,
+                    media_sha256=hashlib.sha256(media.read_bytes()).hexdigest(),
+                    drive_sha256=hashlib.sha256(drive.read_bytes()).hexdigest()))
+            with self.assertRaises(ValueError):
+                restore('person-a')
+            with closing(sqlite3.connect(drive)) as db, db:
+                db.execute("UPDATE jobs SET state='deleted'")
+            with self.assertRaises(ValueError):
+                restore('person-b')
+            dest = restore('person-a')
+            for path in (media, drive):
+                self.assertEqual((dest / path.relative_to(root)).read_bytes(), path.read_bytes())
+            with self.assertRaises(ValueError):
+                restore('person-a')
+
     def test_register_prepared_slots(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

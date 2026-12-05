@@ -129,3 +129,5 @@ and verified permanent deletion. Dot-to-WhatsApp delivery from HA remains pendin
 The v2 admission policy accepts explicitly configured long-lived service windows. Each file still has a separate deadline of at most 24 hours and a fixed account, recipient, byte count and checksum. Existing expiry timestamps are respected.
 
 December 5 deployment: Person A and B now run verified accounts 0.1.40. Authenticated HA tool discovery returned drive_begin, drive_commit, drive_status, group_info, typing, send_media and send_poll for each account. Requested both private plugin refreshes. Drive delivery and cleanup acceptance from Dot is pending.
+
+December 5 acceptance: Dot sent an original 2,948,433-byte PNG as a document from Person A through private Drive using its cloud computer. Google returned HTTP 200. Dot reported a WhatsApp receipt, media_state=succeeded and drive_state=deleted. Cleanup was confirmed through MCP status only. Independent Drive inspection, physical Pi cleanup, Person B delivery, 100 MB and both 2 GB sends remain unverified.

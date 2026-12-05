@@ -942,11 +942,12 @@ or cloud-visible management method exists.
   `47459744968` passed on `33435dc` for both architectures. No automatic provider call
   or consent is introduced; trusted providers/provisioning remain to connect.
 
-- [ ] Track/drain cancelled startup cleanup before integration-wide executor
-  teardown; the resource-owner callback is verified while HA remains running,
-  not against teardown of the executor itself.
+- [x] Track/drain cancelled startup cleanup with an integration-wide barrier;
+  native run `47460124052` passed both architectures on `dd4ead6`. Actual
+  integration unload/stop-event wiring still must invoke this barrier.
 - [x] Implement shared operator lifecycle ownership and a shutdown barrier for
   pending/cancelled startup cleanup. Stops reject new starts and retain runtime
-  ownership until journals close. Native overlapping-start/stop tests pending.
+  ownership until journals close. Native run `47460124052` passed on `dd4ead6`
+  for both architectures, including overlapping/cancelled start/stop cases.
 - [ ] Wire the barrier into actual integration unload/HA stop and explicitly
   provision a fresh owner on reload; no installed bootstrap or stop hook yet.

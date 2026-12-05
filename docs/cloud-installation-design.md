@@ -2653,13 +2653,12 @@ ARM64 and AMD64; both logs contain the lifecycle PASS marker. This resource owne
 uninstalled; authenticated collector channel, configured source/key provisioning,
 actual integration packaging and approved live deployment are still pending.
 
-The full integration still needs a tracked shutdown barrier for startup tasks
-that were cancelled before returning a runtime. Their current cleanup callback
-requires HA's executor to remain available; process-wide executor teardown while
-that callback is pending has not been accepted. Do not describe the helper alone
-as complete integration shutdown ownership.
+The initial callback-based lifecycle left cancelled startup work untracked during
+executor teardown. The manager and barrier below replace that callback design.
+The full integration must still wire and await the barrier before executor
+teardown; tested library behavior is not installed lifecycle ownership.
 
-### Integration-wide operator shutdown barrier (candidate, native check pending)
+### Integration-wide operator shutdown barrier (native-tested, uninstalled)
 
 `OperatorManager` owns startup tasks, abandoned-start cleanup and returned
 runtimes. `async_stop` closes admission immediately, drains runtime commands and
@@ -2680,5 +2679,6 @@ stop-event subscription or installed integration manifest is provided yet.
 
 The native fixture adds cancelled-startup/executor-drain overlap, cancellation of
 the stop waiter, repeat waiting, late-start rejection and ordinary startup racing
-shutdown. Syntax checks pass locally; native results are pending. This closes
+shutdown. Native run `47460124052` passed on `dd4ead6` for ARM64 and AMD64,
+with explicit shutdown-barrier PASS markers in both logs. This closes
 the previous callback-tracking design gap in candidate code, not live deployment.

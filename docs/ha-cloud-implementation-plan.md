@@ -5204,3 +5204,10 @@ success. Convenience start/stop entry points share that owner in HA data. Native
 HA tests now overlap cancelled/ordinary startup with shutdown and cancelled stop
 waiting. Native evidence pending. Integration stop-event/unload wiring and explicit
 reload provisioning remain unfinished. No live HA changes or notifications.
+
+Shutdown-barrier native acceptance: `47460124052` passed on `dd4ead6` for
+ARM64 and AMD64. Both logs confirm cancelled startup cleanup drains before stop
+returns, a cancelled stop waiter can reawait, late starts are denied and ordinary
+startup racing shutdown closes without registration. Existing native checks also
+passed. Integration unload/stop-event wiring, explicit reload ownership and
+trusted collector provisioning remain unfinished. No live deployment occurred.

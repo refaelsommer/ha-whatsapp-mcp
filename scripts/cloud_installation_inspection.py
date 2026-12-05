@@ -14,13 +14,24 @@ class RemoteInstallationInspection:
     def __init__(self,directory,request,docker,bindings,image_bindings,*,platform,
                  expected_profiles,expected_bundles,target_bundle,account_health=None,
                  container_names=None,clock=time.time,monotonic=time.monotonic,
-                 health_directory=None,health_urls=None):
+                 health_directory=None,health_urls=None,maintenance_cycles=None,supervised_roles=()):
         # Construct in the integration's executor, using server-owned bindings.
         if health_directory is not None or health_urls is not None:
             if health_directory is None or health_urls is None or account_health is not None:
                 raise ValueError('Conflicting or missing private health bindings')
             clients=load_operator_health(health_directory,health_urls)
             account_health={role:client.connection_status for role,client in clients.items()}
+        from cloud_account_observation import _hex
+        if maintenance_cycles is None:
+            if supervised_roles:raise ValueError('Missing maintenance cycle bindings')
+        elif (type(maintenance_cycles) is not dict or set(maintenance_cycles)!=set(COMPONENTS)
+                or any(not _hex(v,64) for v in maintenance_cycles.values())
+                or type(supervised_roles) not in (tuple,list)
+                or any(type(r) is not str or r not in COMPONENTS for r in supervised_roles)
+                or len(set(supervised_roles))!=len(supervised_roles)):
+            raise ValueError('Invalid maintenance cycle bindings')
+        self._cycles=None if maintenance_cycles is None else dict(maintenance_cycles)
+        self._supervised=tuple(supervised_roles)
         self._bindings,self._images,self._expected=copy.deepcopy((bindings,image_bindings,expected_bundles))
         if container_names is not None:
             if (image_bindings is not None or type(container_names) is not dict
@@ -61,6 +72,10 @@ class RemoteInstallationInspection:
                 if not valid(value) or not last_wall<=value<=wall_start+30:raise ValueError()
                 last_wall=value
                 return value
+            held_before=None
+            if self._cycles is not None:
+                held_before=self._preservation.observe_held(self._cycles,self._supervised)
+                tick();wall()
             images=self._images
             if self._names is not None:
                 acquired=bind_running_images(self._docker,self._names,platform=self._platform,
@@ -70,6 +85,10 @@ class RemoteInstallationInspection:
             result=collect_rollout_review(self._request,self._docker,self._bindings,images,
                 platform=self._platform,expected_bundles=self._expected,target_bundle=self._target,
                 preservation=self._preservation,account_health=self._health,clock=wall,monotonic=tick)
+            if self._cycles is not None:
+                held_after=self._preservation.observe_held(self._cycles,self._supervised)
+                if held_before['components']!=held_after['components']:raise ValueError()
+                result['held_account_observations']=held_after
             tick();wall()
             return result
         except Exception:

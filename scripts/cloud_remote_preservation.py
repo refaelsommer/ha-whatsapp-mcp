@@ -6,7 +6,7 @@ Local files remain inside each account. Only their keyed digest crosses HTTPS.
 """
 import time
 
-from cloud_account_observation import AccountObservationClient
+from cloud_account_observation import AccountObservationClient, _hex, _time
 from cloud_artifact_check import COMPONENTS
 from cloud_preservation_collection import collect_configuration_digests
 from cloud_rollout_journal import identifier
@@ -61,3 +61,47 @@ class RemotePreservationCollector:
                 clock=self._clock,monotonic=self._monotonic)
         except Exception:
             raise RemotePreservationError('Remote preservation unavailable or changed') from None
+
+
+    def observe_held(self, expected_cycles, supervised_roles=()):
+        """Observe exact held cycles without certifying an approved barrier.
+
+        A replacement may retain one supervision ticket while admission stays
+        held. The caller supplies the reviewed phase per role; work tickets and
+        unknown outcomes are never accepted. No network retries or mutations.
+        """
+        try:
+            if (type(expected_cycles) is not dict or set(expected_cycles)!=set(COMPONENTS)
+                    or any(not _hex(v,64) for v in expected_cycles.values())
+                    or type(supervised_roles) not in (tuple,list)
+                    or any(type(r) is not str or r not in COMPONENTS for r in supervised_roles)
+                    or len(set(supervised_roles))!=len(supervised_roles)):
+                raise ValueError()
+            cycles=dict(expected_cycles);supervised=set(supervised_roles)
+            start,tick=_time(self._clock),_time(self._monotonic)
+            last_wall,last_tick=start,tick
+            def check():
+                nonlocal last_wall,last_tick
+                wall,now=_time(self._clock),_time(self._monotonic)
+                if not last_wall<=wall<=start+30 or not last_tick<=now<=tick+30:raise ValueError()
+                last_wall,last_tick=wall,now
+                return wall
+            passes=[]
+            for _ in range(2):
+                values={}
+                for role in COMPONENTS:
+                    requested=check();observed=self._clients[role].observe();finished=check()
+                    state=observed['maintenance'];count=int(role in supervised)
+                    if (not int(requested)<=observed['observed_at']<=finished
+                            or observed['maintenance_cycle_digest']!=cycles[role]
+                            or state['phase']!='held' or state['unknown']!=0
+                            or state['active']!=count or state['supervision_active']!=count):
+                        raise ValueError()
+                    values[role]={key:observed[key] for key in ('profile_digest',
+                        'maintenance_cycle_digest','protected_state_digest','inventory_digest','maintenance')}
+                passes.append(values)
+            if passes[0]!=passes[1]:raise ValueError()
+            return dict(observed_at=int(check()),components=passes[1],
+                stable_across_reads=True,live_barrier_verified=False,execution_authorized=False)
+        except Exception:
+            raise RemotePreservationError('Held account observations unavailable or changed') from None

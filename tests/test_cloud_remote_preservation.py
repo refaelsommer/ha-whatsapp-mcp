@@ -2,6 +2,7 @@ import copy
 import json
 from pathlib import Path
 import sys
+import time
 import unittest
 
 sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
@@ -112,6 +113,69 @@ class RemotePreservationTests(unittest.TestCase):
         with self.assertRaises(RemotePreservationError) as error:self.collector()()
         self.assertNotIn('PRIVATE',str(error.exception));self.assertEqual(calls,[True])
         self.assertEqual(len(self.host_calls),1)
+
+
+    def held_collector(self, supervised=()):
+        self.read_count=0
+        for i,role in enumerate(COMPONENTS):
+            self.facts[role]['maintenance'].update(phase='held',active=int(role in supervised),
+                supervision_active=int(role in supervised))
+            def read(role=role):
+                self.read_count+=1
+                if getattr(self,'held_change',None):self.held_change(role,self.read_count)
+                return copy.deepcopy(self.facts[role])
+            rpc=AccountObservationRPC(role,'a'*64,'t'*32,read)
+            self.clients[role]=AccountObservationClient(role,'a'*64,'t'*32,rpc.call)
+        return self.collector()
+
+    def test_held_old_and_supervised_replacement_cycles_are_distinct_phases(self):
+        cycles=dict.fromkeys(COMPONENTS,'e'*64)
+        for supervised in ((),('person-a',),tuple(COMPONENTS)):
+            collector=self.held_collector(supervised)
+            result=collector.observe_held(cycles,supervised)
+            self.assertEqual(self.read_count,6)
+            self.assertTrue(result['stable_across_reads'])
+            self.assertFalse(result['live_barrier_verified'])
+            self.assertFalse(result['execution_authorized'])
+            self.assertEqual(self.host_calls,[])
+            for role,row in result['components'].items():
+                self.assertEqual(row['maintenance']['active'],int(role in supervised))
+            wrong=() if supervised else ('person-a',)
+            with self.assertRaises(RemotePreservationError):collector.observe_held(cycles,wrong)
+
+    def test_held_rejects_work_unknown_cycle_and_between_pass_drift(self):
+        mutations=[('maintenance_cycle_digest','f'*64),('protected_state_digest','f'*64),
+                   ('inventory_digest','f'*64),('phase','open'),('unknown',1),
+                   ('active',1),('completed',1)]
+        for key,value in mutations:
+            self.setUp();collector=self.held_collector()
+            def change(role,count):
+                if role=='person-a' and count>3:
+                    target=self.facts[role] if key.endswith('digest') else self.facts[role]['maintenance']
+                    target[key]=value
+            self.held_change=change
+            with self.subTest(key=key),self.assertRaises(RemotePreservationError):
+                collector.observe_held(dict.fromkeys(COMPONENTS,'e'*64))
+            del self.held_change
+
+    def test_held_budget_and_clock_regression_are_not_partial_success(self):
+        for elapsed in (31,-1):
+            self.setUp();collector=self.held_collector();clock=[time.time()]
+            collector._clock=lambda:clock[0];collector._monotonic=lambda:clock[0]
+            def change(role,count):
+                if count==3:clock[0]+=elapsed
+            self.held_change=change
+            with self.subTest(elapsed=elapsed),self.assertRaises(RemotePreservationError):
+                collector.observe_held(dict.fromkeys(COMPONENTS,'e'*64))
+            self.assertEqual(self.read_count,3)
+            del self.held_change
+
+    def test_held_invalid_bindings_fail_before_io(self):
+        collector=self.held_collector();cycles=dict.fromkeys(COMPONENTS,'e'*64)
+        for expected,roles in (({},()),(cycles,('person-a','person-a')),
+                               (cycles,('other',)),(cycles,{'person-a'})):
+            with self.assertRaises(RemotePreservationError):collector.observe_held(expected,roles)
+        self.assertEqual(self.read_count,0)
 
 
 if __name__=='__main__':unittest.main()

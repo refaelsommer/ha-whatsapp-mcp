@@ -1866,3 +1866,11 @@ is pending for this protocol revision. Parent health activation passed both nati
 architectures in `47493453878`. Production preflight and recovery verification
 remain unfinished; no live access or deployments were changed. HA notifications
 remain disabled under the owner's standing instruction.
+
+
+Phase-aware held-account inspection now brackets installation review, requiring
+exact cycles and distinguishing stopped parents from supervised replacements.
+[Contract and remaining composition](ha-cloud-implementation-plan.md#phase-aware-held-account-inspection--source-only).
+Local preservation/inspection tests pass (22 cases). This is read-only evidence,
+not rollout authorization. Recovery verification, approved-parent/run correlation
+and persistent installer construction remain outstanding. No notifications sent.

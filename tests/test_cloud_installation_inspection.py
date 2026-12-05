@@ -45,6 +45,29 @@ class RemoteInspectionTests(unittest.TestCase):
                         expected_profiles={},expected_bundles={},target_bundle='target',**extra)
             load.assert_not_called()
 
+    def test_maintenance_observations_bracket_review_and_deny_cycle_drift(self):
+        from cloud_artifact_check import COMPONENTS
+        from cloud_rollout_review import RolloutReviewError
+        cycles=dict.fromkeys(COMPONENTS,'e'*64)
+        preserve=Mock();events=[]
+        evidence=dict(components={'fixture':'stable'},live_barrier_verified=False,execution_authorized=False)
+        def held(*args):events.append('held');return evidence.copy()
+        preserve.observe_held.side_effect=held
+        def collect(*args,**kwargs):events.append('review');return {'execution_authorized':False}
+        with patch('cloud_installation_inspection.open_preservation_collector',return_value=preserve), \
+             patch('cloud_installation_inspection.collect_rollout_review',side_effect=collect):
+            provider=RemoteInstallationInspection('/private',Mock(),Mock(),{}, {},
+                platform='arm64',expected_profiles={},expected_bundles={},target_bundle='target',
+                maintenance_cycles=cycles,supervised_roles=('person-a',))
+            self.assertEqual(events,[])
+            result=provider()
+            self.assertEqual(events,['held','review','held'])
+            self.assertFalse(result['held_account_observations']['live_barrier_verified'])
+            cycles['person-a']='f'*64
+            self.assertEqual(preserve.observe_held.call_args.args[0]['person-a'],'e'*64)
+            preserve.observe_held.side_effect=[evidence,dict(components={'fixture':'changed'})]
+            with self.assertRaises(RolloutReviewError):provider()
+
     def test_missing_bindings_do_not_fall_back_or_collect(self):
         with patch('cloud_installation_inspection.open_preservation_collector',side_effect=ValueError('unavailable')),patch('cloud_installation_inspection.collect_rollout_review') as collect:
             with self.assertRaises(ValueError):RemoteInstallationInspection('/private',Mock(),Mock(),{}, {},

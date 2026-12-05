@@ -7340,3 +7340,28 @@ fixture now checks the new cycle fingerprint, repeat stability and protocol-5
 reader evidence while retaining UID/secret/stop assertions. This is a test-contract
 correction; native acceptance remains pending, not passed. Protocol-5 initial run
 `47494010680` predates that fixture correction and is superseded for acceptance.
+
+
+## Phase-aware held-account inspection — source only
+
+The private preservation collector now also reads held maintenance evidence via
+`observe_held(expected_cycles, supervised_roles)`. It requires an exact three-role
+cycle roster and explicitly identifies supervised replacements. Stopped old
+parents require zero active/supervision tickets; reviewed replacements require
+exactly one supervision ticket and no ordinary work. Both require held admission
+and zero unknown outcomes. Two fresh passes reject cycle, configuration, inventory,
+profile or counter changes, within a 30-second monotonic/wall-clock budget.
+
+`RemoteInstallationInspection` optionally brackets the entire image/configuration/
+health review with these observations and rejects changes across that interval.
+Bindings are copied, results are not cached, and failures return no partial review.
+The output still does NOT authorize execution or certify a maintenance barrier:
+trusted installer code must bind cycles to approved parent holds and verified runs,
+prove admission coverage, and verify recoverability before supplying executor
+preflight. This phase-aware inspection is now implemented; that final composition
+and durable installer reconstruction remain incomplete. No live changes.
+
+Targeted local tests: 13 preservation and 9 inspection tests passed, covering old
+holds, supervised replacements, wrong phases, unknown/work tickets, changed cycles,
+configuration drift, elapsed-budget/clock failure and review bracketing. Native
+run `47494046726` for the preceding protocol/UID-fixture revision is still running.

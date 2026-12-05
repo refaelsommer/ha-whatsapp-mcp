@@ -1133,6 +1133,7 @@ or cloud-visible management method exists.
 - [ ] Connect this transfer to trusted installer mounts and activation; the helper
   alone does not establish deployment or endpoint health.
 
-- [ ] Verify provisioned service-to-operator binding transfer through the real TLS
-  composition fixture on both native architectures. The fixture now uses generated
-  independent credentials and preservation keys before restart/drift/isolation checks.
+- [x] Verify provisioned service-to-operator binding transfer through the real TLS
+  composition fixture on both native architectures. Run `47474412721` passed at
+  `55a2d1c83b14080025f943501e708b26866fcb59`: generated independent credentials
+  and preservation keys, restart, drift, isolation and redaction.

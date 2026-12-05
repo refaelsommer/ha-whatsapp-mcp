@@ -5904,7 +5904,7 @@ changed-source rejection. HA bridge, packaged lifecycle and TLS composition
 checks also passed. No live installation was changed.
 
 
-### Provisioned binding TLS composition — native check pending
+### Provisioned binding TLS composition — native acceptance
 
 The three-role remote preservation fixture now initializes each service through
 `initialize_observation`, transfers bindings through
@@ -5915,5 +5915,8 @@ existing restart/artifact-profile rejection, configuration comparison, drift,
 account-isolation and redaction checks exercise this provisioned chain.
 
 This is a synthetic Linux fixture with real files, TLS and maintenance gates;
-it does not install HA apps or exercise the deployed launcher. Native AMD64/ARM64
-execution is pending. Live activation and trusted mount wiring remain open.
+it does not install HA apps or exercise the deployed launcher. Native run
+`47474412721` passed on AMD64 and ARM64 at exact source
+`55a2d1c83b14080025f943501e708b26866fcb59`. Both logs confirm the provisioned
+three-role chain, restart, drift, isolation and redaction checks passed. Live
+activation and trusted mount wiring remain open.

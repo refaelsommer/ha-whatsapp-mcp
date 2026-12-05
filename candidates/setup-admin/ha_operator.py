@@ -20,6 +20,7 @@ from cloud_standby_dispatch import StandbyDispatch
 from cloud_standby_callbacks import StandbyCallbacks
 from cloud_standby_bootstrap import bind_standby_parents
 from cloud_operator_callback_config import load_operator_callbacks
+from cloud_operator_parent_config import load_operator_parents
 import ha_bridge
 
 
@@ -37,7 +38,7 @@ class OperatorState:
 
 def initialize_operator(*, journal_directory, staging_directory, snapshot, bindings,
                         platform, approval, request, observe, preflight, clock=time.time, inspection=None,
-                        standby_bindings=None, standby_callbacks=None, standby_callback_directory=None, standby_clients=None):
+                        standby_bindings=None, standby_callbacks=None, standby_callback_directory=None, standby_clients=None, standby_private_directory=None):
     """Trusted initializer; optional explicit parent identity reads, never writes."""
     journal = None
     try:
@@ -45,6 +46,11 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot, bindi
             raise ValueError()
         if inspection is not None and type(inspection) is not RemoteInstallationInspection:
             raise ValueError('Bound remote inspection provider required')
+        if standby_private_directory is not None:
+            if any(value is not None for value in (standby_clients,standby_bindings,standby_callbacks,standby_callback_directory)):
+                raise ValueError('Conflicting private startup bindings')
+            standby_callbacks = load_operator_callbacks(standby_private_directory)
+            standby_clients = load_operator_parents(standby_private_directory,standby_callbacks)
         if standby_clients is not None and standby_bindings is not None:
             raise ValueError('Conflicting parent startup bindings')
         if standby_callback_directory is not None:

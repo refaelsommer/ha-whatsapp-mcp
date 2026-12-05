@@ -185,6 +185,20 @@ async def check_operator(hass, snapshot, bindings):
             except ValueError:pass
             else:raise AssertionError('Invalid private callback config accepted')
         print('HA private callback startup: loaded before ownership, conflicting/missing bindings denied PASS')
+        with patch('ha_operator.load_operator_callbacks',return_value=callback_bindings) as loader, \
+             patch('ha_operator.load_operator_parents',return_value=clients) as parent_loader:
+            state=await hass.async_add_executor_job(lambda:original(**dict(args,standby_bindings=None,standby_private_directory='/private/combined')))
+            loader.assert_called_once_with('/private/combined')
+            parent_loader.assert_called_once_with('/private/combined',callback_bindings)
+            assert state.callbacks._phase=='new'
+            assert state.journal.db.execute('SELECT count(*) FROM standby_intents').fetchone()[0]==0
+            await hass.async_add_executor_job(state.close)
+        with patch('ha_operator.load_operator_callbacks') as loader:
+            try:await hass.async_add_executor_job(lambda:original(**dict(args,standby_private_directory='/private/combined')))
+            except ValueError:pass
+            else:raise AssertionError('Private startup silently overrode explicit bindings')
+            loader.assert_not_called()
+        print('HA saved parent startup: combined private loading, identity reads, no intents PASS')
         # Partial listener startup cannot register HA commands or leak the journal.
         servers=[Mock(),Mock()];servers[1].start.side_effect=RuntimeError('fixture callback startup')
         manager=ha_operator.OperatorManager(hass)

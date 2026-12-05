@@ -1711,4 +1711,9 @@ Explicit all-role parent identity acquisition is now wired into trusted HA start
 as an alternative to preverified bindings. It reads identities only, returns no
 partial mapping and sends no standby requests. See [the canonical bootstrap section](ha-cloud-implementation-plan.md#explicit-parent-identity-bootstrap--source-only).
 Private endpoint loading and complete config-entry/provider wiring remain open;
-this source is not installed and native validation is pending.
+this source is not installed; native identity/bootstrap validation passed `47487818911` on both architectures.
+
+Saved parent endpoint loading now composes with private callback loading and fresh
+identity acquisition through one explicit HA initializer input. See [saved operator parent connections](ha-cloud-implementation-plan.md#saved-operator-parent-connections--source-only).
+Configuration loading stays offline; only the separate bootstrap reads identity.
+Native validation and complete installable config-entry/provider wiring remain open.

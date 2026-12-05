@@ -263,3 +263,63 @@ class StandbyServiceTests(unittest.TestCase):
             value=json.loads(path.read_bytes());value['callback_token']='d'*64;path.write_text(json.dumps(value))
         with patch('cloud_operator_callback_config._verify_tls',side_effect=changed):
             with self.assertRaises(ValueError):load_operator_callbacks(root)
+
+    def test_saved_operator_endpoints_bootstrap_all_real_parent_services(self):
+        from cloud_operator_callback_config import initialize_operator_callback,load_operator_callbacks
+        from cloud_operator_parent_config import initialize_operator_parent,load_operator_parents
+        from cloud_standby_bootstrap import bind_standby_parents
+        operator=self.root/'operator';operator.mkdir(mode=0o700);authorizers=[];services=[]
+        for index,role in enumerate(('person-a','person-b','gateway')):
+            root,_=self.provision(role);authorize=Mock(return_value=False);authorizers.append(authorize)
+            service=open_standby(root,role,'a'*64,self.features(role),authorize)
+            self.addCleanup(service.close);services.append(service)
+            control=json.loads((root/'cloud-standby/service.json').read_bytes())['token']
+            observation=json.loads((root/'cloud-observation/service.json').read_bytes())['token']
+            profile=observation_profile(role,self.features(role),'a'*64,root_owner=0,traversable_directories=True)['profile_digest']
+            with patch('socket.socket',side_effect=AssertionError('configuration must remain offline')):
+                initialize_operator_callback(operator,role,host='127.0.0.1',port=9600+index,**self.tls,
+                    callback_token=str(index+1)*64,parent_control_token=control,observation_token=observation)
+                initialize_operator_parent(operator,role,url='https://127.0.0.1:'+str(service.address[1])+StandbyTransport.PATH,
+                    profile_digest=profile,ca_pem=self.tls['certificate'])
+        with patch('socket.socket',side_effect=AssertionError('load must remain offline')):
+            callbacks=load_operator_callbacks(operator);clients=load_operator_parents(operator,callbacks)
+        bindings=bind_standby_parents(clients)
+        self.assertEqual(set(bindings),{'person-a','person-b','gateway'})
+        for role,client in clients.items():
+            self.assertEqual(bindings[role]['profile_digest'],client.profile)
+            self.assertIsNotNone(client._runtime)
+            for name in ('parent.json','parent-ca.pem'):
+                self.assertEqual((operator/role/name).stat().st_mode&0o777,0o600)
+        for service,authorize in zip(services,authorizers):
+            self.assertFalse(service.requests.event.is_set());authorize.assert_not_called()
+
+    def parent_config(self):
+        from cloud_operator_callback_config import load_operator_callbacks
+        from cloud_operator_parent_config import initialize_operator_parent
+        root=self.operator_config()
+        for role in ('person-a','person-b','gateway'):
+            initialize_operator_parent(root,role,url='https://127.0.0.1:9444'+StandbyTransport.PATH,
+                profile_digest='a'*64,ca_pem=self.tls['certificate'])
+        return root,load_operator_callbacks(root)
+
+    def test_saved_operator_parent_rejects_foreign_profile_config_and_credential_drift(self):
+        from cloud_operator_parent_config import load_operator_parents
+        root,callbacks=self.parent_config();path=root/'person-a/parent.json';original=path.read_bytes()
+        value=json.loads(original)
+        for changes in ({'account':'person-b'},{'profile_digest':'invalid'},{'url':'https://example.com'+StandbyTransport.PATH}):
+            path.write_text(json.dumps(dict(value,**changes)))
+            with self.assertRaises(ValueError):load_operator_parents(root,callbacks)
+        path.write_bytes(original)
+        callbacks['person-a']['parent_control_token']='e'*64
+        with self.assertRaises(ValueError):load_operator_parents(root,callbacks)
+
+    def test_saved_operator_parent_partial_write_and_private_permissions(self):
+        from cloud_operator_parent_config import initialize_operator_parent,load_operator_parents
+        root,callbacks=self.parent_config();path=root/'person-b/parent.json';path.chmod(0o644)
+        with self.assertRaises(ValueError):load_operator_parents(root,callbacks)
+        path.chmod(0o600);path.unlink()
+        with self.assertRaises(ValueError):load_operator_parents(root,callbacks)
+        before=(root/'person-b/parent-ca.pem').read_bytes()
+        with self.assertRaises(ValueError):initialize_operator_parent(root,'person-b',url='https://127.0.0.1:9444'+StandbyTransport.PATH,
+            profile_digest='a'*64,ca_pem=self.tls['certificate'])
+        self.assertFalse(path.exists());self.assertEqual((root/'person-b/parent-ca.pem').read_bytes(),before)

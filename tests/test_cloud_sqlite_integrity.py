@@ -80,5 +80,21 @@ class SQLiteImageTests(unittest.TestCase):
             verify_sqlite_image(broken,lambda:None)
             with self.assertRaises(ValueError):verify_sqlite_image(broken,lambda:None,kind='media',account='person-a')
 
+    @unittest.skipUnless(hasattr(sqlite3.Connection,'serialize'),'SQLite serialization support')
+    def test_foreign_key_violation_rejected_without_repair(self):
+        db=sqlite3.connect(':memory:')
+        try:
+            db.execute('CREATE TABLE parent(id INTEGER PRIMARY KEY)')
+            db.execute('CREATE TABLE child(parent_id INTEGER REFERENCES parent(id))')
+            db.execute('INSERT INTO child VALUES (7)')
+            self.assertEqual(db.execute('PRAGMA integrity_check').fetchall(),[('ok',)])
+            invalid=db.serialize()
+            with self.assertRaises(ValueError):verify_sqlite_image(invalid,lambda:None)
+            self.assertEqual(db.execute('SELECT parent_id FROM child').fetchall(),[(7,)])
+            db.execute('INSERT INTO parent VALUES (7)')
+            valid=db.serialize()
+        finally:db.close()
+        verify_sqlite_image(valid,lambda:None)
+
 
 if __name__=='__main__':unittest.main()

@@ -88,3 +88,10 @@ have no identity row, so this check does not authenticate an empty source; appro
 source/profile binding remains necessary. An actual ledger with `unknown_outcome`
 passes without modifying or reconciling that state. Media semantic relationships,
 constraints and replay-safe restoration still need separate verification.
+
+
+All isolated SQLite checks now include `PRAGMA foreign_key_check`, because
+structural integrity alone can pass orphaned references. A violation rejects the
+image without repairing or deleting rows. This checks constraints actually present
+in the image; it does not prove the expected constraints were declared. Source
+schema comparison and safe restore validation remain separate requirements.

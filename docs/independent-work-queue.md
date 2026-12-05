@@ -2298,3 +2298,18 @@ two packaging tests pass. Native managed-schema run `47499764660` passed both
 architectures; the pinned WhatsApp schema fixture remains active. New capacity
 native validation is pending. Final recovery/preflight/activation acceptance is
 unfinished. No live changes or HA notifications occurred.
+
+
+### Isolated SQLite referential integrity
+
+Added foreign-key validation after structural integrity in the bounded in-memory
+verifier. The result is limited to detecting declared constraint violations; no
+repair or row deletion occurs, and absent expected constraints still require
+schema review. A synthetic orphan that passes `integrity_check` is rejected;
+the valid related rows pass and source bytes/rows remain unchanged. Five actual
+SQLite tests pass with Python 3.14; backup suite: 32 tests, 31 passed/one Linux skip.
+A fresh full local suite is running in `/tmp/wa-recovery-composed-suite.log`.
+Pinned backend fixture/compilation steps passed on both architectures in run
+`47500025678`, but the overall job and its schema-output review remain pending.
+No live changes or HA notifications. Final recovery/preflight/activation and
+production acceptance are still incomplete.

@@ -32,6 +32,10 @@ def verify_sqlite_image(data,check,*,kind=None,account=None):
         rows=database.execute('PRAGMA integrity_check').fetchmany(2)
         check()
         if rows!=[('ok',)]:raise ValueError()
+        # integrity_check deliberately does not report foreign-key violations.
+        # Inspect the isolated image only; never repair or delete orphan rows.
+        if database.execute('PRAGMA foreign_key_check').fetchmany(1):raise ValueError()
+        check()
         if kind is not None:_managed_schema(database,kind,account)
         elif account is not None:raise ValueError()
         check()

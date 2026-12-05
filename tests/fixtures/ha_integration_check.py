@@ -7,10 +7,20 @@ import tempfile
 
 sys.path[:0]=['/verification/scripts','/verification/bridge']
 from homeassistant.core import HomeAssistant, CoreState
-from cloud_artifact_check import CATALOG, COMPONENTS
-from cloud_rollout_executor import MaintenanceApproval
-from cloud_rollout_journal import RolloutJournal
-import ha_integration
+if len(sys.argv)==2:
+    sys.path.insert(0,sys.argv[1])
+    import types
+    for path in (Path(sys.argv[1])/'whatsapp_cloud_operator').glob('*.py'):
+        if path.stem!='__init__':sys.modules[path.stem]=types.ModuleType(path.stem)
+    from whatsapp_cloud_operator.cloud_artifact_check import CATALOG, COMPONENTS
+    from whatsapp_cloud_operator.cloud_rollout_executor import MaintenanceApproval
+    from whatsapp_cloud_operator.cloud_rollout_journal import RolloutJournal
+    from whatsapp_cloud_operator import ha_integration
+else:
+    from cloud_artifact_check import CATALOG, COMPONENTS
+    from cloud_rollout_executor import MaintenanceApproval
+    from cloud_rollout_journal import RolloutJournal
+    import ha_integration
 
 
 async def main():

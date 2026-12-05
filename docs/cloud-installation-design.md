@@ -2710,3 +2710,28 @@ run `47460544972` passed on `f46e975` for ARM64 and AMD64, with explicit
 real-Core STOP/reload PASS markers in both logs. This is an uninstalled lifecycle adapter, not a configured
 integration package: trusted providers, manifest/config-entry plumbing, approved
 installation and live recovery evidence remain unfinished.
+
+### Namespaced operator code bundle (candidate, native check pending)
+
+`python3 scripts/build_cloud_operator.py --output /new/private/path.zip` builds
+an offline library artifact, not an installed/configured HA integration. It
+collects the local import dependency closure from `ha_integration`, rewrites local
+imports to package-relative imports and relocates the reviewed catalog inside
+`whatsapp_cloud_operator/data`. Normal imports do not alter HA's search path or
+bare module names. Direct-script bootstrap is confined to the child process used
+by the resource-limited archive worker. The package initializer has no startup,
+credential lookup or consent side effects.
+
+The deterministic ZIP has fixed metadata, explicit generated/source SHA-256 maps
+and an external-import inventory. It includes no account bindings, tokens, keys,
+private state or live artifacts. Output creation is exclusive and mode 0600.
+Source transforms are parsed/compiled before output; changes to the catalog
+binding shape or ambiguous local modules fail the build. The generated code is
+verified separately from source-layout tests, because import identity matters to
+strict controller/consent type checks.
+
+Two local tests pass for determinism, hash coverage, catalog location and isolation
+from bare modules. Native CI now runs the packaged HA lifecycle with conflicting
+bare-name sentinel modules plus a real protected-v3 archive through the packaged
+child worker. Results pending. External dependencies, trusted provider wiring,
+config-entry/manifest packaging and approved installation remain to finish.

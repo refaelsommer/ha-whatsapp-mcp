@@ -5229,3 +5229,14 @@ cancelled unload ownership, fresh reload and journal closure through actual
 `HomeAssistant.async_stop`. The existing native suites also passed. This proves
 the uninstalled lifecycle adapter, not trusted provider configuration, integration
 packaging or live recovery. No production HA change or notification occurred.
+
+### Namespaced operator packaging candidate
+
+Added `build_cloud_operator.py` to package the lifecycle and its local dependency
+closure under a private namespace, preserving strict class identity without bare
+module pollution in HA. The bundle includes the reviewed catalog and hash maps,
+no secrets or account configuration, and has no automatic setup. Two local
+packaging tests pass. Native CI now tests the generated lifecycle against actual
+Core STOP with conflicting bare imports and a protected-v3 fixture through the
+packaged worker. Results pending; this library artifact is not a complete HA
+integration or deployment. No live changes or notifications.

@@ -956,3 +956,6 @@ or cloud-visible management method exists.
   unload/reload ownership. Native run `47460544972` passed on `f46e975` for
   both architectures, including real-Core shutdown and reload acceptance. No
   live integration installed.
+- [x] Build deterministic namespaced operator library bundles with import closure,
+  relative imports, colocated catalog and source/generated hash manifests. Two
+  local packaging tests pass. Native packaged lifecycle/crypto worker pending.

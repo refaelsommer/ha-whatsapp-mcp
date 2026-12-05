@@ -11,8 +11,9 @@ no questions or blocked status while independent work remains.
   private record and selection APIs without manual Python-object wiring. It
   preserves exact proposals, outputs no private details, records no consent and
   retains partial records for explicit review. Thirteen bootstrap/preparation
-  and six packaging tests passed locally. Full regression is running in local
-  session `45069`, log `/tmp/wa-maintenance-selection-full-suite.log`; this run
+  and six packaging tests passed locally. Full regression passed: 1,200 tests,
+  1,115 passes and 85 platform skips in 132.646 seconds, exit 0. Log:
+  `/tmp/wa-maintenance-selection-full-suite.log`; this run
   started before the command was added, so command coverage is the focused run.
   Source `0171e80` is pushed and native validation is running as `47528441287`.
   An additional extracted-package subprocess test passed: the command runs

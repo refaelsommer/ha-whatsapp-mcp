@@ -13,6 +13,8 @@ reconciliation remain open in the sequence below; live access is unchanged.
 Status-only reconciliation now recovers existing uncertain delivery receipts from
 the same parent boot after operator reconstruction; it never reissues resume.
 Parent boot loss and actual worker-start reconciliation remain incomplete.
+Managed-runtime lifecycle now optionally monitors a resume listener and closes it
+before drain/shutdown; generated-parent construction remains disabled.
 
 The local atomic transition and opt-in inherited-pipe command are prerequisites,
 not a live resume feature. Complete these before enabling generated parents or

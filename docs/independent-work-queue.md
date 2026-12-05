@@ -7,6 +7,18 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Private resume transport native run `47532930422` at `0ef0055` passed both
+  architectures. Logs confirm the composed two-hop TLS reservation and exact
+  receipt validation: `/tmp/wa-resume-transport-native-pass.log`.
+
+- Added optional resume-listener ownership to managed parent polling/shutdown.
+  Listener health is checked while running and held; shutdown closes it before
+  drain/worker cleanup. Failed close still attempts cleanup but prevents clean
+  worker acknowledgement and external owner release. All 20 local managed-runtime
+  tests and nine generated-entrypoint tests pass. Generated parents still do
+  not construct/pass the service; actual
+  configured-worker restart and production activation remain unfinished.
+
 - Added status-only reconciliation of an existing uncertain resume intent. Exact
   saved scope/request and fresh nonce are validated; no claim, preflight or resume
   delivery occurs. Recovery after operator reconstruction and consent revocation/

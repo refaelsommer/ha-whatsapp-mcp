@@ -1673,3 +1673,18 @@ process-local receipt is unavailable: do not change the runtime binding or resen
 in order to obtain a result. Durable controller/worker-state reconciliation is
 still required for that case. No HA action or production endpoint is enabled by
 this method.
+
+
+### Parent ownership of the resume listener
+
+The candidate managed-runtime functions accept an optional `resume_service`.
+They check its liveness in both the running and held loops. Coordinated shutdown
+closes that listener before requesting controller drain or stopping any worker,
+so shutdown cannot leave resume admission intentionally enabled. If listener
+closure fails, cleanup still attempts every owned worker/controller, but does
+not acknowledge clean worker completion or release external ownership. Listener
+loss exits the wait loop for coordinated failure cleanup.
+
+The default remains `None`; generated parents do not yet construct or pass this
+service. This lifecycle support is required before enabling worker restart, but
+it does not itself start workers or expose a resume endpoint.

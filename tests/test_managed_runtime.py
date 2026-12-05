@@ -24,6 +24,38 @@ class ManagedRuntimeTests(unittest.TestCase):
         owner.close.side_effect=lambda:order.append('owner')
         return order,controller,publisher,media,backend,owner
 
+    def test_resume_listener_closes_before_drain_and_failure_retains_ownership(self):
+        for failed in (False,True):
+            order,c,p,m,b,o=self.fixture();resume=Mock()
+            def close():
+                order.append('resume')
+                if failed:raise RuntimeError('resume close not confirmed')
+            resume.close.side_effect=close
+            if failed:
+                with self.assertRaises(MaintenanceError):
+                    finish_managed_children(c,p,m,b,o,resume_service=resume)
+                c.confirm_workers_stopped.assert_not_called();o.close.assert_not_called()
+            else:
+                finish_managed_children(c,p,m,b,o,resume_service=resume)
+                c.confirm_workers_stopped.assert_called_once();o.close.assert_called_once()
+            self.assertLess(order.index('resume'),order.index('drain'))
+            p.stop.assert_called_once();m.stop.assert_called_once();c.stop.assert_called_once()
+
+    def test_resume_listener_loss_exits_running_and_held_parent(self):
+        for held in (False,True):
+            _,c,p,m,b,_=self.fixture();stop=threading.Event();observation=Mock();resume=Mock()
+            requested=threading.Event()
+            if held:
+                requested.set()
+                resume.check.side_effect=[None,RuntimeError('resume listener lost')]
+            else:resume.check.side_effect=RuntimeError('resume listener lost')
+            with self.assertRaisesRegex(RuntimeError,'resume listener lost'):
+                wait_managed_backend(b,c,p,stop,m,observation=observation,
+                    standby_requested=requested,resume_service=resume)
+            self.assertEqual(resume.check.call_count,2 if held else 1)
+            if held:c.hold_stopped_runtime.assert_called_once()
+            else:c.hold_stopped_runtime.assert_not_called()
+
     def test_recovery_stops_before_status_owner_and_failure_blocks_release(self):
         for failed in (False,True):
             order,c,p,m,b,o=self.fixture();recovery=Mock()

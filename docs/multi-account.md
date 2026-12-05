@@ -46,6 +46,8 @@ The native worker candidate resolves its protected cloud, media, download and ma
 
 ### Stage a stopped account on the Pi
 
+The repository provides `scripts/stage_account_on_ha.sh` for an existing authorized HA host console with the HA CLI and Docker. Its `preflight` mode checks the source and destination mounts and the installed importer without stopping an app. Its `stage` mode prompts privately for the verified device identity, stops only the named source, and runs the installed importer in a network-disabled helper with a read-only source mount. On successful staging the source remains stopped for cutover. On failure before registration the script attempts to restart it. Keep the printed digest manifest for registration. The script has not yet been run on the production host.
+
 With an authorized local operator shell and access to an offline copy of one source app’s private data, use the packaged `stage_account.py` command. Provide the independently verified paired-device identity on standard input. The command validates the source policy’s account, stages the session with committed WAL frames, verifies the aliases against manual watches and checks that enabled Drive/media ledgers are settled. It publishes the account directory after all checks pass. Standard output contains the registration manifest with file digests. Store it privately. The command leaves the new worker offline.
 
 ```sh

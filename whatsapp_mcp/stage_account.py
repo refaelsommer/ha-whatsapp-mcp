@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 from pathlib import Path
 import tempfile
 
@@ -35,7 +36,17 @@ def stage_account(source, staging, ref, device):
         raise ValueError('Staging slot occupied')
     with tempfile.TemporaryDirectory(dir=staging) as scratch:
         root = Path(scratch)
-        session = snapshot_session(source / 'store' / 'whatsapp.db', root, ref, device)
+        # SQLite may create a shared-memory sidecar when recovering a WAL.
+        # Keep the stopped source mount read-only and recover a private copy.
+        working = root / 'source'
+        working.mkdir(mode=0o700)
+        for suffix in ('', '-wal', '-journal'):
+            original = source / 'store' / ('whatsapp.db' + suffix)
+            if not suffix or original.exists():
+                if original.is_symlink() or not original.is_file():
+                    raise ValueError('Expected regular session file')
+                shutil.copyfile(original, working / original.name)
+        session = snapshot_session(working / 'whatsapp.db', root, ref, device)
         aliases = source / 'slack-watch-chats.json'
         manifest = dict(reference=ref, sha256=digest(aliases), watches=parse_watches(
             options.get('slack_watch_chat', ''), options.get('slack_watch_chats', '')))

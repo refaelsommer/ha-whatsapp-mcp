@@ -22,6 +22,14 @@ def unique_pairs(pairs):
     return result
 
 
+def frontend_modules():
+    """Return one deterministic frontend revision shared by both package builders."""
+    modules = {name: (ROOT / 'candidates/setup-admin' / name).read_bytes()
+               for name in ('panel.mjs', 'supervisor-read.mjs', 'coordinator.mjs', 'maintenance-panel.mjs')}
+    revision = hashlib.sha256(b''.join(name.encode() + b'\0' + data for name, data in sorted(modules.items()))).hexdigest()
+    return revision, modules
+
+
 def build(raw):
     if not 0 < len(raw) <= 4096:
         raise ValueError('Invalid bindings')
@@ -34,11 +42,8 @@ def build(raw):
             raise ValueError('Invalid bindings')
     if len({b['slug'] for b in bindings.values()}) != 3:
         raise ValueError('Repeated slug')
-    modules = {name: (ROOT / 'candidates/setup-admin' / name).read_bytes()
-               for name in ('panel.mjs', 'supervisor-read.mjs', 'coordinator.mjs', 'maintenance-panel.mjs')}
-    # Full module digest gives each reviewed build a separate URL, avoiding stale
-    # imports after an approved deployment. Bindings stay in HA configuration.
-    revision = hashlib.sha256(b''.join(name.encode() + b'\0' + data for name, data in sorted(modules.items()))).hexdigest()
+    # Share the exact same reviewed modules and revision with the integration.
+    revision,modules = frontend_modules()
     prefix = 'www/whatsapp-cloud-review/' + revision
     files = {prefix + '/' + name: data for name, data in modules.items()}
     config = {'panel_custom': [{'name': 'wa-cloud-setup-review',

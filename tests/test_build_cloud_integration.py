@@ -21,6 +21,17 @@ class IntegrationBundleTests(unittest.TestCase):
             for name,digest in report['sha256'].items():
                 self.assertTrue(name.startswith(PREFIX));self.assertNotIn('..',name)
                 self.assertEqual(hashlib.sha256(archive.read(name)).hexdigest(),digest)
+            from build_cloud_admin_panel import frontend_modules
+            revision,modules=frontend_modules()
+            frontend=json.loads(archive.read(PREFIX+'frontend-manifest.json'))
+            self.assertEqual(report['frontend_revision'],revision)
+            self.assertFalse(report['panel_registered'])
+            self.assertEqual(frontend['revision'],revision)
+            self.assertEqual(frontend['entrypoint'],'panel.mjs')
+            self.assertEqual(set(frontend['sha256']),set(modules))
+            for name,source in modules.items():
+                self.assertEqual(archive.read(PREFIX+'frontend/'+revision+'/'+name),source)
+                self.assertEqual(frontend['sha256'][name],hashlib.sha256(source).hexdigest())
             manifest=json.loads(archive.read(PREFIX+'manifest.json'))
             self.assertEqual(manifest['domain'],'whatsapp_cloud_setup')
             self.assertTrue(manifest['single_config_entry'])

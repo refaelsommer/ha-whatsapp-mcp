@@ -733,3 +733,22 @@ entry creation, duplicate rejection and no remote provider calls. Its newest
 execution and actual frontend rendering remain pending; this is not a claim of
 an installed user-facing setup. The trusted initial provisioning and approved
 execution/recovery flow are still unfinished.
+
+### One integration artifact for server and frontend
+
+The custom-integration builder now includes the four matching frontend modules
+under `custom_components/whatsapp_cloud_setup/frontend/<revision>/`, alongside
+its Python operator, config flow and translations. `frontend-manifest.json`
+records the shared full-content revision, module entrypoint and each file's
+SHA-256. Both the integration and standalone panel builders use the same module
+reader/revision calculation, so they cannot silently select different client
+sources. The integration report explicitly records `panel_registered: false`.
+
+This joins the distribution artifacts only. It does not serve that directory,
+register a sidebar panel, add HTTP routes or load JavaScript on HA. Automatic
+admin-only panel registration, owned cleanup and serving only these reviewed
+frontend assets remain to be wired and natively tested. Never expose the private
+bootstrap directory or the entire integration directory as a static route.
+Six packaging tests pass, including deterministic archives and byte-for-byte
+frontend matching. A separate manual panel installation is still needed until
+the lifecycle integration is completed and approved for deployment.

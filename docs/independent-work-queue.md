@@ -8,6 +8,11 @@ no questions or blocked status while independent work remains.
 ## Engineering that can proceed without Dot
 
 Current focus: finish trusted backup/preflight and installer activation composition.
+The integration archive now includes matching frontend modules and their shared
+content-digest manifest; both panel builders use the same module source function.
+All six package tests pass. Automatic admin-only panel registration, safe static
+asset serving and ownership-aware cleanup remain unwired; packaging is not UI
+activation. The operator and frontend remain uninstalled.
 The candidate now offers HA confirmation-based entry creation for an already
 provisioned private bootstrap. It accepts no fields, validates identity/digest
 before confirmation and creation, and starts only the disabled review session.
@@ -30,8 +35,9 @@ it called setup directly from the deliberate SETUP_ERROR state. The fixture now
 uses the supported reload operation; the bootstrap path still needs a passing
 native result. UI run `47507441273` was dispatched before that correction and
 contains the same fixture issue; cancellation was requested to avoid redundant
-work. Corrected run `47507503596` is queued at
-`4358744faba531605a32efa90fe1e1cb1145110d`; its outcome is unverified. User setup/provisioning, approved
+work. Corrected run `47507503596` passed both architectures at
+`4358744faba531605a32efa90fe1e1cb1145110d`, including disk reconstruction with no
+in-memory binding and denied approval. It predates the new config flow. User setup/provisioning, approved
 execution activation and full recovery preflight remain unfinished.
 The prior working-tree regression run passed 1,087 tests (1,011 passes, 76 skips),
 `/tmp/wa-inspection-persistence-full-suite.log`; it predates the bootstrap fixture

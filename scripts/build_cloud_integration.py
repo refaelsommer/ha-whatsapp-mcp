@@ -7,6 +7,7 @@ import os
 import zipfile
 
 from build_cloud_operator import build as build_operator, PACKAGE
+from build_cloud_admin_panel import frontend_modules
 
 DOMAIN='whatsapp_cloud_setup'
 PREFIX='custom_components/'+DOMAIN+'/'
@@ -18,6 +19,12 @@ def build():
         for name in source.namelist():
             if name.startswith(PACKAGE+'/'):files[PREFIX+name]=source.read(name)
         files[PREFIX+'operator-bundle.json']=source.read('operator-bundle.json')
+    frontend_revision,modules=frontend_modules()
+    for name,data in modules.items():
+        files[PREFIX+'frontend/'+frontend_revision+'/'+name]=data
+    frontend_manifest=dict(revision=frontend_revision,entrypoint='panel.mjs',
+        sha256={name:hashlib.sha256(data).hexdigest() for name,data in sorted(modules.items())})
+    files[PREFIX+'frontend-manifest.json']=(json.dumps(frontend_manifest,sort_keys=True,indent=2)+'\n').encode()
     manifest=dict(domain=DOMAIN,name='WhatsApp Cloud Setup',version='0.0.1',config_flow=True,
                   documentation='https://github.com/refaelsommer/ha-whatsapp-mcp',
                   codeowners=[],dependencies=[],requirements=[],iot_class='local_push',integration_type='service',single_config_entry=True)
@@ -69,7 +76,8 @@ async def async_setup(hass, config):
     return True
 '''
     report=dict(schema_version=1,domain=DOMAIN,installed=False,execution_authorized=False,
-                provisioning_required=True,config_flow_available=True,
+                provisioning_required=True,config_flow_available=True,frontend_revision=frontend_revision,
+                panel_registered=False,
                 sha256={name:hashlib.sha256(data).hexdigest() for name,data in sorted(files.items())})
     files['integration-candidate.json']=(json.dumps(report,sort_keys=True,indent=2)+'\n').encode()
     output=io.BytesIO()

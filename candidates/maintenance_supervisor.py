@@ -5,6 +5,7 @@ and stop() only as part of coordinated worker shutdown. Readiness is transport
 readiness, never proof of permission or complete maintenance coverage.
 """
 import os
+from pathlib import Path
 import signal
 import subprocess
 from cloud_maintenance_gate import MaintenanceError, _id
@@ -14,11 +15,14 @@ from private_child import PrivateChild, _timeout
 
 class MaintenanceChild(PrivateChild):
     def __init__(self, account, uid, gid, *, cloud=False, download=False, media=False,
-                 archive=False, publisher=False, startup_timeout=10):
+                 archive=False, publisher=False, startup_timeout=10, status_directory=None):
         _id(account)
         _timeout(startup_timeout,30)
         if any(type(value) is not int or not 0 <= value <= 2147483647 for value in (uid,gid)):
             raise MaintenanceError('Invalid controller process identity')
+        if status_directory is not None and (type(status_directory) is not str or not 0<len(status_directory)<=4096
+                or '\0' in status_directory or not Path(status_directory).is_absolute() or '..' in Path(status_directory).parts):
+            raise MaintenanceError('Invalid private status directory')
         component_roles(cloud=cloud,download=download,media=media,archive=archive,publisher=publisher)
         flags = {'cloud':cloud,'download':download,'media':media,'archive':archive,'publisher':publisher}
         super().__init__()
@@ -26,6 +30,7 @@ class MaintenanceChild(PrivateChild):
         self._workers_confirmed=False
         command = ['su-exec',f'{uid}:{gid}','python3','/maintenance_daemon.py','--account',account,'--drain-timeout','60','--track-runtime']
         command += ['--'+name for name,enabled in flags.items() if enabled]
+        if status_directory is not None:command += ['--status-directory',status_directory]
         try:
             self.process = subprocess.Popen(command, stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,

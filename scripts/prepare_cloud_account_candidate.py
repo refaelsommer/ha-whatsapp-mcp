@@ -63,7 +63,9 @@ def prepare(repo, output, account, revision, *, reactions=False):
     for name in ('managed_runtime.py', 'private_child.py', 'invocation_supervisor.py', 'invocation_daemon.py', 'invocation_registry.py', 'invocation_queue.py', 'invocation_dispatch.py', 'invocation_lifecycle.py', 'maintenance_daemon.py', 'maintenance_supervisor.py'):
         shutil.copy(repo / 'candidates' / name, media_dir / name)
     for name in ('cloud_maintenance_gate.py', 'cloud_maintenance_client.py', 'cloud_maintenance_config.py',
-                 'cloud_maintenance_rpc.py', 'cloud_maintenance_controller.py', 'cloud_maintenance_provision.py'):
+                 'cloud_maintenance_rpc.py', 'cloud_maintenance_controller.py', 'cloud_maintenance_provision.py',
+                 'cloud_maintenance_status.py', 'cloud_maintenance_status_config.py',
+                 'cloud_account_observation.py', 'cloud_observation_server.py', 'cloud_observation_transport.py'):
         shutil.copy(repo / 'scripts' / name, media_dir / name)
     shutil.copy(candidate / 'main.patch', output / 'cloud-main.patch')
     shutil.copy(repo / 'candidates/media-download-cleanup.patch', output / 'media-download-cleanup.patch')

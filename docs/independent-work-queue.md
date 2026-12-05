@@ -1012,6 +1012,10 @@ or cloud-visible management method exists.
   status cases and the real UID 65532 fixture passed on amd64/arm64 in native run
   `47464757883`, source `7918c3588282f773f3eff2d3d3442d479e9fdb5b`. Three protocol
   cases also pass locally; Linux-only cases are not claimed as Mac acceptance.
-- [ ] Provision and activate the status endpoint through the existing maintenance
-  daemon lifecycle, then wire the root observation reader with explicit credentials.
-  These candidate mechanisms do not themselves prove deployed source coverage.
+- [x] Implement explicit status-credential provisioning/loading and optional
+  maintenance-daemon/child lifecycle wiring. Four config, seven daemon and eleven
+  supervision cases pass locally; isolated A/B assembly imports pass. Native
+  provisioned-daemon/cross-UID acceptance pending. No default activation.
+- [ ] Wire root observation service setup and account startup options, include
+  all new private configuration in protected inventory, provision operator endpoints
+  and verify deployed source coverage under explicit activation approval.

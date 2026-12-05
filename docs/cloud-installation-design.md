@@ -2985,3 +2985,33 @@ files, and queries it from a root file reader. It also checks preserved 0600
 secret ownership, rejection of a second gate owner/wrong server UID and failure
 after the status owner stops. No runtime provisioning/startup activation or live
 HA access has occurred, and no notifications were sent.
+
+### Explicit status provisioning and daemon lifecycle candidate
+
+`scripts/cloud_maintenance_status_config.py` now provisions a separate status
+credential in a newly claimed owner-private 0700 directory, with an exclusive
+0600 `credentials.json`. Provisioning returns no credential, does not create a
+maintenance gate and never overwrites or repairs existing/partial state. Loading
+requires exact account/owner/schema, private modes, a regular single-link file,
+no symlink following and unchanged file/root identity. Only trusted internal
+callers receive the private binding; it must not be logged or returned to Dot.
+
+The maintenance daemon accepts optional `--status-directory`; absent means no
+status listener and no credential discovery. With it, the pre-provisioned service
+must start before readiness. Status requests stop before the existing gate owner
+is closed. Failure to load/start does not report readiness or create credentials.
+`MaintenanceChild` can forward the explicit directory as a separate argv value;
+no credential is placed in argv or environment. Existing account launch options
+still omit this flag, so neither account is automatically activated. A/B candidate
+assembly now copies all required modules; both isolated daemon import/help checks
+pass. No advertised image version, HA options or installed app changed.
+
+Local validation: four configuration tests, seven daemon tests (one Linux-only
+case skipped), eleven child-supervision tests and isolated A/B assembly imports
+pass. Native acceptance is pending. The cross-UID fixture now provisions separate
+credentials as UID 65532 and uses the actual maintenance daemon lifecycle rather
+than constructing only a stand-alone status socket. Native checks also cover
+optional status readiness/shutdown for both accounts. Parent/root observation
+service setup, protected inventory coverage for its new private configuration,
+operator endpoint provisioning and approved activation remain outstanding.
+No live credentials were created and no HA notifications were sent.

@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 import select
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -45,6 +46,31 @@ class MaintenanceDaemonTests(unittest.TestCase):
         self.assertTrue(select.select([process.stdout], [], [], 5)[0], 'readiness timed out')
         self.assertEqual(process.stdout.readline().decode().strip(), READY)
         self.assertIsNone(process.poll())
+
+    @unittest.skipUnless(hasattr(socket,'SO_PEERCRED'),'Linux peer credentials required')
+    def test_opt_in_status_before_ready_and_closed_before_owner_exit(self):
+        from cloud_maintenance_status_config import initialize_status,load_status
+        from cloud_maintenance_status import MaintenanceStatusClient
+        for account in ('person-a','person-b'):
+            directory=self.provision(account)
+            status=self.root/(account+'-status');initialize_status(status,account,client_uid=os.geteuid())
+            binding=load_status(status,account,owner_uid=os.geteuid())
+            process=self.spawn(directory,account,extra=('--status-directory',str(status)));self.ready(process)
+            client=MaintenanceStatusClient(status/'status.sock',account,binding['token'],owner_uid=os.geteuid())
+            self.assertEqual(client.status()['phase'],'held')
+            process.send_signal(signal.SIGTERM);out,err=process.communicate(timeout=5)
+            self.assertEqual((process.returncode,out,err),(0,b'',b''))
+            self.assertFalse((status/'status.sock').exists())
+            self.assertEqual(load_status(status,account,owner_uid=os.geteuid()),binding)
+
+    def test_missing_status_provisioning_never_reports_ready_or_creates_credentials(self):
+        directory=self.provision('person-a');status=self.root/'unprovisioned'
+        process=self.spawn(directory,'person-a',extra=('--status-directory',str(status)))
+        out,err=process.communicate(timeout=5)
+        self.assertNotEqual(process.returncode,0);self.assertNotIn(READY.encode(),out)
+        self.assertFalse(status.exists())
+        self.assertFalse(list(directory.rglob('controller.sock')))
+        gate=MaintenanceGate(directory/'gate','person-a');self.assertEqual(gate.status()['phase'],'held');gate.close()
 
     def test_held_readiness_does_not_release_and_clean_restart_both_accounts(self):
         for account in ('person-a','person-b'):

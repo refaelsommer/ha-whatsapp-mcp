@@ -6,14 +6,19 @@ import selectors
 import subprocess
 import sys
 import tempfile
+import threading
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'scripts'))
+sys.path.insert(0,str(ROOT/'candidates'))
 from cloud_account_state_reader import AccountStateReader
 from cloud_account_observation import AccountObservationClient,AccountObservationRPC,AccountObservationError
 from cloud_maintenance_gate import MaintenanceGate,MaintenanceError
 from cloud_maintenance_status import MaintenanceStatusRPC,MaintenanceStatusSocket,MaintenanceStatusClient
 from cloud_protected_inventory import FEATURES
+from cloud_maintenance_status_config import initialize_status,load_status
+from cloud_maintenance_provision import initialize
+from maintenance_daemon import run,component_roles
 
 
 def child():
@@ -24,12 +29,18 @@ def child():
     except PermissionError:pass
     else:raise AssertionError('Non-root owner could read root private data')
     root=Path(value['root'])
-    gate=MaintenanceGate(root/'gate',value['account'],initialize=True)
-    server=MaintenanceStatusSocket(root/'status.sock',MaintenanceStatusRPC(gate,value['token']),client_uid=0)
-    try:
-        server.start();print('ready-private-status',flush=True)
+    roles=component_roles()
+    initialize(root/'managed',value['account'],roles)
+    initialize_status(root/'observation',value['account'],client_uid=0)
+    stop=threading.Event()
+    def wait_stop():
         assert sys.stdin.readline()=='stop\n'
-    finally:server.close();gate.close()
+        stop.set()
+    waiter=threading.Thread(target=wait_stop,daemon=True);waiter.start()
+    code=run(root/'managed',value['account'],roles,stop,
+        lambda:print('ready-private-status',flush=True),status_directory=root/'observation')
+    assert code==0
+    waiter.join(2)
 
 
 def main():
@@ -45,14 +56,15 @@ def main():
                 stderr=subprocess.DEVNULL,text=True,user=65532,group=65532,extra_groups=[],
                 env={'PYTHONDONTWRITEBYTECODE':'1','PATH':'/usr/local/bin:/usr/bin:/bin'})
             try:
-                process.stdin.write(json.dumps(dict(root=str(work),private=str(token_file),account=role,token='s'*32))+'\n');process.stdin.flush()
+                process.stdin.write(json.dumps(dict(root=str(work),private=str(token_file),account=role))+'\n');process.stdin.flush()
                 with selectors.DefaultSelector() as selector:
                     selector.register(process.stdout,selectors.EVENT_READ)
                     assert selector.select(5),'Private status owner startup timeout'
                     assert process.stdout.readline()=='ready-private-status\n','Private status owner failed'
-                status=MaintenanceStatusClient(work/'status.sock',role,'s'*32,owner_uid=65532)
+                binding=load_status(work/'observation',role,owner_uid=65532)
+                status=MaintenanceStatusClient(work/'observation/status.sock',role,binding['token'],owner_uid=65532)
                 assert status.status()==dict(phase='held',active=0,unknown=0,completed=0)
-                try:MaintenanceGate(work/'gate',role)
+                try:MaintenanceGate(work/'managed/gate',role)
                 except MaintenanceError:pass
                 else:raise AssertionError('Root reader opened another SQLite owner')
                 features={} if role=='gateway' else dict.fromkeys(FEATURES,False)
@@ -64,19 +76,19 @@ def main():
                 assert result['execution_authorized'] is False and result['snapshot_complete'] is False
                 assert 'root-only' not in json.dumps(result) and 'ROOT_PRIVATE_FIXTURE' not in json.dumps(result)
                 assert token_file.stat().st_uid==0 and token_file.stat().st_mode&0o777==0o600
-                wrong=MaintenanceStatusClient(work/'status.sock',role,'s'*32,owner_uid=0)
+                wrong=MaintenanceStatusClient(work/'observation/status.sock',role,binding['token'],owner_uid=0)
                 try:wrong.status()
                 except AccountObservationError:pass
                 else:raise AssertionError('Wrong owner UID accepted')
                 process.stdin.write('stop\n');process.stdin.flush();process.wait(timeout=5)
-                assert process.returncode==0 and not (work/'status.sock').exists()
+                assert process.returncode==0 and not (work/'observation/status.sock').exists()
                 try:reader()
                 except AccountObservationError:pass
                 else:raise AssertionError('Stopped owner converted into empty status')
             finally:
                 if process.poll() is None:process.kill();process.wait(timeout=5)
                 process.stdin.close();process.stdout.close()
-    print('Root reader / UID 65532 maintenance owner: all roles, file-mode preservation, peer binding and stopped-owner denial PASS')
+    print('Provisioned daemon / root reader / UID 65532 maintenance owner: all roles, file-mode preservation, peer binding and stopped-owner denial PASS')
 
 
 if __name__=='__main__':

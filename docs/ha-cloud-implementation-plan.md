@@ -5586,7 +5586,13 @@ failure invokes coordinated cleanup and prevents clean ownership release. No
 credentials, files or permissions are created or repaired by this observer path.
 
 Four binding tests, six assembled-entrypoint tests (covering both accounts and
-observer startup/runtime failures), and ten runtime tests pass locally. Native
-validation is pending. A trusted installer/launcher and root private provisioning
+observer startup/runtime failures), and ten runtime tests pass locally. Four
+release-configuration and seven provisioning regression cases also pass locally.
+Native run `47468674010`, exact source
+`e0f96008c298facb992bc92e00c147c35a7d14af`, passed on amd64 and arm64, including
+all four binding/six assembled-entrypoint cases and the real root service fixture.
+The assembled entrypoint tests use controlled child/service doubles; the separate
+root service fixture exercises real TLS and cross-UID status, not a deployed app.
+A trusted installer/launcher and root private provisioning
 still need wiring and acceptance; this change does not activate deployed accounts
 or complete the end-to-end installation. Gateway startup remains separate work.

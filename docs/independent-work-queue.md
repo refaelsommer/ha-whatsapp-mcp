@@ -1048,7 +1048,9 @@ or cloud-visible management method exists.
 - [x] Wire explicit trusted-launcher observation binding into both assembled account
   entrypoints, fixed status path, dependency checks and ordered cleanup; default
   script entrypoint stays disabled. Four binding, six entrypoint and ten runtime
-  tests pass locally; native validation pending.
+  tests pass locally. Native run `47468674010` passed on amd64/arm64, source
+  `e0f96008c298facb992bc92e00c147c35a7d14af`, including assembled-entrypoint
+  lifecycle tests and the separate real root service fixture.
 - [ ] Supply independently verified artifact bindings through the installer/launcher,
   provision private observer material and wire the gateway startup path. No options
   or server-advertised identity may stand in for independent image verification.

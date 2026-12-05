@@ -8,6 +8,10 @@ no questions or blocked status while independent work remains.
 ## Engineering that can proceed without Dot
 
 Current focus: finish trusted backup/preflight and installer activation composition.
+Candidate 0.1.35 / 0.0.13 publication is active in `47504888612` at frozen runtime
+source `ae88c77`; native HA and full reaction/2 GB synthetic validation passed.
+Wait for the existing publication run, then independently verify all registry
+artifacts before updating the catalog. Stable HA manifests remain unchanged.
 New private recovery services, approved source sessions, operator bindings and
 archive/schema checks are source candidates, **not included in the older published
 0.1.34 / 0.0.12 images**. Go-created WhatsApp DB → Python verifier passed both
@@ -2624,3 +2628,12 @@ and gives target Dot a metadata-only first prompt. It no longer instructs a new
 account to call the old synthetic tools or restore only four tunnel fields.
 Concrete execution still requires the current approved packet; no live migration
 or configuration change was performed.
+
+Full candidate native run `47504295627` completed successfully on both
+architectures and both reaction PostgreSQL jobs. The synthetic 2 GB fixture
+verified the same hash, reservation and cleanup on ARM64 and AMD64; measured
+runner results are in [the timing guide](media-transfer-budget.md), explicitly
+not cloud/Pi throughput. After rechecking all nine tags absent, publication
+`47504888612` was dispatched for the frozen SHA. Its evidence gate passed and
+six platform builds are active. No verified catalog entry or HA manifest change
+has been made; publication does not constitute live activation.

@@ -25,12 +25,13 @@ Candidate implementation and local tests are complete; installation and independ
 ## Current engineering and remaining gates
 
 Current preparation: [accounts 0.1.35 / gateway 0.0.13](cloud-candidate-0.1.35.md),
-frozen source `ae88c775fe303eead80c7fdbef7de5596d17f2ba`, is not yet published.
+frozen source `ae88c775fe303eead80c7fdbef7de5596d17f2ba`, is being published in
+run `47504888612`; registry verification remains pending.
 Full local suite: 1,071 tests, 995 passed and 76 skips. The prior full run had an
 intermittent shutdown failure; a separately demonstrated signal-lock hazard has
 been corrected, but its role in that uncaptured failure is not proven. Native
-HA `47504099901` and reaction/2 GB synthetic candidate `47504295627` are running.
-All nine proposed tags were absent when checked. Stable manifests and verified
+HA `47504099901` and reaction/2 GB synthetic candidate `47504295627` passed all
+required jobs. All nine proposed tags were rechecked absent before dispatch. Stable manifests and verified
 artifact catalog remain unchanged; no deployment or live scope is authorized.
 
 This summary separates implemented code from deployment and end-to-end proof.

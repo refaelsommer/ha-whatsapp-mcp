@@ -58,25 +58,25 @@ timing alone does not change that limit or prove two-way 2 GB support.
 
 ## Current candidate's synthetic storage measurement
 
-The completed ARM64 job in [native run 47504295627](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47504295627)
+The completed ARM64 and AMD64 jobs in [native run 47504295627](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47504295627)
 measured source `ae88c775fe303eead80c7fdbef7de5596d17f2ba` using the shared
 payload pool with a synthetic Person A key, 256 KiB chunks and real disk reservation:
 
-| Measurement | ARM64 Linux runner |
-| --- | ---: |
-| Payload bytes | 2,000,000,000 |
-| Reserved bytes at admission | 2,000,007,168 |
-| Admission seconds | 0.000752 |
-| Upload/commit seconds | 3.227 |
-| Total round-trip seconds | 7.04 |
-| Peak process RSS bytes | 18,022,400 |
-| Named payload files after release | 0 |
+| Measurement | ARM64 Linux runner | AMD64 Linux runner |
+| --- | ---: | ---: |
+| Payload bytes | 2,000,000,000 | 2,000,000,000 |
+| Reserved bytes at admission | 2,000,007,168 | 2,000,007,168 |
+| Admission seconds | 0.000752 | 0.002117 |
+| Upload/commit seconds | 3.227 | 4.832 |
+| Total round-trip seconds | 7.04 | 11.389 |
+| Peak process RSS bytes | 18,022,400 | 19,042,304 |
+| Named payload files after release | 0 | 0 |
 
 SHA-256: `08c0a82975c3edffd6548625a82b41538243e2af958d782cce0c012afecbd32c`.
 The fixture verified bytes, first/last-chunk retries, reservation, double release,
 closed file handle and denial after release. Evidence was read from completed
-job `145624998455` (`/tmp/wa-candidate-035-arm64.log`). The overall run still has
-an active AMD64 job at this recording; it is not yet publication evidence.
+jobs `145624998455` and `145624998613` (`/tmp/wa-candidate-035-native.log`).
+The overall run passed, including both reaction PostgreSQL jobs.
 
 This is **local synthetic storage only**, with no MCP calls, tunnel, WhatsApp,
 Dot scheduling or Raspberry Pi storage. Do not use its throughput to choose a

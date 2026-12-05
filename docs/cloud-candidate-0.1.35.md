@@ -1,7 +1,7 @@
 # Candidate preparation: accounts 0.1.35 and gateway 0.0.13
 
-Status: **prepared for validation, not published, installed or approved for live
-access**. Keep HA advertised versions at accounts 0.1.30 / gateway 0.0.8. The
+Status: **publication in progress; not yet registry-verified, installed or approved
+for live access**. Publication run: `47504888612`. Keep HA advertised versions at accounts 0.1.30 / gateway 0.0.8. The
 latest published candidate remains [0.1.34 / 0.0.12](cloud-candidate-0.1.34.md).
 Do not add this preparation to the verified artifact catalog before publication
 and independent registry verification.
@@ -18,11 +18,13 @@ Profile: reactions enabled; managed runtime/recovery activation stays opt-in.
   not identify the exact cause of the earlier uncaptured failure.
 - HA native run: `47504099901`, passed both ARM64 and AMD64 for this exact source.
 - Full candidate native run: `47504295627`, reactions and `large_payload=true`,
-  pending. It must pass both architectures and reaction PostgreSQL jobs for the
-  exact source before publication. The 2,000,000,000-byte fixture is local synthetic
+  passed all four jobs: both architectures and both reaction PostgreSQL jobs for
+  the exact source. Full logs: `/tmp/wa-candidate-035-native.log`.
+  The 2,000,000,000-byte fixture is local synthetic
   storage coverage, not a cloud/WhatsApp maximum-size acceptance test.
 - Anonymous registry HEAD checks on December 5 found all nine proposed version
-  and platform tags absent. Recheck before publication; never overwrite a tag.
+  and platform tags absent, including a fresh check immediately before dispatch.
+  Never overwrite a tag; reconcile partial publication using its existing run.
 
 ## Runtime scope
 

@@ -14,3 +14,16 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - run: sudo python3 tests/single_app/check_workers.py
+  packaged:
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: docker build -t single-app-check candidates/single_app
+      - name: Check database initialization without network or paired credentials
+        run: >-
+          docker run --rm --network none --tmpfs /data:mode=755
+          -v "$PWD/tests/single_app:/checks:ro" --entrypoint python3
+          single-app-check /checks/check_image.py

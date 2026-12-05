@@ -7,6 +7,17 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Added opt-in private held-cycle inspection over the inherited parent pipe,
+  providing the exact resume target without guessing from protected digests.
+  Reads require stopped held state, do not release/reserve, and retain uncertainty
+  on lost responses. Actual subprocess tests cover all roles, repeated reads,
+  subsequent changed cycle, default denial and lost-response shutdown. Supervisor
+  suite: 20 passes; daemon: ten passes/one skip. Production proposal/evidence and
+  parent integration remain incomplete; nothing is exposed through HA or Dot.
+- Resume-consent native run `47530805880` at `c22e4bd` passed both architectures;
+  logs confirm separation from maintenance consent and fractional/invalid clock
+  rejection: `/tmp/wa-resume-consent-native-pass.log`. Intent run `47531020947`
+  remains active.
 - Added the private resume intent ledger: exact account/runtime/cycle and proposal
   binding, commit before delivery, no fresh claim on retries, claimed-to-unknown
   reconstruction and blocking unresolved earlier intents. Separate consent and

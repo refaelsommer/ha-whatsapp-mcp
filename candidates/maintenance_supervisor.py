@@ -116,6 +116,24 @@ class MaintenanceChild(PrivateChild):
             self._drain_confirmed=False;self._workers_confirmed=False;self._held_confirmed=False
             self._restart_uncertain=False
 
+    def inspect_held_cycle(self,timeout=5):
+        """Private parent-only identity read, not consent or release evidence."""
+        _timeout(timeout,10)
+        with self._lock:
+            self.check()
+            if self._restart_uncertain or not self._reviewed_restart or not self._held_confirmed:
+                raise MaintenanceError('Held cycle inspection unavailable')
+            deadline=time.monotonic()+timeout
+            self._restart_uncertain=True  # A lost response leaves pipe ordering uncertain.
+            self._input(b'cycle\n',deadline)
+            raw=self._response_line(max(0,deadline-time.monotonic()),147)
+            prefix=b'maintenance_cycle '
+            if not raw.startswith(prefix):raise MaintenanceError('Held cycle response mismatch')
+            try:cycle=_id(raw[len(prefix):].decode('ascii'))
+            except Exception:raise MaintenanceError('Held cycle response mismatch') from None
+            self._restart_uncertain=False
+            return cycle
+
     def stop(self,timeout=45):
         _timeout(timeout,65,zero=True)
         try:return super().stop(timeout)

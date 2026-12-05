@@ -21,6 +21,8 @@ class MaintenanceDaemonTests(unittest.TestCase):
     def test_reviewed_restart_pipe_requires_opt_in_stage_and_exact_fields(self):
         from maintenance_daemon import parent_commands
         for enabled,held,payload in (
+            (False,True,b'cycle\n'),
+            (True,False,b'cycle\n'),
             (False,True,b'restart initial_setup '+b'a'*64+b'\n'),
             (True,False,b'restart initial_setup '+b'a'*64+b'\n'),
             (True,True,b'restart initial_setup bad\n'),

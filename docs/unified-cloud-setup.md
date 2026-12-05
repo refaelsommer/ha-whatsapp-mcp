@@ -1498,6 +1498,18 @@ before delivery, validate exact receipts, and reconcile uncertainty without a
 second release request. Creating a ledger or obtaining a fresh claim is not by
 itself sufficient authorization to call the parent.
 
+For the owning parent to obtain the exact private cycle binding,
+`MaintenanceChild.inspect_held_cycle()` uses a bounded read-only command on the
+same inherited pipe. It requires the restart opt-in and acknowledged stopped,
+held state with no active/unknown work. It returns the actual cycle ID privately,
+without opening admission, reserving a runtime or creating consent. Repeated reads
+of the same hold return the same ID; a later drain has its own cycle. A lost or
+invalid response blocks further controls through that helper because pipe
+ordering is uncertain; shutdown remains available. This ID is not a public
+observation or a WhatsApp chat ID and must not be placed in public prompts/logs.
+Connecting this private identity to the authenticated resume proposal and fresh
+evidence checks is still required before live resume can be enabled.
+
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.
 Pass the original `inspection_directory`/`inspection_digest` and the target

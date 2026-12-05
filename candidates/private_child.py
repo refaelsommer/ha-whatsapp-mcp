@@ -48,6 +48,24 @@ class PrivateChild:
             if self._stopped or self.process is None or self.process.poll() is not None:
                 raise MaintenanceError('Private worker unavailable; stop dependent work')
 
+    def _response_line(self,timeout,maximum):
+        """One bounded private response; reject trailing frames and partial exit."""
+        _timeout(timeout,10)
+        if type(maximum) is not int or not 1<=maximum<=1024:raise MaintenanceError('Invalid private response bound')
+        deadline=time.monotonic()+timeout;data=b''
+        with selectors.DefaultSelector() as selector:
+            selector.register(self.process.stdout,selectors.EVENT_READ)
+            while True:
+                remaining=deadline-time.monotonic()
+                if remaining<=0 or self.process.poll() is not None or not selector.select(remaining):
+                    raise MaintenanceError('Private response unavailable')
+                part=os.read(self.process.stdout.fileno(),maximum+1-len(data));data+=part
+                if not part or len(data)>maximum:raise MaintenanceError('Private response unavailable')
+                if b'\n' in data:
+                    if not data.endswith(b'\n') or data.count(b'\n')!=1 or self.process.poll() is not None:
+                        raise MaintenanceError('Private response unavailable')
+                    return data[:-1]
+
     def request_stop(self):
         """Begin graceful drain without waiting; retain ownership until stop()."""
         with self._lock:

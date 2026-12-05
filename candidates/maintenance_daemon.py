@@ -68,6 +68,9 @@ def parent_commands(fd, *, reviewed_restart=False):
         if len(pending)>limit:raise MaintenanceError('Invalid parent control command')
         if b'\n' not in pending:return None
         raw=bytes(pending);pending.clear()
+        if reviewed_restart and raw==b'cycle\n':
+            if stage!=3:raise MaintenanceError('Held cycle inspection out of order')
+            return 'cycle'
         if reviewed_restart and raw.startswith(b'restart '):
             try:
                 parts=raw[:-1].decode('ascii').split(' ')
@@ -105,7 +108,7 @@ def component_roles(*, cloud=False, download=False, media=False, archive=False, 
 
 def run(directory, account, components, stop, ready, *, drain_timeout=30, recover_stale=False,
         drain_requested=None,drained=None,track_runtime=False,workers_stopped=None,confirmed=None,
-        status_directory=None,control=None,held=None,restart_reserved=None):
+        status_directory=None,control=None,held=None,restart_reserved=None,held_cycle=None):
     if type(drain_timeout) not in (int, float) or not math.isfinite(drain_timeout) or not 0 <= drain_timeout <= 60:
         raise MaintenanceError('Invalid maintenance drain deadline')
     if type(track_runtime) is not bool or (track_runtime and
@@ -115,6 +118,8 @@ def run(directory, account, components, stop, ready, *, drain_timeout=30, recove
         raise MaintenanceError('Invalid parent control channel')
     if restart_reserved is not None and (control is None or not callable(restart_reserved)):
         raise MaintenanceError('Invalid reviewed restart acknowledgement')
+    if held_cycle is not None and (restart_reserved is None or not callable(held_cycle)):
+        raise MaintenanceError('Invalid held cycle response')
     controller = open_controller(directory, account, components, recover_stale=recover_stale)
     status=None
     try:
@@ -130,6 +135,11 @@ def run(directory, account, components, stop, ready, *, drain_timeout=30, recove
                         raise MaintenanceError('Reviewed restart not enabled')
                     controller.prepare_reviewed_restart(command[1],command[2])
                     restart_reserved()
+                elif command=='cycle':
+                    state=controller.status()
+                    if held_cycle is None or state['phase']!='held' or state['active'] or state['unknown']:
+                        raise MaintenanceError('Held cycle unavailable')
+                    held_cycle(_id(state['maintenance_id']))
                 elif command=='drain':drain_requested.set()
                 elif command=='workers_stopped':workers_stopped.set()
                 elif command=='hold':
@@ -187,7 +197,8 @@ def main():
             drain_requested=drain_requested,drained=lambda:print(DRAINED,flush=True),
             track_runtime=args.track_runtime,workers_stopped=workers_stopped,
             confirmed=lambda:print(WORKERS_STOPPED,flush=True),status_directory=args.status_directory,control=control,held=lambda:print(HELD,flush=True),
-            restart_reserved=(lambda:print(RESTART_RESERVED,flush=True)) if args.reviewed_restart else None)
+            restart_reserved=(lambda:print(RESTART_RESERVED,flush=True)) if args.reviewed_restart else None,
+            held_cycle=(lambda cycle:print('maintenance_cycle '+cycle,flush=True)) if args.reviewed_restart else None)
         if result:
             print('Maintenance controller stopped with unresolved work; review required.', file=sys.stderr, flush=True)
         return result

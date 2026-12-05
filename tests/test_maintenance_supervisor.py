@@ -63,13 +63,17 @@ class MaintenanceSupervisorTests(unittest.TestCase):
                 child=MaintenanceChild(account,65532,65532,gateway=gateway,reviewed_restart=True)
             with self.assertRaises(MaintenanceError):child.prepare_reviewed_restart('initial_setup','a'*64)
             child.request_drain();child.confirm_workers_stopped();child.hold_stopped_runtime()
-            child.prepare_reviewed_restart('initial_setup','a'*64)
+            cycle=child.inspect_held_cycle()
+            self.assertEqual(cycle,'initial_setup')
+            self.assertEqual(child.inspect_held_cycle(),cycle)
+            child.prepare_reviewed_restart(cycle,'a'*64)
             self.assertFalse(child._held_confirmed)
             with self.assertRaises(MaintenanceError):child.prepare_reviewed_restart('initial_setup','a'*64)
             if not gateway:
                 client=load_participants(directory/'legacy',account,('original',))['original']
                 client.admit('synthetic','original_call');client.finish('synthetic')
             child.request_drain();child.confirm_workers_stopped();child.hold_stopped_runtime()
+            self.assertNotEqual(child.inspect_held_cycle(),cycle)
             self.assertTrue(child.stop())
             gate=MaintenanceGate(directory/'gate',account)
             self.assertEqual((gate.status()['phase'],gate.status()['unknown'],gate.status()['active']),('held',0,0))
@@ -81,6 +85,7 @@ class MaintenanceSupervisorTests(unittest.TestCase):
         with patch('maintenance_supervisor.subprocess.Popen',side_effect=self.launcher(directory)):
             child=MaintenanceChild('gateway',65532,65532,gateway=True)
         child.request_drain();child.confirm_workers_stopped();child.hold_stopped_runtime()
+        with self.assertRaises(MaintenanceError):child.inspect_held_cycle()
         with self.assertRaises(MaintenanceError):child.prepare_reviewed_restart('initial_setup','a'*64)
         self.assertTrue(child.stop())
 
@@ -105,6 +110,26 @@ class MaintenanceSupervisorTests(unittest.TestCase):
         gate=MaintenanceGate(directory/'gate','gateway')
         self.assertEqual((gate.status()['phase'],gate.status()['unknown']),('draining',1))
         self.assertEqual(gate.db.execute('SELECT count(*) FROM supervision_runs').fetchone()[0],2)
+        gate.close()
+
+    def test_lost_cycle_response_blocks_control_without_releasing(self):
+        directory=self.root/'cycle-uncertain';initialize(directory,'gateway',{})
+        with patch('maintenance_supervisor.subprocess.Popen',side_effect=self.launcher(directory)):
+            child=MaintenanceChild('gateway',65532,65532,gateway=True,reviewed_restart=True)
+        child.request_drain();child.confirm_workers_stopped();child.hold_stopped_runtime()
+        original=child._response_line
+        def lose_response(*args):
+            original(*args)
+            raise MaintenanceError('Synthetic lost cycle response')
+        with patch.object(child,'_response_line',side_effect=lose_response):
+            with self.assertRaises(MaintenanceError):child.inspect_held_cycle()
+        with patch.object(child,'_input') as send:
+            with self.assertRaises(MaintenanceError):child.inspect_held_cycle()
+            with self.assertRaises(MaintenanceError):child.prepare_reviewed_restart('initial_setup','a'*64)
+            send.assert_not_called()
+        self.assertTrue(child.stop())
+        gate=MaintenanceGate(directory/'gate','gateway')
+        self.assertEqual((gate.status()['phase'],gate.status()['unknown']),('held',0))
         gate.close()
 
     def test_gateway_lifecycle_only_actual_process_and_unknown_exit(self):

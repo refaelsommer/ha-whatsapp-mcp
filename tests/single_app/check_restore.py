@@ -122,11 +122,10 @@ class SessionRestore(unittest.TestCase):
             source = root / 'backup.json'
             source.write_bytes(b'{"AUTO_FIXTURE":"123@g.us"}')
             manifest = dict(reference='person-a', sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
-                            watches={'FIXED': '124@g.us'})
+                            watches={'FIXED': '123@g.us'})
             def stage(ref, **changes):
                 return stage_aliases(source, root / 'stage', ref, {**manifest, **changes})
-            for changes in [dict(sha256=''), dict(watches={'AUTO_FIXTURE': '124@g.us'}),
-                            dict(watches={'FIXED': '123@g.us'})]:
+            for changes in [dict(sha256=''), dict(watches={'AUTO_FIXTURE': '124@g.us'})]:
                 with self.assertRaises(ValueError):
                     stage('person-a', **changes)
             with self.assertRaises(ValueError):

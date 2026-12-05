@@ -31,9 +31,9 @@ def stage_aliases(source, staging, reference, manifest):
         raise ValueError('Registry digest mismatch')
     manual = parse_watches('', json.dumps(manifest['watches']))
     automatic = parse_watches('', json.dumps(json.loads(raw, object_pairs_hook=unique)), limit=None)
-    manual_by_chat = {chat: alias for alias, chat in manual.items()}
+    # WatchRegistry prefers the manual name when both names identify one chat.
     for alias, chat in automatic.items():
-        if manual.get(alias, chat) != chat or manual_by_chat.get(chat, alias) != alias:
+        if manual.get(alias, chat) != chat:
             raise ValueError('Review overlapping manual and registered aliases')
     directory = Path(staging) / reference
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)

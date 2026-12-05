@@ -1,6 +1,6 @@
 # Project rules
 
-Current owner scope: build the single Home Assistant app and multi-account dashboard described in docs/multi-account.md. Preserve the working three-app deployment through staged acceptance and rollback verification. Previous file-transfer acceptance is recorded in docs/2gb-file-send.md.
+Current owner scope: build the single Home Assistant app and multi-account dashboard described in docs/multi-account.md. Keep the stopped legacy apps available for rollback through shared-route acceptance. Previous file-transfer acceptance is recorded in docs/2gb-file-send.md.
 
 Approved WhatsApp source identities and incremental reading checkpoints are in
 `docs/whatsapp-state.json`, a git-ignored local file. Load the relevant source
@@ -18,3 +18,7 @@ Continue independent migration work without requesting input while useful
 unblocked work remains; this does not renew expired live-access grants.
 
 Public documentation uses Person A and Person B and fictional chat references. Keep actual display names, task-specific approval records and AUTO aliases in private deployment state.
+
+## Keeping the Dot guide current
+
+Treat `docs/dot-operating-guide.md` as the entry point for a fresh Dot. In the same change as any user-visible MCP tool, schema, route, approval, retry, file cleanup or setup change, update the affected instructions and examples there and in the linked procedure. Update README and the HA app Documentation tab when onboarding changes. Before release, check links and examples against the current schema and distinguish shipped code, runtime discovery and successful execution. Record dated cutover evidence in `docs/multi-account.md`. Label legacy procedures and keep examples generic.

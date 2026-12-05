@@ -35,6 +35,14 @@ scope. Discovery alone does not send a test message. Once the owner authorizes
 a test, report the called tool, timestamp, result and receipt; for Drive also
 report original size, SHA-256 and confirmed cleanup. Keep session URLs private.
 
+### First-session discovery prompt
+
+```text
+Discover the shared WhatsApp MCP plugin in this workspace. Group its exact tool names by account and read their current input schemas. Report which accounts and operations are visible and which operations my task needs but cannot use. Use discovery only for this check. Wait for an authorized task before reading a chat or sending anything.
+```
+
+When maintaining an automation, save its account-qualified tool names in every applicable branch, including fallbacks. Reopen the saved definition to verify it. Keep unsupported branches inactive and record their missing capability. In the December 5 cutover, incoming attachment retrieval, reaction lookup, global search, contact lookup and deletion were unavailable through the shared catalog. OCR and voice transcription branches that depend on incoming attachments therefore stayed inactive. Recheck discovery and task authorization before enabling any such branch.
+
 ## Automation grants
 
 The account server enforces approved chats, operations and technical limits.

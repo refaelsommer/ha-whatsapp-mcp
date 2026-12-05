@@ -845,3 +845,8 @@ or cloud-visible management method exists.
   runs exposed missing registry initialization and a client-value echo assertion;
   both were corrected without bypassing authentication or weakening server-data
   redaction. Deployed session/UI acceptance remains separate.
+- [ ] Verify bridge stop/drain lifecycle natively: registration now returns an
+  async hook that removes only its own commands, rejects late handlers and waits
+  for executor work before journal closure. Caller cancellation cannot cancel
+  the underlying worker. The expanded fixture tests a cancelled drain waiter,
+  pending work, repeat stop and foreign command replacement; native pass pending.

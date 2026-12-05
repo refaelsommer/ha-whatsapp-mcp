@@ -3,6 +3,7 @@
 The caller provides an already bound server controller. This module does not
 load credentials, construct grants, install apps or run anything at startup.
 """
+import asyncio
 from functools import partial
 
 import probatio
@@ -18,11 +19,26 @@ WRITES = ('approve', 'revoke', 'advance', 'reconcile')
 
 @callback
 def register(hass, controller):
+    """Register on the HA loop and return an async stop/drain hook.
+
+    The integration must await this hook before closing its controller/journal.
+    Cancelling that await does not cancel executor work or make storage safe to
+    close; call and await the hook again. No automatic operation is resumed.
+    """
     if type(controller) is not RolloutAdminController:
         raise ValueError('Bound setup controller required')
     names = [DOMAIN + '/' + action for action in READS + WRITES]
     if any(name in hass.data.get('websocket_api', {}) for name in names):
         raise ValueError('Setup command already registered')
+
+    stopping = False
+    pending = set()
+
+    def completed(future):
+        pending.discard(future)
+        # A disconnected/cancelled caller may no longer retrieve a worker error.
+        if not future.cancelled():
+            future.exception()
 
     def command(action):
         read_only = action in READS
@@ -36,6 +52,9 @@ def register(hass, controller):
         @websocket_api.websocket_command(schema)
         @websocket_api.async_response
         async def handle(hass, connection, message):
+            if stopping:
+                connection.send_error(message['id'], 'setup_unavailable', 'Setup is stopping')
+                return
             expected = {'id', 'type'} if read_only else {'id','type','plan_fingerprint','approval_id'}
             if set(message) != expected:
                 connection.send_error(message['id'], 'invalid_format', 'Unexpected setup arguments')
@@ -48,7 +67,12 @@ def register(hass, controller):
                 request = {key:message[key] for key in ('plan_fingerprint','approval_id')}
                 work = partial(controller.dispatch, action, request, actor_id=actor_id)
             try:
-                result = await hass.async_add_executor_job(work)
+                future = hass.async_add_executor_job(work)
+                pending.add(future)
+                future.add_done_callback(completed)
+                # Cancelling a connection task cannot stop a running thread.
+                # Keep its real completion observable by the drain hook.
+                result = await asyncio.shield(future)
             except Exception:
                 connection.send_error(message['id'], 'setup_unavailable',
                     'Setup request unavailable; inspect persisted status before retrying')
@@ -61,3 +85,18 @@ def register(hass, controller):
     handlers = [command(action) for action in READS + WRITES]
     for handler in handlers:
         websocket_api.async_register_command(hass, handler)
+
+    registered = {name: hass.data['websocket_api'][name] for name in names}
+
+    async def stop():
+        nonlocal stopping
+        stopping = True
+        registry = hass.data.get('websocket_api', {})
+        for name, entry in registered.items():
+            # Do not remove commands installed by a later owner of this name.
+            if registry.get(name) is entry:
+                del registry[name]
+        if pending:
+            await asyncio.shield(asyncio.gather(*tuple(pending), return_exceptions=True))
+
+    return stop

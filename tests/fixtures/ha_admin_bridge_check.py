@@ -59,8 +59,10 @@ async def main():
         adapter.observe=worker_observe
         controller=RolloutAdminController(journal,approval,adapter,consent,clock=lambda:now[0])
         client = None
+        stop_bridge = None
+        release_worker = threading.Event()
         try:
-            ha_bridge.register(hass,controller)
+            stop_bridge = ha_bridge.register(hass,controller)
             handlers=hass.data['websocket_api']
             assert set(handlers)=={ha_bridge.DOMAIN+'/'+x for x in ha_bridge.READS+ha_bridge.WRITES}
             original=dict(handlers)
@@ -126,7 +128,7 @@ async def main():
                 if extra: msg.update(extra)
                 await ws.send_json(msg)
                 result = await ws.receive_json(timeout=5)
-                assert result['id'] == counter and result['type'] == 'result'
+                assert result['id'] == msg['id'] and result['type'] == 'result'
                 assert 'PRIVATE' not in json.dumps(result)
                 return result
 
@@ -155,9 +157,51 @@ async def main():
             assert (await call('revoke'))['result']['result']=='consent_revoked'
             assert (await call('advance'))['result']['result']=='maintenance_approval_inactive'
             assert not (await call('approve'))['success']
+            # Unload must drain actual executor threads even if its first caller
+            # is cancelled. Already-scheduled handlers must not dispatch afterward.
+            entered = asyncio.Event()
+            original_status = controller.status
+            def slow_status(*, actor_id):
+                hass.loop.call_soon_threadsafe(entered.set)
+                if not release_worker.wait(10):
+                    raise AssertionError('Fixture failed to release worker')
+                return original_status(actor_id=actor_id)
+            controller.status = slow_status
+            in_flight = asyncio.create_task(call('status'))
+            await asyncio.wait_for(entered.wait(),5)
+            late_handler = handlers[ha_bridge.DOMAIN+'/status'][0]
+            # A foreign replacement must not be removed by this registration.
+            replacement = (object(),False)
+            handlers[ha_bridge.DOMAIN+'/review'] = replacement
+            drain = asyncio.create_task(stop_bridge())
+            await asyncio.sleep(0)
+            assert not drain.done()
+            assert handlers == {ha_bridge.DOMAIN+'/review':replacement}
+            late = Connection()
+            late_handler(hass,late,dict(id=1,type=ha_bridge.DOMAIN+'/status'))
+            await asyncio.wait_for(late.ready.wait(),5)
+            assert late.messages[0]['success'] is False
+            drain.cancel()
+            try: await drain
+            except asyncio.CancelledError: pass
+            else: raise AssertionError('Expected cancelled drain waiter')
+            assert not in_flight.done()
+            drain = asyncio.create_task(stop_bridge())
+            await asyncio.sleep(0)
+            assert not drain.done()
+            release_worker.set()
+            assert (await asyncio.wait_for(in_flight,5))['success']
+            await asyncio.wait_for(drain,5)
+            await stop_bridge()
+            del handlers[ha_bridge.DOMAIN+'/review']
+            assert not (await call('status'))['success']
             await ws.close()
+            print('Pinned HA Core bridge unload: pending worker drain, cancelled waiter, late-handler denial and foreign-registration preservation PASS')
             print('Pinned HA Core authenticated WebSocket bridge: real schema/admin/owner gates, executor thread, durable consent, unknown retry and revocation PASS')
         finally:
+            release_worker.set()
+            if stop_bridge is not None:
+                await stop_bridge()
             if client is not None:
                 await client.close()
             journal.close()

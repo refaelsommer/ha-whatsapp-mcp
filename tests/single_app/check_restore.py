@@ -9,7 +9,8 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
 sys.path.append(str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp_refael'))
 from alias_restore import stage_aliases
-from session_restore import stage_session
+from session_restore import prepare_worker, stage_session
+from unittest.mock import patch
 from policy_restore import rebind_policy
 
 
@@ -79,6 +80,16 @@ class SessionRestore(unittest.TestCase):
             for sha, device in [(digest, 'wrong-device'), ('0' * 64, 'synthetic-device')]:
                 with self.assertRaises(ValueError):
                     stage('person-b', sha, device)
+            (root / 'workers').mkdir()
+            (root / 'options.json').write_text('{"reserve_existing_accounts":true}')
+            (root / 'stage').rename(root / 'session-staging')
+            with patch('session_restore.os.chown') as owner:
+                prepared = prepare_worker(root, 'person-a', digest, 'synthetic-device')
+                owner.assert_called_once_with(prepared, 63000, 63000)
+                self.assertEqual(prepared.read_bytes(), original)
+                with self.assertRaises(FileExistsError):
+                    prepare_worker(root, 'person-a', digest, 'synthetic-device')
+            (root / 'session-staging').rename(root / 'stage')
             Path(str(source) + '-wal').touch()
             with self.assertRaises(ValueError):
                 stage('person-b')

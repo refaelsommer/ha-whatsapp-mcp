@@ -89,3 +89,11 @@ The command preserves the registry bytes under `/data/session-staging/<reference
 Preview 0.0.6 adds automatic light and dark appearance. The dashboard rendered in both modes inside a Safari frame on an iPhone simulator. The installed 0.0.5 dashboard also opened through Home Assistant in desktop Chrome. The intermittent blank screen reported in the physical iPhone Companion app remains under investigation; the simulator test used a local fixture outside Home Assistant.
 
 Offline session staging also requires the native chats, messages, receipts and poll-vote tables, including for an account with empty history. A device-only database fails before staging. The SHA-256 comparison covers the entire archive and the paired session together.
+
+After staging, the candidate supports preparing the native worker database while the original account is offline. Keep the two migration slots reserved. Run inside the replacement app with the same independently reviewed manifest:
+
+```sh
+python3 /app/single/session_restore.py --prepare-worker person-a /data/session-staging/person-a/whatsapp.db < /private/manifest.json
+```
+
+Use the matching reference and staged database path for Person B. This copies and revalidates the staged backup, assigns the database to its worker UID, and refuses a registered or occupied destination. It leaves the slot offline. Registration, grants, alias installation and operator cutover are separate steps.

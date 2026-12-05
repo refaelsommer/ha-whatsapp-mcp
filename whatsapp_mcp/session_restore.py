@@ -69,6 +69,40 @@ def stage_session(source, staging, reference, expected_digest, expected_device):
         scratch.unlink(missing_ok=True)
 
 
+def prepare_worker(root, reference, digest, device):
+    """Copy a staged database to a vacant reserved slot without registering it."""
+    import json
+    from accounts import Accounts, SLOTS
+
+    if reference not in SLOTS[:2]:
+        raise ValueError('Expected a reserved migration slot')
+    if json.loads((root / 'options.json').read_text()).get('reserve_existing_accounts') is not True:
+        raise ValueError('Reserve migration slots before preparing workers')
+    registry = Accounts(root / 'registry', reserve_legacy=True)
+    if registry.generation(reference) is not None or reference in registry.deleting():
+        raise ValueError('Target slot already in use')
+    storage = root / 'workers'
+    target = storage / reference
+    target.mkdir(mode=0o700)  # Exclusive even if another restore is in progress.
+    source = root / 'session-staging' / reference / 'whatsapp.db'
+    try:
+        destination = stage_session(source, storage, reference, digest, device)
+        uid = 63000 + SLOTS.index(reference)
+        os.chown(destination, uid, uid)
+        fd = os.open(target, os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    except Exception:
+        # Only this invocation created the directory. A crash leaves it occupied
+        # and a later run refuses it until the operator has inspected it.
+        (target / 'whatsapp.db').unlink(missing_ok=True)
+        target.rmdir()
+        raise
+    return destination
+
+
 def main():
     import argparse
     import json
@@ -77,6 +111,8 @@ def main():
     parser = argparse.ArgumentParser(description='Stage one checkpointed account backup offline')
     parser.add_argument('reference', choices=('person-a', 'person-b'))
     parser.add_argument('source', type=Path)
+    parser.add_argument('--prepare-worker', action='store_true',
+                        help='Copy the verified staged session into a vacant reserved worker slot')
     args = parser.parse_args()
     try:
         manifest = json.loads(sys.stdin.buffer.read(4097))
@@ -84,11 +120,17 @@ def main():
                 or manifest['reference'] != args.reference
                 or not all(isinstance(v, str) and 0 < len(v) <= 512 for v in manifest.values())):
             raise ValueError()
-        stage_session(args.source, '/data/session-staging', args.reference,
-                      manifest['sha256'], manifest['device'])
+        if args.prepare_worker:
+            root = Path('/data')
+            if args.source != root / 'session-staging' / args.reference / 'whatsapp.db':
+                raise ValueError('Expected the staged session path')
+            prepare_worker(root, args.reference, manifest['sha256'], manifest['device'])
+        else:
+            stage_session(args.source, '/data/session-staging', args.reference,
+                          manifest['sha256'], manifest['device'])
     except (OSError, ValueError, sqlite3.Error):
         parser.exit(1, 'Session staging failed. Check the backup, manifest and staging directory.\n')
-    print('Session staged for ' + args.reference)
+    print(('Worker database prepared for ' if args.prepare_worker else 'Session staged for ') + args.reference)
 
 
 if __name__ == '__main__':

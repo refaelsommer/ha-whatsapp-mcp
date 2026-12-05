@@ -8,11 +8,19 @@ import re
 KEY = {'type': 'string', 'pattern': '^[a-z0-9][a-z0-9._-]{0,79}$'}
 TEXT = {'type': 'string', 'minLength': 1}
 OBJECT = {'type': 'object'}
-RECORDS = {'type': 'array', 'items': OBJECT}
+def records(properties, required, description):
+    return {'type': 'array', 'items': {'type': 'object', 'properties': properties,
+            'required': required, 'additionalProperties': True, 'description': description}}
+
+TRIGGERS = records({}, [], 'Free-form trigger descriptor. For schedules store kind, ical, timezone, timing_mode and catch_up; preserve native event fields for event triggers.')
+DEPENDENCIES = records({'capability': TEXT, 'required': {'type': 'boolean'}},
+                       ['capability','required'], 'Additional setup and on_missing metadata are accepted.')
+ROUTES = records({'account_ref': TEXT}, ['account_ref'], 'Use a slot declared in accounts. Additional scope, approval and fallback metadata are accepted.')
+
 REVISION = {'type': 'integer', 'minimum': 0}
 DEFINITION = {'type': 'object', 'additionalProperties': False, 'properties': {
-    'schema_version': {'type':'integer', 'enum':[1]}, 'name': TEXT, 'instructions': TEXT,
-    'triggers': RECORDS, 'dependencies': RECORDS, 'routes': RECORDS, 'extensions': OBJECT,
+    'schema_version': {'type':'integer', 'enum':[1]}, 'name': dict(TEXT, maxLength=160), 'instructions': TEXT,
+    'triggers': TRIGGERS, 'dependencies': DEPENDENCIES, 'routes': ROUTES, 'extensions': dict(OBJECT, additionalProperties=True, description='Open metadata object for agent-specific fields and logical credential references.'),
     'intended_enabled': {'type':'boolean'},
     'accounts': {'type':'array', 'items':{'type':'string'}, 'uniqueItems':True,
                  'minItems':1, 'maxItems':10}}}
@@ -37,6 +45,41 @@ TOOLS = [
     tool('automation_backup', 'Export a consistent single-automation snapshot with independent definition and checkpoint digests, plus action history. Never executes a task.', {'key':KEY}),
     tool('automation_restore', 'Validate a saved snapshot for disabled agent-side reconstruction. Reports capability gaps and pending actions; grants no permissions or execution lease.', {'key':KEY,'definition_sha256':TEXT,'checkpoint_sha256':TEXT,'available_capabilities':{'type':'array','items':TEXT}}),
 ]
+
+
+class DefinitionError(ValueError):
+    """Only schema-owned field names and numeric indices may enter this diagnostic."""
+
+
+def validate(value, schema, path):
+    kind = schema['type']
+    types = {'object': dict, 'array': list, 'boolean': bool, 'integer': int, 'string': str}
+    if type(value) is not types[kind]:
+        raise DefinitionError(f'{path}: expected {kind}')
+    if 'enum' in schema and value not in schema['enum']:
+        raise DefinitionError(f'{path}: unsupported version')
+    if kind == 'object':
+        properties = schema.get('properties', {})
+        for field in schema.get('required', []):
+            if field not in value:
+                raise DefinitionError(f'{path}.{field}: missing required field')
+        if schema.get('additionalProperties') is False and value.keys() - properties.keys():
+            raise DefinitionError(f'{path}: unexpected field; store extra metadata in extensions')
+        for field, subschema in properties.items():
+            if field in value:
+                validate(value[field], subschema, f'{path}.{field}')
+    elif kind == 'array':
+        if not schema.get('minItems', 0) <= len(value) <= schema.get('maxItems', len(value)):
+            raise DefinitionError(f'{path}: invalid item count')
+        for index, item in enumerate(value):
+            validate(item, schema['items'], f'{path}[{index}]')
+        if schema.get('uniqueItems') and len(set(value)) != len(value):
+            raise DefinitionError(f'{path}: duplicate item')
+    elif kind == 'string':
+        if schema.get('minLength') and not value.strip():
+            raise DefinitionError(f'{path}: expected nonblank text')
+        if len(value) > schema.get('maxLength', len(value)):
+            raise DefinitionError(f'{path}: text too long')
 
 
 class AutomationLibrary:
@@ -89,24 +132,16 @@ class AutomationLibrary:
 
     def save(self, db, key, args, row, current):
         doc, revision = args['definition'], args['revision']
-        if (type(revision) is not int or revision < 0 or not isinstance(doc, dict)
-                or set(doc) != set(DEFINITION['required']) or type(doc['intended_enabled']) is not bool
-                or type(doc['schema_version']) is not int or doc['schema_version'] != 1
-                or not isinstance(doc['extensions'], dict)
-                or not all(isinstance(doc[k], list) and all(isinstance(x, dict) for x in doc[k])
-                           for k in ('triggers','routes','dependencies'))
-                or not all(isinstance(d.get('capability'), str) and d['capability'].strip()
-                           and type(d.get('required')) is bool for d in doc['dependencies'])
-                or not all(isinstance(doc[f], str) and doc[f].strip() for f in ('name','instructions'))
-                or len(doc['name']) > 160):
-            raise ValueError('Invalid automation definition')
+        if type(revision) is not int or revision < 0:
+            raise DefinitionError('revision: expected nonnegative integer')
+        validate(doc, DEFINITION, 'definition')
         refs = doc['accounts']
-        if (not isinstance(refs, list) or not 1 <= len(refs) <= 10
-                or not all(isinstance(r, str) and r in self.routes and r in current for r in refs)
-                or len(set(refs)) != len(refs)):
-            raise ValueError('Invalid account binding')
-        if any(route.get('account_ref') not in refs for route in doc['routes']):
-            raise ValueError('Route outside declared accounts')
+        for index, ref in enumerate(refs):
+            if ref not in self.routes or ref not in current:
+                raise DefinitionError(f'definition.accounts[{index}]: unavailable account slot')
+        for index, route in enumerate(doc['routes']):
+            if route['account_ref'] not in refs:
+                raise DefinitionError(f'definition.routes[{index}].account_ref: outside declared accounts')
         bindings = json.dumps({r: current[r] for r in refs}, sort_keys=True)
         encoded = encode(doc, 128 * 1024)
         expected = row[0] if row else 0

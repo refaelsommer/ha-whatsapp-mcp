@@ -4,6 +4,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 
 
+from automation_library import DefinitionError
+
+
 class CloudServer(ThreadingHTTPServer):
     def __init__(self, port, token, catalog):
         if not isinstance(token, str) or not token.isascii() or len(token) < 32 or any(c.isspace() for c in token):
@@ -72,6 +75,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = self.server.catalog.call_tool(params.get('name'), params.get('arguments', {}))
             else:
                 return error(-32601, 'Method not found')
+        except DefinitionError as exc:
+            return error(-32602, str(exc))
         except ValueError as exc:
             if params.get('name') == 'automation_save' and str(exc) in {
                 'Invalid account binding','Route outside declared accounts','Invalid automation definition',

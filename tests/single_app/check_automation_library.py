@@ -31,6 +31,19 @@ class Handoff(unittest.TestCase):
             return json.loads(response['content'][0]['text'])
         return call
 
+    def test_scheduled_documentation_example_and_dependency_path(self):
+        guide = (Path(__file__).resolve().parents[2] / 'docs/dot-automation-library.md').read_text()
+        request = json.loads(guide.split('```json')[-1].split('```')[0])
+        call = self.client(self.ref)
+        dependency = request['definition']['dependencies'][0]
+        del dependency['required']
+        with self.assertRaisesRegex(ValueError, r'definition\.dependencies\[0\]\.required: missing required field'):
+            call('automation_save', **request)
+        self.assertEqual(call('automation_list')['automations'], [])
+        dependency['required'] = True
+        self.assertEqual(call('automation_save', **request)['revision'], 1)
+        self.assertEqual(call('automation_backup', key=request['key'])['definition'], request['definition'])
+
     def test_restart_and_lost_response(self):
         save = dict(key='reminder', definition=self.document, revision=0)
         self.client(self.ref)('automation_save', **save)

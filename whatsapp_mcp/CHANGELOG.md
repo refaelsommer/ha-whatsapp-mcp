@@ -1,3 +1,7 @@
+## 0.0.18
+
+- Publish dependency and route requirements and return indexed field errors for automation saves.
+
 ## 0.0.17
 
 - Show automation backup revisions, change dates and checkpoint health. Add two-step removal and actionable save validation errors.

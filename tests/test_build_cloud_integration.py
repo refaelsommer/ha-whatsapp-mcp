@@ -1,0 +1,30 @@
+import hashlib
+import io
+import json
+from pathlib import Path
+import sys
+import unittest
+import zipfile
+
+sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
+from build_cloud_integration import build, PREFIX
+
+
+class IntegrationBundleTests(unittest.TestCase):
+    def test_closed_reproducible_uninstalled_package(self):
+        data=build();self.assertEqual(data,build())
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            report=json.loads(archive.read('integration-candidate.json'))
+            self.assertFalse(report['installed']);self.assertFalse(report['execution_authorized'])
+            self.assertTrue(report['provisioning_required']);self.assertFalse(report['config_flow_available'])
+            self.assertEqual(set(archive.namelist()),set(report['sha256'])|{'integration-candidate.json'})
+            for name,digest in report['sha256'].items():
+                self.assertTrue(name.startswith(PREFIX));self.assertNotIn('..',name)
+                self.assertEqual(hashlib.sha256(archive.read(name)).hexdigest(),digest)
+            manifest=json.loads(archive.read(PREFIX+'manifest.json'))
+            self.assertEqual(manifest['domain'],'whatsapp_cloud_setup')
+            self.assertTrue(manifest['single_config_entry'])
+            self.assertFalse(manifest['config_flow']);self.assertEqual(manifest['requirements'],[])
+            self.assertIn(PREFIX+'whatsapp_cloud_operator/ha_config_entry.py',archive.namelist())
+            self.assertIn(PREFIX+'whatsapp_cloud_operator/data/reviewed-artifact-bundles.json',archive.namelist())
+            self.assertNotIn('register_entry_bindings',archive.read(PREFIX+'__init__.py').decode())

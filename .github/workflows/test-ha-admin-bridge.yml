@@ -115,6 +115,14 @@ jobs:
             -v "$PWD/candidates/setup-admin:/verification/bridge:ro" \
             ghcr.io/home-assistant/home-assistant@sha256:c9919da0a62f34530d1c640e15c4ec145e86360e22c30d6c55fb59304824f6b6 \
             /verification/tests/fixtures/ha_integration_check.py
+      - name: Verify custom integration through HA config-entry manager
+        run: |
+          docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,size=128m \
+            --entrypoint python \
+            -e PYTHONDONTWRITEBYTECODE=1 \
+            -v "$PWD:/verification:ro" \
+            ghcr.io/home-assistant/home-assistant@sha256:c9919da0a62f34530d1c640e15c4ec145e86360e22c30d6c55fb59304824f6b6 \
+            /verification/tests/fixtures/ha_custom_integration_check.py
       - name: Verify namespaced operator bundle
         run: |
           docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,size=128m \

@@ -4119,3 +4119,8 @@ entry-owned runtime data, trusted in-memory binding registration and retained
 ownership on failed unload. See [the canonical adapter section](ha-cloud-implementation-plan.md#ha-config-entry-lifecycle-adapter--source-only).
 Native validation, custom-integration packaging, persistent provisioning and
 actual config-entry manager acceptance are still open; nothing is installed.
+
+Config-entry adapter validation passed native run `47488477410` on both architectures.
+A reproducible uninstalled custom-integration candidate and actual HA loader/entry
+manager fixture are now prepared; validation is pending. See [candidate packaging](ha-cloud-implementation-plan.md#custom-integration-candidate-package--uninstalled).
+Persistent provisioning, user setup flow and approved installation remain open.

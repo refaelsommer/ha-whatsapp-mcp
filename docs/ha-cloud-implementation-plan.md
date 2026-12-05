@@ -7332,3 +7332,11 @@ Local full regression: 952 tests, 881 passed and 71 environment-dependent skips.
 Root-only cycle continuity and assembled gateway checks require native validation.
 Generated-parent health activation passed native ARM64/AMD64 run `47493453878`;
 internal IPC cycle-continuity run `47493668655` was still running at this update.
+
+
+Native cycle-continuity run `47493668655` failed on both architectures because the
+UID-separation fixture still expected the old counter-only status shape. The
+fixture now checks the new cycle fingerprint, repeat stability and protocol-5
+reader evidence while retaining UID/secret/stop assertions. This is a test-contract
+correction; native acceptance remains pending, not passed. Protocol-5 initial run
+`47494010680` predates that fixture correction and is superseded for acceptance.

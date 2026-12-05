@@ -65,7 +65,11 @@ def main():
                     assert process.stdout.readline()=='ready-private-status\n','Private status owner failed'
                 binding=load_status(work/'observation',role,owner_uid=65532)
                 status=MaintenanceStatusClient(work/'observation/status.sock',role,binding['token'],owner_uid=65532)
-                assert status.status()==dict(phase='held',active=0,supervision_active=0,unknown=0,completed=0)
+                state=status.status()
+                cycle=state.pop('cycle_fingerprint')
+                assert len(cycle)==64 and all(c in '0123456789abcdef' for c in cycle)
+                assert state==dict(phase='held',active=0,supervision_active=0,unknown=0,completed=0)
+                assert status.status()['cycle_fingerprint']==cycle
                 try:MaintenanceGate(work/'managed/gate',role)
                 except MaintenanceError:pass
                 else:raise AssertionError('Root reader opened another SQLite owner')
@@ -74,6 +78,9 @@ def main():
                 reader=AccountStateReader(role,data,features,'a'*64,b'k'*32,status,root_owner=0)
                 rpc=AccountObservationRPC(role,reader.profile_digest,'t'*32,reader)
                 result=AccountObservationClient(role,reader.profile_digest,'t'*32,rpc.call).observe()
+                assert result['protocol']==5
+                assert len(result['maintenance_cycle_digest'])==64
+                assert result['maintenance_cycle_digest']==reader()['maintenance_cycle_digest']
                 assert result['account']==role and result['maintenance']['phase']=='held'
                 assert result['execution_authorized'] is False and result['snapshot_complete'] is False
                 assert 'root-only' not in json.dumps(result) and 'ROOT_PRIVATE_FIXTURE' not in json.dumps(result)

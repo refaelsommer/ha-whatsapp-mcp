@@ -1,3 +1,7 @@
+## 0.0.7
+
+- Give the dashboard a viewport-sized paint layer on iOS to address blank first opens. Physical iPhone confirmation is pending.
+
 ## 0.0.6
 
 - Follow the device light or dark appearance on the accounts, pairing and deletion screens. Pairing QR codes keep a white background.

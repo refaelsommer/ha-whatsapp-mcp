@@ -22,6 +22,10 @@ THEME = """<meta name="color-scheme" content="light dark"><style>
          --link:#92e5be;--action:#226348;--danger:#a72e3b}
 }
 html,body {background:var(--page);color:var(--ink)}
+/* Give WebKit a viewport-sized paint layer while HA fades in its ingress frame. */
+@supports (-webkit-touch-callout:none) {
+  body {box-sizing:border-box;min-height:100vh;min-height:100dvh;transform:translateZ(0)}
+}
 a {color:var(--link)}
 input {background:var(--surface);color:var(--ink)}
 </style>"""

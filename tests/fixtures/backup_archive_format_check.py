@@ -89,6 +89,8 @@ def damage(source,target,*,truncate=False):
 
 def main():
     assert version('securetar')=='2026.10.0'
+    from backup_source_roundtrip_check import main as source_roundtrip
+    source_roundtrip()
     payload=random.Random(1248).randbytes(1024*1024)
     bindings={role:dict(slug=role,version='fixture') for role in ROLES}
     def verify(path,**kwargs):

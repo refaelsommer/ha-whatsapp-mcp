@@ -567,3 +567,27 @@ This verifies a source/backup metadata relationship, not an actual restoration.
 Restored runtime startup, source/software authenticity, open-unlinked payload
 cleanup and final trusted preflight still require evidence. Recovery and execution
 flags remain false. No live collection, permission change or deployment occurred.
+
+
+## Composed synthetic source/acquisition fixture
+
+The pinned native archive suite now includes `backup_source_roundtrip_check.py`.
+It creates isolated Person A/B/gateway trees with root-owned data roots and
+UID/GID-65532 payload files and empty directories. Real maintenance gates remain
+held; real source collection derives file hashes, ownership requirements and
+exact directory snapshots. A synthetic encrypted HA-format archive contains those
+bytes and metadata. The actual acquisition staging and bounded archive worker
+verify it, then a second real source collection checks stability.
+
+Only Supervisor metadata/download I/O is replaced with in-memory synthetic data.
+No live HA endpoint, WhatsApp account, credential or owner approval is used.
+Success must retain false authenticity/recovery/execution flags, return strict
+coverage/directory evidence, and remove the staged encrypted copy. Separate runs
+change only a directory mode or add an unreviewed file before the second snapshot;
+both must fail and still clean staging. Original fixture payloads remain unchanged.
+
+The fixture is syntax-checked and the 14 local acquisition tests pass. Actual
+fixture execution requires the pinned Linux/root/SecureTar environment and is
+pending native CI. It composes the real local collector/acquisition/worker path;
+it does not establish live Supervisor transport, remote source authenticity,
+actual restoration, or complete production recovery certification.

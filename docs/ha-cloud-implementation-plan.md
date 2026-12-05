@@ -8478,3 +8478,15 @@ and operator packaging. Local recovery suite: 106 tests, six skips; backup suite
 No live files, grants or installed images changed. Actual restoration, source
 identity, open-unlinked payload/process verification and final trusted preflight
 remain open; this is not full recovery certification or end-to-end completion.
+
+
+### Composed synthetic source-to-acquisition acceptance fixture
+
+The native archive suite now exercises real source collection, root/service file
+and directory metadata, encrypted archive generation, acquisition staging and
+bounded verification together. Only Supervisor metadata/download I/O is replaced.
+Normal completion and directory-mode/unexpected-file drift must produce the
+correct results with staging cleanup and unchanged synthetic payloads. This closes
+a composition-test gap; it does not simulate a successful production restore or
+source authentication. Syntax checks and 14 local acquisition tests pass; native
+execution pending. No live endpoint, permission or notification was touched.

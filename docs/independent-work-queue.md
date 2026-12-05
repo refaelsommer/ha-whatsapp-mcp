@@ -132,6 +132,11 @@ session, and requires unchanged source directories plus exact archive metadata.
 Local tests: 106 recovery (six skips), 43 backup (one skip), two packaging passes.
 Integrated native acceptance is pending. Actual restoration, source authenticity,
 open-unlinked process evidence and final trusted preflight remain unfinished.
+A new native composed fixture uses real root/service source files and empty
+directories, real collection, encrypted archive creation and the acquisition
+worker, with only Supervisor I/O replaced. It checks normal completion plus
+directory-only drift and unexpected-file failures with staging cleanup. Syntax
+checks and 14 local acquisition tests pass; native fixture execution is pending.
 
 Current candidate runtime: both generated parents supervise controller,
 publisher, media and backend behind the default-off maintenance switch. Shutdown

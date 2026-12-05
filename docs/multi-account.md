@@ -97,3 +97,41 @@ python3 /app/single/session_restore.py --prepare-worker person-a /data/session-s
 ```
 
 Use the matching reference and staged database path for Person B. This copies and revalidates the staged backup, assigns the database to its worker UID, and refuses a registered or occupied destination. It leaves the slot offline. Registration, grants, alias installation and operator cutover are separate steps.
+
+#### Roll back a prepared slot before activation
+
+This procedure applies while the replacement account is still absent from the dashboard registry. If the account has already connected, stop here. Live rollback requires reconciling changes made since activation and has not yet been verified.
+
+1. Keep the original session backup and staging manifest. Stop the replacement app before moving its worker directory. Run the following offline against the replacement app’s mounted data directory, with the original app’s data outside that mount.
+2. Set `ref` to the reviewed account reference. The example below uses Person A. The command checks the slot reservation, reads the registry in read-only mode, and moves the prepared directory to a new private location on the same filesystem. It preserves the database and any sidecars for inspection.
+
+```sh
+python3 - /data person-a <<'PYTHON'
+import json
+import os
+import sqlite3
+import sys
+import tempfile
+from contextlib import closing
+from pathlib import Path
+
+root, ref = Path(sys.argv[1]).resolve(), sys.argv[2]
+if ref not in ('person-a', 'person-b'):
+    raise SystemExit('Unknown migration slot')
+if json.loads((root / 'options.json').read_text()).get('reserve_existing_accounts') is not True:
+    raise SystemExit('Slot reservations must be enabled')
+uri = (root / 'registry/accounts.sqlite').as_uri() + '?mode=ro'
+with closing(sqlite3.connect(uri, uri=True)) as db:
+    for table in ('accounts', 'deleting'):
+        if db.execute(f'SELECT 1 FROM {table} WHERE ref=?', (ref,)).fetchone():
+            raise SystemExit('Account already registered or being deleted')
+worker = root / 'workers' / ref
+if worker.is_symlink() or not (worker / 'whatsapp.db').is_file():
+    raise SystemExit('Expected a prepared worker directory')
+archive = Path(tempfile.mkdtemp(prefix='rollback-' + ref + '-', dir=root))
+os.rename(worker, archive / ref)
+print('Prepared worker retained in', archive.name)
+PYTHON
+```
+
+3. Restart the replacement app and verify that the slot is still reserved and absent from the dashboard. If the original account had been stopped for preparation, confirm that the replacement has no running worker for it before restarting the original. Verify its connection through its original plugin. Leave the retained copy in private operator storage until the migration is accepted.

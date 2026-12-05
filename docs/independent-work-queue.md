@@ -12,7 +12,8 @@ The config-entry candidate now reconstructs a disabled review session from a
 fixed root-private bootstrap when no in-memory binding exists. Entry identity,
 host architecture, saved plan and descriptor pin are checked; prior consent is
 not restored. Four bootstrap and six package tests pass locally; the new native
-empty-registry reload fixture is pending. User setup/provisioning, approved
+empty-registry reload fixture is queued in `47507152584` at exact source
+`2b8150a56eaea6f48d02db4add26d222e79e556d`; no native result is claimed yet. User setup/provisioning, approved
 execution activation and full recovery preflight remain unfinished.
 The prior working-tree regression run passed 1,087 tests (1,011 passes, 76 skips),
 `/tmp/wa-inspection-persistence-full-suite.log`; it predates the bootstrap fixture

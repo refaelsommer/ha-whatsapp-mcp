@@ -1188,3 +1188,23 @@ or cloud-visible management method exists.
   `47477312376` passed on AMD64/ARM64, exact source
   `4febf85dc3b60ab51753bbecb50db6ee2a57c58f`.
   Missing fields fail closed and changing auto-update state invalidates review.
+
+## Tracked supervision diagnostics — source only
+
+The read-only maintenance observation now distinguishes `supervision_active`
+from total `active` work. Only active runtime reservations recorded by the trusted
+supervision path count; ordinary tickets labelled `supervisor` do not. Unknown
+or finished reservations do not count. A controller restart still makes unresolved
+active work unknown and closes admission.
+
+Account-observation wire protocol is now 4; local maintenance-status IPC is 2.
+Clients and services require matching bundles and reject older responses. The
+preservation fingerprint retains its existing `account-observation-v3` material:
+these diagnostic counters are not configuration changes.
+
+This is not a maintenance barrier. A supervised parent may still own background
+WhatsApp/archive work. Neither subtracting the count nor seeing a held phase
+permits backup, update or release. Admission/drain/release rules are unchanged;
+`live_barrier_verified` and `execution_authorized` remain false. No deployed
+service, permission or tunnel was changed. Full local regression: 806 tests,
+769 passed and 37 Linux/root fixture skips. Native verification is pending.

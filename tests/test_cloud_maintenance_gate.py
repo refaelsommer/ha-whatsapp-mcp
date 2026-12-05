@@ -331,3 +331,19 @@ class MaintenanceGateTests(unittest.TestCase):
         with self.gate.db:self.gate.db.execute("UPDATE work SET participant='different'")
         with self.assertRaises(MaintenanceError):self.gate.unknown_work()
         self.assertEqual(self.gate.status()['unknown'],1)
+
+
+    def test_only_tracked_runtime_is_counted_as_active_supervision(self):
+        self.start()
+        self.gate.begin_supervision('runtime_tracked')
+        self.gate.admit('untracked_supervisor_kind','supervisor')
+        self.gate.admit('ordinary','original_call')
+        state=self.gate.status()
+        self.assertEqual((state['active'],state['supervision_active'],state['unknown']),(3,1,0))
+        self.gate.finish('runtime_tracked',unknown=True)
+        state=self.gate.status()
+        self.assertEqual((state['active'],state['supervision_active'],state['unknown']),(2,0,1))
+        self.gate.close();self.gate=MaintenanceGate(self.path,'person-a')
+        state=self.gate.status()
+        self.assertEqual((state['active'],state['supervision_active'],state['unknown']),(0,0,3))
+        self.assertFalse(state['live_barrier_verified'])

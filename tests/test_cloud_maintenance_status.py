@@ -21,7 +21,7 @@ class StatusProtocolTests(unittest.TestCase):
     def test_status_is_redacted_and_has_no_write_authority(self):
         body=json.dumps(dict(operation='status',nonce='a'*32)).encode()
         result=json.loads(self.rpc.call('t'*32,body))
-        self.assertEqual(result['maintenance'],dict(phase='held',active=0,unknown=0,completed=0))
+        self.assertEqual(result['maintenance'],dict(phase='held',active=0,supervision_active=0,unknown=0,completed=0))
         self.assertFalse(result['execution_authorized']);self.assertFalse(result['live_barrier_verified'])
         self.assertNotIn('initial_setup',json.dumps(result));self.assertEqual(self.gate.status()['phase'],'held')
     def test_real_held_gate_supervision_is_visible_and_still_denies_admission(self):
@@ -31,6 +31,8 @@ class StatusProtocolTests(unittest.TestCase):
         result=json.loads(self.rpc.call('t'*32,body))
         self.assertEqual(result['maintenance']['phase'],'held')
         self.assertEqual(result['maintenance']['active'],1)
+        self.assertEqual(result['maintenance']['supervision_active'],1)
+        self.assertEqual(result['protocol'],2)
         self.assertFalse(result['live_barrier_verified'])
         with self.assertRaises(MaintenanceError):self.gate.admit('write_fixture','original_call')
         self.gate.finish('runtime_fixture')

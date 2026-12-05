@@ -56,8 +56,8 @@ class AccountStateReaderTests(unittest.TestCase):
     def test_real_files_gate_and_protocol_redaction(self):
         rpc=AccountObservationRPC('person-a',self.reader.profile_digest,'t'*32,self.reader)
         result=AccountObservationClient('person-a',self.reader.profile_digest,'t'*32,rpc.call).observe()
-        self.assertEqual(result['protocol'],3)
-        self.assertEqual(result['maintenance'],dict(phase='held',active=0,unknown=0,completed=0))
+        self.assertEqual(result['protocol'],4)
+        self.assertEqual(result['maintenance'],dict(phase='held',active=0,supervision_active=0,unknown=0,completed=0))
         self.assertEqual(len(result['protected_state_digest']),64)
         self.assertNotIn('fixture-secret',json.dumps(result));self.assertNotIn('configuration_digest',result)
         self.assertFalse(result['snapshot_complete']);self.assertFalse(result['execution_authorized'])
@@ -151,7 +151,7 @@ class AccountStateReaderTests(unittest.TestCase):
     def test_actual_gate_counters_preserved_and_not_released(self):
         self.gate.release_after_review('initial_setup','d'*64)
         self.gate.admit('fixture_work','original_call')
-        self.assertEqual(self.reader()['maintenance'],dict(phase='open',active=1,unknown=0,completed=0))
+        self.assertEqual(self.reader()['maintenance'],dict(phase='open',active=1,supervision_active=0,unknown=0,completed=0))
         self.gate.finish('fixture_work',unknown=True)
         self.assertEqual(self.reader()['maintenance']['unknown'],1)
         self.assertEqual(self.gate.status()['unknown'],1)

@@ -49,6 +49,8 @@ class RemotePreservationCollector:
         # false configuration drift, nor be treated as a maintenance grant.
         # The software-bound profile was checked by the client; including it
         # here would turn an artifact-only upgrade into false settings drift.
+        # Preservation material stays v3 even when observation wire versions
+        # change; work-counter fields never enter this configuration fingerprint.
         return dict(source='account-observation-v3',inventory_digest=observed['inventory_digest'],
                     protected_state_digest=observed['protected_state_digest'])
 

@@ -44,7 +44,7 @@ class ObservationTLSTests(unittest.TestCase):
         def reader():
             self.reads.append(True)
             return dict(inventory_digest='d'*64,protected_state_digest='c'*64,
-                maintenance=dict(phase='open',active=1,unknown=0,completed=2))
+                maintenance=dict(phase='open',active=1,supervision_active=0,unknown=0,completed=2))
         self.rpc = AccountObservationRPC('person-a','a'*64,'t'*32,reader)
         outer = self
         class Handler(BaseHTTPRequestHandler):

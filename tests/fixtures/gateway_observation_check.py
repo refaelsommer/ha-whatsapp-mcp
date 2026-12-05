@@ -82,6 +82,7 @@ initialize_status(root/'observation','gateway',client_uid=0)
                 ObservationTransport('https://127.0.0.1:'+str(port)+ObservationTransport.PATH,(tls/'cert.pem').read_text()))
             report=client.observe()
             assert report['maintenance']['active']==1 and report['execution_authorized'] is False
+            assert report['maintenance']['supervision_active']==1 and report['protocol']==4
             assert not list((data/'cloud-maintenance').rglob('participants.json'))
             status_socket=data/'cloud-maintenance/observation/status.sock'
             assert status_socket.stat().st_uid==65532

@@ -15,7 +15,7 @@ class RemotePreservationTests(unittest.TestCase):
     def setUp(self):
         self.bindings={r:dict(slug='fixture_'+r.replace('-','_'),repository='fixture_repo') for r in COMPONENTS}
         self.facts={r:dict(inventory_digest='d'*64,protected_state_digest=str(i+1)*64,
-            maintenance=dict(phase='open',active=0,unknown=0,completed=0)) for i,r in enumerate(COMPONENTS)}
+            maintenance=dict(phase='open',active=0,supervision_active=0,unknown=0,completed=0)) for i,r in enumerate(COMPONENTS)}
         self.host_calls=[];self.account_calls=[];self.clients={};self.mode=None
         for i,role in enumerate(COMPONENTS):
             def read(role=role):

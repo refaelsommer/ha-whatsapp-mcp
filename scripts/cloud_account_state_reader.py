@@ -99,7 +99,7 @@ class AccountStateReader:
                 if fingerprint() != first:
                     raise ValueError()
                 after = self._gate.status()
-                fields = ('phase','active','unknown','completed')
+                fields = ('phase','active','supervision_active','unknown','completed')
                 if any(before[k] != after[k] for k in fields):
                     raise ValueError()
                 encoded = json.dumps(dict(account=self._account,inventory_digest=self.inventory_digest,

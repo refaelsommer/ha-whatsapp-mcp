@@ -21,7 +21,7 @@ from cloud_maintenance_gate import MaintenanceGate
 from cloud_observation_server import _Handler
 
 ROUTE='/internal/maintenance-status'
-FIELDS=('phase','active','unknown','completed')
+FIELDS=('phase','active','supervision_active','unknown','completed')
 
 
 def _peer(sock,uid):
@@ -48,7 +48,7 @@ class MaintenanceStatusRPC:
                 state=self._gate.status()
                 state=_maintenance({k:state[k] for k in FIELDS})
             finally:self._gate.lock.release()
-            return json.dumps(dict(protocol=1,account=self.account,nonce=value['nonce'],maintenance=state,
+            return json.dumps(dict(protocol=2,account=self.account,nonce=value['nonce'],maintenance=state,
                 execution_authorized=False,live_barrier_verified=False),separators=(',',':')).encode()
         except Exception:
             raise AccountObservationError('Maintenance status unavailable or denied') from None
@@ -167,7 +167,7 @@ class MaintenanceStatusClient:
             if len(raw)!=int(lengths[0]) or time.monotonic()>=deadline:raise ValueError()
             value=_decode(raw)
             if (type(value) is not dict or set(value)!={'protocol','account','nonce','maintenance','execution_authorized','live_barrier_verified'}
-                    or type(value['protocol']) is not int or value['protocol']!=1 or value['account']!=self._account
+                    or type(value['protocol']) is not int or value['protocol']!=2 or value['account']!=self._account
                     or value['nonce']!=nonce or value['execution_authorized'] is not False or value['live_barrier_verified'] is not False):raise ValueError()
             return _maintenance(value['maintenance'])
         except Exception:raise AccountObservationError('Bound maintenance status unavailable') from None

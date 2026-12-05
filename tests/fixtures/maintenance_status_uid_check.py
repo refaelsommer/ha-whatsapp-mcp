@@ -65,7 +65,7 @@ def main():
                     assert process.stdout.readline()=='ready-private-status\n','Private status owner failed'
                 binding=load_status(work/'observation',role,owner_uid=65532)
                 status=MaintenanceStatusClient(work/'observation/status.sock',role,binding['token'],owner_uid=65532)
-                assert status.status()==dict(phase='held',active=0,unknown=0,completed=0)
+                assert status.status()==dict(phase='held',active=0,supervision_active=0,unknown=0,completed=0)
                 try:MaintenanceGate(work/'managed/gate',role)
                 except MaintenanceError:pass
                 else:raise AssertionError('Root reader opened another SQLite owner')

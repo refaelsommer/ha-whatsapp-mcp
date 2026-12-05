@@ -107,7 +107,12 @@ class MaintenanceGate:
         with self.lock:
             gate=self.db.execute('SELECT phase,owner FROM gate WHERE id=1').fetchone()
             counts={r['state']:r['n'] for r in self.db.execute('SELECT state,count(*) AS n FROM work GROUP BY state')}
-            return dict(phase=gate['phase'],maintenance_id=gate['owner'],active=counts.get('active',0),
+            # A kind label alone does not establish a tracked parent runtime.
+            supervision=self.db.execute(
+                "SELECT count(*) FROM work JOIN supervision_runs ON supervision_runs.work_id=work.id "
+                "WHERE work.kind='supervisor' AND work.state='active' "
+                "AND work.participant IS NULL AND work.local_id IS NULL").fetchone()[0]
+            return dict(phase=gate['phase'],maintenance_id=gate['owner'],active=counts.get('active',0),supervision_active=supervision,
                 unknown=counts.get('unknown',0),completed=counts.get('done',0),
                 live_barrier_verified=False,execution_authorized=False)
 

@@ -94,7 +94,17 @@ def main():
                 path=root/(mode+('-gz' if compressed else '')+'.tar')
                 create(path,payload,protected=protected,compressed=compressed,cipher=cipher)
                 read_payloads(path,payload,protected=protected,compressed=compressed)
-                report=verify(path,password=PASSWORD if protected else None)
+                try:report=verify(path,password=PASSWORD if protected else None)
+                except BackupArchiveError as error:
+                    # Synthetic-only diagnostics: exception type/line numbers,
+                    # never passwords, archive content or exception messages.
+                    cause=error.__context__;lines=[]
+                    trace=cause.__traceback__ if cause else None
+                    while trace is not None:
+                        lines.append((Path(trace.tb_frame.f_code.co_filename).name,trace.tb_lineno))
+                        trace=trace.tb_next
+                    print('Synthetic verifier failure',mode,compressed,type(cause).__name__,lines,flush=True)
+                    raise
                 assert report['authenticated_encryption_verified']==(protected and cipher==3)
                 assert not report['recovery_verified'] and not report['execution_authorized']
                 assert not report['plaintext_written']

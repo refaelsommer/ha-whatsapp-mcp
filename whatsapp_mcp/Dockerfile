@@ -4,6 +4,6 @@ COPY --from=tunnel /usr/local/bin/tunnel-client /usr/local/bin/tunnel-client
 RUN /usr/local/bin/tunnel-client run --help >/dev/null
 WORKDIR /app/single
 RUN cp /cloud_provision.py /slack_signal.py /media_*.py ./
-COPY icon.png accounts.py workers.py worker_entry.py worker_policy.py worker_signals.py worker_media.py worker_http.py dashboard.py cloud_catalog.py cloud_listener.py scoped_endpoint.py session_restore.py alias_restore.py register_restore.py media_restore.py policy_restore.py tunnel.py run.py ./
+COPY icon.png accounts.py workers.py worker_entry.py worker_policy.py worker_signals.py worker_media.py worker_http.py dashboard.py cloud_catalog.py cloud_listener.py scoped_endpoint.py session_restore.py alias_restore.py register_restore.py media_restore.py profile_import.py policy_restore.py tunnel.py run.py ./
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 ENTRYPOINT ["python3", "/app/single/run.py"]

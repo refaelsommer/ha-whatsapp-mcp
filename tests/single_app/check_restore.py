@@ -14,6 +14,7 @@ from unittest.mock import patch
 from register_restore import register
 from accounts import Accounts
 from media_restore import stage as stage_media
+from profile_import import import_profile
 from policy_restore import rebind_policy
 
 
@@ -72,6 +73,20 @@ class SessionRestore(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         register(root, ref, 'other', manifest)
             self.assertEqual(registry.list(), [('person-a','person-a'), ('person-b','person-b')])
+
+    def test_legacy_profile_import(self):
+        policy = '{"account":"person-a","grants":[]}'
+        options = dict(cloud_endpoint_enabled=True, cloud_endpoint_token='a'*48, allow_send=True,
+                       allowed_recipients='+31 (600) 000-001,0031600000002,123@g.us',
+                       cloud_read_identity=True, cloud_write_preflight=True)
+        profile = import_profile(options, 'person-a', policy)
+        self.assertEqual(profile['send_recipients'],
+                         ['31600000001@s.whatsapp.net','31600000002@s.whatsapp.net','123@g.us'])
+        self.assertTrue(profile['cloud_write_preflight'])
+        with self.assertRaises(ValueError):
+            import_profile(options, 'person-b', policy)
+        with self.assertRaises(ValueError):
+            import_profile(dict(options, allowed_recipients='0600000001'), 'person-a', policy)
 
     def test_alias_restore(self):
         with tempfile.TemporaryDirectory() as tmp:

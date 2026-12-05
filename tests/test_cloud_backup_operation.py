@@ -98,6 +98,51 @@ class BackupOperationTests(unittest.TestCase):
         self.assertNotIn('private',str(self.operation.status()))
         with self.assertRaises(ValueError):self.operation.private_record()
 
+    def complete_review(self):
+        self.approve()
+        with patch('cloud_backup_operation.acquire_approved_backup_review',return_value=self.result):
+            self.operation.start();self.assertTrue(self.operation._finished.wait(3))
+
+    def test_recheck_uses_original_selection_and_no_retained_password(self):
+        with self.assertRaises(ValueError):self.operation.recheck('private-token')
+        self.complete_review()
+        self.arguments['bindings']['person-a']['version']='changed'
+        report=dict(result='backup_metadata_and_hold_match',archive_content_reverified=False,
+                    recovery_verified=False,execution_authorized=False)
+        with patch('cloud_backup_operation.recheck_approved_backup_review',return_value=report) as recheck:
+            self.assertEqual(self.operation.recheck('new-private-token'),report)
+            args=recheck.call_args
+            self.assertEqual(args.args,('new-private-token',))
+            self.assertEqual(args.kwargs['backup_slug'],self.fixture.approval.recovery_reference)
+            self.assertNotEqual(args.kwargs['bindings']['person-a']['version'],'changed')
+            self.assertNotIn('password',args.kwargs)
+            self.assertIs(args.kwargs['source'],self.source)
+        self.assertIsNone(self.operation._arguments)
+        self.fixture.call('revoke')
+        with patch('cloud_backup_operation.recheck_approved_backup_review') as recheck:
+            with self.assertRaises(ValueError):self.operation.recheck('private-token')
+            recheck.assert_not_called()
+
+    def test_close_drains_recheck_and_suppresses_its_late_result(self):
+        self.complete_review()
+        entered=threading.Event();release=threading.Event();closed=threading.Event();errors=[]
+        self.addCleanup(release.set)
+        def recheck(*args,**kwargs):
+            entered.set();self.assertTrue(release.wait(3));return {'private':'never return'}
+        def run():
+            try:self.operation.recheck('private-token')
+            except ValueError as error:errors.append(str(error))
+        with patch('cloud_backup_operation.recheck_approved_backup_review',side_effect=recheck) as call:
+            worker=threading.Thread(target=run);worker.start();self.assertTrue(entered.wait(3))
+            with self.assertRaises(ValueError):self.operation.recheck('second-token')
+            self.assertEqual(call.call_count,1)
+            closer=threading.Thread(target=lambda:(self.operation.close(),closed.set()));closer.start()
+            self.assertFalse(closed.wait(.1));release.set()
+            worker.join(3);closer.join(3)
+            self.assertFalse(worker.is_alive());self.assertTrue(closed.is_set())
+        self.assertEqual(errors,['Backup continuity unavailable or changed'])
+        self.assertIsNone(self.operation._record)
+
     def test_reviewed_backup_identity_and_versions_cannot_be_substituted(self):
         for field in ('backup_slug','bindings'):
             args=copy.deepcopy(self.arguments)

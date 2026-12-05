@@ -1090,6 +1090,15 @@ successful evidence record; another explicit review is required. The private
 record is available only to trusted in-process code and is historical integrity
 evidence, not a recovery certificate or permission to install an update.
 
+Trusted preflight code can call the operation's internal `recheck(token)` method
+after successful acquisition. It uses the original frozen backup selection and
+the private result, plus a separately supplied credential; the acquisition's
+password is not retained or supplied again. It rechecks backup metadata and
+approved source/hold continuity, without downloading or rehashing the archive.
+Concurrent rechecks are rejected. Shutdown waits for an active recheck and
+discards a result that arrives after cancellation or consent expiry. This method
+is not exposed to the browser or Dot and still returns non-authorizing evidence.
+
 The candidate panel provides **Verify selected backup** and **Check backup
 status**, enabled only when the server reports a configured backup provider.
 Starting requires owner consent; status remains an administrator read. During

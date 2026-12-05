@@ -8,7 +8,7 @@ import copy
 import threading
 
 from cloud_approved_recovery import ApprovedRecoveryCollection
-from cloud_backup_acquisition import acquire_approved_backup_review
+from cloud_backup_acquisition import acquire_approved_backup_review, recheck_approved_backup_review
 from cloud_rollout_consent import RolloutConsent
 from cloud_rollout_executor import MaintenanceApproval
 
@@ -34,6 +34,10 @@ class ApprovedBackupOperation:
             bindings=copy.deepcopy(bindings), directory=directory, location=location,
             created_after=created_after, created_before=created_before, password=password)
         self._lock = threading.Lock()
+        self._drained = threading.Condition(self._lock)
+        self._rechecking = False
+        self._selection = copy.deepcopy(dict(backup_slug=backup_slug,bindings=bindings,
+            location=location,created_after=created_after,created_before=created_before))
         self._stop = threading.Event()
         self._finished = threading.Event()
         self._worker = self._monitor = None
@@ -112,6 +116,34 @@ class ApprovedBackupOperation:
                 raise ValueError('Verified backup copy unavailable')
             return copy.deepcopy(self._record)
 
+    def recheck(self, token):
+        """Trusted preflight continuity read with separately supplied credentials.
+
+        No browser tool exposes this method. The original selected backup and
+        installation bindings cannot be replaced. It checks metadata and held
+        sources, not archive bytes; its result never authorizes an update.
+        """
+        if not self._active():raise ValueError('Backup review approval inactive')
+        with self._lock:
+            if (self._closed or self._rechecking or self._state!='verified_copy'
+                    or self._record is None):raise ValueError('Backup continuity unavailable')
+            self._rechecking = True
+            record=copy.deepcopy(self._record)
+            selected=copy.deepcopy(self._selection)
+        try:
+            result=recheck_approved_backup_review(token,source=self.source,record=record,
+                clock=self.consent.clock,**selected)
+            if not self._active():raise ValueError()
+            with self._lock:
+                if self._closed:raise ValueError()
+                return result
+        except Exception:
+            raise ValueError('Backup continuity unavailable or changed') from None
+        finally:
+            with self._drained:
+                self._rechecking=False
+                self._drained.notify_all()
+
     def close(self):
         """Call outside the journal lock, before closing the journal/source.
 
@@ -124,5 +156,6 @@ class ApprovedBackupOperation:
             threads = (self._worker, self._monitor)
         for thread in threads:
             if thread is not None and thread.ident is not None:thread.join()
-        with self._lock:
+        with self._drained:
+            while self._rechecking:self._drained.wait()
             self._record = self._arguments = None

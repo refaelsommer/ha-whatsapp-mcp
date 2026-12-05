@@ -62,6 +62,15 @@ retain this handle until terminal results and check the owner-only wire tests.
 Remaining integration: trusted startup configuration provisioning,
 fresh final preflight and production acceptance. This does not enable rollout.
 
+The backup operation now has a trusted internal continuity recheck using the
+original frozen selection and private acquisition record. It takes a separately
+supplied credential without retaining the backup password, rejects concurrent
+rechecks, and drains/discards late results during shutdown. Focused operation,
+acquisition, source and packaging checks: 37 passes. This connects job evidence
+to the existing metadata/hold checker; it does not yet compose final preflight,
+rehash the archive or support replaced-parent continuity. Full local regression
+is running in session `16509`, log `/tmp/wa-backup-panel-full-suite.log`.
+
 The final trusted recovery/preflight composition and executable setup activation
 are still unfinished. The existing source includes authenticated review UI,
 private provisioning, collectors, journals and approval controls; the installed

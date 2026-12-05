@@ -13,7 +13,8 @@ no questions or blocked status while independent work remains.
   status and never restarts or activates. Local checks: two boundary tests and
   seven package tests passed; 22 root/TLS tests skipped. Added native all-role
   command test with sockets prohibited and repeat-write rejection. Published
-  images and prepared operator artifacts have not been changed/replaced.
+  images and prepared operator artifacts have not been changed/replaced. Source
+  `a78287b` is pushed; native command validation is active as `47529622686`.
 - Packaged HA entry native run `47528890532` at `07741c0` passed ARM64 and
   AMD64. Both logs explicitly confirm invalid-selection rejection with no
   fallback or provider calls: `/tmp/wa-packaged-selection-denial-native-pass.log`.

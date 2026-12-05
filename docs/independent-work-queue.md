@@ -18,7 +18,7 @@ HA metadata Dec 5 at 04:00 UTC: all three started, matching store versions. A/B
 auto-update remains enabled; gateway auto-update is disabled. Core 2026.12.0 on
 ARM64 matches the native target. This does not establish WhatsApp/cloud health.
 
-The latest full local Python suite ran 898 tests: 853 passed and 45 Linux/root
+The latest full local Python suite ran 914 tests: 857 passed and 57 Linux/root
 fixture skips. The gateway routing fixture now explicitly supplies the disabled
 startup binding and verifies that read; production behavior was unchanged. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
@@ -1728,3 +1728,7 @@ Config-entry adapter validation passed native run `47488477410` on both architec
 A reproducible uninstalled custom-integration candidate and actual HA loader/entry
 manager fixture are now prepared; validation is pending. See [candidate packaging](ha-cloud-implementation-plan.md#custom-integration-candidate-package--uninstalled).
 Persistent provisioning, user setup flow and approved installation remain open.
+
+Custom-integration manager run `47489376698` found a fixture-only registry startup
+ordering error before integration loading. The device registry is now explicitly
+initialized before loading; corrected native acceptance is pending.

@@ -32,6 +32,7 @@ async def main():
             loader.async_setup(hass)
             hass.config_entries=ConfigEntries(hass,{})
             await hass.config_entries.async_initialize()
+            device_registry.async_setup(hass)
             await device_registry.async_load(hass)
             await entity_registry.async_load(hass)
             await issue_registry.async_load(hass)

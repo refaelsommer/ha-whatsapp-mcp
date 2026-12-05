@@ -4124,3 +4124,7 @@ Config-entry adapter validation passed native run `47488477410` on both architec
 A reproducible uninstalled custom-integration candidate and actual HA loader/entry
 manager fixture are now prepared; validation is pending. See [candidate packaging](ha-cloud-implementation-plan.md#custom-integration-candidate-package--uninstalled).
 Persistent provisioning, user setup flow and approved installation remain open.
+
+The initial custom-integration manager fixture failed before loading the candidate:
+HA's device registry was loaded before setup. The ordering is corrected in source;
+run `47489376698` is not package/manager acceptance evidence.

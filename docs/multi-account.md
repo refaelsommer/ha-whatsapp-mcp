@@ -46,6 +46,8 @@ The native worker candidate resolves its protected cloud, media, download and ma
 
 ### Stage a backup inside the replacement app
 
+The first account’s initial backup passed an offline rehearsal using the replacement session importer and the Drive ledger validator. For a backup containing SQLite write-ahead logs, extract the database and its matching WAL together into a private temporary directory. Open that copy and use SQLite’s backup API to write a separate snapshot. Switch the snapshot to DELETE journal mode and close both connections before copying the snapshot’s main file to an empty private directory. Compute the manifest digest on that final file. This procedure preserved the paired-device row and passed the importer’s archive, integrity and foreign-key checks. Use a fresh stopped-source snapshot for the actual handover.
+
 The candidate image includes the offline restore command. Run it inside the replacement container with a checkpointed backup and an independently reviewed private JSON manifest. The manifest contains three strings, `reference`, `sha256` and `device`. Choose the original account reference and supply the exact paired device JID. Keep this manifest and database in operator-only storage.
 
 ```sh

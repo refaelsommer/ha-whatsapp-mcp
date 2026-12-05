@@ -3,11 +3,13 @@ import hashlib
 import json
 import re
 
+from accounts import SLOTS
+
 
 def rebind_policy(raw, reference, backup_sha256, previous_revision, replacement_revision,
                   replacement_catalog):
     """Return private manifest bytes for staging; never install or activate grants."""
-    if (reference not in ('person-a', 'person-b') or len(raw) > 65536
+    if (reference not in SLOTS or len(raw) > 65536
             or hashlib.sha256(raw).hexdigest() != backup_sha256
             or not all(re.fullmatch('[a-f0-9]{40}', rev)
                        for rev in (previous_revision, replacement_revision))

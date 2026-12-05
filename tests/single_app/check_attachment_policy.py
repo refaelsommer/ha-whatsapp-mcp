@@ -5,7 +5,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
-from worker_policy import attachment_policy, native_policy
+from worker_policy import attachment_policy, native_policy, packaged_policy
 
 
 class AttachmentPolicy(unittest.TestCase):
@@ -44,6 +44,17 @@ class AttachmentPolicy(unittest.TestCase):
                         dict(reaction_fixture=dict(fixture, expires_at='2026-12-07T01:00:00Z'))]:
             with self.assertRaises(ValueError):
                 native_policy(dict(profile, **changes))
+
+    def test_packaged_rebind_preserves_stored_approval_fingerprint(self):
+        old, new = 'a'*40, 'b'*40
+        raw = json.dumps(dict(account='person-b',backend_revision=old,catalog_sha256='c'*64,grants=[self.source]))
+        profile = dict(policy=raw)
+        self.assertEqual(packaged_policy(profile,'person-b',old+':'+new),raw.replace(old,new))
+        self.assertEqual(profile['policy'],raw)
+        self.assertEqual(packaged_policy(profile,'person-b','d'*40+':'+new),raw)
+        self.assertEqual(packaged_policy(profile,'person-b',None),raw)
+        with self.assertRaises(ValueError):
+            packaged_policy(profile,'person-a',old+':'+new)
 
     def test_outside_scope_or_unknown_constraints(self):
         with self.assertRaises(ValueError):

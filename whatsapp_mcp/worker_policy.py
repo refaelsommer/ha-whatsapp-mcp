@@ -140,6 +140,24 @@ def native_policy(profile):
     return json.dumps(manifest, separators=(',', ':'))
 
 
+def packaged_policy(profile, ref, revision_pair):
+    """Rebind a reviewed build pair in the generated worker file only."""
+    raw = native_policy(profile)
+    if not revision_pair:
+        return raw
+    previous, separator, replacement = revision_pair.partition(':')
+    if not separator or not all(re.fullmatch('[a-f0-9]{40}', item) for item in (previous, replacement)):
+        raise ValueError('Invalid packaged revision pair')
+    manifest = json.loads(raw)
+    if manifest.get('backend_revision') != previous:
+        return raw  # An unrelated revision still fails the native worker's own check.
+    import hashlib
+    from policy_restore import rebind_policy
+    data = raw.encode()
+    return rebind_policy(data, ref, hashlib.sha256(data).hexdigest(), previous, replacement,
+                         manifest['catalog_sha256']).decode()
+
+
 def provision(profiles, root, ref, uid, env):
     env['WHATSAPP_MCP_READ_ONLY'] = 'true'
     env['WHATSAPP_MCP_ALLOW_RECIPIENTS'] = ''
@@ -158,7 +176,7 @@ def provision(profiles, root, ref, uid, env):
     os.chown(slot, 0, uid)
     slot.chmod(0o710)
     options = {'cloud_endpoint_enabled': True, 'cloud_endpoint_token': profile['token'],
-               'cloud_endpoint_policy': native_policy(profile)}
+               'cloud_endpoint_policy': packaged_policy(profile, ref, os.environ.get('WA_PACKAGED_REVISION_PAIR'))}
     if not configure_cloud(options, slot, ref, env['WHATSAPP_MCP_TOKEN'], uid, uid, env):
         raise OSError('Unable to provision account policy')
     for flag in ('cloud_read_identity', 'cloud_write_preflight'):

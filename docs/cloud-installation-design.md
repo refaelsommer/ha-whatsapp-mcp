@@ -2411,3 +2411,32 @@ function is not yet wired to a live preflight or the administrator UI.
 Five local cases cover coverage/version/copy checks, drift, dates, private error
 redaction and transport route restrictions. Archive verification, supported key
 handling and approved restore/recovery acceptance remain unfinished.
+
+### Archive format and integrity boundary
+
+Reviewed Supervisor source
+[`0097bc7`](https://github.com/home-assistant/supervisor/blob/0097bc7b2f85e953202f4274b3e033706cc08f64/supervisor/backups/backup.py)
+and SecureTar
+[`2026.10.0`](https://github.com/home-assistant-libs/securetar/tree/224df990ebea9a9f99ee72c53564fbed710eb46b).
+A backup has a plain outer tar, `backup.json` and inner archives for individual
+components. Compression and inner encryption are separate. Supervisor's
+`validate_backup` opens one matching inner tar to establish access/password;
+it is not an all-component integrity audit and accepts metadata-only backups.
+Our three-app recovery gate must require and fully inspect all three bound apps.
+
+SecureTar v3 provides authenticated encryption and truncation detection; legacy
+v2 encryption does not provide equivalent authentication. Its password-only
+validation consumes an initial portion, while full validation consumes the whole
+encrypted member. Neither substitutes for tar-content/coverage checks or an
+actual supported restore test. Do not claim a legacy archive has v3 integrity.
+Read all plaintext in bounded streams without extracting it to the filesystem;
+verify all required members, metadata binding and remaining ciphertext/trailers.
+A future production verifier still needs file provenance, resource limits,
+protected key input and cleanup. No such verifier is enabled by this research.
+
+`backup_archive_format_check.py` is a synthetic conformance fixture, not the
+production verifier. It exercises three-app plain/v2/v3 archives, compressed and
+uncompressed payloads, wrong passwords, and v3 second-member corruption/truncation.
+It compares independently hashed payload bytes and removes its temporary fixture
+archives. Native execution in the pinned Core image remains required before
+claiming those cases pass; no real backup/password is used.

@@ -5021,3 +5021,17 @@ recovery tests remain required. No backup reads or changes were made on HA.
 All 32 existing Supervisor protocol/transport/preservation/adapter tests also
 passed after the new read-only transport was added. No native or live backup
 acceptance is claimed by these local tests.
+
+### Backup archive format conformance prepared
+
+Pinned Supervisor source `0097bc7` uses SecureTar 2026.10.0 (also pinned by Core
+2026.12.0). Source inspection establishes a plain outer tar and separate inner
+component archives. Supervisor's password check opens one member; a metadata-only
+backup is accepted there. Our recovery requirement must instead verify all three
+bound app archives and distinguish legacy v2 from authenticated v3 protection.
+
+Added a synthetic pinned-library conformance fixture for plain/v2/v3 compressed
+and uncompressed three-app payloads, wrong passwords and a corrupted/truncated
+second member. It checks independent payload hashes and temporary fixture cleanup.
+Syntax checks pass; native results are pending. This is format evidence, not an
+implemented production verifier, live backup read or restore acceptance.

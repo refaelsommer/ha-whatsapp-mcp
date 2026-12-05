@@ -885,3 +885,9 @@ or cloud-visible management method exists.
 - [ ] Establish archive integrity/decryptability and supported recovery evidence,
   then connect that evidence to trusted preflight. Backup metadata alone is not
   sufficient. No live backup read, creation, download or restore has occurred.
+- [x] Inspect pinned Supervisor/SecureTar format and distinguish first-member
+  password validation from all-required-member verification; document legacy
+  versus authenticated-encryption limits.
+- [ ] Run the synthetic archive conformance fixture on both architectures before
+  implementing the production bounded archive verifier. The fixture has no HA,
+  real backup, password or restore access.

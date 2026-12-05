@@ -1,0 +1,101 @@
+"""Pinned SecureTar conformance only; synthetic data, no HA/WhatsApp access.
+
+No production archive validator or restore authority. Check all components: a
+first-member/password check is not whole-backup integrity evidence.
+"""
+import copy
+import hashlib
+from importlib.metadata import version
+import io
+import json
+from pathlib import Path
+import random
+import tarfile
+import tempfile
+
+from securetar import SecureTarArchive, SecureTarFile
+
+ROLES=('person-a','person-b','gateway')
+PASSWORD='synthetic-fixture-password-only'
+
+
+def create(path,payload,*,protected,compressed,cipher=3):
+    with SecureTarArchive(path,'w',password=PASSWORD if protected else None,create_version=cipher) as outer:
+        for role in ROLES:
+            name=role+'.tar'+('.gz' if compressed else '')
+            with outer.create_tar('./'+name,gzip=compressed) as inner:
+                member=tarfile.TarInfo('./data/fixture.bin');member.size=len(payload)
+                inner.addfile(member,io.BytesIO(payload))
+        metadata=json.dumps(dict(version=2,slug='fixture',type='partial',name='Synthetic only',
+            date='2026-12-05T00:00:00Z',protected=protected,compressed=compressed,
+            addons=[dict(slug=role,version='fixture') for role in ROLES])).encode()
+        member=tarfile.TarInfo('./backup.json');member.size=len(metadata)
+        outer.tar.addfile(member,io.BytesIO(metadata))
+
+
+def read_payloads(path,payload,*,protected,compressed):
+    expected=hashlib.sha256(payload).hexdigest()
+    with tarfile.open(path,'r:') as outer:
+        members={member.name.removeprefix('./'):member for member in outer}
+        for role in ROLES:
+            name=role+'.tar'+('.gz' if compressed else '')
+            with SecureTarFile(fileobj=outer.extractfile(members[name]),gzip=compressed,
+                               password=PASSWORD if protected else None) as inner:
+                count=0
+                for member in inner:
+                    assert member.isfile() and member.name=='./data/fixture.bin'
+                    digest=hashlib.sha256();size=0
+                    with inner.extractfile(member) as source:
+                        while chunk:=source.read(64*1024):digest.update(chunk);size+=len(chunk)
+                    assert size==len(payload) and digest.hexdigest()==expected
+                    count+=1
+                assert count==1
+
+
+def validates(path,*,password=PASSWORD,basic=False):
+    with SecureTarArchive(path,'r',password=password) as archive:
+        members={member.name.removeprefix('./'):member for member in archive.tar}
+        check=archive.validate_password if basic else archive.validate
+        return [check(members[role+'.tar.gz']) for role in ROLES]
+
+
+def damage(source,target,*,truncate=False):
+    with tarfile.open(source,'r:') as original,tarfile.open(target,'w',format=tarfile.PAX_FORMAT) as output:
+        for member in original:
+            data=original.extractfile(member).read()
+            if member.name.removeprefix('./')=='person-b.tar.gz':
+                if truncate:data=data[:-17]
+                else:data=data[:-1]+bytes([data[-1]^1])
+            member=copy.copy(member);member.size=len(data)
+            member.pax_headers={k:v for k,v in member.pax_headers.items() if k!='size'}
+            output.addfile(member,io.BytesIO(data))
+
+
+def main():
+    assert version('securetar')=='2026.10.0'
+    payload=random.Random(1248).randbytes(1024*1024)
+    with tempfile.TemporaryDirectory(prefix='backup-format-') as directory:
+        root=Path(directory)
+        for mode,protected,cipher in (('plain',False,3),('v2',True,2),('v3',True,3)):
+            for compressed in (False,True):
+                path=root/(mode+('-gz' if compressed else '')+'.tar')
+                create(path,payload,protected=protected,compressed=compressed,cipher=cipher)
+                read_payloads(path,payload,protected=protected,compressed=compressed)
+                if protected and compressed:
+                    assert validates(path)==[True]*3
+                    assert validates(path,password='wrong-synthetic-password')==[False]*3
+        good=root/'v3-gz.tar'
+        for truncated in (False,True):
+            target=root/('truncated.tar' if truncated else 'corrupted.tar')
+            damage(good,target,truncate=truncated)
+            assert validates(target)==[True,False,True]
+            # All initial frames remain intact: a password-only check passes.
+            assert validates(target,basic=True)==[True]*3
+        # The fixture never extracts plaintext contents into the filesystem.
+        assert len(list(root.iterdir()))==8
+        assert all(p.is_file() and p.suffix=='.tar' for p in root.iterdir())
+    assert not root.exists()
+    print('Pinned SecureTar: plain/v2/v3 compressed/uncompressed three-app reads, wrong password, second-member corruption/truncation and fixture cleanup PASS')
+
+
+if __name__=='__main__':main()

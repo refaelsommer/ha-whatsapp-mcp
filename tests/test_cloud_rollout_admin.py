@@ -78,6 +78,14 @@ class AdminControllerTests(unittest.TestCase):
         self.assertFalse(report['execution_authorized']);self.assertNotIn('runtime_id',json.dumps(report))
         self.assertEqual([row['operation'] for row in self.standby_calls],['standby']*3+['status']*3)
 
+    def test_failed_callback_readiness_never_claims_or_sends_standby(self):
+        self.bind_standby();self.call('approve')
+        def unavailable():raise ValueError('fixture callback unavailable')
+        self.controller._standby_check=unavailable
+        with self.assertRaises(AdminRolloutError):self.call('standby')
+        self.assertEqual(self.standby_calls,[])
+        self.assertEqual(self.journal.db.execute('SELECT count(*) FROM standby_intents').fetchone()[0],0)
+
     def test_standby_does_not_interrupt_an_uncertain_supervisor_operation(self):
         self.bind_standby();self.call('approve');self.adapter.lost_receipt=True
         self.assertEqual(self.call('advance')['result'],'operation_outcome_unknown')

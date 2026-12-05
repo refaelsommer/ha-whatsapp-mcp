@@ -34,8 +34,8 @@ Historical entries below retain their original dates and do not renew grants.
 | Tool transport/permissions | Original catalog/schema preservation plus A/B synthetic TLS coverage for messages, mutations, groups, metadata, listings and original media. Native run `47396246193` passed all four jobs. | Every production parity-matrix row still requires appropriately scoped independent Dot evidence. |
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
 | Operator preservation source | Explicit source inventories, private-file HMAC reader, bound Supervisor snapshots, two-pass drift checks and private-stdin operator command. Full synthetic file-to-journal pipeline passed both architectures in `47441785459`; command implementation run `47442373200` passed; expanded private-stdin/key entry-point run `47442672862` passed both architectures. | Exact deployed source/profile/root bindings, actual private state and source authenticity, maintenance/recovery/health evidence and trusted rollout integration. No operator command has run against live HA. |
-| Managed-runtime candidate | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest full local Python suite: 870 total, 825 passed and 45 Linux/root fixture skips; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Approved cutover, managed activation and actual Pi/runtime coverage before claiming a held live barrier. Included in published 0.1.34 candidates; activation remains default-off. |
-| HA admin review candidate | Maintenance panel supports explicit review/status/inspection and owner approval, revocation, step execution and reconciliation through a server-bound coordinator. Inspection displays versions, configuration comparison and auto-update blockers. Owner-only standby preparation and read-only per-role status are now included; matching server/panel schemas are required. Desktop/mobile synthetic checks and native HA bridge/packaging run `47482489011` passed on both architectures. Parent lifecycle binding also passed native run `47483070905`; private standby TLS passed `47483643458`. Private service provisioning and corrected profile binding passed `47484075171`. Parent-owned listener startup passed `47484543546`; independent committed-consent reading passed `47485072129`. Authenticated callback transport is newer source awaiting native validation. | Trusted integration bootstrap/provider wiring, actual HA registration and UI acceptance, and approved deployment. Source implementation is not an installed setup experience. |
+| Managed-runtime candidate | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest full local Python suite: 898 total, 853 passed and 45 Linux/root fixture skips; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Approved cutover, managed activation and actual Pi/runtime coverage before claiming a held live barrier. Included in published 0.1.34 candidates; activation remains default-off. |
+| HA admin review candidate | Maintenance panel supports explicit review/status/inspection and owner approval, revocation, step execution and reconciliation through a server-bound coordinator. Inspection displays versions, configuration comparison and auto-update blockers. Owner-only standby preparation and read-only per-role status are now included; matching server/panel schemas are required. Desktop/mobile synthetic checks and native HA bridge/packaging run `47482489011` passed on both architectures. Parent lifecycle binding also passed native run `47483070905`; private standby TLS passed `47483643458`. Private service provisioning and corrected profile binding passed `47484075171`. Parent-owned listener startup passed `47484543546`; independent committed-consent reading passed `47485072129`. Authenticated callback transport passed `47485567680`; operator-owned callback startup/cleanup is newer source awaiting native validation. | Trusted integration bootstrap/provider wiring, actual HA registration and UI acceptance, and approved deployment. Source implementation is not an installed setup experience. |
 | Optional setup panel source | Explicit candidate-only ingress profile; fixed generic route view; supervised UID/GID 65531 with no supplementary groups/effective capabilities; private data/options prerequisite. Native identity run `47438218861`, storage-prerequisite run `47438620216` and actual private-file denial probe `47438969624` passed both architectures. | Trusted full setup observations, external coordinator/consent wiring and actual HA provisioning/ingress acceptance. No panel image published or installed. |
 | Unpublished recovery source | Authenticated ticket origin, bounded correlated inspection, explicit unknown/terminal invocation review, saved exact requests and offline resume command. The preceding native runs through `47427562450` passed; no automatic replay or admission release. | Trusted supervisor/runtime-outcome review, orphan/unattributed ticket procedures, operational recovery UI and actual Pi failure/recovery evidence. |
 | Media/storage | Synthetic round trips, local/native storage and recovery fixtures; historical 35-byte live round trips. | Progressive actual cloud transfer measurements, Pi physical cleanup/resource inspection and approved fault/restart recovery. No two-way 2 GB claim. |
@@ -6501,9 +6501,9 @@ thread retains its journal lock throughout, without deadlock. Tests also cover
 replay/forgery, distinct credentials, revocation, expiry on arrival, closure during
 read, private CA and protocol boundaries. Isolated subprocess imports prove the
 packaged parent client imports neither the operator journal nor consent-reader
-module. Two operator-bundle checks pass. Native run `47485567680` is validating
-source `98f0d04e7fecc9f91ebf1d68a4f9ad8d7d67ae1b` on ARM64 and AMD64; results
-remain pending.
+module. Two operator-bundle checks pass. Native run `47485567680` passed on ARM64 and AMD64 for source
+`98f0d04e7fecc9f91ebf1d68a4f9ad8d7d67ae1b`, including nested TLS authorization
+for all roles and isolated parent imports without operator journal modules.
 
 The client module is packaged in the generated candidates but remains inactive.
 Trusted startup must establish parent identity, bind/start the operator callback,
@@ -6511,3 +6511,42 @@ and only then make standby dispatch available. Callback TLS/credential provision
 private configuration distribution, HA lifecycle/reader composition and explicit
 approved activation remain unfinished. No live port, permission or integration
 was changed by these source-only fixtures.
+
+
+## HA operator callback ownership — source only
+
+The operator accepts optional server-owned `standby_callbacks` for exactly the
+same three roles as `standby_bindings`. Each entry supplies a private host/port,
+server TLS context and independent callback/control/observation token bindings;
+callback tokens must also differ across roles. Browser commands cannot supply
+these fields. Constructor validation copies scalar mappings and starts no listener,
+performs no parent discovery and records no consent.
+
+`OperatorState.start` explicitly starts the callback group in HA's executor before
+registering the command bridge. Cancellation or failure during that phase closes
+all partially started listeners before releasing storage. Once registered, command
+admission is removed and active commands drained before callback/storage cleanup.
+Readiness checks run before each standby dispatch; an unavailable callback group
+cannot create a new intent. This is listener ownership/readiness, not proof of
+remote connectivity or live maintenance permission.
+
+The group invalidates every RPC before attempting every listener close. Failed
+closure retains state and journal ownership; the manager keeps an explicit set of
+unclosed states, including failures from registered runtimes. Shutdown attempts
+remaining cleanup but retains its historical review-required failure result even
+if that retry releases resources. No automatic listener restart, request replay,
+permission creation or worker resume is introduced.
+
+Fourteen local callback tests cover real TLS groups for all roles, partial startup,
+close failures and copied credential bindings; eleven admin tests include rejecting
+standby before intent creation on readiness failure. Two package checks pass.
+Extended real-HA lifecycle fixtures cover explicit startup without consent/sends,
+partial failure, cancellation during callback startup and retained failures from
+both startup and registered runtimes. Full local regression passed: 898 tests,
+853 passed and 45 Linux/root skips. Native validation of this extension remains
+pending.
+
+Trusted certificate/context provisioning, private configuration distribution,
+verified parent identity acquisition and actual HA integration bootstrap remain
+required. Starting listeners is now an explicit lifecycle phase, but no instance
+was configured, installed or started on live HA.

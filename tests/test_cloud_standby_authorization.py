@@ -15,6 +15,7 @@ from cloud_rollout_journal import RolloutJournal,canonical
 from cloud_rollout_executor import MaintenanceApproval
 from cloud_rollout_consent import RolloutConsent
 from cloud_standby_consent import StandbyConsentReader
+from cloud_standby_callbacks import StandbyCallbacks
 from cloud_standby_dispatch import StandbyDispatch
 from cloud_standby_request import ParentStandbyRequests
 from cloud_standby_transport import StandbyServer,StandbyTransport,StandbyClient
@@ -161,6 +162,63 @@ class StandbyAuthorizationTests(unittest.TestCase):
                 else:prepare(repo,output,role,'a'*40);module_dir=output/'cloud_media'
                 code="import sys;sys.path.insert(0,"+repr(str(module_dir))+");from cloud_standby_authorization import StandbyAuthorizationClient;assert 'cloud_rollout_journal' not in sys.modules;assert 'cloud_standby_consent' not in sys.modules"
                 subprocess.run([sys.executable,'-I','-c',code],check=True,capture_output=True,timeout=10)
+
+    def callback_group(self):
+        context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);context.minimum_version=ssl.TLSVersion.TLSv1_2
+        context.load_cert_chain(self.cert,self.key)
+        parents={role:dict(profile_digest='a'*64,runtime_id='bcd'[i]*64,request=Mock()) for i,role in enumerate(COMPONENTS)}
+        bindings={role:dict(host='127.0.0.1',port=0,tls_context=context,callback_token='def'[i]*32,
+            parent_control_token='c'*32,observation_token='o'*32) for i,role in enumerate(COMPONENTS)}
+        return StandbyCallbacks(self.directory,self.approval,parents,bindings,clock=lambda:self.now),parents,bindings
+
+    def test_callback_group_owns_all_roles_and_does_not_call_parent_providers(self):
+        group,parents,bindings=self.callback_group();self.addCleanup(group.close)
+        with self.assertRaises(ValueError):group.check()
+        group.start();group.check()
+        with self.journal.db:self.journal.db.execute('DELETE FROM standby_intents')
+        for role,_,server in group._servers:
+            body=dict(self.request,account=role,runtime_id=parents[role]['runtime_id'],request_id='request_'+role)
+            with self.journal.db:self.journal.db.execute('INSERT INTO standby_intents VALUES (?,?,?,?,?)',
+                (body['request_id'],role,body['runtime_id'],canonical(body),'claimed'))
+            url='https://127.0.0.1:'+str(server.address[1])+StandbyAuthorizationTransport.PATH
+            client=StandbyAuthorizationClient(role,'a'*64,bindings[role]['callback_token'],
+                StandbyAuthorizationTransport(url,self.cert.read_text()),clock=lambda:self.now)
+            self.assertTrue(client(body));parents[role]['request'].assert_not_called()
+        group.close();group.close()
+        with self.assertRaises(ValueError):group.start()
+        with self.assertRaises(ValueError):group.check()
+
+    def test_callback_group_partial_startup_is_still_owned_until_closed(self):
+        group,_,_=self.callback_group();servers=[Mock(),Mock()]
+        servers[1].start.side_effect=RuntimeError('fixture bind failure')
+        with patch('cloud_standby_callbacks.StandbyAuthorizationServer',side_effect=servers):
+            with self.assertRaises(ValueError):group.start()
+        self.assertEqual(len(group._servers),2)
+        with self.assertRaises(ValueError):group.check()
+        group.close()
+        for server in servers:server.close.assert_called_once()
+        self.assertIsNotNone(self.journal.db)
+
+    def test_callback_group_failed_close_attempts_every_listener_and_keeps_ownership(self):
+        group,_,_=self.callback_group();servers=[Mock(),Mock(),Mock()]
+        with patch('cloud_standby_callbacks.StandbyAuthorizationServer',side_effect=servers):group.start()
+        servers[1].close.side_effect=RuntimeError('fixture close uncertainty')
+        with self.assertRaises(ValueError):group.close()
+        for _,rpc,server in group._servers:
+            server.close.assert_called_once();self.assertTrue(rpc._closed.is_set())
+        self.assertEqual(group._phase,'failed');self.assertEqual(len(group._servers),3)
+        servers[1].close.side_effect=None;group.close();self.assertEqual(group._phase,'closed')
+
+    def test_callback_group_copies_bindings_and_rejects_shared_callback_credentials(self):
+        group,parents,bindings=self.callback_group()
+        bindings['person-a']['callback_token']='forged';parents['person-a']['runtime_id']='forged'
+        self.assertEqual(group._bindings['person-a']['callback_token'],'d'*32)
+        self.assertEqual(group._parents['person-a']['runtime_id'],'b'*64)
+        _,parents,bindings=self.callback_group()
+        bindings['person-b']['callback_token']=bindings['person-a']['callback_token']
+        with self.assertRaises(ValueError):StandbyCallbacks(self.directory,self.approval,parents,bindings)
+        bindings['person-a']['actor_id']='forged'
+        with self.assertRaises(ValueError):StandbyCallbacks(self.directory,self.approval,parents,bindings)
 
     def test_invalid_parent_request_never_calls_transport(self):
         transport=Mock();client=StandbyAuthorizationClient('person-a','a'*64,'d'*32,transport,clock=lambda:self.now)

@@ -20,7 +20,7 @@ class AdminRolloutError(ValueError):
 
 
 class RolloutAdminController:
-    def __init__(self, journal, approval, adapter, consent, *, clock, inspection=None, standby=None):
+    def __init__(self, journal, approval, adapter, consent, *, clock, inspection=None, standby=None, standby_check=None):
         if (type(approval) is not MaintenanceApproval or type(consent) is not RolloutConsent
                 or consent.journal is not journal or approval.plan_fingerprint != journal.fingerprint):
             raise AdminRolloutError('Setup controller unavailable')
@@ -30,6 +30,9 @@ class RolloutAdminController:
                        or value.approval != approval or value.consent is not consent or value.account != role
                        for role,value in standby.items())):
             raise AdminRolloutError('Invalid standby providers')
+        if standby_check is not None and (standby is None or not callable(standby_check)):
+            raise AdminRolloutError('Invalid standby readiness provider')
+        self._standby_check = standby_check
         self._standby = dict(standby) if standby is not None else None
         self._inspection,self._clock=inspection,clock
         self.journal, self.approval, self.consent = journal, approval, consent
@@ -140,6 +143,7 @@ class RolloutAdminController:
                     else:
                         result = 'standby_requests_recorded'
                         for role in COMPONENTS:
+                            if self._standby_check is not None:self._standby_check()
                             if not self.consent.is_active(self.approval):
                                 result = 'maintenance_approval_inactive'
                                 break

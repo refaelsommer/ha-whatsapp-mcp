@@ -17,20 +17,25 @@ from cloud_rollout_executor import MaintenanceApproval
 from cloud_rollout_journal import RolloutJournal
 from supervisor_rollout_adapter import SupervisorRolloutAdapter
 from cloud_standby_dispatch import StandbyDispatch
+from cloud_standby_callbacks import StandbyCallbacks
 import ha_bridge
 
 
 class OperatorState:
-    def __init__(self, journal, controller):
-        self.journal, self.controller = journal, controller
+    def __init__(self, journal, controller, callbacks=None):
+        self.journal, self.controller, self.callbacks = journal, controller, callbacks
+
+    def start(self):
+        if self.callbacks is not None:self.callbacks.start()
 
     def close(self):
+        if self.callbacks is not None:self.callbacks.close()
         self.journal.close()
 
 
 def initialize_operator(*, journal_directory, staging_directory, snapshot, bindings,
                         platform, approval, request, observe, preflight, clock=time.time, inspection=None,
-                        standby_bindings=None):
+                        standby_bindings=None, standby_callbacks=None):
     """Blocking trusted initializer: no provider calls, consent or execution."""
     journal = None
     try:
@@ -52,9 +57,11 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot, bindi
             standby = {role:StandbyDispatch(journal,approval,consent,role,
                         value['profile_digest'],value['runtime_id'],value['request'])
                        for role,value in standby_bindings.items()}
+        callbacks = None if standby_callbacks is None else StandbyCallbacks(
+            journal_directory,approval,standby_bindings,standby_callbacks,clock=clock)
         controller = RolloutAdminController(journal, approval, adapter, consent, clock=clock,
-                                           inspection=inspection,standby=standby)
-        return OperatorState(journal, controller)
+                                           inspection=inspection,standby=standby,standby_check=None if callbacks is None else callbacks.check)
+        return OperatorState(journal, controller, callbacks)
     except Exception:
         if journal is not None:
             journal.close()
@@ -62,8 +69,9 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot, bindi
 
 
 class OperatorRuntime:
-    def __init__(self, hass, state, stop_bridge):
+    def __init__(self, hass, state, stop_bridge, close_state):
         self._hass, self._state, self._stop_bridge = hass, state, stop_bridge
+        self._close_state = close_state
         self._stopping = None
 
     async def async_stop(self):
@@ -71,7 +79,7 @@ class OperatorRuntime:
         if self._stopping is None:
             async def stop():
                 await self._stop_bridge()
-                await self._hass.async_add_executor_job(self._state.close)
+                await self._close_state(self._state)
             self._stopping = asyncio.create_task(stop())
         await asyncio.shield(self._stopping)
 
@@ -85,6 +93,7 @@ class OperatorManager:
         self._stopping = False
         self._stop_task = None
         self._cleanup_failed = False
+        self._unclosed_states = set()
 
     def _track(self, task):
         self._pending.add(task)
@@ -98,7 +107,9 @@ class OperatorManager:
     async def _close(self, state):
         try:
             await self._hass.async_add_executor_job(state.close)
+            self._unclosed_states.discard(state)
         except BaseException:
+            self._unclosed_states.add(state)
             self._cleanup_failed = True
             raise
 
@@ -111,9 +122,19 @@ class OperatorManager:
                 frozen[key] = copy.deepcopy(frozen[key])
         if frozen.get('standby_bindings') is not None:
             frozen['standby_bindings'] = {role:dict(value) for role,value in frozen['standby_bindings'].items()}
+        if frozen.get('standby_callbacks') is not None:
+            frozen['standby_callbacks'] = {role:dict(value) for role,value in frozen['standby_callbacks'].items()}
         slot = dict(abandoned=False, runtime=None)
         async def start():
             state = await self._hass.async_add_executor_job(partial(initialize_operator, **frozen))
+            if self._stopping or slot['abandoned']:
+                await self._close(state)
+                return None
+            try:
+                await self._hass.async_add_executor_job(state.start)
+            except BaseException:
+                await self._close(state)
+                raise
             if self._stopping or slot['abandoned']:
                 await self._close(state)
                 return None
@@ -122,7 +143,7 @@ class OperatorManager:
             except BaseException:
                 await self._close(state)
                 raise
-            runtime = OperatorRuntime(self._hass, state, stop_bridge)
+            runtime = OperatorRuntime(self._hass, state, stop_bridge, self._close)
             slot['runtime'] = runtime
             self._runtimes.add(runtime)
             return runtime
@@ -152,6 +173,8 @@ class OperatorManager:
                 results = await asyncio.gather(*(r.async_stop() for r in self._runtimes), return_exceptions=True)
                 while self._pending:
                     await asyncio.gather(*tuple(self._pending), return_exceptions=True)
+                if self._unclosed_states:
+                    await asyncio.gather(*(self._close(state) for state in tuple(self._unclosed_states)), return_exceptions=True)
                 if self._cleanup_failed or any(isinstance(v, BaseException) for v in results):
                     raise ValueError('Operator cleanup incomplete')
                 self._runtimes.clear()

@@ -3,8 +3,9 @@ import asyncio
 from dataclasses import replace
 from pathlib import Path
 import tempfile
+import ssl
 import threading
-from unittest.mock import patch
+from unittest.mock import Mock,patch
 
 from cloud_rollout_executor import MaintenanceApproval
 from cloud_rollout_journal import RolloutJournal, RolloutError
@@ -127,6 +128,85 @@ async def check_operator(hass, snapshot, bindings):
             else:raise AssertionError('Startup registered during shutdown')
             await asyncio.wait_for(stopper,5)
             assert closed.is_set() and not hass.data['websocket_api']
+        # Explicit callback startup is owned separately from initialization.
+        context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);context.minimum_version=ssl.TLSVersion.TLSv1_2
+        callback_bindings={role:dict(host='127.0.0.1',port=0,tls_context=context,
+            callback_token='def'[i]*32,parent_control_token='c'*32,observation_token='o'*32)
+            for i,role in enumerate(bindings)}
+        callback_args=dict(args,standby_callbacks=callback_bindings)
+        servers=[Mock(),Mock(),Mock()]
+        with patch('cloud_standby_callbacks.StandbyAuthorizationServer',side_effect=servers) as factory:
+            state=await hass.async_add_executor_job(lambda:original(**callback_args))
+            factory.assert_not_called()
+            assert state.callbacks._phase=='new'
+            await hass.async_add_executor_job(state.start)
+            assert factory.call_count==3 and state.callbacks._phase=='running'
+            assert not state.controller.status(actor_id='fixture')['consent_active']
+            assert state.journal.db.execute('SELECT count(*) FROM standby_intents').fetchone()[0]==0
+            await hass.async_add_executor_job(state.close)
+            assert state.journal.db is None
+            for server in servers:server.close.assert_called_once()
+        # Partial listener startup cannot register HA commands or leak the journal.
+        servers=[Mock(),Mock()];servers[1].start.side_effect=RuntimeError('fixture callback startup')
+        manager=ha_operator.OperatorManager(hass)
+        with patch('cloud_standby_callbacks.StandbyAuthorizationServer',side_effect=servers):
+            try:await manager.async_start(**callback_args)
+            except ValueError:pass
+            else:raise AssertionError('Partial callbacks registered bridge')
+        await manager.async_stop()
+        assert not hass.data['websocket_api']
+        for server in servers:server.close.assert_called_once()
+        reopened=RolloutJournal(path,snapshot,bindings,'arm64');reopened.close()
+        # Failed cleanup keeps an explicit state owner and storage lock; stop
+        # attempts remaining cleanup but preserves the historical review latch.
+        servers=[Mock(),Mock(),Mock()];manager=ha_operator.OperatorManager(hass)
+        with patch('cloud_standby_callbacks.StandbyAuthorizationServer',side_effect=servers):
+            state=await hass.async_add_executor_job(lambda:original(**callback_args))
+            await hass.async_add_executor_job(state.start)
+        servers[0].close.side_effect=RuntimeError('fixture callback close')
+        try:await manager._close(state)
+        except ValueError:pass
+        else:raise AssertionError('Uncertain callback close released storage')
+        assert state in manager._unclosed_states and state.journal.db is not None
+        for _,rpc,_ in state.callbacks._servers:assert rpc._closed.is_set()
+        servers[0].close.side_effect=None
+        try:await manager.async_stop()
+        except ValueError:pass
+        else:raise AssertionError('Historical cleanup failure lost review latch')
+        assert not manager._unclosed_states and state.journal.db is None
+        # Cancelling while callback startup runs still drains the owned startup.
+        manager=ha_operator.OperatorManager(hass);entered.clear();release.clear()
+        servers=[Mock(),Mock(),Mock()]
+        def hold_callback_start():
+            hass.loop.call_soon_threadsafe(entered.set)
+            if not release.wait(5):raise AssertionError('Fixture callback startup stalled')
+        servers[0].start.side_effect=hold_callback_start
+        with patch('cloud_standby_callbacks.StandbyAuthorizationServer',side_effect=servers):
+            pending=asyncio.create_task(manager.async_start(**callback_args))
+            await asyncio.wait_for(entered.wait(),5);pending.cancel()
+            try:await pending
+            except asyncio.CancelledError:pass
+            release.set();await asyncio.wait_for(manager.async_stop(),5)
+        assert not hass.data['websocket_api'] and not manager._unclosed_states
+        for server in servers:server.close.assert_called_once()
+        reopened=RolloutJournal(path,snapshot,bindings,'arm64');reopened.close()
+        # Registered runtime close failures are retained by the same manager,
+        # not only failures during an abandoned startup.
+        manager=ha_operator.OperatorManager(hass);servers=[Mock(),Mock(),Mock()]
+        with patch('cloud_standby_callbacks.StandbyAuthorizationServer',side_effect=servers):
+            runtime=await manager.async_start(**callback_args)
+        servers[0].close.side_effect=RuntimeError('fixture registered close')
+        try:await runtime.async_stop()
+        except ValueError:pass
+        else:raise AssertionError('Runtime lost failed listener cleanup')
+        assert runtime._state in manager._unclosed_states and not hass.data['websocket_api']
+        assert runtime._state.journal.db is not None
+        servers[0].close.side_effect=None
+        try:await manager.async_stop()
+        except ValueError:pass
+        else:raise AssertionError('Runtime cleanup failure lost review latch')
+        assert runtime._state.journal.db is None and not manager._unclosed_states
+        print('HA callback ownership: explicit startup, no consent/sends, partial-start cleanup, retained failed cleanup and cancelled-start drain PASS')
         assert sorted(p.name for p in stage.iterdir())==['.backup-review.lock']
         print('HA operator shutdown barrier: cancelled startup cleanup drained, cancelled stop reawaited, late starts denied and racing start closed PASS')
     print('HA operator lifecycle: initialization failure/cancellation releases journal; no automatic consent/provider calls; drain before close and repeat stop PASS')

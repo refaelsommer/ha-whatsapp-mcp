@@ -4041,9 +4041,9 @@ thread retains its journal lock throughout, without deadlock. Tests also cover
 replay/forgery, distinct credentials, revocation, expiry on arrival, closure during
 read, private CA and protocol boundaries. Isolated subprocess imports prove the
 packaged parent client imports neither the operator journal nor consent-reader
-module. Two operator-bundle checks pass. Native run `47485567680` is validating
-source `98f0d04e7fecc9f91ebf1d68a4f9ad8d7d67ae1b` on ARM64 and AMD64; results
-remain pending.
+module. Two operator-bundle checks pass. Native run `47485567680` passed on ARM64 and AMD64 for source
+`98f0d04e7fecc9f91ebf1d68a4f9ad8d7d67ae1b`, including nested TLS authorization
+for all roles and isolated parent imports without operator journal modules.
 
 The client module is packaged in the generated candidates but remains inactive.
 Trusted startup must establish parent identity, bind/start the operator callback,
@@ -4051,3 +4051,42 @@ and only then make standby dispatch available. Callback TLS/credential provision
 private configuration distribution, HA lifecycle/reader composition and explicit
 approved activation remain unfinished. No live port, permission or integration
 was changed by these source-only fixtures.
+
+
+## HA operator callback ownership — source only
+
+The operator accepts optional server-owned `standby_callbacks` for exactly the
+same three roles as `standby_bindings`. Each entry supplies a private host/port,
+server TLS context and independent callback/control/observation token bindings;
+callback tokens must also differ across roles. Browser commands cannot supply
+these fields. Constructor validation copies scalar mappings and starts no listener,
+performs no parent discovery and records no consent.
+
+`OperatorState.start` explicitly starts the callback group in HA's executor before
+registering the command bridge. Cancellation or failure during that phase closes
+all partially started listeners before releasing storage. Once registered, command
+admission is removed and active commands drained before callback/storage cleanup.
+Readiness checks run before each standby dispatch; an unavailable callback group
+cannot create a new intent. This is listener ownership/readiness, not proof of
+remote connectivity or live maintenance permission.
+
+The group invalidates every RPC before attempting every listener close. Failed
+closure retains state and journal ownership; the manager keeps an explicit set of
+unclosed states, including failures from registered runtimes. Shutdown attempts
+remaining cleanup but retains its historical review-required failure result even
+if that retry releases resources. No automatic listener restart, request replay,
+permission creation or worker resume is introduced.
+
+Fourteen local callback tests cover real TLS groups for all roles, partial startup,
+close failures and copied credential bindings; eleven admin tests include rejecting
+standby before intent creation on readiness failure. Two package checks pass.
+Extended real-HA lifecycle fixtures cover explicit startup without consent/sends,
+partial failure, cancellation during callback startup and retained failures from
+both startup and registered runtimes. Full local regression passed: 898 tests,
+853 passed and 45 Linux/root skips. Native validation of this extension remains
+pending.
+
+Trusted certificate/context provisioning, private configuration distribution,
+verified parent identity acquisition and actual HA integration bootstrap remain
+required. Starting listeners is now an explicit lifecycle phase, but no instance
+was configured, installed or started on live HA.

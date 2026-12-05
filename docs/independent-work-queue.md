@@ -16,6 +16,8 @@ no questions or blocked status while independent work remains.
   reconciliation permit identity reads; consent is checked again afterward.
   No journal mutation or standby dispatch occurs. This is still read evidence;
   approved custody and executor wiring remain unfinished.
+  Source `26a5c43` passed 46 focused tests (a nonfatal SQLite ResourceWarning
+  remains); native validation is running as `47525234760`.
 - Explicit replacement-parent identity inspection is implemented without
   rebinding the old client. It reuses endpoint/trust/credentials, requires the
   caller's exact prior boot pin, and pins a distinct replacement across two
@@ -36,7 +38,7 @@ no questions or blocked status while independent work remains.
 - Full local regression at `4a587a0` passed: **1,183 tests**, 1,098 passes,
   85 platform-specific skips, 128.982 seconds. Log:
   `/tmp/wa-composed-continuity-full-suite.log`. Native composed-check run
-  `47524687416` remains pending overall (ARM64 passed; AMD64 running).
+  `47524687416` subsequently passed both architectures, as recorded above.
 - Candidate composed backup/held inspection now brackets the held-state read
   with metadata-only rechecks, uses one wall/monotonic freshness budget and
   rejects late revocation or changed private evidence. Local focused regression:

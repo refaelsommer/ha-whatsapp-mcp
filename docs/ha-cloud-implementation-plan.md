@@ -4930,3 +4930,9 @@ The A/B real Go TLS fixture now exercises this client and wrong-bearer denial.
 Local Go execution could not start because the executable is unavailable; native
 workflow verification remains required. Trusted observation-provider integration
 and independent live health acceptance remain unfinished.
+
+Native run `47452778749` was dispatched on exact source
+`88e436f7a79ff5f3d8e3984663e7fdeef015eae7` with reactions=true and
+large_payload=false. Track this run to completion and inspect the A/B real Go
+MCP/TLS health fixture before claiming native acceptance. No image publication
+or deployment is part of this run.

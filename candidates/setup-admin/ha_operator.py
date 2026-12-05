@@ -10,6 +10,8 @@ from functools import partial
 import time
 
 from cloud_backup_acquisition import reconcile_backup_staging
+from cloud_approved_recovery import ApprovedRecoveryCollection
+from cloud_operator_recovery_config import load_operator_recovery
 from cloud_installation_inspection import RemoteInstallationInspection
 from cloud_rollout_admin import RolloutAdminController
 from cloud_rollout_consent import RolloutConsent
@@ -26,8 +28,9 @@ import ha_bridge
 
 
 class OperatorState:
-    def __init__(self, journal, controller, callbacks=None):
+    def __init__(self, journal, controller, callbacks=None, recovery_source=None):
         self.journal, self.controller, self.callbacks = journal, controller, callbacks
+        self.recovery_source = recovery_source
 
     def start(self):
         if self.callbacks is not None:self.callbacks.start()
@@ -39,7 +42,9 @@ class OperatorState:
 
 def initialize_operator(*, journal_directory, staging_directory, snapshot, bindings,
                         platform, approval, request=None, observe, preflight, clock=time.time, inspection=None,
-                        standby_bindings=None, standby_callbacks=None, standby_callback_directory=None, standby_clients=None, standby_private_directory=None, supervisor_directory=None):
+                        standby_bindings=None, standby_callbacks=None, standby_callback_directory=None, standby_clients=None, standby_private_directory=None, supervisor_directory=None,
+                        recovery_clients=None, recovery_preservation=None, recovery_directory=None,
+                        recovery_reviewed=None, recovery_other_tokens=None):
     """Trusted initializer; optional explicit parent identity reads, never writes."""
     journal = None
     try:
@@ -61,6 +66,15 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot, bindi
             if standby_callbacks is not None or (standby_bindings is None and standby_clients is None):
                 raise ValueError('Conflicting or missing callback startup bindings')
             standby_callbacks = load_operator_callbacks(standby_callback_directory)
+        if recovery_directory is not None:
+            if recovery_clients is not None or recovery_reviewed is None or recovery_other_tokens is None:
+                raise ValueError('Conflicting or missing recovery configuration bindings')
+            recovery_clients = load_operator_recovery(recovery_directory, recovery_reviewed,
+                                                       other_tokens=recovery_other_tokens)
+        elif recovery_reviewed is not None or recovery_other_tokens is not None:
+            raise ValueError('Recovery configuration requires its private directory')
+        if (recovery_clients is None) != (recovery_preservation is None):
+            raise ValueError('Recovery requires matched clients and approved observations')
         if standby_clients is not None:
             # Explicit identity reads occur in the HA executor before ownership.
             standby_bindings = bind_standby_parents(standby_clients)
@@ -78,11 +92,15 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot, bindi
             standby = {role:StandbyDispatch(journal,approval,consent,role,
                         value['profile_digest'],value['runtime_id'],value['request'])
                        for role,value in standby_bindings.items()}
+        recovery_source = None
+        if recovery_clients is not None:
+            if standby is None:raise ValueError('Recovery requires approved standby bindings')
+            recovery_source = ApprovedRecoveryCollection(recovery_clients, recovery_preservation, standby)
         callbacks = None if standby_callbacks is None else StandbyCallbacks(
             journal_directory,approval,standby_bindings,standby_callbacks,clock=clock)
         controller = RolloutAdminController(journal, approval, adapter, consent, clock=clock,
                                            inspection=inspection,standby=standby,standby_check=None if callbacks is None else callbacks.check)
-        return OperatorState(journal, controller, callbacks)
+        return OperatorState(journal, controller, callbacks, recovery_source)
     except Exception:
         if journal is not None:
             journal.close()
@@ -141,6 +159,12 @@ class OperatorManager:
         for key in ('snapshot', 'bindings'):
             if key in frozen:
                 frozen[key] = copy.deepcopy(frozen[key])
+        if frozen.get('recovery_clients') is not None:
+            frozen['recovery_clients'] = dict(frozen['recovery_clients'])
+        if frozen.get('recovery_reviewed') is not None:
+            frozen['recovery_reviewed'] = copy.deepcopy(frozen['recovery_reviewed'])
+        if frozen.get('recovery_other_tokens') is not None:
+            frozen['recovery_other_tokens'] = tuple(frozen['recovery_other_tokens'])
         if frozen.get('standby_clients') is not None:
             frozen['standby_clients'] = dict(frozen['standby_clients'])
         if frozen.get('standby_bindings') is not None:

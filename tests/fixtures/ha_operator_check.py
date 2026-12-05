@@ -34,6 +34,41 @@ async def check_operator(hass, snapshot, bindings):
         except ValueError:pass
         else:raise AssertionError('Incomplete standby providers initialized')
         reopened=RolloutJournal(path,snapshot,bindings,'arm64');reopened.close()
+        # Recovery construction binds the same standby/consent owners without
+        # collecting files or creating a new grant during initialization.
+        from cloud_recovery_transport import RecoveryClient
+        from cloud_recovery_inventory import recovery_inventory
+        from cloud_protected_inventory import FEATURES
+        from cloud_account_observation import AccountObservationClient
+        from cloud_remote_preservation import RemotePreservationCollector
+        recovery_clients={};observation_clients={};recovery_standby={}
+        for index,role in enumerate(bindings):
+            features={} if role=='gateway' else dict.fromkeys(FEATURES,False)
+            profile=recovery_inventory(role,features,'a'*64)['profile_digest']
+            recovery_clients[role]=RecoveryClient(role,features,'a'*64,profile,'r'*32,forbidden)
+            observation_clients[role]=AccountObservationClient(role,profile,'o'*32,forbidden)
+            recovery_standby[role]=dict(profile_digest=profile,runtime_id=str(index)*64,request=forbidden)
+        preservation=RemotePreservationCollector(forbidden,
+            {role:dict(slug='fixture_'+role,repository='fixture') for role in bindings},
+            observation_clients,b'k'*32)
+        recovery_args=dict(args,standby_bindings=recovery_standby,recovery_clients=recovery_clients,
+                           recovery_preservation=preservation)
+        state=await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(**recovery_args))
+        try:
+            assert state.recovery_source is not None
+            assert state.recovery_source._dispatches==state.controller._standby
+            assert not state.controller.status(actor_id='fixture')['consent_active']
+            try:await hass.async_add_executor_job(state.recovery_source)
+            except ValueError:pass
+            else:raise AssertionError('Unapproved recovery collection accepted')
+        finally:await hass.async_add_executor_job(state.close)
+        for changes in (dict(recovery_preservation=None),dict(standby_bindings=None),
+                        dict(recovery_other_tokens=[])):
+            try:await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(**dict(recovery_args,**changes)))
+            except ValueError:pass
+            else:raise AssertionError('Incomplete recovery binding initialized')
+            reopened=RolloutJournal(path,snapshot,bindings,'arm64');reopened.close()
+        print('HA operator recovery: bound standby owners, no startup calls, unapproved collection denied, invalid initialization releases journal PASS')
         # Cancellation while a worker owns the journal must close it after return.
         entered=asyncio.Event();closed=asyncio.Event();release=threading.Event()
         original=ha_operator.initialize_operator

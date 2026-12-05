@@ -2189,3 +2189,24 @@ session. Backup suite: 28 tests, 27 passed and one Linux skip; two package tests
 pass. Candidate-startup native run `47498962089` passed both architectures. New
 session/acquisition native validation is pending. Final operator/preflight wiring
 and trusted production activation remain open. No live changes or HA notifications.
+
+
+### HA operator recovery ownership composition
+
+The trusted HA operator initializer now optionally loads private recovery clients
+or receives already bound clients, requires the matching preservation observer,
+and constructs approved source collection using its own exact standby dispatches,
+journal and consent owner. Missing/contradictory startup bindings are rejected;
+failed initialization closes the journal. Async startup freezes private reviewed
+mappings before entering the executor. No recovery job, approval, read or new
+public command is created by initialization. The state exposes the source only to
+the trusted backup workflow; frontend data cannot supply these providers.
+
+Operator/integration packaging tests pass and fixture syntax compiles. The native
+HA lifecycle fixture now checks matched ownership, no startup provider calls,
+collection denial without consent and journal release after invalid recovery
+initialization. Its actual HA execution is pending; local packaging is not proof
+of that runtime behavior. Gateway acceptance run `47499082612` passed both native
+architectures. Backup/preflight runtime command composition, persistent trusted
+activation and final production acceptance remain unfinished. No live changes or
+Home Assistant notifications occurred.

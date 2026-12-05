@@ -3,6 +3,7 @@ package wa
 
 import (
 	"context"
+	"fmt"
 	"go.mau.fi/whatsmeow/proto/waCommon"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/proto/waHistorySync"
@@ -118,5 +119,29 @@ func TestEmbeddedHistoryRejectsForeignParent(t *testing.T) {
 	message := &waWeb.WebMessageInfo{Key: &waCommon.MessageKey{ID: proto.String("collision"), RemoteJID: proto.String(alicePN.String())}, Reactions: []*waWeb.Reaction{{Key: &waCommon.MessageKey{ID: proto.String("event"), Participant: proto.String(alicePN.String()), RemoteJID: proto.String(testGroup.String())}, Text: proto.String("👍"), SenderTimestampMS: proto.Int64(1000)}}}
 	if len(c.historyReactions(testGroup, testGroup.String(), message, types.JID.ToNonAD)) != 0 {
 		t.Fatal("reaction attached from another parent conversation")
+	}
+}
+
+func TestSingleAppShoppingReactionScope(t *testing.T) {
+	t.Setenv("HA_DOT_SINGLE_APP_ACCOUNT", "person-b")
+	t.Setenv("HA_DOT_REACTION_CHATS", "")
+	c, _, _, _ := newTestClient(t)
+	ctx := context.Background()
+	chat := alicePN.String()
+	c.onMessage(liveMessage(alicePN, alicePN, "item", false, "", text("shopping item")))
+	for i, tc := range []struct{ scope, emoji, want string }{
+		{"", "👍🏻", ""},
+		{testGroup.String(), "😢", ""},
+		{chat, "👍🏻", "👍🏻"},
+		{chat, "😢", "😢"},
+		{chat, "", ""},
+	} {
+		t.Setenv("HA_DOT_REACTION_CHATS", tc.scope)
+		id := fmt.Sprintf("action-%d", i)
+		c.onMessage(liveMessage(alicePN, alicePN, id, false, "", reactionPayload("item", tc.emoji, int64(100000+i))))
+		rows, err := c.store.MessageReactions(ctx, chat, "item")
+		if err != nil || (tc.want == "" && len(rows) != 0) || (tc.want != "" && (len(rows) != 1 || rows[0].Emoji != tc.want)) {
+			t.Fatalf("unexpected reaction at step %d", i)
+		}
 	}
 }

@@ -18,7 +18,7 @@ def parse_profiles(raw):
         raise ValueError('Invalid worker account references')
     tokens = set()
     for ref, profile in profiles.items():
-        if not isinstance(profile, dict) or set(profile) != {'token', 'policy'}:
+        if not isinstance(profile, dict) or set(profile) not in ({'token', 'policy'}, {'token', 'policy', 'reaction_chats'}):
             raise ValueError('Invalid worker policy fields')
         token, policy = profile['token'], profile['policy']
         if (not isinstance(token, str) or not re.fullmatch('[A-Za-z0-9_-]{32,512}', token)
@@ -28,6 +28,12 @@ def parse_profiles(raw):
         manifest = json.loads(policy, object_pairs_hook=unique)
         if not isinstance(manifest, dict) or manifest.get('account') != ref:
             raise ValueError('Worker policy account mismatch')
+        chats = profile.get('reaction_chats', [])
+        if (not isinstance(chats, list) or len(chats) > 256
+                or not all(isinstance(chat, str) and re.fullmatch(
+                    r'(?:[0-9]+(?:-[0-9]+)?@g\.us|[0-9]+@(?:s\.whatsapp\.net|lid))', chat)
+                           for chat in chats)):
+            raise ValueError('Exact reaction observation chat IDs required')
         tokens.add(token)
     return profiles
 
@@ -51,3 +57,6 @@ def provision(profiles, root, ref, uid, env):
                'cloud_endpoint_policy': profile['policy']}
     if not configure_cloud(options, slot, ref, env['WHATSAPP_MCP_TOKEN'], uid, uid, env):
         raise OSError('Unable to provision account policy')
+    chats = profile.get('reaction_chats', [])
+    env['HA_DOT_REACTION_CHATS'] = ','.join(chats)
+    env['HA_DOT_REACTION_READ'] = 'true' if chats else 'false'

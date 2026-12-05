@@ -34,7 +34,7 @@ account's token, aliases or approvals.
 | Reply | Use `typing` with `chat_jid` and boolean `on` when available. Call `send_message` with the approved recipient and text. For Person B include exactly those two fields and a nonempty `reply_to` from that chat, and start the text with 🤖. Clear typing when finished or abandoned. Record the send receipt. |
 | Correct a reply | Use `edit_message` only where the existing edit permission covers that specific message and chat. Preserve the original message ID. Person B has no historical edit grant. |
 | Create a poll | Call `send_poll` with approved `recipient`, `question`, 2–12 distinct `options` and optional boolean `multiple`. Record the receipt. |
-| Send an image or document | Use `send_media` within its runtime limits. On a definite size rejection, retain the original bytes and follow the [Drive upload procedure](#private-drive-fallback-for-a-size-rejection-pending-ha-rollout). For an ambiguous send, reconcile the original job first. |
+| Send an image or document | Use `send_media` within its runtime limits. On a definite size rejection, retain the original bytes and follow the [Drive upload procedure](#private-drive-fallback-for-a-size-rejection). For an ambiguous send, reconcile the original job first. |
 | Receive a file | Discover the account's authorized download tools and receipt scope. Follow the [download procedure](dot-media-download-acceptance.md) for mechanics. The dated pilot grants have expired. |
 
 For a first connection, report the account, actual tool names and any missing
@@ -62,8 +62,8 @@ Never issue a replacement on an uncertain edit outcome.
 
 Dot reports that all 12 active automations now select the matching account’s
 private cloud plugin. Their schedules, Slack triggers and approved recipients
-are unchanged. The latest HA account endpoint discovery returned `group_info`, `typing`,
-`send_poll` and `send_media` for both accounts. Private plugin refreshes were
+are unchanged. The latest HA account endpoint discovery returned `drive_begin`, `drive_commit`,
+`drive_status`, `group_info`, `typing`, `send_poll` and `send_media` for both accounts. Private plugin refreshes were
 requested. Dot’s last independent discovery confirmed the two send tools. If an automation requires a missing tool, report the missing account
 and tool. Keep the same account and cloud route. End-to-end execution of the
 converted automations is pending.
@@ -76,7 +76,7 @@ Person B’s reply and prefix rules, and Person A’s edit restrictions.
 
 ## Current implementation and status
 
-- Last verified installed migration release: **0.1.30** for both accounts, gateway **0.0.8**.
+- Last verified installed migration release: **0.1.40** for both accounts, gateway **0.0.8**.
   Credentials, sessions, archives and registries remain separate. The bounded
   media pilot expired **2026-12-04T14:02:47Z**. Both authorized 35-byte uploads
   and receipt-bound downloads passed independent Dot acceptance before expiry,
@@ -89,8 +89,8 @@ Person B’s reply and prefix rules, and Person A’s edit restrictions.
 - Cloud media is default-disabled for other installations. No live scope is
   renewed by this guide. Production use, large cloud files and physical HA storage
   cleanup remain unverified; see [the job contract](cloud-media-next-stage.md).
-  The newer multi-file v2 implementation is a tested candidate, not an installed
-  capability. Use it only after approved installation, matching discovery and scope.
+  The installed v2 coordinator supports private Drive staging. A full cloud delivery
+  and deletion check is pending.
 - The Mac clients for this installation have been retired. Use the private cloud plugins.
   Shell examples below document historical client behavior only.
 - Authenticated discovery on both servers and local PDF dry-runs passed. No PDF
@@ -849,7 +849,7 @@ query forwarding, call order/group metadata and author/time status exclusions.
 They deliberately include records outside the send allowlist to make this read
 scope distinction visible. They are not evidence of live directory authorization.
 
-### Private Drive fallback for a size rejection (pending HA rollout)
+### Private Drive fallback for a size rejection
 
 Discover `drive_begin`, `drive_commit` and `drive_status` in the sending
 account's plugin. Until all three are available, report the missing tools.

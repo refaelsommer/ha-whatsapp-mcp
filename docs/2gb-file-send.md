@@ -127,3 +127,5 @@ read the bytes back (SHA-256 5775b33226f152a0b1640906a59c1081149f8832aa4f7d01134
 and verified permanent deletion. Dot-to-WhatsApp delivery from HA remains pending.
 
 The v2 admission policy accepts explicitly configured long-lived service windows. Each file still has a separate deadline of at most 24 hours and a fixed account, recipient, byte count and checksum. Existing expiry timestamps are respected.
+
+December 5 deployment: Person A and B now run verified accounts 0.1.40. Authenticated HA tool discovery returned drive_begin, drive_commit, drive_status, group_info, typing, send_media and send_poll for each account. Requested both private plugin refreshes. Drive delivery and cleanup acceptance from Dot is pending.

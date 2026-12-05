@@ -8674,3 +8674,5 @@ were still 0.1.30 with the media coordinator disabled during this check.
 The owner supplied a task-level inventory covering 12 automations. Live typing was narrowed to the intersection of mapped invocation routes and approved recipients. History, context and edits still need task-specific binding. Keep private route names outside the shared plan.
 
 Both HA endpoints now expose group_info only for existing mapped group JIDs in the automation inventory (17 on Person A and 22 on Person B at rollout). Catalog checks used tools/list only. Requested both plugin refreshes; Dot discovery remains pending.
+
+December 5 deployment: Person A and B now run verified accounts 0.1.40. Authenticated HA tool discovery returned drive_begin, drive_commit, drive_status, group_info, typing, send_media and send_poll for each account. Requested both private plugin refreshes. Drive delivery and cleanup acceptance from Dot is pending.

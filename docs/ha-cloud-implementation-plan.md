@@ -8342,3 +8342,22 @@ that new recovery checks ran. It does not prove deployed source authenticity or
 complete inventory. Matching new runtime/operator code is required. Local related
 recovery suites: 95 tests, 89 passes, six skips; native binding checks pending.
 No live scopes, installed images or notifications changed.
+
+
+### Closed source regular-file coverage — candidate revision 4
+
+Group-check run `47512912989` at `c746dda` passed both architectures, including
+matching/wrong numeric GID through encrypted archive and bounded worker.
+
+The fixed recovery source now scans the full bounded data tree before/after both
+hash passes. Every regular file must be selected; only explicitly reviewed socket
+paths/UID/GID/mode are allowed as ephemeral objects. Unexpected files, links/FIFOs,
+unsafe directories, cross-device traversal and changing trees reject collection.
+The catalog digest includes socket rules; all private collection layers require
+true source-coverage evidence. Old/partial results cannot be promoted. No source
+cleanup, permission repair or live collection is performed by this change.
+
+Local related recovery suites: 100 tests, 94 pass and six platform skips. Native
+source-tree/worker validation pending. Complete restored directory metadata,
+open-unlinked payload/process evidence, source authenticity and final preflight
+remain unfinished. Published/installed images and notifications remain unchanged.

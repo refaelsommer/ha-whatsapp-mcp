@@ -27,7 +27,7 @@ class AccountRecoveryTests(unittest.TestCase):
     def test_fixed_profiles_and_fresh_owned_worker_for_all_roles(self):
         for role in ('person-a','person-b','gateway'):
             with patch('cloud_account_recovery.MaintenanceStatusClient') as client, \
-                 patch('cloud_account_recovery.collect_recovery_in_worker',return_value={'required_files':self.manifest}) as worker:
+                 patch('cloud_account_recovery.collect_recovery_in_worker',return_value={'required_files':self.manifest,'regular_file_coverage_verified':True}) as worker:
                 provider=self.provider(role);client.assert_not_called();worker.assert_not_called()
                 client.return_value.status.return_value=copy.deepcopy(self.before)
                 value=provider();again=provider()
@@ -37,12 +37,21 @@ class AccountRecoveryTests(unittest.TestCase):
                 self.assertEqual(args.args[2],provider._catalog['inventory'])
                 self.assertEqual(args.args[3],dict(path='/private/account/cloud-maintenance/observation/status.sock',token='t'*32,owner_uid=65532))
                 self.assertEqual(args.args[4],'e'*64)
+                self.assertEqual(args.kwargs['socket_inventory'],provider._catalog['socket_inventory'])
                 self.assertEqual(value,again)
                 self.assertEqual(value['inventory_digest'],provider._catalog['inventory_digest'])
                 expected=hmac.new(b'k'*32,b'wa-account-maintenance-cycle-v1\0'+json.dumps([role,'e'*64],separators=(',',':')).encode(),hashlib.sha256).hexdigest()
                 self.assertEqual(value['maintenance_cycle_digest'],expected)
                 self.assertFalse(value['inventory_complete']);self.assertFalse(value['execution_authorized'])
                 self.assertNotIn('t'*32,json.dumps(value))
+    def test_missing_or_downgraded_source_coverage_cannot_be_promoted(self):
+        with patch('cloud_account_recovery.MaintenanceStatusClient') as client, patch('cloud_account_recovery.collect_recovery_in_worker') as worker:
+            client.return_value.status.return_value=copy.deepcopy(self.before)
+            for value in (None,False,1):
+                worker.return_value={'required_files':self.manifest}
+                if value is not None:worker.return_value['regular_file_coverage_verified']=value
+                with self.assertRaises(AccountRecoveryError):self.provider()()
+
     def test_active_work_denies_before_worker(self):
         with patch('cloud_account_recovery.MaintenanceStatusClient') as client,patch('cloud_account_recovery.collect_recovery_in_worker') as worker:
             for key,value in (('phase','open'),('active',1),('supervision_active',1),('unknown',1)):
@@ -51,13 +60,13 @@ class AccountRecoveryTests(unittest.TestCase):
             worker.assert_not_called()
     def test_cycle_or_counter_drift_after_worker_denies(self):
         for key,value in (('cycle_fingerprint','f'*64),('completed',1)):
-            with patch('cloud_account_recovery.MaintenanceStatusClient') as client,patch('cloud_account_recovery.collect_recovery_in_worker',return_value={'required_files':self.manifest}):
+            with patch('cloud_account_recovery.MaintenanceStatusClient') as client,patch('cloud_account_recovery.collect_recovery_in_worker',return_value={'required_files':self.manifest,'regular_file_coverage_verified':True}):
                 after=dict(self.before);after[key]=value;client.return_value.status.side_effect=[self.before,after]
                 with self.subTest(key=key),self.assertRaises(AccountRecoveryError):self.provider()()
     def test_total_deadline_includes_worker_and_status(self):
         with patch('cloud_account_recovery.MaintenanceStatusClient') as client,patch('cloud_account_recovery.collect_recovery_in_worker') as worker:
             client.return_value.status.return_value=self.before
-            def expired(*args,**kwargs):self.now+=121;return {'required_files':self.manifest}
+            def expired(*args,**kwargs):self.now+=121;return {'required_files':self.manifest,'regular_file_coverage_verified':True}
             worker.side_effect=expired
             with self.assertRaises(AccountRecoveryError):self.provider()()
     def test_stop_rejects_before_status_and_discards_cancelled_worker_result(self):
@@ -67,7 +76,7 @@ class AccountRecoveryTests(unittest.TestCase):
             client.assert_not_called();worker.assert_not_called()
             stop.clear();client.return_value.status.return_value=self.before
             def cancel(*args,**kwargs):
-                self.assertIs(kwargs['stop'],stop);stop.set();return {'required_files':self.manifest}
+                self.assertIs(kwargs['stop'],stop);stop.set();return {'required_files':self.manifest,'regular_file_coverage_verified':True}
             worker.side_effect=cancel
             with self.assertRaises(AccountRecoveryError):self.provider()(stop=stop)
             self.assertEqual(client.return_value.status.call_count,1)

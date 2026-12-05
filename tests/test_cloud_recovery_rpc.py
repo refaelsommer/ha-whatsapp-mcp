@@ -56,7 +56,7 @@ class RecoveryRPCTests(unittest.TestCase):
                         maintenance_cycle_digest='c'*64, observed_at=int(time.time()),
                         required_files={'data/'+p: ({'absent': True} if v['optional'] else
                             dict(size=0, sha256='e'*64)) for p,v in source._catalog['inventory'].items()},
-                        stable_across_reads=True, inventory_complete=False,
+                        stable_across_reads=True, regular_file_coverage_verified=True, inventory_complete=False,
                         recovery_verified=False, execution_authorized=False)
         def call(raw):
             result = json.loads(self.rpc.call('r'*32, raw))

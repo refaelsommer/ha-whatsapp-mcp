@@ -39,11 +39,18 @@ def recovery_inventory(account,features,artifact_digest,*,root_owner=0):
     # Candidate runtime uses root:root or the dedicated 65532:65532 service.
     # Existing files with a different group require review, never repair here.
     for item in result.values():item['group']=item['owner']
-    layout=dict(revision=3,account=account,profile_digest=profile['profile_digest'],
-                inventory=result,sqlite_paths=databases)
+    sockets={'cloud-maintenance/observation/status.sock':dict(owner=65532,group=65532)}
+    if account!='gateway':
+        for component in ('legacy','http','cloud','media','publisher'):
+            sockets['cloud-maintenance/'+component+'/controller.sock']=dict(owner=65532,group=65532)
+        for name in ('provider.sock','rpc.sock','archive.sock'):
+            sockets['cloud-media/'+name]=dict(owner=65532,group=65532)
+        sockets['store/dot-events.sock']=dict(owner=65532,group=65532)
+    layout=dict(revision=4,account=account,profile_digest=profile['profile_digest'],
+                inventory=result,sqlite_paths=databases,sockets=sockets)
     digest=hashlib.sha256(b'ha-whatsapp-mcp/recovery-inventory/v1\0'+
         json.dumps(layout,sort_keys=True,separators=(',',':')).encode()).hexdigest()
-    return dict(account=account,profile_digest=profile['profile_digest'],inventory_revision=3,inventory_digest=digest,inventory=result,
+    return dict(account=account,profile_digest=profile['profile_digest'],inventory_revision=4,inventory_digest=digest,inventory=result,socket_inventory=sockets,
                 sqlite_paths=databases,inventory_complete=False,execution_authorized=False)
 
 

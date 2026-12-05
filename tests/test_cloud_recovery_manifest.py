@@ -118,6 +118,54 @@ class RecoveryManifestTests(unittest.TestCase):
             self.inventory['state.sqlite']['parent_owner']=value
             with self.assertRaises(RecoveryManifestError):self.collect()
 
+    def test_closed_roster_rejects_extra_regular_files_without_reading_them(self):
+        self.assertFalse(self.collect()['regular_file_coverage_verified'])
+        self.assertTrue(self.collect(socket_inventory={})['regular_file_coverage_verified'])
+        extra=self.data/'nested';extra.mkdir(mode=0o700)
+        unexpected=extra/'payload';unexpected.write_bytes(b'not approved');unexpected.chmod(0o600)
+        self.assertFalse(self.collect()['regular_file_coverage_verified'])
+        with patch('cloud_recovery_manifest.os.read',side_effect=AssertionError('No file reads expected')):
+            with self.assertRaises(RecoveryManifestError):self.collect(socket_inventory={})
+        self.assertEqual(unexpected.read_bytes(),b'not approved')
+
+    def test_closed_roster_checks_exact_socket_type_owner_and_mode(self):
+        import socket
+        endpoint=self.data/'fixture.sock'
+        server=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);self.addCleanup(server.close)
+        server.bind(str(endpoint));endpoint.chmod(0o600)
+        allowed={'fixture.sock':dict(owner=os.getuid(),group=os.getgid())}
+        with self.assertRaises(RecoveryManifestError):self.collect(socket_inventory={})
+        self.assertTrue(self.collect(socket_inventory=allowed)['regular_file_coverage_verified'])
+        for item in (dict(owner=os.getuid()+1,group=os.getgid()),dict(owner=os.getuid(),group=os.getgid()+1)):
+            with self.assertRaises(RecoveryManifestError):self.collect(socket_inventory={'fixture.sock':item})
+        endpoint.chmod(0o666)
+        with self.assertRaises(RecoveryManifestError):self.collect(socket_inventory=allowed)
+        endpoint.unlink();endpoint.write_bytes(b'');endpoint.chmod(0o600)
+        with self.assertRaises(RecoveryManifestError):self.collect(socket_inventory=allowed)
+
+    def test_closed_roster_rejects_links_fifos_and_new_entries_during_hashing(self):
+        extra=self.data/'extra'
+        extra.symlink_to(self.file)
+        with self.assertRaises(RecoveryManifestError):self.collect(socket_inventory={})
+        extra.unlink();os.mkfifo(extra,0o600)
+        with self.assertRaises(RecoveryManifestError):self.collect(socket_inventory={})
+        extra.unlink();original=os.read;changed=[False]
+        def add(fd,size):
+            value=original(fd,size)
+            if value and not changed[0]:
+                changed[0]=True;extra.write_bytes(b'new');extra.chmod(0o600)
+            return value
+        with patch('cloud_recovery_manifest.os.read',side_effect=add):
+            with self.assertRaises(RecoveryManifestError):self.collect(socket_inventory={})
+
+    def test_closed_roster_depth_bound_and_unsafe_directory(self):
+        nested=self.data/'nested';nested.mkdir(mode=0o700)
+        nested.chmod(0o777)
+        with self.assertRaises(RecoveryManifestError):self.collect(socket_inventory={})
+        nested.chmod(0o700)
+        for _ in range(16):nested=nested/'n';nested.mkdir(mode=0o700)
+        with self.assertRaises(RecoveryManifestError):self.collect(socket_inventory={})
+
     def test_clock_regression_and_expired_budget_rejected(self):
         for next_value in (-1,301):
             times=iter([0,next_value])

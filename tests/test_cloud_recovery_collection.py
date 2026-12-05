@@ -34,7 +34,7 @@ class RecoveryCollectionTests(unittest.TestCase):
                 maintenance_cycle_digest='c'*64, observed_at=int(time.time()),
                 required_files={'data/'+p: ({'absent': True} if v['optional'] else dict(size=100, sha256='e'*64))
                                 for p,v in source._catalog['inventory'].items()},
-                stable_across_reads=True, inventory_complete=False, recovery_verified=False, execution_authorized=False)
+                stable_across_reads=True, regular_file_coverage_verified=True, inventory_complete=False, recovery_verified=False, execution_authorized=False)
         self.patcher = patch.object(AccountRecoverySource, '__call__', fixture)
         self.patcher.start(); self.addCleanup(self.patcher.stop)
 

@@ -342,7 +342,8 @@ published images or the live HA installation.
 
 Local checks: recovery suite 52 tests (47 pass, five root/platform skips); backup
 suite 38 tests (37 pass, one platform skip). Native encrypted-archive and bounded
-worker fixtures now test matching and mismatched groups; results are pending.
+worker fixtures test matching and mismatched groups; run `47512912989` at
+`c746dda` passed both architectures, with the group-check markers confirmed.
 These checks establish declared regular-file group matching only. Full source
 coverage, restored directory owners/groups/modes and complete restore behavior
 remain required before recovery certification.
@@ -369,3 +370,48 @@ Local related recovery suites passed 95 tests with six platform skips. Tests cov
 missing/mismatched result bindings at server and client, exact digest emission,
 account separation, order stability and a changed recovery owner rule under an
 unchanged protected-profile digest. Native evidence for this addition is pending.
+
+
+## Recovery inventory revision 4 — closed regular-file source coverage
+
+The fixed account recovery source now requests a bounded metadata scan before
+and after each of its two content-reading passes, within the same held maintenance
+cycle. Every regular file encountered under that component's data root must be in
+the reviewed file inventory. Unknown files are rejected before being read by the
+roster scanner; no file is deleted, repaired or automatically added to the catalog.
+Unlisted payloads, interrupted temporary configuration writes and other unexpected
+regular files therefore block collection instead of disappearing from evidence.
+
+Unix sockets are permitted only at explicitly listed runtime paths, with exact
+UID/GID and mode 0600. The account catalog lists maintenance participant sockets,
+observation status, media provider/RPC/archive and invocation datagrams. Gateway
+lists only its observation status socket. Socket names and ownership rules are
+part of the revision-4 inventory digest. A regular file at a socket path, an
+unlisted socket, symlink, FIFO or other special object is rejected. No socket is
+connected to or restored by this scan.
+
+The traversal uses directory descriptors and no-follow opens, rejects different
+filesystem devices and writable-by-others directories, and bounds the tree to
+512 entries and depth 16. It verifies directory/object identity around traversal
+and compares both complete metadata snapshots with each other and the file-read
+passes. Existing hard wall/CPU/memory limits remain enforced by the private worker.
+Known file hash/UID/GID/mode checks still run separately.
+
+The result field `regular_file_coverage_verified` reports whether this explicit
+check ran. Direct low-level collectors may omit `socket_inventory` for historical
+partial selection, returning false. Fixed account sources always supply their
+catalog. Worker, account source, job owner and client reject missing or downgraded
+coverage evidence; they never promote partial selection to a complete roster.
+This changes the private contract and requires matching new runtime/operator code.
+
+Local related recovery suites: 100 tests, 94 pass, six platform skips. Added tests
+cover extra files, unknown/wrong-type sockets, ownership/mode failures, links/FIFOs,
+unsafe/deep directories, changes during hashing and evidence downgrade. The actual
+Linux worker fixture now tests both clean-tree success and rejection of an extra
+file. New native execution is pending.
+
+This proves bounded observed regular-file coverage, not full restoration or
+source authenticity. Empty directory metadata is observed for stability but is
+not yet bound to restore requirements. Open unlinked payload descriptors need
+independent process/maintenance evidence. `inventory_complete` and
+`recovery_verified` remain false until those remaining requirements are satisfied.

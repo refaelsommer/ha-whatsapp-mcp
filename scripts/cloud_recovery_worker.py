@@ -16,7 +16,7 @@ class RecoveryWorkerError(ValueError):
 
 def collect_recovery_in_worker(root,account,inventory,status_binding,expected_cycle,*,root_owner,
                                max_bytes=4_000_000_000,wall_seconds=120,cpu_seconds=60,
-                               memory_bytes=512*1024*1024,stop=None):
+                               memory_bytes=512*1024*1024,stop=None,socket_inventory=None):
     try:
         from cloud_account_observation import ROLES,_decode,_hex,_token
         if (sys.platform!='linux' or account not in ROLES or not _hex(expected_cycle,64)
@@ -30,7 +30,7 @@ def collect_recovery_in_worker(root,account,inventory,status_binding,expected_cy
                 or type(cpu_seconds) is not int or not 1<=cpu_seconds<=300
                 or type(memory_bytes) is not int or not 128*1024*1024<=memory_bytes<=1024**3):raise ValueError()
         request=dict(root=str(root),account=account,inventory=inventory,status_binding=status_binding,
-            expected_cycle=expected_cycle,root_owner=root_owner,max_bytes=max_bytes,timeout=wall_seconds)
+            expected_cycle=expected_cycle,root_owner=root_owner,max_bytes=max_bytes,timeout=wall_seconds,socket_inventory=socket_inventory)
         payload=json.dumps(dict(request=request,cpu_seconds=cpu_seconds,memory_bytes=memory_bytes),
                            allow_nan=False,separators=(',',':')).encode()
         # Freeze caller-owned dictionaries before child execution or callbacks.
@@ -38,7 +38,8 @@ def collect_recovery_in_worker(root,account,inventory,status_binding,expected_cy
         raw=_exchange([sys.executable,'-E','-s','-B',str(Path(__file__).resolve()),'--worker'],payload,wall_seconds,stop=stop)
         report=_decode(raw)
         if (type(report) is not dict or set(report)!={'account','required_files','stable_across_reads',
-                'inventory_complete','recovery_verified','execution_authorized'} or report['account']!=account
+                'regular_file_coverage_verified','inventory_complete','recovery_verified','execution_authorized'} or report['account']!=account
+                or report['regular_file_coverage_verified'] is not (frozen['socket_inventory'] is not None)
                 or report['stable_across_reads'] is not True
                 or any(report[k] is not False for k in ('inventory_complete','recovery_verified','execution_authorized'))
                 or type(report['required_files']) is not dict

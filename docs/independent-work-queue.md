@@ -81,7 +81,7 @@ also passing; native coverage passed both architectures in `47512071161` at
 `e22c953`. This archive check still must be paired
 with complete source enumeration and full restored-state verification.
 
-Recovery inventory revision 3 includes persistent gate, invocation, media
+Recovery inventory revision 4 includes persistent gate, invocation, media
 ledger and supervisor lock files. Exact path-set validation rejects old source
 responses; matching operator/runtime candidates are required. The root-owned
 supervisor lock has an explicit service-owned parent declaration, with private
@@ -90,12 +90,19 @@ five skips; actual mixed-UID acceptance passed both architectures in
 `47512660925` at `7ee7fd0`. Revision 3
 also declares file GIDs and carries them through collection and archive checking;
 52 recovery tests (five skips) and 38 backup tests (one skip) pass. New native
-matching/wrong-group reader and worker checks are pending. See
+matching/wrong-group reader and worker checks passed both architectures in
+`47512912989` at `c746dda`. See
 [recovery layout](cloud-recovery-layout.md) for compatibility and remaining scope.
 The recovery response now has a separate inventory digest, checked by source job
 owner and client against their own reviewed catalog. Missing/old contracts and
 changed layout digests are rejected even if the protected profile is unchanged.
-Related recovery suites pass 95 tests (six skips); native binding checks are pending.
+Related recovery suites passed 95 tests (six skips); native binding checks are pending.
+Revision 4 now scans the source tree around both read passes: unlisted regular
+files and special objects are rejected, with only exact reviewed Unix sockets
+permitted. Source coverage evidence is required across the worker/source/job/client
+chain and bound to the inventory digest. The expanded recovery suites pass 100
+tests (six skips); actual Linux worker source-coverage checks are pending. Empty
+directory restore requirements and open-unlinked payload evidence remain open.
 
 Current candidate runtime: both generated parents supervise controller,
 publisher, media and backend behind the default-off maintenance switch. Shutdown

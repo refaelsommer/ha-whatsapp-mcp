@@ -24,7 +24,7 @@ class RecoveryJobsTests(unittest.TestCase):
             maintenance_cycle_digest='e'*64,observed_at=int(time.time()),
             required_files={'data/'+path:({'absent':True} if item['optional'] else dict(size=1,sha256='a'*64))
                             for path,item in source._catalog['inventory'].items()},
-            stable_across_reads=True,inventory_complete=False,recovery_verified=False,execution_authorized=False)
+            stable_across_reads=True, regular_file_coverage_verified=True,inventory_complete=False,recovery_verified=False,execution_authorized=False)
     def finish(self,owner):
         owner._active.join(1);self.assertFalse(owner._active.is_alive())
     def test_retry_one_collection_copy_result_and_release_idempotence(self):
@@ -54,11 +54,12 @@ class RecoveryJobsTests(unittest.TestCase):
             self.assertEqual(owner.status(job['job_id'])['state'],'failed')
             with self.assertRaises(RecoveryJobsError):owner.result(job['job_id'])
     def test_stale_and_out_of_inventory_results_are_not_published(self):
-        for mode in ('stale','path','required_absence','old_contract','inventory_digest'):
+        for mode in ('stale','path','required_absence','old_contract','inventory_digest','coverage'):
             owner=self.owner()
             def collect(source,*,stop):
                 value=self.value(source)
                 if mode=='stale':value['observed_at']=0
+                elif mode=='coverage':value['regular_file_coverage_verified']=False
                 elif mode=='old_contract':value.pop('inventory_digest')
                 elif mode=='inventory_digest':value['inventory_digest']='0'*64
                 elif mode=='path':value['required_files']['data/foreign']={'absent':True}

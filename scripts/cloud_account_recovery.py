@@ -60,14 +60,15 @@ class AccountRecoverySource:
             if (before['phase']!='held' or any(before[k]!=0 for k in ('active','supervision_active','unknown'))
                     or not _hex(before['cycle_fingerprint'],64) or remaining<=0):raise ValueError()
             value=collect_recovery_in_worker(self._root,self._account,self._catalog['inventory'],binding,
-                before['cycle_fingerprint'],root_owner=0,wall_seconds=remaining,stop=stop)
+                before['cycle_fingerprint'],root_owner=0,wall_seconds=remaining,stop=stop,socket_inventory=self._catalog['socket_inventory'])
+            if value.get('regular_file_coverage_verified') is not True:raise ValueError()
             check()
             if status.status()!=before:raise ValueError()
             check()
             cycle=json.dumps([self._account,before['cycle_fingerprint']],separators=(',',':')).encode()
             digest=hmac.new(self._key,b'wa-account-maintenance-cycle-v1\0'+cycle,hashlib.sha256).hexdigest()
             return dict(account=self._account,profile_digest=self._catalog['profile_digest'],
-                inventory_digest=self._catalog['inventory_digest'],
+                inventory_digest=self._catalog['inventory_digest'],regular_file_coverage_verified=True,
                 maintenance_cycle_digest=digest,observed_at=int(last_wall),required_files=value['required_files'],
                 stable_across_reads=True,inventory_complete=False,recovery_verified=False,execution_authorized=False)
         except Exception:

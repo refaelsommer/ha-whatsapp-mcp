@@ -19,8 +19,57 @@ class RecoveryManifestError(ValueError):
     pass
 
 
+def _source_roster(root_fd, entries, sockets, check, root_owner):
+    """Metadata-only closed-tree check; never read or follow unknown objects."""
+    if type(sockets) is not dict or len(sockets)>32:raise ValueError()
+    for path,item in sockets.items():
+        if (type(path) is not str or not 0<len(path)<=507 or '\\' in path or '\0' in path
+                or any(p in ('','.','..') for p in path.split('/')) or path in entries
+                or type(item) is not dict or set(item)!={'owner','group'}
+                or any(type(v) is not int or not 0<=v<=2147483647 for v in item.values())):raise ValueError()
+    allowed_owners={root_owner}|{v['owner'] for v in entries.values()}|{v['owner'] for v in sockets.values()}
+    result={};device=os.fstat(root_fd).st_dev
+    def stamp(info):
+        return (info.st_dev,info.st_ino,info.st_mode,info.st_uid,info.st_gid,
+                info.st_size,info.st_mtime_ns,info.st_ctime_ns,info.st_nlink)
+    def visit(fd,prefix,depth):
+        check()
+        if depth>16:raise ValueError()
+        initial=os.fstat(fd)
+        if (initial.st_dev!=device or not stat.S_ISDIR(initial.st_mode)
+                or initial.st_uid not in allowed_owners or stat.S_IMODE(initial.st_mode)&0o022):raise ValueError()
+        result[prefix]=stamp(initial)
+        with os.scandir(fd) as children:
+            for child in children:
+                check()
+                if len(result)>=512:raise ValueError()
+                name=prefix+'/'+child.name if prefix else child.name
+                info=os.stat(child.name,dir_fd=fd,follow_symlinks=False)
+                if info.st_dev!=device:raise ValueError()
+                if stat.S_ISDIR(info.st_mode):
+                    nested=os.open(child.name,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=fd)
+                    try:
+                        if stamp(os.fstat(nested))!=stamp(info):raise ValueError()
+                        visit(nested,name,depth+1)
+                    finally:os.close(nested)
+                elif stat.S_ISREG(info.st_mode):
+                    if name not in entries or info.st_nlink!=1:raise ValueError()
+                    result[name]=stamp(info)
+                elif stat.S_ISSOCK(info.st_mode):
+                    binding=sockets.get(name)
+                    if (binding is None or info.st_uid!=binding['owner'] or info.st_gid!=binding['group']
+                            or stat.S_IMODE(info.st_mode)!=0o600 or info.st_nlink!=1):raise ValueError()
+                    result[name]=stamp(info)
+                else:raise ValueError()
+                if stamp(os.stat(child.name,dir_fd=fd,follow_symlinks=False))!=stamp(info):raise ValueError()
+        if stamp(os.fstat(fd))!=stamp(initial):raise ValueError()
+        check()
+    visit(root_fd,'',0)
+    return result
+
+
 def collect_recovery_files(root,account,inventory,status,expected_cycle,*,root_owner,
-                           max_bytes=4_000_000_000,timeout=120,monotonic=time.monotonic):
+                           max_bytes=4_000_000_000,timeout=120,monotonic=time.monotonic,socket_inventory=None):
     """Two stable reads of declared files under the same stopped held cycle.
 
     Inventory keys are relative to the account data root; values have exact owner
@@ -72,6 +121,7 @@ def collect_recovery_files(root,account,inventory,status,expected_cycle,*,root_o
             return value
         before=held();passes=[]
         for _ in range(2):
+            roster=None if socket_inventory is None else _source_roster(root_fd,entries,socket_inventory,check,root_owner)
             result={};identities={};total=0
             for name,item in entries.items():
                 check();parent=os.dup(root_fd);fd=None
@@ -112,10 +162,12 @@ def collect_recovery_files(root,account,inventory,status,expected_cycle,*,root_o
                     os.close(parent)
             if stamp(os.stat(path,follow_symlinks=False))!=root_identity or path!=path.resolve(strict=True):raise ValueError()
             if held()!=before:raise ValueError()
-            passes.append((result,identities))
+            if roster is not None and _source_roster(root_fd,entries,socket_inventory,check,root_owner)!=roster:raise ValueError()
+            passes.append((result,identities,roster))
         if passes[0]!=passes[1]:raise ValueError()
         check()
         return dict(account=account,required_files=passes[1][0],stable_across_reads=True,
+                    regular_file_coverage_verified=socket_inventory is not None,
                     inventory_complete=False,recovery_verified=False,execution_authorized=False)
     except Exception:
         raise RecoveryManifestError('Private recovery source unavailable or changed') from None

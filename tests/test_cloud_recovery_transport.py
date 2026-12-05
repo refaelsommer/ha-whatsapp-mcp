@@ -59,7 +59,7 @@ class RecoveryTransportTests(unittest.TestCase):
             maintenance_cycle_digest='c'*64, observed_at=int(time.time()),
             required_files={'data/'+p: ({'absent': True} if v['optional'] else dict(size=0, sha256='e'*64))
                             for p,v in source._catalog['inventory'].items()},
-            stable_across_reads=True, inventory_complete=False, recovery_verified=False, execution_authorized=False)
+            stable_across_reads=True, regular_file_coverage_verified=True, inventory_complete=False, recovery_verified=False, execution_authorized=False)
 
     def test_tls_all_roles_roundtrip_retry_release_shutdown(self):
         with patch.object(AccountRecoverySource, '__call__', self.fixture):
@@ -105,12 +105,13 @@ class RecoveryTransportTests(unittest.TestCase):
         owner, rpc, client, _ = self.binding()
         with patch.object(AccountRecoverySource, '__call__', self.fixture):
             job = client.begin('b'*32, 'c'*64)['job_id']; owner._active.join(1)
-        for mode in ('cycle', 'age', 'path', 'absence', 'legacy_inventory', 'old_contract', 'inventory_digest', 'job'):
+        for mode in ('cycle', 'age', 'path', 'absence', 'legacy_inventory', 'old_contract', 'inventory_digest', 'coverage', 'job'):
             def transport(token, raw):
                 reply = json.loads(rpc.call(token, raw)); manifest = reply['data']['manifest']
                 if mode == 'cycle': manifest['maintenance_cycle_digest'] = 'd'*64
                 elif mode == 'age': manifest['observed_at'] = 0
                 elif mode == 'path': manifest['required_files']['data/foreign'] = {'absent': True}
+                elif mode == 'coverage':manifest['regular_file_coverage_verified']=False
                 elif mode == 'old_contract':manifest.pop('inventory_digest')
                 elif mode == 'inventory_digest':manifest['inventory_digest']='0'*64
                 elif mode == 'legacy_inventory':

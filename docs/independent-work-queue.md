@@ -2345,3 +2345,21 @@ Python 3.14; backup suite: 33 tests, 32 passes/one Linux skip; two package tests
 Native capacity run `47500150244` passed both architectures. Restored account
 identity, semantic recovery/replay safety, final preflight/activation and production
 acceptance remain open. No live changes or Home Assistant notifications occurred.
+
+
+### Canonical managed journals through encrypted archive workers
+
+Extended the pinned SecureTar native fixture with actual owner-created maintenance
+journals for all three accounts, each retaining a synthetic unknown work record.
+Canonical paths trigger schema/account checks through the archive parser and hard-
+limited child across plain/v2/v3 compressed/uncompressed formats. A swapped-account
+journal has a recomputed matching hash and is expected to fail both direct and
+child verification, isolating the account-binding requirement. Source fixture
+directories are removed before archive reads; final fixture cleanup still checks
+that no extracted database or unexpected file remains.
+
+Fixture syntax and 32 local backup tests pass (one Linux-only skip). Actual new
+SecureTar matrix execution is pending; do not count fixture additions as passes.
+Referential-integrity native run `47500229825` passed both architectures. Pending
+WhatsApp interoperation and final recovery/preflight/activation requirements remain.
+No live calls, permission changes or Home Assistant notifications occurred.

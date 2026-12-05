@@ -25,13 +25,14 @@ ROLES=('person-a','person-b','gateway')
 PASSWORD='synthetic-fixture-password-only'
 
 
-def create(path,payload,*,protected,compressed,cipher=3,file_mode=0o600):
+def create(path,payload,*,protected,compressed,cipher=3,file_mode=0o600,member_path='data/fixture.bin'):
     with SecureTarArchive(path,'w',password=PASSWORD if protected else None,create_version=cipher) as outer:
         for role in ROLES:
             name=role+'.tar'+('.gz' if compressed else '')
             with outer.create_tar('./'+name,gzip=compressed) as inner:
-                member=tarfile.TarInfo('./data/fixture.bin');member.size=len(payload);member.mode=file_mode
-                inner.addfile(member,io.BytesIO(payload))
+                data=payload[role] if type(payload) is dict else payload
+                member=tarfile.TarInfo('./'+member_path);member.size=len(data);member.mode=file_mode
+                inner.addfile(member,io.BytesIO(data))
         metadata=json.dumps(dict(version=2,slug='fixture',type='partial',name='Synthetic only',
             date='2026-12-05T00:00:00Z',protected=protected,compressed=compressed,
             addons=[dict(slug=role,version='fixture') for role in ROLES])).encode()
@@ -171,6 +172,43 @@ def main():
         for role in ROLES:required[role]['data/fixture.bin']['sha256']=hashlib.sha256(damaged_sqlite).hexdigest()
         denied(path,password=PASSWORD,required_files=required)
         print('In-memory SQLite integrity: closed WAL headers, required sidecar absences, corrupt page denial and bounded worker equality PASS')
+        # Canonical journal paths select schema/account verification inside the
+        # archive parser, including the hard-limited child, not only unit helpers.
+        from cloud_maintenance_gate import MaintenanceGate
+        from cloud_backup_worker import BackupWorkerError
+        managed_payloads={}
+        with tempfile.TemporaryDirectory(prefix='synthetic-journal-sources-') as source_directory:
+            for role in ROLES:
+                source=Path(source_directory)/role
+                owner=MaintenanceGate(source,role,initialize=True)
+                try:
+                    with owner.db:
+                        owner.db.execute("INSERT INTO work VALUES ('fixture','fixture','unknown',NULL,NULL,NULL)")
+                finally:owner.close()
+                managed_payloads[role]=(source/'maintenance.sqlite3').read_bytes()
+        journal_path='data/cloud-maintenance/gate/maintenance.sqlite3'
+        def journal_required(payloads):
+            return {role:{journal_path:dict(size=len(data),sha256=hashlib.sha256(data).hexdigest(),sqlite=True),
+                          **{journal_path+suffix:{'absent':True} for suffix in ('-wal','-shm','-journal')}}
+                    for role,data in payloads.items()}
+        for mode,protected,cipher in (('plain',False,3),('v2',True,2),('v3',True,3)):
+            for compressed in (False,True):
+                path=root/('managed-'+mode+str(compressed)+'.tar')
+                create(path,managed_payloads,protected=protected,compressed=compressed,cipher=cipher,member_path=journal_path)
+                required=journal_required(managed_payloads)
+                report=verify(path,password=PASSWORD if protected else None,required_files=required)
+                worker=verify_backup_in_worker(path,'fixture',bindings,hashlib.sha256(path.read_bytes()).hexdigest(),
+                    password=PASSWORD if protected else None,required_files=required)
+                assert report==worker and all(v['sqlite_files_verified']==1 for v in report['components'].values())
+                assert not report['recovery_verified'] and not report['plaintext_written']
+        swapped=dict(managed_payloads);swapped['person-b']=managed_payloads['person-a']
+        path=root/'managed-swapped.tar';create(path,swapped,protected=True,compressed=True,member_path=journal_path)
+        required=journal_required(swapped)  # hashes match; rejection must be account/schema validation
+        denied(path,password=PASSWORD,required_files=required)
+        try:verify_backup_in_worker(path,'fixture',bindings,hashlib.sha256(path.read_bytes()).hexdigest(),password=PASSWORD,required_files=required)
+        except BackupWorkerError:pass
+        else:raise AssertionError('Foreign-account managed journal accepted by worker')
+        print('Canonical managed archive schemas: six formats, owned worker, unknown-state retention and matching-hash foreign-account denial PASS')
         good=root/'v3-gz.tar'
         from backup_acquisition_check import check_acquisition
         check_acquisition(good,PASSWORD,bindings,source_payload=payload)
@@ -231,6 +269,8 @@ def main():
             for mode in ('plain','v2','v3') for compressed in (False,True)}
         expected|={'sqlite-'+mode+str(compressed)+'.tar'
             for mode in ('plain','v2','v3') for compressed in (False,True)}
+        expected|={'managed-'+mode+str(compressed)+'.tar' for mode in ('plain','v2','v3') for compressed in (False,True)}
+        expected|={'managed-swapped.tar'}
         expected|={'sqlite-corrupt.tar','truncated.tar','corrupted.tar','malformed.tar','bad-permissions.tar'}
         assert {p.name for p in root.iterdir()}==expected
         assert all(p.is_file() and p.suffix=='.tar' for p in root.iterdir())

@@ -1014,8 +1014,10 @@ or cloud-visible management method exists.
   cases also pass locally; Linux-only cases are not claimed as Mac acceptance.
 - [x] Implement explicit status-credential provisioning/loading and optional
   maintenance-daemon/child lifecycle wiring. Four config, seven daemon and eleven
-  supervision cases pass locally; isolated A/B assembly imports pass. Native
-  provisioned-daemon/cross-UID acceptance pending. No default activation.
+  supervision cases pass locally; isolated A/B assembly imports pass. Native run
+  `47465640941` passed four config/all eight daemon cases plus the provisioned
+  cross-UID fixture on amd64/arm64, source `59f17d0cf0794f6e112438c812042679a4b81106`.
+  No default activation.
 - [ ] Wire root observation service setup and account startup options, include
   all new private configuration in protected inventory, provision operator endpoints
   and verify deployed source coverage under explicit activation approval.

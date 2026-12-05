@@ -3008,7 +3008,9 @@ pass. No advertised image version, HA options or installed app changed.
 
 Local validation: four configuration tests, seven daemon tests (one Linux-only
 case skipped), eleven child-supervision tests and isolated A/B assembly imports
-pass. Native acceptance is pending. The cross-UID fixture now provisions separate
+pass. Native run `47465640941` passed on amd64 and arm64 for exact source
+`59f17d0cf0794f6e112438c812042679a4b81106`: four configuration tests, all eight
+daemon tests without skips and the provisioned cross-UID fixture. That fixture provisions separate
 credentials as UID 65532 and uses the actual maintenance daemon lifecycle rather
 than constructing only a stand-alone status socket. Native checks also cover
 optional status readiness/shutdown for both accounts. Parent/root observation

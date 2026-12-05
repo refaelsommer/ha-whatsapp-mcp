@@ -1132,3 +1132,7 @@ or cloud-visible management method exists.
   alongside HA bridge, packaged lifecycle and TLS composition checks.
 - [ ] Connect this transfer to trusted installer mounts and activation; the helper
   alone does not establish deployment or endpoint health.
+
+- [ ] Verify provisioned service-to-operator binding transfer through the real TLS
+  composition fixture on both native architectures. The fixture now uses generated
+  independent credentials and preservation keys before restart/drift/isolation checks.

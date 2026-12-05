@@ -5902,3 +5902,18 @@ client-binding tests executed, including seven root/TLS cases and the three new
 transfer cases for private round trips, foreign/mismatched/unsafe sources and
 changed-source rejection. HA bridge, packaged lifecycle and TLS composition
 checks also passed. No live installation was changed.
+
+
+### Provisioned binding TLS composition — native check pending
+
+The three-role remote preservation fixture now initializes each service through
+`initialize_observation`, transfers bindings through
+`initialize_clients_from_services`, reloads the operator collector and then makes
+real loopback TLS calls. It no longer hand-constructs the operator credential map.
+Each service has an independent generated HTTP token and preservation key. The
+existing restart/artifact-profile rejection, configuration comparison, drift,
+account-isolation and redaction checks exercise this provisioned chain.
+
+This is a synthetic Linux fixture with real files, TLS and maintenance gates;
+it does not install HA apps or exercise the deployed launcher. Native AMD64/ARM64
+execution is pending. Live activation and trusted mount wiring remain open.

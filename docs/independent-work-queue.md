@@ -7,6 +7,12 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Full local regression at `3488508`: 1,255 tests, 1,167 passed, 88 platform skips,
+  141.382 seconds, exit 0. Log: `/tmp/wa-resume-reconciliation-full-suite.log`.
+  This predates the listener-lifecycle change, which separately passed 20 managed
+  runtime and nine generated-entrypoint tests. Source `f1bb298` is pushed; native
+  run `47533511998` was dispatched for that change.
+
 - Private resume transport native run `47532930422` at `0ef0055` passed both
   architectures. Logs confirm the composed two-hop TLS reservation and exact
   receipt validation: `/tmp/wa-resume-transport-native-pass.log`.
@@ -26,8 +32,8 @@ no questions or blocked status while independent work remains.
   responses preserve uncertainty. All 32 local resume tests pass. Parent boot loss
   and actual worker-state reconciliation remain unfinished; no live action added.
   Source `7c1d35f` is pushed; native run `47533268584` was dispatched. Operator
-  packaging: three local passes. Full local regression is running, with output
-  at `/tmp/wa-resume-reconciliation-full-suite.log` (session `86031`).
+  packaging: three local passes. Full local regression completed successfully;
+  see the newer checkpoint above for counts and source scope.
 
 - Added opt-in `MaintenanceChild.resume_requests` binding the resume handler to
   the owned account/controller. Reads the actual held cycle around authorization

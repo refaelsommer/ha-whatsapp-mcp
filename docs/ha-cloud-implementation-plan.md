@@ -7742,3 +7742,34 @@ Source/backup composition run `47496685227` passed ARM64 and AMD64. Logs explici
 confirm actual held-source workers before/after synthetic HTTP acquisition, bounded
 archive verification and encrypted-copy cleanup. This remains synthetic evidence,
 not a live backup, complete recovery approval or deployment acceptance.
+
+
+## Owned asynchronous recovery collections — source only
+
+`RecoveryJobs` now owns bounded memory-only collections from one fixed
+`AccountRecoverySource`. Begin returns a job ID immediately; status, result and
+release are separate local methods. One collection can run at a time. A request key
+reuses the same job within its TTL only for the same expected maintenance-cycle
+digest; conflicting retries fail. Up to 16 retained jobs/tombstones preserve retry
+semantics, with no capacity eviction that silently reruns a request.
+
+Results require the exact account/profile/cycle, a fresh timestamp, exact reviewed
+path set, valid content facts, and no fabricated absence for a required file. They
+are copied on return. A timer autonomously expires private results and cancels
+running work even without polling. Release is repeatable and stops running work;
+late/cancelled results cannot repopulate storage. Unknown/foreign owner job IDs
+return generic errors. Jobs are intentionally memory-only reads: restart loses
+results rather than restoring authority or replaying work.
+
+Close rejects new work, clears results, signals owned workers, cancels timers and
+joins all owned threads within its bound. Failed shutdown retains ownership for
+another close attempt; it does not pretend cleanup completed or admit replacements.
+No listener, public tool, credentials, permission or live call was introduced.
+Private transport/service lifetime wiring and operator aggregation remain open.
+
+Eight local lifecycle tests and two package tests pass. Coverage includes identical
+retries, in-flight exclusion, capacity tombstones, copy isolation, cycle mismatch,
+stale/foreign-path results, autonomous running/ready expiry, repeated release,
+foreign jobs and incomplete-shutdown retry. Source callbacks are synthetic in these
+owner tests; previous child-process tests separately establish worker cancellation.
+Native job-owner validation is added and pending.

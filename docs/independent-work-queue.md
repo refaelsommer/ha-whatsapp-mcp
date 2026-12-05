@@ -1981,3 +1981,10 @@ exit wait; account recovery propagates stop events and discards cancelled result
 Local child-process tests pass; native cancellation is pending. Full synthetic
 held-source/archive/cleanup integration passed both architectures in `47496685227`.
 Asynchronous service wiring and final recovery/installer integration remain open.
+
+
+Recovery collection now has an asynchronous memory-only owner with one active
+worker, bounded retry history, autonomous expiry and joined cancellation/close.
+[Lifecycle contract](ha-cloud-implementation-plan.md#owned-asynchronous-recovery-collections--source-only).
+Eight local lifecycle and two package tests pass; native checks pending. Private
+transport/service wiring and final installer/recovery composition remain unfinished.

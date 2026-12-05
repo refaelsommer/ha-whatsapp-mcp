@@ -1951,3 +1951,10 @@ implemented for A/B and gateway; [scope](cloud-recovery-layout.md#implemented-so
 Fourteen local recovery cases pass with one Linux skip, plus two package cases.
 Actual source worker acceptance passed both architectures in `47495606721`.
 Inventory/SQLite native checks and final recovery/installer composition remain.
+
+
+Native SQLite functional checks passed before an outdated fixture file-count
+assertion failed. Exact expected-name verification and explicit source-fixture
+cleanup now replace the old count; [details](ha-cloud-implementation-plan.md#sqlite-native-fixture-final-file-assertion-correction).
+Homebrew Python 3.14 also passes both actual local SQLite tests. Fresh native
+acceptance remains required. No live access or notification changes.

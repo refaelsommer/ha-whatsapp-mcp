@@ -152,6 +152,8 @@ def main():
         database.execute("INSERT INTO fixture VALUES ('synthetic only')")
         database.commit();database.close()
         sqlite_payload=db_path.read_bytes()
+        assert not any(Path(str(db_path)+suffix).exists() for suffix in ('-wal','-shm','-journal'))
+        db_path.unlink()
         for mode,protected,cipher in (('plain',False,3),('v2',True,2),('v3',True,3)):
             for compressed in (False,True):
                 path=root/('sqlite-'+mode+str(compressed)+'.tar')
@@ -217,8 +219,14 @@ def main():
         os.link(good,alias)
         denied(good,password=PASSWORD)
         alias.unlink()
-        # The fixture never extracts plaintext contents into the filesystem.
-        assert len(list(root.iterdir()))==9
+        # Only explicitly created archive fixtures remain. The SQLite source
+        # fixture is already removed; the verifier must never extract a database.
+        expected={mode+('-gz' if compressed else '')+'.tar'
+            for mode in ('plain','v2','v3') for compressed in (False,True)}
+        expected|={'sqlite-'+mode+str(compressed)+'.tar'
+            for mode in ('plain','v2','v3') for compressed in (False,True)}
+        expected|={'sqlite-corrupt.tar','truncated.tar','corrupted.tar','malformed.tar'}
+        assert {p.name for p in root.iterdir()}==expected
         assert all(p.is_file() and p.suffix=='.tar' for p in root.iterdir())
     assert not root.exists()
     print('Bound backup process: plain/v2/v3 profiles match in hard-limited worker PASS')

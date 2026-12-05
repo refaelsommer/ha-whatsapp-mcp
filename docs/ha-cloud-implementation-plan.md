@@ -7632,3 +7632,25 @@ confirm actual child/private-status-owner hashing and active-supervision rejecti
 and parent-directory replacement denial. No live files or configuration were read.
 Database integrity run `47496058009` and the new inventory validation are pending.
 Full recovery and installer readiness are not established by these component tests.
+
+
+## SQLite native fixture final-file assertion correction
+
+Native run `47496058009` passed the actual in-memory SQLite/closed-WAL-header,
+corrupt-page and worker-equality checks on both architectures, then failed the
+fixture's old fixed count of nine output archives. The new SQLite cases intentionally
+create additional archive fixtures. The check now compares their exact expected
+names, and the synthetic source SQLite file is explicitly removed after confirming
+that its sidecars disappeared on close. Unexpected extracted files remain a failure;
+the assertion was not removed or weakened into a minimum-count check.
+
+The default Mac `python3` lacks serialization, but an explicit Homebrew Python 3.14
+was discovered. Both real SQLite tests pass under that interpreter. The recovery
+subset also passes there (15 cases, one Linux-only skip). The complete native suite
+still requires a fresh pass after this fixture correction; the earlier run is not
+recorded as overall success. No live databases or backups were accessed.
+
+A synthetic size check of the complete current source-selection roster produced
+115 manifest entries and a 13,770-byte backup-worker request with short fixture
+metadata. This fits the existing 16 KiB cap; callers still must honor that cap for
+longer metadata/passwords rather than truncating a recovery inventory.

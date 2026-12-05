@@ -60,17 +60,22 @@ verification. Local SQLite/manifest/worker suites passed 30 tests (one skip);
 matching/foreign identity through encrypted archive and bounded worker passed
 both architectures in `47511199193` at `9868255`. Private reviewed device maps
 now propagate through approved recovery sessions and both source observations;
-16 local collection/session tests pass. This does not attest the binding source
+16 local collection/session tests pass, and native run `47511393609` at
+`1c53151` passed both architectures with the frozen-map and two-observation tests
+executed. This does not attest the binding source
 or certify recovery. The archive now emits an identifier-free identity-check
 count, validated by the parent against the private request, and rejects duplicate
 account device identities. Local backup suites passed 36 tests (one skip); these
-new report checks need native acceptance.
+new report checks are running in `47511607478` at `62a789a`.
 
 Recovery remains incomplete: source/account identity, complete restored inventory,
 UID/GID semantics, unknown-write protection and fresh held-state evidence must
 support the final preflight. Native archive/SQLite checks are not complete restore
 certification. Actual Pi cleanup/failure evidence and all live acceptance gates
-still require appropriately scoped approval.
+still require appropriately scoped approval. The archive currently permits extra
+regular files outside the requested manifest, so required-content success is not
+complete data inventory evidence. Strict archive coverage must be paired with a
+complete source roster; unknown files cannot be silently ignored.
 
 Current candidate runtime: both generated parents supervise controller,
 publisher, media and backend behind the default-off maintenance switch. Shutdown

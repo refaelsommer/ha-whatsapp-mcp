@@ -231,3 +231,22 @@ identity-bound request. Parent and worker must come from the same reviewed code
 bundle. A manifest that requests the same device for both accounts is rejected.
 The local backup suites passed 36 tests (one platform skip); the new report-counter
 and duplicate-device checks still require native acceptance.
+
+
+Native collection run `47511393609`, exact source
+`1c531512ad83a59b794f3b3a1230075935654119`, passed both architectures. The executed
+checks include copying the private reviewed device map before source jobs and
+carrying the same values across both approved backup observations. The subsequent
+explicit-result-count change is a separate run (`47511607478`) and remains pending.
+
+### Remaining inventory gate
+
+The current archive reader verifies every requested file but permits additional
+regular files. Therefore `required_content_verified` is not complete `/data`
+coverage. A final recovery preflight must distinguish requested-content checks
+from complete inventory verification: reject unreviewed data files, retain all
+required sidecar absences, and compare the reviewed source roster across the
+same held backup interval. Metadata outside `/data` needs its own binding; an
+archive file-count equality alone cannot authenticate the source or certify all
+restored directory ownership/modes. No unknown file should be silently ignored,
+removed or added to a trusted exclusion list. This gate remains unimplemented.

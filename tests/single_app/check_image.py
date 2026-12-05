@@ -18,8 +18,8 @@ def wait_for_database(path):
     while time.monotonic() < deadline:
         if path.exists():
             with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)) as db:
-                if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
-                              "AND name='whatsmeow_device'").fetchone():
+                if db.execute("SELECT count(*) FROM sqlite_master WHERE type='table' "
+                              "AND name IN ('whatsmeow_device','reactions')").fetchone() == (2,):
                     return
         time.sleep(.1)
     raise AssertionError('Packaged worker did not initialize the WhatsApp database')

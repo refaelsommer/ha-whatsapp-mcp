@@ -618,3 +618,13 @@ This is test-only restoration of generated fixtures, not a production restore AP
 HA Supervisor restore, or proof of durable WhatsApp/SQLite recovery. Production
 `recovery_verified` and execution flags remain false. Syntax validation passed;
 execution requires the pinned native Linux/root/SecureTar workflow.
+
+The first restoration run `47516671579` failed in the fixture's outer-name
+assertion: pinned SecureTar writes component names without `./`, while the manual
+backup metadata member retains it. A local reproduction using SecureTar 2026.10.0
+confirmed those exact names. The fixture now normalizes one optional leading
+`./`, rejects duplicate normalized names and non-regular outer members, and still
+requires exactly the generated fixture inventory. The restored payload round trip
+passed locally with the current UID; root/service ownership and full source
+comparison require the corrected native rerun. This was a fixture defect, not a
+runtime or published-image change.

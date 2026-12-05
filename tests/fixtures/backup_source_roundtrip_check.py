@@ -32,12 +32,16 @@ def restore_fixture(archive, destination):
     """
     destination.mkdir(mode=0o700)
     with tarfile.open(archive, 'r:') as outer:
-        members={member.name:member for member in outer}
-        assert set(members)=={'./backup.json',*(f'./{r}.tar.gz' for r in ROLES)}
+        members={}
+        for member in outer:
+            name=member.name.removeprefix('./')
+            assert name not in members and member.isfile()
+            members[name]=member
+        assert set(members)=={'backup.json',*(f'{r}.tar.gz' for r in ROLES)}, set(members)
         for role in ROLES:
             component=destination/role;component.mkdir(mode=0o700)
             seen=set();directories=[]
-            with SecureTarFile(fileobj=outer.extractfile(members[f'./{role}.tar.gz']),
+            with SecureTarFile(fileobj=outer.extractfile(members[f'{role}.tar.gz']),
                                gzip=True,password=PASSWORD) as inner:
                 for member in inner:
                     assert member.name in ('./data','./data/empty','./data/fixture.bin')

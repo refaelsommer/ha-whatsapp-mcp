@@ -173,7 +173,7 @@ def main():
         print('In-memory SQLite integrity: closed WAL headers, required sidecar absences, corrupt page denial and bounded worker equality PASS')
         good=root/'v3-gz.tar'
         from backup_acquisition_check import check_acquisition
-        check_acquisition(good,PASSWORD,bindings)
+        check_acquisition(good,PASSWORD,bindings,source_payload=payload)
         for truncated in (False,True):
             target=root/('truncated.tar' if truncated else 'corrupted.tar')
             damage(good,target,truncate=truncated)

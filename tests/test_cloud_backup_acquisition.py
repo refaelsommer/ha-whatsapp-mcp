@@ -21,7 +21,7 @@ class AcquisitionTests(unittest.TestCase):
         self.bound={r:dict(slug=r,version='fixture') for r in ('person-a','person-b','gateway')}
         self.metadata=dict(protected=True,size_bytes=len(self.payload),metadata_digest='a'*64,observed_at=1)
         self.calls=[]
-    def run_review(self, *, fail=None,required=None):
+    def run_review(self, *, fail=None,required=None,source=None):
         outer=self
         class Download:
             def __init__(self,*args,**kwargs):outer.calls.append(('download_init',args,kwargs))
@@ -41,7 +41,7 @@ class AcquisitionTests(unittest.TestCase):
         if fail=='drift':snapshots[1]['metadata_digest']='b'*64
         if fail=='unprotected':snapshots[0]['protected']=False
         with patch('cloud_backup_acquisition.SupervisorBackupReviewTransport'),patch('cloud_backup_acquisition.collect_backup_review',side_effect=snapshots),patch('cloud_backup_acquisition.SupervisorBackupDownloadTransport',Download),patch('cloud_backup_acquisition.verify_backup_in_worker',verify):
-            return acquire_backup_review('x'*32,'fixture',self.bound,directory=self.root,location=None,created_after=1,created_before=2,password='synthetic-password',required_files=required)
+            return acquire_backup_review('x'*32,'fixture',self.bound,directory=self.root,location=None,created_after=1,created_before=2,password='synthetic-password',required_files=None if source else required,source_manifest=source)
     def assert_clean(self):
         self.assertEqual([p.name for p in self.root.iterdir()],['.backup-review.lock'])
     def test_composes_hash_binding_and_removes_success_copy(self):
@@ -55,6 +55,36 @@ class AcquisitionTests(unittest.TestCase):
         self.assertTrue(result['required_content_verified']);self.assertFalse(result['recovery_verified'])
         with self.assertRaises(BackupAcquisitionError):self.run_review(required=required,fail='content_evidence')
         self.assert_clean()
+
+    def test_fresh_source_manifest_brackets_acquisition_and_detects_drift(self):
+        import copy
+        required={r:{'data/state':dict(size=1,sha256='a'*64),'data/state-wal':{'absent':True}} for r in self.bound}
+        calls=[]
+        def source():calls.append(True);return copy.deepcopy(required)
+        result=self.run_review(required=required,source=source)
+        self.assertEqual(calls,[True,True]);self.assertTrue(result['source_content_stable'])
+        self.assertFalse(result['source_authenticated']);self.assertFalse(result['recovery_verified'])
+        self.assert_clean()
+        for change in ('hash','absence','unavailable'):
+            calls.clear()
+            def drift():
+                calls.append(True);value=copy.deepcopy(required)
+                if len(calls)==2:
+                    if change=='hash':value['person-b']['data/state']['sha256']='b'*64
+                    elif change=='absence':value['person-b']['data/state-wal']=dict(size=1,sha256='b'*64)
+                    else:raise ValueError('PRIVATE source failure')
+                return value
+            with self.subTest(change=change),self.assertRaises(BackupAcquisitionError):
+                self.run_review(required=required,source=drift)
+            self.assert_clean()
+
+    def test_conflicting_source_manifest_inputs_deny_before_io(self):
+        with patch('cloud_backup_acquisition.SupervisorBackupReviewTransport') as transport:
+            with self.assertRaises(BackupAcquisitionError):
+                acquire_backup_review('x'*32,'fixture',self.bound,directory=self.root,location=None,
+                    created_after=1,created_before=2,password='fixture',required_files={},source_manifest=lambda:{})
+            transport.assert_not_called()
+            self.assertEqual(list(self.root.iterdir()),[])
 
     def test_removes_partial_worker_and_metadata_failures(self):
         for failure in ('download','worker','drift','unprotected'):

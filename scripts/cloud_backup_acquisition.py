@@ -122,12 +122,16 @@ def private_backup_stage(directory):
 
 
 def acquire_backup_review(token, backup_slug, bindings, *, directory, location,
-                          created_after, created_before, password,required_files=None):
+                          created_after, created_before, password,required_files=None,source_manifest=None):
     """Read one explicitly selected protected copy and return evidence after cleanup.
 
     Requires operator-approved backup-read/key access. Internal HTTP and a hash
     do not authenticate the server; trusted provisioning remains a separate gate.
     Normal errors are redacted, and no result returns until staging is removed.
+    Optional source_manifest is a trusted bounded fresh provider, never request
+    data. It brackets acquisition with matching source contents/absences. Source
+    authentication, approved cycle continuity and complete inventory are separate
+    gates: byte stability alone cannot certify recovery or authorize changes.
     """
     try:
         if type(password) is not str or not 0 < len(password) <= 4096:
@@ -136,7 +140,11 @@ def acquire_backup_review(token, backup_slug, bindings, *, directory, location,
         # substitute a different account/version between review and verification.
         import copy
         bound = copy.deepcopy(bindings)
-        required=_required_files(required_files)
+        if source_manifest is not None and (not callable(source_manifest) or required_files is not None):raise ValueError()
+        # The trusted provider must perform bounded fresh source collection. A
+        # caller-selected JSON manifest is never silently treated as live state.
+        required=_required_files(source_manifest() if source_manifest is not None else required_files)
+        if source_manifest is not None and required is None:raise ValueError()
         metadata_io = SupervisorBackupReviewTransport(token, backup_slug)
         def review():
             return collect_backup_review(metadata_io, backup_slug, bound, location=location,
@@ -153,6 +161,7 @@ def acquire_backup_review(token, backup_slug, bindings, *, directory, location,
             verified = verify_backup_in_worker(path, backup_slug, bound,
                 copied['archive_sha256'], password=password,required_files=required)
             after = review()
+            if source_manifest is not None and _required_files(source_manifest())!=required:raise ValueError()
             if (verified.get('required_content_verified',False) is not (required is not None)
                     or before['metadata_digest'] != after['metadata_digest']
                     or verified['archive_bytes'] != before['size_bytes']
@@ -164,7 +173,8 @@ def acquire_backup_review(token, backup_slug, bindings, *, directory, location,
                 archive_bytes=verified['archive_bytes'], components=verified['components'],
                 authenticated_encryption_verified=verified['authenticated_encryption_verified'],
                 source_authenticated=False, recovery_verified=False, execution_authorized=False,
-                temporary_copy_removed=True, plaintext_written=False,required_content_verified=required is not None)
+                temporary_copy_removed=True, plaintext_written=False,required_content_verified=required is not None,
+                source_content_stable=source_manifest is not None)
         return result
     except Exception:
         raise BackupAcquisitionError('Bound backup acquisition unavailable or inconsistent') from None

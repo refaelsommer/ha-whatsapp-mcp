@@ -7654,3 +7654,33 @@ A synthetic size check of the complete current source-selection roster produced
 115 manifest entries and a 13,770-byte backup-worker request with short fixture
 metadata. This fits the existing 16 KiB cap; callers still must honor that cap for
 longer metadata/passwords rather than truncating a recovery inventory.
+
+
+## Fresh source manifests around backup acquisition — source only
+
+`acquire_backup_review` now optionally accepts a trusted bounded `source_manifest`
+provider instead of caller-supplied `required_files`; the inputs are mutually
+exclusive. The provider runs before archive acquisition and again after archive
+verification and metadata recheck. Exact content/absence requirements must remain
+identical. Source failure, hash drift or a newly present sidecar rejects the review,
+and the encrypted temporary copy is still removed before return/error propagation.
+No manifest is persisted or included in the public result.
+
+The result distinguishes `source_content_stable=true` from a static manifest check.
+This does not authenticate the provider or certify complete inventory, approved
+cycle continuity or restore compatibility. All existing source/recovery/execution
+authority flags remain false. The provider is internal trusted code, not request
+JSON, and must have owned bounded I/O. This long preparation operation is not a
+fresh executor preflight result or automatic rollout trigger.
+
+Local backup checks: 27 cases, 26 passed/one Linux skip; two package tests pass.
+Tests cover two fresh calls, content/absence changes, provider failure, conflicting
+inputs before I/O and cleanup after denial. Native archive acquisition now composes
+three real private status owners and source-manifest child workers with synthetic
+HTTP archive download, actual archive worker and cleanup; all three sources are
+collected both before and after. That integration run is pending. No live sources,
+backups, permissions, deployments or notifications were accessed/changed.
+
+The preceding full local regression completed: 988 cases, 915 passed and 73
+environment-dependent skips. Source changes in this section have their targeted
+checks above and await the next complete/native regression.

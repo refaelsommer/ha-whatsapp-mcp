@@ -1958,3 +1958,11 @@ assertion failed. Exact expected-name verification and explicit source-fixture
 cleanup now replace the old count; [details](ha-cloud-implementation-plan.md#sqlite-native-fixture-final-file-assertion-correction).
 Homebrew Python 3.14 also passes both actual local SQLite tests. Fresh native
 acceptance remains required. No live access or notification changes.
+
+
+Backup acquisition now brackets archive verification with matching fresh source
+manifests, denying drift and cleaning temporary copies on failure. [Integration
+contract](ha-cloud-implementation-plan.md#fresh-source-manifests-around-backup-acquisition--source-only).
+Local backup checks pass (27 cases, one skip), plus package checks. Native full
+held-source-worker/archive/cleanup composition is pending; this is preparation,
+not recovery approval or final installer readiness.

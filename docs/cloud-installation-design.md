@@ -3983,8 +3983,8 @@ and receive separate acceptance coverage. No live configuration changed.
 ## Independent committed-consent reader — source only
 
 `StandbyConsentReader` checks the operator's existing private journal using a
-separate SQLite `mode=ro` connection with `query_only` and untrusted schema
-execution disabled. It never takes the dispatch thread's Python journal lock,
+separate SQLite `mode=ro` connection with `query_only=ON` and
+`trusted_schema=OFF`. It never takes the dispatch thread's Python journal lock,
 creates tables/files, records approval or changes an intent. It belongs in the
 trusted operator environment; no journal is mounted into a WhatsApp container.
 
@@ -4007,7 +4007,9 @@ on another thread while holding its journal lock, all three roles, exact request
 binding, revocation, uncommitted visibility, storage/owner changes and timeout.
 Database bytes and modification time remain unchanged by the read.
 
-Native validation of this reader is pending. The authenticated callback protocol,
+Native run `47485072129` is validating reader source
+`47d2c7a72d6ff4823da7edf19205df84e3215451` on ARM64 and AMD64; results are pending.
+The authenticated callback protocol,
 response freshness/expiry checks, server lifecycle, credential distribution and
 HA operator composition remain required before activation. This reader alone is
 not a remotely callable authorization service and does not authorize deployment.

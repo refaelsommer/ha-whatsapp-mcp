@@ -33,12 +33,16 @@ class ObservationTransport:
         except Exception:
             raise AccountObservationError('Invalid private observation transport binding') from None
 
+    def _validate_request(self, body):
+        value = _decode(body)
+        if (type(value) is not dict or set(value) != {'operation', 'nonce'}
+                or value['operation'] != 'observe' or not _hex(value['nonce'], 32)):
+            raise ValueError()
+
     def __call__(self, token, body):
         try:
-            value = _decode(body)
-            if (not _token(token) or type(value) is not dict or set(value) != {'operation', 'nonce'}
-                    or value['operation'] != 'observe' or not _hex(value['nonce'], 32)):
-                raise ValueError()
+            if not _token(token):raise ValueError()
+            self._validate_request(body)
         except Exception:
             raise AccountObservationError('Invalid private observation request') from None
         deadline = time.monotonic() + self._timeout

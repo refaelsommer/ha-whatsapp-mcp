@@ -1452,9 +1452,50 @@ failed acknowledgement and wrong-profile startup), five gateway assembly tests
 (with/without panel, observer loss, wrong profile and status denial during
 cleanup), fourteen parent-handler tests and fifteen managed-runtime tests passed.
 The final full local regression passed: 850 tests, 813 passed and 37 Linux/root
-fixture skips. Native run `47483070905` is validating lifecycle source
-`4fe848b21a14c7b7b5b1b49e87351c9b1571172f` on ARM64 and AMD64; results remain
-pending. Trusted transport,
+fixture skips. Native run `47483070905` passed on ARM64 and AMD64 for lifecycle source
+`4fe848b21a14c7b7b5b1b49e87351c9b1571172f`. Logs verify generated A/B
+acknowledgement handling, wrong-profile/closed-handler rejection and gateway
+held-state lifecycle (including both panel profiles). Trusted transport,
 credential provisioning, current authorization-provider composition and actual
 HA activation are still required. Existing installed images, tunnels, recipient
 permissions and expired live scopes are unchanged.
+
+
+## Private standby HTTPS transport — source only
+
+`cloud_standby_transport` adds an explicit private-IP HTTPS endpoint at
+`/internal/parent-standby`, separate from the read-only observation route.
+`StandbyServer` accepts only a `ParentStandbyRequests` handler; its independent
+control token cannot be substituted by the observation token. Stopping the
+listener closes that handler after confirmed listener shutdown. Construction
+neither starts a listener nor records permission.
+
+`StandbyTransport` reuses the bounded TLS/framing implementation: explicit CA,
+TLS 1.2 minimum, IP literals only, no system trust, redirects, encodings, chunked
+responses or automatic retries. Standby restricts destinations to private or
+loopback unicast addresses. Responses are limited to 16 KiB and the entire
+transport exchange has a maximum four-second deadline. The listener uses the
+existing two-second socket bound and one-request-at-a-time ownership; the supplied
+authorization provider must itself be bounded.
+
+Trusted operator composition creates `StandbyClient(account, profile_digest,
+control_token, transport)`, then explicitly calls `identity()`. This read returns
+the nonce-verified parent boot identity without requesting standby. Once bound,
+the client rejects a replacement boot instead of silently rebinding. Supply its
+`request` method and verified runtime ID to `StandbyDispatch`; the dispatcher's
+durable consent and committed-intent rules still govern every write. The client
+accepts only exact `standby`/`status` packets for its account/profile/boot and
+checks exact replies, false authority flags and a five-second exchange bound.
+No network response creates permission or a verified maintenance barrier.
+
+Nine local tests passed over real loopback TLS, covering all three roles,
+independent credentials, wrong routes/duplicate headers, pinned CA, parent
+replacement, forged replies, lost-response status recovery and a real SQLite
+intent committed before the parent authorizer runs. Seven existing transport
+and ten listener regression tests also passed. Full regression and native
+validation for this transport extension remain pending.
+
+The generated candidates package the module but do not activate it. Private
+credential/certificate provisioning, a current authorization provider, trusted
+startup/HA operator composition and approved installation remain unfinished.
+No live listener, port, tunnel, WhatsApp grant or recipient setting changed.

@@ -127,6 +127,10 @@ class _Server(http.server.HTTPServer):
 
 
 class ObservationServer:
+    # Fixed by the concrete protocol class, never by a network request.
+    RPC_TYPE = AccountObservationRPC
+    PATH = ObservationTransport.PATH
+
     def __init__(self, host, port, context, rpc):
         try:
             ip = ipaddress.ip_address(host)
@@ -134,13 +138,13 @@ class ObservationServer:
                     or type(port) is not int or not 0 <= port <= 65535
                     or type(context) is not ssl.SSLContext or context.protocol != ssl.PROTOCOL_TLS_SERVER
                     or context.minimum_version < ssl.TLSVersion.TLSv1_2
-                    or type(rpc) is not AccountObservationRPC):
+                    or type(rpc) is not self.RPC_TYPE):
                 raise ValueError()
             family = socket.AF_INET6 if ip.version == 6 else socket.AF_INET
             server_type = type('_BoundServer', (_Server,), {'address_family': family})
             server = server_type((str(ip), port), _Handler, bind_and_activate=False)
             server.context, server.rpc = context, rpc
-            server.route = ObservationTransport.PATH
+            server.route = self.PATH
             server.stopping = threading.Event()
             server.current_lock = threading.Lock()
             server.current = server.current_timer = None

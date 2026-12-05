@@ -1,0 +1,167 @@
+import http.client
+import json
+import os
+from pathlib import Path
+import shutil
+import ssl
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from unittest.mock import Mock, patch
+
+sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
+from cloud_account_observation import AccountObservationError
+from cloud_observation_server import ObservationServer
+from cloud_observation_transport import ObservationTransport
+from cloud_standby_request import ParentStandbyRequests, StandbyRequestError
+from cloud_standby_transport import StandbyClient, StandbyServer, StandbyTransport
+from cloud_standby_dispatch import StandbyDispatch
+from cloud_artifact_check import CATALOG, COMPONENTS
+from cloud_rollout_journal import RolloutJournal
+from cloud_rollout_consent import RolloutConsent
+from cloud_rollout_executor import MaintenanceApproval
+
+
+class StandbyTLSTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.temp=tempfile.TemporaryDirectory()
+        cls.cert=Path(cls.temp.name)/'cert.pem';cls.key=Path(cls.temp.name)/'key.pem'
+        fixture=os.environ.get('WA_TEST_TLS_DIRECTORY')
+        if fixture:
+            for name in ('cert.pem','key.pem'):shutil.copyfile(Path(fixture)/name,Path(cls.temp.name)/name)
+        else:
+            subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1',
+                '-keyout',str(cls.key),'-out',str(cls.cert),'-subj','/CN=local-test',
+                '-addext','subjectAltName=IP:127.0.0.1'],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+
+    @classmethod
+    def tearDownClass(cls):cls.temp.cleanup()
+
+    def server(self, role='person-a', authorize=None):
+        auth=authorize if authorize is not None else Mock(return_value=True)
+        parent=ParentStandbyRequests(role,'a'*64,'c'*32,'o'*32,auth)
+        context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.minimum_version=ssl.TLSVersion.TLSv1_2;context.load_cert_chain(self.cert,self.key)
+        server=StandbyServer('127.0.0.1',0,context,parent)
+        self.addCleanup(server.close);server.start();server.check()
+        url='https://127.0.0.1:'+str(server.address[1])+StandbyTransport.PATH
+        return parent,server,url,auth
+
+    def client(self,url,role='person-a',token='c'*32,profile='a'*64,**kwargs):
+        return StandbyClient(role,profile,token,StandbyTransport(url,self.cert.read_text(),**kwargs))
+
+    def request(self,identity,operation='standby'):
+        return dict(operation=operation,nonce='0'*32,account=identity['account'],profile_digest='a'*64,
+            runtime_id=identity['runtime_id'],request_id='fixture_request',approval_id='fixture_approval',plan_fingerprint='b'*64)
+
+    def test_all_roles_tls_identity_request_hold_status_and_close(self):
+        for role in COMPONENTS:
+            parent,server,url,auth=self.server(role)
+            client=self.client(url,role);identity=client.identity()
+            auth.assert_not_called();self.assertFalse(parent.event.is_set())
+            request=self.request(identity)
+            self.assertEqual(client.request(request)['phase'],'requested')
+            self.assertEqual(client.request(request)['phase'],'requested');auth.assert_called_once()
+            parent.mark_held();status=client.request(dict(request,operation='status'))
+            self.assertEqual(status['phase'],'held');self.assertFalse(status['execution_authorized'])
+            server.close()
+            with self.assertRaises(StandbyRequestError):client.request(dict(request,operation='status'))
+            self.assertTrue(parent.event.is_set())
+
+    def test_observation_token_foreign_accounts_profiles_and_path_are_denied(self):
+        parent,server,url,auth=self.server()
+        for kwargs in ({'token':'o'*32},{'token':'x'*32},{'role':'person-b'},{'profile':'b'*64}):
+            with self.assertRaises(StandbyRequestError):self.client(url,**kwargs).identity()
+        with self.assertRaises(StandbyRequestError):self.client(url.replace(StandbyTransport.PATH,ObservationTransport.PATH))
+        with self.assertRaises(AccountObservationError):ObservationServer('127.0.0.1',0,server._server.context,parent)
+        auth.assert_not_called();self.assertFalse(parent.event.is_set())
+
+    def test_exact_headers_and_wrong_endpoint_never_authorize(self):
+        parent,server,url,auth=self.server();identity=self.client(url).identity()
+        body=json.dumps(self.request(identity)).encode()
+        context=ssl.create_default_context(cadata=self.cert.read_text())
+        for route,duplicate in [(ObservationTransport.PATH,False),(StandbyTransport.PATH,True)]:
+            conn=http.client.HTTPSConnection('127.0.0.1',server.address[1],context=context,timeout=2)
+            try:
+                conn.putrequest('POST',route);conn.putheader('Content-Type','application/json')
+                conn.putheader('Content-Length',str(len(body)));conn.putheader('Authorization','Bearer '+'c'*32)
+                if duplicate:conn.putheader('Authorization','Bearer '+'c'*32)
+                conn.endheaders(body);response=conn.getresponse();self.assertEqual(response.status,403);response.read()
+            finally:conn.close()
+        auth.assert_not_called();self.assertFalse(parent.event.is_set())
+
+    def test_client_requires_identity_and_rejects_foreign_or_extended_requests_before_io(self):
+        transport=Mock();client=StandbyClient('person-a','a'*64,'c'*32,transport)
+        with self.assertRaises(StandbyRequestError):client.request({})
+        transport.assert_not_called()
+        parent,server,url,auth=self.server();client=self.client(url);identity=client.identity()
+        for changes in ({'account':'person-b'},{'runtime_id':'f'*64},{'operation':'resume'},{'extra':'private'}):
+            with self.assertRaises(StandbyRequestError):client.request(dict(self.request(identity),**changes))
+        auth.assert_not_called();self.assertFalse(parent.event.is_set())
+
+    def test_parent_replacement_cannot_silently_rebind_client(self):
+        first=ParentStandbyRequests('person-a','a'*64,'c'*32,'o'*32,lambda _:True)
+        second=ParentStandbyRequests('person-a','a'*64,'c'*32,'o'*32,lambda _:True)
+        transport=Mock(side_effect=lambda token,raw:first.call(token,raw))
+        client=StandbyClient('person-a','a'*64,'c'*32,transport);identity=client.identity()
+        transport.side_effect=lambda token,raw:second.call(token,raw)
+        with self.assertRaises(StandbyRequestError):client.identity()
+        with self.assertRaises(StandbyRequestError):client.request(self.request(identity))
+        self.assertFalse(second.event.is_set())
+
+    def test_ca_and_public_address_checks(self):
+        parent,server,url,auth=self.server()
+        transport=StandbyTransport(url,self.cert.read_text());transport._context=ssl.create_default_context()
+        with self.assertRaises(StandbyRequestError):StandbyClient('person-a','a'*64,'c'*32,transport).identity()
+        for host in ('8.8.8.8','0.0.0.0','224.0.0.1','example.com'):
+            with self.assertRaises(StandbyRequestError):StandbyTransport('https://'+host+StandbyTransport.PATH,self.cert.read_text())
+        auth.assert_not_called()
+
+    def test_lost_response_is_reconciled_by_status_without_repeating_authorization(self):
+        release=threading.Event();self.addCleanup(release.set)
+        auth=Mock(side_effect=lambda _:(release.wait(1) and True))
+        parent,server,url,_=self.server(authorize=auth)
+        client=self.client(url,timeout=.1);identity=client.identity();request=self.request(identity)
+        try:
+            with self.assertRaises(StandbyRequestError):client.request(request)
+        finally:release.set()
+        recovery=self.client(url);self.assertEqual(recovery.identity()['runtime_id'],identity['runtime_id'])
+        self.assertEqual(recovery.request(dict(request,operation='status'))['phase'],'requested')
+        auth.assert_called_once();self.assertTrue(parent.event.is_set())
+
+    def test_real_journal_dispatch_commits_before_tls_and_does_not_resend(self):
+        with tempfile.TemporaryDirectory() as directory:
+            bundles=json.loads(CATALOG.read_text())['bundles']
+            snapshot=dict(target_bundle=bundles[-1]['id'],components={r:dict(installed_version=bundles[0]['components'][r]['version'],
+                store_version=bundles[-1]['components'][r]['version'],available=True) for r in COMPONENTS})
+            bindings={r:dict(slug='fixture_'+r,configuration_digest=str(i)*64) for i,r in enumerate(COMPONENTS)}
+            journal=RolloutJournal(Path(directory)/'journal',snapshot,bindings,'arm64')
+            try:
+                approval=MaintenanceApproval('fixture',journal.fingerprint,'recovery',900,1500,True)
+                consent=RolloutConsent(journal,clock=lambda:1000);consent.record(approval,actor_id='owner')
+                def authorize(value):
+                    import sqlite3
+                    with sqlite3.connect(Path(directory)/'journal/rollout.sqlite3') as db:
+                        row=db.execute('SELECT phase FROM standby_intents WHERE request_id=?',(value['request_id'],)).fetchone()
+                    return row==('claimed',)
+                parent,server,url,_=self.server(authorize=authorize);client=self.client(url)
+                identity=client.identity()
+                dispatcher=StandbyDispatch(journal,approval,consent,'person-a','a'*64,identity['runtime_id'],client.request)
+                self.assertEqual(dispatcher.dispatch()['phase'],'requested')
+                self.assertEqual(dispatcher.dispatch()['result'],'standby_intent_exists')
+                parent.mark_held();self.assertEqual(dispatcher.reconcile()['phase'],'held')
+                consent.revoke(approval.approval_id,actor_id='owner')
+                self.assertTrue(dispatcher.reconcile()['observed_now'])
+            finally:journal.close()
+
+    def test_forged_authority_nonce_and_late_identity_rejected(self):
+        parent=ParentStandbyRequests('person-a','a'*64,'c'*32,'o'*32,lambda _:True)
+        for changes in ({'nonce':'f'*32},{'execution_authorized':True},{'protocol':True},{'extra':'private'}):
+            def transport(token,raw):return json.dumps(dict(json.loads(parent.call(token,raw)),**changes)).encode()
+            with self.assertRaises(StandbyRequestError):StandbyClient('person-a','a'*64,'c'*32,transport).identity()
+        client=StandbyClient('person-a','a'*64,'c'*32,parent.call)
+        with patch('cloud_standby_transport.time.monotonic',side_effect=[1,7]):
+            with self.assertRaises(StandbyRequestError):client.identity()

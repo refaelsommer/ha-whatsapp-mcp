@@ -35,7 +35,7 @@ Historical entries below retain their original dates and do not renew grants.
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
 | Operator preservation source | Explicit source inventories, private-file HMAC reader, bound Supervisor snapshots, two-pass drift checks and private-stdin operator command. Full synthetic file-to-journal pipeline passed both architectures in `47441785459`; command implementation run `47442373200` passed; expanded private-stdin/key entry-point run `47442672862` passed both architectures. | Exact deployed source/profile/root bindings, actual private state and source authenticity, maintenance/recovery/health evidence and trusted rollout integration. No operator command has run against live HA. |
 | Managed-runtime candidate | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest full local Python suite: 850 total, 813 passed and 37 Linux/root fixture skips; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Approved cutover, managed activation and actual Pi/runtime coverage before claiming a held live barrier. Included in published 0.1.34 candidates; activation remains default-off. |
-| HA admin review candidate | Maintenance panel supports explicit review/status/inspection and owner approval, revocation, step execution and reconciliation through a server-bound coordinator. Inspection displays versions, configuration comparison and auto-update blockers. Owner-only standby preparation and read-only per-role status are now included; matching server/panel schemas are required. Desktop/mobile synthetic checks and native HA bridge/packaging run `47482489011` passed on both architectures. Parent lifecycle binding is newer source under validation in `47483070905`. | Trusted integration bootstrap/provider wiring, actual HA registration and UI acceptance, and approved deployment. Source implementation is not an installed setup experience. |
+| HA admin review candidate | Maintenance panel supports explicit review/status/inspection and owner approval, revocation, step execution and reconciliation through a server-bound coordinator. Inspection displays versions, configuration comparison and auto-update blockers. Owner-only standby preparation and read-only per-role status are now included; matching server/panel schemas are required. Desktop/mobile synthetic checks and native HA bridge/packaging run `47482489011` passed on both architectures. Parent lifecycle binding also passed native run `47483070905`; private standby TLS is newer source under validation. | Trusted integration bootstrap/provider wiring, actual HA registration and UI acceptance, and approved deployment. Source implementation is not an installed setup experience. |
 | Optional setup panel source | Explicit candidate-only ingress profile; fixed generic route view; supervised UID/GID 65531 with no supplementary groups/effective capabilities; private data/options prerequisite. Native identity run `47438218861`, storage-prerequisite run `47438620216` and actual private-file denial probe `47438969624` passed both architectures. | Trusted full setup observations, external coordinator/consent wiring and actual HA provisioning/ingress acceptance. No panel image published or installed. |
 | Unpublished recovery source | Authenticated ticket origin, bounded correlated inspection, explicit unknown/terminal invocation review, saved exact requests and offline resume command. The preceding native runs through `47427562450` passed; no automatic replay or admission release. | Trusted supervisor/runtime-outcome review, orphan/unattributed ticket procedures, operational recovery UI and actual Pi failure/recovery evidence. |
 | Media/storage | Synthetic round trips, local/native storage and recovery fixtures; historical 35-byte live round trips. | Progressive actual cloud transfer measurements, Pi physical cleanup/resource inspection and approved fault/restart recovery. No two-way 2 GB claim. |
@@ -6316,9 +6316,50 @@ failed acknowledgement and wrong-profile startup), five gateway assembly tests
 (with/without panel, observer loss, wrong profile and status denial during
 cleanup), fourteen parent-handler tests and fifteen managed-runtime tests passed.
 The final full local regression passed: 850 tests, 813 passed and 37 Linux/root
-fixture skips. Native run `47483070905` is validating lifecycle source
-`4fe848b21a14c7b7b5b1b49e87351c9b1571172f` on ARM64 and AMD64; results remain
-pending. Trusted transport,
+fixture skips. Native run `47483070905` passed on ARM64 and AMD64 for lifecycle source
+`4fe848b21a14c7b7b5b1b49e87351c9b1571172f`. Logs verify generated A/B
+acknowledgement handling, wrong-profile/closed-handler rejection and gateway
+held-state lifecycle (including both panel profiles). Trusted transport,
 credential provisioning, current authorization-provider composition and actual
 HA activation are still required. Existing installed images, tunnels, recipient
 permissions and expired live scopes are unchanged.
+
+
+## Private standby HTTPS transport — source only
+
+`cloud_standby_transport` adds an explicit private-IP HTTPS endpoint at
+`/internal/parent-standby`, separate from the read-only observation route.
+`StandbyServer` accepts only a `ParentStandbyRequests` handler; its independent
+control token cannot be substituted by the observation token. Stopping the
+listener closes that handler after confirmed listener shutdown. Construction
+neither starts a listener nor records permission.
+
+`StandbyTransport` reuses the bounded TLS/framing implementation: explicit CA,
+TLS 1.2 minimum, IP literals only, no system trust, redirects, encodings, chunked
+responses or automatic retries. Standby restricts destinations to private or
+loopback unicast addresses. Responses are limited to 16 KiB and the entire
+transport exchange has a maximum four-second deadline. The listener uses the
+existing two-second socket bound and one-request-at-a-time ownership; the supplied
+authorization provider must itself be bounded.
+
+Trusted operator composition creates `StandbyClient(account, profile_digest,
+control_token, transport)`, then explicitly calls `identity()`. This read returns
+the nonce-verified parent boot identity without requesting standby. Once bound,
+the client rejects a replacement boot instead of silently rebinding. Supply its
+`request` method and verified runtime ID to `StandbyDispatch`; the dispatcher's
+durable consent and committed-intent rules still govern every write. The client
+accepts only exact `standby`/`status` packets for its account/profile/boot and
+checks exact replies, false authority flags and a five-second exchange bound.
+No network response creates permission or a verified maintenance barrier.
+
+Nine local tests passed over real loopback TLS, covering all three roles,
+independent credentials, wrong routes/duplicate headers, pinned CA, parent
+replacement, forged replies, lost-response status recovery and a real SQLite
+intent committed before the parent authorizer runs. Seven existing transport
+and ten listener regression tests also passed. Full regression and native
+validation for this transport extension remain pending.
+
+The generated candidates package the module but do not activate it. Private
+credential/certificate provisioning, a current authorization provider, trusted
+startup/HA operator composition and approved installation remain unfinished.
+No live listener, port, tunnel, WhatsApp grant or recipient setting changed.

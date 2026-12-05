@@ -2682,3 +2682,30 @@ the stop waiter, repeat waiting, late-start rejection and ordinary startup racin
 shutdown. Native run `47460124052` passed on `dd4ead6` for ARM64 and AMD64,
 with explicit shutdown-barrier PASS markers in both logs. This closes
 the previous callback-tracking design gap in candidate code, not live deployment.
+
+### HA stop/unload/reload wiring (candidate, native check pending)
+
+`candidates/setup-admin/ha_integration.py` reserves one integration owner per HA
+instance before startup, installs a one-shot `EVENT_HOMEASSISTANT_STOP` listener,
+and starts through a fresh `OperatorManager`. Failed setup drains its manager
+and removes its listener/ownership. Explicit unload awaits the shared barrier
+before removing ownership; cancellation cannot allow an early replacement. A
+successful unload permits a new owner against the same durable journal, while
+repeated unload of an old owner cannot remove a newer one. HA shutdown sets a
+persistent shutdown-seen flag so the Core close phase's `not_running` state does
+not accidentally reopen admission.
+
+This follows the official [integration event guidance](https://contributors.home-assistant.io/core/integrations/events/).
+Pinned [Core 2026.12.0 shutdown](https://github.com/home-assistant/core/blob/2026.12.0/homeassistant/core.py)
+fires STOP before final-write/close and waits for tracked event tasks, with a
+100-second stop-stage timeout. This hook cannot extend that deadline or guarantee
+cleanup through blocked kernel I/O; errors/timeouts must not be represented as
+successful unload. A future config-entry implementation must retain the returned
+owner and await `async_unload` before returning unload success.
+
+A separate native fixture now covers invalid setup cleanup, duplicate-load denial,
+cancelled unload, blocked early reload, successful fresh reload, stale-owner
+unload, real `HomeAssistant.async_stop` and rejection after shutdown. Native
+results are pending. This is an uninstalled lifecycle adapter, not a configured
+integration package: trusted providers, manifest/config-entry plumbing, approved
+installation and live recovery evidence remain unfinished.

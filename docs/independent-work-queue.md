@@ -951,3 +951,6 @@ or cloud-visible management method exists.
   for both architectures, including overlapping/cancelled start/stop cases.
 - [ ] Wire the barrier into actual integration unload/HA stop and explicitly
   provision a fresh owner on reload; no installed bootstrap or stop hook yet.
+- [x] Add candidate lifecycle wiring for the actual HA STOP event and explicit
+  unload/reload ownership. Syntax checks pass; dedicated real-Core shutdown and
+  reload acceptance is pending native CI. No live integration installed.

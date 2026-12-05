@@ -5211,3 +5211,14 @@ returns, a cancelled stop waiter can reawait, late starts are denied and ordinar
 startup racing shutdown closes without registration. Existing native checks also
 passed. Integration unload/stop-event wiring, explicit reload ownership and
 trusted collector provisioning remain unfinished. No live deployment occurred.
+
+### HA stop/unload/reload adapter candidate
+
+Added `ha_integration.py` using the official one-shot STOP listener. It reserves
+ownership before startup, drains on setup failure/unload, removes listeners only
+after successful drain and allows fresh reload only afterward. A shutdown-seen
+flag denies reload during Core's later close phase. Pinned Core source confirms
+STOP precedes executor closure but has a 100-second stage timeout, so the adapter
+cannot claim unlimited/hard cleanup guarantees. A dedicated native fixture tests
+real Core shutdown and load/unload races. Results pending. Packaging, trusted
+provider configuration and approved live installation remain unfinished.

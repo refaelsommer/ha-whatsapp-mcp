@@ -1,0 +1,77 @@
+"""Actual Core STOP event + unload/reload ownership, synthetic providers only."""
+import asyncio
+import json
+from pathlib import Path
+import sys
+import tempfile
+
+sys.path[:0]=['/verification/scripts','/verification/bridge']
+from homeassistant.core import HomeAssistant, CoreState
+from cloud_artifact_check import CATALOG, COMPONENTS
+from cloud_rollout_executor import MaintenanceApproval
+from cloud_rollout_journal import RolloutJournal
+import ha_integration
+
+
+async def main():
+    with tempfile.TemporaryDirectory(prefix='ha-operator-integration-') as directory:
+        root=Path(directory);hass=HomeAssistant(directory)
+        bundles=json.loads(CATALOG.read_text())['bundles']
+        snapshot=dict(target_bundle=bundles[-1]['id'],components={r:dict(
+            installed_version=bundles[0]['components'][r]['version'],
+            store_version=bundles[-1]['components'][r]['version'],available=True) for r in COMPONENTS})
+        bindings={r:dict(slug='fixture_'+r,configuration_digest=str(i)*64) for i,r in enumerate(COMPONENTS)}
+        path=root/'journal';stage=root/'stage';stage.mkdir(mode=0o700)
+        journal=RolloutJournal(path,snapshot,bindings,'arm64')
+        approval=MaintenanceApproval('integration_fixture',journal.fingerprint,'synthetic_recovery',900,1500,True)
+        journal.close()
+        def forbidden(*args):raise AssertionError('Provider called during integration lifecycle')
+        args=dict(journal_directory=path,staging_directory=stage,snapshot=snapshot,bindings=bindings,
+            platform='arm64',approval=approval,request=forbidden,observe=forbidden,preflight=forbidden,clock=lambda:1000)
+        try:
+            # Failed setup removes the reserved owner and its listener.
+            try:await ha_integration.async_load_operator_integration(hass,**dict(args,approval=None))
+            except ValueError:pass
+            else:raise AssertionError('Invalid setup accepted')
+            assert ha_integration._KEY not in hass.data
+            owner=await ha_integration.async_load_operator_integration(hass,**args)
+            try:await ha_integration.async_load_operator_integration(hass,**args)
+            except ValueError:pass
+            else:raise AssertionError('Duplicate owner accepted')
+            # Unload cancellation must keep ownership until drain completes.
+            original=owner.runtime._stop_bridge;entered=asyncio.Event();release=asyncio.Event()
+            async def held_stop():
+                await original();entered.set();await release.wait()
+            owner.runtime._stop_bridge=held_stop
+            waiter=asyncio.create_task(owner.async_unload())
+            await asyncio.wait_for(entered.wait(),5)
+            waiter.cancel()
+            try:await waiter
+            except asyncio.CancelledError:pass
+            assert hass.data[ha_integration._KEY] is owner and not owner.closed
+            try:await ha_integration.async_load_operator_integration(hass,**args)
+            except ValueError:pass
+            else:raise AssertionError('Reload bypassed drain')
+            release.set();await asyncio.wait_for(owner.async_unload(),5)
+            assert owner.closed and ha_integration._KEY not in hass.data
+            # A completed unload permits a fresh owner against the same journal.
+            fresh=await ha_integration.async_load_operator_integration(hass,**args)
+            assert fresh is not owner and not fresh.runtime._state.controller.status(actor_id='fixture')['consent_active']
+            await owner.async_unload()
+            assert hass.data[ha_integration._KEY] is fresh
+            # Real HA stop must invoke the event listener and close SQLite before
+            # async_stop returns and shuts down callback/executor facilities.
+            await hass.async_stop(force=True)
+            assert fresh.closed and fresh.runtime._state.journal.db is None
+            assert not hass.data.get('websocket_api') and ha_integration._KEY not in hass.data
+            assert hass.data[ha_integration._STOPPING] is True
+            try:await ha_integration.async_load_operator_integration(hass,**args)
+            except ValueError:pass
+            else:raise AssertionError('Stopped HA accepted reload')
+            print('HA integration lifecycle: failed setup cleanup, duplicate denial, cancelled unload barrier, fresh reload and real Core STOP journal closure PASS')
+        finally:
+            if hass.state is not CoreState.stopped:
+                await hass.async_stop(force=True)
+
+
+asyncio.run(main())

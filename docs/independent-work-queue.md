@@ -7,6 +7,13 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Added a packaged stdin-only maintenance preparation command, combining the
+  private record and selection APIs without manual Python-object wiring. It
+  preserves exact proposals, outputs no private details, records no consent and
+  retains partial records for explicit review. Thirteen bootstrap/preparation
+  and six packaging tests passed locally. Full regression is running in local
+  session `45069`, log `/tmp/wa-maintenance-selection-full-suite.log`; this run
+  started before the command was added, so command coverage is the focused run.
 - HA entry startup now reads an optional private `maintenance-selection.json`.
   Explicit trusted selection pins both the review bootstrap and maintenance
   record; absence retains disabled review, while invalid/stale/non-private

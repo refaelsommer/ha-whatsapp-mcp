@@ -7,6 +7,8 @@ bootstrap to an exact maintenance record without renewing its window or recordin
 consent. Sixteen local bootstrap/package checks passed; native entry validation
 is pending. Provider provisioning, partial-rollout recovery, approved resume and
 full live acceptance remain open. See the current independent queue for evidence.
+The maintenance record and selection APIs now also have a bundled stdin-only
+preparation command; this does not activate the proposal or grant live access.
 
 Validation correction (December 5): native runs `47519582902` and
 `47519765179` passed included checks; the latter confirmed combined recovery

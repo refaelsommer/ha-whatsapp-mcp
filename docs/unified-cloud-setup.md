@@ -1364,6 +1364,30 @@ delete or rewrite selection files to bypass uncertain-operation review. Full
 provider provisioning, partial-rollout recovery and approved resume are still
 unfinished; this is candidate startup wiring, not a production installation claim.
 
+The bundled stdin-only command combines private record preparation and selection:
+
+```sh
+python -m whatsapp_cloud_operator.provision_cloud_maintenance < /protected/maintenance-input.json
+```
+
+From a source checkout the equivalent is
+`python scripts/provision_cloud_maintenance.py < /protected/maintenance-input.json`.
+Run only through the trusted local provisioning environment, with existing private
+providers and a paired version-2 review bootstrap. The input has exactly
+`version: 1`, `ha_config_directory`, `entry_unique_id`, `platform` (`arm64` or
+`amd64`) and `maintenance` (the exact maintenance document specified above).
+Credentials belong only in the protected input, never command arguments, shell
+history, logs, source control or Dot prompts. The command creates the record in
+`whatsapp_cloud_setup_private/maintenance` and its selection beside the bootstrap.
+It returns only `result: maintenance_prepared` and false flags for `entry_reloaded`,
+`consent_recorded`, `execution_authorized` and `live_scope_authorized`. This is
+preparation, not activation: it does not reload HA, start callbacks, approve
+maintenance, modify permissions or issue network calls. Inputs are limited to
+64 KiB; malformed/duplicate/unknown fields fail with redacted output and exit 2.
+Any existing output prevents rerun. A failure after writing the private record
+retains that record for review and leaves the original disabled review bootstrap
+usable; it never silently repairs or resumes a partial preparation.
+
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.
 Pass the original `inspection_directory`/`inspection_digest` and the target

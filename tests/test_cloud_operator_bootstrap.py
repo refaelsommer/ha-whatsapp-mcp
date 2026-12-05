@@ -9,6 +9,7 @@ from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
 import cloud_operator_bootstrap as bootstrap
 import cloud_operator_inspection_config as inspection
+import provision_cloud_maintenance as maintenance
 import test_cloud_operator_inspection_config as fixtures
 from cloud_observation_service import _private_directory, _private_file
 from cloud_rollout_journal import RolloutJournal
@@ -184,6 +185,43 @@ class ReviewBootstrapTests(unittest.TestCase):
             bootstrap.initialize_maintenance_selection(self.path,entry_unique_id='other',platform='arm64',
                 maintenance_directory=path,maintenance_digest=digest)
         self.assertFalse((self.path/'maintenance-selection.json').exists())
+
+    def test_stdin_preparation_selects_record_without_changing_consent(self):
+        review,document,_=self.maintenance_fixture()
+        value=dict(version=1,ha_config_directory=str(self.root),entry_unique_id='fixture',
+                   platform='arm64',maintenance=document)
+        before=(self.journal/'rollout.sqlite3').read_bytes()
+        result=maintenance.provision_maintenance(value)
+        self.assertEqual(result,dict(result='maintenance_prepared',entry_reloaded=False,consent_recorded=False,
+            execution_authorized=False,live_scope_authorized=False))
+        loaded=bootstrap.load_entry_bootstrap(self.path,'fixture',platform='arm64')
+        self.assertEqual(loaded['approval'].expires,1500)
+        self.assertEqual((self.journal/'rollout.sqlite3').read_bytes(),before)
+        with self.assertRaises(ValueError):maintenance.provision_maintenance(value)
+        self.supervisor.assert_not_called();self.preserve.assert_not_called()
+
+    def test_preparation_retains_partial_record_and_requires_review(self):
+        _,document,_=self.maintenance_fixture()
+        value=dict(version=1,ha_config_directory=str(self.root),entry_unique_id='fixture',
+                   platform='arm64',maintenance=document)
+        with patch.object(maintenance,'initialize_maintenance_selection',side_effect=ValueError('private')):
+            with self.assertRaisesRegex(ValueError,'^Maintenance preparation unavailable; inspect retained private state before retrying$'):
+                maintenance.provision_maintenance(value)
+        record=self.path/'maintenance'/'maintenance.json'
+        before=record.read_bytes()
+        self.assertFalse((self.path/'maintenance-selection.json').exists())
+        self.assertFalse(bootstrap.load_entry_bootstrap(self.path,'fixture',platform='arm64')['approval'].enabled)
+        with self.assertRaises(ValueError):maintenance.provision_maintenance(value)
+        self.assertEqual(record.read_bytes(),before)
+
+    def test_preparation_cli_rejects_private_invalid_input_without_echo(self):
+        import subprocess
+        for payload in (b'{"secret":"private-test-token"}',b'{"version":1,"version":1}',b'x'*65537):
+            result=subprocess.run([sys.executable,str(Path(maintenance.__file__))],input=payload,capture_output=True)
+            self.assertEqual(result.returncode,2)
+            self.assertNotIn(b'private-test-token',result.stdout+result.stderr)
+            self.assertEqual(result.stderr,b'')
+            self.assertEqual(json.loads(result.stdout)['result'],'maintenance_preparation_unavailable')
 
     def test_non_private_or_writable_parent_and_active_journal_rejected(self):
         self.root.chmod(0o777)

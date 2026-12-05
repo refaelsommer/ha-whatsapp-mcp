@@ -57,8 +57,9 @@ Focused Python checks: 24 passes; coordinator checks: 17 passes. Synthetic
 desktop/mobile visual checks passed at 1280/390 px, including running-state update
 blocking, available revocation and verified-copy text. The isolated browser and
 loopback fixture server were closed after testing. Native validation of these
-latest panel/status changes is running separately as `47521462371` at `0d4368e`;
-retain this handle until terminal results and check the owner-only wire tests.
+latest panel/status changes passed separately as `47521462371` at `0d4368e`
+on both architectures. Logs include scoped backup client cases, HA owner/schema
+denials and the bound backup-operation lifecycle marker.
 Remaining integration: trusted startup configuration provisioning,
 fresh final preflight and production acceptance. This does not enable rollout.
 

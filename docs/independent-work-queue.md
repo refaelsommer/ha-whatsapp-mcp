@@ -14,6 +14,9 @@ no questions or blocked status while independent work remains.
   are covered, with no standby event or authorization callback. The 14-test
   standby transport module passed locally. Final approved custody integration
   remains unfinished; this API alone does not permit updates or writes.
+  Source `fd7c93f` passed 32 focused transport/dispatch/build tests (one existing
+  nonfatal SQLite ResourceWarning). Native validation is running as
+  `47525116623`; do not infer a pass before checking its terminal result.
 - Native run `47524298631` at `bbd5269` passed ARM64 and AMD64; both logs
   explicitly confirm backup-bound held comparison, journal binding and late
   consent rejection. Log: `/tmp/wa-backup-held-native-pass.log`.

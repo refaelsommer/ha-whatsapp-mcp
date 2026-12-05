@@ -7,6 +7,17 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Current parent custody is now checked around backup/configuration continuity
+  for all three roles, bound to exact journal/consent/approval, phase profiles and
+  original-versus-replacement runtimes. Changed holds or approval deny the read;
+  the combined operation has a wall/monotonic budget and returns no execution
+  authority. Focused regression passed 54 tests; the 19-test inspection module
+  was rerun after adding clock-regression checks. Final preflight adapter remains
+  unfinished.
+- Native run `47526439312` at `a176f1b` failed with the same unmocked synthetic
+  provider initialization issue as `47526227506`, before readiness validation
+  completed. It does not establish a native pass. Corrected run `47526600500`
+  remains active. Log: `/tmp/wa-readiness-inherited-fixture-failure.log`.
 - Native HA lifecycle run `47526227506` at `b5e4858` failed on both architectures
   in the new replacement-wiring fixture: that fixture left private provider
   loaders unmocked and attempted to open synthetic `/private/...` paths. The

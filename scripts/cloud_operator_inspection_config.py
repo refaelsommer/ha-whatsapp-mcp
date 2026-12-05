@@ -333,6 +333,58 @@ class RolloutPhaseInspection:
         except Exception:
             raise ValueError('Replacement standby preparation unavailable; inspect existing state') from None
 
+    def inspect_approved_maintenance(self, backup, token, dispatches):
+        """Fresh all-role custody bracketing; not live WhatsApp health."""
+        import time
+        from cloud_account_observation import _time
+        from cloud_backup_operation import ApprovedBackupOperation
+        from cloud_standby_dispatch import StandbyDispatch
+        try:
+            if (type(backup) is not ApprovedBackupOperation or backup.consent.journal is not self._journal
+                    or type(dispatches) is not dict or set(dispatches)!=set(COMPONENTS)):raise ValueError()
+            with self._journal.lock:
+                bound=dict(dispatches);started=_time(backup.consent.clock);tick=time.monotonic()
+                rows={row['role']:row for row in self._journal.status()['components']}
+                for role,sender in bound.items():
+                    state=rows[role]['state']
+                    if state not in ('pending','verify','verified'):raise ValueError()
+                    expected=self._before if state=='pending' else self._after
+                    original=backup.source._dispatches[role]
+                    action=next(step['proposed_action'] for step in self._journal.spec['steps'] if step['component']==role)
+                    if (type(sender) is not StandbyDispatch or sender.account!=role
+                            or sender.journal is not self._journal or sender.consent is not backup.consent
+                            or sender.approval!=backup.approval
+                            or sender.profile!=expected['expected_profiles'][role]
+                            or state=='pending' and sender is not original
+                            or state!='pending' and action=='update' and sender.runtime==original.runtime):raise ValueError()
+                last_wall,last_tick=started,tick
+                def check():
+                    nonlocal last_wall,last_tick
+                    now=_time(backup.consent.clock);elapsed=time.monotonic()
+                    if not last_wall<=now<=started+30 or not last_tick<=elapsed<=tick+30:raise ValueError()
+                    last_wall,last_tick=now,elapsed
+                    backup.private_record()
+                    return int(now)
+                def holds():
+                    values={}
+                    for role,sender in bound.items():
+                        check();values[role]=sender.observe_approved_hold();check()
+                    return values
+                before=holds()
+                report=self.inspect_backup_continuity(backup,token)
+                check()
+                if before!=holds():raise ValueError()
+                observed=report['held_account_observations']['components']
+                for role in COMPONENTS:
+                    if observed[role]['profile_digest']!=bound[role].profile:raise ValueError()
+                if (report.get('reviewed_configuration_preserved') is not True
+                        or report.get('backup_metadata_continuity_verified') is not True
+                        or report.get('backup_maintenance_baseline_matched') is not True
+                        or report.get('execution_authorized') is not False):raise ValueError()
+                return dict(report,observed_at=check(),approved_maintenance_custody_verified=True)
+        except Exception:
+            raise ValueError('Approved maintenance evidence unavailable or changed') from None
+
 
 def initialize_inspection_configuration(directory, configuration, *, snapshot, bindings, platform):
     """Exclusively persist the reviewed descriptor; return its non-secret SHA-256.

@@ -343,6 +343,39 @@ class OperatorInspectionConfigTests(unittest.TestCase):
             with self.assertRaises(ValueError):provider.prepare_replacement_standby(backup,client,callbacks,'private-token')
             callbacks.replace_parent.assert_not_called()
 
+    def test_approved_maintenance_brackets_current_holds_and_rejects_changed_custody(self):
+        from types import SimpleNamespace
+        from cloud_backup_operation import ApprovedBackupOperation
+        from cloud_standby_dispatch import StandbyDispatch
+        from cloud_operator_inspection_config import RolloutPhaseInspection
+        journal,_,target=self.phase_fixture();provider=RolloutPhaseInspection(self.config,target,journal)
+        backup=object.__new__(ApprovedBackupOperation)
+        backup.consent=SimpleNamespace(journal=journal,clock=lambda:1000);backup.approval=object()
+        backup.private_record=Mock(return_value={'private':'verified'})
+        senders={}
+        for role in COMPONENTS:
+            sender=object.__new__(StandbyDispatch)
+            sender.journal=journal;sender.consent=backup.consent;sender.approval=backup.approval
+            sender.account=role;sender.profile='a'*64;sender.runtime='d'*64
+            sender.observe_approved_hold=Mock(return_value=dict(runtime_id=sender.runtime,phase='held'))
+            senders[role]=sender
+        backup.source=SimpleNamespace(_dispatches=dict(senders))
+        report=dict(reviewed_configuration_preserved=True,backup_metadata_continuity_verified=True,
+            backup_maintenance_baseline_matched=True,execution_authorized=False,
+            held_account_observations=dict(components={r:dict(profile_digest='a'*64) for r in COMPONENTS}))
+        with patch.object(provider,'inspect_backup_continuity',return_value=report):
+            result=provider.inspect_approved_maintenance(backup,'private-token',senders)
+            self.assertTrue(result['approved_maintenance_custody_verified'])
+            self.assertFalse(result['execution_authorized'])
+            for sender in senders.values():self.assertEqual(sender.observe_approved_hold.call_count,2)
+            senders['person-b'].observe_approved_hold.side_effect=[dict(runtime_id='d'*64,phase='held'),dict(runtime_id='e'*64,phase='held')]
+            with self.assertRaises(ValueError):provider.inspect_approved_maintenance(backup,'private-token',senders)
+            senders['person-b'].observe_approved_hold.side_effect=None
+            for sender in senders.values():sender.observe_approved_hold.reset_mock()
+            senders['gateway'].approval=object()
+            with self.assertRaises(ValueError):provider.inspect_approved_maintenance(backup,'private-token',senders)
+            for sender in senders.values():sender.observe_approved_hold.assert_not_called()
+
     def test_private_descriptor_roundtrip_has_no_provider_calls_or_authority(self):
         import hashlib
         module,directory,args=self.private_fixture()

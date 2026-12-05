@@ -1281,6 +1281,18 @@ denial without contacting HA or WhatsApp. The fixture supplies the image/archive
 continuity result; it does not prove physical replacement or production backup
 recovery. Those remain separate acceptance requirements.
 
+`RolloutPhaseInspection.inspect_approved_maintenance(backup, token, dispatches)`
+checks all three current parent holds before and after backup/configuration
+continuity. Every dispatcher must belong to the same journal, consent and
+approval, with the profile appropriate to its saved rollout phase. Pending roles
+must retain the original dispatcher; updated roles must have a different runtime.
+The fresh held observations must match those profiles with no active work. Changed
+holds, uncertain phases, revoked consent, clock regression or a combined read over
+30 seconds reject the check. Success adds `approved_maintenance_custody_verified`
+to the private report, retaining false execution authority and no live-health
+claim. This supplies custody evidence for the unfinished final preflight adapter;
+it does not itself submit an update, resume services or expand WhatsApp access.
+
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.
 Pass the original `inspection_directory`/`inspection_digest` and the target

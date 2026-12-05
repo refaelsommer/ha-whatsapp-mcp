@@ -2798,4 +2798,6 @@ state/profile provenance remain to wire. Credentials must be separate per accoun
 and separate from Dot/participant credentials. Five-second checks are cooperative
 until transport deadlines exist. No listener, port, MCP tool, token discovery,
 permission change or default startup wiring is added. Seven local tests pass;
-native architecture verification is pending.
+Native run `47461835363` passed on amd64 and arm64 for exact source
+`00c6fe24e5b95537c14a6b706a23ac7049f5e8a0`, including all seven protocol
+tests per architecture. This does not establish a deployed channel.

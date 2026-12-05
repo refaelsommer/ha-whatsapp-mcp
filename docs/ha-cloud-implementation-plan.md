@@ -5273,6 +5273,7 @@ and maintenance counts. The server binds account/profile/credential; callers sen
 only a fresh nonce. Strict schema/auth checks precede reader access. Clients reject
 wrong account/profile/nonce, replayed responses, stale/time-reversed observations
 and promoted authority flags. Raw state, paths and mutation operations are not in
-this interface. Seven local tests pass; native checks pending. Transport/server
+this interface. Seven tests pass locally and on both native architectures in
+run `47461835363`, source `00c6fe24e5b95537c14a6b706a23ac7049f5e8a0`. Transport/server
 identity, private provisioning and actual readers remain to wire. No listener,
 WhatsApp tool or live permissions were added, and no notification was sent.

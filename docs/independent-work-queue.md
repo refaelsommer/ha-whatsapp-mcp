@@ -972,7 +972,9 @@ or cloud-visible management method exists.
 - [x] Implement fixed read-only account observation protocol with separate credential,
   server-selected role/profile, random request nonce, bounded strict JSON and
   non-authoritative redacted facts. Seven local isolation/replay/malformed/time
-  cases pass. Native checks pending; no listener or live reader is activated.
+  cases pass locally and on amd64/arm64 in native run `47461835363`
+  (source `00c6fe24e5b95537c14a6b706a23ac7049f5e8a0`). No listener or live
+  reader is activated.
 - [ ] Connect authenticated bounded transport and account-owned complete-state
   readers; protocol authentication checks alone do not establish deployed source
   provenance or usable rollout preflight.

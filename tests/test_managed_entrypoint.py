@@ -24,7 +24,7 @@ class ManagedEntrypointTests(unittest.TestCase):
             for recovery in (True,'persisted'):
                 self.run_parent(account,observation_mode='bound',recovery=recovery)
 
-    def run_parent(self,account,enabled=True,publisher_failure=False,stop_during_start=False,media_failure=None,observation_mode=None,standby=False,recovery=False):
+    def run_parent(self,account,enabled=True,publisher_failure=False,stop_during_start=False,media_failure=None,observation_mode=None,standby=False,recovery=False,resume=False):
         with tempfile.TemporaryDirectory(prefix='entry-',dir='/tmp') as directory:
             root=Path(directory).resolve();context=root/'context';prepare(ROOT,context,account,'a'*40)
             paths=[str(context),str(context/'cloud_media')]
@@ -64,6 +64,19 @@ class ManagedEntrypointTests(unittest.TestCase):
             binding=None if observation_mode is None else dict(version=1,account='person-'+account,artifact_digest='b'*64,
                 features=dict(generated_token=False,tls=False,cloud=True,download=False,media=True,
                               archive=False,managed=enabled,publisher=True))
+            from managed_runtime import RestartedWorkers
+            from cloud_resume_transport import ResumeServer
+            resume_server=object.__new__(ResumeServer)
+            for method in ('start','check','close','verify_binding'):setattr(resume_server,method,Mock())
+            resume_factory=Mock(return_value=resume_server)
+            captured={}
+            def restart_owner(controller,backend_factory,**factories):
+                captured.update(backend=backend_factory,**factories)
+                value=object.__new__(RestartedWorkers);value.controller=controller
+                value._attempted=False;value.failed=False
+                value.publisher=value.media=value.backend=None
+                return value
+            controller.reserved_start_pending.return_value=False
             handlers={}
             request=module.threading.Event() if standby else None
             requests=status=None
@@ -122,6 +135,7 @@ class ManagedEntrypointTests(unittest.TestCase):
                  patch.object(module,'open_standby',side_effect=StandbyRequestError('fixture startup') if standby=='service_startup' else None,return_value=service) as standby_factory, \
                  patch.object(module,'open_observation',side_effect=observation_start) as observation_factory, \
                  patch.multiple('cloud_recovery_service',open_recovery=recovery_factory,load_recovery_activation=recovery_loader), \
+                 patch.object(module,'RestartedWorkers',side_effect=restart_owner) as restart_factory, \
                  patch.object(module,'MaintenanceChild',side_effect=controller_start) as controller_factory, \
                  patch.object(module,'InvocationChild',side_effect=publisher_start) as publisher_factory, \
                  patch.object(module,'MediaChild',side_effect=media_start), \
@@ -171,6 +185,7 @@ class ManagedEntrypointTests(unittest.TestCase):
                     owner.close.assert_not_called()
                     return
                 if recovery is True:kwargs['recovery_tokens']=('t'*32,)
+                if resume:kwargs['resume_factory']=resume_factory
                 self.assertEqual(module.main(**kwargs),0)
                 if recovery:
                     if recovery=='persisted':recovery_loader.assert_called_once_with(data,'person-'+account)
@@ -188,8 +203,21 @@ class ManagedEntrypointTests(unittest.TestCase):
                 else:standby_factory.assert_not_called()
                 if status:
                     with self.assertRaises(StandbyRequestError):status()
+                if resume:
+                    self.assertTrue(controller_factory.call_args.kwargs['reviewed_restart'])
+                    restart_factory.assert_called_once();resume_factory.assert_called_once()
+                    self.assertIs(resume_factory.call_args.args[0],controller)
+                    resume_server.verify_binding.assert_called_once_with(resume_factory.call_args.args[1])
+                    resume_server.start.assert_called_once();self.assertGreaterEqual(resume_server.close.call_count,1)
+                    original=dict(spawn.call_args.kwargs['env'])
+                    spawn.call_args.kwargs['env']['WHATSAPP_MCP_ALLOW_RECIPIENTS']='changed by consumer'
+                    captured['backend']()
+                    self.assertEqual(spawn.call_args.kwargs['env'],original)
+                    captured['publisher_factory']();publisher.replacement.assert_called_once()
+                    captured['media_factory']()
+                else:restart_factory.assert_not_called();resume_factory.assert_not_called()
                 if standby:
-                    self.assertEqual(len(held_checks),2);self.assertEqual(spawn.call_count,1)
+                    self.assertEqual(len(held_checks),2);self.assertEqual(spawn.call_count,2 if resume else 1)
                     controller.hold_stopped_runtime.assert_called_once();backend.terminate.assert_called_once()
                     owner.close.assert_called_once();controller.stop.assert_called_once();observation.close.assert_called_once()
                     return
@@ -226,6 +254,10 @@ class ManagedEntrypointTests(unittest.TestCase):
                     self.assertEqual(order[:2],['media-start','backend-start'])
                     self.assertEqual(order[-1],'owner-release')
                 self.assertEqual(legacy.read_bytes(),b'{}')
+
+    def test_generated_accounts_explicit_resume_owns_service_and_frozen_factories(self):
+        for account in ('a','b'):
+            self.run_parent(account,observation_mode='bound',standby='owned',resume=True)
 
     def test_generated_accounts_serve_observation_while_held_until_parent_stop(self):
         for account in ('a','b'):self.run_parent(account,observation_mode='enabled',standby=True)

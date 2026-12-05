@@ -30,7 +30,7 @@ class ResumeTransportTests(unittest.TestCase):
         context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);context.minimum_version=ssl.TLSVersion.TLSv1_2
         context.load_cert_chain(self.cert,self.key)
         server=kind('127.0.0.1',0,context,rpc)
-        self.addCleanup(server.close);server.start();server.check()
+        self.addCleanup(server.close);server.start();server.check();self.last_server=server
         return 'https://127.0.0.1:'+str(server.address[1])+kind.PATH
 
     def test_two_tls_hops_check_committed_consent_and_reserve_once(self):
@@ -46,6 +46,9 @@ class ResumeTransportTests(unittest.TestCase):
         parent=ParentResumeRequests(approval.account,approval.profile_digest,approval.runtime_id,
             't'*32,'o'*32,target,authorize,reserve)
         parent_url=self.serve(ResumeServer,ParentResumeRPC(parent))
+        binding=dict(account=approval.account,profile_digest=approval.profile_digest,runtime_id=approval.runtime_id)
+        self.last_server.verify_binding(binding)
+        with self.assertRaises(ValueError):self.last_server.verify_binding(dict(binding,runtime_id='f'*64))
         transport=ResumeTransport(parent_url,self.cert.read_text())
         client=ResumeClient(approval.account,approval.profile_digest,approval.runtime_id,'t'*32,transport)
         request=Mock(side_effect=client.request);dispatcher=ResumeDispatch(intents,check,request)

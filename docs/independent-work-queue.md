@@ -7,6 +7,22 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Managed worker adoption native run `47534136057` passed both architectures;
+  logs confirm actual replacement-process adoption and cleanup in
+  `/tmp/wa-managed-worker-adoption-native-pass.log`.
+
+- Generated A/B startup now accepts an explicit trusted resume factory, verifies
+  the service's account/profile/runtime against the owned standby parent, owns
+  listener start/cleanup and supplies copied backend settings, unchanged media
+  configuration and the publisher replacement factory. The same replacement
+  owner reaches polling and final cleanup. Default remains disabled; no HA option
+  or private-file activation. Account build contexts include required resume
+  modules. Ten generated-entrypoint tests, 32 resume tests, 14 standby request
+  tests and three operator packaging tests pass locally; direct server binding
+  validation passed in the TLS test. Gateway hook, provisioning/consent/evidence,
+  new artifacts and live acceptance remain unfinished. Full local regression is
+  running in session `11957`, output `/tmp/wa-account-resume-hook-full-suite.log`.
+
 - Found that publisher startup transfers/closes the parent event socket, so a
   restart cannot reuse it. Added explicit one-use clean-stop replacement with
   saved configuration and exact old socket/directory identity checks. Rebind

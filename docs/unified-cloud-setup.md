@@ -1752,3 +1752,32 @@ no fallback publisher is launched. The replacement object owns the new process.
 This factory supplies no resume permission itself; the managed parent must call
 it only through the acknowledged worker-start lifecycle. Generated parents have
 not yet selected this factory automatically.
+
+
+### Generated Person A/B resume hook (explicit candidate only)
+
+Generated account `main` accepts a trusted `resume_factory` keyword; the default
+is `None`. This is not an HA option or automatic file-based activation. Enabling
+it requires the existing managed controller, verified observation and owned
+standby handler. The controller opts into reviewed restart only for this explicit
+path. The factory receives that controller and a copy of its standby parent's
+account/profile/runtime binding, and must return an unstarted `ResumeServer`.
+The parent checks the exact server type and matching binding before starting it,
+then retains it through both managed shutdown and the startup cleanup stack.
+A factory that raises must clean up resources it created before returning.
+
+The generated parent constructs `RestartedWorkers` with a copy-per-call backend
+environment/command, the same media configuration/owner, and the stopped
+publisher's explicit replacement factory. It passes the same worker owner into
+polling and final cleanup. Configuring or regenerating permissions, credentials,
+TLS material or tunnel identities is not part of these replacement factories.
+Tests execute the generated A/B wiring with synthetic services and verify that
+mutating a previously passed backend environment cannot change replacement
+settings. Actual controller/process and TLS behavior have separate component
+acceptance tests; this is not evidence of deployed cloud access.
+
+The required parent resume modules are included in newly assembled account
+contexts. Published images are unchanged. Gateway startup does not yet have this
+hook. Production private provisioning/selection, complete fresh evidence and
+administrator consent wiring, new reviewed artifacts and live acceptance still
+remain. Do not enable this candidate by editing ordinary HA options.

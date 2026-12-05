@@ -38,6 +38,11 @@ class ResumeServer(ObservationServer):
     PATH=ResumeTransport.PATH
     RPC_TYPE=ParentResumeRPC
 
+    def verify_binding(self,binding):
+        parent=self._server.rpc._parent
+        expected=dict(account=parent.account,profile_digest=parent.profile,runtime_id=parent.runtime)
+        if type(binding) is not dict or binding!=expected:raise ValueError('Resume parent binding mismatch')
+
     def close(self):
         self._server.rpc.close();super().close()
 

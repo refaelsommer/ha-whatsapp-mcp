@@ -162,6 +162,7 @@ def prepare(repo, output, account, revision, *, reactions=False):
     for name in ('cloud_maintenance_gate.py', 'cloud_maintenance_client.py', 'cloud_maintenance_config.py',
                  'cloud_maintenance_rpc.py', 'cloud_maintenance_controller.py', 'cloud_maintenance_provision.py',
                  'cloud_maintenance_status.py', 'cloud_maintenance_status_config.py',
+                 'cloud_parent_resume.py', 'cloud_resume_transport.py', 'cloud_resume_authorization.py',
                  'cloud_standby_request.py', 'cloud_standby_transport.py', 'cloud_standby_service.py', 'cloud_standby_authorization.py', 'cloud_standby_callback_config.py', 'cloud_observation_provision.py', 'cloud_account_observation.py', 'cloud_observation_server.py', 'cloud_observation_transport.py',
                  'cloud_observation_service.py', 'cloud_observation_startup.py', 'cloud_backend_health_startup.py', 'cloud_account_state_reader.py',
                  'cloud_protected_inventory.py', 'cloud_protected_files.py'):
@@ -304,6 +305,8 @@ def prepare(repo, output, account, revision, *, reactions=False):
     entrypoint = replace_once(entrypoint, 'failure_pending=sys.exc_info()[0] is not None, observation=observation)',
         'failure_pending=sys.exc_info()[0] is not None, observation=observation, standby_service=standby_service)')
     entrypoint = wire_recovery_owner(wire_standby_owner(entrypoint, 'person-'+account), 'person-'+account)
+    from wire_account_resume import wire
+    entrypoint = wire(entrypoint,account,replace_once)
     compile(entrypoint, str(output / 'run.py'), 'exec')
     (output / 'run.py').write_text(entrypoint)
     config = (output / 'config.yaml').read_text()

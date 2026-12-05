@@ -45,6 +45,12 @@ class ParentStandbyRequests:
             if self._closed or account != self._account or profile_digest != self._profile:
                 raise StandbyRequestError('Parent standby binding mismatch')
 
+    def parent_binding(self):
+        """Local owning-parent identity only; no credential or consent."""
+        with self._lock:
+            if self._closed:raise StandbyRequestError('Parent standby owner closed')
+            return dict(account=self._account,profile_digest=self._profile,runtime_id=self._runtime)
+
     @property
     def event(self):
         """For the owning parent loop only; clearing it is never a resume action."""

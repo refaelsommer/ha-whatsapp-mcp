@@ -92,3 +92,20 @@ Preserving the original bytes requires the chunked or staged transfer path.
 The owner confirmed that the smaller JPEG reached the Personal A self-chat.
 The exact delivered size and receipt were not reported. This verifies image
 delivery for that example; the original PNG and the inline limit remain unverified.
+
+Private Drive fallback implementation in progress: drive_staging.py validates
+a file ID against its account-specific staging folder, owner, size and SHA-256
+before retrieval or deletion. A successful delete requires HTTP 204 and a
+subsequent 404. This helper has no live OAuth binding or exposed tool yet.
+Dot should use a fresh temporary copy, never an original document. Fall back
+only on an explicit size rejection before acceptance; reconcile ambiguous sends.
+
+The gateway must initiate the Drive resumable upload with its own app-scoped
+OAuth grant so it can access and delete the object. Dot uploads the bytes to
+the returned session URL; the URL is confidential and must never be logged.
+This design avoids the connector's 512 MiB local-file ceiling. The source
+contains an offline OAuth bootstrap and Drive session allocator. Their live
+integration, delivery and cleanup tests are pending. For one-time consent,
+supply a Google Desktop OAuth client JSON outside the repo, with Drive API
+enabled; scripts/authorize_drive_staging.py opens Google's consent page and
+writes an exclusive 0600 credential file. Never paste credentials into chat.

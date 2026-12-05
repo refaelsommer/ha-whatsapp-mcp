@@ -93,5 +93,19 @@ def _managed_schema(database,kind,account):
         for table in ('transfers','dispatch_identities'):
             if database.execute('SELECT 1 FROM '+table+' WHERE account IS NULL OR account != ? LIMIT 1',(account,)).fetchone() is not None:
                 raise ValueError()
+        # These source tables intentionally have no declared foreign keys.
+        # Check the relationships required by the ledger's dispatch/retry logic
+        # explicitly; PRAGMA foreign_key_check cannot establish them.
+        for table in ('admissions','media_intents','dispatch_identities','archive_reconciliations','retired_transfers'):
+            if database.execute('SELECT 1 FROM '+table+' r LEFT JOIN transfers t ON t.job=r.job '
+                                'WHERE t.job IS NULL LIMIT 1').fetchone() is not None:
+                raise ValueError()
+        if database.execute('''SELECT 1 FROM dispatch_identities d
+            JOIN transfers t ON t.job=d.job
+            LEFT JOIN admissions a ON a.job=d.job
+            LEFT JOIN media_intents i ON i.job=d.job
+            WHERE d.account IS NOT t.account OR d.fingerprint IS NOT t.fingerprint
+                OR a.job IS NULL OR i.job IS NULL LIMIT 1''').fetchone() is not None:
+            raise ValueError()
     elif database.execute('SELECT account FROM binding').fetchmany(2)!=[(account,)]:
         raise ValueError()

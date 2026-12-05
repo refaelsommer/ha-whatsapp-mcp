@@ -2476,3 +2476,20 @@ test makes DNS unavailable during construction, and all 25 setup tests pass.
 The full suite rerun passed after this correction; the initial run had two failures
 and was not a passing full-suite result. Native UID 65532 coverage
 also includes ingress, daemon readiness and supervised shutdown tests.
+
+### Admitted media recovery identity and relationship validation
+
+Added A/B synthetic restore coverage for the v2 admission path, including persisted
+planned message IDs and grant expiry. An uncertain send cannot be replaced by a
+new key or renewed policy with a different filename/caption; valid retries retain
+the original job/identity. Added isolated image relationship checks for orphaned
+ledger records and mismatched dispatch identity/account/fingerprint or missing
+admission/intent dependencies. Structurally valid corrupt fixtures demonstrate
+why SQLite integrity/foreign-key checks alone were insufficient. No repair occurs.
+
+Eleven SQLite/restore tests pass; backup-related checks run 34 tests with 33 passes
+and one platform skip (`/tmp/wa-media-recovery-backup-tests.log`). The prior full
+suite result still applies to `8e76e10`; these changes have targeted checks.
+Native `47501921106` remains in progress and has not been restarted. Production
+restore/device identity, trusted preflight/installer composition and actual live
+acceptance remain open. No HA notifications or live changes.

@@ -145,3 +145,17 @@ it no longer repairs permissions implicitly. Unsafe existing state requires
 operator review. The native workflow includes generated journal tests under
 UID/GID 65532. A passing fixture will not certify production directory ownership,
 sidecar restoration, backup provenance or complete recovery readiness.
+
+The isolated media-image verifier additionally rejects orphaned admissions,
+intents, dispatch identities, reconciliation records and retirement records.
+Persisted dispatch identities must match their transfer's account/fingerprint
+and have the admission/intent records required by the writer. These relationships
+are checked explicitly because the source schema does not declare foreign keys.
+Legacy transfers without dispatch identities remain supported. This is bounded
+read-only validation of the image, not a repair or full semantic certification.
+
+Generated v2 restore tests retain the original planned message ID, return the
+same job for a valid identical retry, reject expired admission, and deny a
+replacement for the same uncertain file/recipient even under a renewed policy,
+new request key, filename and caption. Both accounts are covered; no network or
+live authorization is used.

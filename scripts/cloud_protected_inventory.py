@@ -18,6 +18,10 @@ def source_inventory(account,features):
     def add(alias,path,owner,required,public=False):
         result[alias]=dict(path=path,owner=owner,optional=not required,public=public)
     add('effective_options','options.json',0,True)
+    # cloud-observation/startup.json is software/profile binding metadata, not
+    # preserved configuration: its artifact changes across reviewed upgrades.
+    # Startup validates it privately; the operator separately verifies image
+    # provenance and the expected profile. Never use this file as attestation.
     # Optional while disabled; explicit observation startup requires every file.
     # Existing material is covered even when the runtime listener is not active.
     for alias,name in (('observation_config','service.json'),('observation_certificate','tls-cert.pem'),

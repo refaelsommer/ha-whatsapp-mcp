@@ -5920,3 +5920,32 @@ it does not install HA apps or exercise the deployed launcher. Native run
 `55a2d1c83b14080025f943501e708b26866fcb59`. Both logs confirm the provisioned
 three-role chain, restart, drift, isolation and redaction checks passed. Live
 activation and trusted mount wiring remain open.
+
+
+### Persisted observer startup binding — candidate source
+
+The generated Person A/B and gateway entrypoints now load optional root-private
+`/data/cloud-observation/startup.json` on ordinary startup. The trusted installer
+can create it exclusively with `initialize_startup_binding` after independently
+verifying the artifact. It contains the exact account, artifact digest and feature
+profile; effective account settings must match, including managed mode. The
+existing keyword binding remains available to trusted launchers and test fixtures.
+No file is created or repaired during startup. Absence preserves the disabled
+path; an existing malformed, foreign-account, unsafe or changed file fails closed.
+The initializer requires an existing same-account service configuration and never
+overwrites an existing startup binding.
+
+This closes the ordinary entrypoint path, not installer deployment. The file is
+not image attestation: the operator must independently verify running image
+identity and the expected observation profile. It is software binding metadata,
+so it is intentionally outside the preserved-configuration fingerprint; including
+its artifact digest there would falsely report configuration drift on upgrades.
+Reviewed binding replacement/rollback, trusted mounts, artifact verification and
+activation still need the installer transaction. No user permission is inferred
+from this file, and it cannot enable WhatsApp reads/writes.
+
+Local validation passed seven startup tests (two root cases await native CI), six
+A/B entrypoint tests and four gateway tests. Entrypoint fixtures exercise loaded
+bindings with controlled lifecycle providers; root service/TLS tests remain
+separate evidence. Native execution of this candidate is pending. No installed
+image, tunnel or live permission changed.

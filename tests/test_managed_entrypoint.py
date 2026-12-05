@@ -69,6 +69,7 @@ class ManagedEntrypointTests(unittest.TestCase):
                  'slack_webhook':'https://hooks.slack.com/services/T/B/fixture'}
             with patch.dict(os.environ,{'HA_DOT_MAINTENANCE_ENABLED':'true' if enabled else 'false'}), \
                  patch.object(module,'options',return_value=cfg), \
+                 patch.object(module,'load_startup_binding',return_value=binding if observation_mode=='persisted' else None) as loader, \
                  patch.object(module,'configure_cloud',return_value=True), \
                  patch.object(module,'configure_download',return_value=True), \
                  patch.object(module,'configure_media',return_value=owner), \
@@ -100,7 +101,8 @@ class ManagedEntrypointTests(unittest.TestCase):
                     controller.confirm_workers_stopped.assert_not_called()
                     self.assertEqual(media.check.call_count,2 if media_failure=='runtime' else 1)
                     return
-                self.assertEqual(module.main(observation_binding=binding),0)
+                self.assertEqual(module.main(observation_binding=None if observation_mode=='persisted' else binding),0)
+                if observation_mode=='persisted':loader.assert_called_once_with(data,'person-'+account,binding['features'])
                 if stop_during_start:
                     spawn.assert_not_called();publisher_factory.assert_not_called()
                     self.assertEqual(order,['controller-start','drain','confirmed','controller-exit','owner-release'])
@@ -135,7 +137,7 @@ class ManagedEntrypointTests(unittest.TestCase):
 
     def test_explicit_observation_binding_lifecycle_for_both_accounts(self):
         for account in ('a','b'):
-            for mode in ('enabled','startup','runtime'):self.run_parent(account,observation_mode=mode)
+            for mode in ('enabled','persisted','startup','runtime'):self.run_parent(account,observation_mode=mode)
 
     def test_both_accounts_start_and_stop_managed_children_in_order(self):
         for account in ('a','b'):self.run_parent(account)

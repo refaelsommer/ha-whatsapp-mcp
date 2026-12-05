@@ -163,7 +163,7 @@ def prepare(repo, output, account, revision, *, reactions=False):
         '        try:\n            finish_managed_children(controller_child, publisher_child, media_child, proc, media_owner, failure_pending=sys.exc_info()[0] is not None)\n        finally:\n            if event_socket is not None: event_socket.close()')
     entrypoint = replace_once(entrypoint, 'def main():', 'def main(*, observation_binding=None):')
     entrypoint = replace_once(entrypoint, 'from maintenance_supervisor import MaintenanceChild',
-        'from maintenance_supervisor import MaintenanceChild\nfrom cloud_observation_startup import validate_startup_binding\nfrom cloud_observation_service import open_observation')
+        'from maintenance_supervisor import MaintenanceChild\nfrom cloud_observation_startup import validate_startup_binding, load_startup_binding\nfrom cloud_observation_service import open_observation')
     entrypoint = replace_once(entrypoint, '    controller_child = publisher_child = media_child = proc = None',
         '    observation = None\n    controller_child = publisher_child = media_child = proc = None')
     entrypoint = replace_once(entrypoint, '        if maintenance_enabled:\n            signal.signal',
@@ -172,6 +172,8 @@ def prepare(repo, output, account, revision, *, reactions=False):
             download=env.get('HA_DOT_DOWNLOAD_ENABLED') == 'true', media=media_owner is not None,
             archive=env.get('HA_DOT_ARCHIVE_ENABLED') == 'true', managed=maintenance_enabled,
             publisher=bool(webhook or bot_token))
+        if observation_binding is None:
+            observation_binding = load_startup_binding(DATA, 'person-{account}', observation_features)
         observation_artifact = validate_startup_binding(observation_binding, 'person-{account}', observation_features)
         if maintenance_enabled:
             signal.signal""")

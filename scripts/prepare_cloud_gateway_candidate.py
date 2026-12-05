@@ -77,10 +77,10 @@ def prepare_gateway(repo, output, *, setup_panel=False):
     dockerfile+='\nCOPY '+' '.join(observer_files+observer_scripts)+' /app/\n'
     (output/'Dockerfile').write_text(dockerfile)
     source=replace_once(source,'from gateway_routes import gateway_routes',
-        'from gateway_routes import gateway_routes\nfrom gateway_observation import GatewayObservation\nfrom cloud_observation_startup import validate_startup_binding')
+        'from gateway_routes import gateway_routes\nfrom gateway_observation import GatewayObservation\nfrom cloud_observation_startup import validate_startup_binding, load_startup_binding')
     source=replace_once(source,'def main():','def main(*, observation_binding=None):')
     source=replace_once(source,"        options = json.loads(Path('/data/options.json').read_text())",
-        "        observation_artifact = validate_startup_binding(observation_binding, 'gateway', {})\n        options = json.loads(Path('/data/options.json').read_text())")
+        "        if observation_binding is None:\n            observation_binding = load_startup_binding(Path('/data'), 'gateway', {})\n        observation_artifact = validate_startup_binding(observation_binding, 'gateway', {})\n        options = json.loads(Path('/data/options.json').read_text())")
     source=replace_once(source,'    children=[]','    observation=None\n    children=[]')
     # Setup review may precede the pilot; start the lifecycle owner before either.
     start=source.index('    try:\n',source.index('    signal.signal(signal.SIGTERM,stop)'))

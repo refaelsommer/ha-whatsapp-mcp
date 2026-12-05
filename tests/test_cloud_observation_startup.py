@@ -1,9 +1,13 @@
 import copy
+import json
+import os
+import tempfile
+from unittest.mock import patch
 from pathlib import Path
 import sys
 import unittest
 sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
-from cloud_observation_startup import validate_startup_binding
+from cloud_observation_startup import validate_startup_binding, load_startup_binding, initialize_startup_binding
 from cloud_account_observation import AccountObservationError
 from cloud_protected_inventory import FEATURES
 
@@ -44,4 +48,63 @@ class ObservationStartupTests(unittest.TestCase):
             with self.assertRaises(AccountObservationError):validate_startup_binding(binding,'person-a',features)
 
 
+class StartupFileBoundaryTests(unittest.TestCase):
+    def test_absent_directory_does_not_activate_or_create_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve()
+            self.assertIsNone(load_startup_binding(root,'gateway',{}))
+            self.assertEqual(list(root.iterdir()),[])
+
+    def test_nonroot_cannot_provision(self):
+        with tempfile.TemporaryDirectory() as temp,patch('os.geteuid',return_value=65532):
+            with self.assertRaises(AccountObservationError):initialize_startup_binding(temp,{})
+            self.assertEqual(list(Path(temp).iterdir()),[])
+
+
+@unittest.skipUnless(os.geteuid()==0,'Native root file ownership required')
+class StartupFileTests(unittest.TestCase):
+    def test_private_roundtrip_all_roles_and_no_overwrite(self):
+        for account in ('person-a','person-b','gateway'):
+            with self.subTest(account=account),tempfile.TemporaryDirectory() as temp:
+                root=Path(temp).resolve();directory=root/'cloud-observation';directory.mkdir(mode=0o700)
+                service=directory/'service.json';service.write_text(json.dumps(dict(version=1,account=account)));service.chmod(0o600)
+                features={} if account=='gateway' else dict.fromkeys(FEATURES,False)
+                if features:features['managed']=True
+                binding=dict(version=1,account=account,artifact_digest='a'*64,features=features)
+                self.assertIsNone(load_startup_binding(root,account,features))
+                initialize_startup_binding(root,binding)
+                self.assertEqual(load_startup_binding(root,account,features),binding)
+                path=directory/'startup.json';original=path.read_bytes()
+                self.assertEqual(path.stat().st_mode&0o777,0o600)
+                with self.assertRaises(AccountObservationError):initialize_startup_binding(root,dict(binding,artifact_digest='b'*64))
+                self.assertEqual(path.read_bytes(),original)
+                for raw in (b'null',b'{"PRIVATE":true}',json.dumps(dict(binding,account='foreign')).encode()):
+                    path.write_bytes(raw)
+                    with self.assertRaises(AccountObservationError) as error:load_startup_binding(root,account,features)
+                    self.assertNotIn('PRIVATE',str(error.exception))
+                path.write_bytes(original);path.chmod(0o644)
+                with self.assertRaises(AccountObservationError):load_startup_binding(root,account,features)
+                path.chmod(0o600);path.rename(directory/'saved.json');path.symlink_to('saved.json')
+                with self.assertRaises(AccountObservationError):load_startup_binding(root,account,features)
+
+    def test_foreign_service_and_changed_source_do_not_create_binding(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve();directory=root/'cloud-observation';directory.mkdir(mode=0o700)
+            service=directory/'service.json';service.write_text('{"version":1,"account":"person-a"}');service.chmod(0o600)
+            binding=dict(version=1,account='gateway',artifact_digest='a'*64,features={})
+            with self.assertRaises(AccountObservationError):initialize_startup_binding(root,binding)
+            self.assertFalse((directory/'startup.json').exists())
+            service.write_text('{"version":1,"account":"gateway"}')
+            from cloud_observation_service import _private_file
+            calls=0
+            def read(path):
+                nonlocal calls
+                calls+=1;result=_private_file(path)
+                return result if calls==1 else (result[0]+b' ',result[1])
+            with patch('cloud_observation_service._private_file',side_effect=read):
+                with self.assertRaises(AccountObservationError):initialize_startup_binding(root,binding)
+            self.assertFalse((directory/'startup.json').exists())
+
+
 if __name__=='__main__':unittest.main()
+

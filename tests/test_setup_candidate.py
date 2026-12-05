@@ -60,7 +60,9 @@ class SetupCandidateTests(unittest.TestCase):
                     if panel_enabled:
                         stack.enter_context(patch.object(module,'SetupChild',return_value=Mock()))
                         stack.enter_context(patch.object(module,'check_private_storage'))
-                    self.assertEqual(module.main(observation_binding=binding),1)
+                    with patch.object(module,'load_startup_binding',return_value=binding) as loader:
+                        self.assertEqual(module.main(),1)
+                        loader.assert_called_once_with(Path('/data'),'gateway',{})
                     factory.assert_called_once_with('/data','a'*64)
                     self.assertEqual(len(children),3)
                     self.assertEqual(owner.close.call_args.args[0],children)
@@ -87,7 +89,7 @@ class SetupCandidateTests(unittest.TestCase):
                 def terminate(self):self.code=0
             def launch(*args,**kw):
                 child=Child();children.append(child);return child
-            with patch.object(module.Path,'read_text',return_value=json.dumps(options)),patch.object(module.signal,'signal'),\
+            with patch.object(module,'load_startup_binding',return_value=None),patch.object(module.Path,'read_text',return_value=json.dumps(options)),patch.object(module.signal,'signal'),\
                  patch.object(module,'check_private_storage'),patch.object(module,'wait_for_server'),patch.object(module.subprocess,'Popen',side_effect=launch),\
                  patch.object(module,'SetupChild',side_effect=MaintenanceError('fixture')) as panel:
                 self.assertEqual(module.main(),1)
@@ -95,14 +97,14 @@ class SetupCandidateTests(unittest.TestCase):
             self.assertNotIn(b'PRIVATE',panel.call_args.args[0])
             self.assertTrue(panel.call_args.kwargs['drop_privileges'])
             children.clear()
-            with patch.object(module.Path,'read_text',return_value=json.dumps(options)),patch.object(module.signal,'signal'),\
+            with patch.object(module,'load_startup_binding',return_value=None),patch.object(module.Path,'read_text',return_value=json.dumps(options)),patch.object(module.signal,'signal'),\
                  patch.object(module,'check_private_storage'),patch.object(module,'wait_for_server'),patch.object(module.subprocess,'Popen',side_effect=launch),\
                  patch.object(module,'SetupChild') as panel:
                 self.assertEqual(module.main(),1)
                 panel.return_value.stop.assert_called_once_with(timeout=5)
 
             children.clear()
-            with patch.object(module.Path,'read_text',return_value=json.dumps(options)),patch.object(module.signal,'signal'),\
+            with patch.object(module,'load_startup_binding',return_value=None),patch.object(module.Path,'read_text',return_value=json.dumps(options)),patch.object(module.signal,'signal'),\
                  patch.object(module,'check_private_storage',side_effect=MaintenanceError('fixture')),\
                  patch.object(module,'wait_for_server'),patch.object(module.subprocess,'Popen',side_effect=launch),\
                  patch.object(module,'SetupChild') as panel:

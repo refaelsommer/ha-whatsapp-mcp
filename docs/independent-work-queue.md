@@ -1137,3 +1137,10 @@ or cloud-visible management method exists.
   composition fixture on both native architectures. Run `47474412721` passed at
   `55a2d1c83b14080025f943501e708b26866fcb59`: generated independent credentials
   and preservation keys, restart, drift, isolation and redaction.
+
+- [x] Connect optional root-private startup binding loading to ordinary A/B and
+  gateway entrypoints; add exclusive installer initialization with account checks.
+  Local startup/entrypoint tests pass; two root-file cases await native CI.
+- [ ] Implement reviewed startup-binding replacement/rollback in the installer
+  transaction with independent image verification; binding metadata is not
+  artifact attestation and cannot renew cloud grants.

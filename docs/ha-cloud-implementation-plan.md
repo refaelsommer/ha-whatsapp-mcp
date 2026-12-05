@@ -1,6 +1,6 @@
 # Goal and implementation plan — Person A and Person B
 
-## Current status — December 5, 2026, after the automation export
+## Current status — December 6, 2026
 
 The combined HA app serves two linked accounts through one shared plugin. All 12 automation definitions use the shared routes. Dot verified normal execution through A (text send) and B (scoped message list). Earlier pilot entries below describe their status at the time of each test.
 
@@ -12,6 +12,8 @@ The combined HA app serves two linked accounts through one shared plugin. All 12
 - [ ] Follow up on the automation branches Dot reported inactive, including scoped incoming attachments, OCR/transcription and message reactions. Check actual shared-tool availability before enabling a branch.
 - [x] Independent staging cleanup check: six fresh Drive metadata lookups returned 404; both active accounts had empty scratch directories and no matching temporary payload descriptors.
 - [ ] Optional in-chat progress and live fetch-progress acceptance remain tracked in [the file-send plan](2gb-file-send.md).
+
+The scoped reaction-read regression passed on both architectures in [CI run 47574081394](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47574081394). The 0.0.22 candidate with per-account upload acknowledgments passed [CI run 47574606331](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47574606331). Live acceptance remains pending.
 
 See [the backup and handoff guide](dot-automation-library.md) and [the account cutover record](multi-account.md).
 

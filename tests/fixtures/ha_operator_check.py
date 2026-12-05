@@ -30,6 +30,25 @@ async def check_operator(hass, snapshot, bindings):
         except ValueError:pass
         else:raise AssertionError('Mismatched approval initialized')
         reopened=RolloutJournal(path,snapshot,bindings,'arm64');reopened.close()
+        saved_args=dict(args,snapshot=None,bindings=None,saved_plan_directory=path)
+        from cloud_rollout_consent import RolloutConsent
+        expired=replace(approval,approval_id='expired_saved_fixture',starts=100,expires=500)
+        prior=RolloutJournal(path,snapshot,bindings,'arm64')
+        try:RolloutConsent(prior,clock=lambda:200).record(expired,actor_id='fixture')
+        finally:prior.close()
+        for selected in (approval,expired):
+            state=await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(**dict(saved_args,approval=selected)))
+            try:
+                assert state.journal.spec['snapshot']==snapshot and state.journal.spec['bindings']==bindings
+                assert state.journal.fingerprint==approval.plan_fingerprint
+                assert not state.controller.status(actor_id='fixture')['consent_active']
+                assert state.controller.executor.advance()['result']=='maintenance_approval_inactive'
+            finally:await hass.async_add_executor_job(state.close)
+        for changed in (dict(snapshot=snapshot),dict(bindings=bindings),dict(platform='amd64'),dict(approval=None)):
+            try:await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(**dict(saved_args,**changed)))
+            except ValueError:pass
+            else:raise AssertionError('Conflicting or unapproved saved-plan bindings initialized')
+        print('HA operator saved plan: existing plan restored, no consent revived, expired approval inactive, conflicting inputs denied PASS')
         try:await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(**dict(args,standby_bindings={})))
         except ValueError:pass
         else:raise AssertionError('Incomplete standby providers initialized')

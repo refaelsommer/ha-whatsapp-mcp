@@ -34,7 +34,8 @@ The latest full local Python suite at `8e76e10` ran 1,059 tests: 983 passed and
 76 platform-specific skips (`/tmp/wa-media-private-suite-final.log`). Native
 run `47501921106` passed both architectures, including all 37 runtime-UID
 privacy/startup/restore tests per architecture with no skips. Newer media
-relationship validation is in pending run `47502241741`. The gateway routing fixture now explicitly supplies the disabled
+relationship validation passed in `47502241741`; registration and sidecar runs
+`47502415598` and `47502574872` also passed both architectures. The gateway routing fixture now explicitly supplies the disabled
 startup binding and verifies that read; production behavior was unchanged. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
 on ARM64 and AMD64. Offline runtime-review run `47429463688` also passed. Container-exit observation run `47430139661` passed on `1308e06`. Keep the active
@@ -2524,3 +2525,32 @@ All 12 ledger and 11 SQLite/restore tests pass locally. Native runs `47502241741
 and `47502415598` were still active when checked; they were not restarted.
 Persistent installer reconstruction, trusted preflight and full live acceptance
 remain open. No notifications or changes to the installed apps.
+
+### Reconstruct a saved installer plan without reviving authority
+
+`cloud_operator_saved_plan.load_saved_plan` now reads a closed, private existing
+rollout journal under its owner lock. It rejects unsafe files, dirty sidecars,
+oversized images, wrong host platform, changed files and plans whose derived
+artifacts no longer match the reviewed catalog. SQLite reads only a bounded
+in-memory copy; the source bytes, consent and operation states remain unchanged.
+The result includes plan inputs/fingerprint and false execution/live-scope flags,
+never an approval or credentials. Pure plan construction is shared with the
+normal journal constructor to keep artifact/fingerprint validation consistent.
+
+The trusted HA initializer can opt into `saved_plan_directory` only when it is
+the journal directory and no conflicting snapshot/bindings are supplied. It
+still requires separately supplied transport/observation/preflight providers and
+an explicit approval object; normal consent/expiry checks remain enforced. The
+HA fixture tests a persisted expired consent, inactive execution, conflicting
+inputs and no startup provider calls. The operator bundle includes the loader.
+
+Five saved-plan tests, 67 rollout-related tests and two package tests pass locally.
+The changed actual-HA fixture needs native execution. Persistent reconstruction
+of the remaining trusted providers and the user setup flow remain unfinished;
+this does not install, activate or authorize anything on HA.
+
+The prior registration/sidecar runs completed successfully on both architectures:
+`47502415598` explicitly logged frozen registration bindings, and `47502574872`
+ran all 12 ledger and 11 integrity/restore tests as UID 65532 without skips.
+Evidence: `/tmp/wa-entry-registration-native.log` and
+`/tmp/wa-media-sidecar-native.log`. These runs predate saved-plan reconstruction.

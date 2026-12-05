@@ -8246,3 +8246,21 @@ the mutation gap between trusted registration and manager startup. The actual HA
 fixture checks caller mutation without network or setup; local package checks
 pass, and its new native execution is pending. This remains an in-memory binding
 registry; persistent trusted provider reconstruction is still required.
+
+### Saved-plan reconstruction for operator restart
+
+The operator can now recover plan inputs from its existing private rollout
+journal using `cloud_operator_saved_plan.load_saved_plan(directory, platform=...)`.
+This read-only step takes the existing owner lock, rejects sidecars requiring
+recovery, validates source identity/size/modes and checks the saved plan against
+the current reviewed artifact catalog in memory. It returns no approval and does
+not alter consent, claimed operations or journal files. Opening the normal owner
+afterward retains the existing uncertain-operation behavior.
+
+`initialize_operator(..., saved_plan_directory=journal_directory, snapshot=None,
+bindings=None, ...)` composes that reader with startup. Platform, approval and
+trusted providers must still be supplied independently; config-entry data cannot
+select a path or grant execution. Five local saved-plan tests, 67 rollout tests
+and two packaging tests pass. Actual HA coverage includes already persisted
+expired consent and is pending native execution. Remaining provider provisioning,
+UI setup, recovery certification and live migration acceptance are unchanged.

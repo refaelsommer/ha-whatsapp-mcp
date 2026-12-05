@@ -12,6 +12,7 @@ import time
 from cloud_backup_acquisition import reconcile_backup_staging
 from cloud_approved_recovery import ApprovedRecoveryCollection
 from cloud_operator_recovery_config import load_operator_recovery
+from cloud_operator_saved_plan import load_saved_plan
 from cloud_installation_inspection import RemoteInstallationInspection
 from cloud_rollout_admin import RolloutAdminController
 from cloud_rollout_consent import RolloutConsent
@@ -40,14 +41,21 @@ class OperatorState:
         self.journal.close()
 
 
-def initialize_operator(*, journal_directory, staging_directory, snapshot, bindings,
+def initialize_operator(*, journal_directory, staging_directory, snapshot=None, bindings=None,
                         platform, approval, request=None, observe, preflight, clock=time.time, inspection=None,
                         standby_bindings=None, standby_callbacks=None, standby_callback_directory=None, standby_clients=None, standby_private_directory=None, supervisor_directory=None,
                         recovery_clients=None, recovery_preservation=None, recovery_directory=None,
-                        recovery_reviewed=None, recovery_other_tokens=None):
+                        recovery_reviewed=None, recovery_other_tokens=None, saved_plan_directory=None):
     """Trusted initializer; optional explicit parent identity reads, never writes."""
     journal = None
     try:
+        if saved_plan_directory is not None:
+            from pathlib import Path
+            if (snapshot is not None or bindings is not None
+                    or Path(saved_plan_directory).resolve(strict=True) != Path(journal_directory).resolve(strict=True)):
+                raise ValueError('Conflicting saved operator plan bindings')
+            saved = load_saved_plan(saved_plan_directory,platform=platform)
+            snapshot,bindings = saved['snapshot'],saved['bindings']
         if supervisor_directory is not None:
             if request is not None:raise ValueError('Conflicting Supervisor startup bindings')
             request = load_operator_supervisor(supervisor_directory,bindings)

@@ -30,32 +30,39 @@ def identifier(value):
     return type(value) is str and re.fullmatch(r'[A-Za-z0-9_-]{1,128}', value) is not None
 
 
+def rollout_spec(snapshot, bindings, platform):
+    """Pure reviewed plan binding; no storage, approval or live observation."""
+    proposal = plan(snapshot)
+    if proposal['result'] != 'plan_prepared' or platform not in ('arm64', 'amd64'):
+        raise RolloutError('Rollout plan unavailable')
+    if type(bindings) is not dict or set(bindings) != set(COMPONENTS):
+        raise RolloutError('Invalid rollout bindings')
+    for binding in bindings.values():
+        if (type(binding) is not dict or set(binding) != {'slug', 'configuration_digest'}
+                or not identifier(binding['slug']) or type(binding['configuration_digest']) is not str
+                or re.fullmatch(r'[a-f0-9]{64}', binding['configuration_digest']) is None):
+            raise RolloutError('Invalid rollout bindings')
+    if len({v['slug'] for v in bindings.values()}) != len(COMPONENTS):
+        raise RolloutError('Duplicate rollout binding')
+    catalog = json.loads(CATALOG.read_text())
+    spec = json.loads(canonical(dict(snapshot=snapshot, bindings=bindings, platform=platform, steps=proposal['steps'])))
+    expected = {}
+    for step in spec['steps']:
+        role = step['component']
+        old = spec['snapshot']['components'][role]['installed_version']
+        prior = next((b['components'][role] for b in catalog['bundles'] if b['components'][role]['version'] == old), None)
+        expected[role] = dict(
+            before=None if prior is None else dict(version=old, revision=prior['revision'], manifest_digest=prior['platforms'][platform]),
+            after=dict(version=step['target_version'], revision=step['target_revision'], manifest_digest=step['target_platforms'][platform]))
+    spec['expected'] = expected
+    return spec
+
+
 class RolloutJournal:
     def __init__(self, directory, snapshot, bindings, platform):
         self.lock, self.owner, self.db = threading.RLock(), None, None
-        proposal = plan(snapshot)
-        if proposal['result'] != 'plan_prepared' or platform not in ('arm64', 'amd64'):
-            raise RolloutError('Rollout plan unavailable')
-        if type(bindings) is not dict or set(bindings) != set(COMPONENTS):
-            raise RolloutError('Invalid rollout bindings')
-        for binding in bindings.values():
-            if (type(binding) is not dict or set(binding) != {'slug', 'configuration_digest'}
-                    or not identifier(binding['slug']) or type(binding['configuration_digest']) is not str
-                    or re.fullmatch(r'[a-f0-9]{64}', binding['configuration_digest']) is None):
-                raise RolloutError('Invalid rollout bindings')
-        if len({v['slug'] for v in bindings.values()}) != len(COMPONENTS):
-            raise RolloutError('Duplicate rollout binding')
-        catalog = json.loads(CATALOG.read_text())
-        self.spec = json.loads(canonical(dict(snapshot=snapshot, bindings=bindings, platform=platform, steps=proposal['steps'])))
-        self.expected = {}
-        for step in self.spec['steps']:
-            role = step['component']
-            old = self.spec['snapshot']['components'][role]['installed_version']
-            prior = next((b['components'][role] for b in catalog['bundles'] if b['components'][role]['version'] == old), None)
-            self.expected[role] = dict(
-                before=None if prior is None else dict(version=old, revision=prior['revision'], manifest_digest=prior['platforms'][platform]),
-                after=dict(version=step['target_version'], revision=step['target_revision'], manifest_digest=step['target_platforms'][platform]))
-        self.spec['expected'] = self.expected
+        self.spec = rollout_spec(snapshot, bindings, platform)
+        self.expected = self.spec['expected']
         encoded = canonical(self.spec)
         self.fingerprint = hashlib.sha256(encoded.encode()).hexdigest()
         path = Path(directory)

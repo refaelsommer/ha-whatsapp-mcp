@@ -35,6 +35,8 @@ func TestCloudMediaReceiptsAndHistoryStaySourceBound(t *testing.T) {
 			fake := &cloudArchiveMediaFake{fakeWA: fakeWA{media: wa.Media{MIMEType: "text/plain", FileName: "fixture.txt", Data: payload}}}
 			if err := st.Save(ctx, nil, []store.Message{
 				{ChatJID: alice, MessageID: "file", Timestamp: 20, MediaType: store.MediaDocument, MediaRef: []byte("PRIVATE_REF"), Text: "caption 👩🏽‍💻"},
+				{ChatJID: alice, MessageID: "image", Timestamp: 21, MediaType: store.MediaImage},
+				{ChatJID: alice, MessageID: "voice", Timestamp: 22, MediaType: store.MediaAudio},
 				{ChatJID: stranger, MessageID: "file", Timestamp: 20, MediaType: store.MediaDocument, Text: "PRIVATE_FOREIGN"},
 			}); err != nil {
 				t.Fatal(err)
@@ -45,7 +47,7 @@ func TestCloudMediaReceiptsAndHistoryStaySourceBound(t *testing.T) {
 			clock.Store(now.Unix())
 			val := func(v any) []json.RawMessage { raw, _ := json.Marshal(v); return []json.RawMessage{raw} }
 			grants := []CloudGrant{
-				{Tool: "get_media", StartsAt: now.Add(-time.Minute), ExpiresAt: end, Arguments: map[string][]json.RawMessage{"chat_jid": val(alice), "message_id": val("file")}},
+				{Tool: "get_media", StartsAt: now.Add(-time.Minute), ExpiresAt: end, Arguments: map[string][]json.RawMessage{"chat_jid": val(alice), "message_id": {json.RawMessage(`"file"`), json.RawMessage(`"image"`), json.RawMessage(`"voice"`)}}},
 				{Tool: "message_receipts", StartsAt: now.Add(-time.Minute), ExpiresAt: end, Arguments: map[string][]json.RawMessage{"chat_jid": val(alice), "message_id": {json.RawMessage(`"own"`), json.RawMessage(`"theirs"`), json.RawMessage(`"missing"`)}}},
 				{Tool: "fetch_older_messages", StartsAt: now.Add(-time.Minute), ExpiresAt: end, Arguments: map[string][]json.RawMessage{"chat_jid": val(alice), "count": val(2), "wait_seconds": val(1)}},
 			}
@@ -116,6 +118,40 @@ func TestCloudMediaReceiptsAndHistoryStaySourceBound(t *testing.T) {
 			raw, _ := json.Marshal(result)
 			if strings.Contains(string(raw), "PRIVATE_") {
 				t.Fatal("foreign or media-reference leak")
+			}
+			denied("get_media", map[string]any{"chat_jid": testAlias, "message_id": "other"})
+			for _, tc := range []struct {
+				id   string
+				kind store.MediaKind
+				mime string
+			}{
+				{"image", store.MediaImage, "image/png"}, {"voice", store.MediaAudio, "audio/ogg"},
+			} {
+				data := []byte{0, 1, 0xff, 0x80, 0, 5}
+				fake.fakeWA.media = wa.Media{Kind: tc.kind, MIMEType: tc.mime, Data: data}
+				received := call(t, client, "get_media", map[string]any{"chat_jid": testAlias, "message_id": tc.id}, nil)
+				if received.IsError || len(received.Content) != 2 {
+					t.Fatal("missing attachment")
+				}
+				var mime string
+				var blob []byte
+				switch content := received.Content[1].(type) {
+				case *mcp.ImageContent:
+					if tc.kind != store.MediaImage {
+						t.Fatal("unexpected image")
+					}
+					mime, blob = content.MIMEType, content.Data
+				case *mcp.AudioContent:
+					if tc.kind != store.MediaAudio {
+						t.Fatal("unexpected audio")
+					}
+					mime, blob = content.MIMEType, content.Data
+				default:
+					t.Fatal("unexpected attachment type")
+				}
+				if mime != tc.mime || !bytes.Equal(blob, data) {
+					t.Fatal("changed attachment bytes")
+				}
 			}
 			var receipts MessageReceiptsOut
 			if call(t, client, "message_receipts", receiptsArgs, &receipts).IsError || receipts.Status != store.StatusRead || len(receipts.Receipts) != 1 || receipts.Receipts[0].JID != alice || receipts.Receipts[0].DeliveredAt != time.Unix(100, 0).UTC().Format(time.RFC3339) || receipts.Receipts[0].ReadAt != time.Unix(200, 0).UTC().Format(time.RFC3339) {

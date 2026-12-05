@@ -7,6 +7,12 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Packaged HA entry native run `47528890532` at `07741c0` passed ARM64 and
+  AMD64. Both logs explicitly confirm invalid-selection rejection with no
+  fallback or provider calls: `/tmp/wa-packaged-selection-denial-native-pass.log`.
+  Prepared `559072d` ZIPs contain the same implementation (documentation-only
+  difference); their artifact note now records this native evidence. Additional
+  composed-TLS run `47529221233` remains active. Nothing has been installed.
 - Grouped standby provisioning native run `47528777042` at `2e9e2af` passed
   ARM64 and AMD64. Logs confirm real TLS provisioning with sockets prohibited,
   account/profile bindings and distinct-token rejection, plus version-2 derived

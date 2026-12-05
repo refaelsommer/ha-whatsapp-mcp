@@ -21,7 +21,7 @@ class AdminRolloutError(ValueError):
 
 
 class RolloutAdminController:
-    def __init__(self, journal, approval, adapter, consent, *, clock, inspection=None, standby=None, standby_check=None, backup_operation=None):
+    def __init__(self, journal, approval, adapter, consent, *, clock, inspection=None, standby=None, standby_check=None, backup_operation=None, replacement_standby=None):
         if (type(approval) is not MaintenanceApproval or type(consent) is not RolloutConsent
                 or consent.journal is not journal or approval.plan_fingerprint != journal.fingerprint):
             raise AdminRolloutError('Setup controller unavailable')
@@ -38,6 +38,10 @@ class RolloutAdminController:
                 or backup_operation.consent is not consent or backup_operation.approval != approval):
             raise AdminRolloutError('Invalid backup review provider')
         self._backup_operation = backup_operation
+        if replacement_standby is not None and (not callable(replacement_standby) or standby is None or backup_operation is None):
+            raise AdminRolloutError('Invalid replacement standby provider')
+        self._replacement_standby=replacement_standby
+        self._replacement_states={role:'new' for role in COMPONENTS}
         self._standby = dict(standby) if standby is not None else None
         self._inspection,self._clock=inspection,clock
         self.journal, self.approval, self.consent = journal, approval, consent
@@ -160,6 +164,25 @@ class RolloutAdminController:
                             if not self.consent.is_active(self.approval):
                                 result = 'maintenance_approval_inactive'
                                 break
+                            row=next(row for row in self.journal.status()['components'] if row['role']==role)
+                            step=next(step for step in self.journal.spec['steps'] if step['component']==role)
+                            if (self._replacement_standby is not None and row['state'] in ('verify','verified')
+                                    and step['proposed_action']=='update'):
+                                state=self._replacement_states[role]
+                                if state in ('preparing','failed'):
+                                    result='standby_requires_review';break
+                                if state=='new':
+                                    self._replacement_states[role]='preparing'
+                                    try:
+                                        sender=self._replacement_standby(role)
+                                        if (type(sender) is not StandbyDispatch or sender.journal is not self.journal
+                                                or sender.consent is not self.consent or sender.approval!=self.approval
+                                                or sender.account!=role or sender.runtime==self._standby[role].runtime):raise ValueError()
+                                        self._standby[role]=sender
+                                        self._replacement_states[role]='ready'
+                                    except Exception:
+                                        self._replacement_states[role]='failed'
+                                        raise
                             report = self._standby[role].dispatch()
                             if report['phase'] not in ('requested','held'):
                                 result = 'standby_requires_review'

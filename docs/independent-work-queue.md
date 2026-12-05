@@ -7,6 +7,13 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Candidate HA startup now binds replacement preparation into the existing
+  standby action when backup, paired inspection, callbacks and original clients
+  are all configured. The controller retains one prepared dispatcher per updated
+  role, avoids re-preparation/resending, and stops after preparation failure.
+  Focused controller/inspection/build regression passed 35 tests. Added a native
+  HA lifecycle fixture for binding/frozen-client/no-startup-write verification;
+  this fixture is pending execution. Final executor preflight remains unfinished.
 - Integrated synthetic replacement flow now covers all three roles using real
   private journal/consent, parent identity protocol, callback TLS listeners,
   phase-bound preparation and durable dispatch/reconciliation. Each replacement

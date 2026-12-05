@@ -158,9 +158,17 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot=None, 
                         'created_after','created_before','password'}):raise ValueError('Invalid backup configuration')
             backup_operation = ApprovedBackupOperation(recovery_source,consent,approval,
                 directory=staging_directory,**copy.deepcopy(backup_configuration))
+        replacement_standby=None
+        if (backup_operation is not None and type(inspection) is RolloutPhaseInspection
+                and callbacks is not None and standby_clients is not None):
+            original_clients=dict(standby_clients)
+            backup_token=backup_configuration['token']
+            def replacement_standby(role):
+                return inspection.prepare_replacement_standby(backup_operation,
+                    original_clients[role],callbacks,backup_token)
         controller = RolloutAdminController(journal, approval, adapter, consent, clock=clock,
                                            inspection=inspection,standby=standby,standby_check=None if callbacks is None else callbacks.check,
-                                           backup_operation=backup_operation)
+                                           backup_operation=backup_operation,replacement_standby=replacement_standby)
         return OperatorState(journal, controller, callbacks, recovery_source, backup_operation)
     except Exception:
         if journal is not None:

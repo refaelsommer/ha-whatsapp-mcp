@@ -1249,7 +1249,17 @@ sends no request and creates no standby intent. Retain the returned dispatcher:
 its existing `dispatch`/`reconcile` methods own durable request recording and
 retry handling. A failed preparation requires inspection of existing state;
 do not rebind callbacks or reconstruct dispatchers to retry a possible write.
-This internal composition is not yet connected to the HA action or executor.
+Trusted HA startup connects this composition to the existing owner-only
+`standby` action when all required providers are present: paired phase
+inspection, the owned backup operation, private callbacks and original parent
+clients. For an updated role in `verify`/`verified`, the controller prepares and
+retains one replacement dispatcher. Later standby calls reuse that dispatcher
+and its durable intent. Failed preparation stays review-required in that
+operator instance instead of being retried. Pending roles retain their original
+dispatchers; uncertain or running update phases remain denied. Initialization
+only binds providers; it creates no consent or standby request. This does not
+complete executor preflight or automatic restart recovery: restart still
+requires explicit reviewed reconstruction and must not infer write completion.
 
 The synthetic all-role control-path test exercises real journal consent, parent
 identity messages, TLS callback listeners, preparation, one standby dispatch,

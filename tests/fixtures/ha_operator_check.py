@@ -413,6 +413,28 @@ async def check_operator(hass, snapshot, bindings):
         callback_bindings={role:dict(host='127.0.0.1',port=0,tls_context=context,
             callback_token='def'[i]*32,parent_control_token='c'*32,observation_token='o'*32)
             for i,role in enumerate(bindings)}
+        replacement_parents={role:ParentStandbyRequests(role,observation_clients[role].profile_digest,
+            'c'*32,'o'*32,Mock()) for role in bindings}
+        replacement_clients={role:StandbyClient(role,observation_clients[role].profile_digest,
+            'c'*32,parent.call) for role,parent in replacement_parents.items()}
+        before=copy.deepcopy(inspection_config);after=copy.deepcopy(target_config)
+        before['expected_profiles']={r:c.profile_digest for r,c in observation_clients.items()}
+        state=await hass.async_add_executor_job(lambda:original(**dict(recovery_args,
+            journal_directory=root/'replacement-wiring',standby_bindings=None,
+            standby_clients=replacement_clients,standby_callbacks=callback_bindings,
+            backup_configuration=backup_configuration,inspection_configuration=before,
+            inspection_target_configuration=after)))
+        try:
+            assert state.controller._replacement_standby is not None
+            saved_client=replacement_clients['person-a'];replacement_clients['person-a']=None
+            with patch.object(state.controller._inspection,'prepare_replacement_standby',return_value='synthetic-dispatch') as prepare:
+                assert await hass.async_add_executor_job(state.controller._replacement_standby,'person-a')=='synthetic-dispatch'
+                prepare.assert_called_once_with(state.backup_operation,saved_client,state.callbacks,'synthetic-token')
+            assert not state.controller.status(actor_id='fixture')['consent_active']
+            assert state.callbacks._phase=='new'
+            assert state.journal.db.execute('SELECT count(*) FROM standby_intents').fetchone()[0]==0
+        finally:await hass.async_add_executor_job(state.close)
+        print('HA replacement standby wiring: frozen original clients, phase inspector, backup and callbacks bound without startup writes PASS')
         callback_args=dict(args,standby_callbacks=callback_bindings)
         servers=[Mock(),Mock(),Mock()]
         with patch('cloud_standby_callbacks.StandbyAuthorizationServer',side_effect=servers) as factory:

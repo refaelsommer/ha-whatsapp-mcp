@@ -88,6 +88,43 @@ class AdminControllerTests(unittest.TestCase):
         self.assertFalse(report['execution_authorized']);self.assertNotIn('runtime_id',json.dumps(report))
         self.assertEqual([row['operation'] for row in self.standby_calls],['standby']*3+['status']*3)
 
+    def test_replacement_standby_prepares_once_retains_dispatch_and_does_not_resend(self):
+        from cloud_backup_operation import ApprovedBackupOperation
+        from unittest.mock import Mock
+        self.bind_standby();self.call('approve');self.call('standby')
+        for parent in self.parents.values():parent.mark_held()
+        self.controller.standby_status(actor_id='server_admin')
+        role=COMPONENTS[0];slug=self.bindings[role]['slug']
+        self.journal.claim(role,self.adapter.observe(slug)['observation'])
+        self.journal.record_job(role,'replacement');self.journal.record_result(role,'replacement','succeeded')
+        old=self.controller._standby[role]
+        parent=ParentStandbyRequests(role,'f'*64,'c'*32,'o'*32,lambda _:True)
+        calls=[]
+        def request(body):calls.append(body);return json.loads(parent.call('c'*32,json.dumps(body).encode()))
+        identity=json.loads(parent.call('c'*32,json.dumps(dict(operation='identity',nonce='0'*32,account=role,profile_digest='f'*64)).encode()))
+        sender=StandbyDispatch(self.journal,self.approval,self.consent,role,'f'*64,identity['runtime_id'],request)
+        prepare=Mock(return_value=sender)
+        backup=object.__new__(ApprovedBackupOperation);backup.consent=self.consent;backup.approval=self.approval
+        backup.status=lambda:dict(state='verified_copy')
+        self.controller=RolloutAdminController(self.journal,self.approval,self.adapter,self.consent,
+            clock=lambda:self.now[0],standby=self.controller._standby,backup_operation=backup,replacement_standby=prepare)
+        self.assertEqual(self.call('standby')['result'],'standby_requests_recorded')
+        self.assertEqual(self.call('standby')['result'],'standby_requests_recorded')
+        prepare.assert_called_once_with(role);self.assertEqual(len(calls),1)
+        self.assertIs(self.controller._standby[role],sender);self.assertNotEqual(sender.runtime,old.runtime)
+
+    def test_failed_replacement_preparation_is_not_retried(self):
+        from unittest.mock import Mock
+        self.bind_standby();self.call('approve')
+        role=COMPONENTS[0];slug=self.bindings[role]['slug']
+        self.journal.claim(role,self.adapter.observe(slug)['observation'])
+        self.journal.record_job(role,'replacement');self.journal.record_result(role,'replacement','succeeded')
+        prepare=Mock(side_effect=ValueError('private uncertain handoff'))
+        self.controller._replacement_standby=prepare
+        with self.assertRaises(AdminRolloutError):self.call('standby')
+        self.assertEqual(self.call('standby')['result'],'standby_requires_review')
+        prepare.assert_called_once_with(role);self.assertFalse(self.standby_calls)
+
     def test_failed_callback_readiness_never_claims_or_sends_standby(self):
         self.bind_standby();self.call('approve')
         def unavailable():raise ValueError('fixture callback unavailable')

@@ -1973,3 +1973,11 @@ owned worker and binds before/after status to the observation cycle digest.
 [Provider contract and pending service wiring](ha-cloud-implementation-plan.md#fixed-account-local-recovery-provider--source-only).
 Five local provider tests and two package tests pass. Corrected SQLite/archive
 native run `47496457868` passed both architectures. No live endpoint activated.
+
+
+Owned workers now support private cancellation through pipe transfer and child
+exit wait; account recovery propagates stop events and discards cancelled results.
+[Ownership contract](ha-cloud-implementation-plan.md#worker-cancellation-ownership--source-only).
+Local child-process tests pass; native cancellation is pending. Full synthetic
+held-source/archive/cleanup integration passed both architectures in `47496685227`.
+Asynchronous service wiring and final recovery/installer integration remain open.

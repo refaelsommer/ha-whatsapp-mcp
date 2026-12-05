@@ -12,6 +12,7 @@ import signal
 import subprocess
 import sys
 import time
+import threading
 
 MAX_WIRE = 16384
 ERROR = 'Bound backup worker failed or exceeded limits'
@@ -21,10 +22,11 @@ class BackupWorkerError(ValueError):
     pass
 
 
-def _exchange(command, payload, wall_seconds):
+def _exchange(command, payload, wall_seconds, *, stop=None):
     """Bound pipe traffic and lifetime, including failed or stuck child workers."""
     process = None
     try:
+        if stop is not None and (type(stop) is not threading.Event or stop.is_set()):raise ValueError()
         if len(payload) > MAX_WIRE:
             raise ValueError()
         deadline = time.monotonic() + wall_seconds
@@ -40,9 +42,9 @@ def _exchange(command, payload, wall_seconds):
                 selector.register(stream, events)
             while selector.get_map():
                 remaining = deadline - time.monotonic()
-                if remaining <= 0:
+                if remaining <= 0 or (stop is not None and stop.is_set()):
                     raise TimeoutError()
-                for key, _ in selector.select(remaining):
+                for key, _ in selector.select(min(remaining,.05) if stop is not None else remaining):
                     if key.fileobj is process.stdin:
                         sent = os.write(key.fd, pending[:4096])
                         pending = pending[sent:]
@@ -59,8 +61,17 @@ def _exchange(command, payload, wall_seconds):
                             if len(output) > MAX_WIRE:
                                 raise ValueError()
             remaining = deadline - time.monotonic()
-            if remaining <= 0 or process.wait(timeout=remaining) != 0:
-                raise ValueError()
+            if stop is None:
+                if remaining <= 0 or process.wait(timeout=remaining) != 0:raise ValueError()
+            else:
+                while True:
+                    remaining=deadline-time.monotonic()
+                    if stop.is_set() or remaining<=0:raise ValueError()
+                    try:
+                        if process.wait(timeout=min(remaining,.05))!=0:raise ValueError()
+                        break
+                    except subprocess.TimeoutExpired:pass
+                if stop.is_set():raise ValueError()
         return bytes(output)
     except Exception:
         raise BackupWorkerError(ERROR) from None
@@ -85,7 +96,7 @@ def _exchange(command, payload, wall_seconds):
 def verify_backup_in_worker(path, backup_slug, bindings, expected_sha256, *,
                             password=None, max_archive_bytes=2_000_000_000,
                             max_plaintext_bytes=4_000_000_000, max_members=100000,
-                            wall_seconds=120, cpu_seconds=60, memory_bytes=512*1024*1024,required_files=None):
+                            wall_seconds=120, cpu_seconds=60, memory_bytes=512*1024*1024,required_files=None,stop=None):
     """Return core verification evidence only after a bounded child exits cleanly.
 
     Linux only. RLIMIT_AS/CPU/CORE/FSIZE apply before archive/parser imports.
@@ -107,7 +118,7 @@ def verify_backup_in_worker(path, backup_slug, bindings, expected_sha256, *,
         payload = json.dumps(dict(request=request, cpu_seconds=cpu_seconds,
             memory_bytes=memory_bytes), allow_nan=False, separators=(',', ':')).encode()
         raw = _exchange([sys.executable, '-E', '-s', '-B', str(Path(__file__).resolve()),
-                         '--worker'], payload, wall_seconds)
+                         '--worker'], payload, wall_seconds,stop=stop)
         report = json.loads(raw)
         if (type(report) is not dict or report.get('result') != 'bound_archive_read_verified'
                 or any(report.get(key) is not False for key in

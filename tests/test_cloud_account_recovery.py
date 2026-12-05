@@ -4,6 +4,7 @@ import hmac
 import json
 from pathlib import Path
 import sys
+import threading
 import unittest
 from unittest.mock import Mock,patch
 sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
@@ -58,6 +59,18 @@ class AccountRecoveryTests(unittest.TestCase):
             def expired(*args,**kwargs):self.now+=121;return {'required_files':self.manifest}
             worker.side_effect=expired
             with self.assertRaises(AccountRecoveryError):self.provider()()
+    def test_stop_rejects_before_status_and_discards_cancelled_worker_result(self):
+        stop=threading.Event();stop.set()
+        with patch('cloud_account_recovery.MaintenanceStatusClient') as client,patch('cloud_account_recovery.collect_recovery_in_worker') as worker:
+            with self.assertRaises(AccountRecoveryError):self.provider()(stop=stop)
+            client.assert_not_called();worker.assert_not_called()
+            stop.clear();client.return_value.status.return_value=self.before
+            def cancel(*args,**kwargs):
+                self.assertIs(kwargs['stop'],stop);stop.set();return {'required_files':self.manifest}
+            worker.side_effect=cancel
+            with self.assertRaises(AccountRecoveryError):self.provider()(stop=stop)
+            self.assertEqual(client.return_value.status.call_count,1)
+
     def test_wrong_profile_cannot_construct(self):
         with self.assertRaises(AccountRecoveryError):
             AccountRecoverySource('/private/account','person-a',self.features,'a'*64,'f'*64,b'k'*32,'t'*32)

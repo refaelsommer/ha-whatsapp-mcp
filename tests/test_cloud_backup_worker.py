@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 import sys
 import time
+import threading
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -34,6 +36,26 @@ class WorkerTests(unittest.TestCase):
                     self.run_child(code, data, timeout)
                 self.assertEqual(str(error.exception), ERROR)
                 self.assertLess(time.monotonic()-started, 4)
+
+    def test_cancellation_before_spawn_and_during_pipe_or_exit_wait(self):
+        stop=threading.Event();stop.set()
+        with patch('cloud_backup_worker.subprocess.Popen') as spawn:
+            with self.assertRaises(BackupWorkerError):_exchange(['unused'],b'fixture',30,stop=stop)
+            spawn.assert_not_called()
+        original=subprocess.Popen
+        for code in ('import time;time.sleep(30)',
+                     'import sys,os,time;sys.stdin.buffer.read();os.close(1);time.sleep(30)'):
+            stop=threading.Event();processes=[]
+            def spawn(*args,**kwargs):
+                process=original(*args,**kwargs);processes.append(process);return process
+            timer=threading.Timer(.15,stop.set);timer.start();started=time.monotonic()
+            try:
+                with patch('cloud_backup_worker.subprocess.Popen',side_effect=spawn):
+                    with self.assertRaises(BackupWorkerError):
+                        _exchange([sys.executable,'-E','-s','-B','-c',code],b'fixture',30,stop=stop)
+                self.assertLess(time.monotonic()-started,3)
+                self.assertTrue(processes);self.assertIsNotNone(processes[0].poll())
+            finally:timer.cancel();timer.join()
 
     def test_kills_child_holding_pipe(self):
         code = 'import os,time;pid=os.fork();time.sleep(30) if pid==0 else None'

@@ -7714,3 +7714,31 @@ SQLite/archive run `47496457868` passed both native architectures, including the
 corrected exact fixture-file cleanup assertion. Logs confirm actual in-memory
 SQLite, closed WAL-header normalization, corrupt-page denial and bounded-worker
 comparison, plus the SQLite deadline unit test. No live database was accessed.
+
+
+## Worker cancellation ownership — source only
+
+The shared bounded child exchange now accepts an optional private `threading.Event`
+stop signal. A pre-cancelled call cannot spawn. During pipe transfer and after pipe
+EOF, cancellation is polled at bounded intervals; the existing finally block kills
+the owned process group, closes descriptors and reaps the child before failure
+returns (subject to the existing uninterruptible-kernel-task limitation). A child
+that closes stdout but continues running cannot bypass cancellation while the
+parent waits for its exit. Calls without a stop signal retain their prior behavior.
+
+Both archive and recovery worker APIs pass the private event separately from the
+serialized request. Account-local recovery propagates it and checks before status,
+around work and after completion, discarding cancelled results. Events are internal
+lifecycle controls, never credentials/request JSON or an external cancellation API.
+No service/listener or live operation was activated. Asynchronous job/service
+ownership is still the next integration dependency.
+
+Local tests: seven worker cases (one Linux skip), six account-provider cases and
+two package cases pass. Tests launch actual sleeping children for both pipe and
+post-EOF cancellation, assert process exit, and prove no spawn on pre-cancellation.
+Native cancellation validation is pending.
+
+Source/backup composition run `47496685227` passed ARM64 and AMD64. Logs explicitly
+confirm actual held-source workers before/after synthetic HTTP acquisition, bounded
+archive verification and encrypted-copy cleanup. This remains synthetic evidence,
+not a live backup, complete recovery approval or deployment acceptance.

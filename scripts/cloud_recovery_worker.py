@@ -16,7 +16,7 @@ class RecoveryWorkerError(ValueError):
 
 def collect_recovery_in_worker(root,account,inventory,status_binding,expected_cycle,*,root_owner,
                                max_bytes=4_000_000_000,wall_seconds=120,cpu_seconds=60,
-                               memory_bytes=512*1024*1024):
+                               memory_bytes=512*1024*1024,stop=None):
     try:
         from cloud_account_observation import ROLES,_decode,_hex,_token
         if (sys.platform!='linux' or account not in ROLES or not _hex(expected_cycle,64)
@@ -35,7 +35,7 @@ def collect_recovery_in_worker(root,account,inventory,status_binding,expected_cy
                            allow_nan=False,separators=(',',':')).encode()
         # Freeze caller-owned dictionaries before child execution or callbacks.
         frozen=_decode(payload)['request']
-        raw=_exchange([sys.executable,'-E','-s','-B',str(Path(__file__).resolve()),'--worker'],payload,wall_seconds)
+        raw=_exchange([sys.executable,'-E','-s','-B',str(Path(__file__).resolve()),'--worker'],payload,wall_seconds,stop=stop)
         report=_decode(raw)
         if (type(report) is not dict or set(report)!={'account','required_files','stable_across_reads',
                 'inventory_complete','recovery_verified','execution_authorized'} or report['account']!=account

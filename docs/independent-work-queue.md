@@ -46,8 +46,9 @@ the real worker before closing the journal. Duplicate starts do not repeat the
 read, and advance/reconcile/standby are held while it runs. Reviewed backup slug,
 installed versions and account bindings must match the proposal. Local operation,
 controller and packaging checks: 21 passes; frontend coordinator: 14 passes.
-Native integration run `47521090711` at `25d518d` is in progress; retain that
-specific handle and confirm its HA backup-operation marker and test module.
+Native integration run `47521090711` at `25d518d` passed both architectures;
+its HA backup-operation lifecycle marker and operation test module are present
+in the logs. This verifies synthetic acquisition, not a live HA backup read.
 No credentials enter browser arguments or public status. Success remains
 historical copy evidence with recovery/execution flags false. The private result
 is memory-only; restart never resumes acquisition or assumes prior success.
@@ -56,7 +57,8 @@ Focused Python checks: 24 passes; coordinator checks: 17 passes. Synthetic
 desktop/mobile visual checks passed at 1280/390 px, including running-state update
 blocking, available revocation and verified-copy text. The isolated browser and
 loopback fixture server were closed after testing. Native validation of these
-latest panel/status changes is pending separately from `47521090711`.
+latest panel/status changes is running separately as `47521462371` at `0d4368e`;
+retain this handle until terminal results and check the owner-only wire tests.
 Remaining integration: trusted startup configuration provisioning,
 fresh final preflight and production acceptance. This does not enable rollout.
 

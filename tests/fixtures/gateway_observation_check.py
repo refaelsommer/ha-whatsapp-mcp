@@ -1,0 +1,92 @@
+"""Actual assembled gateway modules, root TLS owner and UID 65532 lifecycle child."""
+import json
+import os
+from pathlib import Path
+import selectors
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+
+REPO=Path(__file__).parents[2]
+sys.path.insert(0,str(REPO/'scripts'))
+from prepare_cloud_gateway_candidate import prepare_gateway
+
+
+def write(path,data):
+    path.write_bytes(data);path.chmod(0o600)
+
+
+def main():
+    assert sys.platform=='linux' and os.geteuid()==0
+    with tempfile.TemporaryDirectory() as directory:
+        root=Path(directory);root.chmod(0o755)
+        context=root/'context';prepare_gateway(REPO,context)
+        sys.path.insert(0,str(context))
+        from gateway_observation import GatewayObservation
+        from cloud_account_observation import AccountObservationClient
+        from cloud_observation_transport import ObservationTransport
+        from cloud_protected_inventory import observation_profile
+        data=root/'data';data.mkdir(mode=0o755)
+        staging=root/'staging';staging.mkdir(mode=0o700);os.chown(staging,65532,65532)
+        initializer="""import sys
+from pathlib import Path
+sys.path.insert(0,sys.argv[1])
+from cloud_maintenance_provision import initialize
+from cloud_maintenance_status_config import initialize_status
+root=Path(sys.argv[2])/'cloud-maintenance'
+initialize(root,'gateway',{})
+initialize_status(root/'observation','gateway',client_uid=0)
+"""
+        subprocess.run([sys.executable,'-c',initializer,str(context),str(staging)],check=True,
+            user=65532,group=65532,extra_groups=(),env={'PATH':'/usr/bin:/bin','PYTHONDONTWRITEBYTECODE':'1'})
+        (staging/'cloud-maintenance').rename(data/'cloud-maintenance')
+        write(data/'options.json',b'{"private_fixture":"not returned"}')
+        private=data/'cloud-observation';private.mkdir(mode=0o700)
+        tls=Path(os.environ['WA_TEST_TLS_DIRECTORY'])
+        for name in ('cert','key'):write(private/('tls-'+name+'.pem'),(tls/(name+'.pem')).read_bytes())
+        write(private/'preservation.key',b'k'*32)
+        with socket.socket() as reserve:reserve.bind(('127.0.0.1',0));port=reserve.getsockname()[1]
+        write(private/'service.json',json.dumps(dict(version=1,account='gateway',bind_host='127.0.0.1',bind_port=port,token='t'*32)).encode())
+        owner=GatewayObservation(data,'a'*64)
+        worker=None
+        class Certificates:
+            cleaned=False
+            def cleanup(self):self.cleaned=True
+        certificates=Certificates()
+        try:
+            expected=observation_profile('gateway',{},'a'*64,root_owner=0,traversable_directories=True)['profile_digest']
+            client=AccountObservationClient('gateway',expected,'t'*32,
+                ObservationTransport('https://127.0.0.1:'+str(port)+ObservationTransport.PATH,(tls/'cert.pem').read_text()))
+            report=client.observe()
+            assert report['maintenance']['active']==1 and report['execution_authorized'] is False
+            assert not list((data/'cloud-maintenance').rglob('participants.json'))
+            status_socket=data/'cloud-maintenance/observation/status.sock'
+            assert status_socket.stat().st_uid==65532
+            worker=subprocess.Popen([sys.executable,'-c',
+                "import signal,time;signal.signal(signal.SIGTERM,lambda *_:exit(0));print('ready',flush=True);time.sleep(60)"],stdout=subprocess.PIPE)
+            with selectors.DefaultSelector() as selector:
+                selector.register(worker.stdout,selectors.EVENT_READ)
+                assert selector.select(5) and worker.stdout.readline()==b'ready\n'
+            owner.close([worker],None,certificates)
+            assert worker.returncode==0 and certificates.cleaned and not status_socket.exists()
+            inspector="""import json,sys
+sys.path.insert(0,sys.argv[1])
+from cloud_maintenance_gate import MaintenanceGate
+gate=MaintenanceGate(sys.argv[2],'gateway')
+s=gate.status();assert s['active']==0 and s['unknown']==0 and s['phase']=='held'
+gate.close()
+"""
+            subprocess.run([sys.executable,'-c',inspector,str(context),str(data/'cloud-maintenance/gate')],check=True,
+                user=65532,group=65532,extra_groups=(),env={'PATH':'/usr/bin:/bin','PYTHONDONTWRITEBYTECODE':'1'})
+        finally:
+            if worker is not None and worker.poll() is None:worker.kill();worker.wait(5)
+            if worker is not None:worker.stdout.close()
+            if not owner._closed:
+                try:owner.close([],None,certificates,failure_pending=True)
+                except Exception:pass
+        print('Assembled gateway root observer / actual UID 65532 lifecycle child / TLS / clean child exit PASS')
+
+
+if __name__=='__main__':main()

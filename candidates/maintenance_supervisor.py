@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import signal
 import subprocess
+import sys
 from cloud_maintenance_gate import MaintenanceError, _id
 from maintenance_daemon import READY,DRAINED,WORKERS_STOPPED,component_roles
 from private_child import PrivateChild, _timeout
@@ -15,11 +16,16 @@ from private_child import PrivateChild, _timeout
 
 class MaintenanceChild(PrivateChild):
     def __init__(self, account, uid, gid, *, cloud=False, download=False, media=False,
-                 archive=False, publisher=False, startup_timeout=10, status_directory=None, gateway=False):
+                 archive=False, publisher=False, startup_timeout=10, status_directory=None, gateway=False, direct_identity=False, directory=None):
         _id(account)
         _timeout(startup_timeout,30)
         if any(type(value) is not int or not 0 <= value <= 2147483647 for value in (uid,gid)):
             raise MaintenanceError('Invalid controller process identity')
+        if type(direct_identity) is not bool or (direct_identity and (sys.platform!='linux' or os.geteuid()!=0)):
+            raise MaintenanceError('Direct child identity unavailable')
+        if directory is not None and (type(directory) is not str or not 0<len(directory)<=4096
+                or '\0' in directory or not Path(directory).is_absolute() or '..' in Path(directory).parts):
+            raise MaintenanceError('Invalid private maintenance directory')
         if status_directory is not None and (type(status_directory) is not str or not 0<len(status_directory)<=4096
                 or '\0' in status_directory or not Path(status_directory).is_absolute() or '..' in Path(status_directory).parts):
             raise MaintenanceError('Invalid private status directory')
@@ -30,11 +36,16 @@ class MaintenanceChild(PrivateChild):
         self._drain_confirmed=False
         self._workers_confirmed=False
         command = ['su-exec',f'{uid}:{gid}','python3','/maintenance_daemon.py','--account',account,'--drain-timeout','60','--track-runtime']
+        identity={}
+        if direct_identity:
+            command=[sys.executable,str(Path(__file__).with_name('maintenance_daemon.py'))]+command[4:]
+            identity=dict(user=uid,group=gid,extra_groups=(),umask=0o077,close_fds=True,cwd='/')
+        if directory is not None:command+=['--directory',directory]
         command += ['--'+name for name,enabled in flags.items() if enabled]
         if status_directory is not None:command += ['--status-directory',status_directory]
         try:
             self.process = subprocess.Popen(command, stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **identity,
                 env={'PATH':os.environ.get('PATH','/usr/local/bin:/usr/bin:/bin'),'PYTHONUNBUFFERED':'1'})
             self._ready(startup_timeout, READY)
         except Exception:

@@ -1,10 +1,11 @@
 import importlib.util
+from contextlib import ExitStack
 import json
 from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch,Mock
 
 sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
 sys.path.insert(0,str(Path(__file__).parents[1]/'candidates'))
@@ -36,6 +37,40 @@ class SetupCandidateTests(unittest.TestCase):
             for name in ('setup_daemon.py','setup_view.py','setup_supervisor.py','setup_storage.py','private_child.py','cloud_maintenance_gate.py'):
                 self.assertTrue((root/'panel'/name).is_file())
                 self.assertIn(name,(root/'panel/Dockerfile').read_text())
+
+    def test_explicit_observer_gateway_entrypoint_and_failure_cleanup(self):
+        for panel_enabled in (False,True):
+            with tempfile.TemporaryDirectory() as directory:
+                output=Path(directory)/'gateway'
+                prepare_gateway(Path(__file__).parents[1],output,setup_panel=panel_enabled)
+                spec=importlib.util.spec_from_file_location('observed_gateway_fixture',output/'run.py')
+                module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+                options={f'person_{a}_{field}':value for a in ('a','b') for field,value in
+                         [('tunnel_id','tunnel_'+a*32),('runtime_key','PRIVATE_'+a)]}
+                binding=dict(version=1,account='gateway',artifact_digest='a'*64,features={})
+                with ExitStack() as stack:
+                    stack.enter_context(patch.object(module.Path,'read_text',return_value=json.dumps(options)))
+                    stack.enter_context(patch.object(module.signal,'signal'))
+                    stack.enter_context(patch.object(module,'wait_for_server'))
+                    children=[]
+                    def launch(*args,**kwargs):
+                        child=Mock();child.poll.return_value=1;children.append(child);return child
+                    spawn=stack.enter_context(patch.object(module.subprocess,'Popen',side_effect=launch))
+                    owner=Mock();factory=stack.enter_context(patch.object(module,'GatewayObservation',return_value=owner))
+                    if panel_enabled:
+                        stack.enter_context(patch.object(module,'SetupChild',return_value=Mock()))
+                        stack.enter_context(patch.object(module,'check_private_storage'))
+                    self.assertEqual(module.main(observation_binding=binding),1)
+                    factory.assert_called_once_with('/data','a'*64)
+                    self.assertEqual(len(children),3)
+                    self.assertEqual(owner.close.call_args.args[0],children)
+                    self.assertTrue(owner.close.call_args.kwargs['failure_pending'])
+                    # The test double owns no processes; clean its real temporary CA folder.
+                    owner.close.call_args.args[2].cleanup()
+                    spawn.reset_mock();factory.side_effect=MaintenanceError('fixture startup failure')
+                    try:module.main(observation_binding=binding)
+                    except MaintenanceError:pass
+                    spawn.assert_not_called()
 
     def test_assembled_panel_failure_preserves_route_launch_and_cleanup(self):
         with tempfile.TemporaryDirectory() as directory:

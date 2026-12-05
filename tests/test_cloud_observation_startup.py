@@ -32,6 +32,12 @@ class ObservationStartupTests(unittest.TestCase):
             with self.subTest(value=value),self.assertRaisesRegex(AccountObservationError,'^Observation startup binding does not match effective account state$'):
                 validate_startup_binding(value,'person-a',features)
 
+    def test_gateway_requires_empty_feature_profile(self):
+        binding=dict(version=1,account='gateway',artifact_digest='a'*64,features={})
+        self.assertEqual(validate_startup_binding(binding,'gateway',{}),'a'*64)
+        with self.assertRaises(AccountObservationError):
+            validate_startup_binding(dict(binding,features={'managed':True}),'gateway',{'managed':True})
+
     def test_nonmanaged_or_inconsistent_effective_features_denied(self):
         for changes in ({'managed':False},{'managed':1},{'download':True},{'archive':True}):
             features,binding=self.fixture();features.update(changes);binding['features']=features.copy()

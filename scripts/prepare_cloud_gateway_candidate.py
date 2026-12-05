@@ -65,6 +65,40 @@ def prepare_gateway(repo, output, *, setup_panel=False):
         source=source[:cleanup_start]+'        try:\n'+''.join('    '+line+'\n' for line in cleanup.splitlines())+\
             '        finally:\n            try:\n                if panel is not None:panel.stop(timeout=5)\n            finally:certificates.cleanup()'+source[cleanup_end+len('        certificates.cleanup()'):]
 
+    observer_files = ('gateway_observation.py','maintenance_supervisor.py','maintenance_daemon.py','private_child.py')
+    observer_scripts = ('cloud_maintenance_gate.py','cloud_maintenance_client.py','cloud_maintenance_config.py',
+        'cloud_maintenance_rpc.py','cloud_maintenance_controller.py','cloud_maintenance_provision.py',
+        'cloud_maintenance_status.py','cloud_maintenance_status_config.py','cloud_account_observation.py',
+        'cloud_observation_server.py','cloud_observation_transport.py','cloud_observation_service.py',
+        'cloud_observation_startup.py','cloud_account_state_reader.py','cloud_protected_inventory.py','cloud_protected_files.py')
+    for name in observer_files:shutil.copy(repo/'candidates'/name,output/name)
+    for name in observer_scripts:shutil.copy(repo/'scripts'/name,output/name)
+    dockerfile=(output/'Dockerfile').read_text()
+    dockerfile+='\nCOPY '+' '.join(observer_files+observer_scripts)+' /app/\n'
+    (output/'Dockerfile').write_text(dockerfile)
+    source=replace_once(source,'from gateway_routes import gateway_routes',
+        'from gateway_routes import gateway_routes\nfrom gateway_observation import GatewayObservation\nfrom cloud_observation_startup import validate_startup_binding')
+    source=replace_once(source,'def main():','def main(*, observation_binding=None):')
+    source=replace_once(source,"        options = json.loads(Path('/data/options.json').read_text())",
+        "        observation_artifact = validate_startup_binding(observation_binding, 'gateway', {})\n        options = json.loads(Path('/data/options.json').read_text())")
+    source=replace_once(source,'    children=[]','    observation=None\n    children=[]')
+    # Setup review may precede the pilot; start the lifecycle owner before either.
+    start=source.index('    try:\n',source.index('    signal.signal(signal.SIGTERM,stop)'))
+    source=source[:start]+source[start:].replace('    try:\n',
+        "    try:\n        if observation_artifact:\n            observation=GatewayObservation('/data',observation_artifact)\n",1)
+    if not setup_panel:
+        source=replace_once(source,'        while all(child.poll() is None for child in children):time.sleep(1)',
+            '        while all(child.poll() is None for child in children):\n            if observation is not None:observation.check()\n            time.sleep(1)')
+    else:
+        source=replace_once(source,'        while all(child.poll() is None for child in children):\n',
+            '        while all(child.poll() is None for child in children):\n            if observation is not None:observation.check()\n')
+    start=source.index('    finally:\n        stop()')
+    end=source.index("\nif __name__",start)
+    original=source[start+len('    finally:\n'):end].rstrip('\n')
+    panel_arg='panel' if setup_panel else 'None'
+    source=source[:start]+('    finally:\n        if observation is not None:\n'
+        f'            observation.close(children,{panel_arg},certificates,failure_pending=sys.exc_info()[0] is not None or not stopping)\n'
+        '        else:\n'+'\n'.join('    '+line for line in original.splitlines())+'\n')+source[end:]
     compile(source, str(output / 'run.py'), 'exec')
     (output / 'run.py').write_text(source)
     config = (output / 'config.yaml').read_text()

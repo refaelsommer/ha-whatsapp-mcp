@@ -5626,3 +5626,31 @@ cases. Real cross-UID and root TLS fixtures now use the empty gateway profile
 for the non-root status owner and passed on both architectures.
 Explicit initialization is still
 required; ordinary startup never provisions or repairs state.
+
+### Gateway observation startup integration
+
+The assembled gateway now accepts `main(observation_binding=...)`, using the same
+strict version/account/artifact schema as account startup and exactly empty
+`features` for `gateway`. The default call remains disabled. A supplied binding
+is validated before route startup. It starts the pre-provisioned lifecycle owner
+as UID/GID 65532 using Python's Linux process identity controls (no Debian
+`su-exec` dependency), with supplementary groups cleared, a minimal environment
+and private umask; the root observer then starts before pilot/tunnel children.
+No credentials are passed in command arguments and no files are provisioned.
+
+The parent checks observation ownership alongside route processes. Explicit
+managed shutdown attempts every child and the optional panel, closes the reader
+before its status owner, and acknowledges stopped workers only after all exits
+are confirmed clean. Timeout/forced exit, nonzero exit, observer failure, parent
+failure or lost acknowledgement retains uncertainty. Resource cleanup is not
+explicitly performed through the managed path after an uncertain shutdown.
+This is lifecycle evidence, not downstream WhatsApp outcome reconciliation.
+Both panel and non-panel candidate paths are wired; ordinary installed startup
+and tunnel identities are untouched.
+
+Local tests pass: four assembled gateway/panel cases, three observation lifecycle
+cases, five binding cases and thirteen maintenance-supervision cases. Native
+acceptance is pending. A new fixture uses the actual assembled modules, root TLS
+service, UID 65532 maintenance child, a harmless real worker, and ledger inspection
+after clean shutdown. It uses synthetic data only; no real tunnel or WhatsApp.
+The trusted installer/launcher, provisioning and live acceptance remain required.

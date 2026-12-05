@@ -1063,3 +1063,9 @@ or cloud-visible management method exists.
   status and root TLS fixtures with the gateway-only roster.
 - [ ] Wire gateway parent to its lifecycle owner and root observer; preserve
   tunnel behavior and retain uncertainty after forced/unconfirmed child exits.
+
+- [x] Wire opt-in gateway observation/lifecycle ownership into both candidate
+  parent variants, with native Linux UID selection and failure-aware shutdown.
+  Local assembled/lifecycle/binding/supervision tests pass; native pending.
+- [ ] Verify the assembled gateway root/non-root/TLS fixture natively, then
+  complete trusted launcher/provisioning and explicit deployment acceptance.

@@ -16,6 +16,7 @@ from cloud_rollout_consent import RolloutConsent
 from cloud_rollout_executor import MaintenanceApproval
 from cloud_rollout_journal import RolloutJournal
 from supervisor_rollout_adapter import SupervisorRolloutAdapter
+from cloud_standby_dispatch import StandbyDispatch
 import ha_bridge
 
 
@@ -28,7 +29,8 @@ class OperatorState:
 
 
 def initialize_operator(*, journal_directory, staging_directory, snapshot, bindings,
-                        platform, approval, request, observe, preflight, clock=time.time, inspection=None):
+                        platform, approval, request, observe, preflight, clock=time.time, inspection=None,
+                        standby_bindings=None):
     """Blocking trusted initializer: no provider calls, consent or execution."""
     journal = None
     try:
@@ -42,7 +44,16 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot, bindi
             raise ValueError()
         consent = RolloutConsent(journal, clock=clock)
         adapter = SupervisorRolloutAdapter(journal, request, observe, preflight)
-        controller = RolloutAdminController(journal, approval, adapter, consent, clock=clock, inspection=inspection)
+        standby = None
+        if standby_bindings is not None:
+            if (type(standby_bindings) is not dict or set(standby_bindings) != set(journal.spec['bindings'])
+                    or any(type(value) is not dict or set(value) != {'profile_digest','runtime_id','request'}
+                           for value in standby_bindings.values())):raise ValueError('Invalid standby binding')
+            standby = {role:StandbyDispatch(journal,approval,consent,role,
+                        value['profile_digest'],value['runtime_id'],value['request'])
+                       for role,value in standby_bindings.items()}
+        controller = RolloutAdminController(journal, approval, adapter, consent, clock=clock,
+                                           inspection=inspection,standby=standby)
         return OperatorState(journal, controller)
     except Exception:
         if journal is not None:
@@ -98,6 +109,8 @@ class OperatorManager:
         for key in ('snapshot', 'bindings'):
             if key in frozen:
                 frozen[key] = copy.deepcopy(frozen[key])
+        if frozen.get('standby_bindings') is not None:
+            frozen['standby_bindings'] = {role:dict(value) for role,value in frozen['standby_bindings'].items()}
         slot = dict(abandoned=False, runtime=None)
         async def start():
             state = await self._hass.async_add_executor_job(partial(initialize_operator, **frozen))

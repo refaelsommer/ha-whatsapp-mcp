@@ -12,6 +12,7 @@ from cloud_artifact_check import COMPONENTS
 from cloud_rollout_consent import RolloutConsent
 from cloud_rollout_executor import MaintenanceApproval, RolloutExecutor
 from cloud_rollout_journal import identifier
+from cloud_standby_dispatch import StandbyDispatch
 
 
 class AdminRolloutError(ValueError):
@@ -19,11 +20,17 @@ class AdminRolloutError(ValueError):
 
 
 class RolloutAdminController:
-    def __init__(self, journal, approval, adapter, consent, *, clock, inspection=None):
+    def __init__(self, journal, approval, adapter, consent, *, clock, inspection=None, standby=None):
         if (type(approval) is not MaintenanceApproval or type(consent) is not RolloutConsent
                 or consent.journal is not journal or approval.plan_fingerprint != journal.fingerprint):
             raise AdminRolloutError('Setup controller unavailable')
         if inspection is not None and not callable(inspection):raise AdminRolloutError('Invalid inspection provider')
+        if standby is not None and (type(standby) is not dict or set(standby) != set(COMPONENTS)
+                or any(type(value) is not StandbyDispatch or value.journal is not journal
+                       or value.approval != approval or value.consent is not consent or value.account != role
+                       for role,value in standby.items())):
+            raise AdminRolloutError('Invalid standby providers')
+        self._standby = dict(standby) if standby is not None else None
         self._inspection,self._clock=inspection,clock
         self.journal, self.approval, self.consent = journal, approval, consent
         # Mandatory durable consent here: never fall back to the older internal
@@ -113,7 +120,7 @@ class RolloutAdminController:
         """
         self._actor(actor_id)
         self._request(request)
-        if action not in ('approve','revoke','advance','reconcile'):
+        if action not in ('approve','revoke','advance','reconcile','standby'):
             raise AdminRolloutError('Setup request unavailable')
         try:
             with self.journal.lock:
@@ -123,9 +130,32 @@ class RolloutAdminController:
                 elif action == 'revoke':
                     self.consent.revoke(self.approval.approval_id, actor_id=actor_id)
                     result = 'consent_revoked'
+                elif action == 'standby':
+                    if self._standby is None:raise AdminRolloutError('Standby providers unavailable')
+                    result = 'standby_requests_recorded'
+                    for role in COMPONENTS:
+                        if not self.consent.is_active(self.approval):
+                            result = 'maintenance_approval_inactive'
+                            break
+                        report = self._standby[role].dispatch()
+                        if report['phase'] not in ('requested','held'):
+                            result = 'standby_requires_review'
+                            break
                 else:
                     report = self.executor.advance() if action == 'advance' else self.executor.reconcile_current()
                     result = report['result']
                 return dict(result=result,status=self._status())
         except Exception:
             raise AdminRolloutError('Setup action unavailable; inspect persisted status before retrying') from None
+
+    def standby_status(self, *, actor_id):
+        """Read-only remote reconciliation; retained state is not a barrier grant."""
+        self._actor(actor_id)
+        try:
+            with self.journal.lock:
+                if self._standby is None:raise AdminRolloutError('Standby providers unavailable')
+                return dict(result='standby_status', plan_fingerprint=self.journal.fingerprint,
+                    components=[self._standby[role].reconcile() for role in COMPONENTS],
+                    live_barrier_verified=False, execution_authorized=False)
+        except Exception:
+            raise AdminRolloutError('Standby status unavailable') from None

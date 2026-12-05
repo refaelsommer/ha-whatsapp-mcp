@@ -34,7 +34,7 @@ Historical entries below retain their original dates and do not renew grants.
 | Tool transport/permissions | Original catalog/schema preservation plus A/B synthetic TLS coverage for messages, mutations, groups, metadata, listings and original media. Native run `47396246193` passed all four jobs. | Every production parity-matrix row still requires appropriately scoped independent Dot evidence. |
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
 | Operator preservation source | Explicit source inventories, private-file HMAC reader, bound Supervisor snapshots, two-pass drift checks and private-stdin operator command. Full synthetic file-to-journal pipeline passed both architectures in `47441785459`; command implementation run `47442373200` passed; expanded private-stdin/key entry-point run `47442672862` passed both architectures. | Exact deployed source/profile/root bindings, actual private state and source authenticity, maintenance/recovery/health evidence and trusted rollout integration. No operator command has run against live HA. |
-| Managed-runtime candidate | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest full local Python suite: 820 total, 783 passed and 37 Linux/root fixture skips; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Approved cutover, managed activation and actual Pi/runtime coverage before claiming a held live barrier. Included in published 0.1.34 candidates; activation remains default-off. |
+| Managed-runtime candidate | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest full local Python suite: 847 total, 810 passed and 37 Linux/root fixture skips; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Approved cutover, managed activation and actual Pi/runtime coverage before claiming a held live barrier. Included in published 0.1.34 candidates; activation remains default-off. |
 | HA admin review candidate | Maintenance panel supports explicit review/status/inspection and owner approval, revocation, step execution and reconciliation through a server-bound coordinator. Inspection displays versions, configuration comparison and auto-update blockers. Desktop/mobile synthetic checks and native HA bridge/packaging run `47477312376` passed on both architectures. | Trusted integration bootstrap/provider wiring, actual HA registration and UI acceptance, and approved deployment. Source implementation is not an installed setup experience. |
 | Optional setup panel source | Explicit candidate-only ingress profile; fixed generic route view; supervised UID/GID 65531 with no supplementary groups/effective capabilities; private data/options prerequisite. Native identity run `47438218861`, storage-prerequisite run `47438620216` and actual private-file denial probe `47438969624` passed both architectures. | Trusted full setup observations, external coordinator/consent wiring and actual HA provisioning/ingress acceptance. No panel image published or installed. |
 | Unpublished recovery source | Authenticated ticket origin, bounded correlated inspection, explicit unknown/terminal invocation review, saved exact requests and offline resume command. The preceding native runs through `47427562450` passed; no automatic replay or admission release. | Trusted supervisor/runtime-outcome review, orphan/unattributed ticket procedures, operational recovery UI and actual Pi failure/recovery evidence. |
@@ -6237,6 +6237,34 @@ Twelve local tests pass. They use real SQLite and the parent request handler;
 a separate SQLite connection proves the claim is committed before callback I/O.
 Coverage includes all roles, concurrent callers, lost acknowledgements, restart,
 revocation/expiry, binding drift, malformed/late replies and storage failure.
-Native verification is pending. HA action integration, actual authenticated
-transport and parent lifecycle callbacks remain unfinished. No deployment or
-live permissions changed.
+Native run `47481158059` passed on ARM64 and AMD64 for source
+`0fd36a409865ba12c1b87a9ca09a091bc2493d06`, including committed-intent, concurrent
+caller and lost-response/restart tests. The HA action integration below is newer
+source; actual authenticated transport and parent lifecycle callbacks remain
+unfinished. No deployment or live permissions changed.
+
+## HA standby actions — uninstalled source candidate
+
+The HA bridge now registers `whatsapp_cloud_setup/standby` as an owner-only write,
+using the same exact `plan_fingerprint` and `approval_id` fields as other writes.
+It accepts no caller-selected account, endpoint, runtime/profile or credentials.
+All three `StandbyDispatch` providers must be bound server-side to the same
+journal, approval and consent. Consent is checked before each role; any uncertain
+result stops the remaining dispatches. Repeating the action cannot resend an
+existing intent. `standby_requests_recorded` means requests were recorded, not
+that maintenance, backup or rollout is authorized or complete.
+
+`whatsapp_cloud_setup/standby_status` is an authenticated administrator read with
+no scope arguments. It reconciles only stored requests, including after consent
+expiry/revocation, and returns redacted per-role phase/current-read results.
+It never resumes workers or creates requests. The operator initializer optionally
+accepts trusted `standby_bindings` (profile digest, parent-run ID and request
+callback per role); it constructs the dispatchers without calling those providers
+or recording consent at startup. With no bindings these actions fail closed.
+
+Full local regression passed: 847 tests, 810 passed and 37 Linux/root skips.
+Local controller and bundle checks also pass. Real pinned HA WebSocket/owner/schema
+and operator-lifecycle verification are pending. Maintenance-panel buttons,
+authenticated parent transport/provisioning and lifecycle progress callbacks
+are still required. No HA registration, app configuration or live permissions
+were changed by this source work.

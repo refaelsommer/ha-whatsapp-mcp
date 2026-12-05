@@ -14,8 +14,8 @@ from homeassistant.core import callback
 from cloud_rollout_admin import RolloutAdminController
 
 DOMAIN = 'whatsapp_cloud_setup'
-READS = ('review', 'status', 'inspect')
-WRITES = ('approve', 'revoke', 'advance', 'reconcile')
+READS = ('review', 'status', 'inspect', 'standby_status')
+WRITES = ('approve', 'revoke', 'advance', 'reconcile', 'standby')
 
 
 @callback

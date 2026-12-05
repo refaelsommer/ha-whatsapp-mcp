@@ -11,6 +11,8 @@ from cloud_rollout_consent import RolloutConsent
 from cloud_rollout_executor import MaintenanceApproval
 from cloud_rollout_journal import RolloutJournal
 from test_cloud_rollout_executor import FakeHA
+from cloud_standby_request import ParentStandbyRequests
+from cloud_standby_dispatch import StandbyDispatch
 
 
 class AdminControllerTests(unittest.TestCase):
@@ -38,9 +40,51 @@ class AdminControllerTests(unittest.TestCase):
         self.assertFalse(report['consent_active']);self.assertTrue(report['fresh_execution_checks_required'])
         self.assertEqual(len(report['changes']),3)
         self.assertEqual(self.adapter.calls,[])
+
         self.assertNotIn('PRIVATE',json.dumps(report));self.assertNotIn('server_admin',json.dumps(report))
         self.assertEqual(self.call('advance')['result'],'maintenance_approval_inactive')
         self.assertEqual(self.adapter.calls,[])
+
+    def bind_standby(self):
+        self.parents={};self.standby_calls=[];senders={}
+        for role in COMPONENTS:
+            parent=ParentStandbyRequests(role,'a'*64,'c'*32,'o'*32,lambda _:self.consent.is_active(self.approval))
+            self.parents[role]=parent
+            identity=json.loads(parent.call('c'*32,json.dumps(dict(operation='identity',nonce='0'*32,
+                account=role,profile_digest='a'*64)).encode()))
+            def request(body,parent=parent):
+                self.standby_calls.append(dict(body))
+                return json.loads(parent.call('c'*32,json.dumps(body).encode()))
+            senders[role]=StandbyDispatch(self.journal,self.approval,self.consent,role,'a'*64,identity['runtime_id'],request)
+        self.controller=RolloutAdminController(self.journal,self.approval,self.adapter,self.consent,
+            clock=lambda:self.now[0],standby=senders)
+
+    def test_standby_requires_bound_providers_and_current_consent(self):
+        with self.assertRaises(AdminRolloutError):self.call('standby')
+        self.bind_standby()
+        self.assertEqual(self.call('standby')['result'],'maintenance_approval_inactive')
+        self.assertEqual(self.standby_calls,[])
+        self.call('approve')
+        for field in ('runtime_id','profile_digest','endpoint','actor_id'):
+            with self.assertRaises(AdminRolloutError):self.call('standby',dict(self.request,**{field:'forged'}))
+        self.assertEqual(self.call('standby')['result'],'standby_requests_recorded')
+        self.assertEqual(self.call('standby')['result'],'standby_requests_recorded')
+        self.assertEqual(len(self.standby_calls),3)
+        self.call('revoke')
+        self.assertEqual(self.call('standby')['result'],'maintenance_approval_inactive')
+        report=self.controller.standby_status(actor_id='server_admin')
+        self.assertEqual([row['phase'] for row in report['components']],['requested']*3)
+        self.assertTrue(all(row['observed_now'] for row in report['components']))
+        self.assertFalse(report['execution_authorized']);self.assertNotIn('runtime_id',json.dumps(report))
+        self.assertEqual([row['operation'] for row in self.standby_calls],['standby']*3+['status']*3)
+
+    def test_uncertain_standby_stops_remaining_accounts_without_retries(self):
+        self.bind_standby();self.call('approve')
+        self.parents['person-b'].close()
+        self.assertEqual(self.call('standby')['result'],'standby_requires_review')
+        self.assertEqual([row['account'] for row in self.standby_calls],['person-a','person-b'])
+        self.assertEqual(self.call('standby')['result'],'standby_requires_review')
+        self.assertEqual(len(self.standby_calls),2)
 
     def test_inspection_is_fresh_redacted_and_cannot_change_consent(self):
         report=dict(result='rollout_review_collected',observed_at=1000,execution_authorized=False,

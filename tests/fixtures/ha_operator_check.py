@@ -21,11 +21,17 @@ async def check_operator(hass, snapshot, bindings):
         initial.close()
         def forbidden(*args):raise AssertionError('Provider invoked during lifecycle')
         args=dict(journal_directory=path,staging_directory=stage,snapshot=snapshot,bindings=bindings,
-            platform='arm64',approval=approval,request=forbidden,observe=forbidden,preflight=forbidden,clock=lambda:1000)
+            platform='arm64',approval=approval,request=forbidden,observe=forbidden,preflight=forbidden,clock=lambda:1000,
+            standby_bindings={role:dict(profile_digest='a'*64,runtime_id=str(i)*64,request=forbidden)
+                              for i,role in enumerate(bindings)})
         # Failed initialization must release journal ownership.
         try:await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(**dict(args,approval=replace(approval,plan_fingerprint='0'*64))))
         except ValueError:pass
         else:raise AssertionError('Mismatched approval initialized')
+        reopened=RolloutJournal(path,snapshot,bindings,'arm64');reopened.close()
+        try:await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(**dict(args,standby_bindings={})))
+        except ValueError:pass
+        else:raise AssertionError('Incomplete standby providers initialized')
         reopened=RolloutJournal(path,snapshot,bindings,'arm64');reopened.close()
         # Cancellation while a worker owns the journal must close it after return.
         entered=asyncio.Event();closed=asyncio.Event();release=threading.Event()
@@ -54,6 +60,9 @@ async def check_operator(hass, snapshot, bindings):
         runtime=await ha_operator.async_start_operator(hass,**args)
         assert set(hass.data['websocket_api'])=={ha_bridge.DOMAIN+'/'+a for a in ha_bridge.READS+ha_bridge.WRITES}
         assert not runtime._state.controller.status(actor_id='fixture')['consent_active']
+        assert set(runtime._state.controller._standby)==set(bindings)
+        assert runtime._state.journal.db.execute('SELECT count(*) FROM standby_intents').fetchone()[0]==0
+        print('HA operator standby bindings: exact roles, no startup provider calls or dispatch, invalid binding releases journal PASS')
         # Duplicate registration must not leak a second journal.
         other=root/'other'
         try:await ha_operator.async_start_operator(hass,**dict(args,journal_directory=other))

@@ -24,6 +24,8 @@ from cloud_rollout_admin import RolloutAdminController
 from cloud_rollout_consent import RolloutConsent
 from cloud_rollout_executor import MaintenanceApproval
 from cloud_rollout_journal import RolloutJournal
+from cloud_standby_request import ParentStandbyRequests
+from cloud_standby_dispatch import StandbyDispatch
 from test_cloud_rollout_executor import FakeHA
 import ha_bridge
 
@@ -58,7 +60,18 @@ async def main():
             assert threading.get_ident()!=main_thread
             return observe(slug)
         adapter.observe=worker_observe
-        controller=RolloutAdminController(journal,approval,adapter,consent,clock=lambda:now[0])
+        standby_calls=[];standby={};parents={}
+        for role in COMPONENTS:
+            parent=ParentStandbyRequests(role,'a'*64,'c'*32,'o'*32,lambda _:consent.is_active(approval))
+            parents[role]=parent
+            identity=json.loads(parent.call('c'*32,json.dumps(dict(operation='identity',nonce='0'*32,
+                account=role,profile_digest='a'*64)).encode()))
+            def exchange(body,parent=parent):
+                assert threading.get_ident()!=main_thread
+                standby_calls.append(dict(body))
+                return json.loads(parent.call('c'*32,json.dumps(body).encode()))
+            standby[role]=StandbyDispatch(journal,approval,consent,role,'a'*64,identity['runtime_id'],exchange)
+        controller=RolloutAdminController(journal,approval,adapter,consent,clock=lambda:now[0],standby=standby)
         client = None
         stop_bridge = None
         release_worker = threading.Event()
@@ -181,6 +194,8 @@ async def main():
                 assert (await wire_call(ws,'inspect'))['success'] == user.is_admin
                 assert len(inspection_calls)==before+int(user.is_admin)
                 assert not (await wire_call(ws,'approve'))['success']
+                assert not (await wire_call(ws,'standby'))['success']
+                assert not standby_calls
                 await ws.close()
             ws = await connect(owner)
             assert not (await wire_call(ws,'approve',{'actor_id':'forged'}))['success']
@@ -195,12 +210,25 @@ async def main():
             assert not adapter.calls
             row=journal.db.execute('SELECT actor_id FROM maintenance_consents').fetchone()
             assert row['actor_id']==owner.id
+            assert not (await wire_call(ws,'standby',{'runtime_id':'forged'}))['success']
+            assert (await call('standby'))['result']['result']=='standby_requests_recorded'
+            assert (await call('standby'))['result']['result']=='standby_requests_recorded'
+            assert len(standby_calls)==3 and all(p.event.is_set() for p in parents.values())
+            standby_report=(await call('standby_status'))['result']
+            assert all(row['phase']=='requested' and row['observed_now'] for row in standby_report['components'])
+            assert standby_report['execution_authorized'] is False
+            assert [row['operation'] for row in standby_calls]==['standby']*3+['status']*3
+            print('HA owner-only standby: exact schema, durable consent, one request per role, read-only status and no resends PASS')
             adapter.lost_receipt=True
             assert (await call('advance'))['result']['result']=='operation_outcome_unknown'
             assert (await call('advance'))['result']['result']=='operation_requires_review'
             assert len([c for c in adapter.calls if c[0]=='submit'])==1
             assert (await call('revoke'))['result']['result']=='consent_revoked'
             assert (await call('advance'))['result']['result']=='maintenance_approval_inactive'
+            assert (await call('standby'))['result']['result']=='maintenance_approval_inactive'
+            assert len(standby_calls)==6
+            assert (await call('standby_status'))['result']['execution_authorized'] is False
+            assert len(standby_calls)==9 and all(row['operation']=='status' for row in standby_calls[-3:])
             assert not (await call('approve'))['success']
             # Unload must drain actual executor threads even if its first caller
             # is cancelled. Already-scheduled handlers must not dispatch afterward.

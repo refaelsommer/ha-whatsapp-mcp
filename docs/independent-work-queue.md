@@ -18,7 +18,7 @@ HA metadata Dec 5 at 04:00 UTC: all three started, matching store versions. A/B
 auto-update remains enabled; gateway auto-update is disabled. Core 2026.12.0 on
 ARM64 matches the native target. This does not establish WhatsApp/cloud health.
 
-The latest full local Python suite ran 820 tests: 783 passed and 37 Linux/root
+The latest full local Python suite ran 847 tests: 810 passed and 37 Linux/root
 fixture skips. The gateway routing fixture now explicitly supplies the disabled
 startup binding and verifies that read; production behavior was unchanged. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
@@ -1373,6 +1373,34 @@ Twelve local tests pass. They use real SQLite and the parent request handler;
 a separate SQLite connection proves the claim is committed before callback I/O.
 Coverage includes all roles, concurrent callers, lost acknowledgements, restart,
 revocation/expiry, binding drift, malformed/late replies and storage failure.
-Native verification is pending. HA action integration, actual authenticated
-transport and parent lifecycle callbacks remain unfinished. No deployment or
-live permissions changed.
+Native run `47481158059` passed on ARM64 and AMD64 for source
+`0fd36a409865ba12c1b87a9ca09a091bc2493d06`, including committed-intent, concurrent
+caller and lost-response/restart tests. The HA action integration below is newer
+source; actual authenticated transport and parent lifecycle callbacks remain
+unfinished. No deployment or live permissions changed.
+
+## HA standby actions — uninstalled source candidate
+
+The HA bridge now registers `whatsapp_cloud_setup/standby` as an owner-only write,
+using the same exact `plan_fingerprint` and `approval_id` fields as other writes.
+It accepts no caller-selected account, endpoint, runtime/profile or credentials.
+All three `StandbyDispatch` providers must be bound server-side to the same
+journal, approval and consent. Consent is checked before each role; any uncertain
+result stops the remaining dispatches. Repeating the action cannot resend an
+existing intent. `standby_requests_recorded` means requests were recorded, not
+that maintenance, backup or rollout is authorized or complete.
+
+`whatsapp_cloud_setup/standby_status` is an authenticated administrator read with
+no scope arguments. It reconciles only stored requests, including after consent
+expiry/revocation, and returns redacted per-role phase/current-read results.
+It never resumes workers or creates requests. The operator initializer optionally
+accepts trusted `standby_bindings` (profile digest, parent-run ID and request
+callback per role); it constructs the dispatchers without calling those providers
+or recording consent at startup. With no bindings these actions fail closed.
+
+Full local regression passed: 847 tests, 810 passed and 37 Linux/root skips.
+Local controller and bundle checks also pass. Real pinned HA WebSocket/owner/schema
+and operator-lifecycle verification are pending. Maintenance-panel buttons,
+authenticated parent transport/provisioning and lifecycle progress callbacks
+are still required. No HA registration, app configuration or live permissions
+were changed by this source work.

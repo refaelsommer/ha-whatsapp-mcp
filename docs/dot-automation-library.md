@@ -40,3 +40,15 @@ Keep a private manifest of stable keys, definition and checkpoint revisions, bot
 Rehearse on the receiving agent while the original runs. Verify the private channel and trusted publisher with a transport-only marker. Check rejection of wrong sources and account routes, duplicate-event suppression and uncertain-send handling with synthetic inputs. Preserve account-specific edit restrictions. Reconcile the original Drive job and receipt before permitting any retry. A fresh receiver must validate its own grants. The HA publisher queue is in memory and cannot replay every missed event. Record the handoff boundary and any gap. Rollback uses the same fencing and reconciliation procedure in reverse.
 
 Take another encrypted HA app backup after the source agent has verified the entire export. A snapshot taken before export protects connection settings but cannot recover subsequently added definitions. Keep the emergency kit separately. Record a disabled rehearsal, external reconnections, ownership transfer and normal-run evidence as separate milestones.
+
+### Dashboard and first save
+
+Open the HA app Web UI for the saved count, definition and checkpoint revisions, last recorded change (UTC), and outstanding actions. Older records show an unknown date until their next change. A checkpoint indicates saved progress; it does not certify an HA snapshot or a rehearsal. Review deletion opens the danger zone. Both confirmation steps are required. Deletion removes the MCP record and its action history. Stop the native schedule first. Active leases and unresolved actions block deletion.
+
+Call the shared, unprefixed automation_save. Example arguments:
+
+```json
+{"key":"example.daily","revision":0,"definition":{"schema_version":1,"name":"Example daily","instructions":"Use only the approved destination.","accounts":["person-a"],"intended_enabled":true,"triggers":[{"kind":"schedule","timezone":"Asia/Jerusalem"}],"dependencies":[{"capability":"whatsapp.send_message","required":true}],"routes":[{"account_ref":"person-a","chat_alias":"EXAMPLE_CHAT","operations":["send_message"]}],"extensions":{}}}
+```
+
+Account entries are slot strings. Each route uses a declared slot in account_ref. Put additional agent-specific fields inside extensions. On a rejected save, read the error and check the existing revision before retrying.

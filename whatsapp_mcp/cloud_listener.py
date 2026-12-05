@@ -72,7 +72,13 @@ class Handler(BaseHTTPRequestHandler):
                 result = self.server.catalog.call_tool(params.get('name'), params.get('arguments', {}))
             else:
                 return error(-32601, 'Method not found')
-        except ValueError:
+        except ValueError as exc:
+            if params.get('name') == 'automation_save' and str(exc) in {
+                'Invalid account binding','Route outside declared accounts','Invalid automation definition',
+                'Invalid automation key','Invalid automation arguments','Record too large','Use a private HA credential binding',
+                'Account binding is immutable; use a new key','Revision conflict or library full','Unavailable automation'
+            }:
+                return error(-32602, str(exc))
             return error(-32602, 'Unknown or unauthorized account operation')
         except (OSError, RuntimeError):
             return error(-32603, 'Account service unavailable. Check status before retrying a write.')

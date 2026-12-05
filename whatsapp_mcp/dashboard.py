@@ -13,6 +13,7 @@ from worker_http import WorkerConnection
 
 from concurrent.futures import ThreadPoolExecutor
 from accounts import SLOTS
+import backup_dashboard
 
 
 THEME = '<meta name="color-scheme" content="light dark"><style>' + Path(__file__).with_name('dashboard.css').read_text() + '</style>'
@@ -131,6 +132,8 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
 
     def do_GET(self):
         path = self.path.partition('?')[0]
+        if path.startswith('/backup-delete/'):
+            return backup_dashboard.deletion(self,path.removeprefix('/backup-delete/'),None,THEME)
         if path == '/icon.png':
             return self.reply(200, Path(__file__).with_name('icon.png').read_bytes(), 'image/png')
         if path == '/':
@@ -157,7 +160,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>WhatsApp accounts</title>
 {THEME}<main><header><img src="icon.png" alt="" width="52" height="52"><h1>WhatsApp accounts</h1></header>
 <dl class="metrics"><div><dt>Dashboard</dt><dd>Running</dd></div><div><dt>Shared tunnel</dt><dd>{self.server.tunnel.status() if self.server.tunnel else "Disabled"}</dd></div><div><dt>Account slots</dt><dd>{len(accounts)} of {len(SLOTS)} used</dd></div></dl>
-<section class="panel"><h2>Accounts</h2>{''.join(rows) or '<p>No accounts added yet.</p>'}</section>{form}</main></html>''')
+<section class="panel"><h2>Accounts</h2>{''.join(rows) or '<p>No accounts added yet.</p>'}</section>{form}{backup_dashboard.panel(self.server)}</main></html>''')
         if path.startswith('/delete/'):
             ref = path.removeprefix('/delete/')
             generation = self.server.accounts.generation(ref)
@@ -222,13 +225,16 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         deleting = self.path.startswith('/delete/')
         approving = self.path.startswith('/approve/')
         signals = self.path.startswith('/signals/')
-        if self.path != '/accounts' and not deleting and not approving and not signals:
+        backup = self.path.startswith("/backup-delete/")
+        if not backup and self.path != '/accounts' and not deleting and not approving and not signals:
             return self.reply(404, 'Unknown operation')
         try:
             size = int(self.headers.get('Content-Length', '0'))
             if not 0 < size <= 2048 or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
                 return self.reply(400, 'Invalid account form')
             form = parse_qs(self.rfile.read(size).decode(), strict_parsing=True, max_num_fields=4)
+            if backup:
+                return backup_dashboard.deletion(self,self.path.removeprefix('/backup-delete/'),form,THEME)
             if signals:
                 parts = self.path.strip('/').split('/')
                 if (len(parts) != 4 or parts[2] not in ('names', 'chats') or parts[3] not in ('add', 'delete')

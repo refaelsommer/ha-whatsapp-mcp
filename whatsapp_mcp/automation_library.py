@@ -49,6 +49,9 @@ class AutomationLibrary:
             db.execute('CREATE TABLE IF NOT EXISTS dot_automations '
                        '(key TEXT PRIMARY KEY, revision INTEGER, bindings TEXT, definition TEXT)')
 
+            from backup_dashboard import install
+            install(db)
+
     def visible(self, bindings, current):
         return all(ref in self.routes and current.get(ref) == generation
                    for ref, generation in bindings.items())

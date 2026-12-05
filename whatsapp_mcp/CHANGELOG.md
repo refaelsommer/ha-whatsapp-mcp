@@ -1,3 +1,7 @@
+## 0.0.17
+
+- Show automation backup revisions, change dates and checkpoint health. Add two-step removal and actionable save validation errors.
+
 ## 0.0.16
 
 - Add the optional shared automation library, revisioned checkpoints, executor leases, durable action reservations and disabled-restore validation.

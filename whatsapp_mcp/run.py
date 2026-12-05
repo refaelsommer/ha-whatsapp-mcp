@@ -52,7 +52,7 @@ def main():
         try:
             catalog = configured_catalog(json.loads(options['shared_cloud_routes']), profiles, workers.approvals)
             if options.get('automation_library_enabled') is True:
-                catalog.library = AutomationLibrary(accounts, catalog.endpoints)
+                server.library = catalog.library = AutomationLibrary(accounts, catalog.endpoints)
             workers.bound_routes = set(catalog.endpoints)
             server.approval_routes = {ref for ref, endpoint in catalog.endpoints.items()
                                       if 'approve_invoked_chat' in endpoint.allowed_tools}

@@ -5,7 +5,7 @@ import tarfile
 import unittest
 
 sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
-from cloud_backup_archive import _CheckedReader, _required_files, _required_permissions, _required_directory_permissions
+from cloud_backup_archive import _CheckedReader, _required_files, _required_permissions, _required_directory_permissions, _required_directories
 from cloud_artifact_check import COMPONENTS
 
 
@@ -114,3 +114,25 @@ class RequiredDirectoryModeTests(unittest.TestCase):
         for mode in (0o500,0o700,0o750,0o755):_required_directory_permissions(mode)
         for mode in (True,None,'700',-1,0o10000,0o000,0o300,0o600,0o777,0o770,0o1700,0o2700,0o4700):
             with self.subTest(mode=mode),self.assertRaises(ValueError):_required_directory_permissions(mode)
+
+
+class RequiredDirectoriesTests(unittest.TestCase):
+    def fixture(self):
+        return {r:{'data':dict(uid=0,gid=0,mode=0o700),
+                   'data/empty':dict(uid=65532,gid=65532,mode=0o700)} for r in COMPONENTS}
+    def test_exact_private_directory_facts_are_copied(self):
+        value=self.fixture();checked=_required_directories(value)
+        self.assertEqual(value,checked)
+        value['person-a']['data/empty']['uid']=1
+        self.assertEqual(checked['person-a']['data/empty']['uid'],65532)
+        self.assertIsNone(_required_directories(None))
+    def test_missing_roots_ancestors_and_invalid_metadata_rejected(self):
+        import copy
+        for mode in ('root','ancestor','path','uid','gid','mode','extra'):
+            value=self.fixture()
+            if mode=='root':del value['person-a']['data']
+            elif mode=='ancestor':value['person-a']['data/missing/child']=dict(uid=0,gid=0,mode=0o700)
+            elif mode=='path':value['person-a']['data/../outside']=dict(uid=0,gid=0,mode=0o700)
+            elif mode=='extra':value['person-a']['data']['extra']=True
+            else:value['person-a']['data'][mode]=True
+            with self.subTest(mode=mode),self.assertRaises(ValueError):_required_directories(value)

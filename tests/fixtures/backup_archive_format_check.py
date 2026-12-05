@@ -25,7 +25,7 @@ ROLES=('person-a','person-b','gateway')
 PASSWORD='synthetic-fixture-password-only'
 
 
-def create(path,payload,*,protected,compressed,cipher=3,file_mode=0o600,member_path='data/fixture.bin',extra_data_role=None,directory_mode=None):
+def create(path,payload,*,protected,compressed,cipher=3,file_mode=0o600,member_path='data/fixture.bin',extra_data_role=None,directory_mode=None,extra_directory=None):
     with SecureTarArchive(path,'w',password=PASSWORD if protected else None,create_version=cipher) as outer:
         for role in ROLES:
             name=role+'.tar'+('.gz' if compressed else '')
@@ -33,6 +33,9 @@ def create(path,payload,*,protected,compressed,cipher=3,file_mode=0o600,member_p
                 if directory_mode is not None:
                     parent=tarfile.TarInfo('./data');parent.type=tarfile.DIRTYPE;parent.mode=directory_mode
                     inner.addfile(parent)
+                if extra_directory is not None:
+                    extra=tarfile.TarInfo('./data/'+extra_directory);extra.type=tarfile.DIRTYPE;extra.mode=0o700
+                    inner.addfile(extra)
                 data=payload[role] if type(payload) is dict else payload
                 member=tarfile.TarInfo('./'+(member_path[role] if type(member_path) is dict else member_path));member.size=len(data);member.mode=file_mode
                 inner.addfile(member,io.BytesIO(data))
@@ -325,6 +328,28 @@ def main():
                 except BackupWorkerError:pass
                 else:raise AssertionError('Worker accepted unsafe data directory')
         print('Strict archive data-directory modes: safe accepted, writable/special/unsearchable rejected in reader and worker PASS')
+        directories={r:{'data':dict(uid=0,gid=0,mode=0o700),'data/empty':dict(uid=0,gid=0,mode=0o700)} for r in ROLES}
+        create(coverage_archive,payload,protected=True,compressed=True,directory_mode=0o700,extra_directory='empty')
+        opts=dict(password=PASSWORD,required_files=permission_required,require_data_coverage=True,required_directories=directories)
+        exact=verify(coverage_archive,**opts)
+        assert exact['directory_metadata_verified'] is True
+        assert all(v['required_directories_verified']==2 for v in exact['components'].values())
+        assert verify_backup_in_worker(coverage_archive,'fixture',bindings,
+            hashlib.sha256(coverage_archive.read_bytes()).hexdigest(),**opts)==exact
+        for role in ROLES:
+            for field,wrong in (('uid',65532),('gid',65532),('mode',0o755)):
+                changed=copy.deepcopy(directories);changed[role]['data/empty'][field]=wrong
+                bad=dict(opts,required_directories=changed);denied(coverage_archive,**bad)
+                try:verify_backup_in_worker(coverage_archive,'fixture',bindings,hashlib.sha256(coverage_archive.read_bytes()).hexdigest(),**bad)
+                except BackupWorkerError:pass
+                else:raise AssertionError('Worker accepted different directory metadata')
+        for extra in (None,'foreign'):
+            create(coverage_archive,payload,protected=True,compressed=True,directory_mode=0o700,extra_directory=extra)
+            denied(coverage_archive,**opts)
+            try:verify_backup_in_worker(coverage_archive,'fixture',bindings,hashlib.sha256(coverage_archive.read_bytes()).hexdigest(),**opts)
+            except BackupWorkerError:pass
+            else:raise AssertionError('Worker accepted missing or extra directory')
+        print('Exact directory metadata: all account UID/GID/mode mismatches and missing/extra empty directories rejected PASS')
         from cloud_whatsapp_schema import TABLE_COLUMNS
         device_ids={'person-a':'31600000001:7@s.whatsapp.net','person-b':'31600000002:9@s.whatsapp.net'}
         device_payload={'gateway':b'synthetic gateway'}

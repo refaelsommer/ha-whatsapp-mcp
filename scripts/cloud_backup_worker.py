@@ -98,7 +98,7 @@ def _exchange(command, payload, wall_seconds, *, stop=None, max_wire=MAX_WIRE):
 def verify_backup_in_worker(path, backup_slug, bindings, expected_sha256, *,
                             password=None, max_archive_bytes=2_000_000_000,
                             max_plaintext_bytes=4_000_000_000, max_members=100000,
-                            wall_seconds=120, cpu_seconds=60, memory_bytes=512*1024*1024,required_files=None,stop=None,require_data_coverage=False):
+                            wall_seconds=120, cpu_seconds=60, memory_bytes=512*1024*1024,required_files=None,stop=None,require_data_coverage=False,required_directories=None):
     """Return core verification evidence only after a bounded child exits cleanly.
 
     Linux only. RLIMIT_AS/CPU/CORE/FSIZE apply before archive/parser imports.
@@ -111,13 +111,15 @@ def verify_backup_in_worker(path, backup_slug, bindings, expected_sha256, *,
                 or type(cpu_seconds) is not int or not 1 <= cpu_seconds <= 300
                 or type(memory_bytes) is not int or not 128*1024*1024 <= memory_bytes <= 1024**3):
             raise ValueError()
-        from cloud_backup_archive import _required_files
+        from cloud_backup_archive import _required_files, _required_directories
         required=_required_files(required_files)
+        directories=_required_directories(required_directories)
+        if directories is not None and require_data_coverage is not True:raise ValueError()
         if type(require_data_coverage) is not bool or (require_data_coverage and required is None):raise ValueError()
         request = dict(path=str(path), backup_slug=backup_slug, bindings=bindings,
             expected_sha256=expected_sha256, password=password,
             max_archive_bytes=max_archive_bytes, max_plaintext_bytes=max_plaintext_bytes,
-            max_members=max_members, timeout=wall_seconds,required_files=required,require_data_coverage=require_data_coverage)
+            max_members=max_members, timeout=wall_seconds,required_files=required,require_data_coverage=require_data_coverage,required_directories=directories)
         payload = json.dumps(dict(request=request, cpu_seconds=cpu_seconds,
             memory_bytes=memory_bytes), allow_nan=False, ensure_ascii=False, separators=(',', ':')).encode()
         raw = _exchange([sys.executable, '-E', '-s', '-B', str(Path(__file__).resolve()),
@@ -129,6 +131,12 @@ def verify_backup_in_worker(path, backup_slug, bindings, expected_sha256, *,
             raise ValueError()
         if report.get('required_content_verified') is not (required is not None):raise ValueError()
         if report.get('data_file_coverage_verified') is not require_data_coverage:raise ValueError()
+        if report.get('directory_metadata_verified',False) is not (directories is not None):raise ValueError()
+        if directories is not None:
+            if type(report.get('components')) is not dict or set(report['components'])!=set(directories):raise ValueError()
+            for role,items in directories.items():
+                count=report['components'][role].get('required_directories_verified')
+                if type(count) is not int or count!=len(items):raise ValueError()
         if required is not None:
             if type(report.get('components')) is not dict or set(report['components'])!=set(required):raise ValueError()
             for role,items in required.items():

@@ -8449,3 +8449,15 @@ architectures. Logs confirm safe/unsafe data-directory tests through encrypted
 reader and bounded worker. There are no pending runs from this validation batch.
 Exact source/restored-directory metadata and final recovery certification remain
 open; this result does not authorize deployment or complete production acceptance.
+
+
+### Exact private directory requirements — archive/worker candidate
+
+The reader and bounded worker accept a private `required_directories` map with
+complete data-root/ancestor paths and exact UID/GID/mode. Strict file coverage is
+required. Missing/extra directories, wrong metadata and file/directory confusion
+reject the archive; explicit flags/counts bind worker evidence to the request.
+Local backup suite: 42 tests, 41 pass, one platform skip. Native encrypted cases
+for all components are prepared and pending. This is not yet wired to source
+directory capture or the approved backup adapter; that remains the next step.
+No source authenticity, restore, execution or live-access claim follows.

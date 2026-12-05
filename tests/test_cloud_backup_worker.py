@@ -130,6 +130,33 @@ class WorkerTests(unittest.TestCase):
                 with self.subTest(change=change),self.assertRaises(BackupWorkerError):
                     verify_backup_in_worker('/fixture','fixture',{},'a'*64,required_files=required)
 
+    def test_exact_directory_evidence_is_bound_to_private_request(self):
+        roles=('person-a','person-b','gateway')
+        required={r:{'data/state':dict(size=1,sha256='a'*64)} for r in roles}
+        directories={r:{'data':dict(uid=0,gid=0,mode=0o700)} for r in roles}
+        report=dict(result='bound_archive_read_verified',source_authenticated=False,
+            recovery_verified=False,execution_authorized=False,plaintext_written=False,
+            required_content_verified=True,data_file_coverage_verified=True,directory_metadata_verified=True,
+            components={r:dict(required_files_verified=1,required_absences_verified=0,
+                sqlite_files_verified=0,device_identities_verified=0,required_directories_verified=1) for r in roles})
+        with patch('cloud_backup_worker.sys.platform','linux'),patch('cloud_backup_worker._exchange') as exchange:
+            exchange.return_value=json.dumps(report).encode()
+            kwargs=dict(required_files=required,required_directories=directories,require_data_coverage=True)
+            self.assertEqual(verify_backup_in_worker('/fixture','fixture',{},'a'*64,**kwargs),report)
+            self.assertEqual(json.loads(exchange.call_args.args[1])['request']['required_directories'],directories)
+            for mode in ('flag','missing','number','count'):
+                value=json.loads(json.dumps(report))
+                if mode=='flag':value['directory_metadata_verified']=False
+                elif mode=='missing':value.pop('directory_metadata_verified')
+                elif mode=='number':value['directory_metadata_verified']=1
+                else:value['components']['person-a']['required_directories_verified']=True
+                exchange.return_value=json.dumps(value).encode()
+                with self.assertRaises(BackupWorkerError):verify_backup_in_worker('/fixture','fixture',{},'a'*64,**kwargs)
+            exchange.reset_mock()
+            with self.assertRaises(BackupWorkerError):
+                verify_backup_in_worker('/fixture','fixture',{},'a'*64,required_files=required,required_directories=directories)
+            exchange.assert_not_called()
+
     def test_requested_device_identity_count_is_explicit_and_not_optional(self):
         roles=('person-a','person-b','gateway');device='31600000001:7@s.whatsapp.net'
         required={r:{'data/state':dict(size=1,sha256='a'*64)} for r in roles}

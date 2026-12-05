@@ -122,6 +122,12 @@ permission bits or nonzero sizes. Local backup suite: 39 tests (one skip). Nativ
 encrypted reader/worker mode cases passed both architectures in `47514091105`
 at `85b3f32`. This is a safe-mode floor, not
 exact source directory UID/GID/empty-directory attestation.
+The archive reader/worker now additionally accept an exact private directory map,
+require complete ancestors, and reject missing/extra directories or UID/GID/mode
+mismatch. Boolean/count evidence is bound to that request. Local backup suite:
+42 tests, one skip. Native fixtures are pending. Source-directory capture and
+approved-acquisition propagation are the next integration step; this verifier
+option alone does not complete restored-state validation.
 
 Current candidate runtime: both generated parents supervise controller,
 publisher, media and backend behind the default-off maintenance switch. Shutdown

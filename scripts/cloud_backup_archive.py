@@ -98,9 +98,31 @@ def _required_directory_permissions(mode):
             or mode&0o500!=0o500):raise ValueError()
 
 
+def _required_directories(value):
+    """Exact private data-directory requirements, including the data root."""
+    if value is None:return None
+    if type(value) is not dict or set(value)!=set(COMPONENTS):raise ValueError()
+    result={};count=0
+    for role,items in value.items():
+        if type(items) is not dict or 'data' not in items:raise ValueError()
+        result[role]={}
+        for path,fact in items.items():
+            count+=1
+            if (count>512 or type(path) is not str or len(path)>512
+                    or (path!='data' and not path.startswith('data/')) or '\\' in path or '\0' in path
+                    or any(p in ('','.','..') for p in path.split('/'))
+                    or type(fact) is not dict or set(fact)!={'uid','gid','mode'}
+                    or any(type(fact[k]) is not int or not 0<=fact[k]<=2147483647 for k in ('uid','gid'))):raise ValueError()
+            _required_directory_permissions(fact['mode'])
+            result[role][path]=dict(fact)
+        for path in items:
+            if path!='data' and path.rsplit('/',1)[0] not in items:raise ValueError()
+    return result
+
+
 def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=None,
                           max_archive_bytes=2_000_000_000,max_plaintext_bytes=4_000_000_000,
-                          max_members=100000,timeout=120,monotonic=time.monotonic,required_files=None,require_data_coverage=False):
+                          max_members=100000,timeout=120,monotonic=time.monotonic,required_files=None,require_data_coverage=False,required_directories=None):
     """Verify a caller-bound private copy without opening any other source.
 
     Expected hash and role identities must come from trusted acquisition/state;
@@ -109,6 +131,8 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
     """
     try:
         required=_required_files(required_files)
+        directories=_required_directories(required_directories)
+        if directories is not None and require_data_coverage is not True:raise ValueError()
         if type(require_data_coverage) is not bool or (require_data_coverage and required is None):raise ValueError()
         from securetar import SecureTarDecryptStream, SecureTarHeader, SecureTarRootKeyContext
         if version('securetar')!='2026.10.0':raise ValueError()
@@ -204,7 +228,7 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
                         else:decoded=checked
                         plain=stack.enter_context(gzip.GzipFile(fileobj=decoded,mode='rb')) if data['compressed'] else decoded
                         bounded=_CheckedReader(plain,check,consume)
-                        seen=set();files=0;file_bytes=0;verified=set();sqlite_verified=0;devices_verified=0
+                        seen=set();verified_directories=set();files=0;file_bytes=0;verified=set();sqlite_verified=0;devices_verified=0
                         absent=set() if required is None else {p for p,v in required[role].items() if v.get('absent') is True}
                         present=set() if required is None else set(required[role])-absent
                         with tarfile.open(fileobj=bounded,mode='r|') as inner:
@@ -216,6 +240,12 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
                                 if require_data_coverage and part.isdir() and (key=='data' or key.startswith('data/')):
                                     if part.size!=0:raise ValueError()
                                     _required_directory_permissions(part.mode)
+                                if directories is not None and (key=='data' or key.startswith('data/')):
+                                    expected_directory=directories[role].get(key)
+                                    if part.isdir():
+                                        if expected_directory is None or any(getattr(part,k)!=v for k,v in expected_directory.items()):raise ValueError()
+                                        verified_directories.add(key)
+                                    elif expected_directory is not None or key.rsplit('/',1)[0] not in directories[role]:raise ValueError()
                                 if part.isfile():
                                     if not 0<=part.size<=max_plaintext_bytes:raise ValueError()
                                     files+=1;size=0
@@ -254,8 +284,9 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
                         # Consume trailers/final ciphertext frames even after tar EOF.
                         while bounded.read(65536):pass
                         if files==0 or (required is not None and verified!=present):raise ValueError()
+                        if directories is not None and verified_directories!=set(directories[role]):raise ValueError()
                         results[role]=dict(version=item['version'],files=files,file_bytes=file_bytes,
-                            cipher_version=cipher,required_files_verified=len(verified),required_absences_verified=len(absent),sqlite_files_verified=sqlite_verified,device_identities_verified=devices_verified)
+                            required_directories_verified=len(verified_directories),cipher_version=cipher,required_files_verified=len(verified),required_absences_verified=len(absent),sqlite_files_verified=sqlite_verified,device_identities_verified=devices_verified)
             hash_file()
             if identity(os.fstat(source.fileno()))!=identity(initial) or identity(path.lstat())!=identity(initial):raise ValueError()
         check()
@@ -264,6 +295,6 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
             authenticated_encryption_verified=all(v['cipher_version']==3 for v in results.values()),
             source_authenticated=False,recovery_verified=False,execution_authorized=False,
             plaintext_written=False,required_content_verified=required is not None,
-            data_file_coverage_verified=require_data_coverage)
+            data_file_coverage_verified=require_data_coverage,directory_metadata_verified=directories is not None)
     except Exception:
         raise BackupArchiveError('Bound backup archive unavailable or inconsistent') from None

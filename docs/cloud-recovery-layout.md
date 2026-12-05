@@ -491,3 +491,34 @@ parents through both encrypted archive reader and bounded worker. New native
 results passed on both architectures in `47514091105` at `85b3f32`; the
 reader/worker mode-test markers were confirmed. No live backup or installation
 was touched.
+
+
+## Explicit exact directory manifest — verifier candidate
+
+Trusted callers of `verify_backup_archive` and `verify_backup_in_worker` may now
+supply `required_directories` together with strict regular-file coverage. The
+private map has exactly Person A, Person B and gateway keys; each maps canonical
+`data`/`data/...` paths to exact integer `uid`, `gid` and `mode` facts. The data root
+and all directory ancestors must be declared. Inputs are copied, bounded to 512
+total directory entries and checked against the existing safe-mode floor. These
+are caller-reviewed requirements, not paths discovered by the archive itself.
+
+Every explicit data-directory archive entry must match that component's map, with
+no omitted or extra directories; empty directories count. File parents must be
+present in the directory requirements, and a file cannot satisfy a directory
+entry. UID/GID/mode mismatches reject otherwise identical bytes. The result reports
+`directory_metadata_verified` and per-component `required_directories_verified`.
+The worker checks strict boolean/count evidence against its private request;
+missing, false or numeric-boolean evidence cannot satisfy a requested directory
+check. Without a directory manifest, no exact directory claim is made.
+
+Local backup suite: 42 tests, 41 pass, one platform skip. Native fixtures test
+matching empty-directory metadata and wrong UID/GID/mode for each component,
+plus missing/extra directories, through encrypted reader and bounded worker.
+Execution of these new fixtures is pending.
+
+This is not yet connected to source-directory capture or the approved acquisition
+adapter. Source observations must next carry exact private directory facts across
+the held backup interval and require them in that adapter. Actual restored state,
+source authenticity and final preflight remain separate requirements. All
+recovery/execution authority flags remain false; no live files were collected.

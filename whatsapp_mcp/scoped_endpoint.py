@@ -98,7 +98,7 @@ class NativeScopedClient(ScopedClient):
         return WorkerConnection(self.ref, timeout=30)
 
 
-def configured_catalog(routes, profiles=None):
+def configured_catalog(routes, profiles=None, approvals=None):
     from cloud_catalog import CloudCatalog
     if not isinstance(routes, list) or not 1 <= len(routes) <= 10:
         raise ValueError('Expected one to ten scoped routes')
@@ -125,5 +125,20 @@ def configured_catalog(routes, profiles=None):
             raise ValueError('Overlapping account bindings')
         addresses.add(address)
         tokens.add(client.token)
-        endpoints.append(client.endpoint(route['ref'], permitted))
+        endpoint = client.endpoint(route['ref'], permitted)
+        if 'approve_invoked_chat' in permitted:
+            if approvals is None or 'url' in route:
+                raise ValueError('Invoked approvals require an account-local worker')
+            tool = {'name': 'approve_invoked_chat',
+                    'description': 'Record an owner-authorized invocation chat for bounded reads and text replies. Applies at worker startup.',
+                    'inputSchema': {'type': 'object', 'additionalProperties': False,
+                                    'required': ['alias', 'approval_ref'], 'properties': {
+                                        'alias': {'type': 'string', 'pattern': '^AUTO_[0-9A-F]{24}$'},
+                                        'approval_ref': {'type': 'string'}}}}
+            upstream = endpoint
+            endpoint = AccountEndpoint(upstream.ref, upstream.allowed_tools,
+                lambda e=upstream, tool=tool: [*e.list_tools(), tool],
+                lambda name, args, e=upstream: approvals.activate(e.ref, args)
+                    if name == 'approve_invoked_chat' else e.call_tool(name, args))
+        endpoints.append(endpoint)
     return CloudCatalog(endpoints)

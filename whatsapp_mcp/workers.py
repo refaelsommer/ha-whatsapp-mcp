@@ -33,6 +33,7 @@ class Workers:
         self.storage = Path(storage).resolve()
         self.storage.mkdir(mode=0o711, parents=True, exist_ok=True)
         self.profiles = profiles or {}
+        self.approvals = None
         self.binary = binary
         self.lock = RLock()
         self.bound_routes = set()
@@ -69,7 +70,10 @@ class Workers:
             'WHATSAPP_MCP_ALLOW_STATUS': 'false',
             'WHATSAPP_MCP_LOG_LEVEL': 'warn',
         }
-        provision(self.profiles, self.storage.parent / 'account-config', ref, uid, env)
+        profiles = self.profiles
+        if self.approvals and ref in profiles:
+            profiles = {ref: self.approvals.profile(ref)}
+        provision(profiles, self.storage.parent / 'account-config', ref, uid, env)
         signal_config = self.profiles.get(ref, {}).get('signal')
         if signal_config:
             publisher = self.publishers.get(ref)

@@ -893,3 +893,14 @@ recipient. If a previous send has an uncertain outcome, reconcile it first.
    cleanup or an uncertain send. Delete only test fixtures on the cloud computer.
 
 This rollout passed 100,000,000 bytes on both accounts. Person B size testing is complete. Use Person A only for the remaining 2,000,000,000-byte test.
+
+### Applying an invoked-chat approval in the single-app candidate
+
+Discover the tools on the selected account each time the plugin configuration changes. A shared route can expose `person_a__approve_invoked_chat` (with the corresponding prefix for another account). The deployed legacy plugins may omit this tool.
+
+1. Match the verified invocation to its account and exact AUTO alias. Use the existing owner approval for the same account, chat and ordinary text-reply purpose.
+2. If the owner has supplied a server-recognized approval reference through a private channel, call the discovered tool with `{"alias":"<exact AUTO alias>","approval_ref":"<owner-issued reference>"}`. Keep the reference out of Slack, group replies and logs. A chat name, a JID or a statement that Dot remembers consent cannot serve as a reference.
+3. The response confirms that HA recorded the approval. The candidate loads it when that worker next starts. If the current worker still denies the request, report that activation is pending. Let the operator schedule activation around ongoing transfers.
+4. After activation use the same account and alias for bounded message reads, quoted context and an ordinary text reply. Preserve all existing reply and authorship rules. An identical approval retry is safe. Media, polls, edits, group discovery and other operations require their own grants.
+
+If the account lacks a provisioned reference or the tool is absent, report the missing prerequisite to the owner once. Do not invent a reference or retry with a different chat.

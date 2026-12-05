@@ -1,0 +1,113 @@
+"""Build the narrow worker policy for a verified, account-local owner approval."""
+from copy import deepcopy
+import json
+import re
+
+from accounts import SLOTS
+
+
+def approved_profile(profile, ref, alias, registry, owner_record, generation):
+    """owner_record comes from trusted owner storage, never from MCP arguments."""
+    if (ref not in SLOTS or not generation or not isinstance(alias, str)
+            or not re.fullmatch(r'AUTO_[0-9A-F]{24}', alias)):
+        raise ValueError('Invalid invocation reference')
+    jid = registry.get(alias)
+    if (not isinstance(jid, str)
+            or not re.fullmatch(r'(?:[0-9]+(?:-[0-9]+)?@g\.us|[0-9]+@(?:lid|s\.whatsapp\.net))', jid)
+            or owner_record != dict(account=ref, generation=generation, alias=alias, jid=jid)):
+        raise ValueError('Matching owner approval required')
+    updated = deepcopy(profile)
+    policy = json.loads(updated['policy'])
+    if policy.get('account') != ref:
+        raise ValueError('Worker account mismatch')
+    fields = {'list_messages': 'chat_jid', 'message_context': 'chat_jid', 'send_message': 'recipient'}
+    seen = set()
+    for grant in policy['grants']:
+        tool = grant['tool']
+        if tool not in fields:
+            continue
+        field = fields[tool]
+        values = grant.get('arguments', {}).get(field)
+        if tool in seen or not isinstance(values, list) or not values:
+            raise ValueError('Expected an existing chat-constrained grant')
+        seen.add(tool)
+        if jid not in values:
+            values.append(jid)
+    if seen != fields.keys() or not updated.get('send_recipients'):
+        raise ValueError('Existing invocation read and text permissions required')
+    if jid not in updated['send_recipients']:
+        updated['send_recipients'].append(jid)
+    updated['policy'] = json.dumps(policy, separators=(',', ':'))
+    return updated
+
+
+class InvokedApprovals:
+    """Consume operator-provisioned receipts and persist exact-chat activations."""
+    def __init__(self, accounts, root, profiles, receipts):
+        from contextlib import closing
+        self.accounts, self.root, self.profiles = accounts, root, profiles
+        if not isinstance(receipts, dict):
+            raise ValueError('Invalid invocation approval records')
+        self.receipts = receipts
+        with closing(accounts.connect()) as db, db:
+            db.execute('CREATE TABLE IF NOT EXISTS invoked_approvals '
+                       '(receipt TEXT PRIMARY KEY, binding TEXT NOT NULL)')
+
+    def _binding(self, ref, alias, receipt):
+        import hashlib
+        import os
+        import stat
+        if not isinstance(receipt, str) or not re.fullmatch('[A-Za-z0-9_-]{32,96}', receipt):
+            raise ValueError('Owner approval required')
+        record = self.receipts.get(receipt)
+        generation = self.accounts.generation(ref)
+        if (not isinstance(record, dict) or record.get('account') != ref
+                or record.get('alias') != alias or record.get('generation') != generation
+                or ref not in self.profiles or ref not in SLOTS or ref in self.accounts.deleting()):
+            raise ValueError('Owner approval required')
+        path = self.root / 'account-config' / ref / 'slack-watch-chats.json'
+        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW), 'rb') as source:
+            if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
+                raise ValueError('Invalid alias registry')
+            raw = source.read(2**20 + 1)
+            if len(raw) > 2**20:
+                raise ValueError('Oversized alias registry')
+            registry = json.loads(raw)
+        updated = approved_profile(self.profiles[ref], ref, alias, registry, record, generation)
+        binding = hashlib.sha256(json.dumps([record, self.profiles[ref]['policy']],
+                                 sort_keys=True).encode()).hexdigest()
+        return updated, binding
+
+    def activate(self, ref, args):
+        from contextlib import closing
+        if set(args) != {'alias', 'approval_ref'}:
+            raise ValueError('Exact approval reference and alias required')
+        receipt, alias = args['approval_ref'], args['alias']
+        _, binding = self._binding(ref, alias, receipt)
+        with closing(self.accounts.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            db.execute('INSERT OR IGNORE INTO invoked_approvals VALUES (?,?)', (receipt, binding))
+            if db.execute('SELECT binding FROM invoked_approvals WHERE receipt=?',
+                          (receipt,)).fetchone() != (binding,):
+                raise ValueError('Approval binding changed')
+        return {'content': [{'type': 'text', 'text': 'Approval recorded. Applied at worker startup.'}]}
+
+    def profile(self, ref):
+        from contextlib import closing
+        profile = self.profiles.get(ref)
+        if profile is None:
+            return None
+        with closing(self.accounts.connect()) as db:
+            records = db.execute('SELECT receipt,binding FROM invoked_approvals').fetchall()
+        for receipt, binding in records:
+            record = self.receipts.get(receipt)
+            if not isinstance(record, dict) or record.get('account') != ref:
+                continue
+            try:
+                _, current = self._binding(ref, record['alias'], receipt)
+            except (ValueError, OSError, KeyError):
+                continue
+            if binding == current:
+                profile = approved_profile(profile, ref, record['alias'],
+                    {record['alias']: record['jid']}, record, self.accounts.generation(ref))
+        return profile

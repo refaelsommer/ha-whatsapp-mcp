@@ -5,6 +5,7 @@ from pathlib import Path
 import signal
 from threading import Event, Thread
 
+from invoked_approval import InvokedApprovals
 from accounts import Accounts
 from cloud_listener import CloudServer
 from scoped_endpoint import configured_catalog
@@ -31,6 +32,8 @@ def main():
     except (ValueError, TypeError, RecursionError):
         raise SystemExit('Invalid private worker cloud policies') from None
     workers = Workers(accounts, storage, profiles=profiles)
+    workers.approvals = InvokedApprovals(accounts, root, profiles,
+        json.loads(options.get('invocation_approval_records', '{}')))
     stop = Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())
@@ -41,7 +44,7 @@ def main():
         raise SystemExit("The shared tunnel requires the scoped listener")
     if options.get('shared_cloud_enabled') is True:
         try:
-            catalog = configured_catalog(json.loads(options['shared_cloud_routes']), profiles)
+            catalog = configured_catalog(json.loads(options['shared_cloud_routes']), profiles, workers.approvals)
             workers.bound_routes = set(catalog.endpoints)
             if options.get('shared_tunnel_enabled') is True:
                 tunnel = Tunnel(options)

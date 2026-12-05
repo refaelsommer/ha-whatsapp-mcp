@@ -779,3 +779,27 @@ Synthetic A/B TLS fixtures verify multiple matching chats/contacts, exact provid
 query forwarding, call order/group metadata and author/time status exclusions.
 They deliberately include records outside the send allowlist to make this read
 scope distinction visible. They are not evidence of live directory authorization.
+
+### Private Drive fallback for a size rejection (pending HA rollout)
+
+Discover `drive_begin`, `drive_commit` and `drive_status` in the sending
+account's plugin. Until all three are available, report the missing tools.
+After an explicit HTTP 413, use the original bytes with the same approved
+recipient. If a previous send has an uncertain outcome, reconcile it first.
+
+1. Hash the local file and count its bytes. Call `drive_begin` with a stable
+   `request_key`, approved `recipient`, `filename`, `mime_type`, `caption`,
+   integer `size`, and lowercase hexadecimal `sha256`. Keep its `job` and
+   private `upload_url` on the cloud computer; never print the URL.
+2. PUT the bytes directly to the returned Google upload session. Send sequential
+   8 MiB chunks with Content-Length and Content-Range. A 308 acknowledges a
+   partial upload; follow Google's Range before advancing. Only a final 200 or
+   201 confirms the upload. On a lost response query the same session with
+   Content-Range: bytes */TOTAL before continuing. The Drive connector's local
+   file-size cap does not apply to these PUTs.
+3. Call `drive_commit` with that job, then poll `drive_status`. The Pi verifies
+   the downloaded size and SHA-256 before queuing one WhatsApp document.
+4. Report success only with a receipt, media_state=succeeded and
+   drive_state=deleted. A receipt with pending cleanup means delivery succeeded
+   and cleanup still needs verification. Never open a replacement job to fix
+   cleanup or an uncertain send. Delete only test fixtures on the cloud computer.

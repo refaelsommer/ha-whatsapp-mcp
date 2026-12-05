@@ -29,6 +29,7 @@ class OperatorBundleTests(unittest.TestCase):
             self.assertIn(PACKAGE+'/cloud_operator_bootstrap.py',archive.namelist())
             self.assertIn(PACKAGE+'/cloud_frontend_assets.py',archive.namelist())
             self.assertIn(PACKAGE+'/provision_cloud_review.py',archive.namelist())
+            self.assertIn(PACKAGE+'/provision_cloud_setup.py',archive.namelist())
             self.assertIn(PACKAGE+'/install_cloud_integration.py',archive.namelist())
             self.assertIn(PACKAGE+'/cloud_operator_health.py',archive.namelist())
             self.assertIn(PACKAGE+'/cloud_backend_health_provision.py',archive.namelist())

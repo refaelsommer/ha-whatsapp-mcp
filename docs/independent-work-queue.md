@@ -7,11 +7,18 @@ no questions or blocked status while independent work remains.
 
 ## Engineering that can proceed without Dot
 
-Current focus: complete initial private provider provisioning, trusted recovery
-preflight and execution activation. Keep the full supported-tool, invocation,
+Current focus: validate combined private provider provisioning, complete trusted
+recovery preflight and execution activation. Keep the full supported-tool, invocation,
 media and Mac-off acceptance requirements intact.
 
 Current setup evidence (all candidate-only, no live installation):
+
+- Combined stdin-only provider/review provisioning is implemented. It accepts
+  explicit existing credentials and reviewed bindings, validates before writing,
+  refuses existing/partial state and finishes with the disabled bootstrap. Two
+  local input tests and six packaging checks pass; three actual root/provider
+  tests are pending native execution. Backend credential generation/activation
+  and source attestation remain separate requirements.
 
 - The HA confirmation flow creates an empty entry only for a validated private
   bootstrap. Disk reload reconstructs a disabled review, never previous consent.

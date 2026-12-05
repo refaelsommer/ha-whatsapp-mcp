@@ -911,3 +911,53 @@ installed provisioning command successfully fed HA's entry/flow/panel/HTTP
 lifecycle, with execution disabled and no external provider calls. This verifies
 the synthetic composition; credential creation, actual HA browser use, rollout
 activation and production WhatsApp acceptance remain separate unfinished gates.
+
+
+### Combined private provider and review provisioning — candidate
+
+For a new setup with explicitly supplied existing service credentials, use the
+combined operator command instead of preparing four provider directories manually:
+
+```sh
+python scripts/provision_cloud_setup.py < /protected/setup-input.json
+```
+
+Run as root in the intended HA filesystem context. The command consumes strict
+JSON from stdin only (maximum 65,536 bytes). Do not put tokens or this input file
+in shell arguments, chat, logs or Git. The top-level fields are exactly `version`
+(integer 1), `ha_config_directory`, `entry_unique_id`, `snapshot`, `bindings`,
+`platform` and `providers`. The plan, account/slug bindings and architecture use
+the same reviewed schemas as the individual review command. `providers` contains:
+
+| Field | Explicit trusted input |
+| --- | --- |
+| `supervisor_token` | Existing Supervisor credential for the reviewed operator context. No environment lookup or new permission is performed. |
+| `observation_accounts` | Exactly Person A, Person B and gateway keys (`person-a`, `person-b`, `gateway`), each with `url`, `ca_pem`, `token`, using the observation endpoint schema. |
+| `health_accounts` | Exactly `person-a` and `person-b`, each with `url`, `ca_pem`, `token`, using the private operator-health endpoint schema. |
+| `docker_reviewed` | Reviewed name-mode socket binding: version 1, socket path, owner UID, API version and exact per-role container name/image digest. The socket must already exist with valid local permissions. |
+| `repositories` | Exact role-to-repository identifiers used by the reviewed Supervisor inventory. |
+| `expected_profiles` | Independently reviewed observation profile SHA-256 for every role. |
+| `expected_bundles` | Independently reviewed installed bundle identifier for every role, from the artifact catalog. |
+
+These inputs are not discovered or attested by this command. Existing backend
+service credentials and their matching private TLS endpoints must be prepared
+through the approved installation process; supplying values does not activate
+those services. Constructor validation opens no network connection. Tokens must
+be distinct across Supervisor, observations and health checks.
+
+The command derives all output paths under the HA configuration directory. It
+creates `whatsapp_cloud_setup_providers` with mode 0700 and credentials with mode
+0600, using the existing strict provider initializers. The observation initializer
+also creates a new private preservation HMAC key. It then invokes the review
+provisioner, placing the bootstrap last. Existing provider, review-state or
+bootstrap directories cause rejection before any replacement. Partial failures
+are retained; do not delete or retry blindly, especially once a preservation key
+has been created.
+
+Success returns `setup_review_provisioned`, with installation, entry registration,
+execution authority and live scope false. Errors are redacted and exit 2. This
+command neither installs code nor restarts HA, changes recipient lists, activates
+listeners or revives consent. Two local input tests and six packaging tests pass;
+three root-only tests require native execution. Those tests use actual private
+provider files and a synthetic TLS/socket fixture, with connection attempts
+forbidden. Native results remain pending.

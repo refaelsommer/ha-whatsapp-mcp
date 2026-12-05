@@ -2505,3 +2505,34 @@ and all five process tests pass, including actual CPU termination and memory
 allocation rejection under Linux limits. Local backup regression passed ten tests
 with the Linux-only resource test skipped. This is synthetic evidence, not live
 backup acquisition or recovery acceptance.
+
+### Exact-copy backup download transport (candidate, not live wired)
+
+The [Supervisor backup API](https://contributors.home-assistant.io/apps/supervisor-api/backups/#get-backupsbackupdownload)
+accepts an explicit `location`; omitting it selects the main copy. The pinned
+[Supervisor download implementation](https://github.com/home-assistant/supervisor/blob/0097bc7b2f85e953202f4274b3e033706cc08f64/supervisor/api/backups.py)
+returns the selected stored file with `FileResponse`, without decrypting it.
+
+`scripts/supervisor_backup_download.py` binds one backup slug, one local/mount
+location and the exact expected byte count before connecting. It always sends
+`location`, including `.local`, and excludes `.cloud_backup`. It uses only the
+fixed internal Supervisor origin with an explicitly supplied bearer credential;
+there is no environment discovery, proxy, redirect, retry, range, list, restore,
+delete or caller-controlled URL. This HTTP internal-network boundary is not TLS
+server authentication and must not be exposed outside the trusted HA network.
+
+The transport requires a single exact Content-Length (at most 2 GB), unencoded
+tar content and status 200. Ambiguous framing, content ranges, duplicate headers,
+wrong lengths, truncation and stalled responses fail. Data streams in chunks no
+larger than 64 KiB to a caller-owned binary sink; the result contains only byte
+count/hash and false authority/integrity flags. A hash of received bytes alone
+is not authenticated archive integrity or recovery evidence. HTTP filenames,
+raw error bodies and tokens are never returned. No password is sent over HTTP.
+
+The caller must provide a private sink, delete partial/successful temporary copies
+when done, bind the pre/post metadata observations, and invoke the bounded archive
+worker. That orchestration and crash cleanup are still pending. Network deadlines
+interrupt socket I/O; they cannot interrupt a blocked filesystem sink write. Five
+loopback tests pass locally, covering explicit local/mount selection, identity,
+streamed hash, malformed responses, deadline, partial/sink failure and no retry.
+Native architecture checks are pending. No real backup was downloaded.

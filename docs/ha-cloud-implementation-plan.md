@@ -5104,3 +5104,13 @@ Linux CPU/memory limits. The existing bridge, joined review and TLS checks also
 passed. This closes the worker implementation/testing item; trusted acquisition,
 key handling from an approved source, restore usability and live integration
 remain unfinished. No production version or runtime configuration changed.
+
+### Exact-copy backup acquisition transport candidate
+
+Added a read-only, fixed-origin download transport for a caller-bound backup and
+location. Official Supervisor API/source confirms explicit location selection and
+stored-file streaming. Five local loopback tests pass, including malformed
+framing, no redirect/retry, wrong size, truncation, header/body deadlines and sink
+failure. CI now tests it on both architectures. Private staging/cleanup, repeated
+metadata binding and approved key/source handling remain to compose. No real
+backup or HA permission was accessed or changed; existing apps stay untouched.

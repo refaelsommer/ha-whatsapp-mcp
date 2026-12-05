@@ -906,3 +906,9 @@ or cloud-visible management method exists.
   parent wall timeout/process-group cleanup. Native run `47457382966` passed on
   `c68c46d` for both architectures: all six archive profiles match, and five
   process/resource tests pass. Local backup regression: ten pass, one Linux skip.
+- [x] Implement exact-copy streaming download transport with explicit location,
+  expected size, fixed Supervisor origin, bounded chunks/deadline, generic errors
+  and no retry. Five loopback cases pass; native verification pending.
+- [ ] Compose metadata review, private staging, download, resource-limited archive
+  verification and metadata recheck; verify normal/error/crash cleanup before
+  wiring any live acquisition or trusted recovery evidence.

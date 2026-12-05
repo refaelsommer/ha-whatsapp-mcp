@@ -234,3 +234,64 @@ def acquire_approved_backup_review(token, backup_slug, bindings, *, source, dire
         return dict(result,source_regular_file_coverage_verified=True,approved_source_binding_digest=binding)
     except Exception:
         raise BackupAcquisitionError('Approved backup acquisition unavailable or changed') from None
+
+
+def recheck_approved_backup_review(token, backup_slug, bindings, *, source, record,
+                                   location, created_after, created_before,
+                                   clock=None, monotonic=None):
+    """Fresh metadata/hold continuity only; never promote historical integrity.
+
+    `record` must be retained privately from approved acquisition. A matching
+    metadata record does not rehash stored archive bytes or certify recovery.
+    No download, password, filesystem staging or execution permission is used.
+    """
+    import copy
+    import math
+    import time
+    from cloud_approved_recovery import ApprovedRecoveryCollection
+    try:
+        wall=clock if clock is not None else time.time
+        tick=monotonic if monotonic is not None else time.monotonic
+        if type(source) is not ApprovedRecoveryCollection or not callable(wall) or not callable(tick):raise ValueError()
+        saved=copy.deepcopy(record);bound=copy.deepcopy(bindings)
+        if (type(saved) is not dict or saved.get('result')!='backup_copy_read_verified'
+                or any(saved.get(key) is not True for key in (
+                    'authenticated_encryption_verified','temporary_copy_removed',
+                    'required_content_verified','source_content_stable','data_file_coverage_verified',
+                    'directory_metadata_verified','source_regular_file_coverage_verified'))
+                or any(saved.get(key) is not False for key in (
+                    'source_authenticated','recovery_verified','execution_authorized','plaintext_written'))
+                or any(type(saved.get(key)) is not str or re.fullmatch(r'[a-f0-9]{64}',saved[key]) is None
+                    for key in ('metadata_digest','archive_sha256','approved_source_binding_digest'))
+                or type(saved.get('archive_bytes')) is not int or not 0<saved['archive_bytes']<=2**40):raise ValueError()
+        start_wall,start_tick=wall(),tick()
+        def valid(value):return type(value) in (int,float) and math.isfinite(value) and value>=0
+        if not valid(start_wall) or not valid(start_tick):raise ValueError()
+        last_wall,last_tick=start_wall,start_tick
+        def check():
+            nonlocal last_wall,last_tick
+            now,elapsed=wall(),tick()
+            if (not valid(now) or not valid(elapsed) or not last_wall<=now<=start_wall+30
+                    or not last_tick<=elapsed<=start_tick+30):raise ValueError()
+            last_wall,last_tick=now,elapsed
+            return now
+        expected=saved['approved_source_binding_digest']
+        if source.binding_digest()!=expected:raise ValueError()
+        check()
+        transport=SupervisorBackupReviewTransport(token,backup_slug)
+        metadata=collect_backup_review(transport,backup_slug,bound,location=location,
+            created_after=created_after,created_before=created_before,clock=check,monotonic=tick)
+        check()
+        if (metadata.get('protected') is not True or metadata.get('stable_across_reads') is not True
+                or metadata.get('metadata_digest')!=saved['metadata_digest']
+                or type(metadata.get('size_bytes')) is not int
+                or metadata['size_bytes']!=saved['archive_bytes']):raise ValueError()
+        if source.binding_digest()!=expected:raise ValueError()
+        observed_at=int(check())
+        return dict(result='backup_metadata_and_hold_match',observed_at=observed_at,
+            approved_source_binding_digest=expected,metadata_digest=saved['metadata_digest'],
+            historical_archive_sha256=saved['archive_sha256'],
+            archive_content_reverified=False,source_authenticated=False,
+            recovery_verified=False,execution_authorized=False)
+    except Exception:
+        raise BackupAcquisitionError('Approved backup continuity unavailable or changed') from None

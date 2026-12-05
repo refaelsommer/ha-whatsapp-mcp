@@ -151,6 +151,49 @@ class ApprovedRecoveryTests(unittest.TestCase):
                     acquire_approved_backup_review('token','fixture',{},source=self.collector,
                         directory='/private',location='local',created_after=1,created_before=2,password='fixture')
 
+    def test_fresh_recheck_brackets_metadata_and_never_promotes_archive_integrity(self):
+        from cloud_backup_acquisition import recheck_approved_backup_review,BackupAcquisitionError
+        record=dict(result='backup_copy_read_verified',metadata_digest='a'*64,archive_sha256='b'*64,
+            archive_bytes=512,approved_source_binding_digest='c'*64,
+            **{key:True for key in ('authenticated_encryption_verified','temporary_copy_removed',
+                'required_content_verified','source_content_stable','data_file_coverage_verified',
+                'directory_metadata_verified','source_regular_file_coverage_verified')},
+            **{key:False for key in ('source_authenticated','recovery_verified','execution_authorized','plaintext_written')})
+        metadata=dict(protected=True,stable_across_reads=True,metadata_digest='a'*64,size_bytes=512)
+        def run():
+            return recheck_approved_backup_review('token','fixture',{},source=self.collector,record=record,
+                location='local',created_after=1,created_before=2,clock=lambda:100,monotonic=lambda:10)
+        with patch.object(self.collector,'binding_digest',return_value='c'*64) as binding, \
+             patch('cloud_backup_acquisition.SupervisorBackupReviewTransport') as transport, \
+             patch('cloud_backup_acquisition.collect_backup_review',return_value=metadata) as review:
+            result=run()
+            self.assertEqual(binding.call_count,2);self.assertEqual(review.call_count,1)
+            self.assertEqual(result['observed_at'],100)
+            self.assertIs(result['archive_content_reverified'],False)
+            self.assertIs(result['recovery_verified'],False);self.assertIs(result['execution_authorized'],False)
+            self.assertEqual(result['historical_archive_sha256'],'b'*64)
+            for key,value in (('size_bytes',513),('metadata_digest','d'*64),('protected',False)):
+                changed=dict(metadata);changed[key]=value;review.return_value=changed
+                with self.assertRaises(BackupAcquisitionError):run()
+            review.return_value=metadata
+            binding.side_effect=['c'*64,'d'*64]
+            with self.assertRaises(BackupAcquisitionError):run()
+            binding.side_effect=None
+            record['source_regular_file_coverage_verified']=False
+            transport.reset_mock();review.reset_mock()
+            with self.assertRaises(BackupAcquisitionError):run()
+            transport.assert_not_called();review.assert_not_called()
+            record['source_regular_file_coverage_verified']=True
+            for delta in (-1,31):
+                elapsed=[10]
+                def delayed(*args,**kwargs):elapsed[0]+=delta;return metadata
+                review.side_effect=delayed
+                with self.assertRaises(BackupAcquisitionError):
+                    recheck_approved_backup_review('token','fixture',{},source=self.collector,record=record,
+                        location='local',created_after=1,created_before=2,clock=lambda:100,
+                        monotonic=lambda:elapsed[0])
+        self.assertFalse(self.fixture.calls)
+
     def test_missing_approval_prevents_any_job(self):
         with patch.object(self.preservation,'observe_approved_holds',side_effect=ValueError()):
             with self.assertRaises(RecoveryCollectionError):self.collector()

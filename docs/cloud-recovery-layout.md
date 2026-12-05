@@ -688,3 +688,26 @@ acquisition, source collection/transport and operator packaging. The earlier
 native durable-state run `47517199169` at `4bd1117` is terminal PASS on both
 architectures; exact no-replay restore markers were confirmed in both logs at
 `/tmp/wa-durable-restore-native-pass.log`. It predates this new continuity API.
+
+## Fresh recheck before later maintenance decisions
+
+`recheck_approved_backup_review` consumes a privately retained approved-acquisition
+record and the same explicitly bound source, backup, location and component
+versions. It first requires complete content/directory/source coverage, encrypted
+archive verification and finished staging cleanup in that historical record.
+Authority flags must still be false. It reads current approved holds, performs the
+existing two-read Supervisor backup metadata review, and reads approved holds
+again. Both hold bindings, protected backup metadata digest and byte count must
+match. A single 30-second wall/monotonic budget covers these checks; clock reversal,
+timeout, revocation or any mismatch fails closed with a redacted error.
+
+The result labels the old payload hash `historical_archive_sha256` and explicitly
+returns `archive_content_reverified=false`. Fresh metadata does not rehash the
+stored archive, prove restoration, or authorize rollout. No password, download,
+plaintext, staging file, backup creation or grant renewal is used. This is a
+private continuity input for the still-unfinished final preflight, not an MCP tool
+or a replacement for actual recovery/source-authenticity verification.
+
+All 33 relevant local tests passed, covering changed backup size/digest/protection,
+changed holds, incomplete records, deadline/clock reversal, existing acquisition
+and metadata checks, and deterministic operator packaging.

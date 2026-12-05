@@ -2803,3 +2803,11 @@ hold/runtime/layout changes and retaining false recovery/execution authority.
 All 42 local dependency tests passed. Native run `47517838405` at `16e372b`
 is queued for the continuity API. Final preflight composition, trusted activation
 and actual Pi/Dot acceptance remain open.
+
+
+A fresh private backup continuity recheck now brackets the exact two-read backup
+metadata query with approved-hold bindings, within one 30-second clock budget.
+It rejects changed/missing coverage and never relabels a historical archive hash
+as fresh content verification. All 33 local dependency tests passed. This adds
+no execution authority, network scope or installed behavior; final production
+preflight and activation remain incomplete.

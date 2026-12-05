@@ -6840,6 +6840,7 @@ Root-native tests cover private offline provisioning/load, exact account mapping
 no overwrite, unsafe permissions/links, interrupted state and configuration drift.
 The actual HA fixture checks private loading without provider calls, conflict
 rejection and failed-load cleanup. Full local regression passed: 918 tests, 858 passed and 60 Linux/root skips.
-Native validation for this source is pending. Persistent complete installer recipes, observation/preflight composition,
+Native run `47490266736` is in progress for source
+`8759cf5ba1e4f4959a45382e95bebf8dd1f96c92`; results remain pending. Persistent complete installer recipes, observation/preflight composition,
 user setup flow, approved deployment and production acceptance remain unfinished.
 No live HA or WhatsApp operation or notification occurred.

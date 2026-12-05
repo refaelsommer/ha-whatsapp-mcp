@@ -64,3 +64,9 @@ Permanent deletion was followed by a file-ID lookup returning 404; Dot verified
 both local copies were absent. Retention of the connector's temporary readback
 reference is unverified. Next acceptance covers a private authenticated HA
 download, WhatsApp delivery and cleanup before full-size A/B sends.
+
+Dot subsequently generated exactly 2,000,000,000 bytes. The connector rejected
+the upload before file creation because its local-file input limit is 536,870,912
+bytes. Dot removed the fixture. Use a Google Drive resumable upload session
+or split the input into private parts below the connector limit and verify the
+reassembled stream; neither alternative has passed the 2 GB test yet.

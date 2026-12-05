@@ -1,3 +1,4 @@
+from contextlib import ExitStack
 import importlib.util
 import os
 from pathlib import Path
@@ -124,24 +125,26 @@ class ManagedEntrypointTests(unittest.TestCase):
                  'slack_webhook':'https://hooks.slack.com/services/T/B/fixture'}
             recovery_factory=Mock(return_value=recovery_server)
             recovery_loader=Mock(return_value=('t'*32,) if recovery=='persisted' else None)
-            with patch.dict(os.environ,{'HA_DOT_MAINTENANCE_ENABLED':'true' if enabled else 'false','HA_DOT_OPERATOR_HEALTH_ENABLED':'true'}), \
-                 patch.object(module,'options',return_value=cfg), \
-                 patch.object(module,'load_parent_callback',return_value=authorize if standby=='persisted_service' else None) as callback_loader, \
-                 patch.object(module,'load_startup_binding',return_value=binding if observation_mode=='persisted' else None) as loader, \
-                 patch.object(module,'configure_cloud',return_value=True), \
-                 patch.object(module,'configure_download',return_value=True), \
-                 patch.object(module,'configure_media',return_value=owner), \
-                 patch.object(module,'configure_archive'), \
-                 patch.object(module,'open_standby',side_effect=StandbyRequestError('fixture startup') if standby=='service_startup' else None,return_value=service) as standby_factory, \
-                 patch.object(module,'open_observation',side_effect=observation_start) as observation_factory, \
-                 patch.multiple('cloud_recovery_service',open_recovery=recovery_factory,load_recovery_activation=recovery_loader), \
-                 patch.object(module,'RestartedWorkers',side_effect=restart_owner) as restart_factory, \
-                 patch.object(module,'MaintenanceChild',side_effect=controller_start) as controller_factory, \
-                 patch.object(module,'InvocationChild',side_effect=publisher_start) as publisher_factory, \
-                 patch.object(module,'MediaChild',side_effect=media_start), \
-                 patch.object(module.subprocess,'Popen',side_effect=backend_start) as spawn, \
-                 patch.object(module.http.server,'ThreadingHTTPServer'), \
-                 patch.object(module.threading.Thread,'start'),patch.object(module.signal,'signal',side_effect=lambda event,handler:handlers.__setitem__(event,handler)):
+            with ExitStack() as patches:
+                patches.enter_context(patch.dict(os.environ, {'HA_DOT_MAINTENANCE_ENABLED': 'true' if enabled else 'false', 'HA_DOT_OPERATOR_HEALTH_ENABLED': 'true'}))
+                patches.enter_context(patch.object(module, 'options', return_value=cfg))
+                callback_loader = patches.enter_context(patch.object(module, 'load_parent_callback', return_value=authorize if standby == 'persisted_service' else None))
+                loader = patches.enter_context(patch.object(module, 'load_startup_binding', return_value=binding if observation_mode == 'persisted' else None))
+                patches.enter_context(patch.object(module, 'configure_cloud', return_value=True))
+                patches.enter_context(patch.object(module, 'configure_download', return_value=True))
+                patches.enter_context(patch.object(module, 'configure_media', return_value=owner))
+                patches.enter_context(patch.object(module, 'configure_archive'))
+                standby_factory = patches.enter_context(patch.object(module, 'open_standby', side_effect=StandbyRequestError('fixture startup') if standby == 'service_startup' else None, return_value=service))
+                observation_factory = patches.enter_context(patch.object(module, 'open_observation', side_effect=observation_start))
+                patches.enter_context(patch.multiple('cloud_recovery_service', open_recovery=recovery_factory, load_recovery_activation=recovery_loader))
+                restart_factory = patches.enter_context(patch.object(module, 'RestartedWorkers', side_effect=restart_owner))
+                controller_factory = patches.enter_context(patch.object(module, 'MaintenanceChild', side_effect=controller_start))
+                publisher_factory = patches.enter_context(patch.object(module, 'InvocationChild', side_effect=publisher_start))
+                patches.enter_context(patch.object(module, 'MediaChild', side_effect=media_start))
+                spawn = patches.enter_context(patch.object(module.subprocess, 'Popen', side_effect=backend_start))
+                patches.enter_context(patch.object(module.http.server, 'ThreadingHTTPServer'))
+                patches.enter_context(patch.object(module.threading.Thread, 'start'))
+                patches.enter_context(patch.object(module.signal, 'signal', side_effect=lambda event, handler: handlers.__setitem__(event, handler)))
                 if observation_mode in ('startup','runtime'):
                     with self.assertRaises(MaintenanceError):module.main(observation_binding=binding)
                     controller.request_drain.assert_called_once();controller.stop.assert_called_once()

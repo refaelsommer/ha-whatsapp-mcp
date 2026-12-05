@@ -32,7 +32,7 @@ class SetupCandidateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory);repo=Path(__file__).parents[1]
             prepare_gateway(repo,root/'default')
-            self.assertNotIn('ingress: true',(root/'default/config.yaml').read_text())
+            self.assertIn('ingress_port: 8100',(root/'default/config.yaml').read_text())
             self.assertFalse((root/'default/setup_daemon.py').exists())
             prepare_gateway(repo,root/'panel',setup_panel=True)
             config=(root/'panel/config.yaml').read_text()

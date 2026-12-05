@@ -7,6 +7,7 @@ import time
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
+from contextlib import closing
 from http.client import HTTPException
 from worker_http import WorkerConnection
 
@@ -65,6 +66,43 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         if self.command != 'HEAD':
             self.wfile.write(data)
+
+    def signal_panel(self, ref, name, kind):
+        lists = self.server.signal_lists
+        generation = self.server.accounts.generation(ref)
+        key = escape(generation, quote=True)
+        token = self.server.form_token
+        titles = {'names': 'Invocation Names', 'chats': 'Verified WhatsApp chat IDs'}
+        label = 'Invocation name' if kind == 'names' else 'WhatsApp chat ID'
+        tabs = ''.join(f'<a aria-current="{str(k == kind).lower()}" href="?list={k}">{v}</a>'
+                       for k, v in titles.items())
+        hidden = (f'<input type="hidden" name="token" value="{token}">'
+                  f'<input type="hidden" name="generation" value="{key}">')
+        with closing(self.server.accounts.connect()) as db:
+            rows = lists.values(ref, kind, db)
+        items = []
+        for idx, (value, alias) in enumerate(rows.items()):
+            val = escape(value, quote=True)
+            items.append(f'<li><span dir="auto">{val}<small>{escape(alias)}</small></span>'
+                         f'<button popovertarget="del{idx}" class="remove">Delete</button>'
+                         f'<div popover id="del{idx}" role="dialog" aria-label="Confirm deletion">'
+                         f'<h2>Delete {label.lower()}?</h2><p>Remove <bdi>{val}</bdi> from '
+                         f'{escape(name)}?</p>'
+                         f'<form method="post" action="../signals/{ref}/{kind}/delete">{hidden}'
+                         f'<input type="hidden" name="value" value="{val}"><div class="actions">'
+                         f'<button type="button" popovertarget="del{idx}" popovertargetaction="hide" class="open">Cancel</button>'
+                         f'<button class="remove">Confirm delete</button></div></form></div></li>')
+        return (f'<section class="panel"><div class="listhead"><h2>Invocation settings</h2>'
+                f'<button popovertarget="add" aria-label="Add {label.lower()}">＋</button></div>'
+                f'<nav class="segments" aria-label="Invocation settings">{tabs}</nav>'
+                f'<ul class="settings-list">{"".join(items)}</ul>'
+                + ('' if items else '<p>No entries yet.</p>')
+                + '<p>Changes take effect at the next app restart. Chat IDs here configure signal routing.</p>'
+                f'<div popover id="add" role="dialog" aria-label="Add {label.lower()}"><h2>Add {label.lower()}</h2>'
+                f'<form method="post" action="../signals/{ref}/{kind}/add">{hidden}'
+                f'<label>{label}<input name="value" required maxlength="128" autocomplete="off"></label>'
+                '<div class="actions"><button type="button" class="open" popovertarget="add" popovertargetaction="hide">Cancel</button>'
+                '<button>Add</button></div></form></div></section>')
 
     def delete_page(self, ref, stage, mode, ticket):
         name = dict(self.server.accounts.list()).get(ref)
@@ -147,6 +185,10 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 content = '<p>WhatsApp has ended the pairing session.</p>'
             else:
                 content = '<p>Waiting for WhatsApp. This page checks again automatically.</p>'
+            lists = getattr(self.server, 'signal_lists', None)
+            if lists and ref in lists.base:
+                selected = parse_qs(self.path.partition('?')[2]).get('list', ['names'])[0]
+                content += self.signal_panel(ref, name, 'chats' if selected == 'chats' else 'names')
             if ref in getattr(self.server, 'approval_routes', set()):
                 generation = self.server.accounts.generation(ref)
                 content += (f'<section class="panel"><h2>Approve an invoked chat</h2><form method="post" action="../approve/{ref}">'
@@ -188,13 +230,29 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
     def do_POST(self):
         deleting = self.path.startswith('/delete/')
         approving = self.path.startswith('/approve/')
-        if self.path != '/accounts' and not deleting and not approving:
+        signals = self.path.startswith('/signals/')
+        if self.path != '/accounts' and not deleting and not approving and not signals:
             return self.reply(404, 'Unknown operation')
         try:
             size = int(self.headers.get('Content-Length', '0'))
             if not 0 < size <= 2048 or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
                 return self.reply(400, 'Invalid account form')
             form = parse_qs(self.rfile.read(size).decode(), strict_parsing=True, max_num_fields=4)
+            if signals:
+                parts = self.path.strip('/').split('/')
+                if (len(parts) != 4 or parts[2] not in ('names', 'chats') or parts[3] not in ('add', 'delete')
+                        or set(form) != {'value', 'generation', 'token'} or any(len(v) != 1 for v in form.values())
+                        or not hmac.compare_digest(form['token'][0].encode(), self.server.form_token.encode())):
+                    return self.reply(403, 'Invalid list request.')
+                _, ref, kind, action = parts
+                try:
+                    self.server.signal_lists.edit(ref, form['generation'][0], kind, form['value'][0], action == 'add')
+                except ValueError as error:
+                    return self.reply(400, escape(str(error)))
+                self.send_response(303)
+                self.send_header('Location', f'../../../setup/{ref}?list={kind}')
+                self.end_headers()
+                return
             if approving:
                 ref = self.path.removeprefix('/approve/')
                 if (ref not in getattr(self.server, 'approval_routes', set())

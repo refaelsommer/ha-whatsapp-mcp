@@ -10,6 +10,7 @@ from accounts import Accounts
 from cloud_listener import CloudServer
 from scoped_endpoint import configured_catalog
 from dashboard import Dashboard
+from signal_lists import SignalLists
 from workers import Workers
 from worker_policy import parse_profiles
 from tunnel import Tunnel
@@ -31,6 +32,9 @@ def main():
         profiles = parse_profiles(options.get('worker_cloud_policies', '{}'))
     except (ValueError, TypeError, RecursionError):
         raise SystemExit('Invalid private worker cloud policies') from None
+    lists = SignalLists(accounts, profiles)
+    for ref in lists.base:
+        profiles[ref]['signal'] = lists.signal(ref)
     workers = Workers(accounts, storage, profiles=profiles)
     workers.approvals = InvokedApprovals(accounts, root, profiles,
         json.loads(options.get('invocation_approval_records', '{}')))
@@ -38,6 +42,7 @@ def main():
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())
     server = Dashboard(('0.0.0.0', 8100), accounts, workers)
+    server.signal_lists = lists
     cloud = None
     tunnel = None
     if options.get("shared_tunnel_enabled") and not options.get("shared_cloud_enabled"):

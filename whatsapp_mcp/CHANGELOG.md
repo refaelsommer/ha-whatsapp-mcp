@@ -1,3 +1,7 @@
+## 0.0.14
+
+- Manage invocation names and configured chat IDs in the account dashboard. Each removal requires confirmation.
+
 ## 0.0.13
 
 - Align account rows and forms across phone and desktop layouts, with separate dashboard, tunnel and slot summaries and coordinated light and dark themes.

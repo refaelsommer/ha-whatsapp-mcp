@@ -65,3 +65,16 @@ button {justify-self:start;background:var(--action);color:white;border:0;cursor:
   .add {grid-template-columns:1fr}
   .add button {width:100%}
 }
+.listhead,.actions,.settings-list li {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.segments {display:flex;background:var(--page);border:1px solid var(--line);padding:4px;border-radius:12px;margin:16px 0}
+.segments a {flex:1;text-align:center;padding:9px 5px;border-radius:8px;text-decoration:none;color:var(--muted)}
+.segments a[aria-current=true] {background:var(--surface);color:var(--accent);box-shadow:var(--shadow);font-weight:650}
+.settings-list {padding:0;margin:0;list-style:none}
+.settings-list li {padding:8px 0;border-bottom:1px solid var(--line)}
+.settings-list span,[popover] bdi {overflow-wrap:anywhere;min-width:0}
+.settings-list small {display:block;color:var(--muted)}
+.remove {background:var(--surface);color:var(--danger);border:1px solid var(--line)}
+[popover] {width:min(390px,calc(100% - 32px));border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);padding:24px;box-shadow:var(--shadow)}
+[popover]::backdrop {background:#101c1780}
+.actions {justify-content:flex-end}
+.actions .open {background:var(--page)}

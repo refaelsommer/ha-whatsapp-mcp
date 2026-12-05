@@ -149,6 +149,42 @@ class ReviewBootstrapTests(unittest.TestCase):
         with self.assertRaises(ValueError):bootstrap.initialize_maintenance_configuration(path,changed,review_bindings=review)
         self.assertFalse(path.exists())
 
+    def test_entry_selection_is_explicit_pinned_and_preserves_consent(self):
+        review,document,path=self.maintenance_fixture()
+        digest=bootstrap.initialize_maintenance_configuration(path,document,review_bindings=review)
+        load=lambda:bootstrap.load_entry_bootstrap(self.path,'fixture',platform='arm64')
+        self.assertFalse(load()['approval'].enabled)
+        before=(self.journal/'rollout.sqlite3').read_bytes()
+        args=dict(entry_unique_id='fixture',platform='arm64',maintenance_directory=path,maintenance_digest=digest)
+        bootstrap.initialize_maintenance_selection(self.path,**args)
+        loaded=load()
+        self.assertTrue(loaded['maintenance_executor'])
+        self.assertEqual((loaded['approval'].starts,loaded['approval'].expires),(900,1500))
+        self.assertEqual((self.journal/'rollout.sqlite3').read_bytes(),before)
+        self.assertFalse(self.load()['approval'].enabled)
+        selection=self.path/'maintenance-selection.json'
+        self.assertEqual(selection.stat().st_mode&0o777,0o600)
+        with self.assertRaises(ValueError):bootstrap.initialize_maintenance_selection(self.path,**args)
+        raw=selection.read_bytes()
+        for changed in (dict(json.loads(raw),maintenance_digest='0'*64),dict(json.loads(raw),bootstrap_digest='0'*64),
+                        dict(json.loads(raw),unexpected=True)):
+            selection.write_text(json.dumps(changed))
+            with self.assertRaises(ValueError):load()
+        selection.write_bytes(raw)
+        selection.chmod(0o644)
+        with self.assertRaises(ValueError):load()
+        selection.chmod(0o600);selection.unlink();selection.symlink_to(self.path/'missing')
+        with self.assertRaises(ValueError):load()
+        self.supervisor.assert_not_called();self.preserve.assert_not_called()
+
+    def test_selection_rejects_wrong_entry_before_writing(self):
+        review,document,path=self.maintenance_fixture()
+        digest=bootstrap.initialize_maintenance_configuration(path,document,review_bindings=review)
+        with self.assertRaises(ValueError):
+            bootstrap.initialize_maintenance_selection(self.path,entry_unique_id='other',platform='arm64',
+                maintenance_directory=path,maintenance_digest=digest)
+        self.assertFalse((self.path/'maintenance-selection.json').exists())
+
     def test_non_private_or_writable_parent_and_active_journal_rejected(self):
         self.root.chmod(0o777)
         with self.assertRaises(ValueError):bootstrap.initialize_review_bootstrap(self.path,**self.args)

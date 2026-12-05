@@ -22,6 +22,56 @@ FIELDS={'version','entry_unique_id','journal_directory','staging_directory','pla
 TARGET_FIELDS={'inspection_target_directory','inspection_target_digest'}
 
 
+def _selected_bindings(value, root, entry_unique_id, platform):
+    import hashlib
+    if (type(value) is not dict or set(value)!={'version','bootstrap_digest','maintenance_directory','maintenance_digest'}
+            or type(value['version']) is not int or value['version']!=1):raise ValueError()
+    loaded=_private_file(root/'bootstrap.json')
+    if hashlib.sha256(loaded[0]).hexdigest()!=value['bootstrap_digest']:raise ValueError()
+    review=load_review_bootstrap(root,entry_unique_id,platform=platform)
+    result=load_maintenance_configuration(value['maintenance_directory'],value['maintenance_digest'],review_bindings=review)
+    if _private_file(root/'bootstrap.json')!=loaded:raise ValueError()
+    return result
+
+
+def initialize_maintenance_selection(directory, *, entry_unique_id, platform,
+                                     maintenance_directory, maintenance_digest):
+    """Trusted exclusive selection, not consent; existing selections need review."""
+    try:
+        root=Path(directory);identity=_private_directory(root)
+        pin=review_bootstrap_identity(root,platform=platform)
+        if pin['unique_id']!=entry_unique_id:raise ValueError()
+        value=dict(version=1,bootstrap_digest=pin['bootstrap_digest'],
+                   maintenance_directory=str(maintenance_directory),maintenance_digest=maintenance_digest)
+        _selected_bindings(value,root,entry_unique_id,platform)
+        if _private_directory(root)!=identity:raise ValueError()
+        _write(root/'maintenance-selection.json',json.dumps(value,sort_keys=True,separators=(',',':')).encode())
+    except Exception:
+        raise ValueError('Private maintenance selection failed; retained state requires review') from None
+
+
+def load_entry_bootstrap(directory,entry_unique_id,*,platform):
+    """Fixed private selection only. Absence means disabled review, not consent."""
+    try:
+        root=Path(directory);identity=_private_directory(root)
+        selection=root/'maintenance-selection.json'
+        try:selection.lstat()
+        except FileNotFoundError:
+            result=load_review_bootstrap(root,entry_unique_id,platform=platform)
+            # Do not silently miss a concurrent explicit activation.
+            try:selection.lstat()
+            except FileNotFoundError:pass
+            else:raise ValueError()
+        else:
+            loaded=_private_file(selection)
+            result=_selected_bindings(_decode(loaded[0]),root,entry_unique_id,platform)
+            if _private_file(selection)!=loaded:raise ValueError()
+        if _private_directory(root)!=identity:raise ValueError()
+        return result
+    except Exception:
+        raise ValueError('Private entry bootstrap unavailable') from None
+
+
 def _maintenance_bindings(document, review):
     """Validate a private proposal without recording consent or network I/O."""
     import copy

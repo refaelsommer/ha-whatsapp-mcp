@@ -7,6 +7,17 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- HA entry startup now reads an optional private `maintenance-selection.json`.
+  Explicit trusted selection pins both the review bootstrap and maintenance
+  record; absence retains disabled review, while invalid/stale/non-private
+  selection fails without fallback. It preserves the stored window and writes
+  no consent. Ten bootstrap and six package tests passed locally. Native HA
+  validation of this loader change is pending. No deployment or live access.
+- Native runs `47527432499` (shared preservation startup) and `47527797389`
+  (private maintenance configuration) passed both architectures. Relevant test
+  markers are present in `/tmp/wa-shared-preservation-native-pass.log` and
+  `/tmp/wa-private-maintenance-native-pass.log`. Earlier pending entries below
+  are historical. Provider provisioning and approved resume remain unfinished.
 - Private maintenance configuration can now be written exclusively and loaded
   under a separate hash pin. It retains an exact approval proposal/window,
   validates the saved plan and both inspection pins, derives installed backup

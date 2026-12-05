@@ -7,7 +7,7 @@ from copy import deepcopy
 from functools import partial
 import platform as host_platform
 
-from cloud_operator_bootstrap import DIRECTORY, load_review_bootstrap
+from cloud_operator_bootstrap import DIRECTORY, load_entry_bootstrap
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
@@ -55,7 +55,7 @@ async def async_setup_entry(hass,entry,*,frontend_directory=None):
         else:
             # The location is fixed by the integration, never an entry option.
             architecture={'aarch64':'arm64','arm64':'arm64','x86_64':'amd64','AMD64':'amd64'}.get(host_platform.machine())
-            bindings=await hass.async_add_executor_job(partial(load_review_bootstrap,
+            bindings=await hass.async_add_executor_job(partial(load_entry_bootstrap,
                 hass.config.path(DIRECTORY),entry.unique_id,platform=architecture))
         owner=await async_load_operator_integration(hass,frontend_directory=frontend_directory,**bindings)
         entry.runtime_data=owner

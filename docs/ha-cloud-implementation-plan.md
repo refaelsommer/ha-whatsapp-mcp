@@ -2,6 +2,12 @@
 
 ## Goal
 
+December 5 candidate progress: private HA entry selection now binds a reviewed
+bootstrap to an exact maintenance record without renewing its window or recording
+consent. Sixteen local bootstrap/package checks passed; native entry validation
+is pending. Provider provisioning, partial-rollout recovery, approved resume and
+full live acceptance remain open. See the current independent queue for evidence.
+
 Validation correction (December 5): native runs `47519582902` and
 `47519765179` passed included checks; the latter confirmed combined recovery
 loader wiring in HA on both architectures. They did not run the newly extended

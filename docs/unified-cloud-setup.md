@@ -1346,8 +1346,23 @@ contains credentials: never commit it, log it, paste it to Dot or print the load
 initializer kwargs. Loading preserves the exact stored window, records no consent,
 starts no listener and performs no network calls. Expired proposals stay expired;
 owner consent and all runtime checks remain required. The original review
-bootstrap remains disabled. Automatic HA config-entry selection of this record
-is not implemented yet; these APIs prepare trusted private startup only.
+bootstrap remains disabled.
+
+To select the prepared record for HA startup, the trusted installer calls
+`initialize_maintenance_selection(bootstrap_directory, entry_unique_id=...,
+platform=..., maintenance_directory=..., maintenance_digest=...)`.
+This exclusively creates private `maintenance-selection.json` beside the existing
+bootstrap, pinning its exact bytes and the separately stored maintenance record.
+The entry loader uses `load_entry_bootstrap` at the fixed private setup location;
+entry data/options cannot supply paths or credentials. With no selection it loads
+disabled review mode. Invalid, changed, non-private or dangling-symlink selections
+fail startup rather than falling back. Selection does not record consent, renew
+the proposal, send standby or execute updates. Existing selections are never
+overwritten: changing a proposal requires reviewed private provisioning and an
+explicit reload, after existing runtime ownership is safely released. Do not
+delete or rewrite selection files to bypass uncertain-operation review. Full
+provider provisioning, partial-rollout recovery and approved resume are still
+unfinished; this is candidate startup wiring, not a production installation claim.
 
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.

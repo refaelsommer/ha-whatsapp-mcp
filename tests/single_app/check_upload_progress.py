@@ -24,9 +24,14 @@ class ProgressTest(unittest.TestCase):
             def report(key,n):
                 tool = UploadProgress(accounts).bind(endpoint)
                 return tool.call_tool(NAME,{'job':key,'acknowledged_bytes':n})['structuredContent']
+            def read_status(key):
+                return UploadProgress(accounts).bind(endpoint).call_tool('drive_status',{'job':key})
+            self.assertNotIn('upload_percent',read_status(job)['structuredContent'])
             for value in (20,20,10):
                 self.assertEqual(report(job,value)['upload_percent'],10)
             self.assertEqual(report(job,200)['upload_percent'],100)
+            self.assertEqual(read_status(job)['structuredContent']['acknowledged_bytes'],200)
+            self.assertTrue(read_status('media_'+'1'*32)['isError'])
             for key,n in [(job,201),(job,False),('media_'+'1'*32,20)]:
                 with self.assertRaises(ValueError):
                     report(key,n)

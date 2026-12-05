@@ -30,6 +30,28 @@ class UploadProgress:
             return [*tools, TOOL] if any(t['name'] == 'drive_status' for t in tools) else tools
 
         def call(name, args):
+            if name == 'drive_status':
+                generation = self.accounts.generation(endpoint.ref)
+                response = endpoint.call_tool(name, args)
+                if response.get('isError') or not generation:
+                    return response
+                status = response.get('structuredContent') or {}
+                size = status.get('declared_bytes')
+                job = args.get('job')
+                if status.get('job') != job or type(size) is not int or size <= 0:
+                    return response
+                with closing(self.accounts.connect()) as db:
+                    row = db.execute(
+                        'SELECT u.received FROM upload_acknowledgements u JOIN accounts a '
+                        'ON a.ref=u.account AND a.request_key=u.generation '
+                        'WHERE u.account=? AND u.generation=? AND u.job=? '
+                        'AND NOT EXISTS (SELECT 1 FROM deleting d WHERE d.ref=a.ref)',
+                        (endpoint.ref, generation, job)).fetchone()
+                if row is None:
+                    return response
+                enriched = dict(status, acknowledged_bytes=row[0], upload_percent=row[0]*100//size)
+                return {**response, 'structuredContent': enriched,
+                        'content': [{'type':'text','text':json.dumps(enriched)}]}
             if name != NAME:
                 return endpoint.call_tool(name, args)
             if set(args) != {'job','acknowledged_bytes'}:

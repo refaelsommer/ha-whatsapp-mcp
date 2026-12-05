@@ -2046,3 +2046,31 @@ skip; two packaging tests pass. Native protocol/TLS runs `47497937035` and
 is pending. This is not a deployed service or recovery attestation. Trusted service
 provisioning/lifetime, final operator wiring and installer acceptance remain open.
 No HA notifications were sent.
+
+
+### Explicit recovery service ownership and protected material
+
+Added exclusive offline provisioning and explicit root-owned service loading.
+Loading validates account, managed-mode requirement, root/private-file ownership,
+TLS key/certificate identity, existing observation preservation key and private
+status-owner binding. Dedicated recovery tokens must differ from observation,
+status and all other supplied service credentials. Existing or partial provisioned
+state is never overwritten. No collection starts merely by opening the listener;
+the returned server owns cleanup and must be retained by its future parent owner.
+
+Recovery config/certificate/key now participate in protected-file inventory and
+backup source selection. The bounded inventory limit grows from 32 to 64 (the
+account catalog now has 35 protected entries). This intentionally changes profile
+and inventory digests: installation needs newly reviewed matching bindings, never
+silent reuse of prior approvals. Existing live deployments are untouched.
+
+Local service boundary and protected-inventory checks pass. Two root/TLS lifecycle
+cases are added to native CI and skip on the non-root Mac. Source packaging passes.
+Protocol run `47497937035` passed both native architectures. TLS run `47498094846`
+failed because its test loop lacked the existing TLS fixture mount and the HA image
+has no openssl executable. The workflow now passes the fixture/environment into
+that loop; corrected native service/TLS validation is pending. The old aggregation
+run `47498262488` uses that same pre-fix workflow and is not success evidence.
+Parent entrypoint integration, trusted installer credential provisioning, operator
+configuration/wiring and final recovery/production acceptance remain incomplete.
+No live service activated, grants changed or HA notifications sent.

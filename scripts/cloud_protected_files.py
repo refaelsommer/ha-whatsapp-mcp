@@ -20,7 +20,7 @@ def fingerprint_files(root,account,inventory,key,*,root_owner,traversable_direct
     root_fd=None
     try:
         if (account not in ('person-a','person-b','gateway') or type(inventory) is not dict
-                or not 0<len(inventory)<=32 or type(key) is not bytes or not 32<=len(key)<=64
+                or not 0<len(inventory)<=64 or type(key) is not bytes or not 32<=len(key)<=64
                 or type(root_owner) is not int or root_owner<0 or type(traversable_directories) is not bool):raise ValueError()
         entries={};paths=set()
         for name,item in inventory.items():

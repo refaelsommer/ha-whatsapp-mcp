@@ -14,6 +14,9 @@ no questions or blocked status while independent work remains.
   Local focused regression: 58 tests passed, including changed metadata/size,
   missing coverage evidence, original-parent isolation and revoked consent.
   Final preflight still needs the separate custody and held-state composition.
+  Source `cb613d7` is pushed; native ARM64/AMD64 validation is running as
+  `47524502039`. Do not count this run as passed until its terminal result and
+  relevant test markers are checked.
 - Held-maintenance inspection at `521597e` passed native run `47523499595`
   on ARM64 and AMD64. Logs confirm explicit held-mode image/state inspection
   without calling the stopped backend, and rejection without hold bindings.

@@ -5850,5 +5850,7 @@ visual panel still needs an explicit inspection control/display and visual QA;
 this change exposes the client method without claiming that UI work is complete.
 
 Nine Node coordinator tests and seven Python admin tests pass locally. Native CI
-now runs both sides alongside real HA WebSocket and packaged lifecycle tests;
-verification of this revision is pending. No live HA or plugin changes occurred.
+now runs both sides alongside real HA WebSocket and packaged lifecycle tests.
+Run `47473174502` passed on amd64/arm64, exact source
+`c6a693d9a60fa8e1c333f910b94e2516bffe96f6`, including all nine Node and seven
+admin cases. No live HA or plugin changes occurred.

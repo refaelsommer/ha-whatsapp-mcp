@@ -1115,6 +1115,8 @@ or cloud-visible management method exists.
 
 - [x] Bind coordinator inspection to the reviewed proposal and fresh canonical
   server summary; preserve uncertain-write restrictions. Nine Node/seven admin
-  tests pass locally; native client/server validation pending.
+  tests pass locally and on both native runners in `47473174502`, exact source
+  `c6a693d9a60fa8e1c333f910b94e2516bffe96f6`, alongside real HA access and
+  packaged lifecycle checks.
 - [ ] Add the explicit inspection control/display to the setup panel and verify
   it visually; do not represent the coordinator method alone as completed UI.

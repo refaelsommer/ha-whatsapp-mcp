@@ -49,6 +49,38 @@ async def check_operator(hass, snapshot, bindings):
             except ValueError:pass
             else:raise AssertionError('Conflicting or unapproved saved-plan bindings initialized')
         print('HA operator saved plan: existing plan restored, no consent revived, expired approval inactive, conflicting inputs denied PASS')
+
+        import json
+        from cloud_artifact_check import CATALOG, COMPONENTS
+        old=json.loads(CATALOG.read_text())['bundles'][0]
+        inspection_config=dict(observation_directory='/private/observation',supervisor_directory='/private/supervisor',
+            docker_directory='/private/docker',health_directory='/private/health',
+            repositories=dict.fromkeys(COMPONENTS,'fixture'),expected_profiles=dict.fromkeys(COMPONENTS,'a'*64),
+            expected_bundles=dict.fromkeys(COMPONENTS,old['id']),health_urls=dict.fromkeys(COMPONENTS[:2],'fixture'),
+            docker_reviewed=dict(mode='name',bindings={r:dict(container_name='/fixture_'+r,
+                image_id=old['components'][r]['config_digests']['arm64']) for r in COMPONENTS}))
+        request,docker,preservation=Mock(side_effect=forbidden),Mock(),Mock(side_effect=forbidden)
+        health={r:Mock() for r in COMPONENTS[:2]}
+        with patch('cloud_installation_inspection.load_operator_inventory',return_value=request), \
+             patch('cloud_installation_inspection.load_operator_docker',return_value=docker), \
+             patch('cloud_installation_inspection.load_operator_health',return_value=health), \
+             patch('cloud_installation_inspection.open_preservation_collector',return_value=preservation):
+            state=await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(
+                **dict(saved_args,inspection_configuration=inspection_config)))
+            try:
+                inspection=state.controller._inspection
+                assert inspection._target==snapshot['target_bundle']
+                assert {r:v['slug'] for r,v in inspection._bindings.items()}=={r:v['slug'] for r,v in bindings.items()}
+                assert not state.controller.status(actor_id='fixture')['consent_active']
+                assert state.controller.executor.advance()['result']=='maintenance_approval_inactive'
+                for provider in (request,docker,preservation,*health.values()):assert not provider.mock_calls
+            finally:await hass.async_add_executor_job(state.close)
+            try:await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(
+                **dict(saved_args,inspection_configuration=inspection_config,inspection=inspection)))
+            except ValueError:pass
+            else:raise AssertionError('Conflicting saved inspection sources accepted')
+        print('HA operator inspection startup: saved plan and private providers composed, no startup calls or renewed consent PASS')
+
         try:await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(**dict(args,standby_bindings={})))
         except ValueError:pass
         else:raise AssertionError('Incomplete standby providers initialized')

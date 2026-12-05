@@ -8,6 +8,12 @@ no questions or blocked status while independent work remains.
 ## Engineering that can proceed without Dot
 
 Current focus: finish trusted backup/preflight and installer activation composition.
+Trusted operator startup now accepts a private inspection descriptor, binds its
+slugs/target to the validated saved plan, checks role/architecture image digests,
+and reconstructs read-only inspection without remote calls or consent. Registration
+and manager startup freeze the descriptor. Five composition and two package tests
+pass locally; new actual-HA fixture validation is pending. Persistent trusted
+descriptor provisioning, recovery preflight and the user setup flow remain open.
 Inspection now composes saved Supervisor, Docker, health and observation clients
 without startup requests. The Supervisor inspection loader permits metadata GETs
 only; coordinator install/update requests use the separate existing loader.
@@ -18,8 +24,8 @@ The operator now reconstructs an exact-object Docker inspection transport from
 private saved configuration and independently reviewed bindings, without startup
 requests or additional permissions. Local provider/inspection/package checks
 passed (26 tests, including the existing Docker transport suite). Native HA run
-`47505817281` is queued at exact source `5e1e90320a13c362648c754333970d12a47b2a79`;
-its outcome is not yet verified. This closes one provider-loading
+`47505817281` passed both architectures at exact source
+`5e1e90320a13c362648c754333970d12a47b2a79`. It predates the newest startup composition. This closes one provider-loading
 gap, not complete persistent bootstrap, recovery certification or setup UI.
 Candidate 0.1.35 / 0.0.13 publication passed in `47504888612` at frozen runtime
 source `ae88c77`; native HA and full reaction/2 GB synthetic validation passed.

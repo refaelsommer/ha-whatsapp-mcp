@@ -60,14 +60,17 @@ async def main():
             client=object()
             recovery_args=dict(args,recovery_clients={'person-a':client},
                 recovery_reviewed={'person-a':{'features':{'managed':True}}},
+                inspection_configuration={'repositories':{'person-a':'fixture'}},
                 recovery_other_tokens=['synthetic-private-token'])
             remove_probe=ha_config_entry.register_entry_bindings(hass,entry,recovery_args)
             recovery_args['recovery_clients'].clear()
             recovery_args['recovery_reviewed']['person-a']['features']['managed']=False
+            recovery_args['inspection_configuration']['repositories']['person-a']='changed'
             recovery_args['recovery_other_tokens'].clear()
             registered=hass.data[ha_config_entry._BINDINGS_KEY][entry.entry_id]
             assert registered['recovery_clients']=={'person-a':client}
             assert registered['recovery_reviewed']['person-a']['features']['managed'] is True
+            assert registered['inspection_configuration']['repositories']['person-a']=='fixture'
             assert registered['recovery_other_tokens']==('synthetic-private-token',)
             remove_probe()
             print('HA config entry: recovery mappings frozen at registration before reload PASS')

@@ -594,3 +594,37 @@ bindings. It does not yet reconstruct the trusted installer review itself,
 register an integration automatically after HA restart, certify a recovery point,
 or provide execution/preflight authority. Saved credentials alone never renew
 an expired maintenance or WhatsApp grant. This source remains uninstalled.
+
+### Bind saved inspection to the operator initializer
+
+Trusted `initialize_operator` callers may provide `inspection_configuration`
+instead of constructing an `inspection` object. This descriptor contains exactly:
+
+- `observation_directory`, `supervisor_directory`, `docker_directory`, and
+  `health_directory`: explicit absolute private configuration directories.
+- `docker_reviewed`: the independently reviewed saved Docker configuration in
+  `name` mode, including exact container names and image config digests.
+- `expected_profiles`, `expected_bundles`, and `repositories`: exact maps for
+  `person-a`, `person-b`, and `gateway`.
+- `health_urls`: the independently reviewed Person A/B health endpoint map.
+
+`open_operator_inspection` validates the rollout plan, derives the account slugs
+and target from that plan, and checks each expected image config digest against
+its role, bundle and host architecture in the reviewed catalog. Repository names
+are supplied by trusted provisioning; they are not inferred from the slug.
+Name-based inspection reacquires current container identities only when explicitly
+called. It does not silently reuse a previous process identity after restart.
+
+The initializer can combine this descriptor with `saved_plan_directory`; conflicting
+explicit `inspection` objects are rejected. Config-entry registration and the
+startup manager deep-copy the descriptor, so later caller mutation cannot change
+registered paths, repository maps or image expectations. Neither config-entry
+`data` nor `options` may supply these fields. Construction performs private-file
+and local socket checks but no remote reads or writes, and it creates no consent.
+
+Tests cover account/architecture image mismatches, invalid plans, missing/extra
+fields, independent copying and sanitized load failures. The actual HA fixture
+also checks saved-plan startup, unchanged inactive consent and absence of remote
+provider calls. Native execution of the newest fixture is required before treating
+that lifecycle behavior as verified. Persistent trusted provisioning of this
+descriptor across a full HA restart, recovery preflight and the setup UI remain open.

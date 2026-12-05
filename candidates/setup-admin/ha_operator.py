@@ -13,6 +13,7 @@ from cloud_backup_acquisition import reconcile_backup_staging
 from cloud_approved_recovery import ApprovedRecoveryCollection
 from cloud_operator_recovery_config import load_operator_recovery
 from cloud_operator_saved_plan import load_saved_plan
+from cloud_operator_inspection_config import open_operator_inspection
 from cloud_installation_inspection import RemoteInstallationInspection
 from cloud_rollout_admin import RolloutAdminController
 from cloud_rollout_consent import RolloutConsent
@@ -45,7 +46,8 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot=None, 
                         platform, approval, request=None, observe, preflight, clock=time.time, inspection=None,
                         standby_bindings=None, standby_callbacks=None, standby_callback_directory=None, standby_clients=None, standby_private_directory=None, supervisor_directory=None,
                         recovery_clients=None, recovery_preservation=None, recovery_directory=None,
-                        recovery_reviewed=None, recovery_other_tokens=None, saved_plan_directory=None):
+                        recovery_reviewed=None, recovery_other_tokens=None, saved_plan_directory=None,
+                        inspection_configuration=None):
     """Trusted initializer; optional explicit parent identity reads, never writes."""
     journal = None
     try:
@@ -61,6 +63,10 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot=None, 
             request = load_operator_supervisor(supervisor_directory,bindings)
         if type(approval) is not MaintenanceApproval or not all(callable(v) for v in (request, observe, preflight, clock)):
             raise ValueError()
+        if inspection_configuration is not None:
+            if inspection is not None:raise ValueError('Conflicting inspection startup bindings')
+            inspection=open_operator_inspection(inspection_configuration,snapshot=snapshot,
+                                                bindings=bindings,platform=platform)
         if inspection is not None and type(inspection) is not RemoteInstallationInspection:
             raise ValueError('Bound remote inspection provider required')
         if standby_private_directory is not None:
@@ -164,7 +170,7 @@ class OperatorManager:
         if self._stopping:
             raise ValueError('Operator is stopping')
         frozen = dict(bindings)
-        for key in ('snapshot', 'bindings'):
+        for key in ('snapshot', 'bindings', 'inspection_configuration'):
             if key in frozen:
                 frozen[key] = copy.deepcopy(frozen[key])
         if frozen.get('recovery_clients') is not None:

@@ -25,7 +25,7 @@ def register_entry_bindings(hass,entry,bindings):
     registry=hass.data.setdefault(_BINDINGS_KEY,{})
     if type(registry) is not dict or entry.entry_id in registry:raise ValueError('Entry binding already registered')
     frozen=dict(bindings)
-    for key in ('snapshot','bindings'):
+    for key in ('snapshot','bindings','inspection_configuration'):
         if key in frozen:frozen[key]=deepcopy(frozen[key])
     for key in ('standby_bindings','standby_callbacks'):
         if frozen.get(key) is not None:frozen[key]={role:dict(value) for role,value in frozen[key].items()}

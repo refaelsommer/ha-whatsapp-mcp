@@ -12,7 +12,8 @@ no questions or blocked status while independent work remains.
   and reserves through the same inherited pipe with one-second exchange bounds.
   Actual daemon tests cover Person A/B/gateway, exact retries/status and lost
   reservation acknowledgement: no replay, unknown ownership retained. All 21
-  maintenance-supervisor tests pass locally. Default startup remains disabled;
+  maintenance-supervisor tests pass locally. Source `4cd18aa` is pushed; native
+  run `47533117415` was dispatched. Default startup remains disabled;
   no listener, worker startup, published-image update or live configuration change.
 
 - Resume-authorization native run `47532405035` at `80018c5` passed both
@@ -26,7 +27,7 @@ no questions or blocked status while independent work remains.
   and late replies are denied without automatic retry. Local resume suite:
   29 passes; operator/integration packaging: four passes. Included in packaging
   and the native workflow test loop. Source `0ef0055` is pushed; native run
-  `47532930422` is queued.
+  `47532930422` is running.
   Production listener ownership/provisioning, real held-state evidence and worker
   startup remain unfinished; this does not enable live resume or WhatsApp access.
 - Native reader run `47532153822` and parent-handler run `47531907784` passed

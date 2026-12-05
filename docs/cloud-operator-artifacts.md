@@ -12,8 +12,9 @@ records, pinned HA entry selection, the stdin preparation command and grouped
 operator standby provisioning. It is **not installed or approved for execution**.
 Native run `47528890532` tests the same implementation at `07741c0` (the following
 commit only updates tracking documentation); its result is pending. The preceding
-grouped-provider run `47528777042` also remains pending. Do not substitute these
-pending checks with the older native evidence below.
+grouped-provider run `47528777042` passed both architectures, including the actual
+offline TLS provisioning test. Packaged entry validation in `47528890532` is
+still pending; do not substitute the earlier run for that additional check.
 
 | Artifact | Bytes | Manifested files | SHA-256 |
 | --- | ---: | ---: | --- |

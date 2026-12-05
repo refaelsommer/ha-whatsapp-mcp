@@ -7,6 +7,13 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Grouped standby provisioning native run `47528777042` at `2e9e2af` passed
+  ARM64 and AMD64. Logs confirm real TLS provisioning with sockets prohibited,
+  account/profile bindings and distinct-token rejection, plus version-2 derived
+  path validation: `/tmp/wa-grouped-standby-native-pass.log`. Packaged entry run
+  `47528890532` and composed TLS run `47529221233` remain active. This proves
+  offline candidate provisioning, not deployment, parent callback distribution,
+  approved resume or production WhatsApp acceptance.
 - Added a composed native TLS test for the complete version-2 preparation input,
   actual private callback/parent provisioning, pinned selection reload and real
   client reconstruction. It prohibits all sockets and verifies unchanged consent

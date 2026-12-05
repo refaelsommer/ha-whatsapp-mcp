@@ -11,7 +11,9 @@ The maintenance record and selection APIs now also have a bundled stdin-only
 preparation command; this does not activate the proposal or grant live access.
 Version 2 of that command also prepares the three operator callback/parent
 bindings offline. Parent-side configuration distribution and approved resume
-remain separate incomplete lifecycle work; native TLS validation is pending.
+remain separate incomplete lifecycle work. Grouped operator TLS provisioning
+passed native ARM64/AMD64 run `47528777042`; full composed preparation and the
+new packaged HA entry denial test still await their separate native results.
 
 Validation correction (December 5): native runs `47519582902` and
 `47519765179` passed included checks; the latter confirmed combined recovery

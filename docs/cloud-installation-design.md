@@ -3577,6 +3577,8 @@ Validation: 12 inventory/planning tests, four preparation tests, ten combined-re
 tests, seven admin tests, nine Node coordinator tests and five packaging tests
 passed locally. An isolated synthetic browser at 1200px and 390px showed all three
 rows without overflow; only review/inspect commands were issued and non-owner
-approval remained disabled. Both screenshots were visually inspected. Native HA
-bridge and packaging validation of this change is pending. Nothing was installed
+approval remained disabled. Both screenshots were visually inspected. Native run
+`47477312376` passed on AMD64 and ARM64 at exact source
+`4febf85dc3b60ab51753bbecb50db6ee2a57c58f`, including real HA bridge/packaging,
+all nine coordinator cases and strict inventory/review checks. Nothing was installed
 on live HA and no automatic-update setting or WhatsApp permission changed.

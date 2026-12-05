@@ -1184,5 +1184,7 @@ or cloud-visible management method exists.
 
 - [x] Show strict, read-only automatic-update status through inventory, combined
   review, authenticated inspection, coordinator and panel. Local data/packaging/
-  Node checks and desktop/mobile synthetic visual checks pass; native CI pending.
+  Node checks and desktop/mobile synthetic visual checks pass. Native run
+  `47477312376` passed on AMD64/ARM64, exact source
+  `4febf85dc3b60ab51753bbecb50db6ee2a57c58f`.
   Missing fields fail closed and changing auto-update state invalidates review.

@@ -8672,3 +8672,5 @@ These images predate the Person B reply guard. The installed account images
 were still 0.1.30 with the media coordinator disabled during this check.
 
 The owner supplied a task-level inventory covering 12 automations. Live typing was narrowed to the intersection of mapped invocation routes and approved recipients. History, context and edits still need task-specific binding. Keep private route names outside the shared plan.
+
+Both HA endpoints now expose group_info only for existing mapped group JIDs in the automation inventory (17 on Person A and 22 on Person B at rollout). Catalog checks used tools/list only. Requested both plugin refreshes; Dot discovery remains pending.

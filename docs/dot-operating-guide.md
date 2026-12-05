@@ -62,8 +62,9 @@ Never issue a replacement on an uncertain edit outcome.
 
 Dot reports that all 12 active automations now select the matching account’s
 private cloud plugin. Their schedules, Slack triggers and approved recipients
-are unchanged. Dot last discovered only `send_poll` and `send_media` for each
-account. If an automation requires a missing tool, report the missing account
+are unchanged. The latest HA account endpoint discovery returned `group_info`, `typing`,
+`send_poll` and `send_media` for both accounts. Private plugin refreshes were
+requested. Dot’s last independent discovery confirmed the two send tools. If an automation requires a missing tool, report the missing account
 and tool. Keep the same account and cloud route. End-to-end execution of the
 converted automations is pending.
 

@@ -15,7 +15,7 @@ from cloud_maintenance_gate import MaintenanceError
 
 
 class ManagedEntrypointTests(unittest.TestCase):
-    def run_parent(self,account,enabled=True,publisher_failure=False,stop_during_start=False,media_failure=None,observation_mode=None):
+    def run_parent(self,account,enabled=True,publisher_failure=False,stop_during_start=False,media_failure=None,observation_mode=None,standby=False):
         with tempfile.TemporaryDirectory(prefix='entry-',dir='/tmp') as directory:
             root=Path(directory).resolve();context=root/'context';prepare(ROOT,context,account,'a'*40)
             paths=[str(context),str(context/'cloud_media')]
@@ -55,6 +55,19 @@ class ManagedEntrypointTests(unittest.TestCase):
                 features=dict(generated_token=False,tls=False,cloud=True,download=False,media=True,
                               archive=False,managed=enabled,publisher=True))
             handlers={}
+            request=module.threading.Event() if standby else None
+            held_checks=[]
+            if standby:
+                request.set();backend.poll.side_effect=None;backend.poll.return_value=None
+                backend.terminate.side_effect=lambda:setattr(backend.poll,'return_value',0)
+                controller.hold_stopped_runtime.side_effect=lambda:order.append('held')
+                def observed_check():
+                    if 'held' in order:
+                        self.assertNotIn('owner-release',order);self.assertNotIn('controller-exit',order)
+                        held_checks.append(True)
+                        request.clear()
+                        if len(held_checks)==2:handlers[module.signal.SIGTERM]()
+                observation.check.side_effect=observed_check
             def controller_start(*args,**kwargs):
                 order.append('controller-start')
                 if stop_during_start:handlers[module.signal.SIGTERM]()
@@ -101,7 +114,12 @@ class ManagedEntrypointTests(unittest.TestCase):
                     controller.confirm_workers_stopped.assert_not_called()
                     self.assertEqual(media.check.call_count,2 if media_failure=='runtime' else 1)
                     return
-                self.assertEqual(module.main(observation_binding=None if observation_mode=='persisted' else binding),0)
+                self.assertEqual(module.main(observation_binding=None if observation_mode=='persisted' else binding,standby_requested=request),0)
+                if standby:
+                    self.assertEqual(len(held_checks),2);self.assertEqual(spawn.call_count,1)
+                    controller.hold_stopped_runtime.assert_called_once();backend.terminate.assert_called_once()
+                    owner.close.assert_called_once();controller.stop.assert_called_once();observation.close.assert_called_once()
+                    return
                 if observation_mode=='persisted':loader.assert_called_once_with(data,'person-'+account,binding['features'])
                 if stop_during_start:
                     spawn.assert_not_called();publisher_factory.assert_not_called()
@@ -134,6 +152,9 @@ class ManagedEntrypointTests(unittest.TestCase):
                     self.assertEqual(order[:2],['media-start','backend-start'])
                     self.assertEqual(order[-1],'owner-release')
                 self.assertEqual(legacy.read_bytes(),b'{}')
+
+    def test_generated_accounts_serve_observation_while_held_until_parent_stop(self):
+        for account in ('a','b'):self.run_parent(account,observation_mode='enabled',standby=True)
 
     def test_explicit_observation_binding_lifecycle_for_both_accounts(self):
         for account in ('a','b'):

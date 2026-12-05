@@ -187,6 +187,14 @@ def prepare(repo, output, account, revision, *, reactions=False):
         'managed_stop, media_child, observation=observation) if maintenance_enabled')
     entrypoint = replace_once(entrypoint, 'failure_pending=sys.exc_info()[0] is not None)',
         'failure_pending=sys.exc_info()[0] is not None, observation=observation)')
+    entrypoint = replace_once(entrypoint, 'def main(*, observation_binding=None):',
+        "def main(*, observation_binding=None, standby_requested=None):\n    if standby_requested is not None and type(standby_requested) is not threading.Event:\n        raise ValueError('Invalid parent standby request')")
+    entrypoint = replace_once(entrypoint, "    maintenance_enabled = os.environ.get('HA_DOT_MAINTENANCE_ENABLED') == 'true'",
+        "    maintenance_enabled = os.environ.get('HA_DOT_MAINTENANCE_ENABLED') == 'true'\n    if standby_requested is not None and not maintenance_enabled:\n        raise ValueError('Standby requires managed runtime')")
+    entrypoint = replace_once(entrypoint, "        if maintenance_enabled:\n            signal.signal",
+        "        if standby_requested is not None and not observation_artifact:\n            raise ValueError('Standby requires bound observation')\n        if maintenance_enabled:\n            signal.signal")
+    entrypoint = replace_once(entrypoint, 'managed_stop, media_child, observation=observation) if maintenance_enabled',
+        'managed_stop, media_child, observation=observation, standby_requested=standby_requested) if maintenance_enabled')
     compile(entrypoint, str(output / 'run.py'), 'exec')
     (output / 'run.py').write_text(entrypoint)
     config = (output / 'config.yaml').read_text()

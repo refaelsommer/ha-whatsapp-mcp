@@ -1,13 +1,24 @@
 """Parent polling and ordered shutdown for explicitly enabled maintenance."""
+import threading
 from cloud_maintenance_gate import MaintenanceError
 from media_supervisor import finish_media_children
 
 
-def wait_managed_backend(backend, controller, publisher, stop, media=None, *, observation=None):
+def wait_managed_backend(backend, controller, publisher, stop, media=None, *, observation=None, standby_requested=None):
+    if standby_requested is not None and (type(standby_requested) is not threading.Event or observation is None):
+        raise MaintenanceError('Standby requires an explicit parent event and observation')
     while backend.poll() is None:
         if stop.is_set(): return 0
         controller.check()
         if observation is not None:observation.check()
+        if standby_requested is not None and standby_requested.is_set():
+            enter_managed_standby(controller,publisher,media,backend,observation=observation)
+            # Do not poll/restart stopped workers. Only final stop or ownership
+            # failure exits this state; an expired request never resumes work.
+            while not stop.is_set():
+                controller.check();observation.check()
+                stop.wait(.25)
+            return 0
         if publisher is not None: publisher.check()
         if media is not None:media.check()
         stop.wait(.25)

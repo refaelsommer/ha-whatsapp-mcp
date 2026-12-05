@@ -3648,9 +3648,34 @@ drain, unclean exits and lost observation/hold confirmation fail without claimin
 standby success. The caller still owns final cleanup on errors.
 
 These are parent lifecycle APIs, not an installed operator action. Generated
-entrypoints do not yet accept a maintenance request or wait in standby. A separate
+entrypoints now have the explicit in-process request/wait hook described below. A separate
 authenticated control path, exact runtime/image/consent binding, maintained parent
 wait loop, recovery verification and authorized resume remain required. Observation
 credentials remain read-only and all observation authority flags remain false.
 Full local regression passed: 816 tests, 779 passed and 37 Linux/root skips.
-Native retained-observer acceptance is pending. No live apps or published images changed.
+Native retained-observer run `47479670353` passed on ARM64 and AMD64 for source
+`83b5ad67677eb8a7051e18f5297d7ed838f89c0a`. Logs confirm real account-child
+standby, active/unknown hold rejection, and actual gateway UID 65532 status/TLS
+observation after worker exit, repeated hold and final cleanup. No live apps or
+published images changed.
+
+## Generated parent standby wait — source candidate
+
+Generated A/B and both gateway profiles accept an optional in-process
+`standby_requested` threading event. It requires bound observation, and A/B also
+require managed runtime. The default is absent; no HA option, signal, MCP tool,
+HTTP action or environment variable creates a request. Invalid request types are
+rejected before startup, and missing observation prevents worker launch.
+
+Once requested, the owned workers enter standby and the parent stays alive,
+checking controller/observer liveness until final stop. It does not poll stopped
+workers as a restart trigger, clear/release admission, or resume when the event is
+cleared. Observation failure propagates through existing failure cleanup. Tests
+exercise actual generated A/B parents and gateway with/without setup panel;
+fixtures provide controlled child objects and a parent stop signal.
+
+An authenticated owner-approved dispatcher still needs to create and bind this
+request to the exact running parent and consent. Ordinary production entrypoints
+pass no event and retain their existing behavior. Full local regression passed:
+820 tests, 783 passed and 37 Linux/root skips. Native validation for this
+wait-loop wiring is pending; nothing was deployed.

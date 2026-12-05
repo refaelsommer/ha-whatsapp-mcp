@@ -1,6 +1,7 @@
 import sys
 from pathlib import Path
 import unittest
+import threading
 from unittest.mock import Mock
 sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'));sys.path.insert(0,str(Path(__file__).parents[1]/'candidates'))
 from managed_runtime import finish_managed_children,wait_managed_backend,enter_managed_standby
@@ -113,6 +114,21 @@ class ManagedRuntimeTests(unittest.TestCase):
             else:observation.check.side_effect=[None,RuntimeError('lost')]
             with self.assertRaises(MaintenanceError):enter_managed_standby(c,p,m,b,observation=observation)
             c.stop.assert_not_called();observation.close.assert_not_called();o.close.assert_not_called()
+
+    def test_wait_standby_stays_held_until_stop_even_if_request_is_cleared(self):
+        order,c,p,m,b,o=self.fixture();observation=Mock();stop=Mock();request=threading.Event();request.set()
+        stop.is_set.side_effect=[False,False,False,True]
+        stop.wait.side_effect=lambda _:request.clear()
+        self.assertEqual(wait_managed_backend(b,c,p,stop,m,observation=observation,standby_requested=request),0)
+        c.hold_stopped_runtime.assert_called_once();c.stop.assert_not_called();observation.close.assert_not_called()
+        self.assertEqual(b.poll.call_count,2);self.assertEqual(stop.wait.call_count,2)
+        b.terminate.assert_called_once();p.stop.assert_called_once();m.stop.assert_called_once()
+
+    def test_wait_rejects_unbound_requests_without_stopping_workers(self):
+        order,c,p,m,b,o=self.fixture()
+        for kwargs in ({'standby_requested':True,'observation':Mock()}, {'standby_requested':threading.Event()}):
+            with self.assertRaises(MaintenanceError):wait_managed_backend(b,c,p,Mock(),m,**kwargs)
+        b.poll.assert_not_called();c.request_drain.assert_not_called()
 
     def test_disabled_path_keeps_existing_media_backend_ownership_order(self):
         order,c,p,m,b,o=self.fixture();finish_managed_children(None,None,m,b,o)

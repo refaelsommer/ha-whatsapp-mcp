@@ -99,6 +99,19 @@ def prepare_gateway(repo, output, *, setup_panel=False):
     source=source[:start]+('    finally:\n        if observation is not None:\n'
         f'            observation.close(children,{panel_arg},certificates,failure_pending=sys.exc_info()[0] is not None or not stopping)\n'
         '        else:\n'+'\n'.join('    '+line for line in original.splitlines())+'\n')+source[end:]
+    source=replace_once(source,'import tempfile','import tempfile\nimport threading')
+    source=replace_once(source,'def main(*, observation_binding=None):',
+        "def main(*, observation_binding=None, standby_requested=None):\n    if standby_requested is not None and type(standby_requested) is not threading.Event:\n        raise ValueError('Invalid parent standby request')")
+    source=replace_once(source,"        options = json.loads(Path('/data/options.json').read_text())",
+        "        if standby_requested is not None and not observation_artifact:\n            raise ValueError('Standby requires bound observation')\n        options = json.loads(Path('/data/options.json').read_text())")
+    source=replace_once(source,'        while all(child.poll() is None for child in children):\n',
+        '        while all(child.poll() is None for child in children):\n'
+        '            if standby_requested is not None and standby_requested.is_set():\n'
+        f'                observation.standby(children,{panel_arg})\n'
+        '                while not stopping:\n'
+        '                    observation.check()\n'
+        '                    time.sleep(.25)\n'
+        '                return 0\n')
     compile(source, str(output / 'run.py'), 'exec')
     (output / 'run.py').write_text(source)
     config = (output / 'config.yaml').read_text()

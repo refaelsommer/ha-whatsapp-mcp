@@ -34,7 +34,7 @@ Historical entries below retain their original dates and do not renew grants.
 | Tool transport/permissions | Original catalog/schema preservation plus A/B synthetic TLS coverage for messages, mutations, groups, metadata, listings and original media. Native run `47396246193` passed all four jobs. | Every production parity-matrix row still requires appropriately scoped independent Dot evidence. |
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
 | Operator preservation source | Explicit source inventories, private-file HMAC reader, bound Supervisor snapshots, two-pass drift checks and private-stdin operator command. Full synthetic file-to-journal pipeline passed both architectures in `47441785459`; command implementation run `47442373200` passed; expanded private-stdin/key entry-point run `47442672862` passed both architectures. | Exact deployed source/profile/root bindings, actual private state and source authenticity, maintenance/recovery/health evidence and trusted rollout integration. No operator command has run against live HA. |
-| Managed-runtime candidate | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest full local Python suite: 816 total, 779 passed and 37 Linux/root fixture skips; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Approved cutover, managed activation and actual Pi/runtime coverage before claiming a held live barrier. Included in published 0.1.34 candidates; activation remains default-off. |
+| Managed-runtime candidate | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest full local Python suite: 820 total, 783 passed and 37 Linux/root fixture skips; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Approved cutover, managed activation and actual Pi/runtime coverage before claiming a held live barrier. Included in published 0.1.34 candidates; activation remains default-off. |
 | HA admin review candidate | Maintenance panel supports explicit review/status/inspection and owner approval, revocation, step execution and reconciliation through a server-bound coordinator. Inspection displays versions, configuration comparison and auto-update blockers. Desktop/mobile synthetic checks and native HA bridge/packaging run `47477312376` passed on both architectures. | Trusted integration bootstrap/provider wiring, actual HA registration and UI acceptance, and approved deployment. Source implementation is not an installed setup experience. |
 | Optional setup panel source | Explicit candidate-only ingress profile; fixed generic route view; supervised UID/GID 65531 with no supplementary groups/effective capabilities; private data/options prerequisite. Native identity run `47438218861`, storage-prerequisite run `47438620216` and actual private-file denial probe `47438969624` passed both architectures. | Trusted full setup observations, external coordinator/consent wiring and actual HA provisioning/ingress acceptance. No panel image published or installed. |
 | Unpublished recovery source | Authenticated ticket origin, bounded correlated inspection, explicit unknown/terminal invocation review, saved exact requests and offline resume command. The preceding native runs through `47427562450` passed; no automatic replay or admission release. | Trusted supervisor/runtime-outcome review, orphan/unattributed ticket procedures, operational recovery UI and actual Pi failure/recovery evidence. |
@@ -6148,9 +6148,34 @@ drain, unclean exits and lost observation/hold confirmation fail without claimin
 standby success. The caller still owns final cleanup on errors.
 
 These are parent lifecycle APIs, not an installed operator action. Generated
-entrypoints do not yet accept a maintenance request or wait in standby. A separate
+entrypoints now have the explicit in-process request/wait hook described below. A separate
 authenticated control path, exact runtime/image/consent binding, maintained parent
 wait loop, recovery verification and authorized resume remain required. Observation
 credentials remain read-only and all observation authority flags remain false.
 Full local regression passed: 816 tests, 779 passed and 37 Linux/root skips.
-Native retained-observer acceptance is pending. No live apps or published images changed.
+Native retained-observer run `47479670353` passed on ARM64 and AMD64 for source
+`83b5ad67677eb8a7051e18f5297d7ed838f89c0a`. Logs confirm real account-child
+standby, active/unknown hold rejection, and actual gateway UID 65532 status/TLS
+observation after worker exit, repeated hold and final cleanup. No live apps or
+published images changed.
+
+## Generated parent standby wait — source candidate
+
+Generated A/B and both gateway profiles accept an optional in-process
+`standby_requested` threading event. It requires bound observation, and A/B also
+require managed runtime. The default is absent; no HA option, signal, MCP tool,
+HTTP action or environment variable creates a request. Invalid request types are
+rejected before startup, and missing observation prevents worker launch.
+
+Once requested, the owned workers enter standby and the parent stays alive,
+checking controller/observer liveness until final stop. It does not poll stopped
+workers as a restart trigger, clear/release admission, or resume when the event is
+cleared. Observation failure propagates through existing failure cleanup. Tests
+exercise actual generated A/B parents and gateway with/without setup panel;
+fixtures provide controlled child objects and a parent stop signal.
+
+An authenticated owner-approved dispatcher still needs to create and bind this
+request to the exact running parent and consent. Ordinary production entrypoints
+pass no event and retain their existing behavior. Full local regression passed:
+820 tests, 783 passed and 37 Linux/root skips. Native validation for this
+wait-loop wiring is pending; nothing was deployed.

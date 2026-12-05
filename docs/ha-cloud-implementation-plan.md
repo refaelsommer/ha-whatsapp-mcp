@@ -7144,3 +7144,32 @@ Native interoperability run `47492125767` passed on ARM64 and AMD64. Both job lo
 contain Person A and Person B Go-handler/Python-client TLS PASS markers. That proof
 covers the handler/client protocol; it does not claim the new owned listener's tests
 have passed, nor that any listener is enabled on live HA.
+
+
+## Backend health private-file startup hook — source only
+
+`LoadOperatorHealthServerConfig` reads `health.json`, `tls-cert.pem` and `tls-key.pem`
+from an explicitly supplied account-private directory. Directory/file ownership
+must match the backend runtime UID, with modes 0700/0600 and single-link regular
+files. The loader rejects symlinks, duplicate JSON keys, unknown schema fields,
+wrong accounts, trailing JSON and supplied forbidden-token matches. It checks
+file identity/stability and rereads all three files before returning configuration.
+The JSON schema is exactly version=1, account, address and token; certificate and
+private key remain separate files. Nothing is written, repaired or discovered.
+
+`StartConfiguredOperatorHealth` performs no work when disabled; when explicitly
+enabled it loads that configuration and starts the existing owned TLS server.
+Trusted startup must supply existing cloud/legacy tokens as forbidden values and
+wire a local status callback. TLS/address validation remains in server startup.
+This hook is not yet called by account main, so no route is activated by packaging
+these files or by existing account options.
+
+Two Go tests cover actual configured startup/close, disabled no-I/O behavior,
+account/token separation, malformed JSON, file modes and links. Compilation and
+execution are pending native validation. The final account-main lifecycle patch
+must close this owner successfully before releasing its backend provider and must
+surface listener failure to the managed parent; a log-only shutdown is insufficient.
+
+The operator-side saved-health configuration passed native run `47492315261` on
+ARM64 and AMD64, including all three root-private file tests. That result does not
+cover this new backend-side loader. No live configuration or permissions changed.

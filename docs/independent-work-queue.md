@@ -1816,3 +1816,9 @@ Go/Python private health interoperability passed for A/B on both architectures
 (`47492125767`). A dedicated default-disabled owned TLS listener is prepared with
 shutdown/ownership tests; [details](ha-cloud-implementation-plan.md#owned-private-health-listener--source-only).
 Native listener validation and backend private provisioning/startup remain open.
+
+
+Prepared a default-disabled backend private-file health startup hook; [schema,
+validation and remaining lifecycle work](ha-cloud-implementation-plan.md#backend-health-private-file-startup-hook--source-only).
+Its Go tests await native execution. Operator-side saved health configuration
+passed both architectures in `47492315261`. No backend activation has been wired.

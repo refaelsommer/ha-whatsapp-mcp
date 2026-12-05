@@ -30,8 +30,29 @@ case "$dashboard_dir" in /*) ;; *) exit 1;; esac
 [ "$source_dir" != "$dashboard_dir" ]
 # Verify the installed image contains the importer before scheduling downtime.
 docker run --rm --network none --read-only --entrypoint python3 "$image" /app/single/stage_account.py --help >/dev/null
+# Only inspect account identity and occupancy. Neither command emits private options.
+docker exec "$source_app" python3 -c '
+import json, sys
+from pathlib import Path
+options = json.loads(Path("/data/options.json").read_text())
+if json.loads(options["cloud_endpoint_policy"]).get("account") != sys.argv[1]:
+    sys.exit("Source policy does not match requested account")
+' "$ref"
+docker exec "$dashboard" python3 -c '
+import json, os, sqlite3, sys
+from pathlib import Path
+root, ref = Path("/data"), sys.argv[1]
+if json.loads((root / "options.json").read_text()).get("reserve_existing_accounts") is not True:
+    sys.exit("Dashboard migration slots are not reserved")
+with sqlite3.connect((root / "registry/accounts.sqlite").as_uri() + "?mode=ro", uri=True) as db:
+    occupied = db.execute("SELECT ref FROM accounts WHERE ref=? UNION SELECT ref FROM deleting WHERE ref=?",
+                          (ref, ref)).fetchone()
+if occupied or any(os.path.lexists(root / parent / ref)
+                   for parent in ("session-staging", "workers", "account-config")):
+    sys.exit("Destination slot already contains account or staging data")
+' "$ref"
 if [ "$mode" = preflight ]; then
-    echo 'Source and dashboard have distinct data mounts. Installed importer available.'
+    echo 'Source account verified. Reserved destination is vacant and the importer is installed.'
     exit 0
 fi
 # Capture mount identity first: Supervisor can remove the source container on stop.

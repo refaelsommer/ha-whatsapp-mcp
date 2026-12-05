@@ -44,12 +44,13 @@ initialize_status(root/'observation','gateway',client_uid=0)
             user=65532,group=65532,extra_groups=(),env={'PATH':'/usr/bin:/bin','PYTHONDONTWRITEBYTECODE':'1'})
         (staging/'cloud-maintenance').rename(data/'cloud-maintenance')
         write(data/'options.json',b'{"private_fixture":"not returned"}')
-        private=data/'cloud-observation';private.mkdir(mode=0o700)
+        private=data/'cloud-observation'
         tls=Path(os.environ['WA_TEST_TLS_DIRECTORY'])
-        for name in ('cert','key'):write(private/('tls-'+name+'.pem'),(tls/(name+'.pem')).read_bytes())
-        write(private/'preservation.key',b'k'*32)
         with socket.socket() as reserve:reserve.bind(('127.0.0.1',0));port=reserve.getsockname()[1]
-        write(private/'service.json',json.dumps(dict(version=1,account='gateway',bind_host='127.0.0.1',bind_port=port,token='t'*32)).encode())
+        from cloud_observation_provision import initialize_observation
+        initialize_observation(data,'gateway',bind_host='127.0.0.1',bind_port=port,
+            certificate=(tls/'cert.pem').read_bytes(),private_key=(tls/'key.pem').read_bytes())
+        binding=json.loads((private/'service.json').read_text())
         # Synthetic-fixture diagnostics only; production children suppress stderr.
         processes=[];real_spawn=subprocess.Popen
         def capture(*args,**kwargs):
@@ -77,7 +78,7 @@ initialize_status(root/'observation','gateway',client_uid=0)
         certificates=Certificates()
         try:
             expected=observation_profile('gateway',{},'a'*64,root_owner=0,traversable_directories=True)['profile_digest']
-            client=AccountObservationClient('gateway',expected,'t'*32,
+            client=AccountObservationClient('gateway',expected,binding['token'],
                 ObservationTransport('https://127.0.0.1:'+str(port)+ObservationTransport.PATH,(tls/'cert.pem').read_text()))
             report=client.observe()
             assert report['maintenance']['active']==1 and report['execution_authorized'] is False

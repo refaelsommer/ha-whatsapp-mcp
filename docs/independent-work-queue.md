@@ -1077,3 +1077,9 @@ or cloud-visible management method exists.
   fixture; retain active/unknown counts and false authority flags. Regression
   reproduced failure before the fix; eight protocol/all eleven status cases and
   the gateway fixture passed natively on both architectures in `47470220219`.
+
+- [x] Implement exclusive root observation-file provisioning with in-memory TLS
+  identity verification, independent secrets and refusal to repair partial state.
+  Two local cases pass; five root cases and gateway composition pending native CI.
+- [ ] Wire explicit provisioning into the reviewed installer transaction and
+  distribute private endpoint/CA/token bindings without exposing credentials.

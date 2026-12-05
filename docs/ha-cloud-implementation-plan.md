@@ -5666,3 +5666,30 @@ Linux). The first native attempts `47469751145` and `47469978064` did not pass;
 corrected native run `47470220219` passed on both architectures, including eight
 protocol and all eleven status cases plus the assembled gateway fixture. This fix also applies to held account
 startup, not only gateway startup. No grant or gate-release behavior changed.
+
+### Explicit root observation provisioning
+
+`scripts/cloud_observation_provision.py` now provides
+`initialize_observation(data_root, account, bind_host=..., bind_port=...,
+certificate=<PEM bytes>, private_key=<PEM bytes>)` for trusted installer use.
+It requires root, a canonical root-owned data directory without group/other
+write access, a private literal IP and an explicit nonzero port. It exclusively
+creates `cloud-observation/` mode 0700; all four files are root-owned mode 0600.
+It returns no credentials and starts no process, socket, grant or gate operation.
+
+The installer supplies reviewed certificate/key bytes. An in-memory client/server
+TLS handshake validates key matching, chain/validity and the exact IP identity
+without DNS, network access or system trust roots. Encrypted keys cannot trigger
+password prompts. After validation it generates an independent 32-byte
+preservation key and HTTP token; `service.json` is written last. Writes and
+parent directories are synchronized. Existing complete or partial directories
+are refused without overwrite, repair, deletion or key rotation. Failed partial
+material remains private for explicit review; it is not retried as fresh setup.
+Provisioning does not distribute the operator credential/CA binding or attest the
+running image; those installer steps remain separate.
+
+Local non-root denial and actual in-memory TLS/IP tests pass; five root-only
+cases require native execution. Native acceptance is pending. The gateway native
+fixture now uses this initializer rather than hand-writing its root observation
+configuration, then exercises the existing real TLS/status/lifecycle path.
+No live Home Assistant files or credentials were created or changed.

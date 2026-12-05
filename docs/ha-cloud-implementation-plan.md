@@ -5114,3 +5114,10 @@ framing, no redirect/retry, wrong size, truncation, header/body deadlines and si
 failure. CI now tests it on both architectures. Private staging/cleanup, repeated
 metadata binding and approved key/source handling remain to compose. No real
 backup or HA permission was accessed or changed; existing apps stay untouched.
+
+Exact-copy transport native acceptance: run `47457943642` passed on `eb46366`
+for both architectures. Five loopback tests per architecture passed, along with
+the existing bridge, review, TLS, archive and process-limit checks. Pinned source
+review caught and corrected the MIME type to `application/tar`; superseded run
+`47457906475` was cancelled. No real Supervisor request, backup download or
+permission change occurred. Private staging and cleanup orchestration remain next.

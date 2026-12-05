@@ -908,7 +908,8 @@ or cloud-visible management method exists.
   process/resource tests pass. Local backup regression: ten pass, one Linux skip.
 - [x] Implement exact-copy streaming download transport with explicit location,
   expected size, fixed Supervisor origin, bounded chunks/deadline, generic errors
-  and no retry. Five loopback cases pass; native verification pending.
+  and no retry. Native run `47457943642` passed all five loopback cases on
+  both architectures at `eb46366`; strict MIME type matches pinned Supervisor.
 - [ ] Compose metadata review, private staging, download, resource-limited archive
   verification and metadata recheck; verify normal/error/crash cleanup before
   wiring any live acquisition or trusted recovery evidence.

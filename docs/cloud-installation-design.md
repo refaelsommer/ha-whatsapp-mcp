@@ -2506,7 +2506,7 @@ allocation rejection under Linux limits. Local backup regression passed ten test
 with the Linux-only resource test skipped. This is synthetic evidence, not live
 backup acquisition or recovery acceptance.
 
-### Exact-copy backup download transport (candidate, not live wired)
+### Exact-copy backup download transport (native-tested, not live wired)
 
 The [Supervisor backup API](https://contributors.home-assistant.io/apps/supervisor-api/backups/#get-backupsbackupdownload)
 accepts an explicit `location`; omitting it selects the main copy. The pinned
@@ -2535,4 +2535,8 @@ worker. That orchestration and crash cleanup are still pending. Network deadline
 interrupt socket I/O; they cannot interrupt a blocked filesystem sink write. Five
 loopback tests pass locally, covering explicit local/mount selection, identity,
 streamed hash, malformed responses, deadline, partial/sink failure and no retry.
-Native architecture checks are pending. No real backup was downloaded.
+Native run `47457943642` passed on `eb46366` for ARM64 and AMD64, with all
+five transport tests passing on each. Source review corrected the expected MIME
+type to Supervisor's `application/tar` before this accepted run; the superseded
+run `47457906475` was cancelled and is not acceptance evidence. No real backup
+was downloaded.

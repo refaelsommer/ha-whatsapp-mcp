@@ -17,7 +17,7 @@ sys.path.insert(0,'/verification/scripts')
 from build_cloud_integration import build, DOMAIN
 from homeassistant.core import HomeAssistant, CoreState
 from homeassistant.config_entries import ConfigEntries, ConfigEntry, ConfigEntryState
-from homeassistant import loader
+from homeassistant import auth, loader
 from homeassistant.components import frontend
 from aiohttp import web
 from homeassistant.helpers import device_registry, entity_registry, issue_registry
@@ -38,6 +38,7 @@ async def main():
         hass=HomeAssistant(directory)
         try:
             loader.async_setup(hass)
+            hass.auth=await auth.auth_manager_from_config(hass,[{"type":"homeassistant"}],[])
             hass.config_entries=ConfigEntries(hass,{})
             await hass.config_entries.async_initialize()
             device_registry.async_setup(hass)

@@ -14,7 +14,12 @@ replacement preservation, and a stop-during-read guard. Six packaging tests pass
 actual-HA run `47508652337` failed on both architectures at exact source
 `9cd78191d9f1c5a2b518685f59382356931b1c39`: HA frontend dependency setup failed
 before panel assertions. A focused native UI workflow now diagnoses dependency
-resolution and tests local review provisioning. No live UI is installed.
+resolution and tests local review provisioning. Focused run `47509280951`
+failed on both architectures: graph resolution passed, but frontend setup still
+failed. Run `47509405325` at `a4b471b` enables offline setup logging to reveal
+the initialization cause: the fixture omitted HA auth initialization, so HTTP
+failed before frontend setup. The fixture now initializes the real auth manager;
+a corrected native result is still required. No live UI is installed.
 A local stdin-only review provisioner now composes the journal, pinned inspection
 descriptor and final bootstrap without remote calls or execution authority. Five
 local tests pass; it requires existing private provider configurations, preserves

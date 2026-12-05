@@ -12,7 +12,8 @@ no questions or blocked status while independent work remains.
   pinned original inspection. It requires distinct tokens/addresses, performs no
   network I/O or consent, and retains partial state for review. Fourteen local
   bootstrap tests and seven packaging tests passed. A real root/TLS offline
-  provisioning test was added to the existing native standby suite; pending.
+  provisioning test was added to the existing native standby suite. Source
+  `2e9e2af` is pushed; native run `47528777042` is active. No deployment.
 - HA entry selection native run `47528265295` at `fe0ec1c` passed both
   architectures. Logs confirm selection/pin tests:
   `/tmp/wa-maintenance-selection-native-pass.log`. The preparation-command run

@@ -7,6 +7,16 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Native run `47524298631` at `bbd5269` passed ARM64 and AMD64; both logs
+  explicitly confirm backup-bound held comparison, journal binding and late
+  consent rejection. Log: `/tmp/wa-backup-held-native-pass.log`.
+- Native run `47524502039` at `cb613d7` passed both architectures; both logs
+  confirm metadata-only checks avoid retired parents, retain the original
+  selection and reject revoked consent. Log:
+  `/tmp/wa-metadata-continuity-native-pass.log`.
+- Full local regression at `4a587a0` is running in session `44057`, log
+  `/tmp/wa-composed-continuity-full-suite.log`. Native composed-check run
+  `47524687416` remains pending. Neither is counted as passed yet.
 - Candidate composed backup/held inspection now brackets the held-state read
   with metadata-only rechecks, uses one wall/monotonic freshness budget and
   rejects late revocation or changed private evidence. Local focused regression:

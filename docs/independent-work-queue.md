@@ -1007,7 +1007,9 @@ or cloud-visible management method exists.
 - [ ] Wire and provision the composed collector in the operator runtime; verify
   endpoint/source roots, UID access, artifact/profile provenance and host identity
   before activation. No live permissions are implied by the synthetic tests.
-- [ ] Resolve the verified runtime UID boundary: root-owned token files versus
-  maintenance daemon UID 65532. Separate file fingerprints from authenticated
-  read-only maintenance status; preserve existing modes, UIDs and SQLite ownership.
-  Native all-root fixtures do not establish this deployed process arrangement.
+- [x] Implement separate authenticated read-only maintenance status for root-file
+  readers and non-root owners, preserving modes/UIDs/SQLite ownership. Three local
+  protocol cases pass; Linux socket and real UID 65532 fixture acceptance pending.
+- [ ] Provision and activate the status endpoint through the existing maintenance
+  daemon lifecycle, then wire the root observation reader with explicit credentials.
+  These candidate mechanisms do not themselves prove deployed source coverage.

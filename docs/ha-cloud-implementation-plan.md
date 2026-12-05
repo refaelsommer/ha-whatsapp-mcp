@@ -5402,3 +5402,37 @@ rejection, foreign host identity rejection before account I/O, and a foreign
 account endpoint refusing the credential. This is synthetic integration evidence,
 not live HA or Dot acceptance. Runtime provisioning/wiring remains outstanding;
 no deployment, permission change or HA notification occurred.
+
+### Private maintenance status across UIDs (candidate)
+
+`scripts/cloud_maintenance_status.py` adds a separate Linux Unix-socket interface
+for the existing maintenance owner. It accepts only `status` plus a fresh nonce,
+uses an explicit account-bound credential and checks `SO_PEERCRED` in both
+directions. The root reader verifies the configured non-root owner UID before
+sending a credential; the server accepts only its configured reader UID. A private
+0700 owner directory and 0600 socket are required. No participant admission,
+finish, drain, release, restore, account selector or SQLite reopen is provided.
+
+Only normalized phase/active/unknown/completed counters leave the owner. The
+response echoes the nonce and bound account, with execution/barrier flags false.
+The client validates strict framing/schema, account and nonce under a 750 ms
+network deadline, without retries. Server network work has a one-second deadline
+and gate-lock acquisition is limited to 500 ms. Stop interrupts connections,
+retains ownership if a handler remains running, and unlinks only its own socket
+inode; existing sockets are not replaced or recovered automatically.
+
+`AccountStateReader` can now use this bound status client. Across UIDs it reads
+fresh status before and after the two file scans, rejects observed counter/phase
+drift, and never claims an atomic cross-process lock. The existing direct-owner
+path remains available. The 1.5-second cooperative reader budget still applies;
+blocked filesystem operations cannot be forcibly interrupted by socket shutdown.
+No existing UID, file permission or participant credential is changed.
+
+Validation pending native execution: three local protocol tests pass; six Linux
+socket cases are skipped on Mac. Existing protocol/listener/composition checks
+pass locally. The new native fixture runs a real maintenance child as UID/GID
+65532 for each account and gateway, verifies it cannot read root-owned private
+files, and queries it from a root file reader. It also checks preserved 0600
+secret ownership, rejection of a second gate owner/wrong server UID and failure
+after the status owner stops. No runtime provisioning/startup activation or live
+HA access has occurred, and no notifications were sent.

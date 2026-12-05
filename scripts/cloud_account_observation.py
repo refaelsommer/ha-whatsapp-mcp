@@ -40,15 +40,18 @@ def _decode(raw):
         parse_constant=lambda _:(_ for _ in ()).throw(ValueError()))
 
 
-def _facts(value):
-    if (type(value) is not dict or set(value)!={'protected_state_digest','maintenance'}
-            or not _hex(value['protected_state_digest'],64)):raise ValueError()
-    state=value['maintenance']
+def _maintenance(state):
     if type(state) is not dict or set(state)!={'phase','active','unknown','completed'}:raise ValueError()
     if state['phase'] not in ('open','draining','held'):raise ValueError()
     if any(type(state[k]) is not int or not 0<=state[k]<=1000000 for k in ('active','unknown','completed')):raise ValueError()
     if state['phase']=='held' and (state['active'] or state['unknown']):raise ValueError()
-    return dict(protected_state_digest=value['protected_state_digest'],maintenance=dict(state))
+    return dict(state)
+
+
+def _facts(value):
+    if (type(value) is not dict or set(value)!={'protected_state_digest','maintenance'}
+            or not _hex(value['protected_state_digest'],64)):raise ValueError()
+    return dict(protected_state_digest=value['protected_state_digest'],maintenance=_maintenance(value['maintenance']))
 
 
 def _time(clock):

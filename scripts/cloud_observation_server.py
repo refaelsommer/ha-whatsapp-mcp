@@ -40,7 +40,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             def values(name):
                 return self.headers.get_all(name, [])
             lengths, auth = values('Content-Length'), values('Authorization')
-            if (self.path != ObservationTransport.PATH or len(lengths) != 1
+            if (self.path != self.server.route or len(lengths) != 1
                     or not lengths[0].isascii() or not lengths[0].isdecimal()
                     or not 0 < int(lengths[0]) <= 16384
                     or len(auth) != 1 or not auth[0].startswith('Bearer ')
@@ -139,6 +139,7 @@ class ObservationServer:
             server_type = type('_BoundServer', (_Server,), {'address_family': family})
             server = server_type((str(ip), port), _Handler, bind_and_activate=False)
             server.context, server.rpc = context, rpc
+            server.route = ObservationTransport.PATH
             server.stopping = threading.Event()
             server.current_lock = threading.Lock()
             server.current = server.current_timer = None

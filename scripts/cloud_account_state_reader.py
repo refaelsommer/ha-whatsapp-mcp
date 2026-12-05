@@ -1,6 +1,6 @@
 """Account-local file/maintenance observation; no host metadata or activation.
 
-Trusted startup supplies an owned maintenance gate, canonical data root, reviewed
+Trusted startup supplies an owned gate or bound private status client, data root, reviewed
 artifact/profile and preservation key. Never opens another process's gate or
 loads credentials. Two equal file passes detect observed drift, not atomicity,
 recovery validity or completeness of the declared source-layout inventory.
@@ -15,6 +15,7 @@ import time
 
 from cloud_account_observation import AccountObservationError, _facts, _hex
 from cloud_maintenance_gate import MaintenanceGate
+from cloud_maintenance_status import MaintenanceStatusClient
 from cloud_protected_inventory import source_inventory
 from cloud_protected_files import fingerprint_files
 
@@ -23,7 +24,7 @@ class AccountStateReader:
     def __init__(self, account, root, features, artifact_digest, key, gate, *, root_owner,
                  traversable_directories=False, monotonic=time.monotonic):
         try:
-            if (type(gate) is not MaintenanceGate or gate.account != account
+            if (type(gate) not in (MaintenanceGate, MaintenanceStatusClient) or gate.account != account
                     or not _hex(artifact_digest,64) or type(key) is not bytes or not 32 <= len(key) <= 64
                     or type(root_owner) is not int or root_owner < 0
                     or type(traversable_directories) is not bool):
@@ -54,6 +55,11 @@ class AccountStateReader:
 
     @contextmanager
     def _locked_gate(self):
+        if type(self._gate) is MaintenanceStatusClient:
+            # Different UID/process: bracket file reads with fresh owner status,
+            # never open its SQLite store or claim a cross-process atomic lock.
+            yield
+            return
         if not self._gate.lock.acquire(timeout=1.5):
             raise ValueError()
         try:
@@ -79,10 +85,11 @@ class AccountStateReader:
                     root_owner=self._owner,traversable_directories=self._traversable,monotonic=within)
                 within()
                 return result
-            # Do not acquire an independent SQLite owner. The existing gate's
-            # lock gives stable counters while its owner's file observations run.
+            # Direct owners use their lock. Separate-UID readers use nonce-bound
+            # owner status before/after files; equal observations are not atomic.
             with self._locked_gate():
-                if self._gate.owner is None or self._gate.db is None or self._gate.account != self._account:
+                if self._gate.account != self._account or (type(self._gate) is MaintenanceGate
+                        and (self._gate.owner is None or self._gate.db is None)):
                     raise ValueError()
                 before = self._gate.status()
                 first = fingerprint()

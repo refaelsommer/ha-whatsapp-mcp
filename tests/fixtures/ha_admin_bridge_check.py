@@ -16,6 +16,7 @@ from homeassistant.components.http import KEY_HASS
 from homeassistant.components.websocket_api.http import WebsocketAPIView
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import Unauthorized
+from homeassistant.helpers import device_registry
 from homeassistant.const import __version__
 from cloud_artifact_check import CATALOG, COMPONENTS
 from cloud_rollout_admin import RolloutAdminController
@@ -94,6 +95,7 @@ async def main():
             assert not consent.is_active(approval) and not adapter.calls
             # Real loopback HTTP upgrade, HA token validation, ActiveConnection and
             # command dispatch. No patched authentication and no external network.
+            device_registry.async_setup(hass)
             hass.auth = await auth_manager_from_config(hass, [], [])
             owner = await hass.auth.async_create_user('Fixture owner', group_ids=[GROUP_ID_ADMIN])
             admin = await hass.auth.async_create_user('Fixture admin', group_ids=[GROUP_ID_ADMIN])

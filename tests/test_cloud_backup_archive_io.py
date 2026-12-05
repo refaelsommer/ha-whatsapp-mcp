@@ -50,3 +50,10 @@ class RequiredContentTests(unittest.TestCase):
         for value in ({},dict(self.manifest(),other={}),dict(self.manifest(),**{'person-a':{}}),
                       {role:{'data/'+str(i):dict(size=0,sha256='a'*64) for i in range(100)} for role in COMPONENTS}):
             with self.assertRaises(ValueError):_required_files(value)
+
+    def test_absence_is_explicit_and_strict(self):
+        value=self.manifest();value['person-a']['data/session.db-wal']={'absent':True}
+        self.assertEqual(_required_files(value),value)
+        for fact in ({'absent':False},{'absent':1},{'absent':True,'size':0},None):
+            value['person-a']['data/session.db-wal']=fact
+            with self.assertRaises(ValueError):_required_files(value)

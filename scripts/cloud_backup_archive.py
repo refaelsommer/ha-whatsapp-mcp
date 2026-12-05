@@ -58,7 +58,9 @@ def _required_files(value):
             if (count>256 or type(name) is not str or not 0<len(name)<=512
                     or '\\' in name or '\0' in name or name.startswith('/')
                     or any(part in ('','.','..') for part in name.split('/'))
-                    or type(item) is not dict or set(item)!={'size','sha256'}
+                    or type(item) is not dict):raise ValueError()
+            absent=set(item)=={'absent'} and item['absent'] is True
+            if not absent and (set(item)!={'size','sha256'}
                     or type(item['size']) is not int or not 0<=item['size']<=2**40
                     or type(item['sha256']) is not str
                     or re.fullmatch('[a-f0-9]{64}',item['sha256']) is None):raise ValueError()
@@ -172,9 +174,12 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
                         plain=stack.enter_context(gzip.GzipFile(fileobj=decoded,mode='rb')) if data['compressed'] else decoded
                         bounded=_CheckedReader(plain,check,consume)
                         seen=set();files=0;file_bytes=0;verified=set()
+                        absent=set() if required is None else {p for p,v in required[role].items() if v.get('absent') is True}
+                        present=set() if required is None else set(required[role])-absent
                         with tarfile.open(fileobj=bounded,mode='r|') as inner:
                             for part in inner:
                                 key=name(part)
+                                if any(key==p or key.startswith(p+'/') for p in absent):raise ValueError()
                                 if key in seen:raise ValueError()
                                 seen.add(key)
                                 if part.isfile():
@@ -194,9 +199,9 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
                                     file_bytes+=size
                         # Consume trailers/final ciphertext frames even after tar EOF.
                         while bounded.read(65536):pass
-                        if files==0 or (required is not None and verified!=set(required[role])):raise ValueError()
+                        if files==0 or (required is not None and verified!=present):raise ValueError()
                         results[role]=dict(version=item['version'],files=files,file_bytes=file_bytes,
-                            cipher_version=cipher,required_files_verified=len(verified))
+                            cipher_version=cipher,required_files_verified=len(verified),required_absences_verified=len(absent))
             hash_file()
             if identity(os.fstat(source.fileno()))!=identity(initial) or identity(path.lstat())!=identity(initial):raise ValueError()
         check()

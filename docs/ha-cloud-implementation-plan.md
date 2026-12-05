@@ -7440,8 +7440,8 @@ of the current CLI source. No live configuration, permission or notification cha
 
 Backup archive verification, its bounded worker and acquisition now accept an
 optional trusted `required_files` manifest. It has exactly the three component
-roles, each mapping canonical archive-relative file paths to exact `size` and
-`sha256` values. All roles need at least one requirement; the total is capped at
+roles, each mapping canonical archive-relative paths to exact `size` and
+`sha256` values for required files, or `{"absent": true}` for required absences. All roles need at least one requirement; the total is capped at
 256 files. Paths, facts and roles are validated/copied before acquisition. The
 worker's existing 16 KiB request limit also applies. Missing files, wrong sizes or
 hashes reject the whole archive. Digests are computed during bounded streaming;
@@ -7481,3 +7481,22 @@ intent is committed before dispatch. Fifteen standby tests and six approval-
 observation tests pass locally. A follow-up native run must verify warning removal;
 the previous green result alone does not establish leak-free test execution.
 Required-content encrypted-backup validation remains running in `47494963872`.
+
+
+## Required absence checks and local regression
+
+The required-content manifest now represents explicitly absent paths as
+`{"absent": true}`. Archive verification rejects that path or descendants,
+including directory entries; successful evidence counts required files and
+required absences separately. The worker validates both counts against the
+requested manifest. This is necessary for eventual recovery inventories involving
+SQLite journal/WAL files: checking the database bytes alone cannot prove that an
+unexpected sidecar is absent. This does not generate or assert a complete inventory.
+Native fixtures cover expected absence, an unexpectedly present file and an
+unexpected descendant, across all six encrypted/compressed archive variants.
+
+Prior full local suite completed: 969 tests, 898 passed and 71 environment skips.
+The fixture-only SQLite-close change occurred during that run; its 21 targeted
+checks are separately recorded. Current backup tests pass: 24 cases, one Linux
+skip. Required-absence native validation is pending. No live reads, grants,
+deployments or HA notifications were performed.

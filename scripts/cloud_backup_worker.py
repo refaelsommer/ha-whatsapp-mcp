@@ -118,7 +118,10 @@ def verify_backup_in_worker(path, backup_slug, bindings, expected_sha256, *,
             if type(report.get('components')) is not dict or set(report['components'])!=set(required):raise ValueError()
             for role,items in required.items():
                 count=report['components'][role].get('required_files_verified')
-                if type(count) is not int or count!=len(items):raise ValueError()
+                absent=sum(v.get('absent') is True for v in items.values())
+                absence_count=report['components'][role].get('required_absences_verified')
+                if (type(count) is not int or count!=len(items)-absent
+                        or type(absence_count) is not int or absence_count!=absent):raise ValueError()
         return report
     except Exception:
         raise BackupWorkerError(ERROR) from None

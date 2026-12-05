@@ -1909,3 +1909,10 @@ Approved-hold composition and private health review passed both architectures in
 `47494701662`. A test-only SQLite read-connection leak observed in those logs is
 fixed; 21 related local tests pass, native warning-removal verification remains.
 [Evidence limits](ha-cloud-implementation-plan.md#approved-hold-native-acceptance-and-fixture-cleanup).
+
+
+Recovery manifests can now require absent paths as well as exact file contents;
+unexpected journal/sidecar paths or descendants reject archive verification.
+[Required absence contract](ha-cloud-implementation-plan.md#required-absence-checks-and-local-regression).
+The prior full local suite passed 969 cases (71 environment skips); the new
+backup subset passes 24 cases (one Linux skip). Native archive checks are pending.

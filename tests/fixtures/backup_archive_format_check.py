@@ -110,12 +110,19 @@ def main():
                 assert worker_report==report
                 required={role:{'data/fixture.bin':dict(size=len(payload),sha256=hashlib.sha256(payload).hexdigest())}
                     for role in ROLES}
+                for role in ROLES:required[role]['data/fixture.bin-wal']={'absent':True}
                 bound_report=verify(path,password=PASSWORD if protected else None,required_files=required)
                 bound_worker=verify_backup_in_worker(path,'fixture',bindings,hashlib.sha256(path.read_bytes()).hexdigest(),
                     password=PASSWORD if protected else None,required_files=required)
                 assert bound_report==bound_worker and bound_report['required_content_verified']
                 assert not bound_report['recovery_verified'] and not bound_report['plaintext_written']
-                assert all(row['required_files_verified']==1 for row in bound_report['components'].values())
+                assert all(row['required_files_verified']==1 and row['required_absences_verified']==1 for row in bound_report['components'].values())
+                invalid_absence=copy.deepcopy(required)
+                invalid_absence['person-a']['data/fixture.bin']={'absent':True}
+                denied(path,password=PASSWORD if protected else None,required_files=invalid_absence)
+                invalid_absence['person-a']['data']={'absent':True}
+                del invalid_absence['person-a']['data/fixture.bin']
+                denied(path,password=PASSWORD if protected else None,required_files=invalid_absence)
                 assert 'fixture.bin' not in json.dumps(bound_report)
                 for mismatch in ('hash','size','missing'):
                     invalid=copy.deepcopy(required)

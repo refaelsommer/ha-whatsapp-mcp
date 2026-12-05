@@ -4083,7 +4083,8 @@ standby before intent creation on readiness failure. Two package checks pass.
 Extended real-HA lifecycle fixtures cover explicit startup without consent/sends,
 partial failure, cancellation during callback startup and retained failures from
 both startup and registered runtimes. Full local regression passed: 898 tests,
-853 passed and 45 Linux/root skips. Native validation of this extension remains
+853 passed and 45 Linux/root skips. Native run `47486320244` is validating source
+`4d4631035940c31af124ee3e3867a055ea841308` on ARM64 and AMD64; results remain
 pending.
 
 Trusted certificate/context provisioning, private configuration distribution,

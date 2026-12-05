@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createSetupCoordinator } from '../../candidates/setup-admin/coordinator.mjs';
 const roles = ['person-a', 'person-b', 'gateway'];
 function status() { return { plan_fingerprint: 'a'.repeat(64), approval_id: 'approved_plan', starts: 900, expires: 1500,
-  consent_active: false, components: roles.map(component => ({component, state: 'pending'})),
+  consent_active: false, standby_available: false, components: roles.map(component => ({component, state: 'pending'})),
   installation_observations_complete: false, cloud_acceptance_verified: false }; }
 function review() { return {...status(), changes: roles.map(component => ({component, action: 'update', installed_version: '1.0.0', target_version: '1.0.1'})),
   fresh_execution_checks_required: true, whatsapp_scope_changed: false }; }
@@ -78,4 +78,31 @@ test('successful inspection does not clear uncertainty from an earlier write',as
     throw Error('lost receipt');});
   await c.review();await assert.rejects(c.advance());await c.review();await c.inspect();
   await assert.rejects(c.advance());assert.equal(calls.filter(v=>v.endsWith('/advance')).length,1);
+});
+function standbyStatus() { return {result:'standby_status',plan_fingerprint:'a'.repeat(64),
+  components:roles.map(account=>({result:'standby_status_recorded',account,phase:'requested',observed_now:true,live_barrier_verified:false,execution_authorized:false})),
+  live_barrier_verified:false,execution_authorized:false}; }
+const standbyReview=()=>({...review(),standby_available:true,consent_active:true});
+test('standby requires configured providers and consent; status is a bound administrator read',async()=>{
+  const calls=[];let value=review();let owner=false;
+  const c=client(async p=>{calls.push(p);return p.type.endsWith('/review')?value:standbyStatus();},{canWrite:()=>owner});
+  await assert.rejects(c.standby_status());await c.review();await assert.rejects(c.standby_status());
+  value=standbyReview();await c.review();await c.standby_status();await assert.rejects(c.standby());
+  assert.equal(calls.length,3);assert.deepEqual(calls[2],{type:'whatsapp_cloud_setup/standby_status'});
+  owner=true;value={...standbyReview(),consent_active:false};await c.review();await assert.rejects(c.standby());
+  value={...standbyReview(),components:roles.map(component=>({component,state:'unknown'}))};await c.review();await assert.rejects(c.standby());
+});
+test('standby sends only the bound plan and never retries an uncertain write',async()=>{
+  const calls=[];const c=client(async p=>{calls.push(p);if(p.type.endsWith('/review'))return standbyReview();
+    if(p.type.endsWith('/standby_status'))return standbyStatus();throw Error('lost reply');});
+  await c.review();await assert.rejects(c.standby());await c.review();await c.standby_status();await assert.rejects(c.standby());
+  assert.deepEqual(calls[1],{type:'whatsapp_cloud_setup/standby',plan_fingerprint:'a'.repeat(64),approval_id:'approved_plan'});
+  assert.equal(calls.filter(p=>p.type.endsWith('/standby')).length,1);
+});
+test('standby status rejects changed bindings, authority and false freshness',async()=>{
+  for(const mutate of [v=>v.plan_fingerprint='b'.repeat(64),v=>v.execution_authorized=true,v=>v.components.reverse(),
+    v=>v.components[0].observed_now=false,v=>v.components[0].phase=null,v=>v.components[0].private='PRIVATE']){
+    const value=standbyStatus();mutate(value);const c=client(async p=>p.type.endsWith('/review')?standbyReview():value);
+    await c.review();await assert.rejects(c.standby_status());
+  }
 });

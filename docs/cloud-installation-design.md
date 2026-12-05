@@ -3803,8 +3803,31 @@ callback per role); it constructs the dispatchers without calling those provider
 or recording consent at startup. With no bindings these actions fail closed.
 
 Full local regression passed: 847 tests, 810 passed and 37 Linux/root skips.
-Local controller and bundle checks also pass. Real pinned HA WebSocket/owner/schema
-and operator-lifecycle verification are pending. Maintenance-panel buttons,
-authenticated parent transport/provisioning and lifecycle progress callbacks
-are still required. No HA registration, app configuration or live permissions
-were changed by this source work.
+Native run `47481754088` passed on ARM64 and AMD64 for source
+`b8c99fe43076e17b42aa92273f22576cfc9f4ce0`: actual pinned HA owner-only schemas,
+durable consent, one request per role, read-only reconciliation, no resends and
+operator startup without provider calls all passed. Invalid bindings released
+the journal. No HA registration, app configuration or live permissions changed.
+
+### Maintenance panel controls — source only
+
+The panel now exposes explicit **Prepare maintenance** and **Check worker status**
+actions for all three roles. Preparation requires an owner, active durable consent,
+configured providers and no claimed, waiting, unknown or failed rollout operation.
+The backend independently enforces the operation guard. Status is an administrator
+read; saved results whose current status is unavailable are visibly marked.
+No polling, automatic retries or worker resume is introduced. Plan changes and
+request failures discard the displayed standby snapshot.
+
+The matching server/coordinator status schema now requires `standby_available`
+as a boolean. It means providers are configured, not that transport works or a
+live maintenance barrier is proven. Deploy the matching server and panel together;
+older or missing metadata fails closed.
+
+Twelve coordinator, ten controller and three panel-build tests passed locally.
+Synthetic desktop (1200×1000) and mobile (390×844) visual checks passed with no
+horizontal overflow; owner, configured-provider and pending-operation button
+guards were exercised. The isolated browser and local preview were closed.
+Native validation of this panel extension is pending. Authenticated parent
+transport/provisioning, lifecycle progress callbacks and installed HA acceptance
+remain required.

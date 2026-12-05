@@ -54,6 +54,7 @@ class RolloutAdminController:
             approval_id=self.approval.approval_id,
             starts=self.approval.starts, expires=self.approval.expires,
             consent_active=self.consent.is_active(self.approval),
+            standby_available=self._standby is not None,
             components=[dict(component=row['role'],state=row['state']) for row in status['components']],
             installation_observations_complete=status['installation_observations_complete'],
             cloud_acceptance_verified=False)
@@ -132,15 +133,20 @@ class RolloutAdminController:
                     result = 'consent_revoked'
                 elif action == 'standby':
                     if self._standby is None:raise AdminRolloutError('Standby providers unavailable')
-                    result = 'standby_requests_recorded'
-                    for role in COMPONENTS:
-                        if not self.consent.is_active(self.approval):
-                            result = 'maintenance_approval_inactive'
-                            break
-                        report = self._standby[role].dispatch()
-                        if report['phase'] not in ('requested','held'):
-                            result = 'standby_requires_review'
-                            break
+                    if not self.consent.is_active(self.approval):
+                        result = 'maintenance_approval_inactive'
+                    elif any(row['state'] in ('claimed','waiting','unknown','failed') for row in self.journal.status()['components']):
+                        result = 'standby_requires_review'
+                    else:
+                        result = 'standby_requests_recorded'
+                        for role in COMPONENTS:
+                            if not self.consent.is_active(self.approval):
+                                result = 'maintenance_approval_inactive'
+                                break
+                            report = self._standby[role].dispatch()
+                            if report['phase'] not in ('requested','held'):
+                                result = 'standby_requires_review'
+                                break
                 else:
                     report = self.executor.advance() if action == 'advance' else self.executor.reconcile_current()
                     result = report['result']

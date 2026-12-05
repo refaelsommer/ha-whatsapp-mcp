@@ -78,6 +78,12 @@ class AdminControllerTests(unittest.TestCase):
         self.assertFalse(report['execution_authorized']);self.assertNotIn('runtime_id',json.dumps(report))
         self.assertEqual([row['operation'] for row in self.standby_calls],['standby']*3+['status']*3)
 
+    def test_standby_does_not_interrupt_an_uncertain_supervisor_operation(self):
+        self.bind_standby();self.call('approve');self.adapter.lost_receipt=True
+        self.assertEqual(self.call('advance')['result'],'operation_outcome_unknown')
+        self.assertEqual(self.call('standby')['result'],'standby_requires_review')
+        self.assertEqual(self.standby_calls,[])
+
     def test_uncertain_standby_stops_remaining_accounts_without_retries(self):
         self.bind_standby();self.call('approve')
         self.parents['person-b'].close()

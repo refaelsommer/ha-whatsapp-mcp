@@ -64,7 +64,7 @@ class WorkerTests(unittest.TestCase):
         required={r:{'data/state':dict(size=1,sha256='a'*64)} for r in roles}
         report=dict(result='bound_archive_read_verified',source_authenticated=False,
             recovery_verified=False,execution_authorized=False,plaintext_written=False,
-            required_content_verified=True,components={r:dict(required_files_verified=1,required_absences_verified=0) for r in roles})
+            required_content_verified=True,components={r:dict(required_files_verified=1,required_absences_verified=0,sqlite_files_verified=0) for r in roles})
         with patch('cloud_backup_worker.sys.platform','linux'),patch('cloud_backup_worker._exchange') as exchange:
             exchange.return_value=json.dumps(report).encode()
             self.assertEqual(verify_backup_in_worker('/fixture','fixture',{},'a'*64,required_files=required),report)

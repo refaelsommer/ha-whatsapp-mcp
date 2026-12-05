@@ -1937,3 +1937,10 @@ Recovery layout review identifies actual database paths and WAL/DELETE behavior:
 [verified source facts and remaining consistency requirements](cloud-recovery-layout.md).
 Required-absence native run `47495212806` passed both architectures; complete log
 review found no prior SQLite resource warnings. Collector/worker validation pending.
+
+
+Selected sidecar-free SQLite backup images now receive bounded in-memory structural
+integrity checks after hash verification, with no extracted plaintext database.
+[Contract, limits and pending acceptance](ha-cloud-implementation-plan.md#in-memory-sqlite-archive-integrity--source-only).
+Local backup/package checks pass; native real SQLite and encrypted-format acceptance
+is pending. WAL replay and full restore compatibility remain unverified.

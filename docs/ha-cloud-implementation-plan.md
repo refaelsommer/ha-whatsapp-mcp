@@ -7581,3 +7581,35 @@ archive matrix and worker checks. Its complete logs contain no `ResourceWarning`
 or `unclosed database` diagnostics, providing follow-up evidence for the fixture
 connection-close correction. Source collector and worker runs remain pending.
 No live data, permissions, deployments or notification changes.
+
+
+## In-memory SQLite archive integrity — source only
+
+Required archive facts can opt into `sqlite: true` alongside size/SHA-256. That
+requires explicit absence records for the same path's `-wal`, `-shm` and `-journal`.
+A present sidecar or descendant rejects the entire archive. After checking the
+original file hash, the bounded worker deserializes a private memory copy and runs
+`PRAGMA integrity_check` with trusted schema disabled, query-only mode, memory-only
+temporary storage and deadline progress checks. No database copy is extracted to
+disk and no live database is connected, checkpointed or modified.
+
+SQLite documents that deserialize cannot directly use WAL-mode headers. The
+verifier normalizes bytes 18/19 only in its isolated memory copy, as described in
+[the official deserialize contract](https://www.sqlite.org/c3ref/deserialize.html).
+This is permitted only with the independently enforced sidecar-absence manifest;
+it is not a way to ignore uncheckpointed WAL data. Images are limited to 128 MiB
+per selected database and bounded by the existing child memory/CPU/wall limits.
+Larger databases or backups requiring WAL replay fail this opt-in strategy; they
+need an independently verified recovery path, not silent downgrade to hash-only
+success. Return counts distinguish SQLite checks from ordinary file verification.
+
+Structural integrity is still not schema compatibility, account binding or proof
+that the inventory is complete. `recovery_verified=false` remains unchanged. Source
+manifest selection, schema review, backup-time correlation and final recovery
+provider integration remain unfinished. No live database or backup was accessed.
+
+Local backup checks: 25 cases, one Linux skip; SQLite checks: two cases, one skipped
+because the Mac Python lacks serialization; package checks: two passes. New native
+fixtures generate actual closed WAL-header databases, test all six backup format
+variants in the real worker, and reject a corrupt page despite matching supplied
+hashes. Native integrity acceptance is pending.

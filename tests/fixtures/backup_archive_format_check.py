@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import random
+import sqlite3
 import tarfile
 import tempfile
 import sys
@@ -142,6 +143,32 @@ def main():
                 if protected and compressed:
                     assert validates(path)==[True]*3
                     assert validates(path,password='wrong-synthetic-password')==[False]*3
+        # Real SQLite bytes, including closed WAL-mode headers, stay in memory
+        # during archive validation; no database image is extracted by verifier.
+        db_path=root/'synthetic-source.sqlite'
+        database=sqlite3.connect(db_path)
+        database.execute('PRAGMA journal_mode=WAL')
+        database.execute('CREATE TABLE fixture(value TEXT)')
+        database.execute("INSERT INTO fixture VALUES ('synthetic only')")
+        database.commit();database.close()
+        sqlite_payload=db_path.read_bytes()
+        for mode,protected,cipher in (('plain',False,3),('v2',True,2),('v3',True,3)):
+            for compressed in (False,True):
+                path=root/('sqlite-'+mode+str(compressed)+'.tar')
+                create(path,sqlite_payload,protected=protected,compressed=compressed,cipher=cipher)
+                required={role:{'data/fixture.bin':dict(size=len(sqlite_payload),
+                    sha256=hashlib.sha256(sqlite_payload).hexdigest(),sqlite=True),
+                    **{'data/fixture.bin'+suffix:{'absent':True} for suffix in ('-wal','-shm','-journal')}} for role in ROLES}
+                report=verify(path,password=PASSWORD if protected else None,required_files=required)
+                worker=verify_backup_in_worker(path,'fixture',bindings,hashlib.sha256(path.read_bytes()).hexdigest(),
+                    password=PASSWORD if protected else None,required_files=required)
+                assert report==worker and all(v['sqlite_files_verified']==1 for v in report['components'].values())
+                assert not report['recovery_verified'] and not report['plaintext_written']
+        damaged_sqlite=bytearray(sqlite_payload);damaged_sqlite[100]=0
+        path=root/'sqlite-corrupt.tar';create(path,damaged_sqlite,protected=True,compressed=True)
+        for role in ROLES:required[role]['data/fixture.bin']['sha256']=hashlib.sha256(damaged_sqlite).hexdigest()
+        denied(path,password=PASSWORD,required_files=required)
+        print('In-memory SQLite integrity: closed WAL headers, required sidecar absences, corrupt page denial and bounded worker equality PASS')
         good=root/'v3-gz.tar'
         from backup_acquisition_check import check_acquisition
         check_acquisition(good,PASSWORD,bindings)

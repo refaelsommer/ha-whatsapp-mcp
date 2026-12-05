@@ -57,3 +57,16 @@ class RequiredContentTests(unittest.TestCase):
         for fact in ({'absent':False},{'absent':1},{'absent':True,'size':0},None):
             value['person-a']['data/session.db-wal']=fact
             with self.assertRaises(ValueError):_required_files(value)
+
+    def test_sqlite_requires_bounded_image_and_all_sidecar_absences(self):
+        value=self.manifest()
+        for role in COMPONENTS:
+            value[role]['data/session.db']['sqlite']=True
+            for suffix in ('-wal','-shm','-journal'):value[role]['data/session.db'+suffix]={'absent':True}
+        self.assertEqual(_required_files(value),value)
+        for suffix in ('-wal','-shm','-journal'):
+            changed={r:dict(items) for r,items in value.items()}
+            del changed['person-a']['data/session.db'+suffix]
+            with self.assertRaises(ValueError):_required_files(changed)
+        value['person-a']['data/session.db']['size']=129*1024*1024
+        with self.assertRaises(ValueError):_required_files(value)

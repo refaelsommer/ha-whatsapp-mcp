@@ -195,10 +195,12 @@ async def main():
                 assert len(inspection_calls)==before+int(user.is_admin)
                 assert not (await wire_call(ws,'approve'))['success']
                 assert not (await wire_call(ws,'standby'))['success']
+                assert not (await wire_call(ws,'backup_review'))['success']
                 assert not standby_calls
                 await ws.close()
             ws = await connect(owner)
             assert not (await wire_call(ws,'approve',{'actor_id':'forged'}))['success']
+            assert not (await wire_call(ws,'backup_review',{'password':'client_supplied_value'}))['success']
             # Core schema errors may echo rejected client values; the PRIVATE
             # sentinel is reserved for server-owned data in wire responses.
             assert not (await wire_call(ws,'review',{'unexpected':'client_supplied_value'}))['success']

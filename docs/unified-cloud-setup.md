@@ -1076,8 +1076,9 @@ It requires active durable consent and an unchanged pending installation plan.
 It starts one bounded worker and returns immediately. Repeating the command
 returns the existing operation state; it does not start another download.
 Administrators can read `whatsapp_cloud_setup/backup_status` with no extra
-arguments. Status contains only `state`, `execution_authorized: false`,
-`recovery_verified: false`, and `restart_requires_review: true`.
+arguments. Status contains only `state`, the bound `plan_fingerprint` and
+`approval_id`, `execution_authorized: false`, `recovery_verified: false`, and
+`restart_requires_review: true`.
 States are `idle`, `running`, `verified_copy`, `cancelled`, or `failed`.
 
 Consent revocation/expiry signals cancellation. Operator shutdown waits for the
@@ -1089,7 +1090,16 @@ successful evidence record; another explicit review is required. The private
 record is available only to trusted in-process code and is historical integrity
 evidence, not a recovery certificate or permission to install an update.
 
-Panel controls, provisioning this optional private startup configuration and
-final fresh preflight composition remain pending. These commands are not Dot
+The candidate panel provides **Verify selected backup** and **Check backup
+status**, enabled only when the server reports a configured backup provider.
+Starting requires owner consent; status remains an administrator read. During
+review, update/standby actions are disabled and **Revoke consent** stays available.
+The client rejects foreign plan/approval results, extra private fields and claims
+that a copy review authorizes recovery or rollout. Desktop (1280 px) and mobile
+(390 px) synthetic previews confirmed readable controls without horizontal
+overflow; no live HA or backup data was used.
+
+Provisioning this optional private startup configuration and final fresh preflight
+composition remain pending. These commands are not Dot
 tools and do not change WhatsApp access. The installed HA instances do not yet
 expose this candidate implementation.

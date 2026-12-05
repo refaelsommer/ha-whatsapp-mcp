@@ -12,12 +12,13 @@ ul{padding:0;list-style:none}li{display:flex;justify-content:space-between;gap:1
 <label><input id="confirm" type="checkbox"><span>I approve these app changes during the displayed maintenance window.</span></label>
 <div class="actions"><button id="approve">Approve plan</button><button id="advance">Run next step</button><button id="revoke" class="secondary">Revoke consent</button><button id="reconcile" class="secondary">Recheck uncertain outcome</button></div>
 <div class="inspection"><h3>Worker maintenance</h3><p class="muted">Preparing maintenance stops account and gateway workers. Resuming them requires a separate approved step.</p><p id="standby-availability" class="muted"></p><div class="actions"><button id="standby">Prepare maintenance</button><button id="standby_status" class="secondary">Check worker status</button></div><ul id="standby-rows"></ul><p class="muted">Status checks do not restart workers. App updates still require server checks.</p></div>
+<div class="inspection"><h3>Backup verification</h3><p class="muted">Check the protected backup selected for this maintenance plan before updating apps.</p><p id="backup-state" role="status"></p><div class="actions"><button id="backup_review">Verify selected backup</button><button id="backup_status" class="secondary">Check backup status</button></div><p class="muted">Verification runs in the background. Revoking consent stops it. A verified copy still requires fresh server checks before an update.</p></div>
 <p class="muted">Each step checks recovery and current state on the server. Rechecking an uncertain outcome does not resend the operation.</p></div>
 <p id="notice" role="status" aria-live="polite"></p></section>`;
 export class MaintenanceReview extends HTMLElement {
   constructor() {
     super(); this.attachShadow({mode:'open'}); this._generation=0; this._busy=false;
-    this._uncertain=false; this._inspection=null; this._standby=null; this._plan=null; this._status=null; this._confirmed=false; this._notice='';
+    this._uncertain=false; this._inspection=null; this._standby=null;this._backup=null; this._plan=null; this._status=null; this._confirmed=false; this._notice='';
   }
   set hass(value) {
     const old=this._hass; this._hass=value;
@@ -30,7 +31,7 @@ export class MaintenanceReview extends HTMLElement {
   _reset(){
     if(this._pendingWrite)this._uncertain=true;
     this._client?.close();this._client=null;this._generation++;this._busy=false;this._pendingWrite=false;
-    this._inspection=null;this._standby=null;this._plan=null;this._status=null;this._confirmed=false;this._notice='';clearTimeout(this._timer);
+    this._inspection=null;this._standby=null;this._backup=null;this._plan=null;this._status=null;this._confirmed=false;this._notice='';clearTimeout(this._timer);
   }
   _canRead(){return this.isConnected&&this._hass?.user?.is_admin===true&&this._hass?.connection?.connected!==false&&typeof this._hass?.callWS==='function';}
   _owner(){return this._canRead()&&this._hass?.user?.is_owner===true;}
@@ -39,12 +40,15 @@ export class MaintenanceReview extends HTMLElement {
     if(!this._canRead()||this._busy)return false;
     if(['review','status'].includes(action))return true;
     if(action==='inspect')return !!this._plan;
+    if(action==='backup_status')return !!this._plan&&this._status?.backup_available===true;
     if(action==='standby_status')return !!this._plan&&this._status?.standby_available===true;
     if(!this._owner()||this._uncertain||this._plan?.maintenance_enabled!==true)return false;
     if(action==='revoke')return this._status?.consent_active===true;
     if(!this._activeWindow())return false;
     if(action==='approve')return this._confirmed&&!this._status?.consent_active;
     if(!this._status?.consent_active)return false;
+    if(action==='backup_review')return this._status?.backup_available===true&&(!this._backup||this._backup.state==='idle')&&this._status.components.every(row=>row.state==='pending');
+    if(this._backup?.state==='running')return false;
     if(action==='standby')return this._status?.standby_available===true&&!this._status.components.some(row=>['claimed','waiting','unknown','failed'].includes(row.state));
     const current=this._status.components.find(row=>row.state!=='verified');
     return action==='reconcile'?current?.state==='unknown':!['unknown','failed','claimed'].includes(current?.state);
@@ -53,34 +57,36 @@ export class MaintenanceReview extends HTMLElement {
     if(!this._allowed(action))return;
     if(!this._client){const generation=this._generation;const callWS=this._hass.callWS.bind(this._hass);
       this._client=createSetupCoordinator(callWS,{canRead:()=>generation===this._generation&&this._canRead(),canWrite:()=>generation===this._generation&&this._owner()&&!this._uncertain});}
-    const generation=this._generation,write=!['review','status','inspect','standby_status'].includes(action);
-    if(action!=='status'&&action!=='standby_status')this._inspection=null;
-    if(!['status','inspect','standby_status'].includes(action))this._standby=null;
+    const generation=this._generation,write=!['review','status','inspect','standby_status','backup_status'].includes(action);
+    if(action!=='status'&&action!=='standby_status'&&action!=='backup_status')this._inspection=null;
+    if(!['status','inspect','standby_status','backup_status'].includes(action))this._standby=null;
     this._busy=true;this._pendingWrite=write;this._notice='Waiting for the server…';this._render();
     try{
       const response=await this._client[action]();
       if(generation!==this._generation)return;
+      if(action==='backup_status'){this._backup=response;this._notice='Backup status refreshed.';return;}
       if(action==='standby_status'){this._standby=response;this._notice='Worker status checked. No request was sent.';return;}
       if(action==='inspect'){this._inspection=response;this._notice='Inspection snapshot refreshed.';return;}
       const status=write?response.status:response;
-      if(action==='review'){this._plan=response;this._confirmed=false;}
-      else if(this._plan&&['plan_fingerprint','approval_id','starts','expires','maintenance_enabled'].some(k=>this._plan[k]!==status[k])){this._plan=null;this._inspection=null;this._standby=null;this._confirmed=false;}
+      if(action==='review'){if(this._backup&&(this._backup.plan_fingerprint!==response.plan_fingerprint||this._backup.approval_id!==response.approval_id))this._backup=null;this._plan=response;this._confirmed=false;}
+      else if(this._plan&&['plan_fingerprint','approval_id','starts','expires','maintenance_enabled'].some(k=>this._plan[k]!==status[k])){this._plan=null;this._inspection=null;this._standby=null;this._backup=null;this._confirmed=false;}
       this._status=status;
+      if(action==='backup_review')this._backup={state:response.result.slice('backup_review_'.length),plan_fingerprint:status.plan_fingerprint,approval_id:status.approval_id};
       this._notice=write?response.result.replaceAll('_',' '):'Server state refreshed. No operation was started by this read.';
       if(action==='approve'||action==='revoke')this._confirmed=false;
     }catch{
       if(generation!==this._generation)return;
       if(write)this._uncertain=true;
-      this._plan=null;this._inspection=null;this._standby=null;this._confirmed=false;
+      this._plan=null;this._inspection=null;this._standby=null;this._backup=null;this._confirmed=false;
       this._notice='Request unavailable. Inspect server status before another action.';
     }finally{if(generation===this._generation){this._busy=false;this._pendingWrite=false;this._render();}}
   }
   _render(){
     if(!this.isConnected)return;
     if(!this.shadowRoot.firstChild){this.shadowRoot.innerHTML=TEMPLATE;
-      for(const action of ['review','status','inspect','approve','advance','revoke','reconcile','standby','standby_status'])this.shadowRoot.getElementById(action).addEventListener('click',()=>this._act(action));
+      for(const action of ['review','status','inspect','approve','advance','revoke','reconcile','standby','standby_status','backup_review','backup_status'])this.shadowRoot.getElementById(action).addEventListener('click',()=>this._act(action));
       this.shadowRoot.getElementById('confirm').addEventListener('change',e=>{this._confirmed=e.target.checked;this._render();});}
-    for(const action of ['review','status','inspect','approve','advance','revoke','reconcile','standby','standby_status'])this.shadowRoot.getElementById(action).disabled=!this._allowed(action);
+    for(const action of ['review','status','inspect','approve','advance','revoke','reconcile','standby','standby_status','backup_review','backup_status'])this.shadowRoot.getElementById(action).disabled=!this._allowed(action);
     const current=this._status?.components.find(row=>row.state!=='verified');
     this.shadowRoot.getElementById('advance').textContent=current?.state==='waiting'?'Check operation':current?.state==='verify'?'Verify app':this._status?.installation_observations_complete?'Verify installation':'Run next step';
     const plan=this._plan;this.shadowRoot.getElementById('details').hidden=!plan;
@@ -118,6 +124,8 @@ export class MaintenanceReview extends HTMLElement {
         state.textContent=row.observed_now?label:row.phase===null?label:`Saved result: ${label}. Current status unavailable.`;
         li.append(name,state);standbyRows.append(li);}
     }
+    const backupLabels={idle:'Ready to verify',running:'Verification is running. Check status for the result.',verified_copy:'Backup copy verified. Fresh update checks are still required.',cancelled:'Verification cancelled. Operator review is required before another attempt.',failed:'Verification failed. Operator review is required before another attempt.'};
+    this.shadowRoot.getElementById('backup-state').textContent=!this._status?.backup_available?'Backup verification has not been configured.':this._backup?backupLabels[this._backup.state]:'Check status or start verification after approving the plan.';
     this.shadowRoot.getElementById('notice').textContent=this._uncertain?'A write outcome is uncertain. This view allows reads only; an operator must inspect the persisted outcome.':!this._canRead()?'An active administrator connection is required.':this._notice||'No plan loaded. Review is read-only; only the HA owner can approve maintenance.';
     clearTimeout(this._timer);
     if(plan?.maintenance_enabled){const boundary=Date.now()<plan.starts*1000?plan.starts*1000:plan.expires*1000;

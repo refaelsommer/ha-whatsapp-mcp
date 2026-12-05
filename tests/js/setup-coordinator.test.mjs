@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createSetupCoordinator } from '../../candidates/setup-admin/coordinator.mjs';
 const roles = ['person-a', 'person-b', 'gateway'];
 function status() { return { plan_fingerprint: 'a'.repeat(64), approval_id: 'approved_plan', starts: 900, expires: 1500,
-  maintenance_enabled: true, consent_active: false, standby_available: false, components: roles.map(component => ({component, state: 'pending'})),
+  maintenance_enabled: true, consent_active: false, standby_available: false, backup_available: false, components: roles.map(component => ({component, state: 'pending'})),
   installation_observations_complete: false, cloud_acceptance_verified: false }; }
 function review() { return {...status(), changes: roles.map(component => ({component, action: 'update', installed_version: '1.0.0', target_version: '1.0.1'})),
   fresh_execution_checks_required: true, whatsapp_scope_changed: false }; }
@@ -82,7 +82,40 @@ test('successful inspection does not clear uncertainty from an earlier write',as
 function standbyStatus() { return {result:'standby_status',plan_fingerprint:'a'.repeat(64),
   components:roles.map(account=>({result:'standby_status_recorded',account,phase:'requested',observed_now:true,live_barrier_verified:false,execution_authorized:false})),
   live_barrier_verified:false,execution_authorized:false}; }
-const standbyReview=()=>({...review(),standby_available:true,consent_active:true});
+const standbyReview=()=>({...review(),standby_available:true,backup_available:true,consent_active:true});
+
+const backupStatus=()=>({state:'verified_copy',execution_authorized:false,recovery_verified:false,
+  restart_requires_review:true,plan_fingerprint:'a'.repeat(64),approval_id:'approved_plan'});
+test('backup review is owner consent bound; status sends no credentials and does not authorize rollout',async()=>{
+  const calls=[];const reviewed={...review(),backup_available:true,consent_active:true};
+  const c=client(async packet=>{calls.push(packet);
+    if(packet.type.endsWith('/review'))return reviewed;
+    if(packet.type.endsWith('/backup_status'))return backupStatus();
+    return {result:'backup_review_running',status:{...status(),backup_available:true,consent_active:true}};});
+  await assert.rejects(c.backup_review());await assert.rejects(c.backup_status());
+  await c.review();await c.backup_review();const result=await c.backup_status();
+  assert.equal(result.recovery_verified,false);
+  assert.deepEqual(calls.slice(1),[
+    {type:'whatsapp_cloud_setup/backup_review',plan_fingerprint:'a'.repeat(64),approval_id:'approved_plan'},
+    {type:'whatsapp_cloud_setup/backup_status'}]);
+});
+test('backup scope rejects missing provider, consent, replaced installation and non-owner writes',async()=>{
+  for(const mutate of [v=>v.backup_available=false,v=>v.consent_active=false,v=>v.components[0].state='waiting']){
+    const value={...review(),backup_available:true,consent_active:true};mutate(value);
+    const calls=[];const c=client(async p=>{calls.push(p);return value;});await c.review();
+    await assert.rejects(c.backup_review());assert.equal(calls.length,1);
+  }
+  const c=client(async p=>p.type.endsWith('/review')?{...review(),backup_available:true}:backupStatus(),{canWrite:()=>false});
+  await c.review();await c.backup_status();await assert.rejects(c.backup_review());
+});
+test('backup status rejects foreign approvals, authority claims and leaked private fields',async()=>{
+  for(const mutate of [v=>v.approval_id='other',v=>v.plan_fingerprint='b'.repeat(64),
+      v=>v.execution_authorized=true,v=>v.recovery_verified=true,v=>v.state='done',v=>v.token='PRIVATE']){
+    const value=backupStatus();mutate(value);
+    const c=client(async p=>p.type.endsWith('/review')?{...review(),backup_available:true}:value);
+    await c.review();await assert.rejects(c.backup_status(),e=>!e.message.includes('PRIVATE'));
+  }
+});
 test('standby requires configured providers and consent; status is a bound administrator read',async()=>{
   const calls=[];let value=review();let owner=false;
   const c=client(async p=>{calls.push(p);return p.type.endsWith('/review')?value:standbyStatus();},{canWrite:()=>owner});

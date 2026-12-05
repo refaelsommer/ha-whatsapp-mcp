@@ -4,6 +4,7 @@
 *.sqlite*
 *.png
 __pycache__/
+.playwright-mcp/
 data/
 options.json
 

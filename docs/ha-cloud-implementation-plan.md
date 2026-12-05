@@ -130,10 +130,19 @@ Synthetic 2 GB storage tests do not establish cloud/Pi transfer acceptance.
 
 ### Next independent work and external gates
 
+The uninstalled operator now owns an asynchronous backup review tied to exact
+consent, backup identity and installed versions. Its panel can start/poll the
+review without credentials in browser requests. Cancellation and shutdown drain
+the real worker; a copy result does not authorize recovery or rollout. Focused
+Python checks: 24 passes; client checks: 17 passes; synthetic desktop/mobile
+layout checked. Follow the current native runs in the independent queue.
+
 1. Finish active native validation and correct any failures using the same run
    evidence; do not infer later results from earlier successful runs.
-2. Validate the integrated source/archive directory snapshots, verify complete restored state and
-   uncertain-write behavior, and complete trusted recovery/image/health preflight.
+2. Connect verified backup/source evidence to final trusted recovery/image/health
+   preflight, including mixed old/replacement components across each update.
+   Synthetic archive/durable-state restoration has passed; actual Pi recovery
+   and physical cleanup still require approved acceptance.
 3. Complete trusted onboarding and execution activation in the unified setup flow;
    prepare matching reviewed artifacts and consolidated end-to-end instructions.
 4. Preserve the full production acceptance scope: all supported tools, reactions

@@ -7,7 +7,7 @@ const roles = ['person-a','person-b','gateway'];
 const bindings = Object.fromEntries(roles.map(role => [role,{slug:'fixture_'+role.replaceAll('-','_'),repository:'fixture_repo'}]));
 let admin = true; let owner = true; let connected = true;
 const fixture = window.fixture = {calls:[],fail:false,delay:0,bindings,panel};
-fixture.coordinatorStatus={plan_fingerprint:'a'.repeat(64),approval_id:'fixture_approval',starts:Math.floor(Date.now()/1000)-60,expires:Math.floor(Date.now()/1000)+900,maintenance_enabled:true,standby_available:false,consent_active:false,components:roles.map(component=>({component,state:'pending'})),installation_observations_complete:false,cloud_acceptance_verified:false};
+fixture.coordinatorStatus={plan_fingerprint:'a'.repeat(64),approval_id:'fixture_approval',starts:Math.floor(Date.now()/1000)-60,expires:Math.floor(Date.now()/1000)+900,maintenance_enabled:true,standby_available:false,backup_available:true,consent_active:false,components:roles.map(component=>({component,state:'pending'})),installation_observations_complete:false,cloud_acceptance_verified:false};
 async function callWS(packet) {
   fixture.calls.push(packet);
   if (fixture.delay) await new Promise(resolve => setTimeout(resolve, fixture.delay));
@@ -16,6 +16,8 @@ async function callWS(packet) {
     const action=packet.type.split('/')[1], state=fixture.coordinatorStatus;
     if(action==='review')return {...structuredClone(state),changes:roles.map(component=>({component,action:'update',installed_version:component==='gateway'?'0.0.8':'0.1.30',target_version:component==='gateway'?'0.0.12':'0.1.34'})),fresh_execution_checks_required:true,whatsapp_scope_changed:false};
     if(action==='status')return structuredClone(state);
+    if(action==='backup_status')return {state:fixture.backupState||'idle',plan_fingerprint:state.plan_fingerprint,approval_id:state.approval_id,execution_authorized:false,recovery_verified:false,restart_requires_review:true};
+    if(action==='backup_review'){fixture.backupState='running';return {result:'backup_review_running',status:structuredClone(state)};}
     if(action==='approve')state.consent_active=true;
     if(action==='revoke')state.consent_active=false;
     if(action==='advance')state.components[0].state='waiting';

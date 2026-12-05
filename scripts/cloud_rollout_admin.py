@@ -64,6 +64,7 @@ class RolloutAdminController:
             maintenance_enabled=self.approval.enabled,
             consent_active=self.consent.is_active(self.approval),
             standby_available=self._standby is not None,
+            backup_available=self._backup_operation is not None,
             components=[dict(component=row['role'],state=row['state']) for row in status['components']],
             installation_observations_complete=status['installation_observations_complete'],
             cloud_acceptance_verified=False)
@@ -173,7 +174,8 @@ class RolloutAdminController:
     def backup_status(self, *, actor_id):
         self._actor(actor_id)
         if self._backup_operation is None:raise AdminRolloutError('Backup review unavailable')
-        return self._backup_operation.status()
+        return dict(self._backup_operation.status(),plan_fingerprint=self.journal.fingerprint,
+                    approval_id=self.approval.approval_id)
 
     def standby_status(self, *, actor_id):
         """Read-only remote reconciliation; retained state is not a barrier grant."""

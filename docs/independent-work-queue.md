@@ -7,6 +7,12 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Reserved worker startup source `e43a83e` is pushed; native run `47533828336`
+  was dispatched. No HA deployment or live permission change.
+- Resume reconciliation native run `47533268584` passed both architectures.
+  Logs confirm same-parent receipt recovery after operator reconstruction and
+  invalid/unknown status handling: `/tmp/wa-resume-reconciliation-native-pass.log`.
+
 - Added a one-use, five-second worker-start handoff after acknowledged controller
   reservation, plus an explicit owned-worker startup candidate. Configured local
   factories are invoked once; handles are retained before liveness checks. Partial

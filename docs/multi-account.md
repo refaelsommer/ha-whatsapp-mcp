@@ -63,3 +63,5 @@ The dashboard uses the same worker-identity check before requesting login health
 The reaction-enabled single-app worker candidate accepts an optional `reaction_chats` array in an account’s private worker profile. Use exact canonical chat JIDs that the owner has approved for reaction observation. Both live events and history-sync reactions pass through this filter before storage. The default empty scope records none. Publishing `message_reactions` also requires its own native read grant and a shared-route tool binding. The released 0.0.2 image lacks the reaction extension.
 
 Synthetic native checks passed for the shopping transitions 👍🏻 → 😢 → removed, exclusion of other chats, and exact-message cloud scope and endpoint registration for both accounts. Live validation on the new app is pending.
+
+Home Assistant installed preview 0.0.2 on December 5. Supervisor reported the app started, the two migration slots remained reserved, and an authenticated Open Web UI request showed zero accounts. The upgrade covered only the empty preview. Pairing and shared-tunnel acceptance are still outstanding.

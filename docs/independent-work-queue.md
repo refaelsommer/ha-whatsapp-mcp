@@ -1105,3 +1105,8 @@ or cloud-visible management method exists.
   modes and fail without local fallback. Four command/nine review cases pass
   locally and natively on amd64/arm64 in `47472003467`, exact source
   `2e0980b6b425e597c15a1e4cbd171454520e02a7`. This does not authorize execution.
+
+- [x] Add optional server-bound remote inspection to the HA operator lifecycle,
+  namespaced bundle and read-only authenticated `inspect` command; return only
+  a fresh redacted summary without changing consent or rollout state. Local
+  provider/admin/bundle tests pass; real-WebSocket native validation pending.

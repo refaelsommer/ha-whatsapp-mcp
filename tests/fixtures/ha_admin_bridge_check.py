@@ -119,6 +119,16 @@ async def main():
                 result=connection.messages[0]
                 assert 'PRIVATE' not in json.dumps(result)
                 return result
+            assert (await call('inspect'))['success'] is False  # No implicit provider.
+            inspection_calls=[]
+            def inspect_current():
+                inspection_calls.append(True)
+                return dict(result='rollout_review_collected',observed_at=now[0],execution_authorized=False,
+                    private='PRIVATE',components={r:dict(inventory=dict(installed_version='1.0',store_version='2.0',available=True),
+                        configuration_digest=b['configuration_digest']) for r,b in bindings.items()})
+            controller._inspection=inspect_current
+            assert (await call('inspect'))['result']['execution_authorized'] is False
+            assert (await call('inspect',extra={'expected_profiles':{}}))['success'] is False
             assert (await call('review'))['result']['consent_active'] is False
             assert not adapter.calls
             for conn in (Connection(admin=False),Connection(active=False),Connection(system=True)):
@@ -167,6 +177,9 @@ async def main():
             for user in (admin, member):
                 ws = await connect(user)
                 assert (await wire_call(ws,'review'))['success'] == user.is_admin
+                before=len(inspection_calls)
+                assert (await wire_call(ws,'inspect'))['success'] == user.is_admin
+                assert len(inspection_calls)==before+int(user.is_admin)
                 assert not (await wire_call(ws,'approve'))['success']
                 await ws.close()
             ws = await connect(owner)

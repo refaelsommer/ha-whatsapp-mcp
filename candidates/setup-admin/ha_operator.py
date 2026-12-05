@@ -10,6 +10,7 @@ from functools import partial
 import time
 
 from cloud_backup_acquisition import reconcile_backup_staging
+from cloud_installation_inspection import RemoteInstallationInspection
 from cloud_rollout_admin import RolloutAdminController
 from cloud_rollout_consent import RolloutConsent
 from cloud_rollout_executor import MaintenanceApproval
@@ -27,19 +28,21 @@ class OperatorState:
 
 
 def initialize_operator(*, journal_directory, staging_directory, snapshot, bindings,
-                        platform, approval, request, observe, preflight, clock=time.time):
+                        platform, approval, request, observe, preflight, clock=time.time, inspection=None):
     """Blocking trusted initializer: no provider calls, consent or execution."""
     journal = None
     try:
         if type(approval) is not MaintenanceApproval or not all(callable(v) for v in (request, observe, preflight, clock)):
             raise ValueError()
+        if inspection is not None and type(inspection) is not RemoteInstallationInspection:
+            raise ValueError('Bound remote inspection provider required')
         reconcile_backup_staging(staging_directory)
         journal = RolloutJournal(journal_directory, copy.deepcopy(snapshot), copy.deepcopy(bindings), platform)
         if approval.plan_fingerprint != journal.fingerprint:
             raise ValueError()
         consent = RolloutConsent(journal, clock=clock)
         adapter = SupervisorRolloutAdapter(journal, request, observe, preflight)
-        controller = RolloutAdminController(journal, approval, adapter, consent, clock=clock)
+        controller = RolloutAdminController(journal, approval, adapter, consent, clock=clock, inspection=inspection)
         return OperatorState(journal, controller)
     except Exception:
         if journal is not None:

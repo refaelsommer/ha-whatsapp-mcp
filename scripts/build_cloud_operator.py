@@ -18,6 +18,9 @@ def build():
         for path in directory.glob('*.py'):
             if path.stem in sources:raise ValueError('Ambiguous local module')
             sources[path.stem]=path
+    # Reachable through maintenance provisioning; keep this local dependency
+    # namespaced instead of relying on an unrelated HA-installed module.
+    sources['invocation_queue']=ROOT/'candidates/invocation_queue.py'
     trees={};raw={};external=set();pending=['ha_integration']
     while pending:
         name=pending.pop()

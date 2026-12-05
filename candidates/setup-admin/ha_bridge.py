@@ -14,7 +14,7 @@ from homeassistant.core import callback
 from cloud_rollout_admin import RolloutAdminController
 
 DOMAIN = 'whatsapp_cloud_setup'
-READS = ('review', 'status')
+READS = ('review', 'status', 'inspect')
 WRITES = ('approve', 'revoke', 'advance', 'reconcile')
 
 
@@ -82,7 +82,7 @@ def register(hass, controller):
         return handle
 
     # Prepare all handlers before registering any, so schema/import errors cannot
-    # leave only some of the six commands exposed.
+    # leave only some of the commands exposed.
     handlers = [command(action) for action in READS + WRITES]
     for handler in handlers:
         websocket_api.async_register_command(hass, handler)

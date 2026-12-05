@@ -3340,3 +3340,36 @@ composition and Core lifecycle fixtures. The command tests use controlled provid
 doubles; they are not a live Supervisor or WhatsApp review. This is
 an explicit operator command, not an installed HA config entry or a Dot tool;
 installer transaction, trusted launch configuration and live acceptance remain.
+
+### Authenticated fresh installation inspection
+
+The candidate HA bridge adds read-only `whatsapp_cloud_setup/inspect` alongside
+`review` and `status`. Its JSON arguments are exactly HA's `id` and command `type`;
+account bindings, image expectations, paths, credentials and provider evidence
+cannot be supplied by a browser request. The same authenticated administrator,
+active-user and non-system-user restrictions apply as other reads. Write commands
+retain owner-only restrictions. An unconfigured inspection provider returns a
+generic unavailable error; it never falls back to supplied data or legacy access.
+
+Trusted operator startup may receive an already constructed
+`RemoteInstallationInspection` through the optional `inspection` argument. Create
+it in an executor from explicit transports, private endpoint binding directory,
+reviewed profiles and image/host bindings. Construction performs no remote reads;
+each call uses the existing bracketed installation review. The HA initializer
+requires that exact provider type. The provider and reachable dependencies are
+included in the namespaced operator bundle, without automatic setup or activation.
+
+Inspection runs in the existing executor/drain lifecycle under the journal lock.
+It accepts only fresh, bounded review evidence with execution unauthorized and
+returns generic component labels, installed/store versions, availability, and
+`configuration_matches_review`. It omits slugs, credentials, file paths, raw
+configuration digests, image bindings and provider extras. A match only compares
+the current digest to the bound proposal; it does not assert completeness,
+recovery, quiescence, live cloud acceptance or permission to update. Inspection
+never records consent, modifies the proposal or advances a rollout.
+
+Local provider, admin-controller and bundle tests pass (2, 7 and 2 cases). Native
+validation is pending. The real HA WebSocket fixture now tests configured and
+unconfigured inspection, administrator/member access, argument rejection and
+no provider execution for rejected callers. Existing operator shutdown draining
+also covers this command. No live HA command or plugin was registered.

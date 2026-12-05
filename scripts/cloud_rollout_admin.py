@@ -5,6 +5,9 @@ its authenticated connection and enforce administrator access before every call.
 The caller binds the plan, window, recovery reference and adapter server-side.
 Browser input cannot construct an approval or replace collector evidence.
 """
+import math
+import re
+
 from cloud_rollout_consent import RolloutConsent
 from cloud_rollout_executor import MaintenanceApproval, RolloutExecutor
 from cloud_rollout_journal import identifier
@@ -15,10 +18,12 @@ class AdminRolloutError(ValueError):
 
 
 class RolloutAdminController:
-    def __init__(self, journal, approval, adapter, consent, *, clock):
+    def __init__(self, journal, approval, adapter, consent, *, clock, inspection=None):
         if (type(approval) is not MaintenanceApproval or type(consent) is not RolloutConsent
                 or consent.journal is not journal or approval.plan_fingerprint != journal.fingerprint):
             raise AdminRolloutError('Setup controller unavailable')
+        if inspection is not None and not callable(inspection):raise AdminRolloutError('Invalid inspection provider')
+        self._inspection,self._clock=inspection,clock
         self.journal, self.approval, self.consent = journal, approval, consent
         # Mandatory durable consent here: never fall back to the older internal
         # memory-only executor contract when storage is unavailable.
@@ -66,6 +71,37 @@ class RolloutAdminController:
                 return report
         except Exception:
             raise AdminRolloutError('Setup review unavailable') from None
+
+    def inspect(self, *, actor_id):
+        """Fresh server-bound read, never approval, stored verification or rollout."""
+        self._actor(actor_id)
+        try:
+            with self.journal.lock:
+                if self._inspection is None:raise ValueError()
+                started=self._clock();value=self._inspection();now=self._clock()
+                if (any(type(v) not in (int,float) or not math.isfinite(v) for v in (started,now))
+                        or started<0 or not 0<=now-started<=30 or type(value) is not dict
+                        or value.get('result')!='rollout_review_collected'
+                        or type(value.get('observed_at')) is not int
+                        or not math.floor(started)<=value['observed_at']<=now
+                        or value.get('execution_authorized') is not False
+                        or type(value.get('components')) is not dict
+                        or set(value['components'])!=set(self.journal.spec['bindings'])):raise ValueError()
+                rows=[]
+                for role,binding in self.journal.spec['bindings'].items():
+                    item=value['components'][role];inventory=item['inventory']
+                    installed,offered=inventory['installed_version'],inventory['store_version']
+                    if (any(type(v) is not str or re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.+\-]{0,63}',v) is None for v in (installed,offered))
+                            or type(inventory['available']) is not bool
+                            or type(item['configuration_digest']) is not str
+                            or re.fullmatch('[a-f0-9]{64}',item['configuration_digest']) is None):raise ValueError()
+                    rows.append(dict(component=role,installed_version=installed,store_version=offered,
+                        available=inventory['available'],configuration_matches_review=item['configuration_digest']==binding['configuration_digest']))
+                return dict(result='installation_inspection',observed_at=value['observed_at'],components=rows,
+                    execution_authorized=False,cloud_acceptance_verified=False,
+                    fresh_execution_checks_required=True)
+        except Exception:
+            raise AdminRolloutError('Installation inspection unavailable') from None
 
     def dispatch(self, action, request, *, actor_id):
         """One explicit admin action; no background resume, retries or renewal.

@@ -36,7 +36,7 @@ class WorkerTests(unittest.TestCase):
         for role in roles:
             features={} if role=='gateway' else dict.fromkeys(FEATURES,True)
             catalog=recovery_inventory(role,features,'a'*64)
-            required[role]={'data/'+path:dict(size=1,sha256='b'*64) for path in catalog['inventory']}
+            required[role]={'data/'+path:dict(size=1,sha256='b'*64,uid=item['owner']) for path,item in catalog['inventory'].items()}
         report=dict(result='bound_archive_read_verified',source_authenticated=False,recovery_verified=False,
                     execution_authorized=False,plaintext_written=False,required_content_verified=True,
                     components={role:dict(required_files_verified=len(required[role]),required_absences_verified=0,

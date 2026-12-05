@@ -118,3 +118,11 @@ now closes the synthetic DB, confirms sidecar absence, and invokes the actual
 Python image verifier. That new interoperation run is pending. This does not
 validate a restored device JID, live connection, future schema or reaction-table
 semantics; those remain separate requirements.
+
+
+Fresh approved source aggregation now binds each present archive requirement to
+its reviewed source-owner UID. The source worker already checks that UID while
+hashing; archive verification additionally requires the same numeric UID in the
+tar member. Missing/absent files are not assigned invented ownership. The encrypted
+fixture includes a matching-hash wrong-owner negative. This does not establish
+restored GID/parent-directory behavior or an actual restoration.

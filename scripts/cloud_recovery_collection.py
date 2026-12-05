@@ -8,7 +8,7 @@ import threading
 import time
 
 from cloud_account_observation import ROLES, _hex
-from cloud_recovery_inventory import bind_sqlite_checks
+from cloud_recovery_inventory import bind_sqlite_checks, bind_owner_checks
 from cloud_recovery_transport import RecoveryClient
 
 
@@ -77,6 +77,7 @@ class RecoveryCollection:
             if cycles() != before: raise ValueError()
             result = bind_sqlite_checks(manifests,
                 {role: client._sqlite_paths for role,client in self._clients.items()})
+            result = bind_owner_checks(result,{role:client._inventory for role,client in self._clients.items()})
             check()
         except Exception:
             failed = True

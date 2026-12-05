@@ -49,3 +49,19 @@ def bind_sqlite_checks(manifest,reviewed_paths):
             if any(value[role].get(key+suffix)!={'absent':True} for suffix in ('-wal','-shm','-journal')):raise ValueError()
             if value[role][key]!={'absent':True}:value[role][key]['sqlite']=True
     return _required_files(value)
+
+
+def bind_owner_checks(manifest,inventories):
+    """Bind present archive members to the same reviewed source owner UIDs."""
+    from cloud_account_observation import ROLES
+    from cloud_backup_archive import _required_files
+    value=_required_files(manifest)
+    if value is None or type(inventories) is not dict or set(inventories)!=set(ROLES):raise ValueError()
+    for role,inventory in inventories.items():
+        if type(inventory) is not dict or set(value[role])!={'data/'+p for p in inventory}:raise ValueError()
+        for path,source in inventory.items():
+            uid=source['owner']
+            if type(uid) is not int or not 0<=uid<=2147483647:raise ValueError()
+            if value[role]['data/'+path].get('absent') is not True:
+                value[role]['data/'+path]['uid']=uid
+    return _required_files(value)

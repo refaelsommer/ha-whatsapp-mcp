@@ -58,6 +58,13 @@ class RequiredContentTests(unittest.TestCase):
             value=self.manifest();value['person-a']['data/session.db']=facts
             with self.assertRaises(ValueError):_required_files(value)
 
+    def test_optional_expected_uid_is_numeric_and_copied(self):
+        value=self.manifest();value['person-a']['data/session.db']['uid']=65532
+        self.assertEqual(_required_files(value),value)
+        for uid in (True,-1,2147483648,'65532',None):
+            value['person-a']['data/session.db']['uid']=uid
+            with self.assertRaises(ValueError):_required_files(value)
+
     def test_empty_missing_foreign_and_oversized_rosters_rejected(self):
         for value in ({},dict(self.manifest(),other={}),dict(self.manifest(),**{'person-a':{}}),
                       {role:{'data/'+str(i):dict(size=0,sha256='a'*64) for i in range(100)} for role in COMPONENTS}):

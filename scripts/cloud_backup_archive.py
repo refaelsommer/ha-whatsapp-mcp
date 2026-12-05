@@ -61,8 +61,9 @@ def _required_files(value):
                     or any(part in ('','.','..') for part in name.split('/'))
                     or type(item) is not dict):raise ValueError()
             absent=set(item)=={'absent'} and item['absent'] is True
-            if not absent and (set(item) not in ({'size','sha256'},{'size','sha256','sqlite'})
+            if not absent and (not {'size','sha256'} <= set(item) or not set(item) <= {'size','sha256','sqlite','uid'}
                     or ('sqlite' in item and item['sqlite'] is not True)
+                    or ('uid' in item and (type(item['uid']) is not int or not 0<=item['uid']<=2147483647))
                     or type(item['size']) is not int or not 0<=item['size']<=2**40
                     or type(item['sha256']) is not str
                     or re.fullmatch('[a-f0-9]{64}',item['sha256']) is None):raise ValueError()
@@ -206,6 +207,7 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
                                     if expected is not None:
                                         if part.size!=expected['size']:raise ValueError()
                                         _required_permissions(key,part.mode)
+                                        if 'uid' in expected and (type(part.uid) is not int or part.uid!=expected['uid']):raise ValueError()
                                     digest=hashlib.sha256() if expected is not None else None
                                     sqlite_data=bytearray() if expected is not None and expected.get('sqlite') is True else None
                                     with inner.extractfile(part) as content:

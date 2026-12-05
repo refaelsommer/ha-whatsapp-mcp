@@ -259,6 +259,13 @@ def main():
         alias.unlink()
         permission_path=root/'bad-permissions.tar'
         permission_required={role:{'data/fixture.bin':dict(size=len(payload),sha256=hashlib.sha256(payload).hexdigest())} for role in ROLES}
+        create(permission_path,payload,protected=True,compressed=True)
+        owned=copy.deepcopy(permission_required)
+        for role in ROLES:owned[role]['data/fixture.bin']['uid']=0
+        verify(permission_path,password=PASSWORD,required_files=owned)
+        owned['person-b']['data/fixture.bin']['uid']=65532
+        denied(permission_path,password=PASSWORD,required_files=owned)
+        print('Required archive owner UID: matching bytes with wrong numeric owner denied PASS')
         for bad_mode in (0o644,0o660,0o700,0o4600,0o000):
             create(permission_path,payload,protected=True,compressed=True,file_mode=bad_mode)
             denied(permission_path,password=PASSWORD,required_files=permission_required)

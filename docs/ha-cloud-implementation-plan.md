@@ -8198,3 +8198,23 @@ also passed. The current-status summaries now distinguish newer unpublished
 recovery source from the older image bundle and record the actual latest full-suite
 scope. Final restore/preflight/installer and production acceptance remain open.
 No live changes or HA notifications occurred.
+
+
+### Reviewed source-to-archive owner UID binding
+
+Recovery aggregation now adds expected numeric owner UIDs from each independently
+reviewed client inventory after fresh source collection. Required manifests retain
+strict numeric bounds and copying. Archive members must match a supplied UID as
+well as hash, size, private/public mode and selected SQLite checks. Source worker
+ownership checks were already enforced; no live ownership is modified. Optional
+absences remain absences. Existing generic content-only verifier callers retain
+explicitly weaker evidence when no UID requirement is supplied.
+
+Eight manifest/permission, seven collection and six approved-source tests pass;
+eight worker tests pass/one Linux skip, including full inventory+UIDs+maximum
+Unicode password fitting the private 64 KiB bound. Two package tests pass. Added
+an encrypted matching-hash wrong-UID native negative; execution pending. Managed
+archive run `47500698933` passed both architectures and explicitly confirms all
+six formats and foreign-account denial (`/tmp/wa-managed-archive-native.log`).
+Actual restore/directory identity, final preflight/activation and production
+acceptance remain open. No live changes or HA notifications occurred.

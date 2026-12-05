@@ -3939,7 +3939,8 @@ or permission expanded by that profile derivation.
 
 Generated account/gateway assembly and inventory tests pass locally. The non-root
 provisioning/open boundary passes locally; eight root TLS/filesystem/service tests
-require the native ARM64/AMD64 fixture and remain pending. Full regression for
-this extension is also pending. The service is packaged but not automatically
+require the native ARM64/AMD64 fixture. Full local regression passed: 868 tests,
+823 passed and 45 platform/root skips. Native run `47484075171` is validating
+source `e2fbb7f32b65ad84887f5b1444cdd35cd1ff75d4`; its results remain pending. The service is packaged but not automatically
 activated: trusted startup service ownership, HA credential distribution/current
 authorizer composition and an owner-approved installation remain required.

@@ -96,9 +96,58 @@ class ReviewBootstrapTests(unittest.TestCase):
         self.assertEqual(path.read_bytes(),raw)
         path.chmod(0o644)
         with self.assertRaises(ValueError):self.load()
+
         self.assertEqual(path.stat().st_mode&0o777,0o644)
         path.chmod(0o600);saved=path.with_name('saved.json');path.rename(saved);path.symlink_to(saved)
         with self.assertRaises(ValueError):self.load()
+
+    def maintenance_fixture(self):
+        import copy
+        from dataclasses import asdict
+        from cloud_rollout_executor import MaintenanceApproval
+        target=next(b for b in json.loads(inspection.CATALOG.read_text())['bundles'] if b['id']==self.snapshot['target_bundle'])
+        config=copy.deepcopy(self.config)
+        for role in config['expected_bundles']:
+            config['expected_bundles'][role]=target['id'];config['expected_profiles'][role]='b'*64
+            config['docker_reviewed']['bindings'][role]['image_id']=target['components'][role]['config_digests']['arm64']
+        path=self.private/'target'
+        digest=inspection.initialize_inspection_configuration(path,config,snapshot=self.snapshot,bindings=self.bindings,platform='arm64')
+        bootstrap.initialize_review_bootstrap(self.path,**self.args,inspection_target_directory=path,inspection_target_digest=digest)
+        review=self.load()
+        for name in ('callbacks','recovery'):(self.private/name).mkdir(mode=0o700)
+        proposal=MaintenanceApproval('fixture_maintenance',review['approval'].plan_fingerprint,'fixture_backup',900,1500,True)
+        document=dict(version=1,plan_fingerprint=proposal.plan_fingerprint,approval=asdict(proposal),
+            standby_private_directory=str(self.private/'callbacks'),recovery_setup_directory=str(self.private/'recovery'),
+            recovery_other_tokens=['o'*32],backup=dict(token='s'*32,password='synthetic-password',
+                backup_slug='fixture_backup',location=None,created_after=1,created_before=2))
+        return review,document,self.private/'maintenance'
+
+    def test_private_maintenance_restart_preserves_window_and_never_records_consent(self):
+        review,document,path=self.maintenance_fixture()
+        before=(self.journal/'rollout.sqlite3').read_bytes()
+        digest=bootstrap.initialize_maintenance_configuration(path,document,review_bindings=review)
+        loaded=bootstrap.load_maintenance_configuration(path,digest,review_bindings=review)
+        self.assertTrue(loaded['maintenance_executor']);self.assertEqual(loaded['approval'].expires,1500)
+        self.assertEqual(loaded['approval'].starts,900);self.assertIsNone(loaded['observe']);self.assertIsNone(loaded['preflight'])
+        self.assertEqual(loaded['backup_configuration']['bindings'],{r:dict(slug=b['slug'],version=self.snapshot['components'][r]['installed_version']) for r,b in self.bindings.items()})
+        self.assertEqual((self.journal/'rollout.sqlite3').read_bytes(),before)
+        self.assertFalse(self.load()['approval'].enabled)  # Review bootstrap remains disabled.
+        self.assertEqual((path/'maintenance.json').stat().st_mode&0o777,0o600)
+        self.supervisor.assert_not_called();self.preserve.assert_not_called()
+        with self.assertRaises(ValueError):bootstrap.initialize_maintenance_configuration(path,document,review_bindings=review)
+        changed=json.loads((path/'maintenance.json').read_text());changed['approval']['expires']=1600
+        (path/'maintenance.json').write_text(json.dumps(changed))
+        with self.assertRaises(ValueError):bootstrap.load_maintenance_configuration(path,digest,review_bindings=review)
+
+    def test_maintenance_wrong_plan_or_backup_denied_before_write(self):
+        import copy
+        review,document,path=self.maintenance_fixture()
+        for changed in (dict(document,plan_fingerprint='f'*64),dict(document,unexpected=True)):
+            with self.assertRaises(ValueError):bootstrap.initialize_maintenance_configuration(path,changed,review_bindings=review)
+            self.assertFalse(path.exists())
+        changed=copy.deepcopy(document);changed['backup']['backup_slug']='other'
+        with self.assertRaises(ValueError):bootstrap.initialize_maintenance_configuration(path,changed,review_bindings=review)
+        self.assertFalse(path.exists())
 
     def test_non_private_or_writable_parent_and_active_journal_rejected(self):
         self.root.chmod(0o777)

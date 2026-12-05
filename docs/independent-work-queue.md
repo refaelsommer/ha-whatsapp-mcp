@@ -7,6 +7,20 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Private maintenance configuration can now be written exclusively and loaded
+  under a separate hash pin. It retains an exact approval proposal/window,
+  validates the saved plan and both inspection pins, derives installed backup
+  bindings, and supplies explicit maintenance initializer kwargs. It records no
+  consent, never refreshes expiry, leaves the review bootstrap disabled and does
+  no network I/O. Eleven local bootstrap/build tests passed. Automatic HA entry
+  selection, provider provisioning and approved resume remain unfinished.
+- Executor evidence native run `47527062942` at `c2def23` passed both architectures;
+  logs confirm missing/stale/foreign evidence rejection. Log:
+  `/tmp/wa-executor-evidence-native-pass.log`.
+- Explicit HA executor run `47527236827` at `69e27a8` passed ARM64 and AMD64.
+  Both logs confirm actual HA startup wiring and the newly included standalone
+  executor held-readiness sequence, preserving preflight and false cloud
+  acceptance: `/tmp/wa-explicit-ha-executor-native-pass.log`.
 - Maintenance startup now reuses the inspection-owned preservation collector for
   recovery when omitted, rejecting a competing object. This removes duplicate
   object wiring for persisted activation and binds backup/inspection to the same

@@ -1326,6 +1326,29 @@ ensures backup collection and rollout inspection use the same account sources.
 It does not infer recovery endpoints, device identities or credentials; those
 remain explicitly provisioned and independently validated.
 
+Private restart preparation is available through
+`initialize_maintenance_configuration(directory, document, review_bindings=...)`
+and `load_maintenance_configuration(directory, expected_digest, review_bindings=...)`.
+First load the unchanged, disabled version-2 review bootstrap. The maintenance
+document has exactly `version: 1`, `plan_fingerprint`, `approval`,
+`standby_private_directory`, `recovery_setup_directory`, `recovery_other_tokens`
+and `backup`. `approval` uses the exact `MaintenanceApproval` fields, including
+the fixed start/expiry and recovery reference. `backup` contains only `token`,
+`password`, `backup_slug`, `location`, `created_after`, `created_before`; installed
+role/slug/version bindings are derived from the saved plan, never supplied twice.
+Provider directories must already exist privately. Both inspection pins and their
+source/target relationship are revalidated before writing or loading.
+
+Provisioning exclusively creates a mode-0700 directory and mode-0600
+`maintenance.json`, returning only a SHA-256 pin to store separately. Existing or
+partial state is retained for review; no overwrite or repair occurs. This file
+contains credentials: never commit it, log it, paste it to Dot or print the loaded
+initializer kwargs. Loading preserves the exact stored window, records no consent,
+starts no listener and performs no network calls. Expired proposals stay expired;
+owner consent and all runtime checks remain required. The original review
+bootstrap remains disabled. Automatic HA config-entry selection of this record
+is not implemented yet; these APIs prepare trusted private startup only.
+
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.
 Pass the original `inspection_directory`/`inspection_digest` and the target

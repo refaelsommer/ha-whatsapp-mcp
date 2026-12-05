@@ -12,6 +12,7 @@ from cloud_observation_provision import initialize_observation
 from cloud_protected_inventory import observation_profile
 from cloud_standby_request import StandbyRequestError
 from cloud_standby_service import initialize_standby, open_standby
+from cloud_standby_callback_config import initialize_parent_callback, load_parent_callback
 from cloud_standby_transport import StandbyClient, StandbyTransport
 
 
@@ -21,6 +22,8 @@ class StandbyServiceBoundaryTests(unittest.TestCase):
             authorize=Mock()
             with self.assertRaises(StandbyRequestError):initialize_standby(directory,'gateway',bind_host='127.0.0.1',bind_port=9444,certificate=b'private',private_key=b'private')
             with self.assertRaises(StandbyRequestError):open_standby(directory,'gateway','a'*64,{},authorize)
+            with self.assertRaises(StandbyRequestError):load_parent_callback(directory,'gateway','a'*64,{})
+            with self.assertRaises(StandbyRequestError):initialize_parent_callback(directory,'gateway',url='https://127.0.0.1:9445/internal/standby-consent',ca_pem=b'invalid',callback_token='c'*64)
             authorize.assert_not_called();self.assertEqual(list(Path(directory).iterdir()),[])
 
 
@@ -140,3 +143,75 @@ class StandbyServiceTests(unittest.TestCase):
         service=open_standby(root,'person-a','a'*64,features,Mock());self.addCleanup(service.close)
         with self.assertRaises(StandbyRequestError):self.client(root,'person-a',service,artifact='b'*64).identity()
         with self.assertRaises(StandbyRequestError):self.client(root,'person-a',service,features=dict(features,tls=True)).identity()
+
+    def callback_args(self):
+        return dict(url='https://127.0.0.1:9445/internal/standby-consent',
+                    ca_pem=self.tls['certificate'],callback_token='c'*64)
+
+    def test_callback_private_configuration_all_roles_without_network(self):
+        for role in ('person-a','person-b','gateway'):
+            root,_=self.provision(role)
+            with patch('socket.socket',side_effect=AssertionError('configuration must not connect')):
+                self.assertIsNone(load_parent_callback(root,role,'a'*64,self.features(role)))
+                self.assertIsNone(initialize_parent_callback(root,role,**self.callback_args()))
+                client=load_parent_callback(root,role,'a'*64,self.features(role))
+            expected=observation_profile(role,self.features(role),'a'*64,root_owner=0,
+                                         traversable_directories=True)['profile_digest']
+            self.assertEqual(client._account,role);self.assertEqual(client._profile,expected)
+            for name in ('callback.json','callback-ca.pem'):
+                self.assertEqual((root/'cloud-standby'/name).stat().st_mode&0o777,0o600)
+            before={p.name:p.read_bytes() for p in (root/'cloud-standby').iterdir()}
+            with self.assertRaises(StandbyRequestError):initialize_parent_callback(root,role,**self.callback_args())
+            self.assertEqual(before,{p.name:p.read_bytes() for p in (root/'cloud-standby').iterdir()})
+
+    def test_callback_invalid_credentials_endpoint_and_ca_do_not_write(self):
+        root,_=self.provision();args=self.callback_args()
+        tokens=[json.loads((root/f'{folder}/service.json').read_bytes())['token']
+                for folder in ('cloud-standby','cloud-observation')]
+        for changes in [dict(callback_token=t) for t in tokens]+[
+                dict(url='https://example.com/internal/standby-consent'),dict(ca_pem=b'invalid'),
+                dict(url='http://127.0.0.1:9445/internal/standby-consent')]:
+            with self.assertRaises(StandbyRequestError):initialize_parent_callback(root,'gateway',**dict(args,**changes))
+            self.assertFalse((root/'cloud-standby/callback.json').exists())
+            self.assertFalse((root/'cloud-standby/callback-ca.pem').exists())
+
+    def test_callback_interrupted_write_retains_nonready_state(self):
+        root,_=self.provision()
+        from cloud_standby_callback_config import _write
+        def interrupted(path,data):
+            if path.name=='callback.json':raise OSError('fixture interrupted')
+            _write(path,data)
+        with patch('cloud_standby_callback_config._write',side_effect=interrupted):
+            with self.assertRaises(StandbyRequestError):initialize_parent_callback(root,'gateway',**self.callback_args())
+        self.assertTrue((root/'cloud-standby/callback-ca.pem').exists())
+        self.assertFalse((root/'cloud-standby/callback.json').exists())
+        with self.assertRaises(StandbyRequestError):load_parent_callback(root,'gateway','a'*64,{})
+        with self.assertRaises(StandbyRequestError):initialize_parent_callback(root,'gateway',**self.callback_args())
+
+    def test_callback_private_files_and_account_are_checked(self):
+        root,_=self.provision();initialize_parent_callback(root,'gateway',**self.callback_args())
+        path=root/'cloud-standby/callback.json';original=path.read_bytes()
+        wrong=json.loads(original);wrong['account']='person-a';path.write_text(json.dumps(wrong))
+        with self.assertRaises(StandbyRequestError):load_parent_callback(root,'gateway','a'*64,{})
+        path.write_bytes(original);path.chmod(0o644)
+        with self.assertRaises(StandbyRequestError):load_parent_callback(root,'gateway','a'*64,{})
+        path.chmod(0o600);saved=path.with_name('saved-callback.json');path.rename(saved);path.symlink_to(saved)
+        with self.assertRaises(StandbyRequestError):load_parent_callback(root,'gateway','a'*64,{})
+        path.unlink();os.link(saved,path)
+        with self.assertRaises(StandbyRequestError):load_parent_callback(root,'gateway','a'*64,{})
+
+    def test_callback_configuration_drift_during_load_is_denied(self):
+        root,_=self.provision();initialize_parent_callback(root,'gateway',**self.callback_args())
+        from cloud_standby_callback_config import _binding
+        def changed(*args):
+            result=_binding(*args)
+            path=root/'cloud-standby/callback.json';value=json.loads(path.read_bytes())
+            value['token']='d'*64;path.write_text(json.dumps(value))
+            return result
+        with patch('cloud_standby_callback_config._binding',side_effect=changed):
+            with self.assertRaises(StandbyRequestError):load_parent_callback(root,'gateway','a'*64,{})
+
+    def test_callback_account_requires_managed_startup(self):
+        root,_=self.provision('person-a');initialize_parent_callback(root,'person-a',**self.callback_args())
+        with self.assertRaises(StandbyRequestError):
+            load_parent_callback(root,'person-a','a'*64,dict(self.features('person-a'),managed=False))

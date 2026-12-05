@@ -61,11 +61,11 @@ class ManagedEntrypointTests(unittest.TestCase):
             handlers={}
             request=module.threading.Event() if standby else None
             requests=status=None
-            if standby in ('owned','owned_failure','owned_bad','service','service_lost','service_startup'):
+            if standby in ('owned','owned_failure','owned_bad','service','service_lost','service_startup','persisted_service'):
                 profile=observation_profile('person-'+account,binding['features'],'b'*64,root_owner=0,traversable_directories=True)['profile_digest']
                 requests,status=accepted_standby('person-'+account,'b'*64 if standby=='owned_bad' else profile)
                 request=requests.event
-            service_mode=isinstance(standby,str) and standby.startswith('service')
+            service_mode=isinstance(standby,str) and (standby.startswith('service') or standby=='persisted_service')
             server=Mock();service=StandbyService(server,requests) if service_mode else None
             authorize=Mock(return_value=True)
             if standby=='service_lost':
@@ -105,6 +105,7 @@ class ManagedEntrypointTests(unittest.TestCase):
                  'slack_webhook':'https://hooks.slack.com/services/T/B/fixture'}
             with patch.dict(os.environ,{'HA_DOT_MAINTENANCE_ENABLED':'true' if enabled else 'false'}), \
                  patch.object(module,'options',return_value=cfg), \
+                 patch.object(module,'load_parent_callback',return_value=authorize if standby=='persisted_service' else None) as callback_loader, \
                  patch.object(module,'load_startup_binding',return_value=binding if observation_mode=='persisted' else None) as loader, \
                  patch.object(module,'configure_cloud',return_value=True), \
                  patch.object(module,'configure_download',return_value=True), \
@@ -140,7 +141,7 @@ class ManagedEntrypointTests(unittest.TestCase):
                     return
                 kwargs=dict(observation_binding=None if observation_mode=='persisted' else binding,
                             standby_requested=None if requests else request,standby_requests=None if service_mode else requests,
-                            standby_authorize=authorize if service_mode else None)
+                            standby_authorize=authorize if service_mode and standby!='persisted_service' else None)
                 if standby=='service_startup':
                     with self.assertRaises(StandbyRequestError):module.main(**kwargs)
                     spawn.assert_not_called();controller_factory.assert_not_called();authorize.assert_not_called()
@@ -161,6 +162,9 @@ class ManagedEntrypointTests(unittest.TestCase):
                     owner.close.assert_not_called()
                     return
                 self.assertEqual(module.main(**kwargs),0)
+                if standby=='persisted_service':
+                    callback_loader.assert_called_once_with(data,'person-'+account,'b'*64,binding['features'])
+                elif service_mode:callback_loader.assert_not_called()
                 if service_mode:
                     standby_factory.assert_called_once_with(data,'person-'+account,'b'*64,binding['features'],authorize)
                     server.close.assert_called_once();authorize.assert_not_called()
@@ -210,7 +214,7 @@ class ManagedEntrypointTests(unittest.TestCase):
 
     def test_generated_accounts_publish_hold_only_after_lifecycle_acknowledgement(self):
         for account in ('a','b'):
-            for mode in ('owned','owned_failure','owned_bad','service','service_lost','service_startup'):
+            for mode in ('owned','owned_failure','owned_bad','service','service_lost','service_startup','persisted_service'):
                 self.run_parent(account,observation_mode='enabled',standby=mode)
 
     def test_explicit_observation_binding_lifecycle_for_both_accounts(self):

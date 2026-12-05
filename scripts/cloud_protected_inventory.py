@@ -29,7 +29,8 @@ def source_inventory(account,features):
         add(alias,'cloud-observation/'+name,0,False)
     add('observation_status','cloud-maintenance/observation/credentials.json',65532,False)
     for alias,name in (('standby_config','service.json'),('standby_certificate','tls-cert.pem'),
-                       ('standby_tls_key','tls-key.pem')):
+                       ('standby_tls_key','tls-key.pem'),('standby_callback','callback.json'),
+                       ('standby_callback_ca','callback-ca.pem')):
         add(alias,'cloud-standby/'+name,0,False)
 
     if account=='gateway':

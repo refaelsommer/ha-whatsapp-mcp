@@ -54,6 +54,7 @@ class SetupCandidateTests(unittest.TestCase):
                          [('tunnel_id','tunnel_'+a*32),('runtime_key','PRIVATE_'+a)]}
                 binding=dict(version=1,account='gateway',artifact_digest='a'*64,features={})
                 with ExitStack() as stack:
+                    stack.enter_context(patch.object(module,'load_parent_callback',return_value=None))
                     stack.enter_context(patch.object(module.Path,'read_text',return_value=json.dumps(options)))
                     stack.enter_context(patch.object(module.signal,'signal'))
                     stack.enter_context(patch.object(module,'wait_for_server'))
@@ -81,7 +82,7 @@ class SetupCandidateTests(unittest.TestCase):
 
     def test_generated_gateway_standby_waits_without_restarting_routes(self):
         for panel_enabled in (False,True):
-            for lost in (False,True,'binding','service','service_lost','service_startup'):
+            for lost in (False,True,'binding','service','service_lost','service_startup','persisted_service'):
                 with tempfile.TemporaryDirectory() as directory:
                     output=Path(directory)/'gateway';prepare_gateway(Path(__file__).parents[1],output,setup_panel=panel_enabled)
                     spec=importlib.util.spec_from_file_location('standby_gateway_fixture',output/'run.py')
@@ -93,7 +94,7 @@ class SetupCandidateTests(unittest.TestCase):
                     requests,status=accepted_standby('gateway','a'*64 if lost=='binding' else profile)
                     request=requests.event;handlers={};children=[];held=[]
                     owner=Mock();panel=Mock()
-                    service_mode=isinstance(lost,str) and lost.startswith('service')
+                    service_mode=isinstance(lost,str) and (lost.startswith('service') or lost=='persisted_service')
                     server=Mock();service=StandbyService(server,requests);authorize=Mock(return_value=True)
                     def service_check():
                         if held and lost=='service_lost':raise StandbyRequestError('fixture listener lost')
@@ -117,6 +118,7 @@ class SetupCandidateTests(unittest.TestCase):
                         with self.assertRaises(StandbyRequestError):status()
                     owner.close.side_effect=closing
                     with ExitStack() as stack:
+                        callback_loader=stack.enter_context(patch.object(module,'load_parent_callback',return_value=authorize if lost=='persisted_service' else None))
                         stack.enter_context(patch.object(module.Path,'read_text',return_value=json.dumps(options)))
                         stack.enter_context(patch.object(module.signal,'signal',side_effect=lambda key,fn:handlers.__setitem__(key,fn)))
                         stack.enter_context(patch.object(module,'wait_for_server'))
@@ -129,7 +131,7 @@ class SetupCandidateTests(unittest.TestCase):
                             stack.enter_context(patch.object(module,'SetupChild',return_value=panel))
                             stack.enter_context(patch.object(module,'check_private_storage'))
                         kwargs=dict(observation_binding=binding,standby_requests=None if service_mode else requests,
-                                    standby_authorize=authorize if service_mode else None)
+                                    standby_authorize=authorize if service_mode and lost!='persisted_service' else None)
                         if lost=='service_startup':
                             self.assertEqual(module.main(**kwargs),1)
                             spawn.assert_not_called();authorize.assert_not_called()
@@ -142,6 +144,9 @@ class SetupCandidateTests(unittest.TestCase):
                         if lost is True or lost=='service_lost':
                             with self.assertRaises((MaintenanceError,StandbyRequestError)):module.main(**kwargs)
                         else:self.assertEqual(module.main(**kwargs),0)
+                        if lost=='persisted_service':
+                            callback_loader.assert_called_once_with(Path('/data'),'gateway','a'*64,{})
+                        elif service_mode:callback_loader.assert_not_called()
                         if service_mode:
                             opener.assert_called_once_with(Path('/data'),'gateway','a'*64,{},authorize)
                             server.close.assert_called_once();authorize.assert_not_called()

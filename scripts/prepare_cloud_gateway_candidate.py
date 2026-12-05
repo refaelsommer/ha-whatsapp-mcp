@@ -68,7 +68,7 @@ def prepare_gateway(repo, output, *, setup_panel=False):
     observer_files = ('gateway_observation.py','maintenance_supervisor.py','maintenance_daemon.py','private_child.py')
     observer_scripts = ('cloud_maintenance_gate.py','cloud_maintenance_client.py','cloud_maintenance_config.py',
         'cloud_maintenance_rpc.py','cloud_maintenance_controller.py','cloud_maintenance_provision.py',
-        'cloud_maintenance_status.py','cloud_maintenance_status_config.py','cloud_standby_request.py', 'cloud_standby_transport.py', 'cloud_standby_service.py', 'cloud_standby_authorization.py', 'cloud_observation_provision.py','cloud_account_observation.py',
+        'cloud_maintenance_status.py','cloud_maintenance_status_config.py','cloud_standby_request.py', 'cloud_standby_transport.py', 'cloud_standby_service.py', 'cloud_standby_authorization.py', 'cloud_standby_callback_config.py', 'cloud_observation_provision.py','cloud_account_observation.py',
         'cloud_observation_server.py','cloud_observation_transport.py','cloud_observation_service.py',
         'cloud_observation_startup.py','cloud_account_state_reader.py','cloud_protected_inventory.py','cloud_protected_files.py')
     for name in observer_files:shutil.copy(repo/'candidates'/name,output/name)

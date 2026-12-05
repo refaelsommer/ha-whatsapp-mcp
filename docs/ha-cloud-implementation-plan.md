@@ -35,7 +35,7 @@ Historical entries below retain their original dates and do not renew grants.
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
 | Operator preservation source | Explicit source inventories, private-file HMAC reader, bound Supervisor snapshots, two-pass drift checks and private-stdin operator command. Full synthetic file-to-journal pipeline passed both architectures in `47441785459`; command implementation run `47442373200` passed; expanded private-stdin/key entry-point run `47442672862` passed both architectures. | Exact deployed source/profile/root bindings, actual private state and source authenticity, maintenance/recovery/health evidence and trusted rollout integration. No operator command has run against live HA. |
 | Managed-runtime candidate | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest full local Python suite: 898 total, 853 passed and 45 Linux/root fixture skips; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Approved cutover, managed activation and actual Pi/runtime coverage before claiming a held live barrier. Included in published 0.1.34 candidates; activation remains default-off. |
-| HA admin review candidate | Maintenance panel supports explicit review/status/inspection and owner approval, revocation, step execution and reconciliation through a server-bound coordinator. Inspection displays versions, configuration comparison and auto-update blockers. Owner-only standby preparation and read-only per-role status are now included; matching server/panel schemas are required. Desktop/mobile synthetic checks and native HA bridge/packaging run `47482489011` passed on both architectures. Parent lifecycle binding also passed native run `47483070905`; private standby TLS passed `47483643458`. Private service provisioning and corrected profile binding passed `47484075171`. Parent-owned listener startup passed `47484543546`; independent committed-consent reading passed `47485072129`. Authenticated callback transport passed `47485567680`; operator-owned callback startup/cleanup is newer source awaiting native validation. | Trusted integration bootstrap/provider wiring, actual HA registration and UI acceptance, and approved deployment. Source implementation is not an installed setup experience. |
+| HA admin review candidate | Maintenance panel supports explicit review/status/inspection and owner approval, revocation, step execution and reconciliation through a server-bound coordinator. Inspection displays versions, configuration comparison and auto-update blockers. Owner-only standby preparation and read-only per-role status are now included; matching server/panel schemas are required. Desktop/mobile synthetic checks and native HA bridge/packaging run `47482489011` passed on both architectures. Parent lifecycle binding also passed native run `47483070905`; private standby TLS passed `47483643458`. Private service provisioning and corrected profile binding passed `47484075171`. Parent-owned listener startup passed `47484543546`; independent committed-consent reading passed `47485072129`. Authenticated callback transport passed `47485567680`; operator-owned callback startup/cleanup passed native run `47486320244`. | Trusted integration bootstrap/provider wiring, actual HA registration and UI acceptance, and approved deployment. Source implementation is not an installed setup experience. |
 | Optional setup panel source | Explicit candidate-only ingress profile; fixed generic route view; supervised UID/GID 65531 with no supplementary groups/effective capabilities; private data/options prerequisite. Native identity run `47438218861`, storage-prerequisite run `47438620216` and actual private-file denial probe `47438969624` passed both architectures. | Trusted full setup observations, external coordinator/consent wiring and actual HA provisioning/ingress acceptance. No panel image published or installed. |
 | Unpublished recovery source | Authenticated ticket origin, bounded correlated inspection, explicit unknown/terminal invocation review, saved exact requests and offline resume command. The preceding native runs through `47427562450` passed; no automatic replay or admission release. | Trusted supervisor/runtime-outcome review, orphan/unattributed ticket procedures, operational recovery UI and actual Pi failure/recovery evidence. |
 | Media/storage | Synthetic round trips, local/native storage and recovery fixtures; historical 35-byte live round trips. | Progressive actual cloud transfer measurements, Pi physical cleanup/resource inspection and approved fault/restart recovery. No two-way 2 GB claim. |
@@ -6411,7 +6411,7 @@ authorizer composition and an owner-approved installation remain required.
 
 Generated A/B and gateway `main` entry points now accept an explicit trusted
 `standby_authorize` callable. It is mutually exclusive with externally supplied
-standby events/handlers. With no callable, behavior stays disabled. Once the
+standby events/handlers. Without an explicit callable or installer-created private callback configuration, behavior stays disabled. Once the
 parent has validated its actual observation/image/features binding, it opens the
 pre-provisioned private service and registers cleanup before worker startup.
 No browser field, HA option or environment variable grants this activation.
@@ -6505,7 +6505,7 @@ module. Two operator-bundle checks pass. Native run `47485567680` passed on ARM6
 `98f0d04e7fecc9f91ebf1d68a4f9ad8d7d67ae1b`, including nested TLS authorization
 for all roles and isolated parent imports without operator journal modules.
 
-The client module is packaged in the generated candidates but remains inactive.
+The client module is packaged in the generated candidates; activation requires an explicit callable or installer-created private callback configuration (see the later provisioning section).
 Trusted startup must establish parent identity, bind/start the operator callback,
 and only then make standby dispatch available. Callback TLS/credential provisioning,
 private configuration distribution, HA lifecycle/reader composition and explicit
@@ -6543,11 +6543,48 @@ standby before intent creation on readiness failure. Two package checks pass.
 Extended real-HA lifecycle fixtures cover explicit startup without consent/sends,
 partial failure, cancellation during callback startup and retained failures from
 both startup and registered runtimes. Full local regression passed: 898 tests,
-853 passed and 45 Linux/root skips. Native run `47486320244` is validating source
-`4d4631035940c31af124ee3e3867a055ea841308` on ARM64 and AMD64; results remain
-pending.
+853 passed and 45 Linux/root skips. Native run `47486320244` passed on ARM64 and AMD64 for source
+`4d4631035940c31af124ee3e3867a055ea841308`, including the actual HA callback
+ownership lifecycle marker and 14 callback tests on each architecture.
 
 Trusted certificate/context provisioning, private configuration distribution,
 verified parent identity acquisition and actual HA integration bootstrap remain
 required. Starting listeners is now an explicit lifecycle phase, but no instance
 was configured, installed or started on live HA.
+
+
+## Persisted parent callback configuration — source only
+
+Generated Person A, Person B and gateway parents can now load an installer-created
+callback binding after validating their observation startup binding. The private
+`/data/cloud-standby/callback.json` readiness marker contains exactly `version: 1`,
+`account`, the private IP HTTPS `url` ending `/internal/standby-consent`, and an
+independent `token`. `/data/cloud-standby/callback-ca.pem` pins the operator CA.
+Do not put either credential material or deployment-specific configuration in Git,
+chat, browser forms or logs. The initializer is an internal trusted-installer API,
+not a public MCP tool; user-facing installation/bootstrap remains unfinished.
+
+`initialize_parent_callback` requires existing same-account private observation
+and standby service configuration. It validates the endpoint/CA/token offline,
+writes CA first and JSON last with exclusive private writes, and refuses to
+replace existing or interrupted material. Both files are root-owned mode 0600 in
+the existing mode 0700 standby directory. Independent callback, control and
+observation credentials are required. Configuration drift and unsafe files deny
+loading; incomplete files require operator review rather than automatic repair.
+
+Absent callback files leave startup disabled. Present valid files explicitly
+activate parent listener ownership through the existing cleanup lifecycle;
+invalid or partial files fail startup. Explicit supplied callbacks/events/handlers
+retain precedence. Loading performs no network exchange or consent creation.
+Every new standby request still needs the fresh authenticated operator consent
+check. The client derives its profile from the actual artifact/features, including
+the newly protected callback paths; deploy matching parent/operator profiles.
+
+The generated account and gateway tests cover persisted loading, explicit override
+precedence and service cleanup without contacting WhatsApp. Root-native fixture
+coverage adds offline provisioning/loading for all three roles, rejected credential
+reuse and invalid endpoint/CA, interrupted writes, account/permissions/link checks,
+configuration drift and unmanaged-account rejection. Full local regression passed: 904 tests, 853 passed and 51 Linux/root
+fixture skips. Native results for this new source remain pending. Operator TLS/credential distribution, identity discovery,
+HA bootstrap, owner-approved deployment and production acceptance remain open.
+No live HA changes, permission changes or notifications occurred.

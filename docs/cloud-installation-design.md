@@ -3951,7 +3951,7 @@ authorizer composition and an owner-approved installation remain required.
 
 Generated A/B and gateway `main` entry points now accept an explicit trusted
 `standby_authorize` callable. It is mutually exclusive with externally supplied
-standby events/handlers. With no callable, behavior stays disabled. Once the
+standby events/handlers. Without an explicit callable or installer-created private callback configuration, behavior stays disabled. Once the
 parent has validated its actual observation/image/features binding, it opens the
 pre-provisioned private service and registers cleanup before worker startup.
 No browser field, HA option or environment variable grants this activation.
@@ -4045,7 +4045,7 @@ module. Two operator-bundle checks pass. Native run `47485567680` passed on ARM6
 `98f0d04e7fecc9f91ebf1d68a4f9ad8d7d67ae1b`, including nested TLS authorization
 for all roles and isolated parent imports without operator journal modules.
 
-The client module is packaged in the generated candidates but remains inactive.
+The client module is packaged in the generated candidates; activation requires an explicit callable or installer-created private callback configuration (see the later provisioning section).
 Trusted startup must establish parent identity, bind/start the operator callback,
 and only then make standby dispatch available. Callback TLS/credential provisioning,
 private configuration distribution, HA lifecycle/reader composition and explicit
@@ -4083,11 +4083,17 @@ standby before intent creation on readiness failure. Two package checks pass.
 Extended real-HA lifecycle fixtures cover explicit startup without consent/sends,
 partial failure, cancellation during callback startup and retained failures from
 both startup and registered runtimes. Full local regression passed: 898 tests,
-853 passed and 45 Linux/root skips. Native run `47486320244` is validating source
-`4d4631035940c31af124ee3e3867a055ea841308` on ARM64 and AMD64; results remain
-pending.
+853 passed and 45 Linux/root skips. Native run `47486320244` passed on ARM64 and AMD64 for source
+`4d4631035940c31af124ee3e3867a055ea841308`, including the actual HA callback
+ownership lifecycle marker and 14 callback tests on each architecture.
 
 Trusted certificate/context provisioning, private configuration distribution,
 verified parent identity acquisition and actual HA integration bootstrap remain
 required. Starting listeners is now an explicit lifecycle phase, but no instance
 was configured, installed or started on live HA.
+
+Private parent callback configuration is now implemented in source for all three
+roles. Installer-created root-owned callback/CA files enable startup loading;
+absence disables it and partial/invalid state fails closed. No consent is inferred.
+See [the canonical provisioning section](ha-cloud-implementation-plan.md#persisted-parent-callback-configuration--source-only)
+for schema, ownership, test scope and remaining bootstrap/deployment work.

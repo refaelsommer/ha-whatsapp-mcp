@@ -42,6 +42,23 @@ scope. Discovery alone does not send a test message. Once the owner authorizes
 a test, report the called tool, timestamp, result and receipt; for Drive also
 report original size, SHA-256 and confirmed cleanup. Keep session URLs private.
 
+## Automation grants
+
+The account server enforces approved chats, operations and technical limits.
+Dot enforces each automation’s purpose, triggering event, approved audience,
+freshness, authorship checks, and consent. Before acting, identify the saved
+automation and use its own approval record. A different automation using the same
+chat does not grant this task additional access.
+
+For the cloud automation profile, supply an explicit integer `limit` of 1–20
+to `list_messages`. Stop at the task's verified boundary. For a quoted message,
+pass its same-chat ID and explicitly set `before: 0` and `after: 0` on
+`message_context`. Person B sends require an approved owner invocation, a
+nonempty same-chat `reply_to`, and a 🤖 prefix. Its edit tool stays disabled.
+Person A's text-only edit profile requires an approved edit chat and an
+outgoing, unforwarded text target within the backend edit window. Dot must
+also verify the specific schedule or owner-requested edit authority.
+
 ## Reusing automation approvals
 
 For each automation, bind the account, verified chat, purpose, operation and

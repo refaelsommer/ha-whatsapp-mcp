@@ -140,6 +140,10 @@ func ParseCloudManifest(data []byte, account, revision string, catalog []*mcp.To
 			return nil, invalid
 		}
 		switch grant.ArgumentScope {
+		case "text_edit":
+			if grant.Tool != "edit_message" || account != "person-a" || len(grant.Arguments["chat_jid"]) == 0 {
+				return nil, invalid
+			}
 		case "constrained":
 			if len(grant.Arguments) == 0 {
 				return nil, invalid
@@ -151,7 +155,7 @@ func ParseCloudManifest(data []byte, account, revision string, catalog []*mcp.To
 		default:
 			return nil, invalid
 		}
-		grants = append(grants, CloudGrant{Tool: grant.Tool, StartsAt: grant.StartsAt, ExpiresAt: grant.ExpiresAt, Arguments: grant.Arguments})
+		grants = append(grants, CloudGrant{TextEditOnly: grant.ArgumentScope == "text_edit", Tool: grant.Tool, StartsAt: grant.StartsAt, ExpiresAt: grant.ExpiresAt, Arguments: grant.Arguments})
 	}
 	if _, err := CloudScope(grants, nil); err != nil {
 		return nil, invalid

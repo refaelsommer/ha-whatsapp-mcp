@@ -161,7 +161,7 @@ func newApprovedCloudEndpointJobs(version string, whatsapp WhatsApp, st *store.S
 	if err != nil {
 		return nil, err
 	}
-	scope, err := accountCloudScope(account, grants, clock)
+	scope, err := accountCloudScope(account, grants, clock, st)
 	if err != nil {
 		return nil, err
 	}

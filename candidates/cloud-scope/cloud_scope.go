@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/StephanMeijer/whatsapp-mcp/internal/chatalias"
+	"github.com/StephanMeijer/whatsapp-mcp/internal/store"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -43,14 +44,16 @@ func decodeCloudJSON(raw []byte, target any) error {
 // it must never be inferred from a write-recipient list or a client annotation.
 // This is an additional restriction: upstream validation/authorization still run.
 type CloudGrant struct {
+	TextEditOnly        bool
 	Tool                string
 	StartsAt, ExpiresAt time.Time
 	Arguments           map[string][]json.RawMessage
 }
 
 type compiledCloudGrant struct {
-	start, end time.Time
-	arguments  map[string][]any
+	textEditOnly bool
+	start, end   time.Time
+	arguments    map[string][]any
 }
 
 // CloudScope returns middleware for a SEPARATE cloud MCP server instance.
@@ -59,10 +62,10 @@ type compiledCloudGrant struct {
 // Grants are deep-copied; changing the caller's maps cannot change authorization.
 // No WhatsApp tool is reimplemented here, and no write retry is performed.
 func CloudScope(grants []CloudGrant, clock func() time.Time) (mcp.Middleware, error) {
-	return accountCloudScope("", grants, clock)
+	return accountCloudScope("", grants, clock, nil)
 }
 
-func accountCloudScope(account string, grants []CloudGrant, clock func() time.Time) (mcp.Middleware, error) {
+func accountCloudScope(account string, grants []CloudGrant, clock func() time.Time, archive *store.Store) (mcp.Middleware, error) {
 	if clock == nil {
 		clock = time.Now
 	}
@@ -76,7 +79,7 @@ func accountCloudScope(account string, grants []CloudGrant, clock func() time.Ti
 		if _, exists := rules[grant.Tool]; exists {
 			return nil, errors.New("duplicate cloud grant")
 		}
-		rule := compiledCloudGrant{grant.StartsAt, grant.ExpiresAt, map[string][]any{}}
+		rule := compiledCloudGrant{grant.TextEditOnly, grant.StartsAt, grant.ExpiresAt, map[string][]any{}}
 		for field, values := range grant.Arguments {
 			if !identifier.MatchString(field) || len(values) == 0 {
 				return nil, errors.New("invalid cloud constraint")
@@ -192,6 +195,18 @@ func accountCloudScope(account string, grants []CloudGrant, clock func() time.Ti
 						}
 					}
 					if !matched {
+						return denied()
+					}
+				}
+				if grant.textEditOnly {
+					chat, _ := args["chat_jid"].(string)
+					id, _ := args["message_id"].(string)
+					_, textPresent := args["text"].(string)
+					if archive == nil || len(args) != 3 || chat == "" || id == "" || !textPresent {
+						return denied()
+					}
+					target, err := archive.MessageByID(ctx, chat, id)
+					if err != nil || !target.FromMe || target.MediaType != "" || target.Forwarded {
 						return denied()
 					}
 				}

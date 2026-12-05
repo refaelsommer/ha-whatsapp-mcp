@@ -233,3 +233,46 @@ func TestCloudMessageMutationsRetainUpstreamAuthorization(t *testing.T) {
 		}
 	}
 }
+
+func TestScopedPlainTextEdits(t *testing.T) {
+	ctx := context.Background()
+	st := interactStore(t)
+	if err := st.Save(ctx, nil, []store.Message{
+		{ChatJID: alice, MessageID: "photo", FromMe: true, MediaType: store.MediaImage, Timestamp: time.Now().Unix()},
+		{ChatJID: alice, MessageID: "forwarded", FromMe: true, Forwarded: true, Text: "fixture", Timestamp: time.Now().Unix()},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(alice)
+	now := time.Now()
+	scope, err := accountCloudScope("person-a", []CloudGrant{{TextEditOnly: true, Tool: "edit_message", StartsAt: now.Add(-time.Minute), ExpiresAt: now.Add(time.Hour), Arguments: map[string][]json.RawMessage{"chat_jid": {raw}}}}, nil, st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake := &cloudMutationFake{}
+	server, err := New("edit-fixture", fake, st, Options{AllowRecipients: []string{alice}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.AddReceivingMiddleware(scope)
+	a, b := mcp.NewInMemoryTransports()
+	ss, err := server.Connect(ctx, a, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ss.Close()
+	client, err := mcp.NewClient(&mcp.Implementation{Name: "fixture"}, nil).Connect(ctx, b, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	for _, id := range []string{"photo", "forwarded", "A1", "missing", "MINE"} {
+		result, err := client.CallTool(ctx, &mcp.CallToolParams{Name: "edit_message", Arguments: map[string]any{"chat_jid": alice, "message_id": id, "text": "updated"}})
+		if err != nil || result.IsError != (id != "MINE") {
+			t.Fatalf("unexpected edit decision for fixture %s: %v", id, err)
+		}
+	}
+	if fake.attempts != 1 {
+		t.Fatal("unexpected provider call count")
+	}
+}

@@ -6,7 +6,8 @@ The combined HA app serves two linked accounts through one shared plugin. All 12
 
 - [x] Private Drive document delivery: 100,000,000 bytes from each account and 2,000,000,000 bytes from A. The owner waived the 2 GB B test. MCP reported Drive deletion.
 - [x] Portable backup: Dot independently verified all 12 definitions. An encrypted HA app snapshot was taken after export. Release 0.0.19 adds optional readable descriptions.
-- [ ] Finish checkpoint coverage and verify that normal runs keep it current. The dashboard showed 9 saved and 3 awaiting a checkpoint at this review. A saved revision alone does not establish complete historical coverage.
+- [x] Initial checkpoints saved for all 12 definitions. HA showed ten at revision 1 and two at revision 2. Dot reports the lease, action reservation and post-run checkpoint protocol was installed on all 12 and initial leases released.
+- [ ] Correlate subsequent checkpoint advancement with normal authorized runs. A nonzero or increased revision by itself does not prove which run wrote it or establish historical coverage.
 - [ ] Verify the 12 readable names and descriptions. Complete a disabled restore rehearsal with a separately authorized agent, validate scheduler and Slack bindings, reconcile uncertain actions and test exclusive handoff before activation. Refresh the encrypted HA snapshot after verified metadata and checkpoint updates.
 - [ ] Follow up on the automation branches Dot reported inactive, including scoped incoming attachments, OCR/transcription and message reactions. Check actual shared-tool availability before enabling a branch.
 - [x] Independent staging cleanup check: six fresh Drive metadata lookups returned 404; both active accounts had empty scratch directories and no matching temporary payload descriptors.

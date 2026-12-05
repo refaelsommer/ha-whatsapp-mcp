@@ -5,7 +5,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
-from worker_policy import attachment_policy
+from worker_policy import attachment_policy, native_policy
 
 
 class AttachmentPolicy(unittest.TestCase):
@@ -31,6 +31,19 @@ class AttachmentPolicy(unittest.TestCase):
         for overrides in [dict(chat_jid='three'), dict(message_id=''), dict(expires_at='2026-12-06T13:01:00Z')]:
             with self.assertRaises(ValueError):
                 attachment_policy(dict(profile, attachment_fixture=dict(fixture, **overrides)))
+
+    def test_reaction_fixture_requires_exact_capture_and_source(self):
+        self.source.update(starts_at='2026-12-06T00:00:00Z', expires_at='2026-12-07T00:00:00Z')
+        fixture = dict(chat_jid='two', message_id='item', starts_at='2026-12-06T03:00:00Z',
+                       expires_at='2026-12-06T04:00:00Z', catalog_sha256='a'*64)
+        profile = dict(policy=json.dumps(dict(grants=[self.source])), reaction_chats=['two'], reaction_fixture=fixture)
+        policy = json.loads(native_policy(profile))
+        self.assertEqual(policy['grants'][-1]['arguments'], dict(chat_jid=['two'],message_id=['item'],limit=[10]))
+        self.assertEqual(policy['grants'][-1]['tool'], 'message_reactions')
+        for changes in [dict(reaction_chats=['one','two']), dict(reaction_fixture=dict(fixture, catalog_sha256='x')),
+                        dict(reaction_fixture=dict(fixture, expires_at='2026-12-07T01:00:00Z'))]:
+            with self.assertRaises(ValueError):
+                native_policy(dict(profile, **changes))
 
     def test_outside_scope_or_unknown_constraints(self):
         with self.assertRaises(ValueError):

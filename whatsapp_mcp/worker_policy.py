@@ -23,7 +23,7 @@ def parse_profiles(raw):
     for ref, profile in profiles.items():
         if (not isinstance(profile, dict) or not {'token', 'policy'} <= profile.keys()
                 or profile.keys() - {'token', 'policy', 'reaction_chats', 'send_recipients', 'signal', 'media',
-                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats', 'attachment_fixture'}):
+                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats', 'attachment_fixture', 'reaction_fixture'}):
             raise ValueError('Invalid worker policy fields')
         token, policy = profile['token'], profile['policy']
         if (not isinstance(token, str) or not re.fullmatch('[A-Za-z0-9_-]{32,512}', token)
@@ -56,7 +56,7 @@ def parse_profiles(raw):
                 if (not isinstance(drive, dict) or set(drive) != {'client_id','client_secret','refresh_token','folder_id'}
                         or not all(isinstance(v, str) and 0 < len(v) <= 4096 for v in drive.values())):
                     raise ValueError('Invalid private Drive settings')
-        attachment_policy(profile)
+        native_policy(profile)
         if 'signal' in profile:
             signal = profile['signal']
             validate_signal(signal)
@@ -107,6 +107,33 @@ def attachment_policy(profile):
     return json.dumps(manifest, separators=(',', ':'))
 
 
+def native_policy(profile):
+    policy = attachment_policy(profile)
+    if 'reaction_fixture' not in profile:
+        return policy
+    fixture = profile['reaction_fixture']
+    if (not isinstance(fixture, dict)
+            or set(fixture) != {'chat_jid', 'message_id', 'starts_at', 'expires_at', 'catalog_sha256'}
+            or not isinstance(fixture['catalog_sha256'], str)
+            or not re.fullmatch('[a-f0-9]{64}', fixture['catalog_sha256'])
+            or profile.get('reaction_chats') != [fixture['chat_jid']]):
+        raise ValueError('Expected one reaction fixture and its reviewed catalog digest')
+    # Validate against the archive grant with the same one-hour bounds as attachments.
+    original = json.loads(profile['policy'])
+    read_grants = [g for g in original['grants'] if g['tool'] == 'list_messages']
+    probe = {'policy': json.dumps({'grants': read_grants}),
+             'attachment_fixture': {k: v for k, v in fixture.items() if k != 'catalog_sha256'}}
+    grant = json.loads(attachment_policy(probe))['grants'][-1]
+    manifest = json.loads(policy)
+    if any(g['tool'] == 'message_reactions' for g in manifest['grants']):
+        raise ValueError('Reaction fixture conflicts with existing grant')
+    grant['tool'] = 'message_reactions'
+    grant['arguments']['limit'] = [10]
+    manifest['grants'].append(grant)
+    manifest['catalog_sha256'] = fixture['catalog_sha256']
+    return json.dumps(manifest, separators=(',', ':'))
+
+
 def provision(profiles, root, ref, uid, env):
     env['WHATSAPP_MCP_READ_ONLY'] = 'true'
     env['WHATSAPP_MCP_ALLOW_RECIPIENTS'] = ''
@@ -125,7 +152,7 @@ def provision(profiles, root, ref, uid, env):
     os.chown(slot, 0, uid)
     slot.chmod(0o710)
     options = {'cloud_endpoint_enabled': True, 'cloud_endpoint_token': profile['token'],
-               'cloud_endpoint_policy': attachment_policy(profile)}
+               'cloud_endpoint_policy': native_policy(profile)}
     if not configure_cloud(options, slot, ref, env['WHATSAPP_MCP_TOKEN'], uid, uid, env):
         raise OSError('Unable to provision account policy')
     for flag in ('cloud_read_identity', 'cloud_write_preflight'):

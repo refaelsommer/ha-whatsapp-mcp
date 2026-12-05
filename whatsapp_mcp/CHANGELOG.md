@@ -1,3 +1,7 @@
+## 0.0.23
+
+- Allow a temporary reaction or attachment read for one designated message in one authorized chat.
+
 ## 0.0.22
 
 - Add an opt-in upload offset reporting tool for existing account-bound Drive jobs.

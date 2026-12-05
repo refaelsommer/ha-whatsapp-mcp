@@ -24,58 +24,84 @@ Candidate implementation and local tests are complete; installation and independ
 
 ## Current engineering and remaining gates
 
-Current preparation: [accounts 0.1.35 / gateway 0.0.13](cloud-candidate-0.1.35.md),
-frozen source `ae88c775fe303eead80c7fdbef7de5596d17f2ba`, was published in
-run `47504888612`; independent registry verification passed for all six platform
-images and three indexes.
-Full local suite: 1,071 tests, 995 passed and 76 skips. The prior full run had an
-intermittent shutdown failure; a separately demonstrated signal-lock hazard has
-been corrected, but its role in that uncaptured failure is not proven. Native
-HA `47504099901` and reaction/2 GB synthetic candidate `47504295627` passed all
-required jobs. All nine proposed tags were rechecked absent before dispatch. Stable manifests remain unchanged; verified digests are recorded in the artifact
-catalog. No deployment or live scope is authorized.
+**The full goal is not complete.** Code, published candidates, installed services
+and independent cloud acceptance are separate stages. Historical approvals below
+are expired; none authorizes new live calls, restarts or permission changes.
 
-This summary separates implemented code from deployment and end-to-end proof.
-Historical entries below retain their original dates and do not renew grants.
+### Installed versus prepared
 
-| Area | Current evidence | Still required |
+- Last read-only HA inventory, **December 5, 2026, 04:00 UTC**: Person A/B
+  **0.1.30**, gateway **0.0.8**, all started and matching store versions. A/B
+  auto-update was enabled; gateway auto-update was disabled. HA Core 2026.12.0
+  on ARM64 was observed. This is not a fresh WhatsApp health check.
+- Published, registry-verified runtime candidate: **0.1.35 / 0.0.13**, exact source
+  `ae88c775fe303eead80c7fdbef7de5596d17f2ba`, publication `47504888612`.
+  It remains uninstalled; managed activation is default-off. See
+  [candidate details](cloud-candidate-0.1.35.md) and
+  [reviewed image bindings](reviewed-artifact-bundles.json).
+- Later recovery and operator changes are **source candidates only**. They do not
+  rebuild those published images or update HA. New recovery contracts require
+  matching reviewed runtime and operator code; older responses fail closed.
+- The HA setup integration and trusted operator tooling are implemented and tested
+  in fixtures, but have not been installed or activated on live HA.
+
+### Completion map
+
+| Area | Implemented or verified | Still required |
 | --- | --- | --- |
-| Installed services | Read-only HA inventory/details refreshed Dec 5, 2026, 04:00 UTC: A/B 0.1.30 and gateway 0.0.8 all started; store versions match. Protected; Docker/Supervisor/Core API access disabled. A/B auto-update enabled, gateway auto-update disabled. Core 2026.12.0 on ARM64 matches the native target. Historical expired pilots passed independently through Dot. | Immutable image/run provenance, current account health, approved maintenance and new live scopes. Started state is not WhatsApp/cloud acceptance. |
-| Runtime candidate | 0.1.35 / 0.0.13 images published and registry-verified, source `ae88c77`; scoped original tools, reactions, v2 media/recovery and default-off managed runtime. Native `47504295627` and publication `47504888612` passed. | Installation and account-specific production acceptance. Publishing operator code does not rebuild these images. |
-| Tool transport/permissions | Original catalog/schema preservation plus A/B synthetic TLS coverage for messages, mutations, groups, metadata, listings and original media. Native run `47396246193` passed all four jobs. | Every production parity-matrix row still requires appropriately scoped independent Dot evidence. |
-| Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
-| Operator preservation source | Explicit source inventories, private-file HMAC reader, bound Supervisor snapshots, two-pass drift checks and private-stdin operator command. Full synthetic file-to-journal pipeline passed both architectures in `47441785459`; command implementation run `47442373200` passed; expanded private-stdin/key entry-point run `47442672862` passed both architectures. | Exact deployed source/profile/root bindings, actual private state and source authenticity, maintenance/recovery/health evidence and trusted rollout integration. No operator command has run against live HA. |
-| Managed-runtime candidate | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Full local Python suite at `88ec213`: 1,048 total, 969 passed and 79 platform skips (not current-head full-suite evidence); offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Approved cutover, managed activation and actual Pi/runtime coverage before claiming a held live barrier. Included in published 0.1.35 candidates; activation remains default-off. |
-| HA admin review candidate | Maintenance panel supports explicit review/status/inspection and owner approval, revocation, step execution and reconciliation through a server-bound coordinator. Inspection displays versions, configuration comparison and auto-update blockers. Owner-only standby preparation and read-only per-role status are now included; matching server/panel schemas are required. Desktop/mobile synthetic checks and native HA bridge/packaging run `47482489011` passed on both architectures. Parent lifecycle binding also passed native run `47483070905`; private standby TLS passed `47483643458`. Private service provisioning and corrected profile binding passed `47484075171`. Parent-owned listener startup passed `47484543546`; independent committed-consent reading passed `47485072129`. Authenticated callback transport passed `47485567680`; operator-owned callback startup/cleanup passed native run `47486320244`. Persisted parent configuration passed `47487163998`; operator TLS/config loading passed `47487524722`. Explicit parent identity bootstrap passed `47487818911`; saved private endpoint composition passed `47488104947`. The config-entry adapter passed `47488477410`; custom-integration loader/manager acceptance passed `47489659578`. Scoped Supervisor transport passed `47489961596`; saved private Supervisor configuration and HA startup passed `47490266736` on both architectures. Private bootstrap and confirmation-only config flow passed native run `47507817683`; local review provisioning now has five passing tests. Automatic panel registration remains unverified: `47508652337` and focused `47509280951` fail during frontend setup before panel assertions. Focused logging run `47509405325` identified missing HA auth initialization in the test harness; corrected native run `47509656426` at `4579ebd` passed both architectures, including panel lifecycle and provisioning. Full local suite: 1,104 tests, 1,028 passed and 76 skips. HTTP route-level checks passed both architectures in `47509840609`. The local code installer and review provisioner each passed five native tests on both architectures in `47510153654`; composed command-to-HA acceptance passed both architectures in `47510255077`. Combined local provider provisioning passed all five native tests on both architectures in `47510861397`; actual endpoint credential creation, source attestation and execution activation remain unfinished. | Trusted integration bootstrap/provider wiring, actual HA registration and UI acceptance, and approved deployment. Source implementation is not an installed setup experience. |
-| Optional setup panel source | Explicit candidate-only ingress profile; fixed generic route view; supervised UID/GID 65531 with no supplementary groups/effective capabilities; private data/options prerequisite. Native identity run `47438218861`, storage-prerequisite run `47438620216` and actual private-file denial probe `47438969624` passed both architectures. | Trusted full setup observations, external coordinator/consent wiring and actual HA provisioning/ingress acceptance. No panel image published or installed. |
-| Invocation recovery candidate | Authenticated ticket origin, bounded correlated inspection, explicit unknown/terminal invocation review, saved exact requests and offline resume command. The preceding native runs through `47427562450` passed; no automatic replay or admission release. | Trusted supervisor/runtime-outcome review, orphan/unattributed ticket procedures, operational recovery UI and actual Pi failure/recovery evidence. |
-| Private backup/recovery source | Bounded per-account source jobs, private TLS, saved operator bindings, explicit activation marker, approved hold continuity across backup acquisition, cancellation/cleanup, structural/FK/managed/media/WhatsApp schema checks and required archive permissions. Native service/operator/source/session checks passed; `47500453442` validates permissions and `47500581273` verifies real Go-created WhatsApp schema through Python on both architectures. | Deployed source identity and complete inventory; restored UID/GID/account identity and replay-safe recovery; final trusted preflight/UI/provisioning integration. Runtime recovery components are included in published 0.1.35 / 0.0.13 candidates but remain uninstalled; the separate operator/setup integration is also uninstalled. Optional exact private device-JID matching is implemented with local tests; encrypted-archive/worker acceptance passed both architectures in `47511199193`. Collection propagation passed both architectures in `47511393609`; result-count enforcement passed both architectures in `47511607478`. Explicit archive data-file coverage is now implemented with local checks; native acceptance and complete source/restore inventory remain unfinished. It does not attest the supplied binding or live session. `recovery_verified` remains false. |
-| Media/storage | Synthetic round trips, local/native storage and recovery fixtures; historical 35-byte live round trips. | Progressive actual cloud transfer measurements, Pi physical cleanup/resource inspection and approved fault/restart recovery. No two-way 2 GB claim. |
-| Invocation/reply | Owner/new-message/edit routing and account-local alias implementation; prepared direct probe. | Owner-context invocation → Slack wake → Dot authorized read/reply with physical Mac-off proof. Direct probes do not substitute. |
+| Both cloud connections | Dot independently proved cloud-only health, bounded reads/text and 35-byte media upload/download for both accounts. | Fresh approved production scopes and current acceptance. All earlier pilot grants expired. |
+| Original MCP capabilities | Original catalog/schema forwarding and scoped synthetic transport tests; candidate includes `send_poll`, other pinned upstream tools, Unicode, quoted replies and incoming reactions. | Independent production proof for every required row in [capability parity](cloud-capability-parity.md), including message fidelity. Text/media pilots do not prove all tools. |
+| Invocation and replies | New-message/edit invocation routing, account-local AUTO aliases and permission separation are implemented. Recovery retains uncertain delivery outcomes. | Owner-context invocation → Slack wake → Dot authorized read/reply, with the Mac physically off, separately for A/B. A direct server probe cannot substitute for Dot evidence. |
+| Media and storage | Chunked jobs, integrity/retry/isolation/expiry/release, synthetic large-file and recovery tests; historical small live round trips. | Progressive real cloud transfers, actual Pi resource/physical cleanup evidence and approved restart/fault recovery. No two-way 2 GB production claim. |
+| Managed maintenance | Candidate supervises controller, publisher, media and backend; admission closure, durable runtime responsibility and unknown-outcome quarantine have native tests. | Approved installation/activation, real Pi barrier coverage, orphan/runtime outcome review and operational recovery acceptance. No automatic uncertain-write replay. |
+| Unified installation | Local verified-code installer, private provider/review provisioning, HA config flow, panel/HTTP lifecycle and disabled bootstrap reconstruction have native tests. | Trusted endpoint credential creation/source bindings, final preflight and execution activation; actual HA UI/install acceptance. See [setup instructions](unified-cloud-setup.md). |
+| Preserved configuration and provenance | Account-separated protected inventories, private HMAC observations, reviewed image bindings and held-cycle continuity are implemented. | Exact deployed software/root/profile authenticity, actual protected state and health evidence, and trusted rollout integration. A digest alone does not attest its source. |
+| Backup and recovery | Bounded private collection, complete regular-file source scans, explicit socket rules, file UID/GID, inventory fingerprints, strict approved archive coverage, SQLite/schema/device checks and synthetic replay-safe reopen tests. | Exact source/restored directory metadata and empty-directory coverage, open-unlinked payload/process evidence, real restore behavior and final trusted certification. `recovery_verified` remains false. See [recovery layout](cloud-recovery-layout.md). |
+| Account portability and expansion | Generic Person A/B naming, separate identities and documented account-migration/expansion design. | Complete reusable onboarding; future Person C/D/etc. require explicit isolated account configuration and approval. They are not implicitly enabled. |
 
-Use the [independent work queue](independent-work-queue.md) for unfinished
-engineering and the [consolidated acceptance handoff](cloud-remaining-acceptance.md)
-for unavoidable owner/Dot steps. The full goal remains active; preparation and
-native tests alone do not complete it. No HA notifications while the mute remains.
+### Current evidence checkpoints
 
-The latest runtime candidate is **default-off and uninstalled**, published as
-0.1.35 / 0.0.13 at exact source `ae88c775fe303eead80c7fdbef7de5596d17f2ba`.
-Separate operator/admin artifacts require their own installation and trusted
-provisioning. A Git push or image publication is not a deployed feature or a
-renewed live grant.
+All runs below are isolated synthetic/native tests, not live HA deployment or
+renewed WhatsApp authorization. Older detailed evidence remains in the dated
+sections and linked implementation documents.
 
-Immediate independent engineering priorities:
+- Unified command → HA entry/panel/HTTP fixture: `47510255077`; combined private
+  provider provisioning: `47510861397`; both architectures passed.
+- Exact reviewed device binding and propagation: `47511199193` / `47511393609`;
+  device-result counters: `47511607478`; both architectures passed.
+- Archive data-file coverage: `47512071161`; persistent lock layout:
+  `47512660925`; file GIDs: `47512912989`; inventory fingerprints:
+  `47513122034`; both architectures passed.
+- Closed source-tree coverage, including the actual bounded Linux worker:
+  `47513491220` at `c2e9f02`, both architectures passed.
+- Mandatory approved-backup coverage and downgrade rejection:
+  `47513648898` at `ee54ec9`, both architectures passed.
+- Source permission parity: `47513905799` at `c280b4b`, both architectures passed.
+  Related local recovery suite: 104 tests, 98 passes, six platform skips.
+- Strict archive directory modes: `47514091105` at `85b3f32`, native result pending.
+  Local backup suite: 39 tests, 38 passes, one platform skip.
 
-1. Complete latest native acceptance and test interrupted managed lifecycle paths,
-   including retained runtime uncertainty and account-specific recovery.
-2. Finish trusted recovery and preserved-state/image/health collectors; join them
-   to the reviewed rollout coordinator without replacing observations with flags.
-3. Complete the one-installation setup/consent and recovery experience, account
-   extension path, reviewed candidate publication and consolidated instructions.
+These targeted results are not a current-head full-suite claim. The published
+runtime's earlier full suite and native evidence remain tied to its frozen source,
+not to later commits.
 
-Fresh deployment/live grants, physical Pi inspection/fault tests, production tool
-parity, large cloud transfers and Mac-off invocation/reply acceptance remain
-external gates. None is waived by the local shutdown/recovery implementation.
+### Next independent work and external gates
+
+1. Finish active native validation and correct any failures using the same run
+   evidence; do not infer later results from earlier successful runs.
+2. Bind source and archive directory metadata, verify complete restored state and
+   uncertain-write behavior, and complete trusted recovery/image/health preflight.
+3. Complete trusted onboarding and execution activation in the unified setup flow;
+   prepare matching reviewed artifacts and consolidated end-to-end instructions.
+4. Preserve the full production acceptance scope: all supported tools, reactions
+   and quotes, media/cleanup/recovery, invocation edits, and Mac-off Dot operation.
+
+Use the [independent work queue](independent-work-queue.md) for engineering work
+and the [consolidated acceptance handoff](cloud-remaining-acceptance.md) for later
+owner/Dot steps. Fresh deployment/live grants, physical Pi inspection and fault
+tests, production tool parity, large cloud transfers and Mac-off invocation/reply
+proof remain external gates. Continue useful independent work without repeated
+questions. **No Home Assistant notifications while the owner's mute remains.**
 
 ## Status
 
@@ -8408,3 +8434,11 @@ Local backup suite: 39 tests, 38 passes, one platform skip. Native safe/unsafe
 parent cases run through encrypted reader and bounded worker; results pending.
 Exact source-directory UID/GID/mode equality, empty-directory completeness and
 actual restore behavior remain unfinished. No deployment or live scope changed.
+
+
+The current engineering summary was consolidated to distinguish installed services,
+published images, source-only changes and independent production acceptance. It
+retains the complete goal and all external gates; dated evidence is unchanged.
+Source-permission run `47513905799` at `c280b4b` subsequently passed both
+architectures. Logs confirm file-mode parity and pre-read unsafe-parent rejection.
+Archive directory-mode run `47514091105` remains pending as of this update.

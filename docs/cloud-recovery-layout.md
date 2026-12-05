@@ -466,7 +466,9 @@ acceptance against archive modes and verify unsafe parent rejection before reads
 without chmod repair. A pre-existing unclosed read-only SQLite connection in an
 invocation recovery test was identified with allocation tracing and explicitly
 closed; no runtime change was needed for that warning. Native validation of the
-permission changes is pending. No deployment, live access or notifications occurred.
+permission changes passed both architectures in `47513905799` at `c280b4b`,
+including file parity and pre-read parent rejection. No deployment, live access
+or notifications occurred.
 
 
 ## Strict archive directory mode checks

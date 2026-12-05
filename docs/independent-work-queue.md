@@ -115,7 +115,8 @@ Revision 5 aligns source file permission acceptance with archive requirements an
 rejects set-ID/sticky or unreadable/unsearchable parent directories before reads.
 The related 104-test recovery suite passes (six skips), with the prior fixture-only
 SQLite leak fixed and no ResourceWarning on the enabled-warning rerun. Native
-permission validation remains pending; exact restored-directory metadata remains open.
+permission validation passed both architectures in `47513905799` at `c280b4b`;
+exact restored-directory metadata remains open.
 Strict archive coverage now rejects explicitly stored data directories with unsafe
 permission bits or nonzero sizes. Local backup suite: 39 tests (one skip). Native
 encrypted reader/worker mode cases are pending. This is a safe-mode floor, not

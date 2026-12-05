@@ -8,9 +8,25 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
 from session_restore import stage_session
+from policy_restore import rebind_policy
 
 
 class SessionRestore(unittest.TestCase):
+    def test_rebind_preserves_grant_bytes(self):
+        old, new, catalog = 'a' * 40, 'b' * 40, 'c' * 64
+        raw = ('{"account":"person-a", "backend_revision": "' + old +
+               '", "catalog_sha256":"' + catalog +
+               '","grants":[{"arguments":{"limit":[1.000000000000000001]}}]}').encode()
+        digest = hashlib.sha256(raw).hexdigest()
+        self.assertEqual(rebind_policy(raw, 'person-a', digest, old, new, catalog),
+                         raw.replace(old.encode(), new.encode()))
+        for ref, sha, rev, cat in [('person-b', digest, old, catalog),
+                                    ('person-a', '0'*64, old, catalog),
+                                    ('person-a', digest, new, catalog),
+                                    ('person-a', digest, old, '0'*64)]:
+            with self.assertRaises(ValueError):
+                rebind_policy(raw, ref, sha, rev, new, cat)
+
     def test_restore_and_rejections(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

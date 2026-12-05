@@ -936,3 +936,9 @@ Use the account-qualified drive_begin_with_progress only when the shared plugin 
 During upload, call the same account’s drive_report_upload with job and acknowledged_bytes from Google's confirmed offset. Commit once with drive_commit and use drive_status to check the delivery receipt and cleanup. The MCP manages the progress message and its edits. An agent may call drive_sync_progress with just the same job to request an immediate update. If no progress tool is available, ordinary drive_begin still supports file delivery under its existing grant. Do not substitute free-form sends or edits when progress is unavailable.
 
 For a successful transfer report the WhatsApp receipt and drive_state. If media_state is unknown_outcome, follow up using the existing job. If Google accepted all bytes but WhatsApp has not confirmed receipt, report that the Drive upload completed and delivery is pending.
+
+### Ongoing reaction reads
+
+After the owner approves reaction reads for a chat, configure its canonical ID in reaction_chats (observation) and separately in reaction_reads.chats (cloud reads), with reaction_reads.catalog_sha256 set to the reviewed account catalog. Each selected chat must already have a constrained list_messages grant. Add message_reactions to the same account’s shared route. This mode inherits the archive grant’s start and expiry and cannot run alongside a one-message reaction fixture. Observation alone grants no cloud read access.
+
+Dot calls the account-qualified message_reactions with the exact chat_jid, the archived message_id, and limit 10. Check each relevant message separately and retain modifiers such as the skin tone in 👍🏻. An empty result means the archive has no observed reaction for that message.

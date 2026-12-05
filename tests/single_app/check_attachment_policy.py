@@ -45,6 +45,18 @@ class AttachmentPolicy(unittest.TestCase):
             with self.assertRaises(ValueError):
                 native_policy(dict(profile, **changes))
 
+    def test_ongoing_reactions_intersect_observation_and_existing_archive_scope(self):
+        profile = dict(self.profile,reaction_chats=['one','two','outside'])
+        self.assertEqual(native_policy(profile),self.profile['policy'])
+        config = dict(chats=['two'],catalog_sha256='c'*64)
+        grant = json.loads(native_policy(dict(profile,reaction_reads=config)))['grants'][-1]
+        self.assertEqual(grant, dict(self.source,tool='message_reactions',arguments=dict(chat_jid=['two'],limit=[10])))
+        for chats in [[], ['unknown'], ['outside'], ['two','two']]:
+            with self.assertRaises(ValueError):
+                native_policy(dict(profile,reaction_reads=dict(config,chats=chats)))
+        with self.assertRaises(ValueError):
+            native_policy(dict(profile,reaction_reads=config,reaction_fixture={}))
+
     def test_notice_fixture_cannot_add_general_edit_or_new_recipient(self):
         send=dict(tool='send_message',argument_scope='constrained',arguments=dict(recipient=['chat']),
                   starts_at='2026-01-01T00:00:00Z',expires_at='2027-01-01T00:00:00Z')

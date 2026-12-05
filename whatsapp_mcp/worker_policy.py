@@ -23,7 +23,7 @@ def parse_profiles(raw):
     for ref, profile in profiles.items():
         if (not isinstance(profile, dict) or not {'token', 'policy'} <= profile.keys()
                 or profile.keys() - {'token', 'policy', 'reaction_chats', 'send_recipients', 'signal', 'media',
-                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats', 'attachment_fixture', 'reaction_fixture', 'named_read_grants', 'notice_edit_key', 'notice_fixture'}):
+                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats', 'attachment_fixture', 'reaction_fixture', 'named_read_grants', 'notice_edit_key', 'notice_fixture', 'reaction_reads'}):
             raise ValueError('Invalid worker policy fields')
         token, policy = profile['token'], profile['policy']
         if (not isinstance(token, str) or not re.fullmatch('[A-Za-z0-9_-]{32,512}', token)
@@ -115,20 +115,31 @@ def attachment_policy(profile):
 
 def reaction_policy(profile):
     policy = attachment_policy(profile)
-    if 'reaction_fixture' not in profile:
+    if 'reaction_fixture' not in profile and 'reaction_reads' not in profile:
         return policy
-    fixture = profile['reaction_fixture']
-    if (not isinstance(fixture, dict)
-            or set(fixture) != {'chat_jid', 'message_id', 'starts_at', 'expires_at', 'catalog_sha256'}
-            or not isinstance(fixture['catalog_sha256'], str)
-            or not re.fullmatch('[a-f0-9]{64}', fixture['catalog_sha256'])
-            or profile.get('reaction_chats') != [fixture['chat_jid']]):
-        raise ValueError('Expected one reaction fixture and its reviewed catalog digest')
-    # Validate against the archive grant with the same one-hour bounds as attachments.
     original = json.loads(profile['policy'])
     read_grants = [g for g in original['grants'] if g['tool'] == 'list_messages']
-    probe = {'policy': json.dumps({'grants': read_grants}),
-             'attachment_fixture': {k: v for k, v in fixture.items() if k != 'catalog_sha256'}}
+    probe = {'policy': json.dumps({'grants': read_grants})}
+    if 'reaction_reads' in profile:
+        config = profile['reaction_reads']
+        if ('reaction_fixture' in profile or not isinstance(config,dict)
+                or set(config) != {'chats','catalog_sha256'}):
+            raise ValueError('Expected a separate explicit reaction read scope')
+        chats = config['chats']
+        if (not isinstance(chats,list) or not chats or not all(isinstance(chat,str) for chat in chats)
+                or len(chats)!=len(set(chats)) or not set(chats)<=set(profile.get('reaction_chats',[]))):
+            raise ValueError('Reaction reads require exact observed chats')
+        probe['attachment_chats'] = chats
+    else:
+        config = profile['reaction_fixture']
+        if (not isinstance(config, dict)
+                or set(config) != {'chat_jid', 'message_id', 'starts_at', 'expires_at', 'catalog_sha256'}
+                or profile.get('reaction_chats') != [config['chat_jid']]):
+            raise ValueError('Expected one exact reaction fixture')
+        probe['attachment_fixture'] = {k:v for k,v in config.items() if k!='catalog_sha256'}
+    digest = config['catalog_sha256']
+    if not isinstance(digest,str) or not re.fullmatch('[a-f0-9]{64}',digest):
+        raise ValueError('Expected a reviewed reaction catalog digest')
     grant = json.loads(attachment_policy(probe))['grants'][-1]
     manifest = json.loads(policy)
     if any(g['tool'] == 'message_reactions' for g in manifest['grants']):
@@ -136,7 +147,7 @@ def reaction_policy(profile):
     grant['tool'] = 'message_reactions'
     grant['arguments']['limit'] = [10]
     manifest['grants'].append(grant)
-    manifest['catalog_sha256'] = fixture['catalog_sha256']
+    manifest['catalog_sha256'] = digest
     return json.dumps(manifest, separators=(',', ':'))
 
 
@@ -154,7 +165,7 @@ def native_policy(profile):
             or not profile.get('notice_edit_key')):
         raise ValueError('Invalid notice fixture')
     manifest = json.loads(raw)
-    if 'reaction_fixture' in profile and manifest['catalog_sha256']!=fixture['catalog_sha256']:
+    if ('reaction_fixture' in profile or 'reaction_reads' in profile) and manifest['catalog_sha256']!=fixture['catalog_sha256']:
         raise ValueError('Conflicting catalog reviews')
     send = [g for g in manifest['grants'] if g['tool']=='send_message']
     if (len(send)!=1 or send[0].get('argument_scope')!='constrained'

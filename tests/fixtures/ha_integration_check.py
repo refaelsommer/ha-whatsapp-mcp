@@ -55,6 +55,22 @@ async def main():
             except ValueError:pass
             else:raise AssertionError('Config data accepted as provisioning authority')
             object.__setattr__(entry,'data',MappingProxyType({}))
+            # Registration can precede a later reload. Freeze caller-owned
+            # recovery maps now, not only when the manager eventually starts.
+            client=object()
+            recovery_args=dict(args,recovery_clients={'person-a':client},
+                recovery_reviewed={'person-a':{'features':{'managed':True}}},
+                recovery_other_tokens=['synthetic-private-token'])
+            remove_probe=ha_config_entry.register_entry_bindings(hass,entry,recovery_args)
+            recovery_args['recovery_clients'].clear()
+            recovery_args['recovery_reviewed']['person-a']['features']['managed']=False
+            recovery_args['recovery_other_tokens'].clear()
+            registered=hass.data[ha_config_entry._BINDINGS_KEY][entry.entry_id]
+            assert registered['recovery_clients']=={'person-a':client}
+            assert registered['recovery_reviewed']['person-a']['features']['managed'] is True
+            assert registered['recovery_other_tokens']==('synthetic-private-token',)
+            remove_probe()
+            print('HA config entry: recovery mappings frozen at registration before reload PASS')
             remove=ha_config_entry.register_entry_bindings(hass,entry,args)
             try:ha_config_entry.register_entry_bindings(hass,entry,args)
             except ValueError:pass

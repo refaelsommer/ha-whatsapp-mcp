@@ -32,7 +32,9 @@ ARM64 matches the native target. This does not establish WhatsApp/cloud health.
 
 The latest full local Python suite at `8e76e10` ran 1,059 tests: 983 passed and
 76 platform-specific skips (`/tmp/wa-media-private-suite-final.log`). Native
-run `47501921106` is pending for the new privacy/startup/restore checks. The gateway routing fixture now explicitly supplies the disabled
+run `47501921106` passed both architectures, including all 37 runtime-UID
+privacy/startup/restore tests per architecture with no skips. Newer media
+relationship validation is in pending run `47502241741`. The gateway routing fixture now explicitly supplies the disabled
 startup binding and verifies that read; production behavior was unchanged. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
 on ARM64 and AMD64. Offline runtime-review run `47429463688` also passed. Container-exit observation run `47430139661` passed on `1308e06`. Keep the active
@@ -2493,3 +2495,19 @@ suite result still applies to `8e76e10`; these changes have targeted checks.
 Native `47501921106` remains in progress and has not been restarted. Production
 restore/device identity, trusted preflight/installer composition and actual live
 acceptance remain open. No HA notifications or live changes.
+
+### Registered recovery bindings and native runtime evidence
+
+The HA config-entry installer hook now copies recovery client mappings, deeply
+copies reviewed recovery profiles/features and freezes the credential list at
+registration, matching the manager's startup snapshot. Caller mutation between
+registration and a later reload cannot change those stored bindings. Client
+objects remain the trusted original instances; this does not serialize secrets
+or complete persistent provisioning across HA restarts. The actual HA fixture
+now exercises mutations before startup. Two local operator packaging tests pass;
+the changed HA lifecycle fixture requires native execution.
+
+Native run `47501921106` passed ARM64/AMD64. Its explicit UID 65532 step ran
+12 ledger, 9 integrity/restore, 6 ingress, 5 daemon and 5 supervisor tests per
+architecture, all passing without skips (`/tmp/wa-private-startup-native.log`).
+That run predates the newer media relationship and registration changes.

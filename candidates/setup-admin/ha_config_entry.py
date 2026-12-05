@@ -30,6 +30,9 @@ def register_entry_bindings(hass,entry,bindings):
     for key in ('standby_bindings','standby_callbacks'):
         if frozen.get(key) is not None:frozen[key]={role:dict(value) for role,value in frozen[key].items()}
     if frozen.get('standby_clients') is not None:frozen['standby_clients']=dict(frozen['standby_clients'])
+    if frozen.get('recovery_clients') is not None:frozen['recovery_clients']=dict(frozen['recovery_clients'])
+    if frozen.get('recovery_reviewed') is not None:frozen['recovery_reviewed']=deepcopy(frozen['recovery_reviewed'])
+    if frozen.get('recovery_other_tokens') is not None:frozen['recovery_other_tokens']=tuple(frozen['recovery_other_tokens'])
     registry[entry.entry_id]=frozen
     def remove():
         if registry.get(entry.entry_id) is frozen:del registry[entry.entry_id]

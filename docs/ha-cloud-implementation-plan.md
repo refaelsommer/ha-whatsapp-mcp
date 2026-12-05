@@ -8234,6 +8234,15 @@ reverse-DNS display-name lookup. The presentation server now binds without that
 lookup; peer-IP authorization remains unchanged. All 25 setup tests pass after
 the fix. The full suite rerun on `8e76e10` passed: 1,059 tests, 983 passed and
 76 platform skips (`/tmp/wa-media-private-suite-final.log`). Native UID 65532
-checks are running in `47501921106` on ARM64 and AMD64.
+checks passed in `47501921106` on ARM64 and AMD64: 37 explicit runtime-UID
+tests per architecture, no skips. The later media relationship checks are in
+pending native run `47502241741`.
 These source changes are not deployed. Production restore, final trusted
 preflight/installer composition and live Dot/WhatsApp acceptance remain open.
+
+The config-entry installer registration now snapshots recovery mappings, reviewed
+profiles and credential-list containers before a future setup/reload. This closes
+the mutation gap between trusted registration and manager startup. The actual HA
+fixture checks caller mutation without network or setup; local package checks
+pass, and its new native execution is pending. This remains an in-memory binding
+registry; persistent trusted provider reconstruction is still required.

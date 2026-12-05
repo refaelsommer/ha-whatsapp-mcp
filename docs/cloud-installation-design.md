@@ -2711,7 +2711,7 @@ real-Core STOP/reload PASS markers in both logs. This is an uninstalled lifecycl
 integration package: trusted providers, manifest/config-entry plumbing, approved
 installation and live recovery evidence remain unfinished.
 
-### Namespaced operator code bundle (candidate, native check pending)
+### Namespaced operator code bundle (native-tested, uninstalled)
 
 `python3 scripts/build_cloud_operator.py --output /new/private/path.zip` builds
 an offline library artifact, not an installed/configured HA integration. It

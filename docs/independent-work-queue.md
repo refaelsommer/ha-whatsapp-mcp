@@ -958,4 +958,5 @@ or cloud-visible management method exists.
   live integration installed.
 - [x] Build deterministic namespaced operator library bundles with import closure,
   relative imports, colocated catalog and source/generated hash manifests. Two
-  local packaging tests pass. Native packaged lifecycle/crypto worker pending.
+  local packaging tests pass. Native run `47461038441` passed on `34d1dee` for
+  both architectures, including generated lifecycle and encrypted child worker.

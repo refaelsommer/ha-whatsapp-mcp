@@ -5240,3 +5240,10 @@ packaging tests pass. Native CI now tests the generated lifecycle against actual
 Core STOP with conflicting bare imports and a protected-v3 fixture through the
 packaged worker. Results pending; this library artifact is not a complete HA
 integration or deployment. No live changes or notifications.
+
+Generated-bundle native acceptance: `47461038441` passed on `34d1dee` for ARM64
+and AMD64. Both logs confirm isolated package imports against conflicting bare
+module names, packaged real-Core STOP lifecycle and the packaged encrypted
+archive child worker. Existing native suites also passed. This closes library
+bundling verification; trusted provider wiring, complete integration packaging
+and approved installation remain unfinished. No live changes or notifications.

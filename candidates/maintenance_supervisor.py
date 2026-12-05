@@ -1,7 +1,8 @@
 """Explicit controller child ownership; parent integration remains opt-in.
 
 Control commands use a dedicated inherited stdin pipe, not process signals.
-No implicit restart, provisioning or release. Call check() during parent operation
+No implicit restart, provisioning or release. Opt-in reviewed reservation never
+starts a worker or supplies approval. Call check() during parent operation
 and stop() only as part of coordinated worker shutdown. Readiness is transport
 readiness, never proof of permission or complete maintenance coverage.
 """
@@ -10,15 +11,16 @@ from pathlib import Path
 import time
 import subprocess
 import sys
-from cloud_maintenance_gate import MaintenanceError, _id
-from maintenance_daemon import READY,DRAINED,WORKERS_STOPPED,HELD,component_roles
+from cloud_maintenance_gate import MaintenanceError, _id, _evidence
+from maintenance_daemon import READY,DRAINED,WORKERS_STOPPED,HELD,RESTART_RESERVED,component_roles
 from private_child import PrivateChild, _timeout
 
 
 class MaintenanceChild(PrivateChild):
     def __init__(self, account, uid, gid, *, cloud=False, download=False, media=False,
-                 archive=False, publisher=False, startup_timeout=10, status_directory=None, gateway=False, direct_identity=False, directory=None):
+                 archive=False, publisher=False, startup_timeout=10, status_directory=None, gateway=False, direct_identity=False, directory=None, reviewed_restart=False):
         _id(account)
+        if type(reviewed_restart) is not bool:raise MaintenanceError('Invalid reviewed restart option')
         _timeout(startup_timeout,30)
         if any(type(value) is not int or not 0 <= value <= 2147483647 for value in (uid,gid)):
             raise MaintenanceError('Invalid controller process identity')
@@ -37,12 +39,14 @@ class MaintenanceChild(PrivateChild):
         self._drain_confirmed=False
         self._workers_confirmed=False
         self._held_confirmed=False
+        self._reviewed_restart=reviewed_restart
         command = ['su-exec',f'{uid}:{gid}','python3','/maintenance_daemon.py','--account',account,'--drain-timeout','60','--track-runtime','--parent-control']
         identity={}
         if direct_identity:
             command=[sys.executable,str(Path(__file__).with_name('maintenance_daemon.py'))]+command[4:]
             identity=dict(user=uid,group=gid,extra_groups=(),umask=0o077,close_fds=True,cwd='/')
         if directory is not None:command+=['--directory',directory]
+        if reviewed_restart:command+=['--reviewed-restart']
         command += ['--'+name for name,enabled in flags.items() if enabled]
         if status_directory is not None:command += ['--status-directory',status_directory]
         try:
@@ -90,6 +94,18 @@ class MaintenanceChild(PrivateChild):
             self._input(b'hold\n',deadline)
             self._ready(max(0,deadline-time.monotonic()),HELD)
             self._held_confirmed=True
+
+    def prepare_reviewed_restart(self,maintenance_id,evidence_digest,timeout=5):
+        """Trusted parent delivery only; caller owns approval and worker startup."""
+        _id(maintenance_id);_evidence(evidence_digest);_timeout(timeout,10)
+        with self._lock:
+            self.check()
+            if not self._reviewed_restart or not self._held_confirmed:
+                raise MaintenanceError('Reviewed restart not enabled or held')
+            deadline=time.monotonic()+timeout
+            self._input(('restart '+maintenance_id+' '+evidence_digest+'\n').encode('ascii'),deadline)
+            self._ready(max(0,deadline-time.monotonic()),RESTART_RESERVED)
+            self._drain_confirmed=False;self._workers_confirmed=False;self._held_confirmed=False
 
     def stop(self,timeout=45):
         _timeout(timeout,65,zero=True)

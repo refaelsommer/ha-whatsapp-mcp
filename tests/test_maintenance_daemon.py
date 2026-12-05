@@ -18,6 +18,24 @@ from cloud_maintenance_gate import MaintenanceGate, MaintenanceError
 
 
 class MaintenanceDaemonTests(unittest.TestCase):
+    def test_reviewed_restart_pipe_requires_opt_in_stage_and_exact_fields(self):
+        from maintenance_daemon import parent_commands
+        for enabled,held,payload in (
+            (False,True,b'restart initial_setup '+b'a'*64+b'\n'),
+            (True,False,b'restart initial_setup '+b'a'*64+b'\n'),
+            (True,True,b'restart initial_setup bad\n'),
+            (True,True,b'restart initial_setup '+b'a'*64+b'\ndrain\n'),
+            (True,True,b'restart '+b'x'*129+b' '+b'a'*64+b'\n')):
+            read_fd,write_fd=os.pipe()
+            try:
+                reader=parent_commands(read_fd,reviewed_restart=enabled)
+                if held:
+                    for raw in (b'drain\n',b'workers_stopped\n',b'hold\n'):
+                        os.write(write_fd,raw);self.assertIsNotNone(reader())
+                os.write(write_fd,payload)
+                with self.assertRaises(MaintenanceError):reader()
+            finally:os.close(read_fd);os.close(write_fd)
+
     def test_signal_flags_do_not_enter_event_locks_and_unbounded_wait_stops(self):
         script='''import os,signal,sys,threading
 from unittest.mock import patch

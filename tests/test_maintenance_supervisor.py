@@ -55,6 +55,35 @@ class MaintenanceSupervisorTests(unittest.TestCase):
             gate=MaintenanceGate(directory/'gate',account)
             self.assertEqual(gate.status()['phase'],'held');gate.close()
 
+    def test_opt_in_reviewed_restart_reservation_over_actual_parent_pipe(self):
+        for account in ('person-a','person-b','gateway'):
+            directory=self.root/account;gateway=account=='gateway'
+            initialize(directory,account,component_roles(gateway=gateway))
+            with patch('maintenance_supervisor.subprocess.Popen',side_effect=self.launcher(directory)):
+                child=MaintenanceChild(account,65532,65532,gateway=gateway,reviewed_restart=True)
+            with self.assertRaises(MaintenanceError):child.prepare_reviewed_restart('initial_setup','a'*64)
+            child.request_drain();child.confirm_workers_stopped();child.hold_stopped_runtime()
+            child.prepare_reviewed_restart('initial_setup','a'*64)
+            self.assertFalse(child._held_confirmed)
+            with self.assertRaises(MaintenanceError):child.prepare_reviewed_restart('initial_setup','a'*64)
+            if not gateway:
+                client=load_participants(directory/'legacy',account,('original',))['original']
+                client.admit('synthetic','original_call');client.finish('synthetic')
+            child.request_drain();child.confirm_workers_stopped();child.hold_stopped_runtime()
+            self.assertTrue(child.stop())
+            gate=MaintenanceGate(directory/'gate',account)
+            self.assertEqual((gate.status()['phase'],gate.status()['unknown'],gate.status()['active']),('held',0,0))
+            self.assertEqual(gate.db.execute('SELECT count(*) FROM supervision_runs').fetchone()[0],2)
+            gate.close()
+
+    def test_reviewed_restart_is_disabled_by_default(self):
+        directory=self.root/'disabled';initialize(directory,'gateway',{})
+        with patch('maintenance_supervisor.subprocess.Popen',side_effect=self.launcher(directory)):
+            child=MaintenanceChild('gateway',65532,65532,gateway=True)
+        child.request_drain();child.confirm_workers_stopped();child.hold_stopped_runtime()
+        with self.assertRaises(MaintenanceError):child.prepare_reviewed_restart('initial_setup','a'*64)
+        self.assertTrue(child.stop())
+
     def test_gateway_lifecycle_only_actual_process_and_unknown_exit(self):
         for confirmed in (True,False):
             directory=self.root/('gateway-clean' if confirmed else 'gateway-uncertain')

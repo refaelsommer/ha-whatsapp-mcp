@@ -1446,10 +1446,21 @@ repeated calls cannot create a second reservation. A transaction failure leaves
 both admission and reservation unchanged. Losing the owner after this transition
 marks that reservation unknown and closes admission on reopen. This is a trusted
 internal primitive, not proof of owner approval: an evidence digest records the
-caller's review only. It is not exposed through participant RPC, parent control,
-HA actions or Dot, and starts no worker. Authenticated resume authorization,
-fresh rollout evidence, parent restart wiring and post-resume health/acceptance
-remain required before a production release action can use it.
+caller's review only. It is not exposed through participant RPC, HA actions or
+Dot, and starts no worker. The candidate `MaintenanceChild` can explicitly opt in
+with `reviewed_restart=True`; the daemon's corresponding `--reviewed-restart`
+requires its inherited parent-control pipe. After drain, stopped-worker and hold
+acknowledgements, `prepare_reviewed_restart(cycle, evidence_digest)` sends a bounded
+private pipe command and waits for the atomic reservation acknowledgement. It
+then resets local phase flags for the next supervision cycle. Wrong phase, invalid
+fields, multiple commands in one frame and default non-opted-in startup reject
+the command. Lost acknowledgement must be reviewed, not blindly retried.
+
+The pipe is a trusted local process boundary, not owner authorization. Generated
+account/gateway parents do not opt in or start workers through this path yet.
+Authenticated resume authorization, fresh rollout evidence, owning-parent worker
+startup and post-resume health/acceptance remain required before a production
+release action can use it. No network release endpoint was added.
 
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.

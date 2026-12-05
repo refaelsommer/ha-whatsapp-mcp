@@ -7,6 +7,13 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Added opt-in reviewed restart reservation over the inherited parent pipe.
+  Default startup remains disabled. Ordered held-state commands are bounded and
+  acknowledgement resets phase flags; the controller starts no worker. Real
+  subprocess tests passed all three roles and subsequent clean hold. Supervisor
+  suite: 18 passes; daemon suite: nine passes/one skip before adding additional
+  malformed-command tests. Generated parents do not opt in; approval/evidence,
+  worker-start and health wiring remain incomplete. No live release endpoint.
 - Added atomic reviewed gate release plus next supervised-runtime reservation,
   and a trusted controller method requiring stopped held state. Failed database
   mutation rolls back release and reservation together; owner loss makes the new

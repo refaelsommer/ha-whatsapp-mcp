@@ -1,0 +1,110 @@
+"""Exact-name discovery and separate operator-issued, time-bounded archive reads."""
+from contextlib import closing
+import hashlib
+import hmac
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+from accounts import SLOTS
+from cloud_catalog import AccountEndpoint
+
+RESOLVE = 'resolve_chat_by_name'
+STATUS = 'named_chat_read_status'
+ALIAS = r'CHAT_[0-9a-f]{32}'
+
+
+def schema(name, description, required, properties):
+    return dict(name=name, description=description, inputSchema=dict(type='object',
+                additionalProperties=False, required=required, properties=properties))
+
+
+TOOLS = [schema(RESOLVE, 'Resolve one exact NFC-normalized account-local display name. Returns only an alias.',
+                ['name'], dict(name=dict(type='string', minLength=1, maxLength=256),
+                               chat_type=dict(type='string', enum=['group','contact']))),
+         schema(STATUS, 'Check the current owner-issued read window and limit for a named alias.',
+                ['alias'], dict(alias=dict(type='string', pattern='^'+ALIAS+'$')))]
+
+
+def result(value, error=False):
+    return dict(isError=error, structuredContent=value, content=[dict(type='text', text=json.dumps(value))])
+
+
+def validate_grants(grants):
+    if not isinstance(grants, dict) or len(grants)>256:
+        raise ValueError('Invalid named read grants')
+    for alias, grant in grants.items():
+        if (not re.fullmatch(ALIAS, alias) or not isinstance(grant,dict)
+                or set(grant) != {'since','until','expires_at','max_messages'}
+                or not all(type(v) is int for v in grant.values())
+                or not 0 <= grant['since'] <= grant['until'] <= grant['expires_at']
+                or not 1 <= grant['max_messages'] <= 20):
+            raise ValueError('Invalid named read grant')
+
+
+def bind(endpoint, profile, approvals):
+    accounts, ref = approvals.accounts, endpoint.ref
+    uid = 63000 + SLOTS.index(ref)
+    with closing(accounts.connect()) as db, db:
+        db.execute('CREATE TABLE IF NOT EXISTS named_aliases '
+                   '(account TEXT,generation TEXT,alias TEXT,jid TEXT,PRIMARY KEY(account,generation,alias))')
+
+    def archive(args):
+        proc = subprocess.run([sys.executable,'-I',str(Path(__file__).with_name('named_archive.py').resolve())],
+                              cwd=approvals.root/'workers'/ref, user=uid, group=uid, extra_groups=[],
+                              input=json.dumps(args), text=True, capture_output=True, timeout=10,
+                              env={'PATH':'/usr/bin:/bin'})
+        if proc.returncode:
+            raise RuntimeError('Archive unavailable')
+        return json.loads(proc.stdout)
+
+    def call(name, args):
+        alias = args.get('chat_jid')
+        named_read = name == 'list_messages' and isinstance(alias,str) and alias.startswith('CHAT_')
+        if name not in (RESOLVE,STATUS) and not named_read:
+            return endpoint.call_tool(name,args)
+        generation = accounts.generation(ref)
+        if not generation or ref in accounts.deleting():
+            return result(dict(error_code='ACCOUNT_UNAVAILABLE'),True)
+        def current():
+            return generation == accounts.generation(ref) and ref not in accounts.deleting()
+        if name == RESOLVE:
+            display = args.get('name')
+            if (set(args)-{'name','chat_type'} or not isinstance(display,str) or not display.strip()
+                    or len(display)>256 or args.get('chat_type','group') not in ('group','contact')):
+                return result(dict(error_code='INVALID_ARGUMENT'),True)
+            matches = archive(dict(operation='resolve',**args))
+            if len(matches)!=1:
+                return result(dict(error_code='AMBIGUOUS' if matches else 'NOT_FOUND'),True)
+            jid, = matches
+            alias = 'CHAT_'+hmac.new(profile['token'].encode(),json.dumps([ref,generation,jid]).encode(),
+                                     hashlib.sha256).hexdigest()[:32]
+            if not current():
+                return result(dict(error_code='ACCOUNT_UNAVAILABLE'),True)
+            with closing(accounts.connect()) as db, db:
+                db.execute('INSERT OR IGNORE INTO named_aliases VALUES(?,?,?,?)',(ref,generation,alias,jid))
+            return result(dict(alias=alias))
+        if name == STATUS:
+            alias = args.get('alias')
+        if (set(args) != ({'alias'} if name==STATUS else {'chat_jid','limit'})
+                or not isinstance(alias,str) or not re.fullmatch(ALIAS,alias)):
+            return result(dict(error_code='INVALID_ARGUMENT'),True)
+        grant = profile.get('named_read_grants',{}).get(alias)
+        with closing(accounts.connect()) as db:
+            row = db.execute('SELECT jid FROM named_aliases WHERE account=? AND generation=? AND alias=?',
+                             (ref,generation,alias)).fetchone()
+        if not row or not grant or time.time()>=grant['expires_at']:
+            return result(dict(error_code='READ_NOT_GRANTED'),True)
+        if name==STATUS:
+            return result(dict(alias=alias,**grant))
+        limit=args['limit']
+        if type(limit) is not int or not 1<=limit<=grant['max_messages']:
+            return result(dict(error_code='LIMIT_EXCEEDED'),True)
+        messages=archive(dict(operation='read',jid=row[0],since=grant['since'],until=grant['until'],limit=limit))
+        if not current() or time.time()>=grant['expires_at']:
+            return result(dict(error_code='READ_NOT_GRANTED'),True)
+        return result(dict(alias=alias,messages=messages))
+    return AccountEndpoint(ref, endpoint.allowed_tools, lambda:[*endpoint.list_tools(),*TOOLS],call)

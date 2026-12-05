@@ -145,5 +145,10 @@ def configured_catalog(routes, profiles=None, approvals=None):
                 raise ValueError('Upload reporting requires a native account')
             from upload_progress import UploadProgress
             endpoint = UploadProgress(approvals.accounts).bind(endpoint)
+        if 'resolve_chat_by_name' in permitted:
+            if approvals is None or 'url' in route:
+                raise ValueError('Named lookup requires an account-local archive')
+            from named_chats import bind
+            endpoint = bind(endpoint, profiles[endpoint.ref], approvals)
         endpoints.append(endpoint)
     return CloudCatalog(endpoints)

@@ -23,7 +23,7 @@ def parse_profiles(raw):
     for ref, profile in profiles.items():
         if (not isinstance(profile, dict) or not {'token', 'policy'} <= profile.keys()
                 or profile.keys() - {'token', 'policy', 'reaction_chats', 'send_recipients', 'signal', 'media',
-                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats', 'attachment_fixture', 'reaction_fixture'}):
+                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats', 'attachment_fixture', 'reaction_fixture', 'named_read_grants'}):
             raise ValueError('Invalid worker policy fields')
         token, policy = profile['token'], profile['policy']
         if (not isinstance(token, str) or not re.fullmatch('[A-Za-z0-9_-]{32,512}', token)
@@ -56,6 +56,9 @@ def parse_profiles(raw):
                 if (not isinstance(drive, dict) or set(drive) != {'client_id','client_secret','refresh_token','folder_id'}
                         or not all(isinstance(v, str) and 0 < len(v) <= 4096 for v in drive.values())):
                     raise ValueError('Invalid private Drive settings')
+        if 'named_read_grants' in profile:
+            from named_chats import validate_grants
+            validate_grants(profile['named_read_grants'])
         native_policy(profile)
         if 'signal' in profile:
             signal = profile['signal']

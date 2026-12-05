@@ -1,3 +1,7 @@
+## 0.0.24
+
+- Resolve exact account-local chat names and issue separate bounded read permissions for their opaque aliases.
+
 ## 0.0.23
 
 - Allow a temporary reaction or attachment read for one designated message in one authorized chat.

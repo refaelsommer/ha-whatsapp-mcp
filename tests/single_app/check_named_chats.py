@@ -1,0 +1,56 @@
+import json
+from pathlib import Path
+import sqlite3
+import sys
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'whatsapp_mcp'))
+from accounts import Accounts
+from cloud_catalog import AccountEndpoint, CloudCatalog
+from named_archive import query
+from named_chats import bind, RESOLVE, STATUS
+
+
+class NamedChatTest(unittest.TestCase):
+    def test_exact_resolution_and_independent_read(self):
+        with TemporaryDirectory() as tmp, sqlite3.connect(':memory:') as archive:
+            accounts=Accounts(Path(tmp))
+            refs=[accounts.add(label,label) for label in ['Alpha','Beta']]
+            archive.executescript("CREATE TABLE chats(jid,name); CREATE TABLE messages(chat_jid,text,timestamp,seq,deleted,expires_at);")
+            archive.executemany('INSERT INTO chats VALUES(?,?)',[('1@g.us','Café 👍🏻!'),('2@lid','Café 👍🏻!')])
+            archive.executemany('INSERT INTO messages VALUES(?,?,?,?,?,?)',[
+                ('1@g.us','address',20,1,0,0),('1@g.us','older',1,2,0,0),('2@lid','foreign',20,3,0,0)])
+            profiles=[dict(token=ref,named_read_grants={}) for ref in refs]
+            endpoints=[bind(AccountEndpoint(ref,{RESOLVE,STATUS,'list_messages'},lambda:[],None),
+                            profile,SimpleNamespace(accounts=accounts,root=Path(tmp))) for ref,profile in zip(refs,profiles)]
+            catalog=CloudCatalog(endpoints)
+            def call(index,name,args):
+                return catalog.call_tool(catalog.name(refs[index],name),args)['structuredContent']
+            def run(argv,**kw):
+                self.assertIn(kw['user'],(63000,63001))
+                return SimpleNamespace(returncode=0,stdout=json.dumps(query(archive,json.loads(kw['input']))))
+            with patch('named_chats.subprocess.run',side_effect=run):
+                args=dict(name='Cafe\u0301 👍🏻!')
+                self.assertEqual(call(0,RESOLVE,args),dict(error_code='AMBIGUOUS'))
+                self.assertEqual(call(0,RESOLVE,dict(name='Café 👍!')),dict(error_code='NOT_FOUND'))
+                found=call(0,RESOLVE,dict(**args,chat_type='group'))
+                self.assertEqual(set(found),{'alias'})
+                alias=found['alias']
+                read=dict(chat_jid=alias,limit=1)
+                self.assertEqual(call(0,'list_messages',read)['error_code'],'READ_NOT_GRANTED')
+                profiles[0]['named_read_grants'][alias]=dict(since=10,until=30,expires_at=4102444800,max_messages=1)
+                self.assertEqual(call(0,'list_messages',read)['messages'],[dict(timestamp=20,text='address')])
+                self.assertEqual(call(0,'list_messages',dict(read,limit=2))['error_code'],'LIMIT_EXCEEDED')
+                self.assertNotEqual(call(1,RESOLVE,dict(**args,chat_type='group'))['alias'],alias)
+                profiles[1]['named_read_grants'][alias]=profiles[0]['named_read_grants'][alias]
+                self.assertEqual(call(1,STATUS,dict(alias=alias))['error_code'],'READ_NOT_GRANTED')
+                self.assertEqual(call(1,'list_messages',read)['error_code'],'READ_NOT_GRANTED')
+                profiles[0]['named_read_grants'][alias]['expires_at']=31
+                self.assertEqual(call(0,'list_messages',read)['error_code'],'READ_NOT_GRANTED')
+
+
+if __name__=='__main__':
+    unittest.main()

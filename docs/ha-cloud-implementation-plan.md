@@ -13,6 +13,8 @@ The combined HA app serves two linked accounts through one shared plugin. All 12
 - [x] Independent staging cleanup check: six fresh Drive metadata lookups returned 404; both active accounts had empty scratch directories and no matching temporary payload descriptors.
 - [ ] Optional in-chat progress and live fetch-progress acceptance remain tracked in [the file-send plan](2gb-file-send.md).
 
+Named chat lookup and separate owner-issued read grants are implemented for native shared routes in 0.0.24. Live catalog and account-isolation acceptance remain pending.
+
 The scoped reaction-read regression passed on both architectures in [CI run 47574081394](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47574081394). The 0.0.22 candidate with per-account upload acknowledgments passed [CI run 47574606331](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47574606331). Live acceptance remains pending.
 
 See [the backup and handoff guide](dot-automation-library.md) and [the account cutover record](multi-account.md).

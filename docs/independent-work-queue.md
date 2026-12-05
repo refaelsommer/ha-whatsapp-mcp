@@ -11,8 +11,14 @@ Current focus: finish trusted backup/preflight and installer activation composit
 Automatic admin-only HA panel lifecycle is now wired in candidate source: fixed
 verified module bytes, no static-directory exposure, owned unload, collision and
 replacement preservation, and a stop-during-read guard. Six packaging tests pass;
-actual-HA run `47508652337` is queued at exact source
-`9cd78191d9f1c5a2b518685f59382356931b1c39`. Its result is unverified. No live UI is installed.
+actual-HA run `47508652337` failed on both architectures at exact source
+`9cd78191d9f1c5a2b518685f59382356931b1c39`: HA frontend dependency setup failed
+before panel assertions. A focused native UI workflow now diagnoses dependency
+resolution and tests local review provisioning. No live UI is installed.
+A local stdin-only review provisioner now composes the journal, pinned inspection
+descriptor and final bootstrap without remote calls or execution authority. Five
+local tests pass; it requires existing private provider configurations, preserves
+partial failures and refuses overwrites. Full credential provisioning remains open.
 A bounded frontend loader now returns only hash-verified packaged module bytes,
 with strict file/directory checks and drift detection; six filesystem/archive
 checks and six packaging tests pass locally. The loader itself exposes no routes;

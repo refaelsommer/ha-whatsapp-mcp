@@ -801,3 +801,32 @@ reloads, admin-only registration, exact public assets, unknown/private-name
 handler denial, released bytes, collision/replacement preservation, and stopped
 startup during asset loading. Native execution and browser rendering through the
 actual HA frontend remain pending. No live integration has been installed.
+
+
+### Local review provisioning command — candidate
+
+`python scripts/provision_cloud_review.py < /protected/review-input.json` composes
+one new review from trusted local input. Run in the intended HA filesystem/UID
+context; this is not an MCP operation or a command for Dot. Input is a strict JSON
+object (maximum 65,536 bytes): `version: 1`, `ha_config_directory`,
+`entry_unique_id`, `snapshot`, `bindings`, `platform` and
+`inspection_configuration`. Snapshot/bindings use the reviewed rollout schema;
+inspection configuration uses the existing private provider descriptor schema.
+Existing private provider files must already be provisioned and valid. Do not
+put this private input in chat, command arguments or source control.
+
+The command validates providers locally without contacting them, creates private
+`whatsapp_cloud_setup_state` journal/staging/inspection directories, and writes
+`whatsapp_cloud_setup_private` bootstrap last. It installs no integration, creates
+no HA entry, grants no execution/live scope and restores no old consent. Successful
+output says `review_provisioned` with all four installation/authorization flags
+false. Failures exit 2 with a redacted error. Existing outputs, including partial
+state, are never overwritten or automatically removed: inspect retained private
+state before recovery. Five local tests cover round-trip reconstruction, input
+mutation, retained failures, retry denial and CLI redaction.
+
+Panel native run `47508652337` failed on both architectures before the new panel
+checks because HA could not initialize the frontend dependency. Panel acceptance
+is therefore still pending; the focused setup-UI workflow diagnoses this without
+running any live integrations. Initial credential setup and execution/recovery
+activation remain separate unfinished installer work.

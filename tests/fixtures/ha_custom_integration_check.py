@@ -44,6 +44,10 @@ async def main():
             await issue_registry.async_load(hass)
             integration=await loader.async_get_integration(hass,DOMAIN)
             assert integration.domain==DOMAIN and not integration.is_built_in
+            frontend_integration=await loader.async_get_integration(hass,'frontend')
+            frontend_dependencies=await frontend_integration.resolve_dependencies()
+            assert frontend_dependencies is not None, ('Frontend dependency resolution failed',
+                type(frontend_integration._all_dependencies).__name__,str(frontend_integration._all_dependencies))
             missing=await hass.config_entries.flow.async_init(DOMAIN,context={'source':'user'})
             assert missing['type']=='abort' and missing['reason']=='private_provisioning_required',missing
             bundles=json.loads(artifacts.CATALOG.read_text())['bundles']

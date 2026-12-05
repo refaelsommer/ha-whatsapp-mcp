@@ -1,0 +1,32 @@
+name: Test candidate HA setup UI
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  setup_ui:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify actual HA configuration flow and panel lifecycle
+        run: |
+          docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,size=128m \
+            --entrypoint python -e PYTHONDONTWRITEBYTECODE=1 \
+            -v "$PWD:/verification:ro" \
+            ghcr.io/home-assistant/home-assistant@sha256:c9919da0a62f34530d1c640e15c4ec145e86360e22c30d6c55fb59304824f6b6 \
+            /verification/tests/fixtures/ha_custom_integration_check.py
+      - name: Verify private local review provisioning
+        run: |
+          docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,size=128m \
+            --entrypoint python -e PYTHONDONTWRITEBYTECODE=1 \
+            -v "$PWD:/verification:ro" \
+            ghcr.io/home-assistant/home-assistant@sha256:c9919da0a62f34530d1c640e15c4ec145e86360e22c30d6c55fb59304824f6b6 \
+            -m unittest discover -s /verification/tests -p test_provision_cloud_review.py -v

@@ -56,6 +56,9 @@ class Workers:
             'WHATSAPP_MCP_READ_ONLY': 'true',
             'WHATSAPP_MCP_EXPIRE_DISAPPEARING': 'true',
             'HA_DOT_SINGLE_APP_ACCOUNT': ref,
+            'HA_DOT_WATCH_REGISTRY': str(self.storage.parent / 'account-config' / ref /
+                                         'slack-watch-chats.json'),
+            'HA_DOT_INVOCATION_SEND': 'false',
             'WHATSAPP_MCP_ENABLE_GROUP_ADMIN': 'false',
             'WHATSAPP_MCP_ALLOW_INVITE_LINKS': 'false',
             'WHATSAPP_MCP_ALLOW_STATUS': 'false',

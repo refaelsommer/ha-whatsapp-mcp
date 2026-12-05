@@ -21,6 +21,8 @@ import os, sqlite3, time
 from pathlib import Path
 assert 'SUPERVISOR_TOKEN' not in os.environ
 store = Path.cwd()
+assert Path(os.environ['HA_DOT_WATCH_REGISTRY']) == store.parent.parent / 'account-config' / store.name / 'slack-watch-chats.json'
+assert os.environ['HA_DOT_INVOCATION_SEND'] == 'false'
 other = store.parent / ('person-b' if store.name == 'person-a' else 'person-a')
 with sqlite3.connect(os.environ['DATABASE_URL'].removeprefix('sqlite://')) as db:
     db.execute('CREATE TABLE IF NOT EXISTS runs (uid INTEGER)')

@@ -72,3 +72,5 @@ A private worker profile may now include `send_recipients`, an explicit list of 
 
 
 The replacement Dockerfile pins the verified reaction-enabled 0.1.43 worker on arm64 and amd64. The [native validation](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47557987601) and [image publication](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47558544345) passed. The packaging check requires both the device and reaction tables in all ten disposable account databases. No live reaction grants were issued by this build change.
+
+Each replacement worker resolves previously registered AUTO aliases from its own protected `/data/account-config/<ref>/slack-watch-chats.json` file. Alias resolution alone grants no send permission. Migrate the reviewed original mapping with its owning session; a missing registry cannot resolve an AUTO alias. The new app still requires its signal publisher for registration of new invocations.

@@ -30,8 +30,11 @@ HA metadata Dec 5 at 04:00 UTC: all three started, matching store versions. A/B
 auto-update remains enabled; gateway auto-update is disabled. Core 2026.12.0 on
 ARM64 matches the native target. This does not establish WhatsApp/cloud health.
 
-The latest full local Python suite at `8e76e10` ran 1,059 tests: 983 passed and
-76 platform-specific skips (`/tmp/wa-media-private-suite-final.log`). Native
+The latest full local Python suite at `ae88c77` ran 1,071 tests: 995 passed and
+76 platform-specific skips (`/tmp/wa-signal-shutdown-suite.log`). The previous
+1,070-test run had one intermittent shutdown failure; the source now avoids a
+separately reproduced signal/Event lock hazard, without claiming that stack was
+captured in the failed run. Native
 run `47501921106` passed both architectures, including all 37 runtime-UID
 privacy/startup/restore tests per architecture with no skips. Newer media
 relationship validation passed in `47502241741`; registration and sidecar runs
@@ -2600,3 +2603,14 @@ pass (10 tests, one platform skip), as do all 16 supervisor tests. The full suit
 is rerunning after this correction. Native `47503515936` passed both architectures
 for the prior saved-operation safeguards; it predates the signal correction.
 No HA notifications or live deployment changes occurred.
+
+### Updated image candidate preparation
+
+Prepared [accounts 0.1.35 / gateway 0.0.13](cloud-candidate-0.1.35.md) at frozen
+source `ae88c775fe303eead80c7fdbef7de5596d17f2ba`. Anonymous checks found all nine
+tags absent. Full native candidate run `47504295627` is active for that exact SHA
+with reactions and the local 2 GB synthetic storage fixture enabled. HA native
+run `47504099901` is also active. Neither run has been restarted or claimed passed.
+Publication has not started and the verified artifact catalog is unchanged.
+Stable HA manifests remain 0.1.30 / 0.0.8; the currently published candidate remains
+0.1.34 / 0.0.12. The standalone operator is not installed by these image tags.

@@ -11,7 +11,9 @@ Current focus: finish trusted backup/preflight and installer activation composit
 The operator now reconstructs an exact-object Docker inspection transport from
 private saved configuration and independently reviewed bindings, without startup
 requests or additional permissions. Local provider/inspection/package checks
-passed (17 tests); native validation is pending. This closes one provider-loading
+passed (26 tests, including the existing Docker transport suite). Native HA run
+`47505817281` is queued at exact source `5e1e90320a13c362648c754333970d12a47b2a79`;
+its outcome is not yet verified. This closes one provider-loading
 gap, not complete persistent bootstrap, recovery certification or setup UI.
 Candidate 0.1.35 / 0.0.13 publication passed in `47504888612` at frozen runtime
 source `ae88c77`; native HA and full reaction/2 GB synthetic validation passed.

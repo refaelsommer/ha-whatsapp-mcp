@@ -1810,3 +1810,9 @@ network I/O or conflicting provider sources. [Configuration contract](ha-cloud-i
 Local inspection/package tests pass; private root-file tests need native acceptance.
 Private-client native run `47492018233` passed both architectures. Backend handler
 startup and production preflight remain open.
+
+
+Go/Python private health interoperability passed for A/B on both architectures
+(`47492125767`). A dedicated default-disabled owned TLS listener is prepared with
+shutdown/ownership tests; [details](ha-cloud-implementation-plan.md#owned-private-health-listener--source-only).
+Native listener validation and backend private provisioning/startup remain open.

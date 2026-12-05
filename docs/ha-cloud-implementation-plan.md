@@ -7116,3 +7116,31 @@ for native validation. Private health-client native run `47492018233` passed on
 both architectures, including the real TLS account/nonce/response-schema tests.
 Backend handler private startup/provisioning and full phase-aware preflight remain
 unfinished; live HA and WhatsApp permissions are unchanged.
+
+
+## Owned private health listener — source only
+
+`StartOperatorHealthServer` now owns a dedicated TLS listener and the fixed private
+health handler. Disabled configuration returns without I/O. Enabled startup requires
+an explicit Person A/B binding, private literal-IP/nonzero-port address, supplied
+certificate/key matching that IP and current validity, a separate operator token and
+bounded local status callback. It does not mount anything on cloud or legacy muxes.
+No files, environment credentials, public routes or permissions are discovered.
+
+The owner exposes `Check` and context-bounded `Close`. Read/header/write/idle limits
+bound HTTP handling; unexpected server termination makes checks fail. Shutdown must
+finish before releasing the backend status provider. If an active callback prevents
+shutdown before its deadline, the owner returns an incomplete-cleanup error; the
+caller retains ownership and may explicitly await cleanup again. No automatic
+listener restart or callback abandonment is implemented.
+
+Three Go lifecycle tests cover disabled/invalid startup, certificate/address checks,
+actual listener ownership and duplicate binding, idempotent close, real TLS requests
+and shutdown with an in-flight callback. They are prepared for native validation;
+local Go compilation is unavailable. Private file provisioning and account-main
+startup/stop wiring are still required before the listener can be installed.
+
+Native interoperability run `47492125767` passed on ARM64 and AMD64. Both job logs
+contain Person A and Person B Go-handler/Python-client TLS PASS markers. That proof
+covers the handler/client protocol; it does not claim the new owned listener's tests
+have passed, nor that any listener is enabled on live HA.

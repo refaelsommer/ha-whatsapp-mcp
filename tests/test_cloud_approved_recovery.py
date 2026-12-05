@@ -1,0 +1,60 @@
+import copy
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import patch
+sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
+from cloud_approved_recovery import ApprovedRecoveryCollection
+from cloud_recovery_collection import RecoveryCollectionError
+from cloud_account_observation import AccountObservationClient, ROLES
+from cloud_remote_preservation import RemotePreservationCollector
+from cloud_standby_dispatch import StandbyDispatch
+import test_cloud_recovery_collection as fixtures
+
+
+class ApprovedRecoveryTests(unittest.TestCase):
+    def setUp(self):
+        self.fixture=fixtures.RecoveryCollectionTests();self.fixture.setUp()
+        self.addCleanup(self.fixture.doCleanups)
+        self.dispatches={};observations={}
+        for role,client in self.fixture.clients.items():
+            # Unit bindings only; real approval RPC behavior is tested separately
+            # in test_cloud_approved_hold_observation.py.
+            sender=object.__new__(StandbyDispatch);sender.account=role;sender.profile=client.profile
+            self.dispatches[role]=sender
+            observations[role]=AccountObservationClient(role,client.profile,'o'*32,lambda *a:None)
+        bindings={role:dict(slug='fixture_'+role,repository='fixture') for role in ROLES}
+        self.preservation=RemotePreservationCollector(lambda *a:None,bindings,observations,b'k'*32)
+        self.collector=ApprovedRecoveryCollection(self.fixture.clients,self.preservation,self.dispatches)
+        self.evidence=dict(components={role:dict(maintenance_cycle_digest='c'*64,profile_digest=client.profile)
+                                      for role,client in self.fixture.clients.items()},
+                           parent_holds={role:dict(runtime_id='a'*64,approval_id='fixture') for role in ROLES})
+
+    def test_brackets_sources_with_approved_evidence(self):
+        with patch.object(self.preservation,'observe_approved_holds',return_value=self.evidence) as observe:
+            result=self.collector()
+        self.assertEqual(set(result),set(ROLES));self.assertEqual(observe.call_count,2)
+        self.fixture.assert_released()
+
+    def test_revocation_or_runtime_change_discards_and_releases(self):
+        for mode in ('revoked','runtime','inventory'):
+            after=copy.deepcopy(self.evidence)
+            if mode=='runtime':after['parent_holds']['person-a']['runtime_id']='b'*64
+            if mode=='inventory':after['components']['person-a']['protected_state_digest']='b'*64
+            with patch.object(self.preservation,'observe_approved_holds',side_effect=[self.evidence,ValueError() if mode=='revoked' else after]):
+                with self.assertRaises(RecoveryCollectionError):self.collector()
+            self.fixture.assert_released()
+
+    def test_missing_approval_prevents_any_job(self):
+        with patch.object(self.preservation,'observe_approved_holds',side_effect=ValueError()):
+            with self.assertRaises(RecoveryCollectionError):self.collector()
+        self.assertFalse(self.fixture.calls)
+
+    def test_profile_mismatch_rejected_before_calls(self):
+        self.dispatches['person-a'].profile='f'*64
+        with self.assertRaises(RecoveryCollectionError):
+            ApprovedRecoveryCollection(self.fixture.clients,self.preservation,self.dispatches)
+        self.assertFalse(self.fixture.calls)
+
+
+if __name__=='__main__':unittest.main()

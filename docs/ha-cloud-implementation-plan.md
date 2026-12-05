@@ -7946,3 +7946,23 @@ candidate-startup runs `47498784753`/`47498962089` remain pending. New gateway
 acceptance native validation is pending. Trusted installer activation and final
 operator/recovery composition remain open. No live deployment, permission change
 or HA notification occurred.
+
+
+### Approved recovery source composition
+
+`ApprovedRecoveryCollection` now supplies the backup source-manifest contract
+using the existing typed approved-hold observer and isolated recovery clients.
+Account/profile bindings must match before calls. Every collection brackets its
+fresh jobs with approval/status observations and retains the exact parent
+runtime/intent, maintenance cycle and protected inventory through both passes.
+Revoked approval, changed runtime/configuration, missing hold or profile mismatch
+rejects the source result. Known jobs still receive release attempts. This creates
+no approval and does not claim recovery verification or permission to install.
+
+Four focused composition tests, six real journal/consent/parent observation tests
+and two packaging tests pass. The new composition tests use synthetic approved
+observations; the separate observer tests exercise real local approval machinery.
+Native config run `47498784753` passed both architectures. New approved-source
+native validation is pending. Final operator backup/preflight composition,
+persistent trusted activation and production acceptance remain unfinished. No
+live WhatsApp calls, deployments, permissions or HA notifications changed.

@@ -120,6 +120,65 @@ class MaintenanceSupervisorTests(unittest.TestCase):
                         self.assertEqual(gate.status()['unknown'],1 if lost_ack else 0)
                     finally:gate.close()
 
+    def test_reserved_worker_start_is_single_attempt_and_retains_partial_failure(self):
+        from managed_runtime import RestartedWorkers,finish_managed_children
+        from unittest.mock import Mock
+        for account in ('person-a','person-b','gateway'):
+            for failure in (False,True):
+                with self.subTest(account=account,failure=failure):
+                    directory=self.root/(account+str(failure));gateway=account=='gateway'
+                    initialize(directory,account,component_roles(gateway=gateway))
+                    with patch('maintenance_supervisor.subprocess.Popen',side_effect=self.launcher(directory)):
+                        child=MaintenanceChild(account,65532,65532,gateway=gateway,reviewed_restart=True)
+                    publisher=Mock();publisher.stop.return_value=True
+                    media=Mock();media.stop.return_value=True
+                    if failure:media.check.side_effect=RuntimeError('Synthetic partial startup')
+                    def backend():
+                        process=self.spawn([sys.executable,'-c',
+                            "import signal,time;signal.signal(signal.SIGTERM,lambda *_:exit(0));print('ready',flush=True);time.sleep(60)"],stdout=subprocess.PIPE)
+                        self.processes.append(process);self.addCleanup(process.stdout.close)
+                        import select
+                        self.assertTrue(select.select([process.stdout],[],[],5)[0])
+                        self.assertEqual(process.stdout.readline(),b'ready\n')
+                        return process
+                    create=Mock(side_effect=backend)
+                    workers=RestartedWorkers(child,create,publisher_factory=lambda:publisher,media_factory=lambda:media)
+                    with self.assertRaises(MaintenanceError):workers.start()
+                    create.assert_not_called()
+                    child.request_drain();child.confirm_workers_stopped();child.hold_stopped_runtime()
+                    child.prepare_reviewed_restart(child.inspect_held_cycle(),'a'*64)
+                    if failure:
+                        with self.assertRaises(MaintenanceError):workers.start()
+                        self.assertTrue(workers.failed);create.assert_not_called()
+                        publisher.stop.assert_called_once();media.stop.assert_called_once()
+                    else:
+                        self.assertIs(workers.start(),workers);self.assertFalse(workers.failed)
+                        create.assert_called_once();self.assertIsNone(workers.backend.poll())
+                    with self.assertRaises(MaintenanceError):workers.start()
+                    other=RestartedWorkers(child,create)
+                    with self.assertRaises(MaintenanceError):other.start()
+                    if failure:
+                        with self.assertRaises(MaintenanceError):
+                            finish_managed_children(child,workers.publisher,workers.media,workers.backend,None,failure_pending=True)
+                    else:finish_managed_children(child,workers.publisher,workers.media,workers.backend,None)
+                    gate=MaintenanceGate(directory/'gate',account)
+                    try:self.assertEqual(gate.status()['unknown'],1 if failure else 0)
+                    finally:gate.close()
+
+    def test_reserved_worker_start_expires_and_drain_invalidates_it(self):
+        for expired in (False,True):
+            directory=self.root/str(expired);initialize(directory,'gateway',{})
+            with patch('maintenance_supervisor.subprocess.Popen',side_effect=self.launcher(directory)):
+                child=MaintenanceChild('gateway',65532,65532,gateway=True,reviewed_restart=True)
+            child.request_drain();child.confirm_workers_stopped();child.hold_stopped_runtime()
+            child.prepare_reviewed_restart(child.inspect_held_cycle(),'a'*64)
+            if expired:
+                with patch('maintenance_supervisor.time.monotonic',return_value=1e30):
+                    with self.assertRaises(MaintenanceError):child.consume_reserved_start()
+            child.request_drain()
+            with self.assertRaises(MaintenanceError):child.consume_reserved_start()
+            child.confirm_workers_stopped();self.assertTrue(child.stop())
+
     def test_reviewed_restart_is_disabled_by_default(self):
         directory=self.root/'disabled';initialize(directory,'gateway',{})
         with patch('maintenance_supervisor.subprocess.Popen',side_effect=self.launcher(directory)):
@@ -142,6 +201,7 @@ class MaintenanceSupervisorTests(unittest.TestCase):
         with patch.object(child,'_ready',side_effect=lose_ack):
             with self.assertRaises(MaintenanceError):child.prepare_reviewed_restart('initial_setup','a'*64)
         self.assertTrue(child._restart_uncertain)
+        with self.assertRaises(MaintenanceError):child.consume_reserved_start()
         with patch.object(child,'_input') as send:
             for action in (lambda:child.prepare_reviewed_restart('initial_setup','a'*64),
                            child.request_drain,child.confirm_workers_stopped,child.hold_stopped_runtime):

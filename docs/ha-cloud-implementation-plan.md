@@ -15,6 +15,10 @@ the same parent boot after operator reconstruction; it never reissues resume.
 Parent boot loss and actual worker-start reconciliation remain incomplete.
 Managed-runtime lifecycle now optionally monitors a resume listener and closes it
 before drain/shutdown; generated-parent construction remains disabled.
+A one-use acknowledged reservation can now feed explicit configured worker
+factories, retaining handles and draining on partial failure. This candidate is
+not yet selected by generated parents; account health and cloud acceptance remain
+separate from process liveness.
 
 The local atomic transition and opt-in inherited-pipe command are prerequisites,
 not a live resume feature. Complete these before enabling generated parents or

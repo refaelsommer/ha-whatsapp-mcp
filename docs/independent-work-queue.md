@@ -7,6 +7,20 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Added a one-use, five-second worker-start handoff after acknowledged controller
+  reservation, plus an explicit owned-worker startup candidate. Configured local
+  factories are invoked once; handles are retained before liveness checks. Partial
+  failure drains and attempts known-worker cleanup without acknowledging clean
+  supervision. Process tests cover A/B/gateway success, partial media startup,
+  duplicate consumption, expiry/drain and lost acknowledgement. Local results:
+  23 maintenance-supervisor, 20 managed-runtime and nine generated-entrypoint
+  tests pass; the added lost-ack start denial also passed separately. Generated
+  parents do not yet select these factories or enable this path. Process liveness
+  does not prove WhatsApp health or cloud acceptance.
+- Controller binding native run `47533117415` passed both architectures; logs
+  confirm real inherited-pipe handler/retry coverage in
+  `/tmp/wa-controller-resume-native-pass.log`.
+
 - Full local regression at `3488508`: 1,255 tests, 1,167 passed, 88 platform skips,
   141.382 seconds, exit 0. Log: `/tmp/wa-resume-reconciliation-full-suite.log`.
   This predates the listener-lifecycle change, which separately passed 20 managed

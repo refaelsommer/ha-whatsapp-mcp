@@ -1688,3 +1688,27 @@ loss exits the wait loop for coordinated failure cleanup.
 The default remains `None`; generated parents do not yet construct or pass this
 service. This lifecycle support is required before enabling worker restart, but
 it does not itself start workers or expose a resume endpoint.
+
+
+### Explicit reserved worker startup candidate
+
+After a successful private restart acknowledgement, `MaintenanceChild` permits
+one local `consume_reserved_start()` within five seconds. Initial startup,
+unacknowledged/lost reservations, drain, shutdown, expiration and a second
+consumer cannot use it. This is a short parent handoff, not a new remote grant.
+
+`RestartedWorkers` in `managed_runtime` consumes that handoff before invoking
+trusted, already-configured publisher/media/backend factories. It retains each
+returned worker handle before checking liveness. It neither rereads configuration
+nor changes credentials, permissions or tunnels. Factory constructors must clean
+up any process they spawn if they raise before returning its handle. No factory
+is selected from network input. Startup checks the controller and deadline between
+constructors; backend liveness is not WhatsApp readiness or cloud acceptance.
+
+On partial failure it closes admission and attempts cleanup of all known workers,
+retaining the handles and `failed=True`. No automatic retry or clean supervision
+acknowledgement follows. The owning parent must use ordinary managed cleanup with
+`failure_pending=True` and retain external ownership if cleanup is uncertain.
+On success it must retain and monitor the new handles and perform final cleanup.
+Generated parents do not yet select these factories or invoke this startup path;
+production lifecycle integration and independently approved acceptance remain open.

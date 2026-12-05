@@ -42,6 +42,7 @@ class MaintenanceChild(PrivateChild):
         self._account=account
         self._reviewed_restart=reviewed_restart
         self._restart_uncertain=False
+        self._restart_start_deadline=0
         command = ['su-exec',f'{uid}:{gid}','python3','/maintenance_daemon.py','--account',account,'--drain-timeout','60','--track-runtime','--parent-control']
         identity={}
         if direct_identity:
@@ -68,6 +69,7 @@ class MaintenanceChild(PrivateChild):
         with self._lock:
             self.check()
             if self._restart_uncertain:raise MaintenanceError('Restart outcome requires review')
+            self._restart_start_deadline=0
             if self._drain_confirmed:return
             deadline=time.monotonic()+timeout
             self._input(b'drain\n',deadline)
@@ -116,6 +118,19 @@ class MaintenanceChild(PrivateChild):
             self._ready(max(0,deadline-time.monotonic()),RESTART_RESERVED)
             self._drain_confirmed=False;self._workers_confirmed=False;self._held_confirmed=False
             self._restart_uncertain=False
+            self._restart_start_deadline=time.monotonic()+5
+
+    def consume_reserved_start(self):
+        """One parent-owned startup attempt after an acknowledged reservation."""
+        with self._lock:
+            self.check()
+            deadline=self._restart_start_deadline
+            if (not self._reviewed_restart or self._restart_uncertain or self._stop_requested
+                    or self._drain_confirmed or self._held_confirmed or self._workers_confirmed
+                    or not time.monotonic()<deadline):
+                raise MaintenanceError('Reserved worker start unavailable')
+            self._restart_start_deadline=0
+            return deadline
 
     def inspect_held_cycle(self,timeout=5):
         """Private parent-only identity read, not consent or release evidence."""

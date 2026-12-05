@@ -1,5 +1,6 @@
 """Parent polling and ordered shutdown for explicitly enabled maintenance."""
 import threading
+import time
 from cloud_maintenance_gate import MaintenanceError
 from media_supervisor import finish_media_children
 
@@ -119,3 +120,57 @@ def enter_managed_standby(controller, publisher, media, backend, *, observation)
         observation.check()
     except Exception:
         raise MaintenanceError('Managed standby unavailable; ownership retained') from None
+
+
+class RestartedWorkers:
+    """One explicit parent-owned startup attempt; never constructs configuration.
+
+    Factories are trusted local constructors that must retain/reap any process
+    they spawn before raising. The parent must retain this object and pass its
+    owned handles to ordinary managed cleanup, with failure_pending on failure.
+    This checks liveness only, never WhatsApp health or cloud acceptance.
+    """
+    def __init__(self,controller,backend_factory,*,publisher_factory=None,media_factory=None):
+        from maintenance_supervisor import MaintenanceChild
+        if (type(controller) is not MaintenanceChild or not callable(backend_factory)
+                or any(f is not None and not callable(f) for f in (publisher_factory,media_factory))):
+            raise MaintenanceError('Invalid reserved worker factories')
+        self.controller=controller
+        self._backend_factory,self._publisher_factory,self._media_factory=backend_factory,publisher_factory,media_factory
+        self.backend=self.publisher=self.media=None
+        self._attempted=False;self.failed=False;self._lock=threading.Lock()
+
+    def start(self):
+        with self._lock:
+            if self._attempted:raise MaintenanceError('Worker startup already attempted')
+            deadline=self.controller.consume_reserved_start()
+            self._attempted=True
+            try:
+                def check():
+                    if time.monotonic()>=deadline:raise MaintenanceError('Reserved startup deadline elapsed')
+                    self.controller.check()
+                check()
+                if self._publisher_factory is not None:
+                    self.publisher=self._publisher_factory()
+                    if self.publisher is None:raise MaintenanceError('Publisher missing')
+                    self.publisher.check();check()
+                if self._media_factory is not None:
+                    self.media=self._media_factory()
+                    if self.media is None:raise MaintenanceError('Media worker missing')
+                    self.media.check();check()
+                self.backend=self._backend_factory()
+                if self.backend is None or self.backend.poll() is not None:raise MaintenanceError('Backend unavailable')
+                check()
+                return self
+            except Exception:
+                self.failed=True
+                # A constructor may have failed after partial work; never claim
+                # clean supervision completion even if known workers stop cleanly.
+                try:self.controller.request_drain()
+                except Exception:pass
+                if self.publisher is not None:
+                    try:self.publisher.stop()
+                    except Exception:pass
+                try:finish_media_children(self.media,self.backend,None,require_clean=True)
+                except Exception:pass
+                raise MaintenanceError('Reserved worker startup failed; ownership requires review') from None

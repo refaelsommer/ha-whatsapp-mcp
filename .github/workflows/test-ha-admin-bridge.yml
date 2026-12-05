@@ -248,7 +248,7 @@ jobs:
             -m unittest discover -s /verification/tests -p test_managed_runtime.py -v
       - name: Verify private startup and restored journals as runtime UID
         run: |
-          for test_file in test_media_ledger.py test_cloud_sqlite_integrity.py test_setup_ingress.py test_setup_daemon.py test_setup_supervisor.py; do
+          for test_file in test_media_ledger.py test_media_payload_audit.py test_cloud_sqlite_integrity.py test_setup_ingress.py test_setup_daemon.py test_setup_supervisor.py; do
             docker run --rm --network none --read-only --user 65532:65532 --tmpfs /tmp:rw,nosuid,size=128m \
               --entrypoint python \
               -e PYTHONDONTWRITEBYTECODE=1 \

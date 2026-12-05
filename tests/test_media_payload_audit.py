@@ -17,7 +17,7 @@ class PayloadAuditTests(unittest.TestCase):
             root = Path(directory)
             media = root/'data/cloud-media'; media.mkdir(parents=True)
             (media/'media.json').write_text('SECRET CONFIG MUST NOT APPEAR')
-            (media/'ledger').mkdir(); (media/'ledger/db').write_bytes(b'metadata')
+            (media/'ledger').mkdir(); (media/'ledger/media.sqlite3').write_bytes(b'metadata')
             (root/'tmp').mkdir()
             (root/'data/store/media-tmp').mkdir(parents=True)
             proxy = root/'proxy'; proxy.mkdir()
@@ -37,6 +37,37 @@ class PayloadAuditTests(unittest.TestCase):
             self.assertEqual(report['open_payload_descriptors'], 1)
             self.assertEqual(report['result'], 'payload_present')
             self.assertNotIn('secret', str(report).lower())
+
+    def test_only_exact_metadata_paths_are_excluded_and_archive_configuration_is_retained(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            for relative in ('data/cloud-media/ledger','tmp','data/store/media-tmp','proxy','proc/123/fd'):
+                (root/relative).mkdir(parents=True)
+            media=root/'data/cloud-media'
+            for name in ('media.json','archive.json','supervisor.lock','ledger/owner.lock','ledger/media.sqlite3',
+                         'ledger/media.sqlite3-wal','ledger/media.sqlite3-shm','ledger/media.sqlite3-journal'):
+                (media/name).write_bytes(b'private retained metadata')
+            self.assertEqual(audit_module.audit(root,root/'proc',['/proxy'])['result'],'clean')
+            extra=media/'ledger/unexpected-payload';extra.write_bytes(b'fixture')
+            report=audit_module.audit(root,root/'proc',['/proxy'])
+            self.assertEqual(report['result'],'payload_present');self.assertEqual(report['named_payloads'],1)
+            self.assertEqual(report['payload_bytes'],7)
+            self.assertNotIn('unexpected-payload',str(report));self.assertNotIn('private retained',str(report))
+            extra.unlink();(media/'archive.json').unlink();(media/'archive.json').symlink_to(media/'media.json')
+            self.assertEqual(audit_module.audit(root,root/'proc',['/proxy'])['result'],'inconclusive')
+
+    def test_reserved_socket_names_require_sockets_not_payload_files(self):
+        import socket
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            for relative in ('data/cloud-media','tmp','data/store/media-tmp','proxy','proc/123/fd'):
+                (root/relative).mkdir(parents=True)
+            endpoint=root/'data/cloud-media/archive.sock'
+            with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as server:
+                server.bind(str(endpoint))
+                self.assertEqual(audit_module.audit(root,root/'proc',['/proxy'])['result'],'clean')
+            endpoint.unlink();endpoint.write_bytes(b'not a socket')
+            self.assertEqual(audit_module.audit(root,root/'proc',['/proxy'])['result'],'inconclusive')
 
     def test_one_payload_with_multiple_handles_counts_bytes_once(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -124,7 +155,7 @@ class PayloadAuditTests(unittest.TestCase):
                 # process. readlink/stat still operate on actual kernel handles.
                 (root/'proc/123/fd').symlink_to('/proc/self/fd',target_is_directory=True)
                 self.assertEqual(audit_module.audit(root,root/'proc',['/proxy'])['result'],'clean')
-                for relative in ('data/cloud-media','data/cloud-media/nested',
+                for relative in ('data/cloud-media','data/cloud-media/nested','data/cloud-media/ledger',
                                  'tmp/wa-media-job','data/store/media-tmp/wa-upload-job'):
                     storage=root/relative;storage.mkdir(exist_ok=True)
                     with tempfile.TemporaryFile(mode='w+b',dir=storage) as payload:

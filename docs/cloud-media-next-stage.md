@@ -625,3 +625,20 @@ than treated as payload leaks; Linux's own `/proc/self/fd` enumeration can produ
 one. A clean point-in-time report with these races still does not establish a
 held maintenance barrier, complete host visibility or absence of later writes.
 Counters contain no process IDs, paths or private content.
+
+
+## Payload audit exact exclusions — source correction
+
+The metadata-only auditor now retains exact known coordinator configuration and
+ledger filenames, including `archive.json`, `ledger/owner.lock`, the media SQLite
+database and its sidecars. It traverses the ledger directory instead of ignoring
+its entire subtree. An unexpected regular file or deleted-open payload under the
+ledger therefore counts as payload presence. Recognized socket paths must really
+be sockets; metadata symlinks and unexpected special objects make inspection
+inconclusive. Socket pathnames do not exempt regular deleted-open descriptors.
+
+No contents, private filenames or credentials are read or emitted, and the audit
+never deletes or repairs anything. Ten local tests pass with one Linux-only skip.
+The real Linux duplicated/unlinked descriptor test now includes ledger storage and
+runs in native CI under UID/GID 65532 for both architectures; new results are
+pending. These are synthetic fixtures, not physical Pi/HA cleanup evidence.

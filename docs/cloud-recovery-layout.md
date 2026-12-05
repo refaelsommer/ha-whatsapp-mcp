@@ -561,7 +561,8 @@ tests (42 pass, one platform skip), and two operator packaging tests pass. Tests
 cover actual root/empty-directory capture, directory-only mutation during hashing,
 source/client parent validation, frozen approved snapshots, directory drift around
 acquisition and cleanup on missing evidence. The Linux worker fixture also asserts
-its actual returned root metadata. Integrated native acceptance is pending.
+its actual returned root metadata. Integrated native run `47515432056` at `2c51470` passed both architectures;
+source capture and frozen-snapshot acquisition tests executed successfully.
 
 This verifies a source/backup metadata relationship, not an actual restoration.
 Restored runtime startup, source/software authenticity, open-unlinked payload
@@ -591,3 +592,10 @@ fixture execution requires the pinned Linux/root/SecureTar environment and is
 pending native CI. It composes the real local collector/acquisition/worker path;
 it does not establish live Supervisor transport, remote source authenticity,
 actual restoration, or complete production recovery certification.
+
+
+The separate payload auditor now excludes only exact known configuration, socket
+and ledger paths rather than the entire ledger subtree. Unexpected named or
+unlinked files within that subtree must be reported. Its Linux descriptor test is
+being added to the native runtime-UID suite. This improves future cleanup evidence;
+no physical live Pi audit or new cleanup certification has been performed.

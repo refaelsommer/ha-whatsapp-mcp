@@ -130,7 +130,8 @@ Revision 6 now captures root/empty-directory UID/GID/mode from stable source sca
 passes them through the private worker/job/client contract and structured approved
 session, and requires unchanged source directories plus exact archive metadata.
 Local tests: 106 recovery (six skips), 43 backup (one skip), two packaging passes.
-Integrated native acceptance is pending. Actual restoration, source authenticity,
+Integrated native acceptance passed both architectures in `47515432056` at
+`2c51470`. Actual restoration, source authenticity,
 open-unlinked process evidence and final trusted preflight remain unfinished.
 A new native composed fixture uses real root/service source files and empty
 directories, real collection, encrypted archive creation and the acquisition
@@ -2752,3 +2753,13 @@ not cloud/Pi throughput. After rechecking all nine tags absent, publication
 `47504888612` was dispatched for the frozen SHA. Its evidence gate passed and
 six platform builds are active. No verified catalog entry or HA manifest change
 has been made; publication does not constitute live activation.
+
+
+### Payload audit exclusion correction
+
+The auditor no longer skips the entire media ledger tree. Exact known metadata
+(including archive configuration) is retained; unexpected ledger payload files and
+open-deleted handles are detected. Reserved socket/type mismatches and metadata
+symlinks are inconclusive. Ten local tests pass, one Linux skip. Native runtime-UID
+execution now includes the expanded real descriptor lifecycle test; pending.
+Physical Pi/gateway/HA inspection and final cleanup/preflight binding remain open.

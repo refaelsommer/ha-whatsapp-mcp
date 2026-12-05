@@ -21,7 +21,10 @@ def audit(root=Path('/'), proc=Path('/proc'), proxy_dirs=()):
     temporary_dirs = [root / 'tmp', root / 'data/store/media-tmp']
     proxies = [root / str(p).lstrip('/') for p in proxy_dirs]
     # Configuration and durable metadata are intentionally retained, never read.
-    metadata = {'media.json', 'supervisor.lock', 'provider.sock', 'rpc.sock', 'ledger'}
+    metadata_files = {'media.json','archive.json','supervisor.lock','ledger/owner.lock',
+                      'ledger/media.sqlite3','ledger/media.sqlite3-wal',
+                      'ledger/media.sqlite3-shm','ledger/media.sqlite3-journal'}
+    metadata_sockets = {'provider.sock','rpc.sock','archive.sock'}
 
     observed_files = set()
 
@@ -34,9 +37,17 @@ def audit(root=Path('/'), proc=Path('/proc'), proxy_dirs=()):
             result['unique_payload_files'] += 1
             result['payload_bytes'] += info.st_size
 
-    def regular_count(path):
+    def regular_count(path, *, media_scope=False):
         try:
             info = path.lstat()
+            if media_scope:
+                relative=path.relative_to(media).as_posix()
+                if relative in metadata_files:
+                    if not stat.S_ISREG(info.st_mode):result['inspection_errors']+=1
+                    return
+                if relative in metadata_sockets:
+                    if not stat.S_ISSOCK(info.st_mode):result['inspection_errors']+=1
+                    return
             if stat.S_ISREG(info.st_mode):
                 result['named_payloads'] += 1
                 count_bytes_once(info)
@@ -44,7 +55,8 @@ def audit(root=Path('/'), proc=Path('/proc'), proxy_dirs=()):
                 result['inspection_errors'] += 1
             elif stat.S_ISDIR(info.st_mode):
                 for child in path.iterdir():
-                    regular_count(child)
+                    regular_count(child,media_scope=media_scope)
+            else:result['inspection_errors']+=1
         except OSError:
             result['inspection_errors'] += 1
 
@@ -62,8 +74,7 @@ def audit(root=Path('/'), proc=Path('/proc'), proxy_dirs=()):
             continue
         for child in children:
             if directory == media:
-                if child.name not in metadata:
-                    regular_count(child)
+                regular_count(child,media_scope=True)
             elif child.name.startswith(('wa-media-', 'wa-upload-')):
                 regular_count(child)
     for directory in proxies:
@@ -81,7 +92,7 @@ def audit(root=Path('/'), proc=Path('/proc'), proxy_dirs=()):
     def is_payload(target):
         clean = target.removesuffix(' (deleted)')
         path = Path(clean)
-        if media in path.parents and path.relative_to(media).parts[0] not in metadata:
+        if media in path.parents and path.relative_to(media).as_posix() not in metadata_files:
             return True
         for directory in temporary_dirs:
             if directory in path.parents and path.relative_to(directory).parts[0].startswith(('wa-media-', 'wa-upload-')):

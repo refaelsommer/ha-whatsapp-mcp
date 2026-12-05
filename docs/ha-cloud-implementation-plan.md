@@ -56,7 +56,7 @@ are expired; none authorizes new live calls, restarts or permission changes.
 | Managed maintenance | Candidate supervises controller, publisher, media and backend; admission closure, durable runtime responsibility and unknown-outcome quarantine have native tests. | Approved installation/activation, real Pi barrier coverage, orphan/runtime outcome review and operational recovery acceptance. No automatic uncertain-write replay. |
 | Unified installation | Local verified-code installer, private provider/review provisioning, HA config flow, panel/HTTP lifecycle and disabled bootstrap reconstruction have native tests. | Trusted endpoint credential creation/source bindings, final preflight and execution activation; actual HA UI/install acceptance. See [setup instructions](unified-cloud-setup.md). |
 | Preserved configuration and provenance | Account-separated protected inventories, private HMAC observations, reviewed image bindings and held-cycle continuity are implemented. | Exact deployed software/root/profile authenticity, actual protected state and health evidence, and trusted rollout integration. A digest alone does not attest its source. |
-| Backup and recovery | Bounded private collection, complete regular-file source scans, explicit socket rules, file UID/GID, inventory fingerprints, strict approved archive coverage, SQLite/schema/device checks and synthetic replay-safe reopen tests. | Native acceptance of newly integrated source/backup directory snapshots; actual restored metadata/runtime behavior, open-unlinked payload/process evidence and final trusted certification. `recovery_verified` remains false. See [recovery layout](cloud-recovery-layout.md). |
+| Backup and recovery | Bounded private collection, complete regular-file source scans, explicit socket rules, file UID/GID, inventory fingerprints, strict approved archive coverage, SQLite/schema/device checks and synthetic replay-safe reopen tests. | Source/backup directory integration passed native `47515432056`; actual restored metadata/runtime behavior, open-unlinked payload/process evidence and final trusted certification. `recovery_verified` remains false. See [recovery layout](cloud-recovery-layout.md). |
 | Account portability and expansion | Generic Person A/B naming, separate identities and documented account-migration/expansion design. | Complete reusable onboarding; future Person C/D/etc. require explicit isolated account configuration and approval. They are not implicitly enabled. |
 
 ### Current evidence checkpoints
@@ -8490,3 +8490,17 @@ correct results with staging cleanup and unchanged synthetic payloads. This clos
 a composition-test gap; it does not simulate a successful production restore or
 source authentication. Syntax checks and 14 local acquisition tests pass; native
 execution pending. No live endpoint, permission or notification was touched.
+
+
+### Directory integration accepted; cleanup auditor corrected
+
+Native run `47515432056` at `2c51470` passed both architectures. Logs confirm real
+source-directory capture and frozen-snapshot acquisition checks. This does not
+prove actual restoration or source authenticity.
+
+The payload auditor now excludes exact known metadata rather than the full ledger
+subtree, recognizes archive configuration and validates reserved object types.
+Unexpected ledger payloads/deleted-open descriptors can no longer hide behind the
+directory exclusion. Ten local tests pass with one Linux skip; the real Linux
+ledger-handle case is added to native runtime-UID validation and is pending. No
+live storage inspection, notification, deployment or permission change occurred.

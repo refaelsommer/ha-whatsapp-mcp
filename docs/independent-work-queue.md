@@ -13,6 +13,7 @@ no questions or blocked status while independent work remains.
   cannot change scope/actor or renew expiry. Five focused tests and seven package
   tests passed locally. Fresh runtime/evidence validation and authenticated
   recording/delivery integration remain unfinished. No live authorization.
+  Source `c22e4bd` is pushed; native run `47530805880` is active.
 - Lost-ack native run `47530296858` at `1e0e39e` passed both architectures.
   Both logs confirm no replay and retained unknown runtime after actual-process
   acknowledgement loss: `/tmp/wa-lost-restart-ack-native-pass.log`.

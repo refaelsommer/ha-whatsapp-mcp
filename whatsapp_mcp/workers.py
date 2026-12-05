@@ -47,6 +47,8 @@ class Workers:
             'WHATSAPP_MCP_ADDR': f'127.0.0.1:{port}',
             'WHATSAPP_MCP_TOKEN': token,
             'WHATSAPP_MCP_READ_ONLY': 'true',
+            'WHATSAPP_MCP_EXPIRE_DISAPPEARING': 'true',
+            'HA_DOT_SINGLE_APP_ACCOUNT': ref,
             'WHATSAPP_MCP_ENABLE_GROUP_ADMIN': 'false',
             'WHATSAPP_MCP_ALLOW_INVITE_LINKS': 'false',
             'WHATSAPP_MCP_ALLOW_STATUS': 'false',

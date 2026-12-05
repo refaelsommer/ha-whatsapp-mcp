@@ -1,13 +1,16 @@
 --- a/cmd/whatsapp-mcp/main.go
 +++ b/cmd/whatsapp-mcp/main.go
-@@ -93,7 +93,50 @@
+@@ -93,7 +93,53 @@
  		client.ExpireDisappearing(time.Hour)
  	}
  
 -	mcpSrv, err := mcpserver.New(version, client, st, mcpserver.Options{
++	privateRoot, err := mcpserver.AccountConfigRoot(os.Getenv("HA_DOT_SINGLE_APP_ACCOUNT"),
++		os.Getenv("HA_DOT_CLOUD_ACCOUNT"), os.Getenv("HA_DOT_MEDIA_ACCOUNT"), os.Getenv("HA_DOT_MAINTENANCE_ACCOUNT"))
++	if err != nil { return err }
 +	maintenanceRoot, maintenanceAccount := "", ""
 +	if os.Getenv("HA_DOT_MAINTENANCE_ENABLED") == "true" {
-+		maintenanceRoot = "/data/cloud-maintenance"
++		maintenanceRoot = privateRoot + "/cloud-maintenance"
 +		maintenanceAccount = os.Getenv("HA_DOT_MAINTENANCE_ACCOUNT")
 +	}
 +	maintenanceDirectory := func(component string) string {
@@ -23,7 +26,7 @@
 +		}
 +		forbiddenTokens := []string{cfg.AuthToken}
 +		if os.Getenv("HA_DOT_CLOUD_ENABLED") == "true" {
-+			file, err := os.OpenFile("/data/cloud/token", os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
++			file, err := os.OpenFile(privateRoot + "/cloud/token", os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 +			if err != nil { return fmt.Errorf("operator health credential separation unavailable") }
 +			info, err := file.Stat()
 +			if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0600 {
@@ -37,7 +40,7 @@
 +			forbiddenTokens = append(forbiddenTokens, string(raw))
 +		}
 +		operatorHealth, err = mcpserver.StartConfiguredOperatorHealth(true,
-+			"/data/cloud-operator-health", maintenanceAccount, forbiddenTokens,
++			privateRoot + "/cloud-operator-health", maintenanceAccount, forbiddenTokens,
 +			func() mcpserver.OperatorHealthStatus {
 +				status := client.Status()
 +				return mcpserver.OperatorHealthStatus{Connected: status.Connected, LoggedIn: status.LoggedIn, Pairing: status.Pairing}
@@ -52,7 +55,7 @@
  		ReadOnly:        cfg.ReadOnly,
  		AllowRecipients: cfg.AllowRecipients,
  		Logger:          log,
-@@ -101,7 +144,7 @@
+@@ -101,7 +147,7 @@
  		GroupAdmin:      cfg.EnableGroupAdmin,
  		InviteLinks:     cfg.AllowInviteLinks,
  		AllowStatus:     cfg.AllowStatus,
@@ -61,7 +64,7 @@
  	if err != nil {
  		return err
  	}
-@@ -110,7 +153,69 @@
+@@ -110,7 +156,69 @@
  		return err
  	}
  	mediaMux := http.NewServeMux()
@@ -80,7 +83,7 @@
 +	mediaRPC := ""
 +	mediaFailed := false
 +	if os.Getenv("HA_DOT_MEDIA_ENABLED") == "true" {
-+		provider, rpc, err := mcpserver.StartConfiguredMedia(ctx, "/data/cloud-media", os.Getenv("HA_DOT_MEDIA_ACCOUNT"), client, cloudOptions)
++		provider, rpc, err := mcpserver.StartConfiguredMedia(ctx, privateRoot + "/cloud-media", os.Getenv("HA_DOT_MEDIA_ACCOUNT"), client, cloudOptions)
 +		if err != nil {
 +			mediaFailed = true
 +			log.Warn("cloud media disabled: invalid protected configuration or unavailable coordinator")
@@ -94,7 +97,7 @@
 +		}
 +	}
 +	if os.Getenv("HA_DOT_ARCHIVE_ENABLED") == "true" && !mediaFailed && mediaRPC != "" {
-+		archive, err := mcpserver.StartConfiguredArchiveRead("/data/cloud-media", os.Getenv("HA_DOT_MEDIA_ACCOUNT"), st, true)
++		archive, err := mcpserver.StartConfiguredArchiveRead(privateRoot + "/cloud-media", os.Getenv("HA_DOT_MEDIA_ACCOUNT"), st, true)
 +		if err != nil {
 +			log.Warn("archive reconciliation disabled: invalid protected read scope")
 +		} else {
@@ -107,12 +110,12 @@
 +	}
 +	downloadDirectory := ""
 +	if os.Getenv("HA_DOT_DOWNLOAD_ENABLED") == "true" {
-+		downloadDirectory = "/data/cloud-download"
++		downloadDirectory = privateRoot + "/cloud-download"
 +	}
 +	if !mediaFailed {
 +		downloads, err := mcpserver.MountManagedCloudEndpoint(mediaMux, mcpserver.CloudStartup{
 +			Enabled:   os.Getenv("HA_DOT_CLOUD_ENABLED") == "true",
-+			Directory: "/data/cloud", Account: os.Getenv("HA_DOT_CLOUD_ACCOUNT"),
++			Directory: privateRoot + "/cloud", Account: os.Getenv("HA_DOT_CLOUD_ACCOUNT"),
 +			BuildRevision: mcpserver.CloudBuildRevision, MediaSocket: mediaRPC,
 +			DownloadDirectory:    downloadDirectory,
 +			MaintenanceDirectory: maintenanceDirectory("cloud"),
@@ -132,7 +135,7 @@
  	mediaMux.Handle("/", handler)
  	handler = mediaMux
  	mcpURL := "http://" + cfg.Addr + "/mcp"
-@@ -139,6 +244,10 @@
+@@ -139,6 +247,10 @@
  	select {
  	case err := <-errc:
  		return err

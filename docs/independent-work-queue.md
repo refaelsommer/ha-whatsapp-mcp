@@ -14,6 +14,7 @@ no questions or blocked status while independent work remains.
   bytes remain unchanged. Local resume suite: 23 passes; packaging: seven passes.
   Canonicalized a Mac temporary test path after initial fixture rejection; no
   production path checks weakened. No callback transport or live wiring enabled.
+  Source `8ad79ce` is pushed; native run `47532153822` is active.
 - Native held-cycle run `47531304236` and original resume-dispatch run
   `47531553814` passed both architectures. Logs confirm lost-cycle-response
   handling and commit-before-send/revocation checks:

@@ -13,11 +13,17 @@ media and Mac-off acceptance requirements intact.
 
 Current setup evidence (all candidate-only, no live installation):
 
+- Broader native HA regression run `47510405270` at `965372a` passed both
+  architectures, including the integrated installation/review/panel/HTTP fixture.
+  It predates combined provider provisioning.
+
 - Combined stdin-only provider/review provisioning is implemented. It accepts
   explicit existing credentials and reviewed bindings, validates before writing,
   refuses existing/partial state and finishes with the disabled bootstrap. Two
   local input tests and six packaging checks pass; three actual root/provider
-  tests are pending native execution. Backend credential generation/activation
+  tests could not run in `47510678838` because the HA image lacks the fixture
+  OpenSSL executable. The workflow now creates its synthetic certificate on the
+  runner and mounts it read-only; corrected acceptance remains pending. Backend credential generation/activation
   and source attestation remain separate requirements.
 
 - The HA confirmation flow creates an empty entry only for a validated private

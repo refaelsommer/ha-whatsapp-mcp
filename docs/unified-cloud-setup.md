@@ -961,3 +961,11 @@ listeners or revives consent. Two local input tests and six packaging tests pass
 three root-only tests require native execution. Those tests use actual private
 provider files and a synthetic TLS/socket fixture, with connection attempts
 forbidden. Native results remain pending.
+
+
+Broader native HA regression `47510405270` at `965372a` passed both architectures.
+The new combined-provider run `47510678838` did not execute its three root tests:
+test certificate creation required an OpenSSL executable absent from the HA
+image. The focused workflow now generates that synthetic certificate on the
+runner and mounts it read-only, matching the existing TLS-test convention.
+Corrected combined-provider acceptance is still pending.

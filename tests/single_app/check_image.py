@@ -1,6 +1,7 @@
 """Exercise all ten native workers in a disposable, network-isolated image."""
 from contextlib import closing
 from pathlib import Path
+from types import SimpleNamespace
 import json
 import subprocess
 import sqlite3
@@ -9,6 +10,8 @@ import time
 
 sys.path.insert(0, '/app/single')
 from accounts import Accounts, SLOTS
+from cloud_catalog import AccountEndpoint
+from named_chats import bind, RESOLVE, STATUS
 from workers import Workers
 from worker_policy import parse_profiles, provision
 
@@ -65,6 +68,31 @@ try:
                                 'import os,sys; sys.exit(0 if os.access(sys.argv[1], os.R_OK) else 1)',
                                 str(policy)], user=uid, group=uid, extra_groups=[])
         assert check.returncode == (0 if expected else 1)
+    aliases = []
+    routes = []
+    for index, ref in enumerate(SLOTS[:2]):
+        uid = 63000 + index
+        subprocess.run([sys.executable, '-c',
+                        "import sqlite3; db=sqlite3.connect('whatsapp.db'); "
+                        "db.execute('INSERT INTO chats(jid,name) VALUES(?,?)', ('123456789@g.us','Café 📍')); "
+                        "db.commit()"], cwd=workers.storage/ref, user=uid, group=uid, extra_groups=[], check=True)
+        grants = {}
+        route = bind(AccountEndpoint(ref,{RESOLVE,STATUS,'list_messages'},lambda:[],None),
+                     {'token':f'fixture-{index}','named_read_grants':grants},
+                     SimpleNamespace(root=root,accounts=accounts))
+        resolved = route.call_tool(RESOLVE,{'name':'Cafe\u0301 📍','chat_type':'group'})['structuredContent']
+        assert set(resolved)=={'alias'}
+        alias = resolved['alias']
+        args = {'chat_jid':alias,'limit':1}
+        assert route.call_tool('list_messages',args)['structuredContent']=={'error_code':'READ_NOT_GRANTED'}
+        now = int(time.time())
+        grants[alias] = dict(since=now-60,until=now,expires_at=now+300,max_messages=1)
+        assert route.call_tool('list_messages',args)['structuredContent']=={'alias':alias,'messages':[]}
+        aliases.append(alias)
+        routes.append(route)
+    assert aliases[0]!=aliases[1]
+    for index,route in enumerate(routes):
+        assert route.call_tool(STATUS,{'alias':aliases[1-index]})['structuredContent']=={'error_code':'READ_NOT_GRANTED'}
     # An unpaired native database is removable; a retained archive prevents QR-stage deletion.
     ref = SLOTS[-1]
     workers.remove(ref, 'package-9', unpaired=True)

@@ -14,6 +14,19 @@ from concurrent.futures import ThreadPoolExecutor
 from accounts import SLOTS
 
 
+THEME = """<meta name="color-scheme" content="light dark"><style>
+:root {color-scheme:light dark;--page:#f4f7f5;--ink:#17392f;--surface:#fff;
+       --border:#93aa9e;--link:#12523d;--action:#12523d;--danger:#a21c24}
+@media (prefers-color-scheme:dark) {
+  :root {--page:#111b18;--ink:#e4f1e9;--surface:#1c2b25;--border:#688477;
+         --link:#92e5be;--action:#226348;--danger:#a72e3b}
+}
+html,body {background:var(--page);color:var(--ink)}
+a {color:var(--link)}
+input {background:var(--surface);color:var(--ink)}
+</style>"""
+
+
 def account_health(ref, worker):
     if not worker or worker.process.poll() is not None:
         return 'Worker starting'
@@ -71,8 +84,8 @@ class Handler(BaseHTTPRequestHandler):
         title = 'Delete account?' if stage == 'review' else 'Final confirmation'
         return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>
-<style>body{{font:16px system-ui;margin:auto;max-width:520px;padding:24px;background:#fff;color:#202820}}
-button,a{{font:inherit}}button{{background:#a21c24;color:white;border:0;border-radius:6px;padding:12px}}</style>
+{THEME}<style>body{{font:16px system-ui;margin:auto;max-width:520px;padding:24px;background:var(--page);color:var(--ink)}}
+button,a{{font:inherit}}button{{background:var(--danger);color:white;border:0;border-radius:6px;padding:12px}}</style>
 <main><a href="../setup/{ref}">Cancel and return to account</a><h1>{title}</h1>
 <p>Deleting <strong>{escape(name)}</strong> permanently removes its linked session, archived messages,
 reactions and temporary files from this app and frees its slot. This action cannot be undone in the dashboard.
@@ -113,10 +126,10 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
 <input type="hidden" name="request" value="{secrets.token_hex(16)}"><button>＋ Add account</button></form>'''
             return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>WhatsApp accounts</title>
-<style>*{{box-sizing:border-box}}body{{background:#f4f7f5;color:#17392f;font:16px system-ui;margin:0}}
-main{{max-width:760px;margin:auto;padding:clamp(16px,5vw,48px)}}article,form{{background:white;border:1px solid #cbdad3;padding:18px;border-radius:12px;margin:12px 0}}
-h1,h2{{margin:.3em 0}}label,input{{display:block}}input,button{{padding:10px;border:1px solid #93aa9e;border-radius:6px;margin-top:8px;font:inherit;max-width:100%}}
-button{{background:#12523d;color:white}}a{{color:#12523d}}</style><main><header style="display:flex;align-items:center;gap:12px"><img src="icon.png" alt="" width="48" height="48" style="border-radius:10px"><h1>WhatsApp accounts</h1></header>
+{THEME}<style>*{{box-sizing:border-box}}body{{background:var(--page);color:var(--ink);font:16px system-ui;margin:0}}
+main{{max-width:760px;margin:auto;padding:clamp(16px,5vw,48px)}}article,form{{background:var(--surface);border:1px solid var(--border);padding:18px;border-radius:12px;margin:12px 0}}
+h1,h2{{margin:.3em 0}}label,input{{display:block}}input,button{{padding:10px;border:1px solid var(--border);border-radius:6px;margin-top:8px;font:inherit;max-width:100%}}
+button{{background:var(--action);color:white}}</style><main><header style="display:flex;align-items:center;gap:12px"><img src="icon.png" alt="" width="48" height="48" style="border-radius:10px"><h1>WhatsApp accounts</h1></header>
 <p>Dashboard running · {self.server.tunnel.status() if self.server.tunnel else "Shared tunnel disabled"} · {len(accounts)} of 10 account slots used</p>{''.join(rows)}{form}</main></html>''')
         if path.startswith('/delete/'):
             ref = path.removeprefix('/delete/')
@@ -149,10 +162,10 @@ button{{background:#12523d;color:white}}a{{color:#12523d}}</style><main><header 
                             '<p>Permanently remove this account and its local data from this app.</p></section>')
             return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">{refresh}
-<title>{escape(name)} · WhatsApp accounts</title><style>
-body{{margin:0;background:#f4f7f5;color:#17392f;font:16px system-ui}}
-main{{max-width:540px;margin:auto;padding:24px}}img{{display:block;width:100%;max-width:360px;height:auto}}
-a{{color:#12523d}}</style><main><a href="../">All accounts</a>
+<title>{escape(name)} · WhatsApp accounts</title>{THEME}<style>
+body{{margin:0;background:var(--page);color:var(--ink);font:16px system-ui}}
+main{{max-width:540px;margin:auto;padding:24px}}img{{display:block;width:100%;max-width:360px;height:auto;background:white;color:black;color-scheme:light}}
+</style><main><a href="../">All accounts</a>
 <h1>{escape(name)}</h1><p>{state}</p>{content}</main></html>''')
         prefix = '/pair/'
         ref = path[len(prefix):] if path.startswith(prefix) else None

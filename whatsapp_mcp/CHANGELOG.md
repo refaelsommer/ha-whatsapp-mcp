@@ -1,3 +1,7 @@
+## 0.0.6
+
+- Follow the device light or dark appearance on the accounts, pairing and deletion screens. Pairing QR codes keep a white background.
+
 ## 0.0.5
 
 - Display the WhatsApp MCP icon in the HA app store, app details and account dashboard.

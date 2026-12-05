@@ -5964,5 +5964,7 @@ passed: 760 tests passed and 33 Linux/root-specific cases skipped. Five focused
 routing tests also passed after adding native certificate-fixture support.
 
 The native HA workflow now includes these routing tests, using its existing
-loopback TLS fixture; native acceptance of this workflow addition is pending.
+loopback TLS fixture. Run `47475529536` passed on AMD64 and ARM64 at exact
+source `26933e23ffbcd809936133f4a2a6a8540f196fca`; both logs confirm all five
+routing cases executed and passed, alongside the existing native workflow.
 This does not imply live deployment, Pi cleanup or Dot production acceptance.

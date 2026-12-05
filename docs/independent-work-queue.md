@@ -1153,5 +1153,6 @@ or cloud-visible management method exists.
   793 total, 760 passed, 33 platform/ownership fixture skips. Correct the old
   gateway routing fixture to exercise route launch and overlap denial after the
   new private startup read. Five focused gateway routing tests pass.
-- [ ] Verify those routing tests in the native workflow, using the existing
-  synthetic TLS certificate fixture rather than requiring OpenSSL inside Core.
+- [x] Verify those routing tests in the native workflow using the existing
+  synthetic TLS certificate fixture. All five passed on AMD64/ARM64 in
+  `47475529536`, exact source `26933e23ffbcd809936133f4a2a6a8540f196fca`.

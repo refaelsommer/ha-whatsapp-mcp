@@ -1778,3 +1778,9 @@ supervision under closed admission. The A/B controller restart test now verifies
 that distinction over real participant sockets; see [maintenance phases](ha-cloud-implementation-plan.md#maintenance-phases-across-replacement--verified-local-contract).
 Next: phase-aware observation/health composition, without reopening ordinary
 account admission or treating the old parent hold as replacement evidence.
+
+
+Replacement inspection now has a concrete exact-name Unix Docker transport,
+separate from existing pinned-ID reads. Nine local transport tests and seven
+inspection tests pass; see [transport contract](ha-cloud-implementation-plan.md#exact-name-docker-transport-for-replacement-inspection--source-only).
+The current-approved-hold native run `47491197084` passed both architectures.

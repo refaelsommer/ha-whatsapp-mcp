@@ -6957,7 +6957,8 @@ this test file; native validation of this addition is pending. Full provider
 composition and persistent installer wiring remain unfinished.
 
 
-Approved-hold source `74806b1` is under native validation in run `47491197084`.
+Approved-hold source `74806b1` passed native run `47491197084` on ARM64 and AMD64.
+Both job logs include the three current-hold approval/read tests.
 The related local standby suite passed 89 tests (69 passed, 20 Linux/root skips).
 These are source/fixture results; no live parent request or HA notification was sent.
 
@@ -6989,3 +6990,28 @@ needs phase-aware authenticated observations and a narrowly scoped internal heal
 probe while ordinary account admission remains closed. It must not promote sampled
 counters alone into a maintenance guarantee. No health bypass, live permission,
 rollout preflight provider or release path was enabled by this test.
+
+
+## Exact-name Docker transport for replacement inspection — source only
+
+Fresh replacement binding previously had no concrete matching Docker transport:
+`DockerInspectionTransport` intentionally pins old container IDs. The new separate
+`NamedDockerInspectionTransport` accepts exactly three role bindings, each with
+`container_name` (a leading slash followed by one safe name) and an exact reviewed
+`image_id`. It reads only those container-name routes and image IDs; no listing,
+mutations or fallback from a missing ID are added. The existing ID-pinned transport
+continues to require its original schema.
+
+Both modes share the bounded Unix-socket HTTP implementation, socket ownership and
+identity checks, response limits, no redirects/retries and sanitized failures.
+Name responses must identify the exact requested name and a valid container ID.
+The replacement collector then checks the reviewed image/run and repeats reads to
+reject observed replacement races. Name-to-HA-app provenance is still supplied by
+trusted installation code, not inferred from the Docker response.
+
+Nine local transport tests pass. Coverage includes real Unix-socket name/image
+requests, invalid/duplicate names, foreign roles, copied configuration and a full
+named-transport-to-replacement-collector round trip using reviewed image fixtures.
+Seven installation-inspection tests also pass. Native workflow coverage now includes
+this transport file. Live Docker privileges, HA configuration and account permissions
+were not changed. Production health/recovery composition remains unfinished.

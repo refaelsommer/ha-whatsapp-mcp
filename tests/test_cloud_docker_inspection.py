@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler
 
 sys.path.insert(0, str(Path(__file__).parents[1] / 'scripts'))
 from cloud_artifact_check import COMPONENTS
-from cloud_docker_inspection import DockerInspectionTransport, DockerInspectionError
+from cloud_docker_inspection import DockerInspectionTransport, NamedDockerInspectionTransport, DockerInspectionError
 
 
 class InspectionTests(unittest.TestCase):
@@ -31,6 +31,8 @@ class InspectionTests(unittest.TestCase):
                     if outer.mode == 'delay': time.sleep(.3)
                     identifier = self.path.split('/')[-2]
                     body = json.dumps({'Id': identifier, 'private': 'fixture-private'}).encode()
+                    if outer.mode == 'documents': body=json.dumps(outer.documents[self.path]).encode()
+                    if outer.mode == 'named': body = json.dumps({'Id':'a'*64,'Name':'/'+identifier}).encode()
                     if outer.mode == 'foreign': body = b'{"Id":"foreign"}'
                     if outer.mode == 'duplicate': body = ('{"Id":"'+identifier+'","Id":"'+identifier+'"}').encode()
                     if outer.mode == 'large': body = b'x'*(1024*1024+1)
@@ -100,3 +102,67 @@ class InspectionTests(unittest.TestCase):
         self.bindings[COMPONENTS[0]]['container_id'] = '../../info'
         with self.assertRaises(DockerInspectionError): self.make()
         self.assertEqual(self.calls, [])
+
+
+class NamedInspectionTests(unittest.TestCase):
+    setUp=InspectionTests.setUp
+    stop=InspectionTests.stop
+    make=InspectionTests.make
+
+    def named(self, bindings=None):
+        return NamedDockerInspectionTransport(self.path, bindings or {
+            role:dict(container_name='/addon_'+role,image_id=item['image_id'])
+            for role,item in self.bindings.items()}, owner_uid=os.getuid(),api_version='v1.47',timeout=.1)
+
+    def test_exact_names_and_reviewed_images_over_unix_socket(self):
+        transport=self.named()
+        for role in COMPONENTS:
+            self.mode='named'
+            result=json.loads(transport.inspect_container(role))
+            self.assertEqual(result['Name'],'/addon_'+role)
+            self.assertEqual(self.calls[-1][1],'/v1.47/containers/addon_'+role+'/json')
+            self.mode='ok'
+            result=json.loads(transport.inspect_image(role))
+            self.assertEqual(result['Id'],self.bindings[role]['image_id'])
+        with self.assertRaises(DockerInspectionError):transport.inspect_container('foreign')
+        self.assertEqual(len(self.calls),6)
+
+    def test_foreign_name_missing_id_or_old_id_shape_do_not_fall_back(self):
+        transport=self.named()
+        for mode in ('ok','foreign','removed','redirect'):
+            self.mode=mode
+            before=len(self.calls)
+            with self.assertRaises(DockerInspectionError):transport.inspect_container('person-a')
+            self.assertEqual(len(self.calls),before+1)
+        with self.assertRaises(DockerInspectionError):self.named(self.bindings)
+
+    def test_unsafe_duplicate_and_mutated_names(self):
+        bindings={role:dict(container_name='/addon_'+role,image_id=item['image_id'])
+                  for role,item in self.bindings.items()}
+        transport=self.named(bindings)
+        bindings['person-a']['container_name']='/changed'
+        self.mode='named';transport.inspect_container('person-a')
+        self.assertEqual(self.calls[-1][1],'/v1.47/containers/addon_person-a/json')
+        for name in ('/../info','/x?all=1','/x%2fy','/x/y','x','/addon_person-b'):
+            bindings['person-a']['container_name']=name
+            with self.assertRaises(DockerInspectionError):self.named(bindings)
+        self.assertEqual(len(self.calls),1)
+
+    def test_named_transport_composes_with_real_replacement_collector(self):
+        from test_cloud_running_collection import RunningImagesTests
+        from cloud_running_collection import bind_running_images
+        fixture=RunningImagesTests();fixture.setUp()
+        bindings={role:dict(container_name=item['container_name'],image_id=item['image_id'])
+                  for role,item in fixture.bindings.items()}
+        self.documents={}
+        for role,item in bindings.items():
+            self.documents['/v1.47/containers/'+item['container_name'][1:]+'/json']=fixture.containers[role]
+            self.documents['/v1.47/images/'+item['image_id']+'/json']=fixture.images[role]
+        self.mode='documents'
+        result=bind_running_images(self.named(bindings),
+            {role:item['container_name'] for role,item in bindings.items()},platform='arm64',
+            expected_bundles=fixture.expected,wall_clock=lambda:fixture.now,monotonic_clock=lambda:100)
+        self.assertEqual(result['bindings'],fixture.bindings)
+        self.assertEqual(len(self.calls),12)
+        self.assertFalse(result['report']['execution_authorized'])
+        self.assertNotIn('PRIVATE',str(result))

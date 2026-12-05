@@ -22,6 +22,8 @@ class DockerInspectionError(ValueError):
 
 class DockerInspectionTransport:
     MAX_RESPONSE = 1024 * 1024
+    CONTAINER_KEY = 'container_id'
+    CONTAINER_PATTERN = r'[a-f0-9]{64}'
 
     def __init__(self, socket_path, bindings, *, owner_uid, api_version, timeout=10):
         try:
@@ -36,14 +38,14 @@ class DockerInspectionTransport:
                 raise ValueError()
             self._bindings = {}
             for role, binding in bindings.items():
-                if (type(binding) is not dict or set(binding) != {'container_id', 'image_id'}
-                        or type(binding['container_id']) is not str
-                        or re.fullmatch(r'[a-f0-9]{64}', binding['container_id']) is None
+                if (type(binding) is not dict or set(binding) != {self.CONTAINER_KEY, 'image_id'}
+                        or type(binding[self.CONTAINER_KEY]) is not str
+                        or re.fullmatch(self.CONTAINER_PATTERN, binding[self.CONTAINER_KEY]) is None
                         or type(binding['image_id']) is not str
                         or re.fullmatch(r'sha256:[a-f0-9]{64}', binding['image_id']) is None):
                     raise ValueError()
                 self._bindings[role] = dict(binding)
-            if len({b['container_id'] for b in self._bindings.values()}) != len(COMPONENTS):
+            if len({b[self.CONTAINER_KEY] for b in self._bindings.values()}) != len(COMPONENTS):
                 raise ValueError()
             self._path, self._uid = str(path), owner_uid
             self._version, self._timeout = api_version, timeout
@@ -59,7 +61,7 @@ class DockerInspectionTransport:
         return value.st_dev, value.st_ino, value.st_uid, value.st_gid, value.st_mode
 
     def inspect_container(self, component):
-        return self._inspect(component, 'container_id', 'containers')
+        return self._inspect(component, self.CONTAINER_KEY, 'containers')
 
     def inspect_image(self, component):
         return self._inspect(component, 'image_id', 'images')
@@ -83,7 +85,8 @@ class DockerInspectionTransport:
             timer.start()
             sock.connect(self._path)
             if self._socket_identity() != self._identity or expired.is_set(): raise ValueError()
-            route = f'/{self._version}/{collection}/{identifier}/json'
+            object_path = identifier[1:] if key == 'container_name' else identifier
+            route = f'/{self._version}/{collection}/{object_path}/json'
             sock.sendall((f'GET {route} HTTP/1.1\r\nHost: docker\r\n'
                           'Accept: application/json\r\nAccept-Encoding: identity\r\n'
                           'Connection: close\r\n\r\n').encode('ascii'))
@@ -110,7 +113,10 @@ class DockerInspectionTransport:
             if (expired.is_set() or (lengths and len(raw) != int(lengths[0]))
                     or self._socket_identity() != self._identity): raise ValueError()
             result = bytes(raw)
-            if _document(result).get('Id') != identifier: raise ValueError()
+            document = _document(result)
+            if document.get('Name' if key == 'container_name' else 'Id') != identifier: raise ValueError()
+            if key == 'container_name' and (type(document.get('Id')) is not str
+                    or not re.fullmatch(r'[a-f0-9]{64}', document['Id'])): raise ValueError()
             return result  # Private collector input, never a public tool result.
         except Exception:
             raise DockerInspectionError('Bound Docker inspection unavailable or mismatched') from None
@@ -118,3 +124,15 @@ class DockerInspectionTransport:
             if timer is not None: timer.cancel()
             if response is not None: response.close()
             if sock is not None: sock.close()
+
+
+class NamedDockerInspectionTransport(DockerInspectionTransport):
+    """Explicit exact-name acquisition; never a fallback from a missing old ID.
+
+    Bindings contain container_name (leading slash) and the reviewed image_id.
+    Only those three name routes and exact image IDs can be read. Full image,
+    state and restart verification belongs to bind_running_images. Callers must
+    independently bind the names to HA apps and authenticate the Docker boundary.
+    """
+    CONTAINER_KEY = 'container_name'
+    CONTAINER_PATTERN = r'/[A-Za-z0-9][A-Za-z0-9_.-]{0,127}'

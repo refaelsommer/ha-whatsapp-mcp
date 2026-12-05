@@ -19,6 +19,27 @@ from policy_restore import rebind_policy
 
 
 class SessionRestore(unittest.TestCase):
+    def test_session_snapshot_includes_committed_wal(self):
+        from session_snapshot import snapshot_session
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / 'source.db'
+            with closing(sqlite3.connect(source)) as db:
+                db.execute('PRAGMA journal_mode=WAL')
+                db.execute('PRAGMA wal_autocheckpoint=0')
+                for table in ('chats','messages','receipts','poll_votes'):
+                    db.execute(f'CREATE TABLE {table}(id)')
+                db.execute('CREATE TABLE whatsmeow_device(jid)')
+                db.execute("INSERT INTO whatsmeow_device VALUES ('fixture')")
+                db.execute("INSERT INTO messages VALUES (123)")
+                db.commit()
+                self.assertGreater(Path(str(source) + '-wal').stat().st_size, 0)
+                digest = snapshot_session(source, root / 'staging', 'person-a', 'fixture')
+            restored = root / 'staging/person-a/whatsapp.db'
+            self.assertEqual(hashlib.sha256(restored.read_bytes()).hexdigest(), digest)
+            with closing(sqlite3.connect(restored)) as db:
+                self.assertEqual(db.execute('SELECT id FROM messages').fetchall(), [(123,)])
+
     def test_media_ledger_pair(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

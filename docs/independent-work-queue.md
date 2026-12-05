@@ -7,110 +7,45 @@ no questions or blocked status while independent work remains.
 
 ## Engineering that can proceed without Dot
 
-Current focus: finish trusted backup/preflight and installer activation composition.
-Automatic admin-only HA panel lifecycle is now wired in candidate source: fixed
-verified module bytes, no static-directory exposure, owned unload, collision and
-replacement preservation, and a stop-during-read guard. Six packaging tests pass;
-actual-HA run `47508652337` failed on both architectures at exact source
-`9cd78191d9f1c5a2b518685f59382356931b1c39`: HA frontend dependency setup failed
-before panel assertions. A focused native UI workflow now diagnoses dependency
-resolution and tests local review provisioning. Focused run `47509280951`
-failed on both architectures: graph resolution passed, but frontend setup still
-failed. Run `47509405325` at `a4b471b` enables offline setup logging to reveal
-the initialization cause: the fixture omitted HA auth initialization, so HTTP
-failed before frontend setup. The fixture now initializes the real auth manager;
-corrected run `47509656426` at `4579ebd` passed both architectures, including
-all panel lifecycle checks and five provisioning tests. The full local suite
-passed 1,104 tests (1,028 passed, 76 platform skips). Follow-up run `47509840609` at `1b9150b` passed real loopback HTTP route checks
-on both architectures. No live UI is installed. A local integration installer now
-verifies an independently approved ZIP/hash, stages exact contents and refuses
-existing installations; five local tests pass. It does not restart HA, provision
-credentials or authorize access. Native installer tests are pending.
-A local stdin-only review provisioner now composes the journal, pinned inspection
-descriptor and final bootstrap without remote calls or execution authority. Five
-local tests pass; it requires existing private provider configurations, preserves
-partial failures and refuses overwrites. Full credential provisioning remains open.
-A bounded frontend loader now returns only hash-verified packaged module bytes,
-with strict file/directory checks and drift detection; six filesystem/archive
-checks and six packaging tests pass locally. The loader itself exposes no routes;
-its new panel lifecycle caller is pending native validation above.
-The integration archive now includes matching frontend modules and their shared
-content-digest manifest; both panel builders use the same module source function.
-All six package tests pass. Automatic admin-only panel registration and owned cleanup are now candidate
-source, pending native acceptance; packaging is not UI activation. The operator and frontend remain uninstalled.
-The candidate now offers HA confirmation-based entry creation for an already
-provisioned private bootstrap. It accepts no fields, validates identity/digest
-before confirmation and creation, and starts only the disabled review session.
-Five bootstrap and six package checks pass; HA flow-manager run `47507817683` is
-passed both architectures at exact source
-`698bcafb2a847cb9e72173578bb18ad590adf0a6`, including provisioned entry creation,
-duplicate denial and disabled runtime. Actual frontend rendering remains pending. Initial private provisioning, execution activation
-and full recovery preflight remain open.
-The setup panel now distinguishes disabled review from an enabled maintenance
-proposal via server-owned `maintenance_enabled` metadata. It suppresses placeholder
-1970 dates and blocks writes before dispatch; server approval checks remain
-independent. All 22 JS and 12 controller tests pass. Synthetic desktop/mobile
-visual checks show clear read-only status, no overflow or write dispatch. This
-new server/client contract needs matched deployment and native validation.
-The config-entry candidate now reconstructs a disabled review session from a
-fixed root-private bootstrap when no in-memory binding exists. Entry identity,
-host architecture, saved plan and descriptor pin are checked; prior consent is
-not restored. Four bootstrap and six package tests pass locally; the new native
-empty-registry fixture run `47507152584` failed on both architectures because
-it called setup directly from the deliberate SETUP_ERROR state. The fixture now
-uses the supported reload operation; the bootstrap path still needs a passing
-native result. UI run `47507441273` was dispatched before that correction and
-contains the same fixture issue; cancellation was requested to avoid redundant
-work. Corrected run `47507503596` passed both architectures at
-`4358744faba531605a32efa90fe1e1cb1145110d`, including disk reconstruction with no
-in-memory binding and denied approval. It predates the new config flow. User setup/provisioning, approved
-execution activation and full recovery preflight remain unfinished.
-The prior working-tree regression run passed 1,087 tests (1,011 passes, 76 skips),
-`/tmp/wa-inspection-persistence-full-suite.log`; it predates the bootstrap fixture
-and is not a full-suite claim for the newest code.
-The reviewed inspection descriptor can now be saved privately and restored by
-operator startup using an independently retained SHA-256 pin and exact plan
-fingerprint. Provisioning/loading performs no remote calls or consent revival.
-Eight descriptor/composition and two package tests pass locally; the newest
-persisted-descriptor HA fixture passed both architectures in `47506641690` at
-exact source `f7c43df7f2e1d1a993761fe79e586bf284c579e1`. Trusted bootstrap
-registration and preservation of the separate trust anchor remain unfinished.
-Trusted operator startup now accepts a private inspection descriptor, binds its
-slugs/target to the validated saved plan, checks role/architecture image digests,
-and reconstructs read-only inspection without remote calls or consent. Registration
-and manager startup freeze the descriptor. Five composition and two package tests
-pass locally; actual-HA fixture run `47506381897` passed both architectures at exact source
-`15e1bf6b25145ae0ec0df01ffea5248869c916d9`. Persistent trusted
-descriptor provisioning, recovery preflight and the user setup flow remain open.
-Inspection now composes saved Supervisor, Docker, health and observation clients
-without startup requests. The Supervisor inspection loader permits metadata GETs
-only; coordinator install/update requests use the separate existing loader.
-Local saved-Supervisor, inspection, transport and package checks passed: 26 tests,
-23 passes and three root-only skips. Native run `47506093063` passed both
-architectures at `f13c91a73fa3f17eb85cec669828fd1f7897529f`; it predates the newest
-initializer integration. Persistent trusted review/bootstrap and actual recovery preflight remain open.
-The operator now reconstructs an exact-object Docker inspection transport from
-private saved configuration and independently reviewed bindings, without startup
-requests or additional permissions. Local provider/inspection/package checks
-passed (26 tests, including the existing Docker transport suite). Native HA run
-`47505817281` passed both architectures at exact source
-`5e1e90320a13c362648c754333970d12a47b2a79`. It predates the newest startup composition. This closes one provider-loading
-gap, not complete persistent bootstrap, recovery certification or setup UI.
-Candidate 0.1.35 / 0.0.13 publication passed in `47504888612` at frozen runtime
-source `ae88c77`; native HA and full reaction/2 GB synthetic validation passed.
-Independent registry verification passed for all six platform images and three
-indexes; the reviewed catalog records their immutable digests. Stable HA
-manifests remain unchanged. Private runtime recovery services are now included
-in this candidate. The separate operator/setup integration remains uninstalled
-and its trusted provider reconstruction and complete recovery certification remain
-unfinished. Go-created WhatsApp DB → Python verifier passed both
-architectures in `47500581273`; archive-permission native run `47500453442` passed.
-Persistent activation native runs `47500939450` and `47501048088` passed, as did
-archive UID-binding run `47501173643`. Synthetic journal restore run `47501459868`
-also passed both architectures. Complete restore/account-identity and uncertainty handling,
-trusted UI/provisioning and the existing live acceptance
-gates. Do not substitute backup tests for full WhatsApp/Dot capability acceptance.
+Current focus: complete initial private provider provisioning, trusted recovery
+preflight and execution activation. Keep the full supported-tool, invocation,
+media and Mac-off acceptance requirements intact.
 
+Current setup evidence (all candidate-only, no live installation):
+
+- The HA confirmation flow creates an empty entry only for a validated private
+  bootstrap. Disk reload reconstructs a disabled review, never previous consent.
+  Native flow run `47507817683` passed both architectures.
+- Automatic administrator panel registration, collision/replacement preservation,
+  unload cleanup and stopped-startup rejection passed `47509656426` at `4579ebd`.
+  The earlier frontend failures were fixture auth/registry initialization defects.
+- Exact public assets and unknown/unloaded-file 404s passed through actual HA HTTP
+  in `47509840609` at `1b9150b`, on ARM64 and AMD64. No private directory is served.
+  Actual HA browser rendering remains pending; synthetic desktop/mobile checks
+  passed previously. Server/client schemas must be deployed together.
+- The local review provisioner creates the private journal, pinned descriptor and
+  bootstrap without remote calls or execution authority. Existing private provider
+  files are still required. The local code installer checks an independently
+  approved archive hash and complete file manifest, refuses existing installations,
+  and retains partial staging for deliberate recovery. Each command's five tests
+  passed on both architectures in `47510153654` at `ed28f42`.
+- The composed fixture now uses these actual commands before HA entry/panel/HTTP
+  checks. Run `47510255077` at `2cc69aa` passed both architectures, proving the
+  composed synthetic installation → provisioning → HA entry/panel/HTTP path.
+- Read-only Supervisor, Docker, health and preservation provider loading, saved
+  inspection descriptors, exact plan pins and bootstrap reconstruction have
+  native evidence. Source details and earlier runs are in
+  [the setup document](unified-cloud-setup.md). Initial credential onboarding,
+  approved execution activation and complete recovery certification remain open.
+- The latest full local suite before the installer addition passed 1,104 tests:
+  1,028 passes and 76 platform skips. Later installer/package checks passed; this
+  is not a current-head full-suite claim.
+
+Recovery remains incomplete: source/account identity, complete restored inventory,
+UID/GID semantics, unknown-write protection and fresh held-state evidence must
+support the final preflight. Native archive/SQLite checks are not complete restore
+certification. Actual Pi cleanup/failure evidence and all live acceptance gates
+still require appropriately scoped approval.
 
 Current candidate runtime: both generated parents supervise controller,
 publisher, media and backend behind the default-off maintenance switch. Shutdown

@@ -898,3 +898,16 @@ This checks their composition instead of using ZIP extraction and manually
 constructing bootstrap files. Private service constructors remain synthetic;
 no network service, live HA instance or WhatsApp source is used. The composed
 native result is pending.
+
+
+Native run `47510153654` at `ed28f42` passed both architectures, including all
+five installer tests and five review-provisioning tests. The expanded composed
+fixture is running as `47510255077` at `2cc69aa`; its result is not yet verified.
+
+
+The composed native run `47510255077` passed on both architectures at exact source
+`2cc69aa1c728d738ac920b43682675525db0c249`. The real installation command and
+installed provisioning command successfully fed HA's entry/flow/panel/HTTP
+lifecycle, with execution disabled and no external provider calls. This verifies
+the synthetic composition; credential creation, actual HA browser use, rollout
+activation and production WhatsApp acceptance remain separate unfinished gates.

@@ -7613,3 +7613,22 @@ because the Mac Python lacks serialization; package checks: two passes. New nati
 fixtures generate actual closed WAL-header databases, test all six backup format
 variants in the real worker, and reject a corrupt page despite matching supplied
 hashes. Native integrity acceptance is pending.
+
+
+## Shared recovery source selection — source only
+
+The account/gateway [recovery inventory](cloud-recovery-layout.md#implemented-source-selection)
+now supplies fixed reviewed configuration/database paths, feature-dependent
+requirements and explicit optional sidecars. A separate binding function selects
+SQLite checks only when all associated sidecars are explicitly absent. Existing
+optional journals are retained; absent optional databases are not fabricated.
+The source collector supports explicit public certificate material without
+loosening private-file defaults or changing any source permissions.
+
+Local recovery checks pass: 15 cases, 14 passed/one Linux skip; two package checks
+pass. Native coverage includes the new inventory and public-file mode cases.
+Native source-worker run `47495606721` passed both architectures; its logs explicitly
+confirm actual child/private-status-owner hashing and active-supervision rejection,
+and parent-directory replacement denial. No live files or configuration were read.
+Database integrity run `47496058009` and the new inventory validation are pending.
+Full recovery and installer readiness are not established by these component tests.

@@ -39,7 +39,8 @@ def collect_recovery_files(root,account,inventory,status,expected_cycle,*,root_o
         for name,item in inventory.items():
             if (type(name) is not str or not 0<len(name)<=507 or '\\' in name or '\0' in name
                     or any(p in ('','.','..') for p in name.split('/'))
-                    or type(item) is not dict or set(item)!={'owner','optional'}
+                    or type(item) is not dict or set(item) not in ({'owner','optional'},{'owner','optional','public'})
+                    or type(item.get('public',False)) is not bool
                     or type(item['owner']) is not int or item['owner']<0 or type(item['optional']) is not bool):raise ValueError()
             entries[name]=dict(item)
         path=Path(root)
@@ -84,7 +85,7 @@ def collect_recovery_files(root,account,inventory,status,expected_cycle,*,root_o
                         continue
                     initial=os.fstat(fd)
                     if (not stat.S_ISREG(initial.st_mode) or initial.st_uid!=item['owner'] or initial.st_nlink!=1
-                            or stat.S_IMODE(initial.st_mode)&0o177 or not 0<=initial.st_size<=max_bytes):raise ValueError()
+                            or stat.S_IMODE(initial.st_mode)&(0o133 if item.get('public',False) else 0o177) or not 0<=initial.st_size<=max_bytes):raise ValueError()
                     digest=hashlib.sha256();size=0
                     while True:
                         check();chunk=os.read(fd,65536);check()

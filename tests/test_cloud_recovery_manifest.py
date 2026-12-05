@@ -43,6 +43,14 @@ class RecoveryManifestTests(unittest.TestCase):
         self.file.symlink_to(self.root/'outside')
         with self.assertRaises(RecoveryManifestError):self.collect()
 
+    def test_public_file_mode_requires_explicit_inventory_declaration(self):
+        self.file.chmod(0o644)
+        with self.assertRaises(RecoveryManifestError):self.collect()
+        self.inventory['state.sqlite']['public']=True
+        self.assertEqual(self.collect()['required_files']['data/state.sqlite']['size'],23)
+        self.file.chmod(0o666)
+        with self.assertRaises(RecoveryManifestError):self.collect()
+
     def test_invalid_paths_or_cross_account_status_rejected_before_read(self):
         for name in ('../outside','/outside','dir//file','./state','a\\b'):
             self.inventory={name:dict(owner=os.getuid(),optional=False)}

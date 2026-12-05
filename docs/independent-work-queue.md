@@ -1944,3 +1944,10 @@ integrity checks after hash verification, with no extracted plaintext database.
 [Contract, limits and pending acceptance](ha-cloud-implementation-plan.md#in-memory-sqlite-archive-integrity--source-only).
 Local backup/package checks pass; native real SQLite and encrypted-format acceptance
 is pending. WAL replay and full restore compatibility remain unverified.
+
+
+Shared recovery source selection and strict SQLite sidecar-free binding are now
+implemented for A/B and gateway; [scope](cloud-recovery-layout.md#implemented-source-selection).
+Fourteen local recovery cases pass with one Linux skip, plus two package cases.
+Actual source worker acceptance passed both architectures in `47495606721`.
+Inventory/SQLite native checks and final recovery/installer composition remain.

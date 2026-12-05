@@ -1,0 +1,51 @@
+"""Reviewed recovery source paths for the current A/B/gateway source layout.
+
+No filesystem discovery or provenance claim. Caller binds the exact deployed
+artifact/features and verifies complete runtime state before using this catalog.
+"""
+from cloud_protected_inventory import observation_profile
+
+
+def recovery_inventory(account,features,artifact_digest,*,root_owner=0):
+    profile=observation_profile(account,features,artifact_digest,root_owner=root_owner,
+                                traversable_directories=True)
+    result={item['path']:dict(owner=item['owner'],optional=item['optional'],public=item.get('public',False))
+            for item in profile['inventory'].values()}
+    # A restore must retain its reviewed software binding too, even though that
+    # binding deliberately does not participate in configuration drift hashes.
+    result['cloud-observation/startup.json']=dict(owner=0,optional=True,public=False)
+    databases=[]
+    def database(path,required):
+        databases.append(path)
+        result[path]=dict(owner=65532,optional=not required,public=False)
+        for suffix in ('-wal','-shm','-journal'):
+            result[path+suffix]=dict(owner=65532,optional=True,public=False)
+    database('cloud-maintenance/gate/maintenance.sqlite3',False if account=='gateway' else features['managed'])
+    if account!='gateway':
+        database('store/whatsapp.db',True)
+        database('cloud-maintenance/invocations/invocations.sqlite3',features['publisher'])
+        database('cloud-media/ledger/media.sqlite3',features['media'])
+    return dict(account=account,profile_digest=profile['profile_digest'],inventory=result,
+                sqlite_paths=databases,inventory_complete=False,execution_authorized=False)
+
+
+def bind_sqlite_checks(manifest,reviewed_paths):
+    """Opt in only present, sidecar-free reviewed databases; never drop WAL.
+
+    An absent optional database stays absent. A present sidecar requires another
+    verified recovery strategy; no automatic checkpoint or hash-only fallback.
+    """
+    import copy
+    from cloud_account_observation import ROLES
+    from cloud_backup_archive import _required_files
+    value=_required_files(manifest)
+    if value is None or type(reviewed_paths) is not dict or set(reviewed_paths)!=set(ROLES):raise ValueError()
+    value=copy.deepcopy(value)
+    for role,paths in reviewed_paths.items():
+        if type(paths) is not list or any(type(p) is not str for p in paths) or len(set(paths))!=len(paths):raise ValueError()
+        for path in paths:
+            key='data/'+path
+            if key not in value[role]:raise ValueError()
+            if any(value[role].get(key+suffix)!={'absent':True} for suffix in ('-wal','-shm','-journal')):raise ValueError()
+            if value[role][key]!={'absent':True}:value[role][key]['sqlite']=True
+    return _required_files(value)

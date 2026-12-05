@@ -42,3 +42,26 @@ Observe ownership/modes without silently repairing them or weakening checks.
 
 The new source collector and archive verifier are building blocks. They do not yet
 satisfy all these checks, and their `recovery_verified` flags remain false.
+
+
+## Implemented source selection
+
+[The shared recovery inventory](../scripts/cloud_recovery_inventory.py) combines
+protected configuration, optional startup binding, the component maintenance
+journal and (for accounts) WhatsApp, invocation and media databases. It lists all
+three SQLite sidecar names explicitly. Disabled feature journals remain optional
+but are collected when present. Person A/B share paths and ownership rules while
+retaining distinct profiles; gateway selection excludes account databases.
+
+The catalog is a reviewed-source selection aid, not a claim of complete deployed
+coverage. It retains `inventory_complete=false`. The collector now accepts an
+explicit public-file declaration for already-public certificate/host material;
+private state remains private by default and writable-by-others files are rejected.
+No source mode is changed.
+
+`bind_sqlite_checks` copies the three-role manifest and opts selected present
+databases into structural verification only when all required sidecar absences
+are present. A missing optional database stays absent. Any present or unaccounted
+sidecar fails this strategy; it is never silently omitted or checkpointed. Final
+inventory/source provenance and supported recovery for WAL-bearing snapshots
+remain unresolved production requirements.

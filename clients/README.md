@@ -20,8 +20,8 @@ For a new installation, place this module beside the real client script, then:
    verify their targets. Existing installations may keep legacy filenames behind
    these aliases. A helper alone does not install or configure an MCP client.
 
-The current installation has completed these steps. See the
-[operating guide](../docs/dot-operating-guide.md) for commands and exact policy
-behavior. No HA release bump is required for local client changes.
+The legacy Mac clients and their launch aliases were removed on December 5.
+Use the account cloud plugins for this installation. The steps above are for
+optional local-client installations only.
 
 Tests: `python3 -m unittest discover -s tests -q` from the repository root.

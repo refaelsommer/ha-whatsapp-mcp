@@ -56,7 +56,7 @@ are expired; none authorizes new live calls, restarts or permission changes.
 | Managed maintenance | Candidate supervises controller, publisher, media and backend; admission closure, durable runtime responsibility and unknown-outcome quarantine have native tests. | Approved installation/activation, real Pi barrier coverage, orphan/runtime outcome review and operational recovery acceptance. No automatic uncertain-write replay. |
 | Unified installation | Local verified-code installer, private provider/review provisioning, HA config flow, panel/HTTP lifecycle and disabled bootstrap reconstruction have native tests. | Trusted endpoint credential creation/source bindings, final preflight and execution activation; actual HA UI/install acceptance. See [setup instructions](unified-cloud-setup.md). |
 | Preserved configuration and provenance | Account-separated protected inventories, private HMAC observations, reviewed image bindings and held-cycle continuity are implemented. | Exact deployed software/root/profile authenticity, actual protected state and health evidence, and trusted rollout integration. A digest alone does not attest its source. |
-| Backup and recovery | Bounded private collection, complete regular-file source scans, explicit socket rules, file UID/GID, inventory fingerprints, strict approved archive coverage, SQLite/schema/device checks and synthetic replay-safe reopen tests. | Exact source/restored directory metadata and empty-directory coverage, open-unlinked payload/process evidence, real restore behavior and final trusted certification. `recovery_verified` remains false. See [recovery layout](cloud-recovery-layout.md). |
+| Backup and recovery | Bounded private collection, complete regular-file source scans, explicit socket rules, file UID/GID, inventory fingerprints, strict approved archive coverage, SQLite/schema/device checks and synthetic replay-safe reopen tests. | Native acceptance of newly integrated source/backup directory snapshots; actual restored metadata/runtime behavior, open-unlinked payload/process evidence and final trusted certification. `recovery_verified` remains false. See [recovery layout](cloud-recovery-layout.md). |
 | Account portability and expansion | Generic Person A/B naming, separate identities and documented account-migration/expansion design. | Complete reusable onboarding; future Person C/D/etc. require explicit isolated account configuration and approval. They are not implicitly enabled. |
 
 ### Current evidence checkpoints
@@ -89,7 +89,7 @@ not to later commits.
 
 1. Finish active native validation and correct any failures using the same run
    evidence; do not infer later results from earlier successful runs.
-2. Bind source and archive directory metadata, verify complete restored state and
+2. Validate the integrated source/archive directory snapshots, verify complete restored state and
    uncertain-write behavior, and complete trusted recovery/image/health preflight.
 3. Complete trusted onboarding and execution activation in the unified setup flow;
    prepare matching reviewed artifacts and consolidated end-to-end instructions.
@@ -8461,3 +8461,20 @@ Local backup suite: 42 tests, 41 pass, one platform skip. Native encrypted cases
 for all components are prepared and pending. This is not yet wired to source
 directory capture or the approved backup adapter; that remains the next step.
 No source authenticity, restore, execution or live-access claim follows.
+
+
+### Source-to-archive directory integration — revision 6
+
+Verifier-only run `47514814414` at `9880d95` passed both architectures. Revision 6
+now records exact source root/empty-directory UID/GID/mode from stable scans and
+carries it through worker, source job, client, collection and approved session.
+Approved acquisition requires a structured snapshot, exact archive directory
+verification and an unchanged second snapshot within the same held interval.
+File-only or missing directory evidence cannot satisfy the approved path.
+
+The new shared metadata validator ships with generated A/B/gateway runtime source
+and operator packaging. Local recovery suite: 106 tests, six skips; backup suite:
+43 tests, one skip; two packaging tests pass. Integrated native acceptance pending.
+No live files, grants or installed images changed. Actual restoration, source
+identity, open-unlinked payload/process verification and final trusted preflight
+remain open; this is not full recovery certification or end-to-end completion.

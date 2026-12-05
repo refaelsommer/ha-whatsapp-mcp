@@ -81,7 +81,7 @@ also passing; native coverage passed both architectures in `47512071161` at
 `e22c953`. This archive check still must be paired
 with complete source enumeration and full restored-state verification.
 
-Recovery inventory revision 5 includes persistent gate, invocation, media
+Recovery inventory revision 6 includes persistent gate, invocation, media
 ledger and supervisor lock files. Exact path-set validation rejects old source
 responses; matching operator/runtime candidates are required. The root-owned
 supervisor lock has an explicit service-owned parent declaration, with private
@@ -125,9 +125,13 @@ exact source directory UID/GID/empty-directory attestation.
 The archive reader/worker now additionally accept an exact private directory map,
 require complete ancestors, and reject missing/extra directories or UID/GID/mode
 mismatch. Boolean/count evidence is bound to that request. Local backup suite:
-42 tests, one skip. Native fixtures are pending. Source-directory capture and
-approved-acquisition propagation are the next integration step; this verifier
-option alone does not complete restored-state validation.
+42 tests, one skip. Native verifier fixtures passed both architectures in `47514814414` at `9880d95`.
+Revision 6 now captures root/empty-directory UID/GID/mode from stable source scans,
+passes them through the private worker/job/client contract and structured approved
+session, and requires unchanged source directories plus exact archive metadata.
+Local tests: 106 recovery (six skips), 43 backup (one skip), two packaging passes.
+Integrated native acceptance is pending. Actual restoration, source authenticity,
+open-unlinked process evidence and final trusted preflight remain unfinished.
 
 Current candidate runtime: both generated parents supervise controller,
 publisher, media and backend behind the default-off maintenance switch. Shutdown

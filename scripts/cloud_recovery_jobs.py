@@ -3,6 +3,8 @@
 One collector runs per owner. Result expiry is autonomous; shutdown owns worker
 and timer threads through completion. These read-only jobs are not durable sends.
 """
+from cloud_directory_metadata import directory_facts, verify_file_parents
+
 import copy
 import json
 import math
@@ -70,7 +72,7 @@ class RecoveryJobs:
                     try:
                         started=time.time()
                         value=_decode(json.dumps(self._source(stop=stop),allow_nan=False).encode())
-                        fields={'account','profile_digest','maintenance_cycle_digest','observed_at','required_files',
+                        fields={'account','profile_digest','maintenance_cycle_digest','observed_at','required_files','required_directories',
                                 'regular_file_coverage_verified','inventory_digest','stable_across_reads','inventory_complete','recovery_verified','execution_authorized'}
                         if (type(value) is not dict or set(value)!=fields
                                 or type(value['observed_at']) is not int or not int(started)<=value['observed_at']<=time.time()
@@ -82,6 +84,8 @@ class RecoveryJobs:
                                 or value.get('stable_across_reads') is not True
                                 or any(value.get(k) is not False for k in ('inventory_complete','recovery_verified','execution_authorized'))):raise ValueError()
                         inventory=self._source._catalog['inventory'];facts=value['required_files']
+                        directories=directory_facts(value['required_directories'])
+                        verify_file_parents(facts,directories)
                         if type(facts) is not dict or set(facts)!={'data/'+p for p in inventory}:raise ValueError()
                         total=0
                         for path,fact in facts.items():

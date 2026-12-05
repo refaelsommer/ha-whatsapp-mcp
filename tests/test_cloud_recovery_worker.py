@@ -19,7 +19,7 @@ class RecoveryWorkerProtocolTests(unittest.TestCase):
         self.inventory={'state':dict(owner=0,optional=False),'state-wal':dict(owner=0,optional=True)}
         self.binding=dict(path='/private/status.sock',token='private-fixture-'+'x'*32,owner_uid=0)
         self.report=dict(account='person-a',required_files={'data/state':dict(size=1,sha256='a'*64),
-            'data/state-wal':{'absent':True}},stable_across_reads=True,regular_file_coverage_verified=False,inventory_complete=False,
+            'data/state-wal':{'absent':True}},stable_across_reads=True,regular_file_coverage_verified=False,required_directories=None,inventory_complete=False,
             recovery_verified=False,execution_authorized=False)
     def invoke(self,**kwargs):
         return collect_recovery_in_worker('/private/data','person-a',self.inventory,self.binding,'e'*64,root_owner=0,**kwargs)
@@ -32,10 +32,11 @@ class RecoveryWorkerProtocolTests(unittest.TestCase):
             self.assertEqual(request['status_binding'],self.binding)
             self.assertEqual(request['inventory'],self.inventory)
     def test_missing_foreign_or_escalated_evidence_is_rejected(self):
-        for mode in ('account','grant','missing','extra','absence','coverage','oversized'):
+        for mode in ('account','grant','missing','extra','absence','coverage','directories','oversized'):
             value=copy.deepcopy(self.report)
             if mode=='account':value['account']='person-b'
             elif mode=='grant':value['execution_authorized']=True
+            elif mode=='directories':value['required_directories']={'data':dict(uid=0,gid=0,mode=0o700)}
             elif mode=='coverage':value['regular_file_coverage_verified']=True
             elif mode=='missing':del value['required_files']['data/state']
             elif mode=='extra':value['required_files']['data/foreign']={'absent':True}
@@ -71,6 +72,7 @@ class RecoveryWorkerNativeTests(unittest.TestCase):
                 self.assertEqual(set(data.iterdir()),before)
                 self.assertFalse(result['recovery_verified'])
                 self.assertTrue(result['regular_file_coverage_verified'])
+                self.assertEqual(result['required_directories'],{'data':dict(uid=os.getuid(),gid=os.getgid(),mode=0o700)})
                 extra=data/'unreviewed';extra.write_bytes(b'not approved');extra.chmod(0o600)
                 with self.assertRaises(RecoveryWorkerError):
                     collect_recovery_in_worker(data,'person-a',inventory,binding,cycle,root_owner=os.getuid(),wall_seconds=10,socket_inventory={})

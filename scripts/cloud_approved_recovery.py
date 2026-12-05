@@ -31,7 +31,8 @@ class ApprovedRecoveryCollection:
         self._lock = threading.Lock()
 
     @contextmanager
-    def session(self, *, stop=None):
+    def session(self, *, stop=None, include_directories=False):
+        if type(include_directories) is not bool:raise RecoveryCollectionError("Invalid directory selection")
         if not self._lock.acquire(blocking=False):
             raise RecoveryCollectionError('Approved recovery collection already active')
         first = None
@@ -50,7 +51,7 @@ class ApprovedRecoveryCollection:
             def collect():
                 if not active or threading.get_ident() != owner_thread:
                     raise RecoveryCollectionError('Recovery session closed')
-                return RecoveryCollection(self._clients, cycles, expected_device_jids=self._devices)(stop=stop)
+                return RecoveryCollection(self._clients, cycles, expected_device_jids=self._devices)(stop=stop,include_directories=include_directories)
             yield collect
         except Exception:
             raise RecoveryCollectionError('Approved recovery source unavailable or changed') from None

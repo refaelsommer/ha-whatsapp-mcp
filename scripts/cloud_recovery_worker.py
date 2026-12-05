@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 import sys
 from cloud_backup_worker import _exchange, MAX_WIRE
+from cloud_directory_metadata import directory_facts, verify_file_parents
 
 
 class RecoveryWorkerError(ValueError):
@@ -37,13 +38,17 @@ def collect_recovery_in_worker(root,account,inventory,status_binding,expected_cy
         frozen=_decode(payload)['request']
         raw=_exchange([sys.executable,'-E','-s','-B',str(Path(__file__).resolve()),'--worker'],payload,wall_seconds,stop=stop)
         report=_decode(raw)
-        if (type(report) is not dict or set(report)!={'account','required_files','stable_across_reads',
+        if (type(report) is not dict or set(report)!={'account','required_files','required_directories','stable_across_reads',
                 'regular_file_coverage_verified','inventory_complete','recovery_verified','execution_authorized'} or report['account']!=account
                 or report['regular_file_coverage_verified'] is not (frozen['socket_inventory'] is not None)
                 or report['stable_across_reads'] is not True
                 or any(report[k] is not False for k in ('inventory_complete','recovery_verified','execution_authorized'))
                 or type(report['required_files']) is not dict
                 or set(report['required_files'])!={'data/'+name for name in frozen['inventory']}):raise ValueError()
+        if frozen['socket_inventory'] is not None:
+            directories=directory_facts(report['required_directories'])
+            verify_file_parents(report['required_files'],directories)
+        elif report['required_directories'] is not None:raise ValueError()
         total=0
         for path,fact in report['required_files'].items():
             if type(fact) is not dict:raise ValueError()

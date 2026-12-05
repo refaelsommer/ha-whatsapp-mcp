@@ -30,7 +30,8 @@ class RecoveryCollection:
         self._timeout = timeout
         self._lock = threading.Lock()
 
-    def __call__(self, *, stop=None):
+    def __call__(self, *, stop=None, include_directories=False):
+        if type(include_directories) is not bool:raise RecoveryCollectionError("Invalid directory selection")
         if stop is not None and type(stop) is not threading.Event:
             raise RecoveryCollectionError('Invalid recovery cancellation binding')
         if not self._lock.acquire(blocking=False):
@@ -58,7 +59,7 @@ class RecoveryCollection:
                 job = self._clients[role].begin(secrets.token_hex(16), before[role])
                 jobs[role] = job['job_id']
                 if job['state'] not in ('running', 'ready'): raise ValueError()
-            pending = set(ROLES); manifests = {}
+            pending = set(ROLES); manifests = {}; directories = {}
             while pending:
                 check()
                 for role in ROLES:
@@ -71,6 +72,7 @@ class RecoveryCollection:
                         # not merely satisfy the client's maximum cache age.
                         if not wall_started <= value['observed_at'] <= time.time(): raise ValueError()
                         manifests[role] = value['required_files']
+                        directories[role] = value['required_directories']
                         pending.remove(role)
                     elif state != 'running': raise ValueError()
                 if pending:
@@ -81,6 +83,9 @@ class RecoveryCollection:
                 {role: client._sqlite_paths for role,client in self._clients.items()})
             result = bind_owner_checks(result,{role:client._inventory for role,client in self._clients.items()})
             if self._devices is not None:result=bind_device_checks(result,self._devices)
+            if include_directories:
+                from cloud_backup_archive import _required_directories
+                result=dict(required_files=result,required_directories=_required_directories(directories))
             check()
         except Exception:
             failed = True

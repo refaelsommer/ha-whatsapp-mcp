@@ -90,7 +90,7 @@ def main(*, observation_binding=None, standby_requested=None, standby_requests=N
 
 
 RECOVERY_SCRIPTS = ('cloud_recovery_service.py','cloud_account_recovery.py','cloud_recovery_inventory.py',
-    'cloud_recovery_manifest.py','cloud_recovery_worker.py','cloud_backup_worker.py',
+    'cloud_directory_metadata.py','cloud_recovery_manifest.py','cloud_recovery_worker.py','cloud_backup_worker.py',
     'cloud_recovery_jobs.py','cloud_recovery_rpc.py','cloud_recovery_transport.py')
 
 

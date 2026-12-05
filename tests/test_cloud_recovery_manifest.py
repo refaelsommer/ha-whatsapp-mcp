@@ -146,6 +146,25 @@ class RecoveryManifestTests(unittest.TestCase):
             self.inventory['state.sqlite']['parent_owner']=value
             with self.assertRaises(RecoveryManifestError):self.collect()
 
+    def test_stable_directory_metadata_includes_empty_directories_and_root(self):
+        empty=self.data/'empty';empty.mkdir(mode=0o700);empty.chmod(0o750)
+        result=self.collect(socket_inventory={})
+        self.assertEqual(result['required_directories'],{
+            'data':dict(uid=os.getuid(),gid=os.getgid(),mode=0o700),
+            'data/empty':dict(uid=os.getuid(),gid=os.getgid(),mode=0o750)})
+        self.assertIsNone(self.collect()['required_directories'])
+
+    def test_directory_only_change_during_file_read_rejects_snapshot(self):
+        empty=self.data/'empty';empty.mkdir(mode=0o700)
+        original=os.read;changed=[False]
+        def mutate(fd,size):
+            result=original(fd,size)
+            if result and not changed[0]:changed[0]=True;empty.chmod(0o750)
+            return result
+        with patch('cloud_recovery_manifest.os.read',side_effect=mutate):
+            with self.assertRaises(RecoveryManifestError):self.collect(socket_inventory={})
+        self.assertEqual(self.file.read_bytes(),b'private synthetic state')
+
     def test_closed_roster_rejects_extra_regular_files_without_reading_them(self):
         self.assertFalse(self.collect()['regular_file_coverage_verified'])
         self.assertTrue(self.collect(socket_inventory={})['regular_file_coverage_verified'])

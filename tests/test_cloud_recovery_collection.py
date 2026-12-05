@@ -1,3 +1,4 @@
+from recovery_directory_fixture import directories as fixture_directories
 from pathlib import Path
 import sys
 import threading
@@ -30,7 +31,7 @@ class RecoveryCollectionTests(unittest.TestCase):
         def fixture(source, **kwargs):
             self.calls.append(source._account)
             return dict(account=source._account, profile_digest=source._catalog['profile_digest'],
-            inventory_digest=source._catalog['inventory_digest'],
+            inventory_digest=source._catalog['inventory_digest'],required_directories=fixture_directories(source._catalog),
                 maintenance_cycle_digest='c'*64, observed_at=int(time.time()),
                 required_files={'data/'+p: ({'absent': True} if v['optional'] else dict(size=100, sha256='e'*64))
                                 for p,v in source._catalog['inventory'].items()},

@@ -1,3 +1,4 @@
+from recovery_directory_fixture import directories as fixture_directories
 import json
 import os
 from pathlib import Path
@@ -55,7 +56,7 @@ class RecoveryTransportTests(unittest.TestCase):
     @staticmethod
     def fixture(source, **kwargs):
         return dict(account=source._account, profile_digest=source._catalog['profile_digest'],
-            inventory_digest=source._catalog['inventory_digest'],
+            inventory_digest=source._catalog['inventory_digest'],required_directories=fixture_directories(source._catalog),
             maintenance_cycle_digest='c'*64, observed_at=int(time.time()),
             required_files={'data/'+p: ({'absent': True} if v['optional'] else dict(size=0, sha256='e'*64))
                             for p,v in source._catalog['inventory'].items()},
@@ -105,12 +106,14 @@ class RecoveryTransportTests(unittest.TestCase):
         owner, rpc, client, _ = self.binding()
         with patch.object(AccountRecoverySource, '__call__', self.fixture):
             job = client.begin('b'*32, 'c'*64)['job_id']; owner._active.join(1)
-        for mode in ('cycle', 'age', 'path', 'absence', 'legacy_inventory', 'old_contract', 'inventory_digest', 'coverage', 'job'):
+        for mode in ('cycle', 'age', 'path', 'absence', 'legacy_inventory', 'old_contract', 'inventory_digest', 'coverage', 'directories', 'directory_parent', 'job'):
             def transport(token, raw):
                 reply = json.loads(rpc.call(token, raw)); manifest = reply['data']['manifest']
                 if mode == 'cycle': manifest['maintenance_cycle_digest'] = 'd'*64
                 elif mode == 'age': manifest['observed_at'] = 0
                 elif mode == 'path': manifest['required_files']['data/foreign'] = {'absent': True}
+                elif mode == 'directory_parent':manifest['required_directories']={'data':dict(uid=0,gid=0,mode=0o700)}
+                elif mode == 'directories':manifest['required_directories']={}
                 elif mode == 'coverage':manifest['regular_file_coverage_verified']=False
                 elif mode == 'old_contract':manifest.pop('inventory_digest')
                 elif mode == 'inventory_digest':manifest['inventory_digest']='0'*64

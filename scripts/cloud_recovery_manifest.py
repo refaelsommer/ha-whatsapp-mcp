@@ -11,6 +11,7 @@ from pathlib import Path
 import stat
 import time
 from cloud_account_observation import ROLES
+from cloud_directory_metadata import directory_facts, verify_file_parents
 from cloud_maintenance_gate import MaintenanceGate
 from cloud_maintenance_status import MaintenanceStatusClient
 
@@ -169,7 +170,13 @@ def collect_recovery_files(root,account,inventory,status,expected_cycle,*,root_o
             passes.append((result,identities,roster))
         if passes[0]!=passes[1]:raise ValueError()
         check()
-        return dict(account=account,required_files=passes[1][0],stable_across_reads=True,
+        directories=None
+        if socket_inventory is not None:
+            directories=directory_facts({'data'+('/'+path if path else ''):
+                dict(uid=facts[3],gid=facts[4],mode=stat.S_IMODE(facts[2]))
+                for path,facts in passes[1][2].items() if stat.S_ISDIR(facts[2])})
+            verify_file_parents(passes[1][0],directories)
+        return dict(account=account,required_files=passes[1][0],required_directories=directories,stable_across_reads=True,
                     regular_file_coverage_verified=socket_inventory is not None,
                     inventory_complete=False,recovery_verified=False,execution_authorized=False)
     except Exception:

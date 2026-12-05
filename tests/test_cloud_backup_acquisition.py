@@ -22,7 +22,7 @@ class AcquisitionTests(unittest.TestCase):
         self.bound={r:dict(slug=r,version='fixture') for r in ('person-a','person-b','gateway')}
         self.metadata=dict(protected=True,size_bytes=len(self.payload),metadata_digest='a'*64,observed_at=1)
         self.calls=[]
-    def run_review(self, *, fail=None,required=None,source=None,stop=None,require_data_coverage=False):
+    def run_review(self, *, fail=None,required=None,source=None,stop=None,require_data_coverage=False,snapshot=None,directories=None):
         outer=self
         class Download:
             def __init__(self,*args,**kwargs):outer.calls.append(('download_init',args,kwargs))
@@ -39,14 +39,16 @@ class AcquisitionTests(unittest.TestCase):
             if fail=='worker':raise ValueError('private password')
             self.assertEqual(kwargs['required_files'],required)
             self.assertIs(kwargs['require_data_coverage'],require_data_coverage)
+            self.assertEqual(kwargs.get('required_directories'),directories)
             return dict(archive_sha256=self.digest,archive_bytes=len(self.payload),components={},authenticated_encryption_verified=True,
                 required_content_verified=required is not None and fail!='content_evidence',
-                data_file_coverage_verified=False if fail=='coverage_evidence' else require_data_coverage)
+                data_file_coverage_verified=False if fail=='coverage_evidence' else require_data_coverage,
+                directory_metadata_verified=directories is not None and fail!='directory_evidence')
         snapshots=[dict(self.metadata),dict(self.metadata)]
         if fail=='drift':snapshots[1]['metadata_digest']='b'*64
         if fail=='unprotected':snapshots[0]['protected']=False
         with patch('cloud_backup_acquisition.SupervisorBackupReviewTransport'),patch('cloud_backup_acquisition.collect_backup_review',side_effect=snapshots),patch('cloud_backup_acquisition.SupervisorBackupDownloadTransport',Download),patch('cloud_backup_acquisition.verify_backup_in_worker',verify):
-            return acquire_backup_review('x'*32,'fixture',self.bound,directory=self.root,location=None,created_after=1,created_before=2,password='synthetic-password',required_files=None if source else required,source_manifest=source,stop=stop,require_data_coverage=require_data_coverage)
+            return acquire_backup_review('x'*32,'fixture',self.bound,directory=self.root,location=None,created_after=1,created_before=2,password='synthetic-password',required_files=None if source or snapshot else required,source_manifest=source,source_snapshot=snapshot,stop=stop,require_data_coverage=require_data_coverage)
     def assert_clean(self):
         self.assertEqual([p.name for p in self.root.iterdir()],['.backup-review.lock'])
     def test_cancelled_download_cleans_copy_and_skips_verification(self):
@@ -79,6 +81,32 @@ class AcquisitionTests(unittest.TestCase):
         self.calls.clear()
         with self.assertRaises(BackupAcquisitionError):self.run_review(require_data_coverage=True)
         self.assertEqual(self.calls,[])
+
+    def test_source_directory_snapshot_is_frozen_forwarded_and_rechecked_before_cleanup(self):
+        import copy
+        files={r:{'data/state':dict(size=1,sha256='a'*64)} for r in self.bound}
+        dirs={r:{'data':dict(uid=0,gid=0,mode=0o700),'data/empty':dict(uid=65532,gid=65532,mode=0o700)} for r in self.bound}
+        snapshot=dict(required_files=files,required_directories=dirs);calls=[]
+        def source():calls.append(True);return copy.deepcopy(snapshot)
+        value=self.run_review(required=files,snapshot=source,directories=dirs,require_data_coverage=True)
+        self.assertEqual(calls,[True,True]);self.assertTrue(value['directory_metadata_verified']);self.assert_clean()
+        for key in ('uid','gid','mode','missing'):
+            calls.clear()
+            def drift():
+                calls.append(True);value=copy.deepcopy(snapshot)
+                if len(calls)==2:
+                    if key=='missing':del value['required_directories']['person-b']['data/empty']
+                    else:value['required_directories']['person-b']['data/empty'][key]=0o755 if key=='mode' else 0
+                return value
+            with self.assertRaises(BackupAcquisitionError):
+                self.run_review(required=files,snapshot=drift,directories=dirs,require_data_coverage=True)
+            self.assertEqual(calls,[True,True]);self.assert_clean()
+        with self.assertRaises(BackupAcquisitionError):
+            self.run_review(required=files,snapshot=source,directories=dirs,require_data_coverage=True,fail='directory_evidence')
+        self.assert_clean()
+        self.calls.clear();calls.clear()
+        with self.assertRaises(BackupAcquisitionError):self.run_review(required=files,snapshot=source,directories=dirs)
+        self.assertEqual(self.calls,[]);self.assertEqual(calls,[])
 
     def test_fresh_source_manifest_brackets_acquisition_and_detects_drift(self):
         import copy

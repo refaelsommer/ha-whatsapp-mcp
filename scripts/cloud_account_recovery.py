@@ -69,7 +69,7 @@ class AccountRecoverySource:
             digest=hmac.new(self._key,b'wa-account-maintenance-cycle-v1\0'+cycle,hashlib.sha256).hexdigest()
             return dict(account=self._account,profile_digest=self._catalog['profile_digest'],
                 inventory_digest=self._catalog['inventory_digest'],regular_file_coverage_verified=True,
-                maintenance_cycle_digest=digest,observed_at=int(last_wall),required_files=value['required_files'],
+                maintenance_cycle_digest=digest,observed_at=int(last_wall),required_files=value['required_files'],required_directories=value['required_directories'],
                 stable_across_reads=True,inventory_complete=False,recovery_verified=False,execution_authorized=False)
         except Exception:
             raise AccountRecoveryError('Account recovery source unavailable or changed') from None

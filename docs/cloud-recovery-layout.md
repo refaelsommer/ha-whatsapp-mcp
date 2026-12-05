@@ -515,10 +515,55 @@ check. Without a directory manifest, no exact directory claim is made.
 Local backup suite: 42 tests, 41 pass, one platform skip. Native fixtures test
 matching empty-directory metadata and wrong UID/GID/mode for each component,
 plus missing/extra directories, through encrypted reader and bounded worker.
-Execution of these new fixtures is pending.
+Run `47514814414` at `9880d95` passed both architectures; exact metadata and
+missing/extra-directory test markers were confirmed.
 
-This is not yet connected to source-directory capture or the approved acquisition
-adapter. Source observations must next carry exact private directory facts across
-the held backup interval and require them in that adapter. Actual restored state,
+The subsequent revision-6 integration below connects this verifier to source
+directory capture and the approved acquisition adapter. That integration needs its
+own native evidence; the verifier-only run does not prove it. Actual restored state,
 source authenticity and final preflight remain separate requirements. All
 recovery/execution authority flags remain false; no live files were collected.
+
+
+## Recovery inventory revision 6 — source-to-archive directory snapshots
+
+Stable closed-tree scans now return exact private `required_directories` facts,
+including the data root and empty directories. Values come from observed stat
+metadata (UID/GID/mode), not a guessed ownership map. Both scan passes and their
+surrounding file reads must retain identical metadata. Partial low-level source
+collection reports no directory map; fixed account sources always scan the tree.
+
+A shared bounded validator enforces canonical data paths, complete ancestors,
+strict numeric ownership and safe modes. Worker, source job and client contracts
+include directory facts and reject missing maps or unobserved parents of present
+files. Revision 6 changes the inventory digest; older candidates cannot satisfy
+this response contract. The shared module is included in both generated runtime
+variants and the operator package. Matched runtime/operator artifacts remain
+required; no previously published image was rebuilt by this source change.
+
+`RecoveryCollection(...)(include_directories=True)` returns the structured snapshot
+`{required_files, required_directories}`. Approved sessions preserve their existing
+hold continuity and now expose that form to `acquire_approved_backup_review`.
+The approved adapter always requests directory snapshots; it cannot silently use
+the older file-only selection. Low-level callers may still inspect file-only
+manifests without claiming exact directory verification.
+
+Acquisition validates and copies the first snapshot, passes its directory map to
+the bounded archive worker, and requires an identical second fresh snapshot before
+returning success. Changes to directory UID, GID, mode or empty-directory presence
+reject otherwise identical file bytes. Missing directory-verification evidence
+also fails. Temporary archive cleanup still precedes any successful result and
+runs on failure. Only bounded counts/flags are returned to the administrator;
+private directory paths/facts remain inside the source/worker protocol.
+
+Local results: 106 related recovery tests (100 pass, six platform skips), 43 backup
+tests (42 pass, one platform skip), and two operator packaging tests pass. Tests
+cover actual root/empty-directory capture, directory-only mutation during hashing,
+source/client parent validation, frozen approved snapshots, directory drift around
+acquisition and cleanup on missing evidence. The Linux worker fixture also asserts
+its actual returned root metadata. Integrated native acceptance is pending.
+
+This verifies a source/backup metadata relationship, not an actual restoration.
+Restored runtime startup, source/software authenticity, open-unlinked payload
+cleanup and final trusted preflight still require evidence. Recovery and execution
+flags remain false. No live collection, permission change or deployment occurred.

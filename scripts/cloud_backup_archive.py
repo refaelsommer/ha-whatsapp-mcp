@@ -18,6 +18,7 @@ import tarfile
 import time
 
 from cloud_artifact_check import COMPONENTS
+from cloud_directory_metadata import directory_mode, directory_facts
 from cloud_rollout_journal import identifier
 from supervisor_job_protocol import _unique
 from cloud_sqlite_integrity import verify_sqlite_image,MAX_SQLITE_BYTES
@@ -93,30 +94,14 @@ def _required_permissions(key, mode):
 
 
 def _required_directory_permissions(mode):
-    # This is a safe-mode floor only, not exact source directory attestation.
-    if (type(mode) is not int or not 0<=mode<=0o7777 or mode&0o7022
-            or mode&0o500!=0o500):raise ValueError()
+    directory_mode(mode)
 
 
 def _required_directories(value):
-    """Exact private data-directory requirements, including the data root."""
     if value is None:return None
     if type(value) is not dict or set(value)!=set(COMPONENTS):raise ValueError()
-    result={};count=0
-    for role,items in value.items():
-        if type(items) is not dict or 'data' not in items:raise ValueError()
-        result[role]={}
-        for path,fact in items.items():
-            count+=1
-            if (count>512 or type(path) is not str or len(path)>512
-                    or (path!='data' and not path.startswith('data/')) or '\\' in path or '\0' in path
-                    or any(p in ('','.','..') for p in path.split('/'))
-                    or type(fact) is not dict or set(fact)!={'uid','gid','mode'}
-                    or any(type(fact[k]) is not int or not 0<=fact[k]<=2147483647 for k in ('uid','gid'))):raise ValueError()
-            _required_directory_permissions(fact['mode'])
-            result[role][path]=dict(fact)
-        for path in items:
-            if path!='data' and path.rsplit('/',1)[0] not in items:raise ValueError()
+    result={role:directory_facts(items) for role,items in value.items()}
+    if sum(map(len,result.values()))>512:raise ValueError()
     return result
 
 

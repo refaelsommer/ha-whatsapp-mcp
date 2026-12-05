@@ -1,4 +1,6 @@
 """Explicit private recovery transport/client; no provisioning or automatic retries."""
+from cloud_directory_metadata import directory_facts, verify_file_parents
+
 import ipaddress
 import json
 import secrets
@@ -62,7 +64,7 @@ class RecoveryClient:
 
     def _manifest(self, value, cycle, now):
         fields = {'account', 'profile_digest', 'maintenance_cycle_digest', 'observed_at',
-                  'required_files', 'regular_file_coverage_verified','inventory_digest', 'stable_across_reads', 'inventory_complete',
+                  'required_files', 'required_directories', 'regular_file_coverage_verified','inventory_digest', 'stable_across_reads', 'inventory_complete',
                   'recovery_verified', 'execution_authorized'}
         if (type(value) is not dict or set(value) != fields
                 or value['account'] != self.account or value['profile_digest'] != self.profile
@@ -76,6 +78,8 @@ class RecoveryClient:
         facts = value['required_files']
         if type(facts) is not dict or set(facts) != {'data/'+p for p in self._inventory}:
             raise ValueError()
+        directories=directory_facts(value['required_directories'])
+        verify_file_parents(facts,directories)
         total = 0
         for path, fact in facts.items():
             if type(fact) is not dict:

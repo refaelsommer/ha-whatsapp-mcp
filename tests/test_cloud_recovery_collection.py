@@ -53,6 +53,25 @@ class RecoveryCollectionTests(unittest.TestCase):
         self.assert_released()
         self.assertTrue(all(len(owner._jobs) == 2 for owner in self.owners.values()))
 
+    def test_reviewed_device_bindings_are_frozen_and_attached_after_source_collection(self):
+        identities={'person-a':'31600000001:7@s.whatsapp.net','person-b':'31600000002:9@s.whatsapp.net'}
+        collector=RecoveryCollection(self.clients,lambda:dict(self.cycles),expected_device_jids=identities)
+        identities['person-a']='changed-after-review'
+        result=collector()
+        self.assertEqual(result['person-a']['data/store/whatsapp.db']['device_jid'],'31600000001:7@s.whatsapp.net')
+        self.assertEqual(result['person-b']['data/store/whatsapp.db']['device_jid'],identities['person-b'])
+        self.assertFalse(any('device_jid' in item for item in result['gateway'].values()))
+        self.assert_released()
+
+    def test_ambiguous_or_invalid_device_roster_is_rejected_before_any_job(self):
+        for identities in ({},{'person-a':'one'},dict.fromkeys(('person-a','person-b'),'same'),
+                           {'person-a':'one','person-b':'two','gateway':'third'},
+                           {'person-a':'one','person-b':'bad\nvalue'}):
+            with self.subTest(identities=identities),self.assertRaises(RecoveryCollectionError):
+                RecoveryCollection(self.clients,lambda:dict(self.cycles),expected_device_jids=identities)
+        self.assertFalse(self.calls)
+        self.assertTrue(all(not owner._jobs for owner in self.owners.values()))
+
     def test_cycle_drift_discards_results_and_releases(self):
         count = []
         def cycles():

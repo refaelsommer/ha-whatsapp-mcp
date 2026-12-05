@@ -197,3 +197,21 @@ Synthetic encrypted-archive and bounded-worker acceptance now includes matching
 Person A/B device bindings and foreign-binding denial; native execution is
 pending. The new identity fixture uses synthetic database rows, not private
 account data or a production restore.
+
+
+Trusted operator code can supply `expected_device_jids` to
+`ApprovedRecoveryCollection` (and its underlying `RecoveryCollection`). It must
+contain exactly the two account keys with distinct, independently reviewed exact
+IDs. Constructors validate and copy the map before any collection job; later
+caller mutations cannot change the review. The map is attached only after the
+source's account/owner/schema/sidecar checks and remains the same across the
+before/after observations held by `acquire_approved_backup_review`.
+
+This is a private operator binding, not an MCP argument or a new source read.
+Missing, conflicting or non-SQLite account files fail rather than silently losing
+the requested identity check. Existing callers that omit the optional map retain
+schema-only verification. The constructor does not prove where the IDs came
+from. Sixteen local collection/approved-session tests pass, including frozen
+bindings, invalid-roster rejection before jobs and propagation across both backup
+source observations. Final source attestation and recovery certification remain
+unfinished.

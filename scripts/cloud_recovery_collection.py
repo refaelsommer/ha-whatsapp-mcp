@@ -8,7 +8,7 @@ import threading
 import time
 
 from cloud_account_observation import ROLES, _hex
-from cloud_recovery_inventory import bind_sqlite_checks, bind_owner_checks
+from cloud_recovery_inventory import bind_sqlite_checks, bind_owner_checks, bind_device_checks, reviewed_device_bindings
 from cloud_recovery_transport import RecoveryClient
 
 
@@ -17,12 +17,14 @@ class RecoveryCollectionError(ValueError):
 
 
 class RecoveryCollection:
-    def __init__(self, clients, observe_cycles, *, timeout=150):
+    def __init__(self, clients, observe_cycles, *, timeout=150, expected_device_jids=None):
         if (type(clients) is not dict or set(clients) != set(ROLES)
                 or any(type(c) is not RecoveryClient or c.account != role for role,c in clients.items())
                 or not callable(observe_cycles) or type(timeout) not in (int, float)
                 or not 1 <= timeout <= 150):
             raise RecoveryCollectionError('Invalid recovery collection binding')
+        try:self._devices=None if expected_device_jids is None else reviewed_device_bindings(expected_device_jids)
+        except ValueError:raise RecoveryCollectionError('Invalid private device bindings') from None
         self._clients = dict(clients)
         self._cycles = observe_cycles
         self._timeout = timeout
@@ -78,6 +80,7 @@ class RecoveryCollection:
             result = bind_sqlite_checks(manifests,
                 {role: client._sqlite_paths for role,client in self._clients.items()})
             result = bind_owner_checks(result,{role:client._inventory for role,client in self._clients.items()})
+            if self._devices is not None:result=bind_device_checks(result,self._devices)
             check()
         except Exception:
             failed = True

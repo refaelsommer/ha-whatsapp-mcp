@@ -8,10 +8,11 @@ from cloud_remote_preservation import RemotePreservationCollector
 from cloud_recovery_transport import RecoveryClient
 from cloud_recovery_collection import RecoveryCollection, RecoveryCollectionError
 from cloud_standby_dispatch import StandbyDispatch
+from cloud_recovery_inventory import reviewed_device_bindings
 
 
 class ApprovedRecoveryCollection:
-    def __init__(self, clients, preservation, dispatches):
+    def __init__(self, clients, preservation, dispatches, *, expected_device_jids=None):
         if (type(preservation) is not RemotePreservationCollector
                 or type(clients) is not dict or set(clients) != set(ROLES)
                 or type(dispatches) is not dict or set(dispatches) != set(ROLES)):
@@ -23,6 +24,8 @@ class ApprovedRecoveryCollection:
                     or client.profile != sender.profile
                     or client.profile != preservation._clients[role].profile_digest):
                 raise RecoveryCollectionError('Recovery and approved observation profiles differ')
+        try:self._devices=None if expected_device_jids is None else reviewed_device_bindings(expected_device_jids)
+        except ValueError:raise RecoveryCollectionError('Invalid private device bindings') from None
         self._clients, self._dispatches = dict(clients), dict(dispatches)
         self._preservation = preservation
         self._lock = threading.Lock()
@@ -47,7 +50,7 @@ class ApprovedRecoveryCollection:
             def collect():
                 if not active or threading.get_ident() != owner_thread:
                     raise RecoveryCollectionError('Recovery session closed')
-                return RecoveryCollection(self._clients, cycles)(stop=stop)
+                return RecoveryCollection(self._clients, cycles, expected_device_jids=self._devices)(stop=stop)
             yield collect
         except Exception:
             raise RecoveryCollectionError('Approved recovery source unavailable or changed') from None

@@ -65,3 +65,27 @@ def bind_owner_checks(manifest,inventories):
             if value[role]['data/'+path].get('absent') is not True:
                 value[role]['data/'+path]['uid']=uid
     return _required_files(value)
+
+
+def reviewed_device_bindings(value):
+    """Freeze exact independently reviewed device IDs; never infer or discover."""
+    from cloud_artifact_check import COMPONENTS
+    if (type(value) is not dict or set(value)!=set(COMPONENTS[:2])
+            or any(type(v) is not str or not 1<=len(v)<=255
+                   or any(ord(c)<33 or ord(c)==127 for c in v) for v in value.values())
+            or len(set(value.values()))!=2):raise ValueError('Invalid private device bindings')
+    return dict(value)
+
+
+def bind_device_checks(manifest,device_jids):
+    """Attach reviewed IDs only to already selected sidecar-free account DBs."""
+    from cloud_backup_archive import _required_files
+    expected=reviewed_device_bindings(device_jids);value=_required_files(manifest)
+    if value is None:raise ValueError('Missing recovery manifest')
+    for role,device in expected.items():
+        facts=value[role].get('data/store/whatsapp.db')
+        if (type(facts) is not dict or facts.get('sqlite') is not True
+                or ('device_jid' in facts and facts['device_jid']!=device)):
+            raise ValueError('Device binding cannot be attached to recovery manifest')
+        facts['device_jid']=device
+    return _required_files(value)

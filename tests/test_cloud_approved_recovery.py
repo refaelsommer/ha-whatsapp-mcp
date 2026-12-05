@@ -72,6 +72,25 @@ class ApprovedRecoveryTests(unittest.TestCase):
         self.assertEqual(len(self.fixture.calls),6);self.fixture.assert_released()
         with self.assertRaises(RecoveryCollectionError):seen[0]()
 
+    def test_backup_session_carries_frozen_private_device_bindings_across_both_observations(self):
+        from cloud_backup_acquisition import acquire_approved_backup_review
+        devices={'person-a':'31600000001:7@s.whatsapp.net','person-b':'31600000002:9@s.whatsapp.net'}
+        collector=ApprovedRecoveryCollection(self.fixture.clients,self.preservation,self.dispatches,
+                                             expected_device_jids=devices)
+        devices['person-a']='mutated'
+        def acquire(*args,**kwargs):
+            first=kwargs['source_manifest']();second=kwargs['source_manifest']()
+            self.assertEqual(first,second)
+            self.assertEqual(first['person-a']['data/store/whatsapp.db']['device_jid'],'31600000001:7@s.whatsapp.net')
+            self.assertEqual(first['person-b']['data/store/whatsapp.db']['device_jid'],devices['person-b'])
+            return dict(recovery_verified=False)
+        with patch.object(self.preservation,'observe_approved_holds',return_value=self.evidence), \
+             patch('cloud_backup_acquisition.acquire_backup_review',side_effect=acquire):
+            value=acquire_approved_backup_review('token','fixture',{},source=collector,
+                directory='/private',location='local',created_after=1,created_before=2,password='fixture')
+        self.assertFalse(value['recovery_verified']);self.fixture.assert_released()
+        self.assertEqual(len(self.fixture.calls),6)
+
     def test_missing_approval_prevents_any_job(self):
         with patch.object(self.preservation,'observe_approved_holds',side_effect=ValueError()):
             with self.assertRaises(RecoveryCollectionError):self.collector()

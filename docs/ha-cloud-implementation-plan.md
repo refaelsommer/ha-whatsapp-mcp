@@ -7197,3 +7197,33 @@ They skip locally and require native validation. Six local package tests pass.
 The backend configuration/lifecycle test steps in run `47492660065` have passed
 on both architectures, but the overall run was still active at the last check.
 Final account-main ownership integration and production preflight remain open.
+
+
+## Account-main private health ownership — source only
+
+The pinned account-main patch now connects the private listener behind explicit
+`HA_DOT_OPERATOR_HEALTH_ENABLED=true`, requiring managed account startup. No normal
+option enables it and no existing setting is changed. It uses the fixed private
+health directory and the managed account identity, excludes the legacy credential
+and (when cloud is enabled) the bounded private cloud-token file, and supplies a
+callback returning only local WhatsApp connection/login/pairing booleans.
+
+The owner exposes a completion channel, with nil for disabled startup. Main watches
+that channel alongside its existing server/context. Unexpected listener exit closes
+the account HTTP server and returns a generic error, allowing the managed parent to
+retain failed-runtime responsibility. The health owner is registered after the
+backend, so deferred shutdown waits for health callbacks before `client.Stop`.
+That cleanup uses no cancellation deadline: a broken local callback keeps ownership
+until it drains or the outer managed stop deadline terminates the process uncleanly.
+It must never log a timeout and proceed to release the provider as if cleanup passed.
+
+The revised patch round-trips against pinned source and remains compatible with the
+subsequent reaction patch. Eight local managed-entrypoint tests pass. Native workflow
+now compiles all patched account packages and runs `TestOperatorHealth` against that
+source, in addition to standalone protocol/lifecycle tests. This new main wiring's
+compile/runtime acceptance is pending. Parent-side activation/configuration binding,
+protected-state inventory coverage and full production preflight remain required;
+no candidate image was rebuilt or installed and no live health server was started.
+
+Backend config-loader native run `47492660065` completed successfully on ARM64 and
+AMD64. Its scope precedes this new main integration.

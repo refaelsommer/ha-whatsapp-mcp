@@ -1828,3 +1828,10 @@ Backend health installer material now targets the non-root account runtime with
 private modes and offline TLS validation. [Provisioning contract](ha-cloud-implementation-plan.md#backend-health-material-provisioning--source-only).
 Root-native tests are pending; six local package checks pass. Account-main
 startup/shutdown ownership is still the next integration dependency.
+
+
+Account main now has explicit default-off private-health ownership, listener-failure
+supervision and callback-before-backend cleanup. [Integration contract](ha-cloud-implementation-plan.md#account-main-private-health-ownership--source-only).
+Pinned-source patch checks and eight local managed-entrypoint tests pass; complete
+patched Go compilation is queued next. Parent activation/protected inventory and
+production preflight are not complete. No live enablement or image deployment.

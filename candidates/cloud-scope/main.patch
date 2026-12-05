@@ -1,6 +1,6 @@
 --- a/cmd/whatsapp-mcp/main.go
 +++ b/cmd/whatsapp-mcp/main.go
-@@ -93,7 +93,18 @@
+@@ -93,7 +93,50 @@
  		client.ExpireDisappearing(time.Hour)
  	}
  
@@ -16,11 +16,43 @@
 +		}
 +		return maintenanceRoot + "/" + component
 +	}
++	var operatorHealth *mcpserver.OperatorHealthServer
++	if os.Getenv("HA_DOT_OPERATOR_HEALTH_ENABLED") == "true" {
++		if maintenanceRoot == "" {
++			return fmt.Errorf("operator health requires managed account startup")
++		}
++		forbiddenTokens := []string{cfg.AuthToken}
++		if os.Getenv("HA_DOT_CLOUD_ENABLED") == "true" {
++			file, err := os.OpenFile("/data/cloud/token", os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
++			if err != nil { return fmt.Errorf("operator health credential separation unavailable") }
++			info, err := file.Stat()
++			if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0600 {
++				file.Close(); return fmt.Errorf("operator health credential separation unavailable")
++			}
++			raw, err := io.ReadAll(io.LimitReader(file, 513))
++			file.Close()
++			if err != nil || len(raw) < 32 || len(raw) > 256 {
++				return fmt.Errorf("operator health credential separation unavailable")
++			}
++			forbiddenTokens = append(forbiddenTokens, string(raw))
++		}
++		operatorHealth, err = mcpserver.StartConfiguredOperatorHealth(true,
++			"/data/cloud-operator-health", maintenanceAccount, forbiddenTokens,
++			func() mcpserver.OperatorHealthStatus {
++				status := client.Status()
++				return mcpserver.OperatorHealthStatus{Connected: status.Connected, LoggedIn: status.LoggedIn, Pairing: status.Pairing}
++			})
++		if err != nil { return fmt.Errorf("operator health startup unavailable") }
++		// Retain the backend until every local status callback has finished.
++		// If a broken callback cannot drain, the managed parent's stop deadline
++		// terminates this process as unclean; never falsely acknowledge cleanup.
++		defer operatorHealth.Close(context.Background())
++	}
 +	mcpSrv, err := mcpserver.NewMaintainedLegacyServer(version, client, st, mcpserver.Options{
  		ReadOnly:        cfg.ReadOnly,
  		AllowRecipients: cfg.AllowRecipients,
  		Logger:          log,
-@@ -101,7 +112,7 @@
+@@ -101,7 +144,7 @@
  		GroupAdmin:      cfg.EnableGroupAdmin,
  		InviteLinks:     cfg.AllowInviteLinks,
  		AllowStatus:     cfg.AllowStatus,
@@ -29,7 +61,7 @@
  	if err != nil {
  		return err
  	}
-@@ -110,7 +121,69 @@
+@@ -110,7 +153,69 @@
  		return err
  	}
  	mediaMux := http.NewServeMux()
@@ -100,3 +132,14 @@
  	mediaMux.Handle("/", handler)
  	handler = mediaMux
  	mcpURL := "http://" + cfg.Addr + "/mcp"
+@@ -139,6 +244,10 @@
+ 	select {
+ 	case err := <-errc:
+ 		return err
++	case <-operatorHealth.Done():
++		cancelRequests()
++		_ = srv.Close()
++		return fmt.Errorf("operator health listener stopped unexpectedly")
+ 	case <-ctx.Done():
+ 	}
+ 	log.Info("shutting down")

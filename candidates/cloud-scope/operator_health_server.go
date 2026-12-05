@@ -83,3 +83,11 @@ func (s *OperatorHealthServer) Close(ctx context.Context) error {
     case <-ctx.Done():return errors.New("private health shutdown incomplete")
     }
 }
+
+
+// Done reports listener termination. A nil disabled owner supplies a nil channel,
+// so the same select can supervise enabled and disabled account startup safely.
+func (s *OperatorHealthServer) Done() <-chan struct{} {
+    if s==nil{return nil}
+    return s.done
+}

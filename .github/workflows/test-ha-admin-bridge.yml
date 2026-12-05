@@ -24,6 +24,8 @@ jobs:
             candidates/cloud-scope/operator_health_interop_test.go \
             candidates/cloud-scope/operator_health_server.go candidates/cloud-scope/operator_health_server_test.go \
             candidates/cloud-scope/operator_health_config.go candidates/cloud-scope/operator_health_config_test.go
+      - name: Compile patched account startup and operator health
+        run: python3 tests/integration/run_cloud_read.py --cloud-scope --test-pattern TestOperatorHealth
       - name: Verify inspection client proposal binding
         run: node --test tests/js/setup-coordinator.test.mjs
       - name: Test against pinned HA Core 2026.12.0

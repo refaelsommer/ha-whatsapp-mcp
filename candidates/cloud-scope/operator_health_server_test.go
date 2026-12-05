@@ -29,6 +29,8 @@ func healthServerFixture(t *testing.T) OperatorHealthServerConfig {
 }
 
 func TestOperatorHealthOwnedServer(t *testing.T) {
+    var disabled *OperatorHealthServer
+    if disabled.Done()!=nil {t.Fatal("disabled owner has active completion channel")}
     cfg:=healthServerFixture(t)
     owner,err:=StartOperatorHealthServer(cfg,func()OperatorHealthStatus{return OperatorHealthStatus{Connected:true}})
     if err!=nil {t.Fatal(err)}
@@ -40,6 +42,7 @@ func TestOperatorHealthOwnedServer(t *testing.T) {
     if err:=owner.Close(ctx);err!=nil {t.Fatal(err)}
     if err:=owner.Close(ctx);err!=nil {t.Fatal(err)}
     if owner.Check()==nil {t.Fatal("closed owner reported ready")}
+    select {case <-owner.Done():default:t.Fatal("closed listener did not report termination")}
     listener,err:=net.Listen("tcp",cfg.Address);if err!=nil {t.Fatal("listener retained after close")};listener.Close()
 }
 

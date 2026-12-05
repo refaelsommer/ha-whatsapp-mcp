@@ -144,8 +144,10 @@ failed states cannot use the probe. Tests confirm no journal mutation or provide
 request during reconstruction. Focused phase/executor/packaging checks: 42 passes.
 It does not authorize reconciliation or resend and still needs the final trusted
 consent, backup and maintenance composition before executor use.
-Native run `47523248640` at `11230af` is active; confirm the explicit current-role
-and non-unknown rejection cases in its logs before claiming native coverage.
+Native run `47523248640` at `11230af` passed both architectures. Logs confirm
+the explicit current-role unknown-target probe and rejection of pending/live-job
+states. This proves read selection and unchanged journal state, not successful
+production reconciliation or fresh preflight authority.
 
 Lifecycle integration finding: `enter_managed_standby` stops the WhatsApp backend,
 so a normal connection-health probe cannot certify the held maintenance phase.

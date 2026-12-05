@@ -81,3 +81,10 @@ single-call route does not cover the full 10 MB range or the planned 2 GB route.
 The owner subsequently confirmed receiving a PDF sent by Dot after the Personal A
 self-chat test prompt. Receipt ID, tool invocation and byte count were not supplied.
 Personal B delivery under the permanent grant and both 2 GB sends remain unverified.
+
+Dot reported HTTP 413 sending an approximately 2.95 MB PNG inline. No image
+message was accepted. The pinned MCP HTTP handler allocates a request limit
+based on base64-encoding the media ceiling plus 1 MiB; the exact hop issuing
+the 413 is unknown. A successful small PDF does not establish the inline limit.
+For a preview, encode a smaller JPEG locally before calling send_media.
+Preserving the original bytes requires the chunked or staged transfer path.

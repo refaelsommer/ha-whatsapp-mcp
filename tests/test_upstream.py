@@ -9,10 +9,10 @@ import threading
 import time
 import unittest
 sys.path.insert(0,str(Path(__file__).parents[1]/'whatsapp_mcp_gateway'))
-from upstream import ReadTransport, UpstreamError
+from upstream import ReadTransport, AccountHealthTransport, UpstreamError
 
 
-class TransportTests(unittest.TestCase):
+class TLSFixture(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.temp = tempfile.TemporaryDirectory()
@@ -24,13 +24,14 @@ class TransportTests(unittest.TestCase):
     def tearDownClass(cls): cls.temp.cleanup()
 
     def setUp(self):
-        self.calls=[]; self.mode='json'; owner=self
+        self.calls=[]; self.mode='json'; self.health=None; self.authorizations=[]; owner=self
         class Handler(BaseHTTPRequestHandler):
             def log_message(self,*args): pass
             def do_DELETE(self):
                 owner.calls.append(('DELETE',self.headers.get('Mcp-Session-Id')))
                 self.send_response(204);self.send_header('Content-Length','0');self.end_headers()
             def do_POST(self):
+                owner.authorizations.append(self.headers.get('Authorization'))
                 body=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
                 owner.calls.append(body)
                 if self.headers.get('Authorization') != 'Bearer '+'t'*32:
@@ -45,6 +46,7 @@ class TransportTests(unittest.TestCase):
                     if self.headers.get('Mcp-Session-Id') != 'fixture-session':
                         self.send_response(400);self.end_headers();return
                     result={'structuredContent':{'jid':'test@example.test','name':'Fixture'},'isError':False}
+                    if owner.health is not None: result={'structuredContent':owner.health,'isError':False}
                     if owner.mode=='error': result={'isError':True,'content':[{'type':'text','text':'secret upstream error'}]}
                 payload={'jsonrpc':'2.0','id':body['id'],'result':result}
                 if owner.mode=='wrong-id': payload['id']=999
@@ -67,6 +69,9 @@ class TransportTests(unittest.TestCase):
         args=dict(url=self.url,token='t'*32,ca_pem=self.cert.read_text(),timeout=2);args.update(overrides)
         return ReadTransport(**args)
 
+
+
+class TransportTests(TLSFixture):
     def test_json_and_sse_session_lifecycle(self):
         for mode in ('json','sse'):
             self.mode=mode;self.calls.clear()
@@ -99,3 +104,50 @@ class TransportTests(unittest.TestCase):
         self.mode='slow';start=time.monotonic()
         with self.assertRaises(UpstreamError):self.transport(timeout=.05).resolve('AUTO_TEST')
         self.assertLess(time.monotonic()-start, .25)
+
+
+class AccountHealthTests(TLSFixture):
+    def health_transport(self):
+        return AccountHealthTransport(self.url,'t'*32,self.cert.read_text(),timeout=2)
+
+    def test_health_probe_uses_only_empty_connection_status_and_redacts_metadata(self):
+        for mode in ('json','sse'):
+            self.mode=mode;self.calls.clear();self.authorizations.clear()
+            self.health=dict(connected=True,logged_in=True,pairing=False,jid='PRIVATE_ID',name='PRIVATE_NAME')
+            result=self.health_transport().connection_status()
+            self.assertEqual(result,dict(connected=True,logged_in=True,pairing=False))
+            self.assertNotIn('PRIVATE',json.dumps(result))
+            tools=[c['params'] for c in self.calls if isinstance(c,dict) and c.get('method')=='tools/call']
+            self.assertEqual(tools,[dict(name='connection_status',arguments={})])
+            self.assertTrue(self.authorizations)
+            self.assertTrue(all(a=='Bearer '+'t'*32 for a in self.authorizations))
+            self.assertEqual(self.calls[-1],('DELETE','fixture-session'))
+
+    def test_disconnected_and_pairing_are_preserved_as_unhealthy_observations(self):
+        for value in (dict(connected=False,logged_in=True,pairing=False),
+                      dict(connected=True,logged_in=False,pairing=False),
+                      dict(connected=True,logged_in=True,pairing=True)):
+            self.health=value
+            self.assertEqual(self.health_transport().connection_status(),value)
+
+    def test_missing_or_non_boolean_status_and_other_tools_are_denied(self):
+        for field in ('connected','logged_in','pairing'):
+            for value in (None,0,1,'true',[],{}):
+                self.health=dict(connected=True,logged_in=True,pairing=False)
+                self.health[field]=value
+                with self.subTest(field=field,value=value),self.assertRaises(UpstreamError):
+                    self.health_transport().connection_status()
+        self.health=dict(connected=True,logged_in=True)
+        with self.assertRaises(UpstreamError):self.health_transport().connection_status()
+        before=len(self.calls)
+        for tool,args in (('recent_messages',{}),('send_message',{}),('connection_status',{'account':'foreign'})):
+            with self.assertRaises(UpstreamError):self.health_transport().call(tool,args)
+        self.assertEqual(len(self.calls),before)
+
+    def test_health_error_ca_and_redirect_fail_without_private_details(self):
+        self.health=dict(connected=True,logged_in=True,pairing=False)
+        for mode in ('error','redirect','wrong-id'):
+            self.mode=mode
+            with self.assertRaises(UpstreamError) as error:self.health_transport().connection_status()
+            self.assertNotIn('secret',str(error.exception))
+        with self.assertRaises(UpstreamError):AccountHealthTransport(self.url,'t'*32,'invalid CA')

@@ -165,3 +165,23 @@ class WriteTransport(ReadTransport):
                 not re.fullmatch(r'[A-Za-z0-9_-]{1,128}', result['id'])):
             raise UpstreamError('Invalid upstream send receipt')
         return {'message_id': result['id']}
+
+
+class AccountHealthTransport(ReadTransport):
+    """Opt-in operator probe; no registration, credential discovery or grants.
+
+    A trusted operator must bind the URL/certificate/credential to the intended
+    account. Success proves that endpoint's connection metadata at call time,
+    not cloud tunnel availability, recipient authorization or media health.
+    """
+    ARGUMENTS = {'connection_status': set()}
+    TOOLS = frozenset(ARGUMENTS)
+
+    def connection_status(self):
+        result = self.call('connection_status', {})
+        fields = ('connected', 'logged_in', 'pairing')
+        if any(type(result.get(key)) is not bool for key in fields):
+            raise UpstreamError('Invalid account health response')
+        # Discard upstream identifiers and unrelated metadata. False states are
+        # valid observations, never transformed into transport success/health.
+        return {key: result[key] for key in fields}

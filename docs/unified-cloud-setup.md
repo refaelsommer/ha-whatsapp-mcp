@@ -470,3 +470,24 @@ Pinned-Core run `47452127613` on `d83b032` passed both architectures, including
 pending-worker drain, cancelled-waiter recovery, late-handler denial, repeated
 stop and replacement-command preservation. Full integration initialization and
 approved deployed unload remain unverified.
+
+#### Account connection-health probe (source candidate)
+
+`AccountHealthTransport` in `whatsapp_mcp_gateway/upstream.py` reuses the bounded
+HTTPS MCP transport with a closed contract: only `connection_status` and empty
+arguments. The trusted operator supplies the already verified account endpoint,
+CA and authorized credential; there is no credential discovery or permission
+change. It is not registered as a new public tool or called automatically.
+
+`connection_status()` returns exactly boolean `connected`, `logged_in` and
+`pairing`, dropping names, JIDs and other metadata. Missing or non-boolean fields
+fail. False/disconnected/pairing states are preserved: an HTTP success is not a
+healthy-account result. A future observation provider may consider connection
+health only when connected=true, logged_in=true and pairing=false, with fresh
+collection and independently verified account/endpoint binding. This says nothing
+about cloud tunnel discovery, recipient permissions, media jobs or cleanup.
+Expired/denied credentials fail; this probe cannot bypass them or renew a grant.
+
+Nine local transport tests passed, including JSON/SSE, TLS/authentication failure,
+malformed health fields, restricted calls and redaction. Real Go MCP A/B acceptance
+was added to the native fixture and remains pending. No live probe was executed.

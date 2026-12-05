@@ -852,3 +852,11 @@ or cloud-visible management method exists.
   pending work, repeat stop and foreign command replacement. Native run
   `47452127613` passed both architectures on `d83b032`, with both lifecycle and
   authenticated-session PASS markers. Trusted integration bootstrap is still pending.
+- [x] Add an opt-in authenticated account-health transport restricted to
+  `connection_status` with empty arguments. It retains only exact boolean
+  connected/logged_in/pairing fields, preserves unhealthy observations and never
+  changes grants. Nine local TLS transport tests pass. A real Go MCP A/B fixture
+  now checks this path too; local execution could not start because Go is absent.
+- [ ] Verify the new health probe against real Go MCP in native CI, then wire
+  fresh, account-bound health evidence into the trusted operator observation
+  provider. Endpoint metadata alone is not cloud, media or recipient acceptance.

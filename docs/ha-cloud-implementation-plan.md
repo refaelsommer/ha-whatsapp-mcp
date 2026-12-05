@@ -4917,3 +4917,16 @@ markers. Tests hold a worker open, cancel/repeat the drain wait, reject a late
 handler and preserve an unrelated replacement registration. Integration bootstrap
 and trusted provider packaging remain open; this is not a deployed unload test.
 No live configuration, WhatsApp activity or notifications occurred.
+
+### Account-health transport prepared for operator evidence
+
+Added an opt-in, empty-argument connection_status-only transport using the
+existing authenticated bounded HTTPS MCP session. It validates boolean status,
+discards private metadata and preserves unhealthy states without inferring
+cloud/media/recipient readiness. No startup wiring, tool registration, credentials,
+permissions or HA versions changed. Nine local transport tests passed.
+
+The A/B real Go TLS fixture now exercises this client and wrong-bearer denial.
+Local Go execution could not start because the executable is unavailable; native
+workflow verification remains required. Trusted observation-provider integration
+and independent live health acceptance remain unfinished.

@@ -6900,5 +6900,6 @@ maintenance, recovery or execution authorization.
 Eight local running-image/binding tests pass, including replacement between reads,
 foreign names/images, unknown targets, unchanged prior bindings and total deadline.
 Nineteen related review tests also pass. The native HA workflow now runs this test
-file on both architectures; native evidence for this addition is pending. This
+file on both architectures. Native run `47490811640` is queued/running for source
+`aa6417c01e8596f3690ad176efb5c2a24a557e68`; results remain pending. This
 helper is not yet connected to a production observation provider or installed.

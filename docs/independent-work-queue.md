@@ -1032,7 +1032,9 @@ or cloud-visible management method exists.
   Reproduced the false-drift bug with a failing regression, then excluded artifact
   binding from material HMAC/full-config equality while retaining account/inventory
   binding and expected software-profile validation. Eight collector cases pass
-  locally; native artifact-replacement/TLS/real-reader acceptance pending.
+  locally and natively. Run `47467613565` passed on amd64/arm64 at exact source
+  `5ec3f473941db83e03dde7f2b336080388533c85`, including ten real-reader cases,
+  artifact-replacement/TLS preservation, stale-profile denial and root/cross-UID fixtures.
 - [ ] Wire expected before/target profiles from reviewed artifacts into operator
   setup/upgrade configuration; never adopt a server-advertised profile as approval.
   Treat inventory coverage changes as a separate reviewed baseline transition.

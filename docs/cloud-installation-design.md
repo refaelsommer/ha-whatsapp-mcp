@@ -3079,7 +3079,10 @@ completeness and maintenance-barrier flags remain false.
 Validation: the new local collector regression failed before the fix and passes
 after it. Eight collector, seven protocol, sixteen TLS/client/listener and four
 public-inventory cases pass locally. Real UID-bound reader tests remain native
-only on this Mac. Native acceptance is pending. The integration fixture now
+only on this Mac. Native run `47467613565` passed on amd64 and arm64 at
+exact source `5ec3f473941db83e03dde7f2b336080388533c85`, including all ten
+reader and eight collector cases, the root service and cross-UID owner fixtures.
+The integration fixture
 replaces each synthetic TLS server with a different reviewed artifact binding,
 rejects the old client profile, connects with an independently derived new profile
 and requires identical full configuration fingerprints for all three roles.

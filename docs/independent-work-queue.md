@@ -167,6 +167,8 @@ inside the digest, not the returned baseline, and public backup status is
 unchanged. Forty-one focused source/acquisition/operation/packaging checks pass.
 This supplies baseline evidence for final mixed-parent continuity composition;
 the existing exact-source recheck remains unchanged and no authority is promoted.
+Native run `47523881871` at `1a188b3` is active. Confirm its detached-baseline
+and approved acquisition tests separately from the earlier digest-only evidence.
 
 The final trusted recovery/preflight composition and executable setup activation
 are still unfinished. The existing source includes authenticated review UI,

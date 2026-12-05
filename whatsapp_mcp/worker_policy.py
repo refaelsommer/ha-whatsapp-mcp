@@ -1,4 +1,5 @@
 """Provision the native worker's account-bound MCP policy from private HA options."""
+from datetime import datetime, timedelta
 import json
 import os
 from pathlib import Path
@@ -22,7 +23,7 @@ def parse_profiles(raw):
     for ref, profile in profiles.items():
         if (not isinstance(profile, dict) or not {'token', 'policy'} <= profile.keys()
                 or profile.keys() - {'token', 'policy', 'reaction_chats', 'send_recipients', 'signal', 'media',
-                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats'}):
+                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats', 'attachment_fixture'}):
             raise ValueError('Invalid worker policy fields')
         token, policy = profile['token'], profile['policy']
         if (not isinstance(token, str) or not re.fullmatch('[A-Za-z0-9_-]{32,512}', token)
@@ -69,6 +70,13 @@ def parse_profiles(raw):
 def attachment_policy(profile):
     """Add only an explicitly configured subset of this generation's archive-read grant."""
     chats = profile.get('attachment_chats', [])
+    fixture = profile.get('attachment_fixture')
+    if 'attachment_fixture' in profile:
+        if (chats or not isinstance(fixture, dict)
+                or set(fixture) != {'chat_jid', 'message_id', 'starts_at', 'expires_at'}
+                or not all(isinstance(value, str) and value.strip() for value in fixture.values())):
+            raise ValueError('Expected one exact attachment fixture')
+        chats = [fixture['chat_jid']]
     if not chats:
         return profile['policy']
     manifest = json.loads(profile['policy'])
@@ -80,9 +88,22 @@ def attachment_policy(profile):
             or any(grant['tool'] == 'get_media' for grant in grants)):
         raise ValueError('Attachment scope conflicts with existing account policy')
     source = sources[0]
-    grants.append({'tool': 'get_media', 'starts_at': source['starts_at'],
-                   'expires_at': source['expires_at'], 'argument_scope': 'constrained',
-                   'arguments': {'chat_jid': list(chats)}})
+    arguments = {'chat_jid': list(chats)}
+    start, end = source['starts_at'], source['expires_at']
+    if fixture:
+        def parse_time(value):
+            stamp = datetime.fromisoformat(value.replace('Z', '+00:00'))
+            if stamp.utcoffset() is None:
+                raise ValueError('Attachment fixture requires timezone-aware timestamps')
+            return stamp
+        begin, finish = map(parse_time, (fixture['starts_at'], fixture['expires_at']))
+        if not (parse_time(start) <= begin < finish <= parse_time(end)
+                and finish - begin <= timedelta(hours=1)):
+            raise ValueError('Attachment fixture exceeds authorized window')
+        start, end = fixture['starts_at'], fixture['expires_at']
+        arguments['message_id'] = [fixture['message_id']]
+    grants.append({'tool': 'get_media', 'starts_at': start, 'expires_at': end,
+                   'argument_scope': 'constrained', 'arguments': arguments})
     return json.dumps(manifest, separators=(',', ':'))
 
 

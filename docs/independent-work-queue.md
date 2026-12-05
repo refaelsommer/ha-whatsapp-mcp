@@ -13,6 +13,7 @@ no questions or blocked status while independent work remains.
   available. Real subprocess lost-ack test confirms one new reservation retained
   as unknown and closed admission after shutdown/reopen. All 19 supervisor tests
   passed locally; source remains opt-in and unconnected to live parents.
+  Source `1e0e39e` is pushed; native run `47530296858` is active.
 - Native atomic release run `47529822793` at `8378b0b` passed ARM64/AMD64;
   logs confirm atomic rollback, crash closure and controller ownership tests:
   `/tmp/wa-atomic-restart-native-pass.log`.

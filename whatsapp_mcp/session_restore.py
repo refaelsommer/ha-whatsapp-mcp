@@ -62,3 +62,29 @@ def stage_session(source, staging, reference, expected_digest, expected_device):
         return destination
     finally:
         scratch.unlink(missing_ok=True)
+
+
+def main():
+    import argparse
+    import json
+    import sys
+
+    parser = argparse.ArgumentParser(description='Stage one checkpointed account backup offline')
+    parser.add_argument('reference', choices=('person-a', 'person-b'))
+    parser.add_argument('source', type=Path)
+    args = parser.parse_args()
+    try:
+        manifest = json.loads(sys.stdin.buffer.read(4097))
+        if (not isinstance(manifest, dict) or set(manifest) != {'reference', 'sha256', 'device'}
+                or manifest['reference'] != args.reference
+                or not all(isinstance(v, str) and 0 < len(v) <= 512 for v in manifest.values())):
+            raise ValueError()
+        stage_session(args.source, '/data/session-staging', args.reference,
+                      manifest['sha256'], manifest['device'])
+    except (OSError, ValueError, sqlite3.Error):
+        parser.exit(1, 'Session staging failed. Check the backup, manifest and staging directory.\n')
+    print('Session staged for ' + args.reference)
+
+
+if __name__ == '__main__':
+    main()

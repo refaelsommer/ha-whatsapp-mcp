@@ -3,6 +3,6 @@ FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-refael:0.1.41@sha256:a02e79e72440d6169
 COPY --from=tunnel /usr/local/bin/tunnel-client /usr/local/bin/tunnel-client
 RUN /usr/local/bin/tunnel-client run --help >/dev/null
 WORKDIR /app/single
-COPY accounts.py workers.py dashboard.py cloud_catalog.py cloud_listener.py scoped_endpoint.py tunnel.py run.py ./
+COPY accounts.py workers.py dashboard.py cloud_catalog.py cloud_listener.py scoped_endpoint.py session_restore.py tunnel.py run.py ./
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 ENTRYPOINT ["python3", "/app/single/run.py"]

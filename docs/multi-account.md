@@ -31,3 +31,13 @@ The shared listener now has an opt-in startup path to the existing TLS-protected
 The single-app build packages the pinned tunnel client and supports one optional outbound connection to its authenticated loopback listener. The client runs under a separate UID with only its two required credentials and retries independently of WhatsApp workers. The dashboard reports client process state; only an independent cloud call proves tunnel connectivity. Both shared switches default off.
 
 The native worker candidate resolves its protected cloud, media, download and maintenance configuration beneath a fixed account-specific directory. All ten references and a conflicting cross-account binding were tested in the patched upstream Go build. Separate installed apps retain their existing directory layout. The preview remains read-only; this change prepares the native binary for policy migration.
+
+### Stage a backup inside the replacement app
+
+The candidate image includes the offline restore command. Run it inside the replacement container with a checkpointed backup and an independently reviewed private JSON manifest. The manifest contains three strings, `reference`, `sha256` and `device`. Choose the original account reference and supply the exact paired device JID. Keep this manifest and database in operator-only storage.
+
+```sh
+python3 /app/single/session_restore.py person-a /private/backup.db < /private/manifest.json
+```
+
+On success, the verified database is at `/data/session-staging/person-a/whatsapp.db`. Use `person-b` for the second migration. Staging refuses an occupied destination and leaves the account offline until a separate activation step.

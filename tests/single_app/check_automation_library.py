@@ -1,0 +1,125 @@
+"""Verify portable definitions across clients, retries and account replacement."""
+from concurrent.futures import ThreadPoolExecutor
+import json
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
+from accounts import Accounts
+from automation_library import AutomationLibrary
+from cloud_catalog import CloudCatalog
+
+
+class Handoff(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.accounts = Accounts(self.root)
+        self.ref = self.accounts.add('Example', 'first-generation')
+        self.document = dict(name='Example reminder', instructions='Use the approved account.',
+                             triggers=[{'kind':'schedule','timezone':'Europe/Paris'}], dependencies=[{'capability':'calendar','required':True}],
+                             routes=[], extensions={}, schema_version=1, accounts=[self.ref], intended_enabled=True)
+
+    def client(self, *refs):
+        catalog = CloudCatalog([])
+        catalog.library = AutomationLibrary(Accounts(self.root), refs)
+        def call(name, **arguments):
+            response = catalog.call_tool(name, arguments)
+            return json.loads(response['content'][0]['text'])
+        return call
+
+    def test_restart_and_lost_response(self):
+        save = dict(key='reminder', definition=self.document, revision=0)
+        self.client(self.ref)('automation_save', **save)
+        replacement = self.client(self.ref)
+        self.assertEqual(replacement('automation_save', **save)['revision'], 1)
+        self.assertEqual(replacement('automation_list')['automations'],
+                         [dict(key='reminder', revision=1, name=self.document['name'])])
+        self.assertEqual(replacement('automation_get', key='reminder')['definition'], self.document)
+
+    def test_multilingual_definition_size_boundary(self):
+        call = self.client(self.ref)
+        key = 'example.invocation'
+        doc = dict(self.document, instructions='שלום 🤖')
+        size = len(json.dumps(doc, sort_keys=True, ensure_ascii=False).encode())
+        doc['instructions'] += 'x' * (128 * 1024 - size)
+        call('automation_save', key=key, revision=0, definition=doc)
+        with self.assertRaises(ValueError):
+            call('automation_save', key=key, revision=1,
+                 definition=dict(doc, instructions=doc['instructions'] + 'x'))
+        saved = call('automation_get', key=key)
+        self.assertEqual((saved['revision'], saved['definition']), (1, doc))
+
+    def test_concurrent_definitions(self):
+        self.client(self.ref)('automation_save', key='reminder', revision=0, definition=self.document)
+        def update(marker):
+            try:
+                self.client(self.ref)('automation_save', key='reminder', revision=1,
+                                      definition=dict(self.document, name=marker))
+                return marker
+            except ValueError:
+                return None
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            winners = [r for r in pool.map(update, ['fixture-2', 'fixture-3']) if r]
+        self.assertEqual(len(winners), 1)
+        saved = self.client(self.ref)('automation_get', key='reminder')
+        self.assertEqual((saved['revision'], saved['definition']['name']), (2, winners[0]))
+
+    def test_twelve_disabled_restores_and_fencing(self):
+        source, target = self.client(self.ref), self.client(self.ref)
+        keys = [f'fixture.{i}' for i in range(12)]
+        for key in keys:
+            source('automation_save', key=key, revision=0, definition=self.document)
+        self.assertEqual(len(target('automation_list')['automations']), 12)
+        for key in keys:
+            snap = target('automation_backup', key=key)
+            check = target('automation_restore', key=key, definition_sha256=snap['definition_sha256'],
+                           checkpoint_sha256=snap['checkpoint_sha256'], available_capabilities=[])
+            self.assertFalse(check['restore_enabled'])
+            self.assertEqual(check['missing_required'], ['calendar'])
+            self.assertEqual(snap['definition'], self.document)
+        key = keys[0]
+        token = 'a'*40
+        lease = source('automation_lease', key=key, executor_token=token, epoch=0, operation='claim')
+        fence = dict(key=key, executor_token=token, epoch=lease['epoch'])
+        with self.assertRaises(ValueError):
+            target('automation_lease', key=key, executor_token='b'*40, epoch=0, operation='claim')
+        cp = dict(fence, revision=0, checkpoint={'verification':'unknown'})
+        self.assertEqual(source('checkpoint_save', **cp), source('checkpoint_save', **cp))
+        act = dict(fence, action_key='once', operation='reserve', evidence={})
+        self.assertTrue(source('automation_action', **act)['may_execute'])
+        self.assertFalse(source('automation_action', **act)['may_execute'])
+        source('automation_lease', **fence, operation='release')
+        new = target('automation_lease', key=key, executor_token='b'*40, epoch=0, operation='claim')
+        self.assertGreater(new['epoch'], fence['epoch'])
+        with self.assertRaises(ValueError):
+            source('checkpoint_save', **cp)
+        fresh = dict(key=key, executor_token='b'*40, epoch=new['epoch'])
+        self.assertFalse(target('automation_action', **fresh, action_key='once',operation='reserve', evidence={})['may_execute'])
+        with self.assertRaises(ValueError):
+            target('automation_action', **fresh, action_key='another',operation='reserve', evidence={})
+        target('automation_action', **fresh, action_key='once',operation='complete',evidence={'receipt':'fixture'})
+        self.assertEqual(target('automation_backup',key=key)['actions'][0]['state'],'complete')
+
+    def test_route_and_generation_isolation(self):
+        save = dict(key='reminder', revision=0, definition=self.document)
+        self.client(self.ref)('automation_save', **save)
+        def check_hidden(client):
+            self.assertEqual(client('automation_list')['automations'], [])
+            with self.assertRaises(ValueError):
+                client('automation_get', key='reminder')
+            with self.assertRaises(ValueError):
+                client('automation_save', **save)
+        check_hidden(self.client('person-b'))
+        self.accounts.begin_delete(self.ref, 'first-generation')
+        check_hidden(self.client(self.ref))
+        self.accounts.finish_delete(self.ref)
+        self.assertEqual(self.accounts.add('Replacement', 'next-generation'), self.ref)
+        check_hidden(self.client(self.ref))
+
+
+if __name__ == '__main__':
+    unittest.main()

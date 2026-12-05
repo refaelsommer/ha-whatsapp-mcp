@@ -5,6 +5,7 @@ import re
 from typing import Callable
 
 from accounts import SLOTS
+from automation_library import TOOLS as AUTOMATION_TOOLS
 
 
 @dataclass(frozen=True)
@@ -22,6 +23,7 @@ class AccountEndpoint:
 
 class CloudCatalog:
     def __init__(self, endpoints):
+        self.library = None
         self.routes = {}
         self.endpoints = {}
         for endpoint in endpoints:
@@ -52,9 +54,13 @@ class CloudCatalog:
                 exposed['name'] = self.name(ref, original)
                 exposed['description'] = f'Account {ref}. ' + entry.get('description', '')
                 result.append(exposed)
+        if self.library:
+            result.extend(deepcopy(AUTOMATION_TOOLS))
         return result
 
     def call_tool(self, name, arguments):
+        if self.library and any(t['name'] == name for t in AUTOMATION_TOOLS):
+            return self.library.call(name, arguments)
         if not isinstance(name, str) or name not in self.routes or not isinstance(arguments, dict):
             raise ValueError('Unknown or unauthorized account operation')
         endpoint, original = self.routes[name]

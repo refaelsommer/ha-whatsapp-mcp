@@ -16,3 +16,5 @@ For a new Dot, start with the [operating guide and first-session discovery promp
 On a signal-enabled account, **View account → Invocation settings** switches between **Invocation Names** and **Verified WhatsApp chat IDs**. Use **＋** to add one value. **Delete** opens a confirmation naming the entry and account. Cancel keeps the entry. These lists configure signal routing; automatically registered aliases and cloud chat permissions are managed separately. Edits persist in the HA app database and apply on the next app restart.
 
 For Slack-triggered automations, follow the [HA publisher and new Dot subscription setup](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/dot-slack-trigger-setup.md).
+
+Enable **automation_library_enabled** to store portable automation definitions and checkpoints in HA. See [backup, disabled restore and credential recovery](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/dot-automation-library.md).

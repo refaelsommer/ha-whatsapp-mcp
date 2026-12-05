@@ -1,0 +1,117 @@
+"""Portable Dot definitions, scoped to the current shared routes and account generations."""
+from contextlib import closing
+import json
+from automation_state import StateStore, encode
+import re
+
+
+KEY = {'type': 'string', 'pattern': '^[a-z0-9][a-z0-9._-]{0,79}$'}
+TEXT = {'type': 'string', 'minLength': 1}
+OBJECT = {'type': 'object'}
+RECORDS = {'type': 'array', 'items': OBJECT}
+REVISION = {'type': 'integer', 'minimum': 0}
+DEFINITION = {'type': 'object', 'additionalProperties': False, 'properties': {
+    'schema_version': {'type':'integer', 'enum':[1]}, 'name': TEXT, 'instructions': TEXT,
+    'triggers': RECORDS, 'dependencies': RECORDS, 'routes': RECORDS, 'extensions': OBJECT,
+    'intended_enabled': {'type':'boolean'},
+    'accounts': {'type':'array', 'items':{'type':'string'}, 'uniqueItems':True,
+                 'minItems':1, 'maxItems':10}}}
+DEFINITION['required'] = list(DEFINITION['properties'])
+FENCE = {'executor_token': {'type':'string', 'minLength':32}, 'epoch': REVISION}
+
+
+def tool(name, description, properties):
+    return {'name': name, 'description': description,
+            'inputSchema': {'type': 'object', 'additionalProperties': False,
+                            'properties': properties, 'required': list(properties)}}
+
+
+TOOLS = [
+    tool('automation_list', 'Discover saved Dot automations for this shared connection.', {}),
+    tool('automation_get', 'Download one saved automation for review or disabled restore.', {'key': KEY}),
+    tool('automation_save', 'Create with revision zero or update with last read revision. Store portable non-secret metadata only.', {'key':KEY,'revision':REVISION,'definition':DEFINITION}),
+    tool('checkpoint_get', 'Read durable execution checkpoint and unresolved actions.', {'key':KEY}),
+    tool('checkpoint_save', 'Save verified checkpoint with current lease and checkpoint revision.', {'key':KEY,**FENCE,'revision':REVISION,'checkpoint':OBJECT}),
+    tool('automation_lease', 'Claim, renew or release one automation. Generate a private random executor token of at least 32 characters per executor. Never export it.', {'key':KEY,**FENCE,'operation':{'type':'string','enum':['claim','renew','release']}}),
+    tool('automation_action', 'Reserve a stable action before sending; only a newly reserved action may proceed. Record completion or reconcile an uncertain outcome.', {'key':KEY,**FENCE,'action_key':KEY,'operation':{'type':'string','enum':['reserve','complete','uncertain']},'evidence':OBJECT}),
+    tool('automation_backup', 'Export a consistent single-automation snapshot with independent definition and checkpoint digests, plus action history. Never executes a task.', {'key':KEY}),
+    tool('automation_restore', 'Validate a saved snapshot for disabled agent-side reconstruction. Reports capability gaps and pending actions; grants no permissions or execution lease.', {'key':KEY,'definition_sha256':TEXT,'checkpoint_sha256':TEXT,'available_capabilities':{'type':'array','items':TEXT}}),
+]
+
+
+class AutomationLibrary:
+    def __init__(self, accounts, routes):
+        self.accounts = accounts
+        self.routes = frozenset(routes)
+        self.state = StateStore()
+        with closing(accounts.connect()) as db, db:
+            self.state.create_tables(db)
+            db.execute('CREATE TABLE IF NOT EXISTS dot_automations '
+                       '(key TEXT PRIMARY KEY, revision INTEGER, bindings TEXT, definition TEXT)')
+
+    def visible(self, bindings, current):
+        return all(ref in self.routes and current.get(ref) == generation
+                   for ref, generation in bindings.items())
+
+    def call(self, name, args):
+        fields = next(t['inputSchema']['required'] for t in TOOLS if t['name'] == name)
+        if not isinstance(args, dict) or set(fields) != set(args):
+            raise ValueError('Invalid automation arguments')
+        key = args.get('key', '')
+        if 'key' in args and (not isinstance(key, str) or not re.fullmatch(KEY['pattern'], key)):
+            raise ValueError('Invalid automation key')
+        with closing(self.accounts.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE' if name in ('automation_save','checkpoint_save','automation_lease','automation_action') else 'BEGIN')
+            current = dict(db.execute('SELECT ref,request_key FROM accounts WHERE ref NOT IN (SELECT ref FROM deleting)'))
+            if name == 'automation_list':
+                result = {'automations': [{'key': k, 'revision': rev, 'name': title}
+                          for k, rev, bindings, title in db.execute(
+                              "SELECT key,revision,bindings,json_extract(definition,'$.name') FROM dot_automations ORDER BY key")
+                          if self.visible(json.loads(bindings), current)]}
+            else:
+                row = db.execute('SELECT revision,bindings,definition FROM dot_automations WHERE key=?', (key,)).fetchone()
+                if row and not self.visible(json.loads(row[1]), current):
+                    raise ValueError('Unavailable automation')
+                if name == 'automation_get':
+                    if not row:
+                        raise ValueError('Unavailable automation')
+                    result = {'key': key, 'revision': row[0], 'definition': json.loads(row[2])}
+                elif name != 'automation_save':
+                    if not row:
+                        raise ValueError('Unavailable automation')
+                    result = self.state.call(db, name, key, args, row)
+                else:
+                    result = self.save(db, key, args, row, current)
+        return {'content': [{'type': 'text', 'text': json.dumps(result, ensure_ascii=False)}]}
+
+    def save(self, db, key, args, row, current):
+        doc, revision = args['definition'], args['revision']
+        if (type(revision) is not int or revision < 0 or not isinstance(doc, dict)
+                or set(doc) != set(DEFINITION['required']) or type(doc['intended_enabled']) is not bool
+                or type(doc['schema_version']) is not int or doc['schema_version'] != 1
+                or not isinstance(doc['extensions'], dict)
+                or not all(isinstance(doc[k], list) and all(isinstance(x, dict) for x in doc[k])
+                           for k in ('triggers','routes','dependencies'))
+                or not all(isinstance(d.get('capability'), str) and d['capability'].strip()
+                           and type(d.get('required')) is bool for d in doc['dependencies'])
+                or not all(isinstance(doc[f], str) and doc[f].strip() for f in ('name','instructions'))
+                or len(doc['name']) > 160):
+            raise ValueError('Invalid automation definition')
+        refs = doc['accounts']
+        if (not isinstance(refs, list) or not 1 <= len(refs) <= 10
+                or not all(isinstance(r, str) and r in self.routes and r in current for r in refs)
+                or len(set(refs)) != len(refs)):
+            raise ValueError('Invalid account binding')
+        if any(route.get('account_ref') not in refs for route in doc['routes']):
+            raise ValueError('Route outside declared accounts')
+        bindings = json.dumps({r: current[r] for r in refs}, sort_keys=True)
+        encoded = encode(doc, 128 * 1024)
+        expected = row[0] if row else 0
+        if row and row[1:] == (bindings, encoded) and revision in (expected, expected - 1):
+            return {'key': key, 'revision': expected}
+        if row and bindings != row[1]:
+            raise ValueError('Account binding is immutable; use a new key')
+        if revision != expected or (not row and db.execute('SELECT count(*) FROM dot_automations').fetchone()[0] >= 512):
+            raise ValueError('Revision conflict or library full')
+        db.execute('INSERT OR REPLACE INTO dot_automations VALUES (?,?,?,?)', (key, expected + 1, bindings, encoded))
+        return {'key': key, 'revision': expected + 1}

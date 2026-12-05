@@ -1,3 +1,7 @@
+## 0.0.16
+
+- Add the optional shared automation library, revisioned checkpoints, executor leases, durable action reservations and disabled-restore validation.
+
 ## 0.0.15
 
 - Remove the separate chat approval form from the account page.

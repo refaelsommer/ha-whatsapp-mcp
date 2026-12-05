@@ -1,0 +1,34 @@
+# Back up and restore automations on the shared MCP
+
+HA app 0.0.16 adds an opt-in private library. Set `automation_library_enabled: true` in HA, restart the app and refresh the shared plugin catalog. Clients authorized for this shared connection can read and edit records for configured account generations. Use one stable key per automation (for example `family.schedule`). Re-pairing another identity in a reused slot does not transfer a record.
+
+## APIs
+
+| Tool | Use |
+| --- | --- |
+| `automation_save` | Create with revision 0, or update with the last definition revision. Return the assigned revision. Identical retries are safe. |
+| `automation_list`, `automation_get` | Enumerate accessible keys and read their full definitions. |
+| `checkpoint_get`, `checkpoint_save` | Read progress or save it with its own revision and executor lease. Record unknown cursors explicitly. |
+| `automation_backup` | Read one consistent SQLite snapshot containing the definition, checkpoint, actions, revisions and SHA-256 digests. |
+| `automation_restore` | Supply the key, both snapshot digests and independently discovered capabilities. Returns a disabled-restore validation report including missing dependencies, connector setup and unresolved actions. The agent creates and verifies its own disabled scheduler entries. |
+| `automation_lease` | Claim with epoch 0 and a private, randomly generated executor token (32–128 URL-safe characters). Renew or release with the returned epoch. A live lease lasts 600 seconds. Store the token privately outside the backup. A fresh claimant after expiry receives a higher epoch. |
+| `automation_action` | Under the current lease, reserve a deterministic action key before dispatch. Only a new reservation returns `may_execute:true`. Repeated keys remain suppressed after restart. Record completion evidence or uncertainty. A pending reservation blocks another reservation for that automation until reconciled. |
+
+### Definition and checkpoint
+
+A definition accepts up to 128 KiB of UTF-8 encoded JSON and includes `schema_version:1`, `name`, full `instructions`, `accounts` (actual slot references such as `person-a`), `intended_enabled`, structured arrays `triggers`, `routes`, `dependencies`, and an `extensions` object. Each route's `account_ref` must be a declared account. Dependencies contain a string `capability` and boolean `required`. Preserve full schedule rules, local timezone, DST semantics, event filters, verified Slack origin bindings, exact task scopes and disabled branches. Use namespaced extensions for agent-specific metadata. Preserve an unavailable subscription filter as unknown.
+
+Save a separate checkpoint object with verified per-source cursors, processed IDs, pending jobs, disposition, receipts and cleanup evidence. To verify readback independently, SHA-256 the UTF-8 bytes of Python `json.dumps(obj, sort_keys=True, ensure_ascii=False)` (default separators). For the definition use the returned definition object. For the checkpoint digest use the object containing exactly `checkpoint_revision`, `checkpoint` and `actions` from the same snapshot.
+
+### Restore rehearsal and handoff
+
+1. The original agent exports all saved definitions and reads each back. Keep existing schedules running. If the executor already has a lease, coordinate with it for checkpoint export.
+2. A second, independently authorized agent discovers the library, reads every backup, calls restore validation, and reconstructs definitions **disabled**. Use a native disabled-create operation only when its semantics are verified. If the scheduler can only create enabled entries, stage offline and report the limitation. Reopen disabled definitions and compare their semantics and hashes with the source. Never call WhatsApp to prove a disabled restore.
+3. Use logical references for connector credentials. Stop the old executor at an agreed boundary and verify it has no in-flight sends. Reconcile pending outcomes before taking over, update the final checkpoints, release the old leases, and verify the replacement owns the new epochs before enabling schedules. Old and new agents must both use the lease/action protocol on every side effect. Ordinary WhatsApp tools remain separately authorized; they do not independently require a library lease. A crash after reservation requires reconciliation, even if no receipt was recorded. Never use a different key to retry an uncertain send.
+4. To preserve future changes, save and read back each new or edited automation; checkpoint normal runs. HA cannot infer an agent's private scheduler definitions from WhatsApp calls.
+
+### Slack and credential recovery
+
+**Changing Dot, same Raspberry Pi:** the HA app already holds the Slack publisher token or webhook, tunnel runtime key, worker credentials and configured Drive credentials. They continue working on HA. Save the non-secret workspace/channel and verified publisher identity bindings, subscription intent, account routes and last verified event checkpoint. Reauthorize the new agent's Slack, ChatGPT and other external connectors with their own providers. Recreate the native Slack subscription and run a transport-only test. [Slack trigger runbook](dot-slack-trigger-setup.md)
+
+**Recovering the Pi:** create an encrypted HA app backup including **WhatsApp MCP** after exporting the automations and after any credential rotation. Preserve the HA backup emergency kit separately in owner-controlled storage. This archive contains private app data, including the registry, linked sessions and HA-held connection settings. Restore it through HA under owner control with the former instance stopped. Confirm paired identities and provider credentials are still valid. Never place credential values, signed URLs, Slack webhook URLs, executor tokens or approval receipts in portable instructions, chat, or automation snapshots. Credentials owned by external providers or held exclusively by the original agent require fresh authorization.

@@ -2778,7 +2778,8 @@ verification passed on all platforms; the reviewed catalog now contains the
 actual digests. All five catalog tests passed. Installation and live acceptance
 remain separate gates. Initial test-only restoration run `47516671579` failed
 on a fixture filename assertion; the pinned SecureTar behavior was reproduced
-locally and corrected. Native correction run `47516950742` remains active. All Home Assistant notifications remain disabled.
+locally and corrected. Native correction run `47516950742` passed on both architectures, including
+the exact restore and composed acquisition markers. All Home Assistant notifications remain disabled.
 
 
 A further encrypted restore fixture now tests actual maintenance, invocation and

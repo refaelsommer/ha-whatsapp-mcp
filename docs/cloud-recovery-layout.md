@@ -650,3 +650,10 @@ This does not prove actual HA Supervisor restoration or authorize reconciliation
 rollout or new sends. Synthetic temporary copies are removed at fixture exit.
 
 Native durable-state restore validation is running in `47517199169` at `4bd1117`.
+
+
+Corrected isolated restore run `47516950742` at `82c84c5` passed both native
+architectures. Both logs contain the restored bytes/ownership/modes/empty-directory
+and drift-detection pass, followed by the composed source/archive/acquisition
+success/drift/cleanup pass. Saved log: `/tmp/wa-isolated-restore-native-pass.log`.
+The additional durable-state restore run `47517199169` remains in progress.

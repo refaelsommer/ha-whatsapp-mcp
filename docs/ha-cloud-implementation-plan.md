@@ -96,6 +96,13 @@ sections and linked implementation documents.
   and gateway 0.0.14 using that frozen source. Publication and independent registry
   verification passed for all components/platforms; no installed changes. See [candidate record](cloud-candidate-0.1.36.md).
 
+- Isolated encrypted fixture restoration: `47516950742` at `82c84c5`, both
+  architectures passed. The initial `47516671579` failure was a fixture-only
+  SecureTar component-name assertion, reproduced and corrected locally.
+- Actual durable maintenance/invocation/media database restoration without replay
+  passed locally with pinned SecureTar. Native service-UID validation is running
+  in `47517199169` at `4bd1117`; no live HA restoration claim.
+
 The published runtime's earlier evidence remains tied to its frozen source.
 Synthetic 2 GB storage tests do not establish cloud/Pi transfer acceptance.
 

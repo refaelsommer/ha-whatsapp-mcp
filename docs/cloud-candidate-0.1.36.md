@@ -28,8 +28,9 @@ Profile: reactions enabled; managed runtime remains opt-in.
 - The later isolated restore fixture in `706977a` is test-only and is not part
   of this frozen source. Its initial native run `47516671579` failed on a fixture name assertion.
   Pinned SecureTar reproduced that naming difference locally; correction
-  `82c84c5` is being tested in `47516950742`. Neither run is evidence for
-  production HA restoration.
+  `82c84c5` passed both native architectures in `47516950742`; the restore
+  and source/archive/acquisition markers were confirmed in both logs. This is
+  synthetic fixture evidence, not production HA restoration.
 
 The candidate includes recovery inventory revision 6: persistent locks, explicit
 socket rules, group IDs, inventory digest binding, complete regular-file coverage

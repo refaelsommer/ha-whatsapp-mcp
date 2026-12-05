@@ -17,3 +17,5 @@ The single-app source candidate now connects the registry, worker supervisor and
 The installed three-app deployment remains the production system during development. New accounts are not additional HA apps. The earlier optional Supervisor-worker-slot design is superseded.
 
 The installable dashboard preview is in `whatsapp_mcp/`. For upgrades from the two-account setup, enable `reserve_existing_accounts` before adding a test account. New installations can allocate all ten slots immediately.
+
+Dashboard preview 0.0.1 was installed and started alongside the existing apps with the first two references reserved. The packaged binary initialized its WhatsApp database on both amd64 and arm64 using disposable offline storage. Phone pairing and recovery of a real test session are the next live checks.

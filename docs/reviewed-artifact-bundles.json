@@ -270,6 +270,51 @@
           "version": "0.0.13"
         }
       }
+    },
+    {
+      "id": "accounts-0.1.36_gateway-0.0.14",
+      "evidence_document": "cloud-candidate-0.1.36.md",
+      "components": {
+        "person-a": {
+          "config_digests": {
+            "amd64": "sha256:83c198d2a7593f6efc20ff635063bd787a793fe5698d749f60a99c0e8c91bafa",
+            "arm64": "sha256:06c0b694a35be9d64cf28a7a8ee1383035182321cc903ccdf7f3bfec9bb3aac6"
+          },
+          "index_digest": "sha256:ae610c3aa5b4892797e64c536cea96b613903b7fe13bb1a4258819686319f787",
+          "platforms": {
+            "amd64": "sha256:c1dbdbf44ec21873eb1b8472ad02c494c5a93be1d8a9a2d4fcbb106895c184e1",
+            "arm64": "sha256:9d160b54ce044e961edbf9ed10287012709dd326bc981014912375f11da61604"
+          },
+          "revision": "8e20563efaba2f77f186faee618eeaa1702a69d2",
+          "version": "0.1.36"
+        },
+        "person-b": {
+          "config_digests": {
+            "amd64": "sha256:293fd499664f66dca6531c00b3129a3aaa1261e449d78f751ac27aed6d9e75e4",
+            "arm64": "sha256:5ca358a4d065867806192b0e4a2e35684d0164fef0e2d2b68799cf8501faa254"
+          },
+          "index_digest": "sha256:a26753dbe9a02544df7270954cb0b7b03713ff7ccff67dcd2609344fd8403e4a",
+          "platforms": {
+            "amd64": "sha256:69589030d093086616efb392e7295cde0a3572773c2a151b238f4beb50587513",
+            "arm64": "sha256:27378acd924318ecd2c4c775ff7f606a6e1b68959e30abd9b3429dca19a1a7c9"
+          },
+          "revision": "8e20563efaba2f77f186faee618eeaa1702a69d2",
+          "version": "0.1.36"
+        },
+        "gateway": {
+          "config_digests": {
+            "amd64": "sha256:6d3bd12bc0101259e5a2f395f8d890a2cf02d0b7c70550b8092360d00755f67c",
+            "arm64": "sha256:1388822044a70f59fe3723674175ff5cd46c81dfa0015acca0dfdaa677537252"
+          },
+          "index_digest": "sha256:ba4cbc53ce4ff03b5c857184d28d5b251870f5b2be2d90a0e9765d4cbb52b5a8",
+          "platforms": {
+            "amd64": "sha256:9ccc55ea7b2f5dda481fd628b1a8de2a6c8c82209936d2b5f7937e4350823530",
+            "arm64": "sha256:59ebc842f8a2fb7dd42f8dbe42ea13960fd522a641161c2f409ccde65b504e79"
+          },
+          "revision": "8e20563efaba2f77f186faee618eeaa1702a69d2",
+          "version": "0.0.14"
+        }
+      }
     }
   ]
 }

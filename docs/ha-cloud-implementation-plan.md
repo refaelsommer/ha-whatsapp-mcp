@@ -34,13 +34,14 @@ are expired; none authorizes new live calls, restarts or permission changes.
   **0.1.30**, gateway **0.0.8**, all started and matching store versions. A/B
   auto-update was enabled; gateway auto-update was disabled. HA Core 2026.12.0
   on ARM64 was observed. This is not a fresh WhatsApp health check.
-- Published, registry-verified runtime candidate: **0.1.35 / 0.0.13**, exact source
-  `ae88c775fe303eead80c7fdbef7de5596d17f2ba`, publication `47504888612`.
+- Published, registry-verified runtime candidate: **0.1.36 / 0.0.14**, exact source
+  `8e20563efaba2f77f186faee618eeaa1702a69d2`, publication `47516765091`.
   It remains uninstalled; managed activation is default-off. See
-  [candidate details](cloud-candidate-0.1.35.md) and
+  [candidate details](cloud-candidate-0.1.36.md) and
   [reviewed image bindings](reviewed-artifact-bundles.json).
-- Later recovery and operator changes are **source candidates only**. They do not
-  rebuild those published images or update HA. New recovery contracts require
+- The runtime recovery inventory and directory snapshot changes are included in
+  this candidate. Operator integration and later test-only restoration work are
+  separate source artifacts; they do not install anything on HA. New recovery contracts require
   matching reviewed runtime and operator code; older responses fail closed.
 - The HA setup integration and trusted operator tooling are implemented and tested
   in fixtures, but have not been installed or activated on live HA.
@@ -92,8 +93,8 @@ sections and linked implementation documents.
   `8e20563efaba2f77f186faee618eeaa1702a69d2`, reactions and large-payload
   checks enabled. All four jobs passed. After verifying all nine proposed tags
   absent, candidate publication `47516765091` was dispatched for accounts 0.1.36
-  and gateway 0.0.14 using that frozen source. Publication and registry checks
-  remain pending; no installed changes. See [candidate record](cloud-candidate-0.1.36.md).
+  and gateway 0.0.14 using that frozen source. Publication and independent registry
+  verification passed for all components/platforms; no installed changes. See [candidate record](cloud-candidate-0.1.36.md).
 
 The published runtime's earlier evidence remains tied to its frozen source.
 Synthetic 2 GB storage tests do not establish cloud/Pi transfer acceptance.

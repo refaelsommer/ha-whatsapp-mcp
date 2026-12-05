@@ -2772,7 +2772,18 @@ Physical Pi/gateway/HA inspection and final cleanup/preflight binding remain ope
 The full local suite at `8e20563` passed: 1,145 tests, 1,065 passes and 80
 platform skips. Frozen-source candidate run `47516331028` has reactions and
 large-payload checks enabled; all four jobs passed. Publication `47516765091`
-is running for accounts 0.1.36 and gateway 0.0.14 at that frozen source after all
-nine proposed tags were confirmed absent. Registry verification, installation
-and live acceptance are separate gates. Test-only isolated restoration run
-`47516671579` at `706977a` is also running. All Home Assistant notifications remain disabled.
+passed for accounts 0.1.36 and gateway 0.0.14 at that frozen source after all
+nine proposed tags were confirmed absent. Independent anonymous registry
+verification passed on all platforms; the reviewed catalog now contains the
+actual digests. All five catalog tests passed. Installation and live acceptance
+remain separate gates. Initial test-only restoration run `47516671579` failed
+on a fixture filename assertion; the pinned SecureTar behavior was reproduced
+locally and corrected. Native correction run `47516950742` remains active. All Home Assistant notifications remain disabled.
+
+
+A further encrypted restore fixture now tests actual maintenance, invocation and
+media database reopening, preserving unknown outcomes and successful receipts,
+retry identity and account isolation without sending anything. It passed locally
+with pinned SecureTar and is added to native CI under UID/GID 65532 on both
+architectures. Actual HA restoration and complete production recovery preflight
+remain unverified; no live state was accessed or changed.

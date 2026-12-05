@@ -54,6 +54,7 @@ class RecoveryClient:
                 raise ValueError()
             self.account, self.profile = account, profile_digest
             self._inventory = catalog['inventory']
+            self._inventory_digest = catalog['inventory_digest']
             self._sqlite_paths = list(catalog['sqlite_paths'])
             self._token, self._transport = token, transport
         except Exception:
@@ -61,10 +62,11 @@ class RecoveryClient:
 
     def _manifest(self, value, cycle, now):
         fields = {'account', 'profile_digest', 'maintenance_cycle_digest', 'observed_at',
-                  'required_files', 'stable_across_reads', 'inventory_complete',
+                  'required_files', 'inventory_digest', 'stable_across_reads', 'inventory_complete',
                   'recovery_verified', 'execution_authorized'}
         if (type(value) is not dict or set(value) != fields
                 or value['account'] != self.account or value['profile_digest'] != self.profile
+                or value['inventory_digest'] != self._inventory_digest
                 or value['maintenance_cycle_digest'] != cycle
                 or type(value['observed_at']) is not int or not now-300 <= value['observed_at'] <= now
                 or value['stable_across_reads'] is not True

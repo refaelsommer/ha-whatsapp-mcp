@@ -45,6 +45,21 @@ class RecoveryInventoryTests(unittest.TestCase):
                 self.assertEqual(item['owner'],0 if path.endswith('supervisor.lock') else 65532)
             if role!='gateway':self.assertEqual(locks['cloud-media/supervisor.lock']['parent_owner'],65532)
 
+    def test_recovery_digest_binds_layout_even_with_same_configuration_profile(self):
+        from unittest.mock import patch
+        from cloud_protected_inventory import observation_profile
+        features=dict.fromkeys(FEATURES,False)
+        baseline=recovery_inventory('person-a',features,'a'*64)
+        repeated=recovery_inventory('person-a',dict(reversed(list(features.items()))),'a'*64)
+        self.assertEqual(baseline['inventory_digest'],repeated['inventory_digest'])
+        self.assertNotEqual(baseline['inventory_digest'],recovery_inventory('person-b',features,'a'*64)['inventory_digest'])
+        profile=observation_profile('person-a',features,'a'*64,root_owner=0,traversable_directories=True)
+        profile['inventory']['effective_options']['owner']=65532
+        with patch('cloud_recovery_inventory.observation_profile',return_value=profile):
+            changed=recovery_inventory('person-a',features,'a'*64)
+        self.assertEqual(changed['profile_digest'],baseline['profile_digest'])
+        self.assertNotEqual(changed['inventory_digest'],baseline['inventory_digest'])
+
     def manifest(self):
         return {role:{'data/state':dict(size=1024,sha256='a'*64),
             **{'data/state'+suffix:{'absent':True} for suffix in ('-wal','-shm','-journal')}} for role in ROLES}

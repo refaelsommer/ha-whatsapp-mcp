@@ -8326,3 +8326,19 @@ unchanged. Local recovery suite: 52 tests, five skips. Backup suite: 38 tests,
 one skip. New native matching/wrong-group checks include the bounded worker and
 remain pending. Full restored directory/GID semantics and final recovery
 certification remain unfinished.
+
+
+### Separate recovery-inventory binding and native lock acceptance
+
+Run `47512660925` at `7ee7fd0` passed both architectures. Its logs confirm the
+actual root-owned lock/service-owned parent test executed successfully. This
+predates group checks and the separate inventory response binding.
+
+The candidate now hashes exact recovery revision/account/profile/file ownership
+rules/SQLite selection into `inventory_digest`. Source jobs and operator clients
+both require that expected digest; old/missing or mismatched bindings fail closed.
+This avoids treating the unchanged protected-configuration profile as evidence
+that new recovery checks ran. It does not prove deployed source authenticity or
+complete inventory. Matching new runtime/operator code is required. Local related
+recovery suites: 95 tests, 89 passes, six skips; native binding checks pending.
+No live scopes, installed images or notifications changed.

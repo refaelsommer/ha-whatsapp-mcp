@@ -86,11 +86,16 @@ ledger and supervisor lock files. Exact path-set validation rejects old source
 responses; matching operator/runtime candidates are required. The root-owned
 supervisor lock has an explicit service-owned parent declaration, with private
 leaf and traversal checks retained. Local recovery suite: 51 tests, 46 passes,
-five skips; actual mixed-UID acceptance is pending native execution. Revision 3
+five skips; actual mixed-UID acceptance passed both architectures in
+`47512660925` at `7ee7fd0`. Revision 3
 also declares file GIDs and carries them through collection and archive checking;
 52 recovery tests (five skips) and 38 backup tests (one skip) pass. New native
 matching/wrong-group reader and worker checks are pending. See
 [recovery layout](cloud-recovery-layout.md) for compatibility and remaining scope.
+The recovery response now has a separate inventory digest, checked by source job
+owner and client against their own reviewed catalog. Missing/old contracts and
+changed layout digests are rejected even if the protected profile is unchanged.
+Related recovery suites pass 95 tests (six skips); native binding checks are pending.
 
 Current candidate runtime: both generated parents supervise controller,
 publisher, media and backend behind the default-off maintenance switch. Shutdown

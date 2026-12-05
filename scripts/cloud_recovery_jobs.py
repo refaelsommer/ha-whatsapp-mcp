@@ -71,11 +71,12 @@ class RecoveryJobs:
                         started=time.time()
                         value=_decode(json.dumps(self._source(stop=stop),allow_nan=False).encode())
                         fields={'account','profile_digest','maintenance_cycle_digest','observed_at','required_files',
-                                'stable_across_reads','inventory_complete','recovery_verified','execution_authorized'}
+                                'inventory_digest','stable_across_reads','inventory_complete','recovery_verified','execution_authorized'}
                         if (type(value) is not dict or set(value)!=fields
                                 or type(value['observed_at']) is not int or not int(started)<=value['observed_at']<=time.time()
                                 or value.get('account')!=self._source._account
                                 or value.get('profile_digest')!=self._source._catalog['profile_digest']
+                                or value.get('inventory_digest')!=self._source._catalog['inventory_digest']
                                 or value.get('maintenance_cycle_digest')!=record['cycle']
                                 or value.get('stable_across_reads') is not True
                                 or any(value.get(k) is not False for k in ('inventory_complete','recovery_verified','execution_authorized'))):raise ValueError()

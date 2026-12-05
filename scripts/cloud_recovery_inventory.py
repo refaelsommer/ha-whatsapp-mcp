@@ -3,6 +3,8 @@
 No filesystem discovery or provenance claim. Caller binds the exact deployed
 artifact/features and verifies complete runtime state before using this catalog.
 """
+import hashlib
+import json
 from cloud_protected_inventory import observation_profile
 
 
@@ -37,7 +39,11 @@ def recovery_inventory(account,features,artifact_digest,*,root_owner=0):
     # Candidate runtime uses root:root or the dedicated 65532:65532 service.
     # Existing files with a different group require review, never repair here.
     for item in result.values():item['group']=item['owner']
-    return dict(account=account,profile_digest=profile['profile_digest'],inventory_revision=3,inventory=result,
+    layout=dict(revision=3,account=account,profile_digest=profile['profile_digest'],
+                inventory=result,sqlite_paths=databases)
+    digest=hashlib.sha256(b'ha-whatsapp-mcp/recovery-inventory/v1\0'+
+        json.dumps(layout,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+    return dict(account=account,profile_digest=profile['profile_digest'],inventory_revision=3,inventory_digest=digest,inventory=result,
                 sqlite_paths=databases,inventory_complete=False,execution_authorized=False)
 
 

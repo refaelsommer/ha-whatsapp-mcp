@@ -38,6 +38,7 @@ class AccountRecoveryTests(unittest.TestCase):
                 self.assertEqual(args.args[3],dict(path='/private/account/cloud-maintenance/observation/status.sock',token='t'*32,owner_uid=65532))
                 self.assertEqual(args.args[4],'e'*64)
                 self.assertEqual(value,again)
+                self.assertEqual(value['inventory_digest'],provider._catalog['inventory_digest'])
                 expected=hmac.new(b'k'*32,b'wa-account-maintenance-cycle-v1\0'+json.dumps([role,'e'*64],separators=(',',':')).encode(),hashlib.sha256).hexdigest()
                 self.assertEqual(value['maintenance_cycle_digest'],expected)
                 self.assertFalse(value['inventory_complete']);self.assertFalse(value['execution_authorized'])

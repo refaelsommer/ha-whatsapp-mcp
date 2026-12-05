@@ -67,6 +67,7 @@ class AccountRecoverySource:
             cycle=json.dumps([self._account,before['cycle_fingerprint']],separators=(',',':')).encode()
             digest=hmac.new(self._key,b'wa-account-maintenance-cycle-v1\0'+cycle,hashlib.sha256).hexdigest()
             return dict(account=self._account,profile_digest=self._catalog['profile_digest'],
+                inventory_digest=self._catalog['inventory_digest'],
                 maintenance_cycle_digest=digest,observed_at=int(last_wall),required_files=value['required_files'],
                 stable_across_reads=True,inventory_complete=False,recovery_verified=False,execution_authorized=False)
         except Exception:

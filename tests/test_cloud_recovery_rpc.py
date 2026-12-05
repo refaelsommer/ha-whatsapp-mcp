@@ -52,6 +52,7 @@ class RecoveryRPCTests(unittest.TestCase):
     def test_round_trip_retry_release_and_no_authority(self):
         def collect(source, **kwargs):
             return dict(account=source._account, profile_digest=self.profile,
+                        inventory_digest=source._catalog['inventory_digest'],
                         maintenance_cycle_digest='c'*64, observed_at=int(time.time()),
                         required_files={'data/'+p: ({'absent': True} if v['optional'] else
                             dict(size=0, sha256='e'*64)) for p,v in source._catalog['inventory'].items()},

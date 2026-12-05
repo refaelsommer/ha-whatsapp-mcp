@@ -316,7 +316,8 @@ No runtime images or stable HA manifests were changed by this source update.
 
 Local recovery tests: 51 run, 46 passed, five platform/root skips. A root-native
 test exercises the actual mixed-UID directory/file layout, foreign leaf/parent
-owners and writable parents; native execution of that new test is pending.
+owners and writable parents; native run `47512660925` at `7ee7fd0` passed
+on both ARM64 and AMD64, including that test.
 Complete source enumeration, directory/GID restore verification and final recovery
 certification remain open; `inventory_complete` and `recovery_verified` stay false.
 
@@ -345,3 +346,26 @@ worker fixtures now test matching and mismatched groups; results are pending.
 These checks establish declared regular-file group matching only. Full source
 coverage, restored directory owners/groups/modes and complete restore behavior
 remain required before recovery certification.
+
+
+## Separate recovery inventory binding
+
+The candidate now derives `inventory_digest` from the exact recovery revision,
+account, protected profile, file selection/ownership rules and SQLite selection.
+It is separate from `profile_digest`: changing recovery requirements must be
+observable even when protected configuration did not change. Canonical encoding
+makes input dictionary order irrelevant.
+
+Account recovery results include this digest. Both the source job owner and the
+operator client require their independently derived expected digest, before
+publishing or consuming a ready manifest. Responses missing it (including earlier
+candidate contracts) or carrying a different value are rejected. Exact path and
+fact validation still apply. There is no compatibility fallback and no automatic
+retry, upgrade, deployment or permission change. Source and operator must be built
+from matching reviewed code. This binding identifies an expected layout; it does
+not authenticate actual deployed software or prove source completeness.
+
+Local related recovery suites passed 95 tests with six platform skips. Tests cover
+missing/mismatched result bindings at server and client, exact digest emission,
+account separation, order stability and a changed recovery owner rule under an
+unchanged protected-profile digest. Native evidence for this addition is pending.

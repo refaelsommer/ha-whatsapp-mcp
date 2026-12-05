@@ -20,6 +20,7 @@ class RecoveryJobsTests(unittest.TestCase):
         return owner
     def value(self,source):
         return dict(account=source._account,profile_digest=source._catalog['profile_digest'],
+            inventory_digest=source._catalog['inventory_digest'],
             maintenance_cycle_digest='e'*64,observed_at=int(time.time()),
             required_files={'data/'+path:({'absent':True} if item['optional'] else dict(size=1,sha256='a'*64))
                             for path,item in source._catalog['inventory'].items()},
@@ -53,11 +54,13 @@ class RecoveryJobsTests(unittest.TestCase):
             self.assertEqual(owner.status(job['job_id'])['state'],'failed')
             with self.assertRaises(RecoveryJobsError):owner.result(job['job_id'])
     def test_stale_and_out_of_inventory_results_are_not_published(self):
-        for mode in ('stale','path','required_absence'):
+        for mode in ('stale','path','required_absence','old_contract','inventory_digest'):
             owner=self.owner()
             def collect(source,*,stop):
                 value=self.value(source)
                 if mode=='stale':value['observed_at']=0
+                elif mode=='old_contract':value.pop('inventory_digest')
+                elif mode=='inventory_digest':value['inventory_digest']='0'*64
                 elif mode=='path':value['required_files']['data/foreign']={'absent':True}
                 else:value['required_files']['data/options.json']={'absent':True}
                 return value

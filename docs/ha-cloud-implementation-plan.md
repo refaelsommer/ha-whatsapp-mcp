@@ -6728,7 +6728,8 @@ The native fixture now uses a real Core `ConfigEntry` for absent/duplicate
 provisioning, successful setup, retained failed unload, cleanup despite changed
 options, reload and removed-binding rejection. The isolated bundle fixture runs
 the same adapter checks against namespaced code. Local bundle checks and full regression passed: 913 tests, 856 passed and 57
-Linux/root skips. Native adapter evidence is pending. This is an adapter, not an installed
+Linux/root skips. Native run `47488477410` is in progress for source
+`c0ffdd32e95887c4c7409e88fe76bc30c7edc33f`; adapter results remain pending. This is an adapter, not an installed
 integration: manifest/config-flow packaging, persistent trusted installer/provider
 composition and real HA config-entry manager acceptance remain unfinished. No
 live HA or WhatsApp access or notification occurred.

@@ -5,8 +5,10 @@
 An owner-authored live message or successfully applied edit containing an
 `invocation_names` literal registers an unknown chat before emitting:
 
+The AUTO tag in the example is fictional. Substitute the tag from the actual account-qualified event.
+
 ```text
-DOT-WA-INVOKE PERSONAL_A AUTO_668698A590F004E919B60AFF
+DOT-WA-INVOKE PERSONAL_A AUTO_0123456789ABCDEF01234567
 ```
 
 The account label can be customized. Multiple aliases may be comma-separated.
@@ -36,19 +38,19 @@ Pass the alias directly in the existing parameter. No new tool or parameter is
 required. For example, call `list_messages` on the Person A MCP with:
 
 ```json
-{"chat_jid":"AUTO_668698A590F004E919B60AFF","limit":20}
+{"chat_jid":"AUTO_0123456789ABCDEF01234567","limit":20}
 ```
 
 For full-text search, keep the text query separate:
 
 ```json
-{"chat_jid":"AUTO_668698A590F004E919B60AFF","query":"meeting","limit":20}
+{"chat_jid":"AUTO_0123456789ABCDEF01234567","query":"meeting","limit":20}
 ```
 
 An authorized reply uses `send_message`:
 
 ```json
-{"recipient":"AUTO_668698A590F004E919B60AFF","text":"Your reply","reply_to":"<message ID returned by MCP>"}
+{"recipient":"AUTO_0123456789ABCDEF01234567","text":"Your reply","reply_to":"<message ID returned by MCP>"}
 ```
 
 Message IDs, text, captions, search text, media, phone-only fields and credentials
@@ -128,12 +130,12 @@ DOT-WA-INVOKE event, including all future AUTO_ tags. Use a dynamic match,
 not a fixed list of known tags or a separate automation for every chat.
 
 Example:
-DOT-WA-INVOKE PERSONAL_A AUTO_668698A590F004E919B60AFF
+DOT-WA-INVOKE PERSONAL_A AUTO_0123456789ABCDEF01234567
 
 1. Select the WhatsApp MCP for the event's account label. Handle each
    comma-separated alias independently. AUTO_ tags are opaque and case-sensitive.
 2. Read the relevant chat directly using list_messages:
-   {"chat_jid":"AUTO_668698A590F004E919B60AFF","limit":20}
+   {"chat_jid":"AUTO_0123456789ABCDEF01234567","limit":20}
    Substitute the actual alias. The MCP resolves it internally. Read my
    owner-authored request and relevant context; it may be an edited message.
 3. Check your durable approval record for this account and chat alias.
@@ -239,7 +241,7 @@ When the authorized owner invocation quotes another message, use that ID
 with `message_context` and the **same account and chat alias**:
 
 ```json
-{"chat_jid":"AUTO_668698A590F004E919B60AFF","message_id":"<reply_to>","before":0,"after":0}
+{"chat_jid":"AUTO_0123456789ABCDEF01234567","message_id":"<reply_to>","before":0,"after":0}
 ```
 
 If the original is archived, use its returned text or its media reference

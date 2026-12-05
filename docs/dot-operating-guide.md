@@ -42,6 +42,22 @@ scope. Discovery alone does not send a test message. Once the owner authorizes
 a test, report the called tool, timestamp, result and receipt; for Drive also
 report original size, SHA-256 and confirmed cleanup. Keep session URLs private.
 
+## Reusing automation approvals
+
+For each automation, bind the account, verified chat, purpose, operation and
+applicable time or message bounds. Two tasks sharing a chat can have different
+permissions. A logistics-only source can supply schedule details without granting
+permission to send a reply there. Keep the installation's actual approval records
+private. An unspecified message limit does not grant unlimited history.
+
+Before editing, verify the authorized text target and its authorship. An
+outgoing message can have been written by the account owner or by Dot.
+A schedule update can require the latest Dot-authored post for the current date;
+a separate owner-requested correction can require a fresh authenticated instruction
+and an exact owner-authored text. Neither grants caption editing. The pinned
+backend checks a 20-minute edit window. Receipt and readback determine success.
+Never issue a replacement on an uncertain edit outcome.
+
 ## Cloud automation routing (December 5)
 
 Dot reports that all 12 active automations now select the matching account’s

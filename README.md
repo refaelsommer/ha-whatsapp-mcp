@@ -194,9 +194,11 @@ path. Live HAOS/WhatsApp/Slack delivery remains to be verified after installatio
 
 ### Direct MCP use of automatic tags (0.1.17)
 
+The AUTO tag in the example is fictional. Substitute the tag from the actual account-qualified event.
+
 Both accounts now accept registered `AUTO_...` tags directly in existing MCP
 chat/recipient parameters. For example, Dot can call `list_messages` with
-`{"chat_jid":"AUTO_668698A590F004E919B60AFF","limit":20}` on Person A.
+`{"chat_jid":"AUTO_0123456789ABCDEF01234567","limit":20}` on Person A.
 The MCP resolves the tag privately, reads that chat, and returns the normal
 result. Live registrations require no restart or reconnect. Unknown tags fail
 explicitly; sending permissions and read-only configuration are unchanged.

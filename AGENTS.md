@@ -20,3 +20,5 @@ Owner re-enabled Home Assistant notifications on December 5. Notify when input
 or a Dot test is needed; respect the global quiet-hours and notification rules.
 Continue independent migration work without requesting input while useful
 unblocked work remains; this does not renew expired live-access grants.
+
+Public documentation uses Person A and Person B and fictional chat references. Keep actual display names, task-specific approval records and AUTO aliases in private deployment state.

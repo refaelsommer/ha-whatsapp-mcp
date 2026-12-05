@@ -103,7 +103,8 @@ and pin, with explicit paired startup arguments. The optional version-2 review
 bootstrap reconstructs both original/target pins while keeping approval disabled
 and expired. Partial pairs, conflicting in-memory input and changed pins are
 denied. Local bootstrap/inspection/packaging checks: 21 passes. Native HA restart
-coverage is added but pending execution; no live files were provisioned.
+coverage is running as `47522625940` at `a389bef`; retain that handle and verify
+the paired-descriptor restart marker. No live files were provisioned.
 
 The final trusted recovery/preflight composition and executable setup activation
 are still unfinished. The existing source includes authenticated review UI,

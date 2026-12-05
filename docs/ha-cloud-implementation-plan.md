@@ -8712,3 +8712,7 @@ For Person A, the 0.1.41 release passed image integrity and provenance checks on
 
 
 The single-app migration now includes read-only `message_reactions` for both accounts. Build integration, scoped grants, and cloud acceptance are tracked in the [multi-account plan](multi-account.md). Dot reported that neither current plugin exposes the tool.
+
+### December 6 worker catalog upgrade check
+
+The offline native catalog reconstruction matched the installed catalog SHA-256 for both account profiles. The review produced separate hashes for adding reaction reads, internal signed notice edits, or both, before any grant changes. To reproduce, run tests/integration/run_cloud_read.py with --cloud-scope --reactions --test-pattern TestReviewAccountCatalogUpgrade and WA_PRIVATE_CATALOG_INPUT pointing to a private JSON file. Supply Account, ordered Recipients, MaxBytes, Baseline (the current approved SHA-256), Identity and Preflight from that account. The review stops on a baseline mismatch and uses an in-memory MCP session with a synthetic backend. Keep deployment-specific input outside source control.

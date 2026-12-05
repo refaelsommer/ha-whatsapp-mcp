@@ -2772,3 +2772,30 @@ these working apps merely to make an initializer appear connected. Any proposed
 collector placement and new permission/mount requirements must be concrete and
 reviewable before live approval. Provider source wiring remains independent code
 work; deployment remains a separate owner-approved step.
+
+### Separate account observation protocol (candidate, no transport activation)
+
+`scripts/cloud_account_observation.py` defines a read-only account-provider
+contract separate from participant admission IPC and Dot's WhatsApp tools. Trusted
+account startup binds one role, profile digest, separate credential and reader.
+Requests have exactly `operation: observe` plus a fresh 128-bit random nonce.
+Account selection, filenames, drain/release, restore, sends and arbitrary actions
+are absent. Authentication and schema checks occur before the reader runs.
+
+Only the existing keyed configuration digest and normalized maintenance phase/
+active/unknown/completed counts can leave the reader. Extra fields, raw private
+state, ambiguous JSON, invalid counters and inconsistent held-state counts fail.
+Responses bind the fixed account/profile and request nonce to an observation
+time. The client rejects mismatched account/profile/nonce, stale observations,
+clock reversal, excessive elapsed time and privilege-promoting fields. Neither
+side retries. Both retain `snapshot_complete=false`, `live_barrier_verified=false`
+and `execution_authorized=false`: these facts alone cannot satisfy preflight.
+
+This is a protocol/dispatch library, **not a deployed authenticated channel**.
+The client still requires a bounded private transport that authenticates the
+server and protects credentials; the account-owned reader and complete protected
+state/profile provenance remain to wire. Credentials must be separate per account
+and separate from Dot/participant credentials. Five-second checks are cooperative
+until transport deadlines exist. No listener, port, MCP tool, token discovery,
+permission change or default startup wiring is added. Seven local tests pass;
+native architecture verification is pending.

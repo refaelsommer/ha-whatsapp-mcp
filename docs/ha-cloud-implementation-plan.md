@@ -5265,3 +5265,14 @@ UI authorization alone does not establish access to app-private state. Continue
 with explicit authenticated provider/source design and implementation rather
 than implicit privilege expansion or browser-supplied preflight facts. Operator
 library/lifecycle packaging remains uninstalled and the full goal remains active.
+
+### Account-provider protocol candidate
+
+Added a separate fixed `observe` protocol for account-owned configuration digest
+and maintenance counts. The server binds account/profile/credential; callers send
+only a fresh nonce. Strict schema/auth checks precede reader access. Clients reject
+wrong account/profile/nonce, replayed responses, stale/time-reversed observations
+and promoted authority flags. Raw state, paths and mutation operations are not in
+this interface. Seven local tests pass; native checks pending. Transport/server
+identity, private provisioning and actual readers remain to wire. No listener,
+WhatsApp tool or live permissions were added, and no notification was sent.

@@ -969,3 +969,10 @@ or cloud-visible management method exists.
   account-owned state versus host image/recovery sources. The installed gateway
   has no privileged API access; a Core admin UI does not itself supply the
   missing app-private or Docker evidence. Preserve current permissions.
+- [x] Implement fixed read-only account observation protocol with separate credential,
+  server-selected role/profile, random request nonce, bounded strict JSON and
+  non-authoritative redacted facts. Seven local isolation/replay/malformed/time
+  cases pass. Native checks pending; no listener or live reader is activated.
+- [ ] Connect authenticated bounded transport and account-owned complete-state
+  readers; protocol authentication checks alone do not establish deployed source
+  provenance or usable rollout preflight.

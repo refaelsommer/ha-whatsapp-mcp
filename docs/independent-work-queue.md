@@ -12,6 +12,7 @@ no questions or blocked status while independent work remains.
   nonce. Added final consent check immediately before transport; expiry retains
   the claim as unknown without sending. All 16 resume tests passed locally,
   including both regressions. No live provider or endpoint is enabled.
+  Source `8d18f00` is pushed; native run `47531655734` is active.
 - Added a single-attempt resume dispatcher composing separate consent and durable
   intents with trusted fresh preflight/request providers. Checks bracket commit;
   replies bind every scope field and nonce. Timeout/mismatch remains unknown, and

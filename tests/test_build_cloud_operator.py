@@ -22,6 +22,7 @@ class OperatorBundleTests(unittest.TestCase):
             for name,digest in manifest['sha256'].items():self.assertEqual(hashlib.sha256(archive.read(name)).hexdigest(),digest)
             self.assertIn(PACKAGE+'/cloud_backup_archive.py',archive.namelist())
             self.assertIn(PACKAGE+'/ha_integration.py',archive.namelist())
+            self.assertIn(PACKAGE+'/ha_config_entry.py',archive.namelist())
             self.assertNotIn('initialize_operator(',archive.read(PACKAGE+'/__init__.py').decode())
     def test_relative_import_identity_and_catalog_without_bare_module_pollution(self):
         with tempfile.TemporaryDirectory() as directory:

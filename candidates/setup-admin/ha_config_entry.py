@@ -1,0 +1,65 @@
+"""Candidate HA config-entry lifecycle; trusted installer binding is still required.
+
+No credentials, file paths or authority are accepted from config-entry data/options.
+This module does not register a config flow or install a custom integration.
+"""
+from copy import deepcopy
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
+from ha_integration import OperatorIntegration, async_load_operator_integration
+
+DOMAIN='whatsapp_cloud_setup'
+_BINDINGS_KEY='whatsapp_cloud_setup_trusted_entry_bindings'
+
+
+def _entry(entry):
+    if (not isinstance(entry,ConfigEntry) or entry.domain!=DOMAIN or entry.version!=1
+            or entry.data or entry.options):raise ValueError()
+
+
+def register_entry_bindings(hass,entry,bindings):
+    """Loop-only trusted installer hook. Registration performs no I/O or setup."""
+    _entry(entry)
+    if type(bindings) is not dict:raise ValueError('Invalid trusted entry bindings')
+    registry=hass.data.setdefault(_BINDINGS_KEY,{})
+    if type(registry) is not dict or entry.entry_id in registry:raise ValueError('Entry binding already registered')
+    frozen=dict(bindings)
+    for key in ('snapshot','bindings'):
+        if key in frozen:frozen[key]=deepcopy(frozen[key])
+    for key in ('standby_bindings','standby_callbacks'):
+        if frozen.get(key) is not None:frozen[key]={role:dict(value) for role,value in frozen[key].items()}
+    if frozen.get('standby_clients') is not None:frozen['standby_clients']=dict(frozen['standby_clients'])
+    registry[entry.entry_id]=frozen
+    def remove():
+        if registry.get(entry.entry_id) is frozen:del registry[entry.entry_id]
+    return remove
+
+
+async def async_setup_entry(hass,entry):
+    """Retain runtime ownership on the entry; no implicit consent or retries."""
+    try:
+        _entry(entry)
+        if getattr(entry,'runtime_data',None) is not None:raise ValueError()
+        registry=hass.data.get(_BINDINGS_KEY,{})
+        if type(registry) is not dict or entry.entry_id not in registry:raise ValueError()
+        owner=await async_load_operator_integration(hass,**registry[entry.entry_id])
+        entry.runtime_data=owner
+    except Exception:
+        # Generic initialization failures include retained cleanup ownership, so
+        # retrying blindly would be unsafe. The operator must review/reload.
+        raise ConfigEntryError('WhatsApp setup unavailable; review private provisioning and runtime ownership') from None
+
+
+async def async_unload_entry(hass,entry):
+    """Await cleanup before releasing runtime data; failed cleanup retains owner."""
+    try:
+        # Changed options must not prevent cleanup of the already-owned runtime.
+        if not isinstance(entry,ConfigEntry) or entry.domain!=DOMAIN:raise ValueError()
+        owner=getattr(entry,'runtime_data',None)
+        if owner is None:return
+        if type(owner) is not OperatorIntegration or owner._hass is not hass:raise ValueError()
+        await owner.async_unload()
+        entry.runtime_data=None
+    except Exception:
+        raise HomeAssistantError('WhatsApp setup cleanup incomplete; ownership retained') from None

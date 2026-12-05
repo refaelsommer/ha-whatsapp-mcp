@@ -22,6 +22,7 @@ def main():
         if result.returncode:
             print(result.stdout);print(result.stderr);raise AssertionError('Packaged lifecycle failed')
         assert 'real Core STOP journal closure PASS' in result.stdout
+        assert 'HA config entry: actual runtime_data lifecycle' in result.stdout
         sys.path.insert(0,str(root))
         worker=importlib.import_module('whatsapp_cloud_operator.cloud_backup_worker')
         path=root/'synthetic.tar';create(path,b'synthetic packaged worker\n',protected=True,compressed=True,cipher=3)

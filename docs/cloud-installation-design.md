@@ -4113,3 +4113,9 @@ Saved parent endpoint loading now composes with private callback loading and fre
 identity acquisition through one explicit HA initializer input. See [saved operator parent connections](ha-cloud-implementation-plan.md#saved-operator-parent-connections--source-only).
 Configuration loading stays offline; only the separate bootstrap reads identity.
 Native validation and complete installable config-entry/provider wiring remain open.
+
+The candidate operator bundle includes a HA config-entry lifecycle adapter with
+entry-owned runtime data, trusted in-memory binding registration and retained
+ownership on failed unload. See [the canonical adapter section](ha-cloud-implementation-plan.md#ha-config-entry-lifecycle-adapter--source-only).
+Native validation, custom-integration packaging, persistent provisioning and
+actual config-entry manager acceptance are still open; nothing is installed.

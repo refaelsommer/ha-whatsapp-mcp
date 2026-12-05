@@ -8,6 +8,10 @@ import tempfile
 
 sys.path[:0]=['/verification/scripts','/verification/bridge']
 from homeassistant.core import HomeAssistant, CoreState
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
+from types import MappingProxyType
+from unittest.mock import AsyncMock, patch
 if len(sys.argv)==2:
     sys.path.insert(0,sys.argv[1])
     import types
@@ -16,12 +20,12 @@ if len(sys.argv)==2:
     from whatsapp_cloud_operator.cloud_artifact_check import CATALOG, COMPONENTS
     from whatsapp_cloud_operator.cloud_rollout_executor import MaintenanceApproval
     from whatsapp_cloud_operator.cloud_rollout_journal import RolloutJournal
-    from whatsapp_cloud_operator import ha_integration
+    from whatsapp_cloud_operator import ha_integration, ha_config_entry
 else:
     from cloud_artifact_check import CATALOG, COMPONENTS
     from cloud_rollout_executor import MaintenanceApproval
     from cloud_rollout_journal import RolloutJournal
-    import ha_integration
+    import ha_integration, ha_config_entry
 
 
 async def main():
@@ -40,6 +44,44 @@ async def main():
         args=dict(journal_directory=path,staging_directory=stage,snapshot=snapshot,bindings=bindings,
             platform='arm64',approval=approval,request=forbidden,observe=forbidden,preflight=forbidden,clock=lambda:1000)
         try:
+            # Real ConfigEntry object; no credentials or binding inputs in HA data.
+            entry=ConfigEntry(version=1,minor_version=1,domain=ha_config_entry.DOMAIN,title='WhatsApp setup',
+                data={},options={},source='user',unique_id='fixture',discovery_keys=MappingProxyType({}),subentries_data=[])
+            try:await ha_config_entry.async_setup_entry(hass,entry)
+            except ConfigEntryError:pass
+            else:raise AssertionError('Unprovisioned entry started')
+            object.__setattr__(entry,'data',MappingProxyType({'private_path':'/fixture/not-authority'}))
+            try:ha_config_entry.register_entry_bindings(hass,entry,args)
+            except ValueError:pass
+            else:raise AssertionError('Config data accepted as provisioning authority')
+            object.__setattr__(entry,'data',MappingProxyType({}))
+            remove=ha_config_entry.register_entry_bindings(hass,entry,args)
+            try:ha_config_entry.register_entry_bindings(hass,entry,args)
+            except ValueError:pass
+            else:raise AssertionError('Duplicate registration replaced authority')
+            assert await ha_config_entry.async_setup_entry(hass,entry) is None
+            entry_owner=entry.runtime_data
+            assert not entry_owner.closed and not entry_owner.runtime._state.controller.status(actor_id='fixture')['consent_active']
+            try:await ha_config_entry.async_setup_entry(hass,entry)
+            except ConfigEntryError:pass
+            else:raise AssertionError('Duplicate entry setup accepted')
+            with patch.object(entry_owner,'async_unload',new=AsyncMock(side_effect=ValueError('private fixture error'))):
+                try:await ha_config_entry.async_unload_entry(hass,entry)
+                except HomeAssistantError as error:assert 'private fixture error' not in str(error)
+                else:raise AssertionError('Failed unload reported success')
+                assert entry.runtime_data is entry_owner
+            object.__setattr__(entry,'options',MappingProxyType({'unsupported_fixture':True}))
+            assert await ha_config_entry.async_unload_entry(hass,entry) is None
+            assert entry.runtime_data is None and entry_owner.closed
+            object.__setattr__(entry,'options',MappingProxyType({}))
+            await ha_config_entry.async_setup_entry(hass,entry)
+            assert entry.runtime_data is not entry_owner
+            await ha_config_entry.async_unload_entry(hass,entry)
+            remove();remove()
+            try:await ha_config_entry.async_setup_entry(hass,entry)
+            except ConfigEntryError:pass
+            else:raise AssertionError('Removed provisioning started')
+            print('HA config entry: actual runtime_data lifecycle, missing/duplicate provisioning denied, failed unload retained, explicit reload PASS')
             # Failed setup removes the reserved owner and its listener.
             try:await ha_integration.async_load_operator_integration(hass,**dict(args,approval=None))
             except ValueError:pass

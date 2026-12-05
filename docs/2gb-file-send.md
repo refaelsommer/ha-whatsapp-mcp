@@ -127,3 +127,5 @@ read the bytes back (SHA-256 5775b33226f152a0b1640906a59c1081149f8832aa4f7d01134
 and verified permanent deletion. Dot-to-WhatsApp delivery from HA remains pending.
 
 The v2 admission policy accepts explicitly configured long-lived service windows. Each file still has a separate deadline of at most 24 hours and a fixed account, recipient, byte count and checksum. Existing expiry timestamps are respected.
+
+Drive cleanup begins after HA receives and verifies the complete byte count and SHA-256. A separate worker deletes the dedicated temporary object and verifies its absence. Delivery and cleanup can finish in either order. Report completion only after both the WhatsApp receipt and confirmed Drive deletion. Keep the cloud source available until delivery succeeds.

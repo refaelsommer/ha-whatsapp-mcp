@@ -871,3 +871,5 @@ recipient. If a previous send has an uncertain outcome, reconcile it first.
    drive_state=deleted. A receipt with pending cleanup means delivery succeeded
    and cleanup still needs verification. Never open a replacement job to fix
    cleanup or an uncertain send. Delete only test fixtures on the cloud computer.
+
+Drive cleanup begins after HA receives and verifies the complete byte count and SHA-256. A separate worker deletes the dedicated temporary object and verifies its absence. Delivery and cleanup can finish in either order. Report completion only after both the WhatsApp receipt and confirmed Drive deletion. Keep the cloud source available until delivery succeeds.

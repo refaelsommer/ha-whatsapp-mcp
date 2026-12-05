@@ -5,7 +5,7 @@ import re
 CHUNK = 256 * 1024
 
 
-def stage_and_commit(source, controller, arguments):
+def stage_and_commit(source, controller, arguments, *, downloaded=None):
     """Controller belongs to the authenticated account and enforces recipients.
 
     Replaying begin with identical metadata returns the same media job. An
@@ -29,6 +29,8 @@ def stage_and_commit(source, controller, arguments):
             offset += len(chunk)
         if stream.read(1) or digest.hexdigest() != source.digest:
             raise ValueError('Drive content mismatch')
+    if downloaded is not None:
+        downloaded(job_id)
     return controller.commit(job_id)
 
 

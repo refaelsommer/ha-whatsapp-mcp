@@ -2872,3 +2872,10 @@ validation, changed-file rejection, no overwrite and partial failure before
 bootstrap. Local validation: 17 tests, nine passes and eight root-only skips;
 native HA/root validation remains required. Earlier frozen operator artifact
 hashes describe `b776a76` only and are not hashes of this newer source.
+
+Combined setup provisioning native run `47519582902` at `a475198` is active.
+The HA initializer now consumes the saved combined recovery directory directly,
+using expected profiles from its typed preservation collector, and rejects
+competing direct configuration before loading. This removes a manual startup
+wiring gap without enabling execution. Local validation: 21 tests, 19 passes,
+two root skips. Native HA fixture validation of the new path is next.

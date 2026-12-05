@@ -12,6 +12,8 @@ import time
 from cloud_backup_acquisition import reconcile_backup_staging
 from cloud_approved_recovery import ApprovedRecoveryCollection
 from cloud_operator_recovery_config import load_operator_recovery_configuration
+from cloud_setup_recovery import load_setup_recovery
+from cloud_remote_preservation import RemotePreservationCollector
 from cloud_operator_saved_plan import load_saved_plan
 from cloud_operator_inspection_config import open_operator_inspection, load_inspection_configuration
 from cloud_installation_inspection import RemoteInstallationInspection
@@ -45,7 +47,7 @@ class OperatorState:
 def initialize_operator(*, journal_directory, staging_directory, snapshot=None, bindings=None,
                         platform, approval, request=None, observe, preflight, clock=time.time, inspection=None,
                         standby_bindings=None, standby_callbacks=None, standby_callback_directory=None, standby_clients=None, standby_private_directory=None, supervisor_directory=None,
-                        recovery_clients=None, recovery_preservation=None, recovery_directory=None,
+                        recovery_clients=None, recovery_preservation=None, recovery_directory=None, recovery_setup_directory=None,
                         recovery_reviewed=None, recovery_other_tokens=None, recovery_device_jids=None, recovery_digest=None, saved_plan_directory=None,
                         inspection_configuration=None, inspection_directory=None, inspection_digest=None):
     """Trusted initializer; optional explicit parent identity reads, never writes."""
@@ -86,7 +88,15 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot=None, 
             if standby_callbacks is not None or (standby_bindings is None and standby_clients is None):
                 raise ValueError('Conflicting or missing callback startup bindings')
             standby_callbacks = load_operator_callbacks(standby_callback_directory)
-        if recovery_directory is not None:
+        if recovery_setup_directory is not None:
+            if (any(value is not None for value in (recovery_directory,recovery_clients,recovery_reviewed,
+                    recovery_digest,recovery_device_jids)) or recovery_other_tokens is None
+                    or type(recovery_preservation) is not RemotePreservationCollector):
+                raise ValueError('Conflicting or incomplete combined recovery bindings')
+            expected_profiles={role:client.profile_digest for role,client in recovery_preservation._clients.items()}
+            recovered=load_setup_recovery(recovery_setup_directory,expected_profiles,recovery_other_tokens)
+            recovery_clients=recovered['clients'];recovery_device_jids=recovered['device_jids']
+        elif recovery_directory is not None:
             if recovery_clients is not None or recovery_reviewed is None or recovery_other_tokens is None:
                 raise ValueError('Conflicting or missing recovery configuration bindings')
             recovered=load_operator_recovery_configuration(recovery_directory,recovery_reviewed,

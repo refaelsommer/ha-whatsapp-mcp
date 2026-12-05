@@ -1045,3 +1045,16 @@ No existing files are overwritten. A partial failure retains private state for
 review and blocks a blind retry; it must not be repaired by deleting credentials
 or resetting durable history. Neither this command nor this extension grants
 Supervisor/Docker permissions or makes production preflight complete.
+
+To connect that saved configuration to the trusted HA operator, supply
+`recovery_setup_directory` (the combined providers directory), the existing typed
+`recovery_preservation` collector and the other provider tokens through
+`recovery_other_tokens`. The initializer derives expected profiles from the
+preservation clients, checks the saved recovery pin and loads the corresponding
+account/device bindings. It does not accept a second direct recovery directory,
+client map, reviewed map, pin or device map alongside this combined path.
+
+This removes duplicate manual recovery configuration from trusted startup. It
+still requires approved standby bindings and does not activate the disabled
+review bootstrap, create an approval, discover an account or read its messages.
+The source remains an uninstalled operator candidate until separately reviewed.

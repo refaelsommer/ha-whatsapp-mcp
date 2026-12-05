@@ -160,6 +160,26 @@ async def check_operator(hass, snapshot, bindings):
             except ValueError:pass
             else:raise AssertionError('Two competing recovery identity sources accepted')
         print('HA operator recovery: pinned saved device identities reach collector, conflicting input rejected PASS')
+        combined_recovery_args=dict(recovery_args)
+        combined_recovery_args.pop('recovery_clients');combined_recovery_args.pop('recovery_device_jids')
+        combined_recovery_args.update(recovery_setup_directory='/synthetic/private/providers',recovery_other_tokens=[])
+        with patch('ha_operator.load_setup_recovery',return_value=dict(
+                clients=recovery_clients,device_jids=dict(devices),configuration_digest='e'*64)) as loader:
+            state=await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(**combined_recovery_args))
+            try:
+                assert state.recovery_source._devices==devices
+                assert loader.call_args.args==('/synthetic/private/providers',
+                    {role:client.profile_digest for role,client in observation_clients.items()},[])
+            finally:await hass.async_add_executor_job(state.close)
+            for extra in (dict(recovery_clients=recovery_clients),dict(recovery_device_jids=devices),
+                          dict(recovery_directory='/conflicting'),dict(recovery_digest='e'*64),
+                          dict(recovery_reviewed={}),dict(recovery_preservation=None)):
+                loader.reset_mock()
+                try:await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(**dict(combined_recovery_args,**extra)))
+                except ValueError:pass
+                else:raise AssertionError('Competing combined recovery configuration accepted')
+                loader.assert_not_called()
+        print('HA operator recovery: combined setup loader bound to preservation profiles, competing sources rejected before load PASS')
         # The executor may start after the caller changes its input mapping.
         # Manager admission must freeze the reviewed identities before yielding.
         entered_device=asyncio.Event();release_device=threading.Event()

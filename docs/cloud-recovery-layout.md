@@ -774,3 +774,12 @@ The offline loader checks the fixed child path, descriptor stability, exact-file
 pin and reviewed profiles before returning private clients/device bindings.
 Review bootstrap authority remains disabled. See the version-2 schema in
 [setup instructions](unified-cloud-setup.md#include-recovery-in-the-combined-provisioning-command).
+
+HA operator startup now supports the combined providers directory directly through
+`recovery_setup_directory`. It requires the typed preservation collector and
+explicit other-provider tokens, derives all three expected recovery profiles from
+that collector, and rejects conflicting direct configuration before invoking the
+loader. The loaded device bindings reach the same approved recovery collection.
+Local validation: 21 tests, 19 passes and two root-only skips; actual HA fixture
+coverage verifies the profile/argument wiring and all conflicting-input cases.
+Native validation is required before claiming the new startup path passed there.

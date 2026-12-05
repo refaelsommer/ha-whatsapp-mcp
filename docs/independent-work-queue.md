@@ -12,8 +12,8 @@ Inspection now composes saved Supervisor, Docker, health and observation clients
 without startup requests. The Supervisor inspection loader permits metadata GETs
 only; coordinator install/update requests use the separate existing loader.
 Local saved-Supervisor, inspection, transport and package checks passed: 26 tests,
-23 passes and three root-only skips; native validation of this newest composition
-is pending. Persistent trusted review/bootstrap and actual recovery preflight remain open.
+23 passes and three root-only skips. Native run `47506093063` is in progress at
+`f13c91a73fa3f17eb85cec669828fd1f7897529f`; its result is not yet verified. Persistent trusted review/bootstrap and actual recovery preflight remain open.
 The operator now reconstructs an exact-object Docker inspection transport from
 private saved configuration and independently reviewed bindings, without startup
 requests or additional permissions. Local provider/inspection/package checks

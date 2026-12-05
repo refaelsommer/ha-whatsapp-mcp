@@ -22,7 +22,9 @@ empty-registry fixture run `47507152584` failed on both architectures because
 it called setup directly from the deliberate SETUP_ERROR state. The fixture now
 uses the supported reload operation; the bootstrap path still needs a passing
 native result. UI run `47507441273` was dispatched before that correction and
-contains the same fixture issue; it is not acceptance evidence. User setup/provisioning, approved
+contains the same fixture issue; cancellation was requested to avoid redundant
+work. Corrected run `47507503596` is queued at
+`4358744faba531605a32efa90fe1e1cb1145110d`; its outcome is unverified. User setup/provisioning, approved
 execution activation and full recovery preflight remain unfinished.
 The prior working-tree regression run passed 1,087 tests (1,011 passes, 76 skips),
 `/tmp/wa-inspection-persistence-full-suite.log`; it predates the bootstrap fixture

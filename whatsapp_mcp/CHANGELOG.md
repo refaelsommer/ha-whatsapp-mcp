@@ -1,0 +1,9 @@
+## 0.0.2
+
+- Follow pairing in Open Web UI from worker startup through QR scan and login confirmation.
+- Keep account credentials, policies, media scratch files and database storage separate across ten account slots.
+- Optionally route scoped tools through one shared tunnel during migration. Private cloud routes and tunnel startup default to disabled.
+
+## 0.0.1
+
+- Initial account dashboard preview with reserved migration slots and QR pairing.

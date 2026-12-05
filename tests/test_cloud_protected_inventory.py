@@ -18,6 +18,8 @@ class ProtectedInventoryTests(unittest.TestCase):
         self.assertLessEqual(len(a),32)
         for key in ('standby_config','standby_certificate','standby_tls_key','standby_callback','standby_callback_ca'):
             self.assertTrue(a[key]['optional']);self.assertFalse(a[key]['public']);self.assertEqual(a[key]['owner'],0)
+        for key in ('backend_health_config','backend_health_certificate','backend_health_key'):
+            self.assertTrue(a[key]['optional']);self.assertFalse(a[key]['public']);self.assertEqual(a[key]['owner'],65532)
         self.assertFalse(any(v['path'].endswith(('.db','.sqlite','.sock')) for v in a.values()))
 
     def test_gateway_options_and_optional_observer_material_without_implicit_profile(self):

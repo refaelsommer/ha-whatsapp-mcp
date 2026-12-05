@@ -108,6 +108,23 @@ class AccountStateReaderTests(unittest.TestCase):
         other=AccountStateReader('person-a',self.data,self.features,'a'*64,b'z'*32,self.gate,root_owner=0)
         self.assertNotEqual(other()['protected_state_digest'],self.reader()['protected_state_digest'])
 
+    def test_optional_backend_health_material_is_private_and_fingerprinted(self):
+        before=self.reader()['protected_state_digest']
+        directory=self.data/'cloud-operator-health';directory.mkdir(mode=0o700)
+        os.chown(directory,65532,65532)
+        for name in ('health.json','tls-cert.pem','tls-key.pem'):
+            path=directory/name;path.write_text('PRIVATE-'+name);path.chmod(0o600);os.chown(path,65532,65532)
+            result=self.reader()
+            self.assertNotEqual(before,result['protected_state_digest'])
+            self.assertNotIn('PRIVATE',json.dumps(result))
+            before=result['protected_state_digest']
+        key=directory/'tls-key.pem';key.write_text('PRIVATE-replaced')
+        changed=self.reader()['protected_state_digest'];self.assertNotEqual(before,changed)
+        os.chown(key,0,0)
+        with self.assertRaises(AccountObservationError):self.reader()
+        os.chown(key,65532,65532);key.unlink()
+        self.assertNotEqual(changed,self.reader()['protected_state_digest'])
+
     def test_missing_required_links_and_wrong_owner_rejected(self):
         self.options.unlink()
         with self.assertRaises(AccountObservationError):self.reader()

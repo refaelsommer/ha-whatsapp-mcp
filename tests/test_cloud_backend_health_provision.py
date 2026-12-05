@@ -19,7 +19,7 @@ class BackendHealthProvisionTests(unittest.TestCase):
     def setUp(self):
         self.storage=tempfile.TemporaryDirectory();self.addCleanup(self.storage.cleanup)
         self.root=Path(self.storage.name);self.root.chmod(0o700)
-        self.options=dict(uid=65531,gid=65531,host='127.0.0.1',port=8443,token='s'*32,
+        self.options=dict(uid=65532,gid=65532,host='127.0.0.1',port=8443,token='s'*32,
                           forbidden_tokens=['l'*32,'c'*32],certificate=self.cert.read_bytes(),private_key=self.key.read_bytes())
 
     def initialize(self,account='person-a',**changes):
@@ -31,10 +31,10 @@ class BackendHealthProvisionTests(unittest.TestCase):
             with patch('socket.create_connection',side_effect=AssertionError('provisioning must stay offline')):
                 self.assertIsNone(initialize_backend_health(root,account,**self.options))
             directory=root/'cloud-operator-health'
-            self.assertEqual((directory.stat().st_uid,directory.stat().st_gid,directory.stat().st_mode&0o777),(65531,65531,0o700))
+            self.assertEqual((directory.stat().st_uid,directory.stat().st_gid,directory.stat().st_mode&0o777),(65532,65532,0o700))
             before={name:(directory/name).read_bytes() for name in ('health.json','tls-cert.pem','tls-key.pem')}
             for name in before:
-                info=(directory/name).stat();self.assertEqual((info.st_uid,info.st_gid,info.st_mode&0o777),(65531,65531,0o600))
+                info=(directory/name).stat();self.assertEqual((info.st_uid,info.st_gid,info.st_mode&0o777),(65532,65532,0o600))
             value=json.loads(before['health.json']);self.assertEqual(value['account'],account)
             self.assertEqual(value['address'],'127.0.0.1:8443')
             with self.assertRaises(ValueError):initialize_backend_health(root,account,**self.options)

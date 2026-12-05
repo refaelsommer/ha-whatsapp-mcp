@@ -41,6 +41,12 @@ def source_inventory(account,features):
         raise ValueError('Explicit account feature profile required')
     if ((features['download'] or features['media']) and not features['cloud']) or (features['archive'] and not features['media']):
         raise ValueError('Inconsistent account feature profile')
+    # Optional while disabled, but existing private health material must survive
+    # upgrades and participate in drift detection. Runtime loader requires all
+    # three files when explicitly enabled; these are owned by the account UID.
+    for alias,name in (('backend_health_config','health.json'),
+                       ('backend_health_certificate','tls-cert.pem'),('backend_health_key','tls-key.pem')):
+        add(alias,'cloud-operator-health/'+name,65532,False)
     add('legacy_token','mcp-token',0,features['generated_token'])
     add('tls_certificate','tls-cert.pem',0,features['tls'],True)
     add('tls_key','tls-key.pem',0,features['tls'])

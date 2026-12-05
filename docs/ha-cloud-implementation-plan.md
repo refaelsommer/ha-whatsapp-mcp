@@ -7227,3 +7227,30 @@ no candidate image was rebuilt or installed and no live health server was starte
 
 Backend config-loader native run `47492660065` completed successfully on ARM64 and
 AMD64. Its scope precedes this new main integration.
+
+
+## Private health preservation inventory — source only
+
+The account protected-file inventory now includes all three optional backend health
+files under `cloud-operator-health`, owned by the actual account runtime UID 65532.
+They remain private, including the certificate. Files are fingerprinted whenever
+present even with the listener disabled; explicit runtime enablement still requires
+all three through the Go loader. The inventory remains within its 32-source bound.
+Gateway layout and account feature-switch schema are unchanged.
+
+This intentionally changes expected account inventory/profile digests. Matching
+operator and parent profiles must be reviewed and distributed together; stale
+profile expectations must fail rather than silently rebind. These files contain
+configuration, not a new source of approval or artifact provenance.
+
+A root-native reader test verifies addition, mutation, removal and wrong-owner
+rejection without returning private material. Provisioning fixtures now use UID/GID
+65532 to match A/B (the API still takes an explicit reviewed runtime owner). Four
+local inventory tests and eight managed-entrypoint tests pass; the reader binding
+test passes locally and its ten root-only cases skip. Full local regression is in
+progress; native reader validation is pending for this inventory change.
+
+Backend health material native run `47492824637` passed on ARM64 and AMD64, including
+both-account ownership/no-overwrite and invalid-TLS partial-state tests. The full
+patched-account compilation/health step in `47493044622` passed on both architectures;
+the overall workflow was still active. No live files, profiles or options changed.

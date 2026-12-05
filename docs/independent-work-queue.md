@@ -1835,3 +1835,10 @@ supervision and callback-before-backend cleanup. [Integration contract](ha-cloud
 Pinned-source patch checks and eight local managed-entrypoint tests pass; complete
 patched Go compilation is queued next. Parent activation/protected inventory and
 production preflight are not complete. No live enablement or image deployment.
+
+
+Health configuration/certificate/key now participate in A/B preservation under
+runtime UID 65532; [inventory impact and validation](ha-cloud-implementation-plan.md#private-health-preservation-inventory--source-only).
+This changes expected profile digests and requires matching reviewed components.
+Native provisioning passed `47492824637`; full patched Go compile/health steps
+passed in the still-running `47493044622`. Full local regression is running.

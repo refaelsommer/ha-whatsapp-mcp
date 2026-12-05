@@ -105,3 +105,49 @@ class RemotePreservationCollector:
                 stable_across_reads=True,live_barrier_verified=False,execution_authorized=False)
         except Exception:
             raise RemotePreservationError('Held account observations unavailable or changed') from None
+
+
+    def observe_approved_holds(self, dispatches):
+        """Bind newly observed cycles to the exact approved old-parent holds.
+
+        This acquires read-only evidence; it neither dispatches standby nor grants
+        rollout. Replacement runs use the retained cycle bindings separately.
+        """
+        try:
+            from cloud_standby_dispatch import StandbyDispatch
+            if type(dispatches) is not dict or set(dispatches)!=set(COMPONENTS):raise ValueError()
+            bound=dict(dispatches)
+            first=bound[COMPONENTS[0]]
+            for role,sender in bound.items():
+                if (type(sender) is not StandbyDispatch or sender.account!=role
+                        or sender.profile!=self._clients[role].profile_digest
+                        or sender.journal is not first.journal or sender.consent is not first.consent
+                        or sender.approval!=first.approval):raise ValueError()
+            start,tick=_time(self._clock),_time(self._monotonic)
+            last_wall,last_tick=start,tick
+            def check():
+                nonlocal last_wall,last_tick
+                now,elapsed=_time(self._clock),_time(self._monotonic)
+                if not last_wall<=now<=start+30 or not last_tick<=elapsed<=tick+30:raise ValueError()
+                last_wall,last_tick=now,elapsed
+                return now
+            def holds():
+                result={}
+                for role in COMPONENTS:
+                    check();result[role]=bound[role].observe_approved_hold();check()
+                return result
+            before=holds();observed={}
+            for role in COMPONENTS:
+                requested=check();value=self._clients[role].observe();finished=check()
+                if not int(requested)<=value['observed_at']<=finished:raise ValueError()
+                observed[role]={k:value[k] for k in ('profile_digest','maintenance_cycle_digest',
+                    'protected_state_digest','inventory_digest','maintenance')}
+            cycles={role:value['maintenance_cycle_digest'] for role,value in observed.items()}
+            evidence=self.observe_held(cycles)
+            check()
+            if observed!=evidence['components'] or before!=holds():raise ValueError()
+            return dict(observed_at=int(check()),components=evidence['components'],
+                parent_holds=before,stable_across_reads=True,
+                live_barrier_verified=False,execution_authorized=False)
+        except Exception:
+            raise RemotePreservationError('Approved held account observations unavailable or changed') from None

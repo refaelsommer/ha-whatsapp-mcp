@@ -1881,3 +1881,11 @@ inspection provider; legacy MCP health fallback was removed. [Usage contract](cl
 Protocol-5 cycle evidence passed both native architectures in `47494046726`,
 including actual owner UID separation. Phase-aware inspection validation remains
 in progress; production deployment and final recovery/preflight are not complete.
+
+
+Approved old-parent holds now bind fresh cycle observations through the existing
+journal/consent/parent RPCs, including before/after validation around inspection.
+[Contract and evidence](ha-cloud-implementation-plan.md#approved-old-parent-hold-and-cycle-binding--source-only).
+Thirty targeted local tests pass; new native composition tests are queued next.
+Prior phase-aware inspection passed both architectures in `47494203909`. Final
+recovery/provenance/admission preflight and durable installer construction remain.

@@ -14,13 +14,20 @@ class RemoteInstallationInspection:
     def __init__(self,directory,request,docker,bindings,image_bindings,*,platform,
                  expected_profiles,expected_bundles,target_bundle,account_health=None,
                  container_names=None,clock=time.time,monotonic=time.monotonic,
-                 health_directory=None,health_urls=None,maintenance_cycles=None,supervised_roles=()):
+                 health_directory=None,health_urls=None,maintenance_cycles=None,supervised_roles=(),approved_holds=None):
         # Construct in the integration's executor, using server-owned bindings.
         if health_directory is not None or health_urls is not None:
             if health_directory is None or health_urls is None or account_health is not None:
                 raise ValueError('Conflicting or missing private health bindings')
             clients=load_operator_health(health_directory,health_urls)
             account_health={role:client.connection_status for role,client in clients.items()}
+        if approved_holds is not None:
+            from cloud_standby_dispatch import StandbyDispatch
+            if (maintenance_cycles is not None or supervised_roles
+                    or type(approved_holds) is not dict or set(approved_holds)!=set(COMPONENTS)
+                    or any(type(v) is not StandbyDispatch or v.account!=r for r,v in approved_holds.items())):
+                raise ValueError('Invalid approved hold bindings')
+        self._approved_holds=None if approved_holds is None else dict(approved_holds)
         from cloud_account_observation import _hex
         if maintenance_cycles is None:
             if supervised_roles:raise ValueError('Missing maintenance cycle bindings')
@@ -73,7 +80,10 @@ class RemoteInstallationInspection:
                 last_wall=value
                 return value
             held_before=None
-            if self._cycles is not None:
+            if self._approved_holds is not None:
+                held_before=self._preservation.observe_approved_holds(self._approved_holds)
+                tick();wall()
+            elif self._cycles is not None:
                 held_before=self._preservation.observe_held(self._cycles,self._supervised)
                 tick();wall()
             images=self._images
@@ -85,7 +95,12 @@ class RemoteInstallationInspection:
             result=collect_rollout_review(self._request,self._docker,self._bindings,images,
                 platform=self._platform,expected_bundles=self._expected,target_bundle=self._target,
                 preservation=self._preservation,account_health=self._health,clock=wall,monotonic=tick)
-            if self._cycles is not None:
+            if self._approved_holds is not None:
+                held_after=self._preservation.observe_approved_holds(self._approved_holds)
+                if (held_before['components']!=held_after['components']
+                        or held_before['parent_holds']!=held_after['parent_holds']):raise ValueError()
+                result['held_account_observations']=held_after
+            elif self._cycles is not None:
                 held_after=self._preservation.observe_held(self._cycles,self._supervised)
                 if held_before['components']!=held_after['components']:raise ValueError()
                 result['held_account_observations']=held_after

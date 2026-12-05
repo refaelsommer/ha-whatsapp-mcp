@@ -7389,3 +7389,35 @@ The command ran while the subsequent CLI edit was being made, so it is not treat
 as an immutable-source acceptance result for that edit; the five targeted CLI
 tests above are the specific local evidence. Native validation of the committed
 CLI revision is dispatched separately. No live system changes or notifications.
+
+
+## Approved old-parent hold and cycle binding — source only
+
+`RemotePreservationCollector.observe_approved_holds` now joins the existing durable
+standby intents to fresh account observations. All three dispatchers must share the
+same journal, consent and approval, with exact account/profile matches. It checks
+current approved parent holds, acquires cycle/configuration observations, verifies
+two stable stopped/held passes, then rechecks those same parent holds. Expiry,
+revocation, a failed parent, changed cycles/configuration/counters or a 30-second
+budget violation rejects the entire result. It performs only status/observation
+reads; it does not dispatch standby or create consent.
+
+Installation inspection can use this source directly through `approved_holds` and
+brackets its full review with those correlated observations. That mode is mutually
+exclusive with supplied replacement-cycle/supervision bindings. The private result
+retains parent runtime/request/approval correlations and cycle evidence for trusted
+coordination; it is not exposed by the administrator's sanitized review response.
+It still does not certify image/parent provenance, admission coverage or recovery,
+and never sets execution authorization. Those final preflight requirements and
+persistent installer reconstruction remain unfinished. No live change.
+
+Local checks passed: six new real journal/consent/parent RPC composition tests,
+nine inspection tests, thirteen preservation tests and two package tests. The
+composition tests cover expired/failed holds before reads, revocation during reads,
+cycle changes, account/profile mismatch and complete inspection bracketing. They
+use synthetic observations, not live HA or WhatsApp. Native coverage is added to
+the existing assembled gateway test step.
+
+Earlier phase-aware inspection run `47494203909` passed ARM64 and AMD64. Logs
+explicitly confirm phase distinction, elapsed-budget checks and review bracketing.
+The current approval correlation revision awaits its separate native run.

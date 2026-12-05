@@ -2093,3 +2093,20 @@ runtime tests, seven gateway ownership tests and eight assembled managed-entrypo
 tests pass. Native service validation `47498503176` remains in progress. Continue
 explicit startup/configuration composition, then final trusted installer wiring.
 No live integrations, recipient permissions, tunnels or HA notifications changed.
+
+
+### Reviewed private operator recovery bindings
+
+Added exclusive root-private `recovery.json` provisioning/loading for all three
+recovery clients. The saved file carries private endpoint/CA/token material;
+independently supplied reviewed URLs, features, artifact digests and profile
+digests bind the resulting clients. Saved credentials cannot select their own
+expected software profile. Duplicate endpoints, reused account/service tokens,
+missing roles, changed URLs/profiles and nonprivate files are rejected. Existing
+or partial directories are not overwritten. Construction performs no network call.
+
+Two local binding tests and two packaging tests pass; one root-private persistence
+case is scheduled in native CI (skipped on Mac). The existing service native run
+`47498503176` was still active when checked. Parent automatic startup and trusted
+operator composition remain pending; this loader does not enable a service, prove
+backup recovery or authorize live WhatsApp access. No HA notifications sent.

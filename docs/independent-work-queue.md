@@ -1041,4 +1041,6 @@ or cloud-visible management method exists.
 
 - [x] Add lifecycle-only observation checks and optional managed-runtime polling/
   ordered-close hooks. Ten listener, ten runtime and five entrypoint tests pass
-  locally; native validation pending. No account startup activation.
+  locally. Native run `47468245242` passed ten listener/ten runtime cases and
+  the root service fixture on amd64/arm64, exact source
+  `55a59783b0149c61c1250d327b38eec4bbafd8f3`. No account startup activation.

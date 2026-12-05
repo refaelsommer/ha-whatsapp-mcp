@@ -3102,6 +3102,9 @@ maintenance/status owner. Reader close failure prevents clean worker
 acknowledgement and ownership release while other shutdown paths are attempted.
 
 Ten listener, ten managed-runtime and five existing entrypoint tests pass locally.
-Native validation is pending. Hooks are not activated in account startup; reviewed
+Native run `47468245242` passed on amd64 and arm64 at exact source
+`55a59783b0149c61c1250d327b38eec4bbafd8f3`: ten listener and ten managed-runtime
+cases plus the real provisioned root service fixture passed on each architecture.
+Hooks are not activated in account startup; reviewed
 image binding, explicit configuration/provisioning and deployed acceptance remain.
 No installed versions, live integrations, permissions or notifications changed.

@@ -7,6 +7,23 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Latest operator work (uninstalled): asynchronous backup review/status and
+  cancellation, internal backup continuity checks, and journal-derived mixed
+  original/target inspection are implemented. Native runs `47521462371`,
+  `47521726455`, `47522036959`, `47522421560` passed both architectures.
+- Paired original/target descriptor restart run `47522625940` at `a389bef`
+  passed both architectures; actual HA restart and changed-pin rejection markers
+  were confirmed. It preserves disabled/expired review approval.
+- Unified private setup of both descriptors is implemented at `ea36d1e` and
+  under native validation in `47522907997`. Do not infer its root-only provisioning
+  result from the earlier separate descriptor/HA restart tests.
+- Remaining independent integration: bind authenticated source, backup continuity,
+  maintenance cycles and current image/health observations into final preflight;
+  handle uncertain replacement outcomes without resend; provision activation
+  configuration and prepare final reviewed bundles. Existing tests and historical
+  pilots do not prove those unfinished paths. External live acceptance remains
+  exactly as described below; all earlier live grants remain expired.
+
 - Coverage correction: native runs `47519582902` and `47519765179` passed
   their configured checks, but omitted `test_provision_cloud_setup.py`.
   The latter verified the HA initializer's combined-loader wiring on both
@@ -103,8 +120,8 @@ and pin, with explicit paired startup arguments. The optional version-2 review
 bootstrap reconstructs both original/target pins while keeping approval disabled
 and expired. Partial pairs, conflicting in-memory input and changed pins are
 denied. Local bootstrap/inspection/packaging checks: 21 passes. Native HA restart
-coverage is running as `47522625940` at `a389bef`; retain that handle and verify
-the paired-descriptor restart marker. No live files were provisioned.
+coverage passed as `47522625940` at `a389bef` on both architectures, with the
+paired-descriptor restart and changed-pin rejection markers. No live files were provisioned.
 
 Combined setup version 2 now optionally consumes reviewed `target_profiles`,
 derives catalog-bound target images, validates both descriptors before writes,

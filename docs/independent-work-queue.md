@@ -7,6 +7,16 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Added explicitly constructed resume-consent RPC/server/client with a distinct
+  HTTPS path, pinned CA, separate credentials and fresh nonce/request digest.
+  Real loopback TLS authorization passes while the dispatch lock is held; wrong
+  credentials, standby-shaped requests, altered replies, expiry, revocation and
+  closed RPC deny access. Local resume suite: 26 passes; packaging: seven passes.
+  No production registration, provisioning or parent startup; callback lifecycle
+  and complete production evidence remain unfinished.
+- Receipt-pinning native run `47531655734` at `8d18f00` passed both architectures.
+  Logs confirm request-mutation and immediate-pre-send expiry regressions:
+  `/tmp/wa-resume-receipt-pin-native-pass.log`.
 - Added an independent read-only resume consent/claim reader, reusing private
   file/owner checks without acquiring the operator application lock. Requires
   exact active proposal, committed claimed intent and verified installation.

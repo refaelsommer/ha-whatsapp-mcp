@@ -1562,6 +1562,19 @@ not a reusable grant or a substitute for fresh held-state/preservation evidence.
 Authenticated callback transport and actual HA/parent lifecycle wiring are still
 required; this reader alone does not expose or enable a resume action.
 
+The unregistered `cloud_resume_authorization` callback components now provide a
+separate `/internal/resume-consent` HTTPS route when explicitly constructed and
+started by trusted lifecycle code. The RPC accepts only the exact resume reader
+type and distinct callback/control/observation credentials. The parent client uses
+a pinned CA, bounded exchange and fresh nonce plus request digest; malformed,
+foreign, stale or expired replies deny authorization. It performs a new read for
+every check and caches no permission. Closure denies further authorization.
+The resume route cannot consume the shorter standby-consent request shape.
+Real loopback TLS tests verify read-only authorization while the dispatcher holds
+its application lock. No production listener, private configuration selection,
+HA registration or parent startup has been added; lifecycle/provisioning and full
+fresh evidence composition remain required before use against live services.
+
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.
 Pass the original `inspection_directory`/`inspection_digest` and the target

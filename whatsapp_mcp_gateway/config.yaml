@@ -21,6 +21,8 @@ options:
   person_b_read_enabled: false
   person_a_write_enabled: false
   person_b_write_enabled: false
+  person_a_file_enabled: false
+  person_b_file_enabled: false
 schema:
   person_a_route_mode: list(pilot|direct)?
   person_a_cloud_upstream_url: str?
@@ -74,3 +76,14 @@ schema:
   person_b_write_upstream_url: str?
   person_b_write_token: password?
   person_b_write_ca_pem: str?
+
+  person_a_file_enabled: bool?
+  person_a_file_recipients: str?
+  person_a_file_upstream_url: str?
+  person_a_file_token: password?
+  person_a_file_ca_pem: str?
+  person_b_file_enabled: bool?
+  person_b_file_recipients: str?
+  person_b_file_upstream_url: str?
+  person_b_file_token: password?
+  person_b_file_ca_pem: str?

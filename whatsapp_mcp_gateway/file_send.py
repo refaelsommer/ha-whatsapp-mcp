@@ -105,7 +105,9 @@ class FileService:
                         self.ledger.finish(account,job['job_id'],'unknown_outcome')
                     finally:
                         payload.clear()
-                        with self._lock:self._active.pop(account,None)
+                        with self._lock:
+                            self._active.pop(account,None)
+                            if self._closing and not self._active:self.ledger.close()
                 thread=threading.Thread(target=run,daemon=True)
                 self._active[account]=thread
                 try:thread.start()
@@ -131,6 +133,7 @@ def load_files(options, directory='/data/file-send-jobs', transport_factory=File
         if type(enabled) is not bool:raise ValueError('Invalid file sending configuration')
         if not enabled:continue
         recipients=options.get(prefix+'recipients')
+        if type(recipients) is str:recipients=[r for r in re.split(r'[\s,]+',recipients.strip()) if r]
         if (type(recipients) is not list or not recipients
                 or any(type(r) is not str or not re.fullmatch(r'[0-9]+(?:-[0-9]+)?@(s\.whatsapp\.net|g\.us|lid)',r) for r in recipients)):
             raise ValueError('File recipients must be explicit canonical WhatsApp addresses')

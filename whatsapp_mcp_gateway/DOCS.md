@@ -131,3 +131,41 @@ understanding the migration, not as current live instructions:
 
 Do not replay those prompts, old time windows or receipt-bound calls. A new test
 requires a current approved packet and matching runtime metadata.
+
+
+## Background document sending (unreleased, disabled by default)
+
+The prepared gateway exposes `send_file` and `file_send_status` only for an account
+whose `person_a_file_enabled` / `person_b_file_enabled` is explicitly true.
+Each account needs its own `_file_upstream_url` (private HTTPS `/mcp`),
+`_file_token`, `_file_ca_pem`, and `_file_recipients` (comma/whitespace-separated
+canonical addresses copied from its existing recipient allowlist). Do not put
+credentials in prompts or source control. The upstream independently enforces
+recipient authorization and the 2,000,000,000-byte document limit. There is no
+pilot expiry for this explicitly enabled configuration; disable it to revoke it.
+The tunnel must route to this gateway's account endpoint to discover these tools;
+a direct route to the backend does not expose the gateway job tools.
+
+For Dot, once deployed and verified:
+
+1. Obtain a direct HTTPS download URL for the file. An ordinary private ChatGPT
+   Library URL is insufficient: cookie-free download was tested and returned 401.
+   A suitable external transfer route is still awaiting owner approval.
+2. Call `send_file` with a unique `request_key`, an authorized canonical
+   `recipient`, `source_url`, `file_name`, and optional `caption` / `mime_type`.
+   Files are sent as documents. Do not embed large base64 or pass local paths.
+3. Save the returned `job_id` with the account and poll `file_send_status` using
+   that same account. `succeeded` includes the WhatsApp message ID.
+4. If the begin response was lost, repeat the exact same request/key. Do not
+   change the key to retry an uncertain send. `unknown_outcome` requires checking
+   the recipient's actual messages before any further send. A second concurrent
+   send in one account returns `failed_before_dispatch`; it has not been sent.
+5. Remove the temporary source object after verified completion, using the
+   approved storage route. The gateway stores no file bytes or source URLs;
+   its existing ledger retains job identifiers, hashes and receipts. The account
+   streaming sender owns temporary upload cleanup, which still needs live proof.
+
+The background worker avoids the tunnel's 120-second request deadline; its
+private upstream call has a one-hour limit. Neither these local tests nor the
+2 GB code limit proves that a real 2 GB WhatsApp send works. Live tests from both
+accounts, plugin discovery, and payload cleanup remain required before release.

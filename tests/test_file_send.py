@@ -1,10 +1,11 @@
+import json
 import sys
 import tempfile
 import threading
 import time
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 sys.path.insert(0,str(Path(__file__).parents[1]/'whatsapp_mcp_gateway'))
 from file_send import FileService, load_files
@@ -80,6 +81,44 @@ class FileSendTests(unittest.TestCase):
         self.assertEqual(service.catalog('person-a'),[])
         self.assertFalse(root.exists())
         service.close()
+
+
+    def test_restart_retains_uncertain_intent_without_send(self):
+        key='orphan'
+        job=self.service.ledger.reserve('person-a','approval',key,'a'*64)
+        self.service.ledger.claim('person-a',job['job_id'],'a'*64)
+        bindings=self.service.bindings
+        self.service.close()
+        self.service=FileService(bindings,self.temp.name)
+        result=self.service.call('person-a','file_send_status',{'job_id':job['job_id']})
+        self.assertEqual(result['state'],'unknown_outcome')
+        self.backend.send.assert_not_called()
+
+    def test_real_http_returns_jobs_for_both_accounts_without_waiting_for_send(self):
+        import pilot
+        from urllib.request import Request,urlopen
+        with patch.object(pilot,'files',self.service):
+            server=pilot.make_server(0)
+            thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+            try:
+                def rpc(account,method,params):
+                    body=json.dumps(dict(jsonrpc='2.0',id=1,method=method,params=params)).encode()
+                    with urlopen(Request(f'http://127.0.0.1:{server.server_port}/{account}/mcp',
+                        data=body,headers={'Content-Type':'application/json'}),timeout=2) as r:
+                        return json.load(r)['result']
+                for account in ('person-a','person-b'):
+                    tools=rpc(account,'tools/list',{})['tools']
+                    self.assertIn('send_file',[t['name'] for t in tools])
+                    result=rpc(account,'tools/call',dict(name='send_file',arguments=self.args))
+                    self.assertFalse(result['isError'])
+                    self.assertEqual(result['structuredContent']['state'],'dispatching')
+                    self.assertFalse(self.release.is_set())
+                    other='person-b' if account=='person-a' else 'person-a'
+                    denied=rpc(other,'tools/call',dict(name='file_send_status',
+                        arguments={'job_id':result['structuredContent']['job_id']}))
+                    self.assertTrue(denied['isError'])
+                self.release.set()
+            finally:server.shutdown();server.server_close();thread.join(2)
 
 
 if __name__=='__main__':unittest.main()

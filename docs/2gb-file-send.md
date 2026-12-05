@@ -26,15 +26,20 @@ sender, TLS transport and durable send ledger. It returns a job immediately,
 keeps one active send per account and records uncertain outcomes without resend.
 Only explicit configured recipients are accepted; the account server still
 enforces its own permissions. URLs/file bytes are not stored in the job ledger.
-Four local unit tests pass. This module is not wired into startup, built,
-deployed or exposed to Dot yet. No new HA permissions have been applied.
+Six focused file tests pass, including real loopback HTTP on both routes and
+restart uncertainty. Sixteen existing pilot/read/write configuration tests also
+pass. Startup, tool dispatch and image packaging now include the module; both
+accounts default to disabled. No image was built/deployed and Dot has not seen
+these tools. No new HA permissions have been applied.
 
 ## Remaining work
 
 1. Owner selects/approves a file-transfer route. R2 is a possible private
    temporary store, but no account/billing/bucket changes are authorized yet.
-2. Integrate background tools and permanent account-specific configuration into
-   the existing gateway. Preserve tunnel identities and legacy integrations.
+2. Local background tools and disabled configuration are integrated. Build and
+   deploy only after the transfer route is approved; configure each account with
+   its existing allowed recipients and pinned private upstream. Preserve tunnels
+   and legacy integrations.
 3. Refresh plugin tools/descriptions and verify Dot's actual discovery.
 4. Send a small fixture, then an actual 2,000,000,000-byte document from each
    account to an owner-approved test destination. Verify WhatsApp receipt, size
@@ -42,3 +47,6 @@ deployed or exposed to Dot yet. No new HA permissions have been applied.
 5. Verify deletion of temporary transfer objects and HA upload payloads.
 
 Do not claim completion until both actual 2 GB sends and cleanup are verified.
+
+R2 private temporary storage was proposed; owner approval is still pending.
+Do not interpret an automatic goal continuation as that approval.

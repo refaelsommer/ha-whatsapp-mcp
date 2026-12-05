@@ -94,6 +94,14 @@ class AccountObservationClient:
         self._account,self._profile,self._token,self._request=account,profile_digest,token,request
         self._clock,self._monotonic=clock,monotonic
 
+    @property
+    def account(self):
+        return self._account
+
+    @property
+    def profile_digest(self):
+        return self._profile
+
     def observe(self):
         try:
             nonce=secrets.token_hex(16)

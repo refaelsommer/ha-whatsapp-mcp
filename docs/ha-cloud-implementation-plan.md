@@ -5369,3 +5369,34 @@ optional presence, required-file loss, wrong owners/links, root replacement,
 closed/contended gates, two-pass drift, deadlines, live gate counters and separate
 Person A/Person B/gateway profiles. No
 production keys, listener activation, deployment or HA notifications occurred.
+
+### Remote account/host preservation composition candidate
+
+`scripts/cloud_remote_preservation.py` now joins account v2 observations with
+host-owned Supervisor settings through the existing full-snapshot provider and
+two-pass collector. Startup must supply exactly Person A, Person B and gateway
+bindings, one correctly account-bound observation client per role, an explicitly
+authorized host request transport and an operator HMAC key. Bindings are copied;
+wrong/missing/shared account assignments fail before network I/O. No credentials
+or endpoints are discovered and no host privileges are added to account apps.
+
+Each collection makes six fresh exact app-info reads and six fresh nonce-bound
+account observations. The full configuration HMAC includes host options/system
+settings plus the account profile and protected-state HMAC. Timestamps, nonces
+and maintenance counters are deliberately excluded from this configuration hash:
+work activity is not configuration drift or permission to proceed. A bad host
+identity fails before contacting its account; any remote failure or observed
+change fails the collection without a partial-success report or retry. No local
+file contents or host secrets appear in the returned report. Existing false
+source-completeness/barrier/authorization flags are preserved; this does not
+replace deployed source provenance, quiescence or backup/recovery checks.
+
+Six local collector tests pass, plus seven protocol and four host-snapshot tests.
+Native acceptance is pending. The added native integration fixture uses actual
+UID-bound temporary account files, SQLite maintenance gates, TLS listeners and
+clients for all three roles; only host app-info responses are simulated. It checks
+stable composition, a changed Person A file affecting only that account, drift
+rejection, foreign host identity rejection before account I/O, and a foreign
+account endpoint refusing the credential. This is synthetic integration evidence,
+not live HA or Dot acceptance. Runtime provisioning/wiring remains outstanding;
+no deployment, permission change or HA notification occurred.

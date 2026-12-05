@@ -1000,6 +1000,9 @@ or cloud-visible management method exists.
   passed on amd64/arm64 in native run `47463694326`, exact source
   `0e2c4fcbdd22b123b5f781bb2ad33809d6b61493`. Local profile binding also passes;
   UID-specific cases are not claimed as Mac acceptance.
-- [ ] Compose verified account-local fingerprints with host metadata at the
-  operator without granting the account privileged host APIs; verify runtime
-  source roots, UID access and artifact/profile provenance before activation.
+- [x] Implement operator composition of account-local fingerprints and host
+  metadata without account host-API grants. Six collector tests pass locally;
+  native integration over real TLS/files/gates is pending.
+- [ ] Wire and provision the composed collector in the operator runtime; verify
+  endpoint/source roots, UID access, artifact/profile provenance and host identity
+  before activation. No live permissions are implied by the synthetic tests.

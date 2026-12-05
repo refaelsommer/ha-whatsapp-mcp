@@ -243,6 +243,38 @@ class ReviewBootstrapTests(unittest.TestCase):
         self.assertEqual(loaded['standby_private_directory'],str(self.path/'standby'))
         self.assertEqual(loaded['approval'].expires,1500)
 
+    @unittest.skipUnless(os.geteuid()==0 and os.environ.get('WA_TEST_TLS_DIRECTORY'),'Native root TLS fixture required')
+    def test_preparation_v2_real_private_tls_and_selected_restart_without_network(self):
+        from cloud_operator_callback_config import load_operator_callbacks
+        from cloud_operator_parent_config import load_operator_parents
+        from cloud_standby_transport import StandbyTransport
+        _,document,_=self.maintenance_fixture()
+        document.pop('standby_private_directory')
+        tls=Path(os.environ['WA_TEST_TLS_DIRECTORY'])
+        cert=(tls/'cert.pem').read_text();key=(tls/'key.pem').read_text()
+        roles=('person-a','person-b','gateway')
+        accounts={role:dict(host='127.0.0.1',port=9700+i,certificate=cert,private_key=key,
+            callback_token=str(i*3+1)*64,parent_control_token=str(i*3+2)*64,observation_token=str(i*3+3)*64,
+            parent_url='https://127.0.0.1:'+str(9800+i)+StandbyTransport.PATH,parent_ca=cert)
+            for i,role in enumerate(roles)}
+        value=dict(version=2,ha_config_directory=str(self.root),entry_unique_id='fixture',
+            platform='arm64',maintenance=document,standby=accounts)
+        before=(self.journal/'rollout.sqlite3').read_bytes()
+        with patch('socket.socket',side_effect=AssertionError('preparation must remain offline')):
+            result=maintenance.provision_maintenance(value)
+            loaded=bootstrap.load_entry_bootstrap(self.path,'fixture',platform='arm64')
+            callbacks=load_operator_callbacks(loaded['standby_private_directory'])
+            clients=load_operator_parents(loaded['standby_private_directory'],callbacks)
+        self.assertEqual(result['result'],'maintenance_prepared')
+        self.assertFalse(result['consent_recorded']);self.assertFalse(result['entry_reloaded'])
+        self.assertEqual((self.journal/'rollout.sqlite3').read_bytes(),before)
+        self.assertEqual(loaded['approval'].expires,1500)
+        self.assertFalse(self.load()['approval'].enabled)
+        for role,client in clients.items():
+            self.assertEqual(client.profile,self.config['expected_profiles'][role])
+            self.assertIsNone(client._runtime)
+        self.supervisor.assert_not_called();self.preserve.assert_not_called()
+
     def test_non_private_or_writable_parent_and_active_journal_rejected(self):
         self.root.chmod(0o777)
         with self.assertRaises(ValueError):bootstrap.initialize_review_bootstrap(self.path,**self.args)

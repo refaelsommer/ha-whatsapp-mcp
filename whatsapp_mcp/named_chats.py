@@ -61,6 +61,10 @@ def bind(endpoint, profile, approvals):
             raise RuntimeError('Archive unavailable')
         return json.loads(proc.stdout)
 
+    def chat_alias(generation, jid):
+        binding = json.dumps([ref, generation, jid]).encode()
+        return 'CHAT_' + hmac.new(profile['token'].encode(), binding, hashlib.sha256).hexdigest()[:32]
+
     def call(name, args):
         alias = args.get('chat_jid')
         named_read = name == 'list_messages' and isinstance(alias,str) and alias.startswith('CHAT_')
@@ -80,11 +84,13 @@ def bind(endpoint, profile, approvals):
             if len(matches)!=1:
                 return result(dict(error_code='AMBIGUOUS' if matches else 'NOT_FOUND'),True)
             jid, = matches
-            alias = 'CHAT_'+hmac.new(profile['token'].encode(),json.dumps([ref,generation,jid]).encode(),
-                                     hashlib.sha256).hexdigest()[:32]
+            alias = chat_alias(generation, jid)
             if not current():
                 return result(dict(error_code='ACCOUNT_UNAVAILABLE'),True)
             with closing(accounts.connect()) as db, db:
+                db.execute('BEGIN IMMEDIATE')
+                if not current():
+                    return result(dict(error_code='ACCOUNT_UNAVAILABLE'),True)
                 db.execute('INSERT OR IGNORE INTO named_aliases VALUES(?,?,?,?)',(ref,generation,alias,jid))
             return result(dict(alias=alias))
         if name == STATUS:
@@ -96,7 +102,7 @@ def bind(endpoint, profile, approvals):
         with closing(accounts.connect()) as db:
             row = db.execute('SELECT jid FROM named_aliases WHERE account=? AND generation=? AND alias=?',
                              (ref,generation,alias)).fetchone()
-        if not row or not grant or time.time()>=grant['expires_at']:
+        if not row or not grant or alias != chat_alias(generation, row[0]) or time.time()>=grant['expires_at']:
             return result(dict(error_code='READ_NOT_GRANTED'),True)
         if name==STATUS:
             return result(dict(alias=alias,**grant))

@@ -7043,3 +7043,29 @@ probing, invalid construction and sanitized provider failure. Go is unavailable
 locally, so compilation/tests are pending in the native workflow; no pass is claimed.
 The workflow tests these standalone standard-library files on both architectures.
 The full cloud candidate build will also include them through the existing glob.
+
+
+## Private connection-health client — source only
+
+`OperatorHealthClient` prepares an offline-bound client for an explicit Person A/B
+private-IP HTTPS endpoint and supplied CA/operator credential. Each call sends a
+fresh nonce in a body-free GET to `/internal/operator-health`. It validates the exact
+six-field response, account, nonce, integer protocol and three boolean flags; extra
+identifiers, wrong-account responses and malformed flags fail. Only the three
+booleans are returned to the existing inspection health-provider interface.
+
+The client reuses the existing observation transport's bounded TLS handshake and
+whole-response deadline, strict framing, size limit, no redirects and no retries.
+A private wire-request hook preserves the original observation POST behavior while
+supporting this fixed GET route. No environment credential loading, MCP tool call,
+listener startup or maintenance admission change occurs. The operator candidate
+package now includes this client, without enabling it automatically.
+
+Three real loopback TLS health-client tests, seven existing observation transport
+tests and six package-building tests pass locally. The Go handler test step passed
+on both architectures in run `47491788934`; the overall run was still active at
+inspection, so overall acceptance is not claimed. Handler/client interoperability,
+private provisioning/startup and production phase-aware preflight remain open.
+
+The separate exact-name Docker transport native run `47491549465` passed on both
+architectures, including its real Unix-socket replacement-collector composition.

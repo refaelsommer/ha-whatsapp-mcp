@@ -39,6 +39,11 @@ class ObservationTransport:
                 or value['operation'] != 'observe' or not _hex(value['nonce'], 32)):
             raise ValueError()
 
+    def _wire_request(self, token, body):
+        return 'POST', body, {'Authorization': 'Bearer ' + token,
+            'Content-Type': 'application/json', 'Accept': 'application/json',
+            'Accept-Encoding': 'identity', 'Connection': 'close'}
+
     def __call__(self, token, body):
         try:
             if not _token(token):raise ValueError()
@@ -78,9 +83,8 @@ class ObservationTransport:
             conn.sock.do_handshake()
             if expired.is_set() or time.monotonic() >= deadline:
                 raise ValueError()
-            conn.request('POST', self.PATH, body, {'Authorization': 'Bearer ' + token,
-                'Content-Type': 'application/json', 'Accept': 'application/json',
-                'Accept-Encoding': 'identity', 'Connection': 'close'})
+            method, payload, request_headers = self._wire_request(token, body)
+            conn.request(method, self.PATH, payload, request_headers)
             response = conn.getresponse()
             headers = response.getheaders()
             def values(name):

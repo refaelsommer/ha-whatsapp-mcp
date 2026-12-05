@@ -1790,3 +1790,10 @@ Prepared an unmounted private connection-health handler, keeping the ordinary MC
 maintenance gate intact. [Contract and validation status](ha-cloud-implementation-plan.md#private-connection-health-handler--prepared-unmounted).
 Native compile/tests, private startup/client wiring and complete phase-aware
 preflight remain unfinished. No live health scope or permission was added.
+
+
+Private health client source is now packaged, with explicit account/nonce/schema
+checks and real TLS local tests. See [client contract](ha-cloud-implementation-plan.md#private-connection-health-client--source-only).
+Next: verify actual Go-handler/Python-client interoperability, then private startup
+wiring without granting general MCP calls during maintenance. Named Docker native
+run `47491549465` passed both architectures.

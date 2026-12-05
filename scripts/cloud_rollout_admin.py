@@ -13,6 +13,7 @@ from cloud_rollout_consent import RolloutConsent
 from cloud_rollout_executor import MaintenanceApproval, RolloutExecutor
 from cloud_rollout_journal import identifier
 from cloud_standby_dispatch import StandbyDispatch
+from cloud_backup_operation import ApprovedBackupOperation
 
 
 class AdminRolloutError(ValueError):
@@ -20,7 +21,7 @@ class AdminRolloutError(ValueError):
 
 
 class RolloutAdminController:
-    def __init__(self, journal, approval, adapter, consent, *, clock, inspection=None, standby=None, standby_check=None):
+    def __init__(self, journal, approval, adapter, consent, *, clock, inspection=None, standby=None, standby_check=None, backup_operation=None):
         if (type(approval) is not MaintenanceApproval or type(consent) is not RolloutConsent
                 or consent.journal is not journal or approval.plan_fingerprint != journal.fingerprint):
             raise AdminRolloutError('Setup controller unavailable')
@@ -33,6 +34,10 @@ class RolloutAdminController:
         if standby_check is not None and (standby is None or not callable(standby_check)):
             raise AdminRolloutError('Invalid standby readiness provider')
         self._standby_check = standby_check
+        if backup_operation is not None and (type(backup_operation) is not ApprovedBackupOperation
+                or backup_operation.consent is not consent or backup_operation.approval != approval):
+            raise AdminRolloutError('Invalid backup review provider')
+        self._backup_operation = backup_operation
         self._standby = dict(standby) if standby is not None else None
         self._inspection,self._clock=inspection,clock
         self.journal, self.approval, self.consent = journal, approval, consent
@@ -125,16 +130,22 @@ class RolloutAdminController:
         """
         self._actor(actor_id)
         self._request(request)
-        if action not in ('approve','revoke','advance','reconcile','standby'):
+        if action not in ('approve','revoke','advance','reconcile','standby','backup_review'):
             raise AdminRolloutError('Setup request unavailable')
         try:
             with self.journal.lock:
+                if (action in ('advance','reconcile','standby') and self._backup_operation is not None
+                        and self._backup_operation.status()['state']=='running'):
+                    return dict(result='backup_review_in_progress',status=self._status())
                 if action == 'approve':
                     self.consent.record(self.approval, actor_id=actor_id)
                     result = 'consent_recorded'
                 elif action == 'revoke':
                     self.consent.revoke(self.approval.approval_id, actor_id=actor_id)
                     result = 'consent_revoked'
+                elif action == 'backup_review':
+                    if self._backup_operation is None:raise AdminRolloutError('Backup review unavailable')
+                    result = 'backup_review_' + self._backup_operation.start()['state']
                 elif action == 'standby':
                     if self._standby is None:raise AdminRolloutError('Standby providers unavailable')
                     if not self.consent.is_active(self.approval):
@@ -158,6 +169,11 @@ class RolloutAdminController:
                 return dict(result=result,status=self._status())
         except Exception:
             raise AdminRolloutError('Setup action unavailable; inspect persisted status before retrying') from None
+
+    def backup_status(self, *, actor_id):
+        self._actor(actor_id)
+        if self._backup_operation is None:raise AdminRolloutError('Backup review unavailable')
+        return self._backup_operation.status()
 
     def standby_status(self, *, actor_id):
         """Read-only remote reconciliation; retained state is not a barrier grant."""

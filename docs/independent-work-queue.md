@@ -13,7 +13,8 @@ no questions or blocked status while independent work remains.
   architectures; neither establishes the new version-2 root provisioning cases.
   A dedicated root-private setup step now runs all eight setup tests with a
   runner-generated synthetic TLS fixture. Native run `47520495720` at `a158db7`
-  is in progress on both architectures; retain this handle until terminal results.
+  passed both architectures. Logs explicitly show all eight setup tests passing,
+  including all three new root-private version-2 recovery cases, without skips.
   Local focused regression: 17 tests, nine passes and eight root-only skips.
 - Published and registry-verified: accounts **0.1.36**, gateway **0.0.14**, frozen
   source `8e20563`; [artifact record](cloud-candidate-0.1.36.md). Not installed.
@@ -37,6 +38,19 @@ no questions or blocked status while independent work remains.
   `/tmp/wa-recovery-startup-full-suite.log`.
 
 ## Engineering and external dependencies
+
+The next source change connects a server-bound asynchronous backup-copy review
+to the HA operator lifecycle and owner-only `backup_review` command, with admin
+`backup_status`. Consent expiry/revocation cancels acquisition; shutdown joins
+the real worker before closing the journal. Duplicate starts do not repeat the
+read, and advance/reconcile/standby are held while it runs. Reviewed backup slug,
+installed versions and account bindings must match the proposal. Local operation,
+controller and packaging checks: 21 passes. Native integration validation pending.
+No credentials enter browser arguments or public status. Success remains
+historical copy evidence with recovery/execution flags false. The private result
+is memory-only; restart never resumes acquisition or assumes prior success.
+Remaining integration: panel controls, trusted startup configuration provisioning,
+fresh final preflight and production acceptance. This does not enable rollout.
 
 The final trusted recovery/preflight composition and executable setup activation
 are still unfinished. The existing source includes authenticated review UI,

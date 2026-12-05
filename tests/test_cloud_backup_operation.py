@@ -1,0 +1,118 @@
+import copy
+from pathlib import Path
+import sys
+import threading
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
+from cloud_backup_operation import ApprovedBackupOperation
+from cloud_approved_recovery import ApprovedRecoveryCollection
+import test_cloud_rollout_admin as admin_fixture
+
+
+class BackupOperationTests(unittest.TestCase):
+    def setUp(self):
+        self.fixture=admin_fixture.AdminControllerTests();self.fixture.setUp()
+        self.addCleanup(self.fixture.doCleanups)
+        f=self.fixture
+        # This fake source is never invoked; acquisition is replaced below.
+        self.source=object.__new__(ApprovedRecoveryCollection)
+        self.source._dispatches={r:SimpleNamespace(consent=f.consent,approval=f.approval)
+                                  for r in f.bindings}
+        self.arguments=dict(token='private-token',backup_slug=f.approval.recovery_reference,
+            bindings={r:dict(slug=value['slug'],version=f.snapshot['components'][r]['installed_version'])
+                      for r,value in f.bindings.items()},directory='/private',location=None,
+            created_after=1,created_before=2,password='private-password')
+        self.operation=ApprovedBackupOperation(self.source,f.consent,f.approval,**self.arguments)
+        self.addCleanup(self.operation.close)
+        self.result=dict(result='backup_copy_read_verified',temporary_copy_removed=True,
+            execution_authorized=False,recovery_verified=False,archive_sha256='a'*64)
+
+    def approve(self):self.fixture.call('approve')
+
+    def test_owner_consent_required_and_retries_do_not_repeat_acquisition(self):
+        entered=threading.Event();release=threading.Event();self.addCleanup(release.set)
+        def acquire(**kwargs):
+            entered.set();self.assertTrue(release.wait(3));return self.result
+        with patch('cloud_backup_operation.acquire_approved_backup_review',side_effect=acquire) as call:
+            with self.assertRaises(ValueError):self.operation.start()
+            call.assert_not_called();self.approve()
+            self.assertEqual(self.operation.start()['state'],'running')
+            self.assertTrue(entered.wait(3))
+            self.assertEqual(self.operation.start()['state'],'running')
+            self.fixture.controller._backup_operation=self.operation
+            for action in ('advance','reconcile','standby'):
+                self.assertEqual(self.fixture.call(action)['result'],'backup_review_in_progress')
+            self.assertEqual(self.fixture.adapter.calls,[])
+            release.set();self.assertTrue(self.operation._finished.wait(3))
+            self.assertEqual(self.operation.start()['state'],'verified_copy')
+            self.assertEqual(call.call_count,1)
+        self.assertNotIn('private',str(self.operation.status()))
+        record=self.operation.private_record();record['archive_sha256']='changed'
+        self.assertEqual(self.operation.private_record()['archive_sha256'],'a'*64)
+        self.assertIsNone(self.operation._arguments)
+
+    def test_revocation_or_expiry_cancels_and_discards_result(self):
+        for mode in ('revoke','expiry'):
+            with self.subTest(mode=mode):
+                # Each subcase needs separate consent and lifecycle state.
+                fixture=BackupOperationTests();fixture.setUp()
+                try:
+                    fixture.approve();entered=threading.Event()
+                    def acquire(**kwargs):
+                        entered.set();self.assertTrue(kwargs['stop'].wait(3));return fixture.result
+                    with patch('cloud_backup_operation.acquire_approved_backup_review',side_effect=acquire):
+                        fixture.operation.start();self.assertTrue(entered.wait(3))
+                        if mode=='revoke':fixture.fixture.call('revoke')
+                        else:fixture.fixture.now[0]=1500
+                        self.assertTrue(fixture.operation._finished.wait(3))
+                    self.assertEqual(fixture.operation.status()['state'],'cancelled')
+                    with self.assertRaises(ValueError):fixture.operation.private_record()
+                finally:fixture.doCleanups()
+
+    def test_close_waits_for_actual_cleanup_before_return(self):
+        self.approve();entered=threading.Event();cleanup=threading.Event();closed=threading.Event()
+        self.addCleanup(cleanup.set)
+        def acquire(**kwargs):
+            entered.set();self.assertTrue(kwargs['stop'].wait(3))
+            self.assertTrue(cleanup.wait(3));return self.result
+        with patch('cloud_backup_operation.acquire_approved_backup_review',side_effect=acquire):
+            self.operation.start();self.assertTrue(entered.wait(3))
+            closer=threading.Thread(target=lambda:(self.operation.close(),closed.set()))
+            closer.start()
+            self.assertFalse(closed.wait(.1))
+            cleanup.set();self.assertTrue(closed.wait(3));closer.join()
+        self.assertEqual(self.operation.status()['state'],'cancelled')
+        with self.assertRaises(ValueError):self.operation.start()
+        self.assertFalse(self.operation._worker.is_alive())
+        self.assertFalse(self.operation._monitor.is_alive())
+
+    def test_failure_is_redacted_and_not_retried(self):
+        self.approve()
+        with patch('cloud_backup_operation.acquire_approved_backup_review',side_effect=ValueError('private-password')) as call:
+            self.operation.start();self.assertTrue(self.operation._finished.wait(3))
+            self.assertEqual(self.operation.start()['state'],'failed')
+            self.assertEqual(call.call_count,1)
+        self.assertNotIn('private',str(self.operation.status()))
+        with self.assertRaises(ValueError):self.operation.private_record()
+
+    def test_reviewed_backup_identity_and_versions_cannot_be_substituted(self):
+        for field in ('backup_slug','bindings'):
+            args=copy.deepcopy(self.arguments)
+            if field=='backup_slug':args[field]='unreviewed'
+            else:args[field]['person-a']['version']='unreviewed'
+            with self.assertRaises(ValueError):
+                ApprovedBackupOperation(self.source,self.fixture.consent,self.fixture.approval,**args)
+
+    def test_controller_starts_bound_job_and_status_exposes_no_record(self):
+        self.fixture.controller._backup_operation=self.operation
+        with self.assertRaises(ValueError):self.fixture.call('backup_review')
+        self.approve()
+        with patch('cloud_backup_operation.acquire_approved_backup_review',return_value=self.result):
+            self.assertEqual(self.fixture.call('backup_review')['result'],'backup_review_running')
+            self.assertTrue(self.operation._finished.wait(3))
+        self.assertEqual(self.fixture.controller.backup_status(actor_id='server_admin')['state'],'verified_copy')
+        with self.assertRaises(ValueError):
+            self.fixture.call('backup_review',dict(self.fixture.request,password='injected'))

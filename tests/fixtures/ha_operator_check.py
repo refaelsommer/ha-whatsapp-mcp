@@ -180,6 +180,34 @@ async def check_operator(hass, snapshot, bindings):
                 else:raise AssertionError('Competing combined recovery configuration accepted')
                 loader.assert_not_called()
         print('HA operator recovery: combined setup loader bound to preservation profiles, competing sources rejected before load PASS')
+        backup_configuration=dict(token='synthetic-token',password='synthetic-password',
+            backup_slug=approval.recovery_reference,location=None,created_after=1,created_before=2,
+            bindings={role:dict(slug=value['slug'],version=snapshot['components'][role]['installed_version'])
+                      for role,value in bindings.items()})
+        state=await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(
+            **dict(recovery_args,journal_directory=root/'backup-operation-journal',backup_configuration=backup_configuration)))
+        try:
+            assert state.backup_operation.source is state.recovery_source
+            request=dict(plan_fingerprint=state.journal.fingerprint,approval_id=approval.approval_id)
+            def action(name):return state.controller.dispatch(name,request,actor_id='fixture')
+            try:await hass.async_add_executor_job(action,'backup_review')
+            except ValueError:pass
+            else:raise AssertionError('Backup review started without consent')
+            await hass.async_add_executor_job(action,'approve')
+            with patch('cloud_backup_operation.acquire_approved_backup_review',return_value=dict(
+                    result='backup_copy_read_verified',temporary_copy_removed=True,
+                    execution_authorized=False,recovery_verified=False)) as acquired:
+                report=await hass.async_add_executor_job(action,'backup_review')
+                assert report['result']=='backup_review_running'
+                assert await hass.async_add_executor_job(state.backup_operation._finished.wait,5)
+                assert state.controller.backup_status(actor_id='fixture')['state']=='verified_copy'
+                await hass.async_add_executor_job(action,'backup_review')
+                assert acquired.call_count==1
+            await hass.async_add_executor_job(action,'revoke')
+        finally:await hass.async_add_executor_job(state.close)
+        assert not state.backup_operation._worker.is_alive()
+        assert not state.backup_operation._monitor.is_alive()
+        print('HA operator backup review: bound asynchronous acquisition, consent, retry and shutdown ownership PASS')
         # The executor may start after the caller changes its input mapping.
         # Manager admission must freeze the reviewed identities before yielding.
         entered_device=asyncio.Event();release_device=threading.Event()

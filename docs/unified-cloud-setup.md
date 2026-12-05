@@ -1058,3 +1058,38 @@ This removes duplicate manual recovery configuration from trusted startup. It
 still requires approved standby bindings and does not activate the disabled
 review bootstrap, create an approval, discover an account or read its messages.
 The source remains an uninstalled operator candidate until separately reviewed.
+
+## Asynchronous backup-copy review (uninstalled source)
+
+Trusted operator startup may supply `backup_configuration` only together with
+the approved recovery source. Its exact fields are `token`, `backup_slug`,
+`bindings`, `location`, `created_after`, `created_before`, and `password`.
+Keep this mapping private; never put it in browser requests, logs or Git.
+The staging directory comes from the existing operator binding. `backup_slug`
+must equal the approval's recovery reference, and `bindings` must map all three
+roles to their exact reviewed installed `slug` and `version`. First-install
+proposals with missing components cannot use this existing-installation path.
+
+The candidate HA bridge exposes owner-only `whatsapp_cloud_setup/backup_review`
+with only the existing `plan_fingerprint` and `approval_id` request fields.
+It requires active durable consent and an unchanged pending installation plan.
+It starts one bounded worker and returns immediately. Repeating the command
+returns the existing operation state; it does not start another download.
+Administrators can read `whatsapp_cloud_setup/backup_status` with no extra
+arguments. Status contains only `state`, `execution_authorized: false`,
+`recovery_verified: false`, and `restart_requires_review: true`.
+States are `idle`, `running`, `verified_copy`, `cancelled`, or `failed`.
+
+Consent revocation/expiry signals cancellation. Operator shutdown waits for the
+actual acquisition and staging cleanup before closing its journal. Upgrade,
+reconciliation and standby commands return `backup_review_in_progress` while
+the review runs; revocation remains available. A failed/cancelled operation is
+not automatically retried. Restart does not resume a download or retain a
+successful evidence record; another explicit review is required. The private
+record is available only to trusted in-process code and is historical integrity
+evidence, not a recovery certificate or permission to install an update.
+
+Panel controls, provisioning this optional private startup configuration and
+final fresh preflight composition remain pending. These commands are not Dot
+tools and do not change WhatsApp access. The installed HA instances do not yet
+expose this candidate implementation.

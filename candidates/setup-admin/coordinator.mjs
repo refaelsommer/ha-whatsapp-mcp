@@ -6,7 +6,7 @@ const RESULTS = new Set(['consent_recorded', 'consent_revoked', 'maintenance_app
   'installation_observations_complete', 'operation_requires_review', 'operation_status_unavailable',
   'operation_running', 'operation_succeeded', 'operation_failed', 'operation_outcome_unknown',
   'operation_submitted', 'reconciliation_not_applicable', 'reconciliation_evidence_unavailable',
-  'target_observation_reconciled', 'standby_requests_recorded', 'standby_requires_review']);
+  'target_observation_reconciled', 'standby_requests_recorded', 'standby_requires_review', 'backup_review_in_progress']);
 const STATUS = ['plan_fingerprint', 'approval_id', 'starts', 'expires', 'maintenance_enabled', 'consent_active',
   'standby_available', 'components', 'installation_observations_complete', 'cloud_acceptance_verified'];
 const keys = (v, names) => v !== null && typeof v === 'object' && !Array.isArray(v)

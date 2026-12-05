@@ -10,6 +10,7 @@ from functools import partial
 import time
 
 from cloud_backup_acquisition import reconcile_backup_staging
+from cloud_backup_operation import ApprovedBackupOperation
 from cloud_approved_recovery import ApprovedRecoveryCollection
 from cloud_operator_recovery_config import load_operator_recovery_configuration
 from cloud_setup_recovery import load_setup_recovery
@@ -32,14 +33,16 @@ import ha_bridge
 
 
 class OperatorState:
-    def __init__(self, journal, controller, callbacks=None, recovery_source=None):
+    def __init__(self, journal, controller, callbacks=None, recovery_source=None, backup_operation=None):
         self.journal, self.controller, self.callbacks = journal, controller, callbacks
         self.recovery_source = recovery_source
+        self.backup_operation = backup_operation
 
     def start(self):
         if self.callbacks is not None:self.callbacks.start()
 
     def close(self):
+        if self.backup_operation is not None:self.backup_operation.close()
         if self.callbacks is not None:self.callbacks.close()
         self.journal.close()
 
@@ -48,7 +51,7 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot=None, 
                         platform, approval, request=None, observe, preflight, clock=time.time, inspection=None,
                         standby_bindings=None, standby_callbacks=None, standby_callback_directory=None, standby_clients=None, standby_private_directory=None, supervisor_directory=None,
                         recovery_clients=None, recovery_preservation=None, recovery_directory=None, recovery_setup_directory=None,
-                        recovery_reviewed=None, recovery_other_tokens=None, recovery_device_jids=None, recovery_digest=None, saved_plan_directory=None,
+                        recovery_reviewed=None, recovery_other_tokens=None, recovery_device_jids=None, recovery_digest=None, saved_plan_directory=None, backup_configuration=None,
                         inspection_configuration=None, inspection_directory=None, inspection_digest=None):
     """Trusted initializer; optional explicit parent identity reads, never writes."""
     journal = None
@@ -137,9 +140,17 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot=None, 
                 expected_device_jids=recovery_device_jids)
         callbacks = None if standby_callbacks is None else StandbyCallbacks(
             journal_directory,approval,standby_bindings,standby_callbacks,clock=clock)
+        backup_operation = None
+        if backup_configuration is not None:
+            if (recovery_source is None or type(backup_configuration) is not dict
+                    or set(backup_configuration) != {'token','backup_slug','bindings','location',
+                        'created_after','created_before','password'}):raise ValueError('Invalid backup configuration')
+            backup_operation = ApprovedBackupOperation(recovery_source,consent,approval,
+                directory=staging_directory,**copy.deepcopy(backup_configuration))
         controller = RolloutAdminController(journal, approval, adapter, consent, clock=clock,
-                                           inspection=inspection,standby=standby,standby_check=None if callbacks is None else callbacks.check)
-        return OperatorState(journal, controller, callbacks, recovery_source)
+                                           inspection=inspection,standby=standby,standby_check=None if callbacks is None else callbacks.check,
+                                           backup_operation=backup_operation)
+        return OperatorState(journal, controller, callbacks, recovery_source, backup_operation)
     except Exception:
         if journal is not None:
             journal.close()
@@ -195,7 +206,7 @@ class OperatorManager:
         if self._stopping:
             raise ValueError('Operator is stopping')
         frozen = dict(bindings)
-        for key in ('snapshot', 'bindings', 'inspection_configuration', 'recovery_device_jids'):
+        for key in ('snapshot', 'bindings', 'inspection_configuration', 'recovery_device_jids', 'backup_configuration'):
             if key in frozen:
                 frozen[key] = copy.deepcopy(frozen[key])
         if frozen.get('recovery_clients') is not None:

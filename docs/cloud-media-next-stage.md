@@ -640,5 +640,5 @@ inconclusive. Socket pathnames do not exempt regular deleted-open descriptors.
 No contents, private filenames or credentials are read or emitted, and the audit
 never deletes or repairs anything. Ten local tests pass with one Linux-only skip.
 The real Linux duplicated/unlinked descriptor test now includes ledger storage and
-runs in native CI under UID/GID 65532 for both architectures; new results are
-pending. These are synthetic fixtures, not physical Pi/HA cleanup evidence.
+passed in native CI `47515969873` at `b1034ac` under UID/GID 65532 on
+both architectures. These are synthetic fixtures, not physical Pi/HA cleanup evidence.

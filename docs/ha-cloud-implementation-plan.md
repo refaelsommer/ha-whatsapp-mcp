@@ -85,11 +85,16 @@ sections and linked implementation documents.
   `47515432056`; composed real source/encrypted archive/acquisition worker:
   `47515710328`; both architectures passed. These remain synthetic fixtures.
 - Payload-auditor exact ledger exclusions and real deleted-open handles:
-  `47515969873` at `b1034ac`, native validation is still running.
+  `47515969873` at `b1034ac`, both architectures passed under UID/GID 65532.
 
-These targeted results are not a current-head full-suite claim. The published
-runtime's earlier full suite and native evidence remain tied to its frozen source,
-not to later commits.
+- Full local suite at `8e20563`: 1,145 tests, 1,065 passed and 80 platform
+  skips, exit zero. Native candidate validation `47516331028` uses frozen source
+  `8e20563efaba2f77f186faee618eeaa1702a69d2`, reactions and large-payload
+  checks enabled. Both PostgreSQL reaction jobs passed; architecture integration
+  jobs remain in progress. No new candidate has been published or installed.
+
+The published runtime's earlier evidence remains tied to its frozen source.
+Synthetic 2 GB storage tests do not establish cloud/Pi transfer acceptance.
 
 ### Next independent work and external gates
 

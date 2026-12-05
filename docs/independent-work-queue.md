@@ -2762,5 +2762,15 @@ The auditor no longer skips the entire media ledger tree. Exact known metadata
 (including archive configuration) is retained; unexpected ledger payload files and
 open-deleted handles are detected. Reserved socket/type mismatches and metadata
 symlinks are inconclusive. Ten local tests pass, one Linux skip. Native runtime-UID
-execution now includes the expanded real descriptor lifecycle test; pending.
+execution passed the expanded real descriptor lifecycle test on both architectures
+in `47515969873` at `b1034ac`.
 Physical Pi/gateway/HA inspection and final cleanup/preflight binding remain open.
+
+
+### Current full validation checkpoint
+
+The full local suite at `8e20563` passed: 1,145 tests, 1,065 passes and 80
+platform skips. Frozen-source candidate run `47516331028` has reactions and
+large-payload checks enabled. Both PostgreSQL reaction jobs passed; architecture
+integration jobs remain running. Publication, installation and live acceptance
+are separate gates. All Home Assistant notifications remain disabled.

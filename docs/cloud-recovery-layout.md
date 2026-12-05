@@ -599,5 +599,6 @@ actual restoration, or complete production recovery certification.
 The separate payload auditor now excludes only exact known configuration, socket
 and ledger paths rather than the entire ledger subtree. Unexpected named or
 unlinked files within that subtree must be reported. Its Linux descriptor test is
-being added to the native runtime-UID suite. This improves future cleanup evidence;
+verified in native runtime-UID run `47515969873` on both architectures.
+This improves future cleanup evidence;
 no physical live Pi audit or new cleanup certification has been performed.

@@ -7,6 +7,16 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Integrated synthetic replacement flow now covers all three roles using real
+  private journal/consent, parent identity protocol, callback TLS listeners,
+  phase-bound preparation and durable dispatch/reconciliation. Each replacement
+  sends once despite a retry; held evidence is denied after revocation. The
+  17-test authorization module passed. Image/archive continuity is explicitly
+  stubbed in this composition fixture, so it proves the control path only, not
+  live HA replacement, archive integrity or complete rollout acceptance.
+- Callback handoff native run `47525443820` at `92f8493` passed ARM64 and AMD64.
+  Both logs confirm listener retention/new-intent requirements and rejection of
+  in-flight old-reader results: `/tmp/wa-callback-handoff-native-pass.log`.
 - Closed a preservation gap in composed continuity: fresh configuration digests
   now must match the approved journal for all three components, in addition to
   the existing account-file/backup checks. Replacement preparation requires that

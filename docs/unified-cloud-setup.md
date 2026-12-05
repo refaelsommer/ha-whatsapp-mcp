@@ -1251,6 +1251,13 @@ retry handling. A failed preparation requires inspection of existing state;
 do not rebind callbacks or reconstruct dispatchers to retry a possible write.
 This internal composition is not yet connected to the HA action or executor.
 
+The synthetic all-role control-path test exercises real journal consent, parent
+identity messages, TLS callback listeners, preparation, one standby dispatch,
+identical retry, reconciliation and fresh held evidence. It confirms revocation
+denial without contacting HA or WhatsApp. The fixture supplies the image/archive
+continuity result; it does not prove physical replacement or production backup
+recovery. Those remain separate acceptance requirements.
+
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.
 Pass the original `inspection_directory`/`inspection_digest` and the target

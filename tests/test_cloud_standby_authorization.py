@@ -231,6 +231,65 @@ class StandbyAuthorizationTests(unittest.TestCase):
         self.rpc.close()
         with self.assertRaises(StandbyAuthorizationError):self.rpc.replace_reader('e'*64,self.reader)
 
+    def test_prepared_replacement_dispatch_roundtrip_all_roles_without_duplicate_request(self):
+        from cloud_backup_operation import ApprovedBackupOperation
+        from cloud_approved_recovery import ApprovedRecoveryCollection
+        from cloud_operator_inspection_config import RolloutPhaseInspection
+        from test_cloud_rollout_executor import FakeHA
+        group,_,bindings=self.callback_group();self.addCleanup(group.close)
+        current={};clients={};authorizers={};operations={r:[] for r in COMPONENTS}
+        for role in COMPONENTS:
+            current[role]=ParentStandbyRequests(role,'a'*64,'c'*32,'o'*32,
+                lambda body,r=role:authorizers[r](body))
+            def transport(token,raw,r=role):
+                operations[r].append(json.loads(raw)['operation']);return current[r].call(token,raw)
+            clients[role]=StandbyClient(role,'a'*64,'c'*32,transport)
+            identity=clients[role].identity()
+            group._parents[role]=dict(profile_digest='a'*64,runtime_id=identity['runtime_id'],request=clients[role].request)
+        group.start();urls={r:'https://127.0.0.1:'+str(s.address[1])+StandbyAuthorizationTransport.PATH for r,_,s in group._servers}
+        def authorize(role,profile):
+            return StandbyAuthorizationClient(role,profile,bindings[role]['callback_token'],
+                StandbyAuthorizationTransport(urls[role],self.cert.read_text()),clock=lambda:self.now)
+        with self.journal.db:self.journal.db.execute('DELETE FROM standby_intents')
+        source=object.__new__(ApprovedRecoveryCollection);source._dispatches={}
+        for role in COMPONENTS:
+            authorizers[role]=authorize(role,'a'*64);client=clients[role]
+            sender=StandbyDispatch(self.journal,self.approval,self.consent,role,'a'*64,client._runtime,client.request)
+            self.assertEqual(sender.dispatch()['phase'],'requested')
+            current[role].mark_held();self.assertEqual(sender.reconcile()['phase'],'held')
+            source._dispatches[role]=sender
+        backup=object.__new__(ApprovedBackupOperation)
+        backup.source=source;backup.consent=self.consent;backup.approval=self.approval
+        backup.private_record=Mock(return_value={'private':'previously verified fixture backup'})
+        # This test isolates the real identity/callback/dispatch composition.
+        # Image and archive verification have their own provider tests.
+        inspection=object.__new__(RolloutPhaseInspection);inspection._journal=self.journal
+        inspection._before=dict(expected_profiles=dict.fromkeys(COMPONENTS,'a'*64))
+        inspection._after=dict(expected_profiles=dict.fromkeys(COMPONENTS,'b'*64))
+        evidence=dict(backup_metadata_continuity_verified=True,backup_maintenance_baseline_matched=True,
+            reviewed_configuration_preserved=True,execution_authorized=False)
+        backend=FakeHA(self.journal,[self.now])
+        with patch.object(inspection,'inspect_backup_continuity',return_value=evidence):
+            for role in COMPONENTS:
+                slug=self.journal.spec['bindings'][role]['slug']
+                self.journal.claim(role,backend.observe(slug)['observation'])
+                self.journal.record_job(role,'replacement_'+role)
+                self.journal.record_result(role,'replacement_'+role,'succeeded')
+                current[role]=ParentStandbyRequests(role,'b'*64,'c'*32,'o'*32,
+                    lambda body,r=role:authorizers[r](body))
+                authorizers[role]=authorize(role,'b'*64)
+                sender=inspection.prepare_replacement_standby(backup,clients[role],group,'fixture-token')
+                self.assertFalse(current[role].event.is_set());self.assertIsNone(sender._row())
+                self.assertEqual(sender.dispatch()['phase'],'requested')
+                self.assertEqual(sender.dispatch()['result'],'standby_intent_exists')
+                self.assertEqual(operations[role].count('standby'),2)  # Original plus replacement, once each.
+                current[role].mark_held();self.assertEqual(sender.reconcile()['phase'],'held')
+                self.assertEqual(sender.observe_approved_hold()['runtime_id'],sender.runtime)
+                backend.current[role]=self.journal.expected[role]['after']
+                self.journal.verify(role,backend.observe(slug)['observation'])
+        self.consent.revoke(self.approval.approval_id,actor_id='owner')
+        with self.assertRaises(ValueError):sender.observe_approved_hold()
+
     def test_callback_group_partial_startup_is_still_owned_until_closed(self):
         group,_,_=self.callback_group();servers=[Mock(),Mock()]
         servers[1].start.side_effect=RuntimeError('fixture bind failure')

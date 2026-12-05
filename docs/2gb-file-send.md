@@ -18,6 +18,8 @@ Drive inspection and physical HA payload cleanup remain unverified.
 
 Person A also delivered exactly 2,000,000,000 bytes. Google acknowledged the final upload, the account endpoint returned a WhatsApp receipt and confirmed Drive deletion, and the recipient screenshot showed the 2 GB document. Physical HA storage was not independently inspected. Person B size testing concluded at 100 MB as requested.
 
+Dot reported fixture SHA-256 `f87f0b02f90a36ee4c4b7a81a370d2e7165159e63630646b6856d6a0c75f1549`. The cloud-only transfer took approximately 44 minutes including interruptions, recovery within the same resumable upload session, and delivery. Google returned HTTP 200, and one commit produced one WhatsApp receipt. Dot verified removal of its generated fixture and temporary session artifacts.
+
 ## Earlier implementation and checks
 
 - HA reports A/B 0.1.30 and gateway 0.0.8 started. Both accounts allow sends;

@@ -16,7 +16,7 @@ The new app must also let Dot read observed emoji reactions on an individual app
 - [ ] Bind cloud requests to an authorized account on a shared tunnel. Verify both original identities independently with Dot before retiring either legacy route.
 - [ ] After owner acceptance and rollback review, retire the old apps and redundant tunnel. Publish installation, upgrade, rollback and account-onboarding instructions with generic names.
 
-The single-app source candidate now connects the registry, worker supervisor and ingress dashboard. The admin form allocates an account and opens its worker-specific pairing URL. A Linux test with two synthetic processes passed separate UID/directory checks and confirmed that restarting one left the other running. HA ingress and real WhatsApp pairing have passed. Production migration remains pending.
+The single-app source candidate now connects the registry, worker supervisor and ingress dashboard. The admin form allocates an account and opens its worker-specific pairing URL. A Linux test with two synthetic processes passed separate UID/directory checks and confirmed that restarting one left the other running. HA ingress and real WhatsApp pairing passed. Both original sessions are now running in the combined app. See [cutover verification](#two-account-cutover-verification).
 
 ### Documentation required for cutover
 
@@ -24,7 +24,7 @@ The single-app source candidate now connects the registry, worker supervisor and
 - [ ] Update the Dot operating guide, workspace connection instructions, tool reference, invocation and file-transfer guides using the names, schemas and permissions actually discovered through the shared plugin. Cover account selection, account-local AUTO aliases and approvals, reaction reads, polls, text, edits, media, Drive receipts, cleanup and retry handling wherever enabled.
 - [ ] Replace superseded production instructions across the repository. Label retained pilot evidence and rollback procedures with their applicable deployment. Verify links and give a fresh Dot the documented setup prompt to discover both accounts and demonstrate account isolation before declaring the instructions complete.
 
-The installed three-app deployment remains the production system during development. New accounts are not additional HA apps. The earlier optional Supervisor-worker-slot design is superseded.
+The combined app now runs both original sessions. The legacy apps remain installed for rollback. New accounts are not additional HA apps. The earlier optional Supervisor-worker-slot design is superseded.
 
 The installable dashboard preview is in `whatsapp_mcp/`. For upgrades from the two-account setup, enable `reserve_existing_accounts` before adding a test account. New installations can allocate all ten slots immediately.
 
@@ -32,7 +32,7 @@ Dashboard preview 0.0.1 was installed and started alongside the existing apps wi
 
 An offline restore helper stages a checkpointed session in a private directory using the expected backup SHA-256 and independently identified device. A disposable SQLite fixture verified exact-byte restoration, rejection of the wrong device or digest, refusal to overwrite an existing restore, and rejection of WAL sidecars. This covers the session database only. The initial HA backup passed archive integrity checks for both account apps, the gateway and the replacement app. Offline recovery of each account database with its transaction log passed SQLite integrity checks and yielded one paired-device record per account. Keep the downloaded backup private. Take a fresh checkpoint at each actual cutover.
 
-HA is running replacement app 0.0.10. Both packaged architecture checks passed for this release. A temporary third slot paired by QR as an additional linked device on an existing WhatsApp account. Its dashboard showed Logged in before and after an HA app restart without another scan. The disposable dashboard test also verified that deletion frees the slot for reuse. To retire a real test device, log out that specific device from WhatsApp Linked Devices, then remove its local account in the HA dashboard. Production migration and Dot verification through the shared tunnel remain pending.
+During the onboarding rehearsal, HA ran replacement app 0.0.10. Both packaged architecture checks passed for this release. A temporary third slot paired by QR as an additional linked device on an existing WhatsApp account. Its dashboard showed Logged in before and after an HA app restart without another scan. The disposable dashboard test also verified that deletion frees the slot for reuse. To retire a real test device, log out that specific device from WhatsApp Linked Devices, then remove its local account in the HA dashboard. The later production cutover is recorded below. Dot verification through the shared tunnel remains pending.
 
 The shared catalog candidate uses account-qualified tool names such as `person_a__list_messages`. Discovery preserves each upstream input schema and filters by an explicit server-side account grant. A synthetic test verified that unqualified, unbound, and conflicting account calls reach no worker and that the same allowed operation reaches the selected account. The transport and listener are described below. Dot acceptance on the shared tunnel is pending.
 
@@ -54,7 +54,7 @@ With an authorized local operator shell and access to an offline copy of one sou
 python3 /app/single/stage_account.py person-a /private/source-data /data/session-staging < /private/expected-device.txt > /private/cutover.json
 ```
 
-The operator environment must supply the stopped source files. The installed dashboard has no mount into a sibling app’s private data. A rehearsal with the first account’s earlier backup passed this combined staging operation. Live Pi-to-Pi staging is pending.
+The operator environment must supply the stopped source files. The installed dashboard has no mount into a sibling app’s private data. A rehearsal with the first account’s earlier backup passed this combined staging operation. Both production sessions were subsequently staged on the Pi.
 
 ### Stage a backup inside the replacement app
 
@@ -82,7 +82,7 @@ The single-app candidate accepts an optional private `worker_cloud_policies` JSO
 
 A shared route containing only `ref` and `tools` selects the local worker with that reference. It requires a matching private worker policy. Before sending the scoped bearer, the gateway checks Linux socket ownership for the exact connected peer against the worker's assigned UID. Requests go to `/cloud/mcp`. Existing TLS routes to separate apps remain available during a one-account-at-a-time migration.
 
-The dashboard uses the same worker-identity check before requesting login health or a pairing QR. A [Linux routing test](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47557600856) completed scoped discovery with the expected worker UID and rejected a listener owned by another slot before it received an HTTP request. Real phone pairing and independent cloud acceptance remain pending.
+The dashboard uses the same worker-identity check before requesting login health or a pairing QR. A [Linux routing test](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47557600856) completed scoped discovery with the expected worker UID and rejected a listener owned by another slot before it received an HTTP request. Real phone pairing passed in the onboarding rehearsal. Independent shared-plugin acceptance remains pending.
 
 The reaction-enabled single-app worker candidate accepts an optional `reaction_chats` array in an account’s private worker profile. Use exact canonical chat JIDs that the owner has approved for reaction observation. Both live events and history-sync reactions pass through this filter before storage. The default empty scope records none. Publishing `message_reactions` also requires its own native read grant and a shared-route tool binding. The released 0.0.2 image lacks the reaction extension.
 

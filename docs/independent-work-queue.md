@@ -14,6 +14,7 @@ no questions or blocked status while independent work remains.
   authority. Focused regression passed 54 tests; the 19-test inspection module
   was rerun after adding clock-regression checks. Final preflight adapter remains
   unfinished.
+  Source `b7cb9f4` is pushed; native validation is running as `47526798451`.
 - Native run `47526439312` at `a176f1b` failed with the same unmocked synthetic
   provider initialization issue as `47526227506`, before readiness validation
   completed. It does not establish a native pass. Corrected run `47526600500`

@@ -5831,3 +5831,24 @@ than relying on a bare external module. The real HA WebSocket fixture tests conf
 unconfigured inspection, administrator/member access, argument rejection and
 no provider execution for rejected callers. Existing operator shutdown draining
 also covers this command. No live HA command or plugin was registered.
+
+### Client coordination for fresh inspection
+
+The setup coordinator now exposes `inspect()` as its seventh fixed command. A
+current proposal review is required before sending it, but owner/write permission
+is not required. It sends only the fixed command type. The server summary now
+includes the bound `plan_fingerprint` and returns components in canonical Person
+A, Person B, gateway order. The coordinator rejects a different fingerprint,
+noncanonical roles, unexpected fields, stale/future timestamps and any claim of
+execution or cloud-acceptance authority. Browser clock disagreement fails closed;
+it is not a reason to bypass the server's independent freshness checks.
+
+Inspection returns a copied summary without changing the reviewed approval state.
+It cannot clear the existing client write lock after a lost/uncertain write, even
+after a fresh review. No retries or automatic inspection calls were added. The
+visual panel still needs an explicit inspection control/display and visual QA;
+this change exposes the client method without claiming that UI work is complete.
+
+Nine Node coordinator tests and seven Python admin tests pass locally. Native CI
+now runs both sides alongside real HA WebSocket and packaged lifecycle tests;
+verification of this revision is pending. No live HA or plugin changes occurred.

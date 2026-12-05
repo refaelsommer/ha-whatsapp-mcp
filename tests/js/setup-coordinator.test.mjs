@@ -49,3 +49,33 @@ test('close suppresses late results and concurrent calls do not duplicate', asyn
   const pending=c.review(); await Promise.resolve(); await assert.rejects(c.review());
   c.close(); resolve(review()); await assert.rejects(pending); await assert.rejects(c.status()); assert.equal(calls,1);
 });
+function inspection() { return {result:'installation_inspection',plan_fingerprint:'a'.repeat(64),observed_at:1000,
+  components:roles.map(component=>({component,installed_version:'1.0.0',store_version:'1.0.1',available:true,configuration_matches_review:true})),
+  execution_authorized:false,cloud_acceptance_verified:false,fresh_execution_checks_required:true}; }
+
+test('inspection is an explicit read bound to a reviewed plan, without write permission', async()=>{
+  const calls=[];const source=inspection();
+  const c=client(async p=>{calls.push(p);return p.type.endsWith('/review')?review():source;},{canWrite:()=>false});
+  await assert.rejects(c.inspect());assert.equal(calls.length,0);
+  await c.review();const result=await c.inspect();result.components[0].configuration_matches_review=false;
+  assert.equal(source.components[0].configuration_matches_review,true);
+  await assert.rejects(c.approve());
+  assert.deepEqual(calls,[{type:'whatsapp_cloud_setup/review'},{type:'whatsapp_cloud_setup/inspect'}]);
+});
+test('inspection rejects stale, foreign, private and authority-promoting results',async()=>{
+  for(const mutate of [v=>v.observed_at=969,v=>v.observed_at=1001,v=>v.plan_fingerprint='b'.repeat(64),
+    v=>v.execution_authorized=true,v=>v.private='PRIVATE',v=>v.components.reverse()]){
+    const value=inspection();mutate(value);
+    const c=client(async p=>p.type.endsWith('/review')?review():value);
+    await c.review();await assert.rejects(c.inspect(),e=>!e.message.includes('PRIVATE'));
+    await assert.rejects(c.approve());
+  }
+});
+test('successful inspection does not clear uncertainty from an earlier write',async()=>{
+  const calls=[];const c=client(async p=>{calls.push(p.type);
+    if(p.type.endsWith('/review'))return review();
+    if(p.type.endsWith('/inspect'))return inspection();
+    throw Error('lost receipt');});
+  await c.review();await assert.rejects(c.advance());await c.review();await c.inspect();
+  await assert.rejects(c.advance());assert.equal(calls.filter(v=>v.endsWith('/advance')).length,1);
+});

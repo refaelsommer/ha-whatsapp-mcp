@@ -38,6 +38,22 @@ function validate(value, review = false) {
   }
   return JSON.parse(JSON.stringify(value));
 }
+function validateInspection(value, reviewed, clock) {
+  if (!keys(value, ['result', 'plan_fingerprint', 'observed_at', 'components', 'execution_authorized',
+    'cloud_acceptance_verified', 'fresh_execution_checks_required'])
+      || value.result !== 'installation_inspection' || value.plan_fingerprint !== reviewed.plan_fingerprint
+      || !Number.isSafeInteger(value.observed_at) || value.observed_at < 0 || !Number.isFinite(clock)
+      || !(0 <= clock - value.observed_at && clock - value.observed_at <= 30)
+      || value.execution_authorized !== false || value.cloud_acceptance_verified !== false
+      || value.fresh_execution_checks_required !== true || !Array.isArray(value.components)
+      || value.components.length !== ROLES.length) throw fail();
+  value.components.forEach((row, i) => {
+    if (!keys(row, ['component', 'installed_version', 'store_version', 'available', 'configuration_matches_review'])
+        || row.component !== ROLES[i] || !version(row.installed_version) || !version(row.store_version)
+        || typeof row.available !== 'boolean' || typeof row.configuration_matches_review !== 'boolean') throw fail();
+  });
+  return JSON.parse(JSON.stringify(value));
+}
 const samePlan = (a, b) => ['plan_fingerprint', 'approval_id', 'starts', 'expires'].every(k => a[k] === b[k]);
 
 export function createSetupCoordinator(callWS, { canRead, canWrite, now = () => Date.now() / 1000, timeoutMs = 30000 } = {}) {
@@ -45,7 +61,8 @@ export function createSetupCoordinator(callWS, { canRead, canWrite, now = () => 
       || typeof now !== 'function' || !Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > 30000) throw fail();
   let reviewed = null, busy = false, uncertain = false, closed = false;
   async function call(action) {
-    const write = !['review', 'status'].includes(action);
+    const write = !['review', 'status', 'inspect'].includes(action);
+    if (action === 'inspect' && !reviewed) throw fail();
     if (closed || busy || canRead() !== true || (write && (uncertain || canWrite() !== true || !reviewed))) throw fail();
     const bound = reviewed && { ...reviewed };
     if (write && action !== 'revoke') {
@@ -65,6 +82,7 @@ export function createSetupCoordinator(callWS, { canRead, canWrite, now = () => 
         new Promise((_, reject) => { timer = setTimeout(() => reject(fail()), timeoutMs); }),
       ]);
       if (closed || canRead() !== true || (write && canWrite() !== true)) throw fail();
+      if (action === 'inspect') return validateInspection(response, bound, now());
       if (write) {
         if (!keys(response, ['result', 'status']) || !RESULTS.has(response.result)) throw fail();
         const status = validate(response.status);
@@ -85,7 +103,7 @@ export function createSetupCoordinator(callWS, { canRead, canWrite, now = () => 
       throw fail();
     } finally { clearTimeout(timer); busy = false; }
   }
-  return Object.freeze({ review: () => call('review'), status: () => call('status'),
+  return Object.freeze({ review: () => call('review'), status: () => call('status'), inspect: () => call('inspect'),
     approve: () => call('approve'), revoke: () => call('revoke'), advance: () => call('advance'),
     reconcile: () => call('reconcile'), close: () => { closed = true; reviewed = null; } });
 }

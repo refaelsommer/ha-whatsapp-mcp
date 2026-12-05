@@ -1112,3 +1112,9 @@ or cloud-visible management method exists.
   provider/admin/bundle tests pass. Corrected native run `47472784708` passed
   real-WebSocket access and isolated packaging on amd64/arm64, exact source
   `a00b79d7bcbe2ad66c65d26f6bdaf7c1655d44ad`. No live registration.
+
+- [x] Bind coordinator inspection to the reviewed proposal and fresh canonical
+  server summary; preserve uncertain-write restrictions. Nine Node/seven admin
+  tests pass locally; native client/server validation pending.
+- [ ] Add the explicit inspection control/display to the setup panel and verify
+  it visually; do not represent the coordinator method alone as completed UI.

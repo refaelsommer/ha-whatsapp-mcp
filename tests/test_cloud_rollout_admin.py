@@ -51,6 +51,8 @@ class AdminControllerTests(unittest.TestCase):
         before=self.controller.status(actor_id='server_admin')
         result=self.controller.inspect(actor_id='server_admin')
         self.assertEqual(result['result'],'installation_inspection');self.assertEqual(len(result['components']),3)
+        self.assertEqual(result['plan_fingerprint'],self.journal.fingerprint)
+        self.assertEqual([r['component'] for r in result['components']],list(COMPONENTS))
         self.assertNotIn('PRIVATE',json.dumps(result));self.assertNotIn('configuration_digest',json.dumps(result))
         self.assertTrue(all(r['configuration_matches_review'] for r in result['components']))
         self.assertFalse(result['execution_authorized'])

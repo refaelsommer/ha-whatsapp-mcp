@@ -137,7 +137,9 @@ async def main():
                 await ws.close()
             ws = await connect(owner)
             assert not (await wire_call(ws,'approve',{'actor_id':'forged'}))['success']
-            assert not (await wire_call(ws,'review',{'secret':'PRIVATE'}))['success']
+            # Core schema errors may echo rejected client values; the PRIVATE
+            # sentinel is reserved for server-owned data in wire responses.
+            assert not (await wire_call(ws,'review',{'unexpected':'client_supplied_value'}))['success']
             assert not consent.is_active(approval) and not adapter.calls
             async def call(action):
                 return await wire_call(ws, action)

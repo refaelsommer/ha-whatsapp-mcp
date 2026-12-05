@@ -14,7 +14,8 @@ from dashboard import account_health
 def wait_for_database(path, worker):
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
-        assert worker.process.poll() is None, 'Packaged worker exited early'
+        if worker.process.poll() is not None:
+            raise AssertionError((path.parent / 'worker-test.log').read_text()[-2000:])
         if path.exists():
             with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)) as db:
                 if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
@@ -29,7 +30,11 @@ root = Path('/data')
 accounts = Accounts(root / 'registry')
 for idx, ref in enumerate(SLOTS):
     assert accounts.add(f'Disposable {idx}', f'package-{idx}') == ref
-workers = Workers(accounts, root / 'workers')
+# Only synthetic, unpaired accounts run in this network-isolated test.
+launcher = Path('/tmp/package-test-worker')
+launcher.write_text('#!/bin/sh\nexec /usr/local/bin/whatsapp-mcp 2>worker-test.log\n')
+launcher.chmod(0o755)
+workers = Workers(accounts, root / 'workers', binary=str(launcher))
 try:
     workers.reconcile()
     assert len({w.token for w in workers.running.values()}) == len(SLOTS)

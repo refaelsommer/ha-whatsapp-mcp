@@ -89,7 +89,8 @@ helpers rather than substitutes for the capabilities above.
       handling. Upstream poll creation is not an exactly-once job API.
 - [x] Synthetic `poll_results` scope test permits only the exact chat/poll and
       rejects missing or different sources. Independent live read acceptance remains open.
-- [ ] Test both accounts and obtain approval for concrete live poll fixtures.
+- [x] Person A live creation: on December 5 the owner confirmed that Dot created the multiple-selection shopping poll in the verified self-chat. No receipt ID was supplied.
+- [ ] Person B: Dot verified tool discovery and recipient-scope wording. A live send remains untested.
 - [ ] Give Dot actual discovered tool names and examples; no Mac Python allowlist dependency.
 
 ## Emojis, quoted replies and reactions

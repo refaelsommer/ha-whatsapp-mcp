@@ -1,0 +1,79 @@
+"""Loopback MCP endpoint for one explicitly configured tunnel principal."""
+import hmac
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+
+
+class CloudServer(ThreadingHTTPServer):
+    def __init__(self, port, token, catalog):
+        if not isinstance(token, str) or not token.isascii() or len(token) < 32 or any(c.isspace() for c in token):
+            raise ValueError('A private tunnel credential is required')
+        self.authorization = ('Bearer ' + token).encode()
+        self.catalog = catalog
+        super().__init__(('127.0.0.1', port), Handler)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def respond(self, status, body=None):
+        data = json.dumps(body).encode() if body is not None else b''
+        self.send_response(status)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        self.respond(405)
+
+    def do_POST(self):
+        if self.path != '/mcp':
+            return self.respond(404)
+        if self.headers.get('Origin') is not None:
+            return self.respond(403)
+        auth = self.headers.get('Authorization', '').encode()
+        if not hmac.compare_digest(auth, self.server.authorization):
+            return self.respond(401)
+        if self.headers.get_content_type() != 'application/json':
+            return self.respond(415)
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+            if not 0 < length <= 1024 * 1024:
+                return self.respond(413)
+            self.connection.settimeout(15)
+            req = json.loads(self.rfile.read(length))
+        except (ValueError, OSError, RecursionError):
+            return self.respond(400)
+        if not isinstance(req, dict) or req.get('jsonrpc') != '2.0' or not isinstance(req.get('method'), str):
+            return self.respond(400)
+        if 'id' not in req:
+            return self.respond(202)
+        identifier = req['id']
+        method = req['method']
+        params = req.get('params', {})
+        def error(code, message):
+            return self.respond(200, {'jsonrpc':'2.0', 'id':identifier, 'error':{'code':code, 'message':message}})
+        if not isinstance(params, dict):
+            return error(-32602, 'Invalid parameters')
+        try:
+            if method == 'initialize':
+                versions = ('2025-03-26', '2025-06-18', '2025-11-25')
+                requested = params.get('protocolVersion')
+                result = {'protocolVersion':requested if requested in versions else versions[-1],
+                          'capabilities':{'tools':{}}, 'serverInfo':{'name':'whatsapp-mcp','version':'0.0.1'}}
+            elif method == 'ping':
+                result = {}
+            elif method == 'tools/list':
+                result = {'tools': self.server.catalog.list_tools()}
+            elif method == 'tools/call':
+                result = self.server.catalog.call_tool(params.get('name'), params.get('arguments', {}))
+            else:
+                return error(-32601, 'Method not found')
+        except ValueError:
+            return error(-32602, 'Unknown or unauthorized account operation')
+        except (OSError, RuntimeError):
+            return error(-32603, 'Account service unavailable. Check status before retrying a write.')
+        self.respond(200, {'jsonrpc':'2.0', 'id':identifier, 'result':result})

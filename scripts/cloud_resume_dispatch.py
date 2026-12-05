@@ -53,10 +53,13 @@ class ResumeDispatch:
                     body={name:getattr(approval,name) for name in
                         ('approval_id','account','plan_fingerprint','profile_digest','runtime_id','maintenance_id','evidence_digest')}
                     body.update(operation='resume',request_id=claimed['request_id'],nonce=nonce)
-                    tick=_time(self._monotonic)
-                    response=self._request(body)
-                    elapsed=_time(self._monotonic)-tick
+                    # Pin expected identity before handing a mutable request to
+                    # transport code. A mutated request cannot redefine a receipt.
                     expected={key:value for key,value in body.items() if key!='operation'}
+                    tick=_time(self._monotonic)
+                    if not self.consent.is_active(approval):raise ValueError()
+                    response=self._request(dict(body))
+                    elapsed=_time(self._monotonic)-tick
                     if (not 0<=elapsed<=5 or type(response) is not dict
                             or set(response)!=set(expected)|{'protocol','phase','workers_started','cloud_acceptance_verified'}
                             or any(response[key]!=value for key,value in expected.items())

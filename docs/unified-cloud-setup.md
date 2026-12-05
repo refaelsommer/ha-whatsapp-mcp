@@ -1520,6 +1520,10 @@ protocol 1, phase `reserved` or `failed`, and false worker-start/cloud-acceptanc
 flags. Timeout or malformed/foreign receipt retains `unknown`; retries return
 existing local state without contacting either provider again. Historical status
 does not reconcile a parent or permit retransmission.
+Expected receipt fields are frozen before transport I/O; a transport that mutates
+its request cannot redefine the accepted account, runtime or nonce. Consent is
+checked once more immediately before transport, retaining the committed intent
+as unknown if its window has expired rather than sending or retrying.
 
 The preflight provider must actually perform the complete current checks; matching
 dictionary fields alone are not proof. This candidate dispatcher creates no

@@ -64,3 +64,25 @@ class ResumeDispatchTests(unittest.TestCase):
         request.side_effect=lambda body:dict(original(body),account='person-b')
         self.assertEqual(dispatcher.dispatch(approval)['phase'],'unknown')
         self.assertEqual(intents.status(approval)['phase'],'unknown')
+
+    def test_transport_cannot_redefine_expected_receipt_by_mutating_request(self):
+        approval,_,intents,_,request,dispatcher=self.configured()
+        original=request.side_effect
+        def mutate(body):
+            body.update(account='person-b',runtime_id='e'*64,nonce='f'*32)
+            return original(body)
+        request.side_effect=mutate
+        self.assertEqual(dispatcher.dispatch(approval)['phase'],'unknown')
+        self.assertEqual(intents.status(approval)['phase'],'unknown')
+        dispatcher.dispatch(approval);self.assertEqual(request.call_count,1)
+
+    def test_expiry_immediately_before_transport_retains_claim_without_send(self):
+        approval,_,intents,check,request,_=self.configured()
+        calls=[0]
+        def monotonic():
+            calls[0]+=1
+            if calls[0]==5:self.now[0]=1500
+            return 100.0
+        dispatcher=ResumeDispatch(intents,check,request,monotonic=monotonic)
+        self.assertEqual(dispatcher.dispatch(approval)['phase'],'unknown')
+        request.assert_not_called()

@@ -17,6 +17,10 @@ Use the [remaining acceptance handoff](cloud-remaining-acceptance.md) to coordin
 owner review, Dot catalog refresh and the remaining Mac-off tests. Its templates
 are not live authorization.
 
+The latest prepared operator/integration code artifacts, frozen source and exact
+hashes are in [the artifact record](cloud-operator-artifacts.md). They are not
+installed, and building them does not supply missing production preflight.
+
 ## Installation order
 
 1. Review the supported release and its native test evidence in the

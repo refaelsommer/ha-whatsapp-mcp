@@ -19,7 +19,11 @@ no questions or blocked status while independent work remains.
   actual HA lifecycle and entry-reload markers were confirmed in both logs.
 - Source `b776a76` adds pinned version-2 private recovery configuration and restart
   loading of those identities. Local checks: 19 tests, 17 passes, two root skips.
-  Native persistence/HA validation `47518695854` is active.
+  Native persistence/HA validation `47518695854` passed both architectures,
+  including actual root-private reload and HA initializer checks.
+- The tested operator and integration ZIPs are prepared and manifest-verified;
+  [frozen source, hashes and rebuild instructions](cloud-operator-artifacts.md).
+  Neither artifact has been installed or provisioned.
 - The full local suite at `b776a76` passed: **1,150 tests**, 1,069 passes and
   81 platform skips, 130.402 seconds, exit zero. Log:
   `/tmp/wa-recovery-startup-full-suite.log`.

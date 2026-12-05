@@ -111,9 +111,14 @@ Synthetic 2 GB storage tests do not establish cloud/Pi transfer acceptance.
   Its native run `47517838405` passed both architectures. Fresh backup metadata/hold
   recheck run `47518117928` also passed. Device identity startup (`47518408244`)
   passed both architectures. Pinned saved identity configuration (`47518695854`)
-  is under native validation. Full local regression at `b776a76` passed: 1,150
+  passed both architectures. Full local regression at `b776a76` passed: 1,150
   tests, 1,069 passes and 81 platform skips, exit zero. Final preflight and
   execution activation remain unfinished; no authority flag is promoted.
+
+- Operator library and HA integration ZIPs at `b776a76` were rebuilt identically
+  on the preparation host and verified against complete manifests. The integration
+  installer verified its archive without installing it. See
+  [artifact hashes and limits](cloud-operator-artifacts.md).
 
 ### Next independent work and external gates
 

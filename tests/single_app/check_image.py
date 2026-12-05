@@ -8,6 +8,7 @@ import time
 sys.path.insert(0, '/app/single')
 from accounts import Accounts, SLOTS
 from workers import Workers
+from dashboard import account_health
 
 
 def wait_for_database(path, worker):
@@ -18,7 +19,8 @@ def wait_for_database(path, worker):
             with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True)) as db:
                 if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
                               "AND name='whatsmeow_device'").fetchone():
-                    return
+                    if account_health(worker) in ('Awaiting QR scan', 'Signed out'):
+                        return
         time.sleep(.1)
     raise AssertionError('Packaged worker did not initialize the WhatsApp database')
 

@@ -2438,5 +2438,6 @@ protected key input and cleanup. No such verifier is enabled by this research.
 production verifier. It exercises three-app plain/v2/v3 archives, compressed and
 uncompressed payloads, wrong passwords, and v3 second-member corruption/truncation.
 It compares independently hashed payload bytes and removes its temporary fixture
-archives. Native execution in the pinned Core image remains required before
-claiming those cases pass; no real backup/password is used.
+archives. Native run `47455391260` passed on `95295a2` for AMD64 and ARM64,
+including explicit fixture PASS markers. No real backup/password was used. This
+confirms the chosen library behavior, not production recovery readiness.

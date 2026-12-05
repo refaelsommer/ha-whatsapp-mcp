@@ -5035,3 +5035,17 @@ and uncompressed three-app payloads, wrong passwords and a corrupted/truncated
 second member. It checks independent payload hashes and temporary fixture cleanup.
 Syntax checks pass; native results are pending. This is format evidence, not an
 implemented production verifier, live backup read or restore acceptance.
+
+
+Archive conformance native run `47455391260` passed both architectures on exact
+source `95295a28abf8937830f922f96c36e06b42030f83`. Both logs contain the explicit
+SecureTar PASS marker for all six plain/v2/v3 compression combinations, independent
+payload hashes, wrong passwords, second-member corruption/truncation and fixture
+cleanup. Corrupted/truncated v3 second members still passed password-only checks
+while full validation returned false; the first and third remained valid.
+
+This establishes why production verification must consume every required member
+and cannot promote a first-member/password check to recovery readiness. The
+resource-bounded production verifier, real backup provenance and approved restore
+acceptance remain unfinished. Existing bridge, private-review and TLS checks also
+passed in that run. No deployed configuration or live backup access changed.

@@ -888,6 +888,9 @@ or cloud-visible management method exists.
 - [x] Inspect pinned Supervisor/SecureTar format and distinguish first-member
   password validation from all-required-member verification; document legacy
   versus authenticated-encryption limits.
-- [ ] Run the synthetic archive conformance fixture on both architectures before
-  implementing the production bounded archive verifier. The fixture has no HA,
-  real backup, password or restore access.
+- [x] Run synthetic archive conformance on both architectures: `47455391260`
+  passed on `95295a2`, including plain/v2/v3 payload reads, password rejection,
+  second-member corruption/truncation and temporary fixture cleanup.
+- [ ] Implement the production bounded archive verifier using the tested library,
+  then wire independently approved recovery evidence. No real backup, password
+  or restore access was involved in format conformance.

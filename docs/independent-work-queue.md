@@ -155,7 +155,8 @@ and explicitly deny observed connection health/authority. Normal inspection stil
 fails on unavailable backend health. Missing bindings or changed held evidence
 are rejected. Forty focused inspection/review/packaging tests passed; the final
 health assertion was also rerun in the 13-test inspection module. Native coverage
-for this mode is pending; live WhatsApp readiness remains a separate requirement.
+for this mode is running as `47523499595` at `521597e`; retain this specific
+handle. Live WhatsApp readiness remains a separate requirement.
 
 The final trusted recovery/preflight composition and executable setup activation
 are still unfinished. The existing source includes authenticated review UI,

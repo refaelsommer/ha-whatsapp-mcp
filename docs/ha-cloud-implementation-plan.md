@@ -10,6 +10,9 @@ controller pipe, with held-cycle checks and no implicit worker startup.
 This proves reservation transport only. Authenticated HA action/provisioning,
 actual held-state evidence, parent lifecycle, worker startup and uncertain-start
 reconciliation remain open in the sequence below; live access is unchanged.
+Status-only reconciliation now recovers existing uncertain delivery receipts from
+the same parent boot after operator reconstruction; it never reissues resume.
+Parent boot loss and actual worker-start reconciliation remain incomplete.
 
 The local atomic transition and opt-in inherited-pipe command are prerequisites,
 not a live resume feature. Complete these before enabling generated parents or

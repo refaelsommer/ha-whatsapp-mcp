@@ -125,3 +125,63 @@ class ResumeDispatchTests(unittest.TestCase):
             dispatcher=ResumeDispatch(intents,check,lambda body:parent.call('t'*32,json.dumps(body).encode()))
             self.assertEqual(dispatcher.dispatch(approval)['phase'],'reserved')
         reserve.assert_called_once()
+
+    def test_reconcile_lost_parent_reply_after_revocation_queries_without_reserving(self):
+        import json
+        from cloud_parent_resume import ParentResumeRequests
+        approval,consent,intents,check,_,_=self.configured()
+        reserve=Mock(return_value=None);authorize=Mock(return_value=True)
+        target=lambda:dict(account=approval.account,profile_digest=approval.profile_digest,
+            runtime_id=approval.runtime_id,maintenance_id=approval.maintenance_id,phase='held')
+        parent=ParentResumeRequests(approval.account,approval.profile_digest,approval.runtime_id,
+            't'*32,'o'*32,target,authorize,reserve)
+        operations=[]
+        def exchange(body):
+            operations.append(body['operation'])
+            result=parent.call('t'*32,json.dumps(body).encode())
+            if body['operation']=='resume':raise TimeoutError('Synthetic lost reply')
+            return result
+        dispatcher=ResumeDispatch(intents,check,exchange)
+        original=dispatcher.dispatch(approval)
+        self.assertEqual(original['phase'],'unknown')
+        # Reconstruct the operator while preserving the same parent boot receipt.
+        from cloud_resume_consent import ResumeConsent
+        from cloud_resume_intent import ResumeIntents
+        self.journal.close();self.open()
+        consent=ResumeConsent(self.journal,clock=lambda:self.now[0])
+        intents=ResumeIntents(self.journal,consent)
+        dispatcher=ResumeDispatch(intents,check,exchange)
+        consent.revoke(approval.approval_id,actor_id='admin');self.now[0]=2000
+        result=dispatcher.reconcile(approval)
+        self.assertEqual(result['phase'],'reserved');self.assertFalse(result['execution_started'])
+        self.assertEqual(result['request_id'],original['request_id'])
+        self.assertEqual(dispatcher.reconcile(approval),result)
+        self.assertEqual(dispatcher.dispatch(approval),result)
+        self.assertEqual(operations,['resume','status']);reserve.assert_called_once();authorize.assert_called_once()
+        self.assertEqual(check.call_count,2)
+
+    def test_reconcile_missing_intent_does_not_call_any_provider(self):
+        approval,_,_,check,request,dispatcher=self.configured()
+        self.assertIsNone(dispatcher.reconcile(approval)['request_id'])
+        check.assert_not_called();request.assert_not_called()
+
+    def test_invalid_or_unknown_status_retains_uncertainty_without_replay(self):
+        approval,_,intents,check,request,dispatcher=self.configured()
+        valid=request.side_effect
+        request.side_effect=TimeoutError('Synthetic loss')
+        original=dispatcher.dispatch(approval)
+        for mode in ('foreign','mutated','unknown','timeout'):
+            with self.subTest(mode=mode):
+                def reply(body):
+                    self.assertEqual(body['operation'],'status')
+                    self.assertEqual(body['request_id'],original['request_id'])
+                    if mode=='timeout':raise TimeoutError()
+                    if mode=='mutated':body['nonce']='f'*32
+                    result=valid(body)
+                    if mode=='foreign':result['runtime_id']='e'*64
+                    if mode=='unknown':result['phase']='unknown'
+                    return result
+                request.side_effect=reply
+                self.assertEqual(dispatcher.reconcile(approval),original)
+        self.assertEqual(request.call_count,5);self.assertEqual(check.call_count,2)
+        self.assertEqual(intents.status(approval),original)

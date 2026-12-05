@@ -7,6 +7,13 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Added status-only reconciliation of an existing uncertain resume intent. Exact
+  saved scope/request and fresh nonce are validated; no claim, preflight or resume
+  delivery occurs. Recovery after operator reconstruction and consent revocation/
+  expiry passes against the same parent receipt; foreign/mutated/unknown or lost
+  responses preserve uncertainty. All 32 local resume tests pass. Parent boot loss
+  and actual worker-state reconciliation remain unfinished; no live action added.
+
 - Added opt-in `MaintenanceChild.resume_requests` binding the resume handler to
   the owned account/controller. Reads the actual held cycle around authorization
   and reserves through the same inherited pipe with one-second exchange bounds.

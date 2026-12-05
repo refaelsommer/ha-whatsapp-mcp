@@ -1651,3 +1651,25 @@ pipe again. A lost acknowledgement remains unknown; controller shutdown retains
 an unknown supervised runtime rather than claiming clean worker completion.
 The factory's authorization provider in these process tests is synthetic. Full
 production callback/provisioning and worker startup remain separate work.
+
+
+### Reconciling an uncertain resume receipt
+
+`ResumeDispatch.reconcile(approval)` reads only an existing `unknown` intent.
+It sends `operation=status` with the original request ID, exact saved approval
+scope and a fresh nonce to the runtime-pinned parent transport. No intent is
+created, preflight run or restart command sent. Missing intents and already
+terminal receipts return local state without network I/O. A valid matching
+`reserved` or `failed` receipt updates the ledger; timeouts, malformed/foreign
+receipts and `unknown` results preserve uncertainty. The same validation binds
+all receipt fields for initial delivery and reconciliation.
+
+Historical receipt reconciliation may run after the original consent expires
+or is revoked because it cannot authorize execution. It does not renew consent
+or establish worker health. Tests reconstruct the operator journal and recover
+an acknowledged reservation whose delivery reply was lost, with no second
+reservation or authorization callback. If the parent boot was lost, its
+process-local receipt is unavailable: do not change the runtime binding or resend
+in order to obtain a result. Durable controller/worker-state reconciliation is
+still required for that case. No HA action or production endpoint is enabled by
+this method.

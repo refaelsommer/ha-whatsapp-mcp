@@ -1,0 +1,107 @@
+"""Connect a shared catalog to an existing account's permission-enforcing endpoint."""
+import http.client
+from ipaddress import ip_address
+import json
+import re
+import ssl
+from urllib.parse import urlsplit
+
+from cloud_catalog import AccountEndpoint
+
+
+class ScopedClient:
+    def __init__(self, url, token, ca_pem):
+        parsed = urlsplit(url)
+        if (parsed.scheme != 'https' or parsed.path != '/cloud/mcp' or parsed.query or
+                parsed.fragment or parsed.username is not None or parsed.password is not None):
+            raise ValueError('A scoped HTTPS account endpoint is required')
+        self.host = str(ip_address(parsed.hostname))
+        self.port = parsed.port or 443
+        if not re.fullmatch(r'[!-~]{32,512}', token):
+            raise ValueError('Invalid endpoint credential')
+        self.token = token
+        self.context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        self.context.load_verify_locations(cadata=ca_pem)
+
+    def _exchange(self, method, body, session=None):
+        headers = {'Authorization': 'Bearer ' + self.token, 'Content-Type':'application/json',
+                   'Accept':'application/json, text/event-stream','MCP-Protocol-Version':'2025-03-26'}
+        if session:
+            headers['Mcp-Session-Id'] = session
+        conn = http.client.HTTPSConnection(self.host, self.port, context=self.context, timeout=30)
+        try:
+            conn.request(method, '/cloud/mcp', json.dumps(body).encode() if body else None, headers)
+            response = conn.getresponse()
+            if response.status not in (200, 202, 204):
+                raise RuntimeError('Scoped account endpoint rejected request')
+            raw = response.read(2**21 + 1)
+            if len(raw) > 2**21:
+                raise RuntimeError('Scoped result too large')
+            session = response.getheader('Mcp-Session-Id', session)
+            if session is not None and not re.fullmatch(r'[!-~]{1,256}', session):
+                raise RuntimeError('Invalid account session')
+            if not body or 'id' not in body:
+                return None, session
+            if response.getheader('Content-Type','').split(';')[0].strip() == 'text/event-stream':
+                items = []
+                for event in raw.decode().replace('\r\n','\n').split('\n\n'):
+                    lines = [line[5:].lstrip(' ') for line in event.splitlines() if line.startswith('data:')]
+                    if lines:
+                        items.append(json.loads('\n'.join(lines)))
+            else:
+                items = [json.loads(raw)]
+            matches = [item for item in items if isinstance(item, dict) and item.get('jsonrpc') == '2.0'
+                       and type(item.get('id')) is int and item['id'] == body['id']]
+            if len(matches) != 1 or not isinstance(matches[0].get('result'),dict):
+                raise RuntimeError('Scoped account response unavailable')
+            return matches[0]['result'], session
+        finally:
+            conn.close()
+
+    def request(self, method, params):
+        session = None
+        try:
+            _, session = self._exchange('POST', {'jsonrpc':'2.0', 'method':'initialize','id':1,
+                'params':{'protocolVersion':'2025-03-26','capabilities':{},
+                          'clientInfo':{'name':'whatsapp-account-gateway','version':'1'}}})
+            self._exchange('POST', {'jsonrpc':'2.0','method':'notifications/initialized'}, session)
+            result, _ = self._exchange('POST', {'jsonrpc':'2.0','method':method,'params':params,'id':2}, session)
+            return result
+        finally:
+            if session:
+                try:
+                    self._exchange('DELETE', None, session)
+                except (OSError, RuntimeError, http.client.HTTPException):
+                    pass
+
+    def endpoint(self, ref, permitted):
+        def discover():
+            result = self.request('tools/list', {})
+            if result.get('nextCursor') or not isinstance(result.get('tools'),list):
+                raise RuntimeError('Incomplete account catalog')
+            return result['tools']
+        return AccountEndpoint(ref, frozenset(permitted), discover,
+            lambda name, args: self.request('tools/call', {'name':name,'arguments':args}))
+
+
+def configured_catalog(routes):
+    from cloud_catalog import CloudCatalog
+    if not isinstance(routes, list) or not 1 <= len(routes) <= 10:
+        raise ValueError('Expected one to ten scoped routes')
+    endpoints = []
+    addresses = set()
+    tokens = set()
+    for route in routes:
+        if not isinstance(route, dict) or set(route) != {'ref','url','token','ca_pem','tools'}:
+            raise ValueError('Invalid scoped route')
+        permitted = route['tools']
+        if not isinstance(permitted, list) or not permitted or not all(isinstance(t,str) for t in permitted):
+            raise ValueError('Explicit tool grants required')
+        client = ScopedClient(route['url'], route['token'], route['ca_pem'])
+        address = client.host, client.port
+        if address in addresses or client.token in tokens:
+            raise ValueError('Overlapping account bindings')
+        addresses.add(address)
+        tokens.add(client.token)
+        endpoints.append(client.endpoint(route['ref'], permitted))
+    return CloudCatalog(endpoints)

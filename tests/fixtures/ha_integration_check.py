@@ -1,6 +1,7 @@
 """Actual Core STOP event + unload/reload ownership, synthetic providers only."""
 import asyncio
 import json
+import logging
 from pathlib import Path
 import sys
 import tempfile
@@ -71,7 +72,16 @@ async def main():
             assert hass.data[ha_integration._KEY] is fresh
             # Real HA stop must invoke the event listener and close SQLite before
             # async_stop returns and shuts down callback/executor facilities.
-            await hass.async_stop(force=True)
+            errors=[]
+            class CoreErrors(logging.Handler):
+                def emit(self,record):
+                    if record.levelno>=logging.ERROR:errors.append(record)
+            logger=logging.getLogger('homeassistant.core');handler=CoreErrors();logger.addHandler(handler)
+            try:
+                await hass.async_stop(force=True)
+            finally:
+                logger.removeHandler(handler)
+            assert not errors,'Core logged an error during operator STOP lifecycle'
             assert fresh.closed and fresh.runtime._state.journal.db is None
             assert not hass.data.get('websocket_api') and ha_integration._KEY not in hass.data
             assert hass.data[ha_integration._STOPPING] is True

@@ -21,7 +21,11 @@ class OperatorIntegration:
         async def stop(event):
             self._hass.data[_STOPPING] = True
             await self.async_unload()
-        self._unsubscribe = self._hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop)
+        # Keep listener removal under the same unload owner. A one-shot listener
+        # removes itself before dispatch, so calling its unsubscribe from unload
+        # double-removes it on a real Core STOP. Repeated callbacks simply await
+        # the existing shared unload task.
+        self._unsubscribe = self._hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, stop)
 
     async def async_unload(self):
         """Drain before removing ownership; failed unload prevents replacement."""

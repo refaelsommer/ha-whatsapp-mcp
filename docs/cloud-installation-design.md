@@ -3273,3 +3273,21 @@ composition on amd64 and arm64, exact source
 stale-profile denial, drift, isolation and redaction.
 Wiring these files into the installer transaction and HA operator lifecycle remains
 open; no live credentials, HA files, plugin settings or permissions changed.
+
+### Operator STOP listener ownership correction
+
+Review of native run `47471199398` found Core logging
+`ValueError: list.remove(x): x not in list` during STOP on both architectures,
+even though the former test's journal-closure assertions passed. The operator
+registered a one-shot listener, which Core removed before callback execution,
+then attempted to unsubscribe it again during owned unload. The integration now
+uses a regular listener whose removal belongs exclusively to the existing shared
+unload task. Repeated callbacks await that task; reload/stop admission rules are
+unchanged. This avoids double removal while retaining explicit manual unload.
+
+The native real-Core fixture now fails on any Core ERROR during the stop sequence,
+in addition to verifying journal closure, cancellation barriers and reload rules.
+The same fixture exercises the isolated packaged operator. Two local bundle tests
+and syntax checks pass; corrected native validation is pending. Historical passes
+prove their stated closure assertions, not absence of this previously unchecked
+Core error. No deployed HA integration or running app was changed.

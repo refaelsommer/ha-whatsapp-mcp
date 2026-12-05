@@ -1093,3 +1093,7 @@ or cloud-visible management method exists.
   `fdc3d9d121873545d18fefe586ed64ae9137a2d2`.
 - [ ] Connect explicit binding creation/loading to the installer transaction and
   operator lifecycle without permitting caller-supplied approval or image identity.
+
+- [x] Correct operator STOP listener double removal found in native logs; add
+  a real-Core ERROR assertion to direct and packaged lifecycle acceptance.
+  Two local bundle tests pass; corrected native validation pending.

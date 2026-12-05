@@ -3684,7 +3684,8 @@ standby when a request is cleared. Nothing was deployed.
 
 ## Planned authenticated standby dispatch contract
 
-This contract is not implemented or activated. It connects the completed parent
+This contract is partially implemented by the parent-local handler below, but no
+control transport is activated. It connects the completed parent
 wait hooks to the existing owner-only HA control and durable consent boundary.
 It must not introduce a WhatsApp/cloud tool or reuse observation credentials.
 
@@ -3720,3 +3721,33 @@ It must not introduce a WhatsApp/cloud tool or reuse observation credentials.
 
 Provisioning and live activation remain separate approval gates. This contract
 does not authorize using any expired pilot grants or broaden account permissions.
+
+## Parent-local standby request handler — source only
+
+`cloud_standby_request.ParentStandbyRequests` implements the request state for
+one parent boot, with an independent control credential that must differ from
+its observation credential. Identity discovery is authenticated; standby/status
+bind exact account, profile, boot ID, request ID, approval ID and plan fingerprint.
+A fresh boot receives a fresh random identity and cannot accept an old request.
+
+The first request requires an injected authorization provider to return literal
+true within a checked five-second clock interval. There is no default approval
+provider. Identical accepted retries return current state without signalling
+again; changed or competing requests are denied. Read-only status reconciliation
+remains possible after consent revocation for an already accepted request.
+Acceptance alone stays `requested`; only the trusted parent callback can mark
+`held` after its real lifecycle checks. Failed requests cannot become held again.
+Closing the handler denies further calls and never clears an accepted event.
+All responses retain false barrier/execution authority flags.
+
+Thirteen local tests pass, including concurrent identical/conflicting requests,
+read-token denial, cross-binding/restart denial, lost-response reconciliation,
+malformed/evidence-field rejection, authorization failure/delay, and closure during
+authorization. Native verification is pending.
+
+This module is not yet packaged or instantiated by the generated parents. There
+is no new listener, network route, credential provisioning or live invocation.
+Authorization-provider provenance, parent held/failure callbacks, TLS transport,
+HA owner-consent wiring and durable operator intent/reconciliation must be composed
+before use. In-memory parent status is not a durable operator journal or proof
+of a real deployed barrier. Existing integrations and permissions are unchanged.

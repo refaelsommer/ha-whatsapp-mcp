@@ -1174,6 +1174,19 @@ keeps its normal health probes, and the maintenance-only mode is rejected withou
 hold bindings. A final preflight must verify maintenance custody separately;
 this mode never proves that WhatsApp is connected or that cloud acceptance passed.
 
+The private rollout journal now distinguishes two exact observation shapes.
+Existing live observations use `healthy` as before. Held observations instead
+use `readiness_mode: maintenance_held` and literal `maintenance_ready: true`,
+without a `healthy` field. Both retain exact slug, configuration digest,
+artifact, store-version and availability checks; mixed shapes or false/nonboolean
+maintenance readiness are rejected. Only a trusted preflight/observation provider
+may construct this evidence after actual maintenance checks; browser fields or
+stored flags are not proof. Executor approval, backup and quiescence gates remain
+required. Completing installation observations in held mode does not authorize
+resume or prove live health: approved resume, fresh WhatsApp health and independent
+Dot acceptance remain separate mandatory stages. Production observation/preflight
+construction is still unfinished; this schema alone enables no live operation.
+
 `RolloutPhaseInspection.inspect_backup_held(backup, supervised_roles=...,
 reconcile_role=...)` binds that fresh inspection to an `ApprovedBackupOperation`
 from the same rollout journal. It compares every role's maintenance cycle,

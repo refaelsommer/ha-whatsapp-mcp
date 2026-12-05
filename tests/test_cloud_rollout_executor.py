@@ -91,6 +91,28 @@ class RolloutExecutorTests(unittest.TestCase):
         self.executor.advance()
         self.assertEqual(len(self.submissions()),3)
 
+    def test_explicit_held_readiness_preserves_preflight_gate_and_is_not_cloud_acceptance(self):
+        original=self.adapter.observe
+        def held(slug):
+            report=original(slug);observation=report['observation']
+            observation.pop('healthy')
+            observation.update(readiness_mode='maintenance_held',maintenance_ready=True)
+            return report
+        self.adapter.observe=held
+        self.adapter.quiet=False
+        self.assertEqual(self.executor.advance()['result'],'maintenance_preconditions_unverified')
+        self.assertFalse(self.submissions())
+        self.adapter.quiet=True
+        for role in COMPONENTS:
+            self.assertEqual(self.executor.advance()['result'],'operation_submitted')
+            self.assertEqual(self.executor.advance()['result'],'operation_succeeded')
+            self.assertEqual(self.executor.advance()['result'],'component_verified')
+        result=self.executor.advance()
+        self.assertEqual(result['result'],'installation_observations_complete')
+        self.assertFalse(result['journal']['cloud_acceptance_verified'])
+        self.assertFalse(result['journal']['execution_authorized'])
+        self.assertEqual(len(self.submissions()),3)
+
     def test_lost_receipt_survives_restart_without_resend_or_secret_output(self):
         self.adapter.lost_receipt=True
         result = self.executor.advance()

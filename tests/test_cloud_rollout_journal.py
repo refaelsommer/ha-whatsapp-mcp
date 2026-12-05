@@ -15,6 +15,20 @@ BUNDLES = json.loads(CATALOG.read_text())['bundles']
 
 
 class RolloutJournalTests(unittest.TestCase):
+    def test_explicit_maintenance_readiness_does_not_claim_live_health(self):
+        role=COMPONENTS[0]
+        base=dict(self.bindings[role],artifact=self.journal.expected[role]['after'],
+            store_version=self.journal.expected[role]['after']['version'],available=True)
+        held=dict(base,readiness_mode='maintenance_held',maintenance_ready=True)
+        self.journal._observation(role,held,after=True)
+        self.assertNotIn('healthy',held)
+        for changed in (dict(held,maintenance_ready=False),dict(held,maintenance_ready=1),
+                        dict(held,readiness_mode='live'),dict(held,healthy=True),
+                        dict(base,maintenance_ready=True),dict(base,healthy=False)):
+            with self.assertRaises(RolloutError):self.journal._observation(role,changed,after=True)
+        for key,value in (('configuration_digest','f'*64),('slug','foreign'),('artifact',{})):
+            with self.assertRaises(RolloutError):self.journal._observation(role,dict(held,**{key:value}),after=True)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

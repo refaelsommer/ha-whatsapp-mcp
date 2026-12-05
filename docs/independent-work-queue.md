@@ -7,6 +7,16 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Private rollout observations now explicitly distinguish maintenance readiness
+  from live `healthy` evidence. Exact held-mode fields preserve artifact/config
+  checks and existing executor approval/backup/quiescence gates, without claiming
+  WhatsApp connection health or cloud acceptance. Focused regression passed 58
+  tests, including all-role synthetic execution and blocked non-quiescent work.
+  Final trusted observation/preflight construction and approved resume remain
+  unfinished; no live observation schema or scope was changed.
+- Native configuration preservation run `47525802147` at `5777edc` passed ARM64
+  and AMD64; both logs confirm the continuity test with per-role configuration
+  drift rejection. Log: `/tmp/wa-config-preservation-native-pass.log`.
 - Candidate HA startup now binds replacement preparation into the existing
   standby action when backup, paired inspection, callbacks and original clients
   are all configured. The controller retains one prepared dispatcher per updated

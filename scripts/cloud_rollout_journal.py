@@ -157,16 +157,22 @@ class RolloutJournal:
         return row
 
     def _observation(self, role, observation, *, after):
-        expected_fields = {'slug', 'configuration_digest', 'artifact', 'healthy', 'store_version', 'available'}
-        if type(observation) is not dict or set(observation) != expected_fields:
+        base = {'slug', 'configuration_digest', 'artifact', 'store_version', 'available'}
+        if type(observation) is not dict:
+            raise RolloutError('Invalid rollout observation')
+        held=set(observation)==base|{'readiness_mode','maintenance_ready'}
+        if held:
+            if observation['readiness_mode']!='maintenance_held' or observation['maintenance_ready'] is not True:
+                raise RolloutError('Maintenance readiness unverified')
+        elif set(observation)!=base|{'healthy'} or type(observation['healthy']) is not bool:
             raise RolloutError('Invalid rollout observation')
         binding = self.spec['bindings'][role]
         if (any(observation[k] != binding[k] for k in binding)
-                or type(observation['healthy']) is not bool or type(observation['available']) is not bool
+                or type(observation['available']) is not bool
                 or observation['artifact'] != self.expected[role]['after' if after else 'before']):
             raise RolloutError('Rollout observation mismatch')
         if after:
-            if not observation['healthy']: raise RolloutError('Component health unverified')
+            if not held and not observation['healthy']: raise RolloutError('Component health unverified')
         elif observation['store_version'] != self.expected[role]['after']['version'] or not observation['available']:
             raise RolloutError('Store offer changed or unavailable')
 

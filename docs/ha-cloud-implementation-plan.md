@@ -7907,3 +7907,25 @@ case is scheduled in native CI (skipped on Mac). The existing service native run
 `47498503176` was still active when checked. Parent automatic startup and trusted
 operator composition remain pending; this loader does not enable a service, prove
 backup recovery or authorize live WhatsApp access. No HA notifications sent.
+
+
+### Explicit candidate recovery startup wiring
+
+Account A/B and gateway candidate builders now package the recovery service and
+worker dependencies and accept trusted `recovery_tokens` injection into parent
+startup. `None` preserves disabled behavior; a supplied validated tuple/list
+requires bound observation and existing private recovery configuration. The
+listener starts after the status/observation owner, registers fallback cleanup,
+is checked during polling and is passed into ordered shutdown. No option, file
+presence or environment variable silently enables it. The eventual installer must
+provide all existing service tokens for separation checks and reviewed bindings.
+
+Nine assembled account-entrypoint tests pass, including explicit recovery startup
+and cleanup for both accounts; five gateway/setup candidate tests also pass.
+Native service run `47498503176` passed ARM64 and AMD64. Its logs explicitly show
+both root service lifecycle/persistence cases ran and passed (not skipped).
+Evidence: `/tmp/wa-recovery-service-native.log`. New parent wiring native validation
+is pending; gateway recovery-specific execution still needs dedicated acceptance.
+Automatic trusted installer activation, operator composition and final production
+acceptance remain incomplete. No live configuration or permissions changed; no
+Home Assistant notifications were sent.

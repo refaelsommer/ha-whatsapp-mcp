@@ -89,6 +89,51 @@ def main(*, observation_binding=None, standby_requested=None, standby_requests=N
     return source[:marker] + '\n' + wrapper + source[marker:]
 
 
+RECOVERY_SCRIPTS = ('cloud_recovery_service.py','cloud_account_recovery.py','cloud_recovery_inventory.py',
+    'cloud_recovery_manifest.py','cloud_recovery_worker.py','cloud_backup_worker.py',
+    'cloud_recovery_jobs.py','cloud_recovery_rpc.py','cloud_recovery_transport.py')
+
+
+def wire_recovery_owner(source, role):
+    """Explicit trusted injection only; no option/file presence auto-enables access."""
+    source = replace_once(source, 'standby_authorize=None, standby_owner=None):',
+        'standby_authorize=None, standby_owner=None, recovery_tokens=None):')
+    source = replace_once(source, '    standby_service = None',
+        '    standby_service = None\n    recovery_service = None')
+    source = replace_once(source,
+        'def main(*, observation_binding=None, standby_requested=None, standby_requests=None, standby_authorize=None):',
+        'def main(*, observation_binding=None, standby_requested=None, standby_requests=None, standby_authorize=None, recovery_tokens=None):')
+    source = replace_once(source, '    from contextlib import ExitStack',
+        "    from contextlib import ExitStack\n    from cloud_account_observation import _token\n"
+        "    if recovery_tokens is not None:\n"
+        "        if type(recovery_tokens) not in (tuple,list) or any(not _token(t) for t in recovery_tokens):\n"
+        "            raise ValueError('Invalid private recovery startup binding')\n"
+        "        recovery_tokens = tuple(recovery_tokens)")
+    source = replace_once(source, 'standby_authorize=standby_authorize, standby_owner=standby_owner)',
+        'standby_authorize=standby_authorize, standby_owner=standby_owner, recovery_tokens=recovery_tokens)')
+    root = "Path('/data')" if role == 'gateway' else 'DATA'
+    features = '{}' if role == 'gateway' else 'observation_features'
+    hook = "            observation=GatewayObservation('/data',observation_artifact)" if role == 'gateway' else '            observation.check()'
+    source = replace_once(source, hook, hook +
+        "\n        if recovery_tokens is not None:\n"
+        "            if not observation_artifact:raise ValueError('Recovery requires bound observation')\n"
+        "            from cloud_recovery_service import open_recovery\n"
+        f"            recovery_service = open_recovery({root}, '{role}', observation_artifact, {features}, other_tokens=recovery_tokens)\n"
+        "            standby_owner.callback(recovery_service.close)\n"
+        "            recovery_service.check()")
+    source = source.replace('standby_service=standby_service)',
+        'standby_service=standby_service, recovery_service=recovery_service)')
+    if role == 'gateway':
+        # Preserve indentation of both active and held loops.
+        lines=[]
+        for line in source.splitlines():
+            if line.strip() == 'if standby_service is not None:standby_service.check()':
+                lines.append(line[:len(line)-len(line.lstrip())]+'if recovery_service is not None:recovery_service.check()')
+            lines.append(line)
+        source='\n'.join(lines)+'\n'
+    return source
+
+
 def prepare(repo, output, account, revision, *, reactions=False):
     if account not in ('a', 'b') or not re.fullmatch(r'[a-f0-9]{40}', revision):
         raise ValueError('Invalid candidate build identity')
@@ -117,6 +162,8 @@ def prepare(repo, output, account, revision, *, reactions=False):
                  'cloud_standby_request.py', 'cloud_standby_transport.py', 'cloud_standby_service.py', 'cloud_standby_authorization.py', 'cloud_standby_callback_config.py', 'cloud_observation_provision.py', 'cloud_account_observation.py', 'cloud_observation_server.py', 'cloud_observation_transport.py',
                  'cloud_observation_service.py', 'cloud_observation_startup.py', 'cloud_backend_health_startup.py', 'cloud_account_state_reader.py',
                  'cloud_protected_inventory.py', 'cloud_protected_files.py'):
+        shutil.copy(repo / 'scripts' / name, media_dir / name)
+    for name in RECOVERY_SCRIPTS:
         shutil.copy(repo / 'scripts' / name, media_dir / name)
     shutil.copy(candidate / 'main.patch', output / 'cloud-main.patch')
     shutil.copy(repo / 'candidates/media-download-cleanup.patch', output / 'media-download-cleanup.patch')
@@ -253,7 +300,7 @@ def prepare(repo, output, account, revision, *, reactions=False):
         'standby_requests=standby_requests, standby_service=standby_service) if maintenance_enabled')
     entrypoint = replace_once(entrypoint, 'failure_pending=sys.exc_info()[0] is not None, observation=observation)',
         'failure_pending=sys.exc_info()[0] is not None, observation=observation, standby_service=standby_service)')
-    entrypoint = wire_standby_owner(entrypoint, 'person-'+account)
+    entrypoint = wire_recovery_owner(wire_standby_owner(entrypoint, 'person-'+account), 'person-'+account)
     compile(entrypoint, str(output / 'run.py'), 'exec')
     (output / 'run.py').write_text(entrypoint)
     config = (output / 'config.yaml').read_text()

@@ -3,7 +3,7 @@ import argparse
 from pathlib import Path
 import shutil
 
-from prepare_cloud_account_candidate import replace_once, ensure_config_fields, wire_standby_owner
+from prepare_cloud_account_candidate import replace_once, ensure_config_fields, wire_standby_owner, wire_recovery_owner, RECOVERY_SCRIPTS
 
 
 def prepare_gateway(repo, output, *, setup_panel=False):
@@ -71,6 +71,7 @@ def prepare_gateway(repo, output, *, setup_panel=False):
         'cloud_maintenance_status.py','cloud_maintenance_status_config.py','cloud_standby_request.py', 'cloud_standby_transport.py', 'cloud_standby_service.py', 'cloud_standby_authorization.py', 'cloud_standby_callback_config.py', 'cloud_observation_provision.py','cloud_account_observation.py',
         'cloud_observation_server.py','cloud_observation_transport.py','cloud_observation_service.py',
         'cloud_observation_startup.py','cloud_account_state_reader.py','cloud_protected_inventory.py','cloud_protected_files.py')
+    observer_scripts += RECOVERY_SCRIPTS
     for name in observer_files:shutil.copy(repo/'candidates'/name,output/name)
     for name in observer_scripts:shutil.copy(repo/'scripts'/name,output/name)
     dockerfile=(output/'Dockerfile').read_text()
@@ -115,7 +116,7 @@ def prepare_gateway(repo, output, *, setup_panel=False):
         '                    observation.check()\n'
         '                    time.sleep(.25)\n'
         '                return 0\n')
-    source = wire_standby_owner(source, 'gateway')
+    source = wire_recovery_owner(wire_standby_owner(source, 'gateway'), 'gateway')
     compile(source, str(output / 'run.py'), 'exec')
     (output / 'run.py').write_text(source)
     config = (output / 'config.yaml').read_text()

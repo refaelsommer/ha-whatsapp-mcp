@@ -78,6 +78,55 @@ func TestReactionCloudExactMessageScope(t *testing.T) {
 	}
 }
 
+// A chat-scoped grant supports new shopping items without amending the manifest
+// for each ID. It still constrains the destination and result limit on every call.
+func TestReactionRollingShoppingMessages(t *testing.T) {
+	t.Setenv("HA_DOT_REACTION_READ", "true")
+	ctx := context.Background()
+	st := contextStore(t)
+	now := time.Now()
+	chat, _ := json.Marshal(ctxChat)
+	scope, err := CloudScope([]CloudGrant{{Tool: "message_reactions", StartsAt: now.Add(-time.Minute), ExpiresAt: now.Add(time.Minute), Arguments: map[string][]json.RawMessage{"chat_jid": {chat}, "limit": {json.RawMessage("10")}}}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server, err := New("rolling-reactions", &fakeWA{}, st, Options{ReadOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	RegisterCloudReactionTools(server, &fakeWA{}, st)
+	server.AddReceivingMiddleware(scope)
+	a, b := mcp.NewInMemoryTransports()
+	ss, err := server.Connect(ctx, a, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ss.Close()
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "shopping-test"}, nil).Connect(ctx, b, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cs.Close()
+	for id, emoji := range map[string]string{"m01": "👍🏻", "m02": "😢"} {
+		if _, err := st.RecordReaction(ctx, store.Reaction{ChatJID: ctxChat, MessageID: id, ReactorJID: ctxSender, Emoji: emoji, EventAt: 100000, EventID: "fixture-" + id}); err != nil {
+			t.Fatal(err)
+		}
+		var result MessageReactionsOut
+		if call(t, cs, "message_reactions", map[string]any{"chat_jid": ctxChat, "message_id": id, "limit": 10}, &result).IsError || result.MessageID != id || len(result.Reactions) != 1 || result.Reactions[0].Emoji != emoji {
+			t.Fatal("chat-scoped reaction mismatch")
+		}
+	}
+	for _, args := range []map[string]any{
+		{"chat_jid": ctxSender, "message_id": "m02", "limit": 10},
+		{"chat_jid": ctxChat, "message_id": "", "limit": 10},
+		{"chat_jid": ctxChat, "message_id": "m02", "limit": 500},
+	} {
+		if !call(t, cs, "message_reactions", args, nil).IsError {
+			t.Fatal("unexpected reaction scope")
+		}
+	}
+}
+
 func TestReactionApprovedEndpointRegistration(t *testing.T) {
 	t.Setenv("HA_DOT_REACTION_READ", "true")
 	for _, account := range []string{"person-a", "person-b"} {

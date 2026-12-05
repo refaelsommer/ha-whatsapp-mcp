@@ -6758,5 +6758,6 @@ uses the real loader and config-entry manager, and checks setup, unload, reload 
 setup rejection after trusted bindings are removed. Providers are synthetic and
 must never be called; no live credentials, network connections or WhatsApp data
 are supplied. A deterministic package/hash test passes locally. Full local regression passed:
-914 tests, 857 passed and 57 Linux/root skips. Native package/manager results remain pending. This does not establish a
+914 tests, 857 passed and 57 Linux/root skips. Native run `47489376698` is in progress for source
+`b2dc3e16c8fed001de8650efc689ab068b918807`; package/manager results remain pending. This does not establish a
 complete user installation experience or production readiness.

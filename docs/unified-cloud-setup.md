@@ -1195,6 +1195,18 @@ it is not placed in the report or retained by the inspection provider. This
 composition still requires separately verified replacement-parent custody and
 final source-authentication checks before rollout execution can be enabled.
 
+For the parent identity portion of that handoff, trusted code can call
+`StandbyClient.inspect_replacement(previous_runtime=..., target_profile=...)`.
+The previous runtime must exactly match this client's established boot pin and
+the target profile must be independently reviewed. The method reuses the same
+endpoint, TLS trust and credential, reads the new identity twice and rejects an
+unchanged boot or a restart between reads. It returns a separately pinned client;
+the original client remains bound to the original process and cannot silently
+follow a replacement. No standby request, consent change or journal mutation is
+performed. This is an internal identity-read API, not a public MCP operation or
+proof of custody: rollout phase, image provenance and approved maintenance must
+still be checked before using the returned client for an authorized action.
+
 For restart, provision each descriptor in a separate private directory using
 `initialize_inspection_configuration`, retaining each returned SHA-256 pin.
 Pass the original `inspection_directory`/`inspection_digest` and the target

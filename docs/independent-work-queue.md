@@ -7,6 +7,13 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Explicit replacement-parent identity inspection is implemented without
+  rebinding the old client. It reuses endpoint/trust/credentials, requires the
+  caller's exact prior boot pin, and pins a distinct replacement across two
+  identity reads. Same-boot and mid-read restart checks reject; all three roles
+  are covered, with no standby event or authorization callback. The 14-test
+  standby transport module passed locally. Final approved custody integration
+  remains unfinished; this API alone does not permit updates or writes.
 - Native run `47524298631` at `bbd5269` passed ARM64 and AMD64; both logs
   explicitly confirm backup-bound held comparison, journal binding and late
   consent rejection. Log: `/tmp/wa-backup-held-native-pass.log`.

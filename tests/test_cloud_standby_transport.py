@@ -181,6 +181,49 @@ class StandbyTLSTests(unittest.TestCase):
             self.assertEqual(bindings[role]['request'],clients[role].request)
             auths[role].assert_not_called();self.assertFalse(parents[role].event.is_set())
 
+    def test_explicit_replacement_identity_keeps_old_pin_and_never_requests_standby(self):
+        for role in COMPONENTS:
+            auth=Mock(return_value=True)
+            old=ParentStandbyRequests(role,'a'*64,'c'*32,'o'*32,auth)
+            new=ParentStandbyRequests(role,'b'*64,'c'*32,'o'*32,auth)
+            current=[old];operations=[]
+            def transport(token,raw):
+                operations.append(json.loads(raw)['operation']);return current[0].call(token,raw)
+            client=StandbyClient(role,'a'*64,'c'*32,transport)
+            original=client.identity()['runtime_id'];current[0]=new
+            replacement=client.inspect_replacement(previous_runtime=original,target_profile='b'*64)
+            self.assertEqual(client._runtime,original)
+            self.assertIs(replacement._transport,client._transport)
+            self.assertEqual(replacement.account,role);self.assertEqual(replacement.profile,'b'*64)
+            self.assertNotEqual(replacement._runtime,original)
+            self.assertEqual(operations,['identity','identity','identity'])
+            with self.assertRaises(StandbyRequestError):client.identity()
+            auth.assert_not_called();self.assertFalse(old.event.is_set());self.assertFalse(new.event.is_set())
+
+    def test_replacement_rejects_unbound_old_identity_same_boot_and_mid_read_restart(self):
+        old=ParentStandbyRequests('person-a','a'*64,'c'*32,'o'*32,lambda _:True)
+        current=[old];calls=[]
+        def transport(token,raw):calls.append(raw);return current[0].call(token,raw)
+        client=StandbyClient('person-a','a'*64,'c'*32,transport)
+        with self.assertRaises(StandbyRequestError):
+            client.inspect_replacement(previous_runtime='a'*64,target_profile='b'*64)
+        self.assertFalse(calls)
+        original=client.identity()['runtime_id']
+        for previous,profile in (('f'*64,'b'*64),(original,'invalid')):
+            count=len(calls)
+            with self.assertRaises(StandbyRequestError):client.inspect_replacement(previous_runtime=previous,target_profile=profile)
+            self.assertEqual(len(calls),count)
+        with self.assertRaises(StandbyRequestError):client.inspect_replacement(previous_runtime=original,target_profile='a'*64)
+        new=ParentStandbyRequests('person-a','b'*64,'c'*32,'o'*32,lambda _:True)
+        newer=ParentStandbyRequests('person-a','b'*64,'c'*32,'o'*32,lambda _:True)
+        count=[0]
+        def changing(token,raw):
+            count[0]+=1;return (new if count[0]==1 else newer).call(token,raw)
+        client._transport=changing
+        with self.assertRaisesRegex(StandbyRequestError,'^Replacement parent identity unavailable or changed$'):
+            client.inspect_replacement(previous_runtime=original,target_profile='b'*64)
+        self.assertEqual(client._runtime,original)
+
     def test_bootstrap_validates_complete_role_mapping_before_any_read(self):
         from cloud_standby_bootstrap import bind_standby_parents
         transports={role:Mock() for role in COMPONENTS}

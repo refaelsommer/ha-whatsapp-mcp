@@ -123,3 +123,23 @@ class StandbyClient:
                 return self._exchange(dict(value))
         except Exception:
             raise StandbyRequestError('Standby request unavailable; reconcile the existing intent') from None
+
+    def inspect_replacement(self, *, previous_runtime, target_profile):
+        """Return a separately pinned client after explicit replacement review.
+
+        Reuses the exact endpoint, trust and credential; never changes this
+        client's boot binding. Identity reads alone do not approve standby,
+        prove image provenance or establish maintenance custody.
+        """
+        try:
+            with self._lock:
+                if (not _hex(previous_runtime,64) or self._runtime!=previous_runtime
+                        or not _hex(target_profile,64)):raise ValueError()
+                replacement=StandbyClient(self.account,target_profile,self._token,self._transport)
+                first=replacement.identity()
+                if first['runtime_id']==previous_runtime:raise ValueError()
+                # The second read uses the new client's own immutable boot pin.
+                replacement.identity()
+                return replacement
+        except Exception:
+            raise StandbyRequestError('Replacement parent identity unavailable or changed') from None

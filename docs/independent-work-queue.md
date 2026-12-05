@@ -18,7 +18,7 @@ HA metadata Dec 5 at 04:00 UTC: all three started, matching store versions. A/B
 auto-update remains enabled; gateway auto-update is disabled. Core 2026.12.0 on
 ARM64 matches the native target. This does not establish WhatsApp/cloud health.
 
-The latest full local Python suite ran 847 tests: 810 passed and 37 Linux/root
+The latest full local Python suite ran 850 tests: 813 passed and 37 Linux/root
 fixture skips. The gateway routing fixture now explicitly supplies the disabled
 startup binding and verifies that read; production behavior was unchanged. Integrated lifecycle native run
 `47428393294` passed on source `96127db`, including actual runtime-UID A/B checks
@@ -1451,7 +1451,10 @@ Local coverage: eight generated-account tests (both accounts, successful hold,
 failed acknowledgement and wrong-profile startup), five gateway assembly tests
 (with/without panel, observer loss, wrong profile and status denial during
 cleanup), fourteen parent-handler tests and fifteen managed-runtime tests passed.
-Native validation of this lifecycle extension remains pending. Trusted transport,
+The final full local regression passed: 850 tests, 813 passed and 37 Linux/root
+fixture skips. Native run `47483070905` is validating lifecycle source
+`4fe848b21a14c7b7b5b1b49e87351c9b1571172f` on ARM64 and AMD64; results remain
+pending. Trusted transport,
 credential provisioning, current authorization-provider composition and actual
 HA activation are still required. Existing installed images, tunnels, recipient
 permissions and expired live scopes are unchanged.

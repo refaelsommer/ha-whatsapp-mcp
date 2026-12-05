@@ -5064,3 +5064,23 @@ six supported fixture profiles, wrong passwords, corrupted/truncated ciphertext,
 bad hashes, unsafe/missing/duplicate members, input permissions and limits. Local
 syntax checks pass; this core has not yet passed native execution. It has no live
 entrypoint, credentials, download, restore or execution authority.
+
+
+### Archive verifier native acceptance passed
+
+Initial verifier runs `47456100059` and `47456333620` exposed a missing file-interface
+`seekable()` method when rewinding an encrypted inner member after header reading.
+Added delegation and a local tar-member rewind regression. Run `47456550920` then
+passed both architectures on `aa24068`.
+
+Final run `47456701377` passed on exact source
+`daf848a292edad7e74a6bc60a62bf0a367b074f4`, including additional wrong-version and
+sparse-entry rejection. Both logs include actual verifier and pinned-format PASS
+markers: six plain/v2/v3/compression profiles; complete payload/trailer reads;
+password, corruption/truncation, metadata/member, private-file/hash and size/time
+failures; no extracted plaintext files. Existing bridge, review and TLS steps pass.
+
+The verifier core is implemented and tested, but hard process resource limits,
+trusted acquisition/key input, preflight evidence binding and approved live restore
+acceptance remain unfinished. No installed version, credential, permission, backup
+or WhatsApp operation was changed, and no notifications were sent.

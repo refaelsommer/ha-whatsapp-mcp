@@ -891,10 +891,11 @@ or cloud-visible management method exists.
 - [x] Run synthetic archive conformance on both architectures: `47455391260`
   passed on `95295a2`, including plain/v2/v3 payload reads, password rejection,
   second-member corruption/truncation and temporary fixture cleanup.
-- [ ] Implement the production bounded archive verifier using the tested library,
-  then wire independently approved recovery evidence. No real backup, password
+- [ ] Complete the isolated hard-limit worker around the implemented archive
+  verifier core, then wire independently approved recovery evidence. No real backup, password
   or restore access was involved in format conformance.
-- [ ] Verify the new archive verifier core natively. It binds a private regular
+- [x] Verify the new archive verifier core natively: `47456701377` passed on
+  `daf848a` for AMD64 and ARM64. It binds a private regular
   input to the caller's expected hash, checks all three app versions and streams
   complete plaintext/ciphertext without extraction. Limits are cooperative;
   hard resource enforcement and live provenance remain to integrate. Synthetic

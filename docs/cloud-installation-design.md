@@ -2442,7 +2442,7 @@ archives. Native run `47455391260` passed on `95295a2` for AMD64 and ARM64,
 including explicit fixture PASS markers. No real backup/password was used. This
 confirms the chosen library behavior, not production recovery readiness.
 
-### Archive verifier core (uninstalled, native checks pending)
+### Archive verifier core (native-tested, uninstalled)
 
 `cloud_backup_archive.verify_backup_archive` reads a caller-selected private
 regular file (owner-only mode 0600, single link, no symlink path) using the pinned
@@ -2452,7 +2452,7 @@ and after validation and compares file identity, size, ownership/mode and change
 timestamps. It does not download, delete or modify the input.
 
 It requires matching backup metadata and all required inner archives, rejects
-duplicate/traversing/link members, and reads every required regular payload plus
+duplicate/traversing/link/sparse members, and reads every required regular payload plus
 remaining gzip/ciphertext trailers. Metadata/app names and plaintext never appear
 in results or errors. Decrypted data is streamed in memory, never extracted.
 Authenticated-encryption evidence is reported only when all required members are
@@ -2468,3 +2468,13 @@ checks. Source/key acquisition, durable evidence binding and isolated worker
 lifecycle remain unfinished. No passwords are accepted via argv or an exposed API;
 this library takes an in-memory argument from trusted operator code. Memory
 zeroization is not claimed.
+
+
+Native run `47456701377` passed both architectures on source `daf848a`, including
+the actual verifier against plain/v2/v3 compressed/uncompressed fixtures, wrong
+passwords, corrupted/truncated ciphertext, missing/duplicate/unsafe members,
+wrong versions/hashes, permissions, symlink/hardlink inputs and configured limits.
+A missing `seekable()` delegation in the checked reader was found and corrected
+by the encrypted-member rewind case; the regression also passes locally. The
+fixture asserts that no extracted plaintext files remain. These are synthetic
+archive checks, not real backup acquisition, hard process-limit or restore tests.

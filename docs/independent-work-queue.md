@@ -7,6 +7,19 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- The optional managed parent loop now consumes the acknowledged start handoff,
+  adopts replacement handles and monitors them. Final cleanup receives the same
+  owned worker object and selects the new handles, automatically retaining failed
+  startup uncertainty. Real-process A/B/gateway tests cover replacement shutdown
+  and stop-after-reservation/before-start; no factory runs in the latter case.
+  Local: 24 supervisor, 20 managed-runtime, nine generated-entrypoint tests pass;
+  partial-failure cleanup through the new argument passed separately. An older
+  standby test was changed from call-count mocking to a real stop event after its
+  initial mock exhausted on the additional stop check. No production activation.
+- Resume listener lifecycle native run `47533511998` passed both architectures;
+  logs confirm close-before-drain and running/held listener-loss coverage in
+  `/tmp/wa-resume-listener-lifecycle-native-pass.log`.
+
 - Reserved worker startup source `e43a83e` is pushed; native run `47533828336`
   was dispatched. No HA deployment or live permission change.
 - Resume reconciliation native run `47533268584` passed both architectures.

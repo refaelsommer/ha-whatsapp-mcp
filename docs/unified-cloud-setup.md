@@ -1712,3 +1712,22 @@ acknowledgement follows. The owning parent must use ordinary managed cleanup wit
 On success it must retain and monitor the new handles and perform final cleanup.
 Generated parents do not yet select these factories or invoke this startup path;
 production lifecycle integration and independently approved acceptance remain open.
+
+
+The candidate `wait_managed_backend` now accepts the explicitly owned
+`restarted_workers` object together with `resume_service`, observation and the
+original standby event. While held it polls the same controller's one-use start
+handoff. After successful startup it adopts the returned backend, publisher and
+media handles and resumes ordinary liveness monitoring. The old standby event
+is no longer acted on in this loop: a later maintenance cycle needs a newly
+scoped parent lifecycle, not reuse of the completed request.
+
+Pass that same object to `finish_managed_children`. If startup was attempted,
+cleanup selects its retained replacement handles instead of the old stopped
+workers; `failed=True` automatically prevents a clean completion acknowledgement.
+If shutdown is requested after reservation but before startup, no factory runs.
+The parent still drains and closes the reserved supervision through normal
+cleanup. A missing/mismatched controller owner is rejected before waiting or
+cleanup. Default callers remain unchanged. Generated account/gateway startup
+still needs explicit construction/configuration of this lifecycle and the real
+resume listener before it can be activated.

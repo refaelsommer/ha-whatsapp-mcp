@@ -159,10 +159,62 @@ class MaintenanceSupervisorTests(unittest.TestCase):
                     with self.assertRaises(MaintenanceError):other.start()
                     if failure:
                         with self.assertRaises(MaintenanceError):
-                            finish_managed_children(child,workers.publisher,workers.media,workers.backend,None,failure_pending=True)
-                    else:finish_managed_children(child,workers.publisher,workers.media,workers.backend,None)
+                            finish_managed_children(child,None,None,None,None,restarted_workers=workers)
+                    else:finish_managed_children(child,None,None,None,None,restarted_workers=workers)
                     gate=MaintenanceGate(directory/'gate',account)
                     try:self.assertEqual(gate.status()['unknown'],1 if failure else 0)
+                    finally:gate.close()
+
+    def test_managed_loop_adopts_replacement_and_cleanup_owns_new_process(self):
+        from managed_runtime import RestartedWorkers,wait_managed_backend,finish_managed_children
+        from unittest.mock import Mock
+        import threading
+        import select
+        for account in ('person-a','person-b','gateway'):
+            for stop_before_start in (False,True):
+                with self.subTest(account=account,stop_before_start=stop_before_start):
+                    directory=self.root/(account+str(stop_before_start));gateway=account=='gateway'
+                    initialize(directory,account,component_roles(gateway=gateway))
+                    with patch('maintenance_supervisor.subprocess.Popen',side_effect=self.launcher(directory)):
+                        child=MaintenanceChild(account,65532,65532,gateway=gateway,reviewed_restart=True)
+                    def backend():
+                        process=self.spawn([sys.executable,'-c',
+                            "import signal,time;signal.signal(signal.SIGTERM,lambda *_:exit(0));print('ready',flush=True);time.sleep(60)"],stdout=subprocess.PIPE)
+                        self.processes.append(process);self.addCleanup(process.stdout.close)
+                        self.assertTrue(select.select([process.stdout],[],[],5)[0]);self.assertEqual(process.stdout.readline(),b'ready\n')
+                        return process
+                    old=backend();create=Mock(side_effect=backend)
+                    stop=threading.Event();standby=threading.Event();standby.set()
+                    observation=Mock();resume=Mock();owner=Mock();new_publisher=Mock()
+                    new_publisher.stop.return_value=True
+                    checks=[0];reserved=[False]
+                    def new_check():
+                        checks[0]+=1
+                        if checks[0]==2:stop.set()
+                    new_publisher.check.side_effect=new_check
+                    workers=RestartedWorkers(child,create,publisher_factory=lambda:new_publisher)
+                    def inspect():
+                        if child._held_confirmed and not reserved[0]:
+                            child.prepare_reviewed_restart(child.inspect_held_cycle(),'a'*64)
+                            reserved[0]=True
+                            if stop_before_start:stop.set()
+                    observation.check.side_effect=inspect
+                    code=wait_managed_backend(old,child,None,stop,observation=observation,
+                        standby_requested=standby,resume_service=resume,restarted_workers=workers)
+                    self.assertEqual(code,0);self.assertEqual(old.returncode,0)
+                    if stop_before_start:create.assert_not_called()
+                    else:
+                        create.assert_called_once();self.assertIsNone(workers.backend.poll())
+                        self.assertEqual(checks[0],2)
+                    finish_managed_children(child,None,None,old,owner,observation=observation,
+                        resume_service=resume,restarted_workers=workers)
+                    owner.close.assert_called_once();resume.close.assert_called_once()
+                    if not stop_before_start:
+                        self.assertEqual(workers.backend.returncode,0);new_publisher.stop.assert_called_once()
+                    gate=MaintenanceGate(directory/'gate',account)
+                    try:
+                        self.assertEqual(gate.status()['unknown'],0)
+                        self.assertEqual(gate.db.execute('SELECT count(*) FROM supervision_runs').fetchone()[0],2)
                     finally:gate.close()
 
     def test_reserved_worker_start_expires_and_drain_invalidates_it(self):

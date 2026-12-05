@@ -19,6 +19,9 @@ A one-use acknowledged reservation can now feed explicit configured worker
 factories, retaining handles and draining on partial failure. This candidate is
 not yet selected by generated parents; account health and cloud acceptance remain
 separate from process liveness.
+The optional managed parent loop now adopts replacement handles after the
+one-use handoff, and final cleanup selects those same handles. Generated startup
+still needs to construct/pass the owned lifecycle and private resume listener.
 
 The local atomic transition and opt-in inherited-pipe command are prerequisites,
 not a live resume feature. Complete these before enabling generated parents or

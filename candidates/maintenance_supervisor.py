@@ -120,6 +120,16 @@ class MaintenanceChild(PrivateChild):
             self._restart_uncertain=False
             self._restart_start_deadline=time.monotonic()+5
 
+    def reserved_start_pending(self):
+        """Parent polling only; expiration is an error, never an implicit retry."""
+        with self._lock:
+            self.check()
+            if self._restart_start_deadline==0:return False
+            if (self._restart_uncertain or self._stop_requested or self._drain_confirmed
+                    or not time.monotonic()<self._restart_start_deadline):
+                raise MaintenanceError('Reserved startup requires review')
+            return True
+
     def consume_reserved_start(self):
         """One parent-owned startup attempt after an acknowledged reservation."""
         with self._lock:

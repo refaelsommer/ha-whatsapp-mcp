@@ -5,7 +5,11 @@ from cloud_maintenance_gate import MaintenanceError
 from media_supervisor import finish_media_children
 
 
-def wait_managed_backend(backend, controller, publisher, stop, media=None, *, observation=None, standby_requested=None, standby_requests=None, standby_service=None, recovery_service=None, resume_service=None):
+def wait_managed_backend(backend, controller, publisher, stop, media=None, *, observation=None, standby_requested=None, standby_requests=None, standby_service=None, recovery_service=None, resume_service=None, restarted_workers=None):
+    if restarted_workers is not None:
+        if (type(restarted_workers) is not RestartedWorkers or restarted_workers.controller is not controller
+                or standby_requested is None or resume_service is None):
+            raise MaintenanceError('Restart worker owner mismatch')
     if standby_requested is not None and (type(standby_requested) is not threading.Event or observation is None):
         raise MaintenanceError('Standby requires an explicit parent event and observation')
     if standby_requests is not None:
@@ -26,27 +30,42 @@ def wait_managed_backend(backend, controller, publisher, stop, media=None, *, ob
             except Exception:
                 if standby_requests is not None:standby_requests.mark_failed()
                 raise
-            # Do not poll/restart stopped workers. Only final stop or ownership
-            # failure exits this state; an expired request never resumes work.
+            # Default remains held. Only an explicitly owned one-use reservation
+            # may start the configured replacement workers; never replay standby.
             while not stop.is_set():
                 if resume_service is not None:resume_service.check()
                 if recovery_service is not None:recovery_service.check()
                 if standby_service is not None:standby_service.check()
                 controller.check();observation.check()
+                if stop.is_set():return 0
+                if restarted_workers is not None and controller.reserved_start_pending():
+                    restarted_workers.start()
+                    backend,publisher,media=(restarted_workers.backend,restarted_workers.publisher,restarted_workers.media)
+                    # The completed standby intent/event belongs to the prior
+                    # worker set. A subsequent maintenance cycle needs new scope.
+                    standby_requested=standby_requests=None
+                    break
                 stop.wait(.25)
-            return 0
+            if stop.is_set():return 0
+            continue
         if publisher is not None: publisher.check()
         if media is not None:media.check()
         stop.wait(.25)
     return backend.returncode
 
 
-def finish_managed_children(controller, publisher, media, backend, owner, *, failure_pending=False, observation=None, standby_service=None, recovery_service=None, resume_service=None):
+def finish_managed_children(controller, publisher, media, backend, owner, *, failure_pending=False, observation=None, standby_service=None, recovery_service=None, resume_service=None, restarted_workers=None):
     """Request drain first; stop workers before waiting for controller exit.
 
     Never release parent media ownership after unconfirmed/unclean cleanup.
     Attempt all cleanup paths even if another child reports failure.
     """
+    if restarted_workers is not None:
+        if type(restarted_workers) is not RestartedWorkers or restarted_workers.controller is not controller:
+            raise MaintenanceError('Restart cleanup owner mismatch')
+        if restarted_workers._attempted:
+            publisher,media,backend=restarted_workers.publisher,restarted_workers.media,restarted_workers.backend
+            failure_pending=failure_pending or restarted_workers.failed
     if controller is None and publisher is None and observation is None and standby_service is None and recovery_service is None and resume_service is None:
         return finish_media_children(media,backend,owner)
     failures=['parent failure'] if failure_pending else []

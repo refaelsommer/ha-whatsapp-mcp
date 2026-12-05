@@ -180,9 +180,12 @@ class ManagedRuntimeTests(unittest.TestCase):
             c.stop.assert_not_called();observation.close.assert_not_called();o.close.assert_not_called()
 
     def test_wait_standby_stays_held_until_stop_even_if_request_is_cleared(self):
-        order,c,p,m,b,o=self.fixture();observation=Mock();stop=Mock();request=threading.Event();request.set()
-        stop.is_set.side_effect=[False,False,False,True]
-        stop.wait.side_effect=lambda _:request.clear()
+        order,c,p,m,b,o=self.fixture();observation=Mock();stop=threading.Event();request=threading.Event();request.set()
+        waits=[0]
+        def wait(_):
+            request.clear();waits[0]+=1
+            if waits[0]==2:stop.set()
+        stop.wait=Mock(side_effect=wait)
         self.assertEqual(wait_managed_backend(b,c,p,stop,m,observation=observation,standby_requested=request),0)
         c.hold_stopped_runtime.assert_called_once();c.stop.assert_not_called();observation.close.assert_not_called()
         self.assertEqual(b.poll.call_count,2);self.assertEqual(stop.wait.call_count,2)

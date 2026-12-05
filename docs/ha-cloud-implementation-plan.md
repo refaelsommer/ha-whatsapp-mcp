@@ -7496,7 +7496,7 @@ unexpected sidecar is absent. This does not generate or assert a complete invent
 Native fixtures cover expected absence, an unexpectedly present file and an
 unexpected descendant, across all six encrypted/compressed archive variants.
 
-Prior full local suite completed: 969 tests, 898 passed and 71 environment skips.
+Prior full local suite completed: 970 tests, 898 passed and 71 environment skips.
 The fixture-only SQLite-close change occurred during that run; its 21 targeted
 checks are separately recorded. Current backup tests pass: 24 cases, one Linux
 skip. Required-absence native validation is pending. No live reads, grants,
@@ -8264,3 +8264,14 @@ select a path or grant execution. Five local saved-plan tests, 67 rollout tests
 and two packaging tests pass. Actual HA coverage includes already persisted
 expired consent and is pending native execution. Remaining provider provisioning,
 UI setup, recovery certification and live migration acceptance are unchanged.
+
+Saved-plan/restart validation now also requires intact durable operation records.
+An existing journal with missing binding/steps tables, missing component rows or
+inconsistent state/job pairs is rejected without recreating an empty rollout.
+This prevents lost binding/operation history from being initialized as a fresh
+rollout. Missing component rows previously failed later during status reading;
+false completion was not established. Preexisting truncated databases are also
+rejected; new initialization requires exclusive file creation. The normal owner and read-only saved-plan loader
+share the same check. Eight corruption cases preserve source bytes on rejection;
+70 rollout tests pass and the full local suite rerun is pending. No deployed
+version or live permission changed.

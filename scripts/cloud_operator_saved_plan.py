@@ -13,7 +13,7 @@ import stat
 import time
 
 from cloud_artifact_check import unique_pairs
-from cloud_rollout_journal import canonical, rollout_spec
+from cloud_rollout_journal import canonical, rollout_spec, validate_saved_steps
 
 MAX_JOURNAL_BYTES = 64 * 1024 * 1024
 
@@ -66,7 +66,8 @@ def load_saved_plan(directory, *, platform):
         database.execute('PRAGMA query_only=ON')
         database.set_progress_handler(lambda:int(time.monotonic()>deadline),1000)
         if database.execute('PRAGMA quick_check').fetchmany(2) != [('ok',)]:raise ValueError()
-        if database.execute("SELECT type FROM sqlite_schema WHERE name='binding'").fetchall() != [('table',)]:raise ValueError()
+        if database.execute("SELECT name,type FROM sqlite_schema WHERE name IN ('binding','steps') ORDER BY name").fetchall() != [('binding','table'),('steps','table')]:raise ValueError()
+        validate_saved_steps(database.execute('SELECT role,state,job FROM steps').fetchmany(4))
         rows = database.execute('SELECT id,spec FROM binding').fetchmany(2)
         if len(rows)!=1 or rows[0][0]!=1 or type(rows[0][1]) is not str or len(rows[0][1].encode())>65536:raise ValueError()
         saved = json.loads(rows[0][1],object_pairs_hook=unique_pairs)

@@ -2554,3 +2554,30 @@ The prior registration/sidecar runs completed successfully on both architectures
 ran all 12 ledger and 11 integrity/restore tests as UID 65532 without skips.
 Evidence: `/tmp/wa-entry-registration-native.log` and
 `/tmp/wa-media-sidecar-native.log`. These runs predate saved-plan reconstruction.
+
+### Reject lost rollout operation records on restart
+
+Restart review found that losing both binding and operation records could make
+an existing database initialize as a fresh rollout. Missing component rows with
+a retained binding already fail at status reading; that was not evidence of
+false completion. Existing journals now require
+the binding and steps tables, exactly one binding and exactly the three component
+records before any table recreation. Saved states and job presence must agree;
+incomplete/ambiguous state is rejected at startup for review, not initialized anew.
+The read-only saved-plan loader shares the operation validation and cannot hide
+lost jobs behind valid plan metadata. Partial nonempty initialization also fails
+closed. A preexisting truncated database also fails; only a database exclusively
+created by the current owner follows normal explicit initialization.
+An existing owner record with a missing database is rejected without creating
+a replacement database. This preserves evidence of lost history for review.
+
+Eight corrupt-journal subcases verify rejection without changing database bytes
+or retaining the owner lock. The rollout-related tests pass (70 tests), and the
+full local suite is running. Native saved-plan run `47503006501` remains active;
+it predates these operation-preservation checks. No live changes or notifications.
+
+Saved-plan native run `47503006501` has now passed both architectures, explicitly
+including actual HA startup with persisted expired consent and inactive execution
+(`/tmp/wa-saved-plan-native.log`). An intermediate full local run passed 1,068
+tests with 76 skips. After the final truncated/missing-database guards, 70 rollout
+and six saved-plan tests pass; the final full-suite rerun is in progress.

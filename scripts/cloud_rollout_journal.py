@@ -58,6 +58,16 @@ def rollout_spec(snapshot, bindings, platform):
     return spec
 
 
+def validate_saved_steps(rows):
+    """Reject lost/ambiguous durable operations before reopening or inspection."""
+    if len(rows)!=len(COMPONENTS) or {r[0] for r in rows}!=set(COMPONENTS):raise RolloutError('Incomplete saved rollout')
+    for role,state,job in rows:
+        if state not in ('pending','claimed','unknown','waiting','verify','verified','failed'):raise RolloutError('Invalid saved rollout state')
+        if job is not None and not identifier(job):raise RolloutError('Invalid saved operation')
+        if state in ('waiting','failed') and job is None:raise RolloutError('Missing saved operation')
+        if state in ('pending','claimed','unknown') and job is not None:raise RolloutError('Conflicting saved operation')
+
+
 class RolloutJournal:
     def __init__(self, directory, snapshot, bindings, platform):
         self.lock, self.owner, self.db = threading.RLock(), None, None
@@ -81,23 +91,47 @@ class RolloutJournal:
                 try: info = (path/name).lstat()
                 except FileNotFoundError: continue
                 private(info)
-            self.owner = os.open(path/'owner.lock', os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW|os.O_NONBLOCK, 0o600)
+            flags=os.O_RDWR|os.O_NOFOLLOW|os.O_NONBLOCK
+            try:
+                self.owner=os.open(path/'owner.lock',flags|os.O_CREAT|os.O_EXCL,0o600);new_owner=True
+            except FileExistsError:
+                self.owner=os.open(path/'owner.lock',flags);new_owner=False
             private(os.fstat(self.owner))
             fcntl.flock(self.owner, fcntl.LOCK_EX|fcntl.LOCK_NB)
             database = path/'rollout.sqlite3'
-            fd = os.open(database, os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW|os.O_NONBLOCK, 0o600)
-            try: private(os.fstat(fd))
+            if not new_owner:
+                # A retained ownership record with a missing database is lost
+                # history, not a request to create a new rollout.
+                fd=os.open(database,flags);existing_data=True
+            else:
+                try:
+                    fd=os.open(database,flags|os.O_CREAT|os.O_EXCL,0o600);existing_data=False
+                except FileExistsError:
+                    fd=os.open(database,flags);existing_data=True
+            try:
+                info=os.fstat(fd);private(info)
+                if existing_data and info.st_size<100:raise ValueError()
             finally: os.close(fd)
             self.db = sqlite3.connect(database, check_same_thread=False)
             self.db.row_factory = sqlite3.Row
             self.db.execute('PRAGMA journal_mode=DELETE')
             self.db.execute('PRAGMA synchronous=FULL')
             with self.db:
+                if existing_data:
+                    tables=self.db.execute("SELECT name,type FROM sqlite_schema WHERE name IN ('binding','steps') ORDER BY name").fetchall()
+                    if [tuple(r) for r in tables]!=[('binding','table'),('steps','table')]:raise ValueError()
                 self.db.execute('CREATE TABLE IF NOT EXISTS binding (id INTEGER PRIMARY KEY CHECK(id=1), spec TEXT NOT NULL)')
+                saved=self.db.execute('SELECT id,spec FROM binding').fetchmany(2)
+                if existing_data and (len(saved)!=1 or saved[0]['id']!=1):raise ValueError()
+                old=saved[0] if saved else None
+                if old is not None:
+                    if old['spec'] != encoded:raise ValueError()
+                    # A saved binding must retain every component's durable
+                    # operation state. Do not recreate a lost steps table and
+                    # or silently reset lost operations to a fresh sequence.
+                    validate_saved_steps(self.db.execute('SELECT role,state,job FROM steps').fetchmany(len(COMPONENTS)+1))
                 self.db.execute('CREATE TABLE IF NOT EXISTS steps (role TEXT PRIMARY KEY, state TEXT NOT NULL, job TEXT UNIQUE)')
                 self.db.execute('CREATE TABLE IF NOT EXISTS reconciliations (role TEXT PRIMARY KEY, observed_at INTEGER NOT NULL, approval_id TEXT NOT NULL, recovery_reference TEXT NOT NULL, evidence_digest TEXT NOT NULL)')
-                old = self.db.execute('SELECT spec FROM binding WHERE id=1').fetchone()
-                if old is not None and old['spec'] != encoded: raise ValueError()
                 if old is None:
                     self.db.execute('INSERT INTO binding VALUES (1,?)', (encoded,))
                     self.db.executemany('INSERT INTO steps VALUES (?, ?, NULL)', [(role, 'pending') for role in COMPONENTS])

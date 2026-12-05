@@ -60,6 +60,18 @@ class SavedOperatorPlanTests(unittest.TestCase):
             with self.subTest(suffix=suffix),self.assertRaises(ValueError):self.load()
             self.assertEqual(path.read_bytes(),b'fixture recovery state');path.unlink()
 
+    def test_valid_plan_metadata_cannot_hide_lost_operations(self):
+        self.owner.close();path=self.path/'rollout.sqlite3';original=path.read_bytes()
+        for mutation in ('DELETE FROM steps','DROP TABLE steps',
+                         "UPDATE steps SET state='waiting' WHERE role='person-a'"):
+            with self.subTest(mutation=mutation):
+                path.write_bytes(original);db=sqlite3.connect(path)
+                try:db.execute(mutation);db.commit()
+                finally:db.close()
+                before=path.read_bytes()
+                with self.assertRaises(ValueError):self.load()
+                self.assertEqual(path.read_bytes(),before)
+
     def test_unsafe_storage_is_rejected_without_repairs(self):
         self.owner.close()
         for path in (self.path/'owner.lock',self.path/'rollout.sqlite3'):

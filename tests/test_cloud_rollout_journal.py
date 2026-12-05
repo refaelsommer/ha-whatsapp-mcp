@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import sys
 import subprocess
+import sqlite3
 import tempfile
 import unittest
 
@@ -29,6 +30,37 @@ class RolloutJournalTests(unittest.TestCase):
 
     def open(self):
         return RolloutJournal(self.path, self.snapshot, self.bindings, 'arm64')
+
+    def test_incomplete_or_inconsistent_saved_steps_cannot_reinitialize(self):
+        self.journal.close()
+        path=self.path/'rollout.sqlite3';original=path.read_bytes()
+        mutations=("DELETE FROM steps", "DELETE FROM steps WHERE role='person-b'", 'DROP TABLE steps',
+                   'DROP TABLE binding','DELETE FROM binding; DELETE FROM steps',
+                   "UPDATE steps SET state='unexpected' WHERE role='person-a'",
+                   "UPDATE steps SET state='waiting' WHERE role='person-a'",
+                   "UPDATE steps SET job='unexpected' WHERE role='person-a'")
+        for mutation in mutations:
+            with self.subTest(mutation=mutation):
+                path.write_bytes(original)
+                db=sqlite3.connect(path)
+                try:db.executescript(mutation);db.commit()
+                finally:db.close()
+                changed=path.read_bytes()
+                with self.assertRaises(RolloutError):self.open()
+                self.assertEqual(path.read_bytes(),changed)
+        path.write_bytes(original)
+        opened=self.open();opened.close()  # Failure did not retain the owner lock.
+
+    def test_truncated_existing_journal_is_not_initialized_as_new(self):
+        self.journal.close();path=self.path/'rollout.sqlite3'
+        path.write_bytes(b'')
+        with self.assertRaises(RolloutError):self.open()
+        self.assertEqual(path.read_bytes(),b'')
+
+    def test_existing_owner_record_does_not_recreate_missing_database(self):
+        self.journal.close();path=self.path/'rollout.sqlite3';path.unlink()
+        with self.assertRaises(RolloutError):self.open()
+        self.assertFalse(path.exists())
 
     def test_existing_storage_must_be_private_without_chmod(self):
         self.journal.close()

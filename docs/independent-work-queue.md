@@ -1822,3 +1822,9 @@ Prepared a default-disabled backend private-file health startup hook; [schema,
 validation and remaining lifecycle work](ha-cloud-implementation-plan.md#backend-health-private-file-startup-hook--source-only).
 Its Go tests await native execution. Operator-side saved health configuration
 passed both architectures in `47492315261`. No backend activation has been wired.
+
+
+Backend health installer material now targets the non-root account runtime with
+private modes and offline TLS validation. [Provisioning contract](ha-cloud-implementation-plan.md#backend-health-material-provisioning--source-only).
+Root-native tests are pending; six local package checks pass. Account-main
+startup/shutdown ownership is still the next integration dependency.

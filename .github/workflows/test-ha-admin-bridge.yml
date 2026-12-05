@@ -158,7 +158,7 @@ jobs:
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
             -keyout "$fixture_dir/key.pem" -out "$fixture_dir/cert.pem" \
             -subj /CN=local-test -addext subjectAltName=IP:127.0.0.1 >/dev/null 2>&1
-          for test_file in test_cloud_observation_transport.py test_cloud_operator_health.py test_cloud_operator_health_config.py; do
+          for test_file in test_cloud_observation_transport.py test_cloud_operator_health.py test_cloud_operator_health_config.py test_cloud_backend_health_provision.py; do
           docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,size=128m \
             --entrypoint python \
             -e PYTHONDONTWRITEBYTECODE=1 \

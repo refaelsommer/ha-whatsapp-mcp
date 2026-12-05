@@ -24,6 +24,7 @@ class OperatorBundleTests(unittest.TestCase):
             self.assertIn(PACKAGE+'/ha_integration.py',archive.namelist())
             self.assertIn(PACKAGE+'/ha_config_entry.py',archive.namelist())
             self.assertIn(PACKAGE+'/cloud_operator_health.py',archive.namelist())
+            self.assertIn(PACKAGE+'/cloud_backend_health_provision.py',archive.namelist())
             self.assertNotIn('initialize_operator(',archive.read(PACKAGE+'/__init__.py').decode())
     def test_relative_import_identity_and_catalog_without_bare_module_pollution(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -7173,3 +7173,27 @@ surface listener failure to the managed parent; a log-only shutdown is insuffici
 The operator-side saved-health configuration passed native run `47492315261` on
 ARM64 and AMD64, including all three root-private file tests. That result does not
 cover this new backend-side loader. No live configuration or permissions changed.
+
+
+## Backend health material provisioning — source only
+
+`initialize_backend_health` exclusively prepares `/data/cloud-operator-health`
+under an explicitly supplied account data root. It requires root execution, an
+explicit non-root runtime UID/GID, Person A/B account, private IP/port, supplied
+operator token, existing tokens to exclude reuse, and matching certificate/key.
+A bounded in-memory TLS handshake verifies the key, certificate, validity and IP
+without sockets. It writes only the three files expected by the Go loader.
+
+The installer verifies the data-root identity, then gives the private directory
+and files to the specified runtime owner (0700 directory, 0600 files). Existing
+or partial state is never overwritten or repaired. Invalid TLS leaves no startup
+JSON; partial state remains for explicit review. No listener, options, environment
+flag, grant or client distribution is activated. Tokens/key bytes are never
+returned. The operator package includes this trusted installer helper.
+
+Three root-only tests cover both account file schemas/ownership, offline setup,
+no overwrite, early invalid-binding rejection and retained invalid-TLS state.
+They skip locally and require native validation. Six local package tests pass.
+The backend configuration/lifecycle test steps in run `47492660065` have passed
+on both architectures, but the overall run was still active at the last check.
+Final account-main ownership integration and production preflight remain open.

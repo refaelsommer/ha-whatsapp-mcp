@@ -1,5 +1,6 @@
 """Exact-name discovery and separate operator-issued, time-bounded archive reads."""
 from contextlib import closing
+from copy import deepcopy
 import hashlib
 import hmac
 import json
@@ -113,4 +114,24 @@ def bind(endpoint, profile, approvals):
         if not current() or time.time()>=grant['expires_at']:
             return result(dict(error_code='READ_NOT_GRANTED'),True)
         return result(dict(alias=alias,messages=messages))
-    return AccountEndpoint(ref, endpoint.allowed_tools, lambda:[*endpoint.list_tools(),*TOOLS],call)
+    def discover():
+        tools = deepcopy(endpoint.list_tools())
+        for tool in tools:
+            if tool['name'] != 'list_messages':
+                continue
+            tool['description'] = tool.get('description', '') + (
+                ' With a CHAT_ alias, supply only chat_jid and an explicit limit within the owner grant.'
+                ' Named reads return the alias and messages containing Unix timestamp and text.')
+            native = tool.get('outputSchema')
+            if native:
+                named = {'type': 'object', 'additionalProperties': False, 'required': ['alias','messages'],
+                         'properties': {'alias': {'type':'string','pattern':'^'+ALIAS+'$'},
+                                        'messages': {'type':'array','items': {
+                                            'type':'object','additionalProperties':False,
+                                            'required':['timestamp','text'], 'properties': {
+                                                'timestamp':{'type':'integer'},'text':{'type':'string'}}}}}}
+                # Keep root-relative native references valid when nesting the original schema.
+                root = {key:native.pop(key) for key in ('$schema','$defs','definitions') if key in native}
+                tool['outputSchema'] = {**root, 'type':'object', 'anyOf':[native,named]}
+        return [*tools, *TOOLS]
+    return AccountEndpoint(ref, endpoint.allowed_tools, discover, call)

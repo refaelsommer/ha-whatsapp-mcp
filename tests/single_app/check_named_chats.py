@@ -24,9 +24,18 @@ class NamedChatTest(unittest.TestCase):
             archive.executemany('INSERT INTO messages VALUES(?,?,?,?,?,?)',[
                 ('1@g.us','address',20,1,0,0),('1@g.us','older',1,2,0,0),('2@lid','foreign',20,3,0,0)])
             profiles=[dict(token=ref,named_read_grants={}) for ref in refs]
-            endpoints=[bind(AccountEndpoint(ref,{RESOLVE,STATUS,'list_messages'},lambda:[],None),
+            native = {'name':'list_messages','outputSchema':{'type':'object','required':['messages'],
+                      '$defs':{'message':{'type':'object'}},'properties':{'messages':{'type':'array',
+                      'items':{'$ref':'#/$defs/message'}}}}}
+            endpoints=[bind(AccountEndpoint(ref,{RESOLVE,STATUS,'list_messages'},lambda:[native],None),
                             profile,SimpleNamespace(accounts=accounts,root=Path(tmp))) for ref,profile in zip(refs,profiles)]
             catalog=CloudCatalog(endpoints)
+            routes = catalog.list_tools()
+            for ref in refs:
+                listed = next(tool for tool in routes if tool['name']==catalog.name(ref,'list_messages'))
+                self.assertIn('$defs',listed['outputSchema'])
+                self.assertEqual(listed['outputSchema']['anyOf'][1]['required'],['alias','messages'])
+            self.assertNotIn('anyOf',native['outputSchema'])
             def call(index,name,args):
                 return catalog.call_tool(catalog.name(refs[index],name),args)['structuredContent']
             def run(argv,**kw):

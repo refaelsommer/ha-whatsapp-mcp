@@ -1634,3 +1634,20 @@ No HA resume action, production listener configuration, generated-parent
 activation or worker startup is enabled. Those integrations must bind actual
 held-cycle evidence, own listener shutdown and preserve the existing permissions
 before separately approved live deployment and cloud acceptance.
+
+
+The candidate `MaintenanceChild.resume_requests(...)` factory now binds the
+handler to its own controller child and account. Trusted parent code must supply
+its verified profile/runtime, separate credentials and fresh authorization
+callback. Each new request reads the actual held cycle over the private inherited
+pipe both before and after authorization; reservation uses that same controller.
+Each pipe exchange is bounded to one second. The factory requires explicit
+`reviewed_restart=True`; the default remains disabled. It creates no listener,
+starts no workers and does not install the required modules into published images.
+
+Process tests cover Person A, Person B and gateway, including acknowledgement
+loss after the daemon commits. Repeated resume/status calls do not write to the
+pipe again. A lost acknowledgement remains unknown; controller shutdown retains
+an unknown supervised runtime rather than claiming clean worker completion.
+The factory's authorization provider in these process tests is synthetic. Full
+production callback/provisioning and worker startup remain separate work.

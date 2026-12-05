@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -80,6 +81,45 @@ class MaintenanceSupervisorTests(unittest.TestCase):
             self.assertEqual(gate.db.execute('SELECT count(*) FROM supervision_runs').fetchone()[0],2)
             gate.close()
 
+    def test_resume_handler_uses_owned_controller_and_never_replays_reservation(self):
+        from unittest.mock import Mock
+        for account in ('person-a','person-b','gateway'):
+            for lost_ack in (False,True):
+                with self.subTest(account=account,lost_ack=lost_ack):
+                    directory=self.root/(account+str(lost_ack));gateway=account=='gateway'
+                    initialize(directory,account,component_roles(gateway=gateway))
+                    with patch('maintenance_supervisor.subprocess.Popen',side_effect=self.launcher(directory)):
+                        child=MaintenanceChild(account,65532,65532,gateway=gateway,reviewed_restart=True)
+                    child.request_drain();child.confirm_workers_stopped();child.hold_stopped_runtime()
+                    authorize=Mock(return_value=True)
+                    handler=child.resume_requests('a'*64,'b'*64,'t'*32,'o'*32,authorize)
+                    body=dict(operation='resume',nonce='0'*32,account=account,profile_digest='a'*64,
+                        runtime_id='b'*64,maintenance_id='initial_setup',evidence_digest='c'*64,
+                        approval_id='approval',plan_fingerprint='d'*64,request_id='request')
+                    raw=json.dumps(body).encode()
+                    original=child._ready
+                    def ack(*args):
+                        original(*args)
+                        if lost_ack:raise MaintenanceError('Synthetic lost reservation acknowledgement')
+                    with patch.object(child,'_ready',side_effect=ack):result=handler.call('t'*32,raw)
+                    self.assertEqual(result['phase'],'unknown' if lost_ack else 'reserved')
+                    self.assertFalse(result['workers_started'])
+                    with patch.object(child,'_input') as send:
+                        self.assertEqual(handler.call('t'*32,raw),result)
+                        status=handler.call('t'*32,json.dumps(dict(body,operation='status')).encode())
+                        self.assertEqual(status,result);send.assert_not_called()
+                    authorize.assert_called_once()
+                    handler.close()
+                    with self.assertRaises(ValueError):handler.call('t'*32,raw)
+                    if not lost_ack:
+                        child.request_drain();child.confirm_workers_stopped();child.hold_stopped_runtime()
+                    self.assertEqual(child.stop(),not lost_ack)
+                    gate=MaintenanceGate(directory/'gate',account)
+                    try:
+                        self.assertEqual(gate.db.execute('SELECT count(*) FROM supervision_runs').fetchone()[0],2)
+                        self.assertEqual(gate.status()['unknown'],1 if lost_ack else 0)
+                    finally:gate.close()
+
     def test_reviewed_restart_is_disabled_by_default(self):
         directory=self.root/'disabled';initialize(directory,'gateway',{})
         with patch('maintenance_supervisor.subprocess.Popen',side_effect=self.launcher(directory)):
@@ -87,6 +127,7 @@ class MaintenanceSupervisorTests(unittest.TestCase):
         child.request_drain();child.confirm_workers_stopped();child.hold_stopped_runtime()
         with self.assertRaises(MaintenanceError):child.inspect_held_cycle()
         with self.assertRaises(MaintenanceError):child.prepare_reviewed_restart('initial_setup','a'*64)
+        with self.assertRaises(MaintenanceError):child.resume_requests('a'*64,'b'*64,'t'*32,'o'*32,lambda _:True)
         self.assertTrue(child.stop())
 
     def test_lost_restart_acknowledgement_denies_replay_and_keeps_unknown_runtime(self):

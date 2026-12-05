@@ -39,6 +39,7 @@ class MaintenanceChild(PrivateChild):
         self._drain_confirmed=False
         self._workers_confirmed=False
         self._held_confirmed=False
+        self._account=account
         self._reviewed_restart=reviewed_restart
         self._restart_uncertain=False
         command = ['su-exec',f'{uid}:{gid}','python3','/maintenance_daemon.py','--account',account,'--drain-timeout','60','--track-runtime','--parent-control']
@@ -133,6 +134,28 @@ class MaintenanceChild(PrivateChild):
             except Exception:raise MaintenanceError('Held cycle response mismatch') from None
             self._restart_uncertain=False
             return cycle
+
+    def resume_requests(self,profile_digest,runtime_id,control_token,observation_token,authorize):
+        """Build a handler for this owned child; starts no listener or workers.
+
+        The parent supplies its independently verified boot/profile identity and
+        fresh authorization callback. Every new request reads the actual held
+        cycle over the inherited pipe before and after authorization. Controller
+        reservation remains conditional on the same cycle and held state.
+        """
+        from cloud_parent_resume import ParentResumeRequests
+        with self._lock:
+            self.check()
+            if not self._reviewed_restart or self._restart_uncertain:
+                raise MaintenanceError('Reviewed restart handler unavailable')
+            account=self._account
+        def held():
+            return dict(account=account,profile_digest=profile_digest,runtime_id=runtime_id,
+                maintenance_id=self.inspect_held_cycle(timeout=1),phase='held')
+        def reserve(cycle,evidence):
+            self.prepare_reviewed_restart(cycle,evidence,timeout=1)
+        return ParentResumeRequests(account,profile_digest,runtime_id,control_token,
+            observation_token,held,authorize,reserve)
 
     def stop(self,timeout=45):
         _timeout(timeout,65,zero=True)

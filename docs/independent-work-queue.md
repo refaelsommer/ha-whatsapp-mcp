@@ -7,6 +7,14 @@ no questions or blocked status while independent work remains.
 
 ## Current checkpoint
 
+- Added opt-in `MaintenanceChild.resume_requests` binding the resume handler to
+  the owned account/controller. Reads the actual held cycle around authorization
+  and reserves through the same inherited pipe with one-second exchange bounds.
+  Actual daemon tests cover Person A/B/gateway, exact retries/status and lost
+  reservation acknowledgement: no replay, unknown ownership retained. All 21
+  maintenance-supervisor tests pass locally. Default startup remains disabled;
+  no listener, worker startup, published-image update or live configuration change.
+
 - Resume-authorization native run `47532405035` at `80018c5` passed both
   architectures; logs confirm the actual TLS callback, credential separation and
   nonce/digest/expiry checks: `/tmp/wa-resume-authorization-native-pass.log`.

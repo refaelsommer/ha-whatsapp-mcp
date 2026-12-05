@@ -82,6 +82,69 @@ class PrivateSetupTests(unittest.TestCase):
             with self.subTest(mode=mode),self.assertRaises(ValueError):setup.provision_setup(document)
             self.assertEqual(list(self.config.iterdir()),[])
 
+    def recovery_document(self):
+        from cloud_recovery_inventory import recovery_inventory
+        from cloud_protected_inventory import FEATURES
+        document=copy.deepcopy(self.document);document['version']=2
+        accounts={};reviewed={}
+        for i,role in enumerate(COMPONENTS):
+            features={} if role=='gateway' else dict.fromkeys(FEATURES,False)
+            profile=recovery_inventory(role,features,'a'*64)['profile_digest']
+            url=f'https://127.0.0.1:{9200+i}/internal/recovery-collections'
+            accounts[role]=dict(url=url,ca_pem=self.cert.read_text(),token=chr(106+i)*32)
+            reviewed[role]=dict(url=url,features=features,artifact_digest='a'*64,profile_digest=profile)
+            document['providers']['expected_profiles'][role]=profile
+        document['providers']['recovery']=dict(accounts=accounts,reviewed=reviewed,
+            device_jids={'person-a':'31600000001:7@s.whatsapp.net','person-b':'31600000002:9@s.whatsapp.net'})
+        return document
+
+    def test_combined_recovery_provisioning_and_pinned_reload_keep_review_disabled(self):
+        from cloud_setup_recovery import load_setup_recovery
+        document=self.recovery_document();result=setup.provision_setup(document)
+        self.assertIs(result['execution_authorized'],False)
+        provider=self.config/setup.PROVIDERS_DIRECTORY
+        tokens=[document['providers']['supervisor_token']]+[
+            row['token'] for kind in ('observation_accounts','health_accounts')
+            for row in document['providers'][kind].values()]
+        loaded=load_setup_recovery(provider,document['providers']['expected_profiles'],tokens)
+        self.assertEqual(set(loaded['clients']),set(COMPONENTS))
+        self.assertEqual(loaded['device_jids'],document['providers']['recovery']['device_jids'])
+        bootstrap=load_review_bootstrap(self.config/DIRECTORY,'fixture',platform='arm64')
+        self.assertFalse(bootstrap['approval'].enabled)
+        raw=(provider/'recovery'/'recovery.json').read_bytes();changed=json.loads(raw)
+        changed['device_jids']['person-a']='31600000003:7@s.whatsapp.net'
+        (provider/'recovery'/'recovery.json').write_text(json.dumps(changed))
+        with self.assertRaises(ValueError):load_setup_recovery(provider,document['providers']['expected_profiles'],tokens)
+        (provider/'recovery'/'recovery.json').write_bytes(raw)
+        before={str(p.relative_to(provider)):p.read_bytes() for p in provider.rglob('*') if p.is_file()}
+        with self.assertRaises(ValueError):setup.provision_setup(document)
+        self.assertEqual(before,{str(p.relative_to(provider)):p.read_bytes() for p in provider.rglob('*') if p.is_file()})
+        for path in provider.rglob('*'):
+            self.assertEqual(path.stat().st_mode&0o777,0o700 if path.is_dir() else 0o600)
+
+    def test_failed_review_after_recovery_write_retains_state_without_bootstrap(self):
+        document=self.recovery_document()
+        with patch.object(setup,'provision_review',side_effect=ValueError('private details')):
+            with self.assertRaisesRegex(ValueError,'^Setup provisioning unavailable; inspect retained private state before retrying$'):
+                setup.provision_setup(document)
+        provider=self.config/setup.PROVIDERS_DIRECTORY
+        self.assertTrue((provider/'recovery'/'recovery.json').exists())
+        self.assertTrue((provider/'recovery-startup.json').exists())
+        self.assertFalse((self.config/DIRECTORY).exists())
+        with patch.object(setup,'initialize_operator_supervisor') as write:
+            with self.assertRaises(ValueError):setup.provision_setup(document)
+            write.assert_not_called()
+
+    def test_bad_recovery_scope_is_rejected_before_any_provider_write(self):
+        for mode in ('token','profile','devices','version'):
+            document=self.recovery_document();recovery=document['providers']['recovery']
+            if mode=='token':recovery['accounts']['person-a']['token']=document['providers']['supervisor_token']
+            elif mode=='profile':recovery['reviewed']['person-a']['profile_digest']='f'*64
+            elif mode=='devices':recovery['device_jids']['person-b']=recovery['device_jids']['person-a']
+            else:document['version']=1
+            with self.subTest(mode=mode),self.assertRaises(ValueError):setup.provision_setup(document)
+            self.assertEqual(list(self.config.iterdir()),[])
+
     def test_failure_after_credential_write_retains_state_and_blocks_retry(self):
         with patch.object(setup,'initialize_operator_health',side_effect=ValueError('private details')):
             with self.assertRaisesRegex(ValueError,'^Setup provisioning unavailable; inspect retained private state before retrying$'):

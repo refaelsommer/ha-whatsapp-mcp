@@ -2863,3 +2863,12 @@ version-2 private recovery configuration with reviewed device identities and a
 mandatory separately retained exact-file pin. Startup loads that checked mapping
 and rejects conflicting explicit input. Local validation: 19 tests, 17 passes,
 two root-only persistence skips; native persistence/HA validation is next.
+
+Combined provisioning now supports version 2 with recovery clients, reviewed
+profiles and device identities in the same stdin-only command. It rejects token
+reuse/profile mismatch before writing, persists the private startup descriptor
+and pin, and retains the unchanged disabled review bootstrap. Tests cover offline
+validation, changed-file rejection, no overwrite and partial failure before
+bootstrap. Local validation: 17 tests, nine passes and eight root-only skips;
+native HA/root validation remains required. Earlier frozen operator artifact
+hashes describe `b776a76` only and are not hashes of this newer source.

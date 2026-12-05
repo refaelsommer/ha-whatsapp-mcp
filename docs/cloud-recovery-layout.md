@@ -766,3 +766,11 @@ confirmed in `/tmp/wa-device-startup-native-pass.log`. The full local suite at
 `b776a76` passed 1,150 tests (1,069 passes, 81 platform skips) in 130.402 seconds;
 log `/tmp/wa-recovery-startup-full-suite.log`. Pinned saved-configuration native
 run `47518695854` remains active. No production activation is implied.
+
+Combined setup version 2 now provisions the same pinned recovery configuration
+and a private startup descriptor together with the existing providers. It checks
+expected profile equality and cross-purpose token separation before writing.
+The offline loader checks the fixed child path, descriptor stability, exact-file
+pin and reviewed profiles before returning private clients/device bindings.
+Review bootstrap authority remains disabled. See the version-2 schema in
+[setup instructions](unified-cloud-setup.md#include-recovery-in-the-combined-provisioning-command).

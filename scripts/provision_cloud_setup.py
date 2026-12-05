@@ -18,6 +18,7 @@ from cloud_operator_docker_config import _transport, initialize_operator_docker
 from cloud_operator_health_config import _clients, initialize_operator_health
 from cloud_operator_inspection_config import _review
 from cloud_operator_bootstrap import _parent, DIRECTORY
+from cloud_setup_recovery import reviewed_setup_recovery, provision_setup_recovery
 from provision_cloud_review import provision_review, STATE_DIRECTORY
 
 PROVIDERS_DIRECTORY='whatsapp_cloud_setup_providers'
@@ -30,8 +31,9 @@ def provision_setup(document):
     try:
         value=copy.deepcopy(document)
         if (type(value) is not dict or set(value)!=FIELDS or type(value['version']) is not int
-                or value['version']!=1 or type(value['ha_config_directory']) is not str
-                or type(value['providers']) is not dict or set(value['providers'])!=PROVIDER_FIELDS):raise ValueError()
+                or value['version'] not in (1,2) or type(value['ha_config_directory']) is not str
+                or type(value['providers']) is not dict
+                or set(value['providers'])!=PROVIDER_FIELDS|({'recovery'} if value['version']==2 else set())):raise ValueError()
         root=Path(value['ha_config_directory']);parent_identity=_parent(root)
         providers=root/PROVIDERS_DIRECTORY;config=value['providers']
         for directory in (providers,root/STATE_DIRECTORY,root/DIRECTORY):
@@ -56,14 +58,19 @@ def provision_setup(document):
         tokens=[config['supervisor_token']]+[item['token'] for item in observations.values()]+[
             item['token'] for item in config['health_accounts'].values()]
         if len(set(tokens))!=len(tokens):raise ValueError()
+        recovery=None if value['version']==1 else reviewed_setup_recovery(
+            config['recovery'],config['expected_profiles'],tokens)
         if _parent(root)!=parent_identity:raise ValueError()
         providers.mkdir(mode=0o700);_sync(root);identity=_private_directory(providers)
         initialize_operator_supervisor(providers/'supervisor',token=config['supervisor_token'],slugs=slugs)
         initialize_operator_docker(providers/'docker',config['docker_reviewed'])
         initialize_operator_health(providers/'health',config['health_accounts'])
         initialize_client_bindings(providers/'observation',observations)
+        if recovery is not None:
+            provision_setup_recovery(providers,recovery,config['expected_profiles'],tokens)
         if _parent(root)!=parent_identity or _private_directory(providers)!=identity:raise ValueError()
         review={key:value[key] for key in FIELDS-{'providers'}}
+        review['version']=1  # Disabled review bootstrap format is unchanged.
         review['inspection_configuration']=descriptor
         provision_review(review)
         return dict(result='setup_review_provisioned',integration_installed=False,entry_registered=False,

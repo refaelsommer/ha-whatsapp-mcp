@@ -1009,3 +1009,39 @@ profile and endpoint expectations still come from independent reviewed inputs.
 Version-2 saved identities require the pin; the legacy client-only loader will
 not discard them to make startup succeed. This is private provisioning, not an
 automatic migration or additional live authorization.
+
+### Include recovery in the combined provisioning command
+
+The stdin-only `provision_cloud_setup.py` command now accepts document version 2
+for one combined private setup. It retains all version-1 fields and adds exactly
+one provider field, `providers.recovery`, containing:
+
+- `accounts`: the three private recovery endpoints, certificates and distinct
+  existing tokens, keyed by `person-a`, `person-b`, `gateway`.
+- `reviewed`: each role's independently reviewed URL, feature map, artifact digest
+  and profile digest, as required by the existing recovery client validator.
+- `device_jids`: the two independently reviewed, distinct account-device IDs.
+
+Recovery profiles must equal the corresponding `providers.expected_profiles`.
+Recovery tokens must be distinct from each other and from Supervisor, observation
+and health tokens. Validation occurs before any provider directory is written.
+Version 1 remains unchanged and rejects the additional recovery field rather than
+silently ignoring it.
+
+The same command writes the pinned version-2 recovery configuration under the
+private providers directory, plus a separate root-private `recovery-startup.json`
+containing the reviewed descriptor and exact-file pin. It writes the ordinary
+**disabled** review bootstrap last. All public result fields and authority flags
+are unchanged; no identity, token or private path is printed.
+
+Trusted startup can call `load_setup_recovery(providers_directory,
+expected_profiles, other_tokens)` to validate the retained descriptor and pin and
+construct the account clients/device mapping offline. Expected profiles and the
+other provider tokens remain explicit trusted inputs. The loader reads only the
+fixed child paths and does not discover servers, activate a listener, create
+approval or enable the review bootstrap.
+
+No existing files are overwritten. A partial failure retains private state for
+review and blocks a blind retry; it must not be repaired by deleting credentials
+or resetting durable history. Neither this command nor this extension grants
+Supervisor/Docker permissions or makes production preflight complete.

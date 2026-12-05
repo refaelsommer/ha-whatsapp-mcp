@@ -49,6 +49,19 @@ class RecoveryConfigTests(unittest.TestCase):
                 _clients(json.dumps(dict(version=1,accounts=accounts)).encode(),reviewed,
                          [accounts['person-a']['token']] if mode=='other' else [])
 
+    def test_combined_setup_recovery_is_frozen_and_checks_other_provider_tokens(self):
+        from cloud_setup_recovery import reviewed_setup_recovery
+        expected={role:item['profile_digest'] for role,item in self.reviewed.items()}
+        value=dict(accounts=self.accounts,reviewed=self.reviewed,
+            device_jids={'person-a':'31600000001:7@s.whatsapp.net','person-b':'31600000002:9@s.whatsapp.net'})
+        with patch('socket.create_connection',side_effect=AssertionError('offline only')):
+            frozen=reviewed_setup_recovery(value,expected,['z'*32])
+        value['device_jids'].clear()
+        self.assertEqual(len(frozen['device_jids']),2)
+        with self.assertRaises(ValueError):reviewed_setup_recovery(frozen,expected,['0'*32])
+        wrong=dict(expected);wrong['person-a']='f'*64
+        with self.assertRaises(ValueError):reviewed_setup_recovery(frozen,wrong,[])
+
     def test_device_configuration_requires_pin_and_exact_distinct_account_bindings(self):
         devices={'person-a':'31600000001:7@s.whatsapp.net','person-b':'31600000002:9@s.whatsapp.net'}
         def raw(value):return json.dumps(dict(version=2,accounts=self.accounts,device_jids=value)).encode()

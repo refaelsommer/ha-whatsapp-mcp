@@ -14,6 +14,7 @@ no questions or blocked status while independent work remains.
   tests, including all-role synthetic execution and blocked non-quiescent work.
   Final trusted observation/preflight construction and approved resume remain
   unfinished; no live observation schema or scope was changed.
+  Source `a176f1b` is pushed; native validation is running as `47526439312`.
 - Native configuration preservation run `47525802147` at `5777edc` passed ARM64
   and AMD64; both logs confirm the continuity test with per-role configuration
   drift rejection. Log: `/tmp/wa-config-preservation-native-pass.log`.

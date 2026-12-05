@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+The [single-app dashboard migration plan](docs/multi-account.md) tracks the next architecture and its acceptance tests.
+
 **New Dot setup:** Start with [First connection from a new Dot](docs/dot-operating-guide.md#first-connection-from-a-new-dot) for account selection, tool discovery, invocation handling, and file transfer.
 
 Cloud migration remains in progress. Both accounts independently passed bounded

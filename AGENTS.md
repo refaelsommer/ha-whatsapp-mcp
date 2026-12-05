@@ -1,10 +1,6 @@
 # Project rules
 
-Current owner scope (December 5): finish permanent document sending for Person A
-and Person B without the Mac, including 100 MB tests on both accounts, a 2,000,000,000-byte send from
-Person A only and temporary-payload cleanup. Do not resume the broader migration,
-maintenance/restart infrastructure or unrelated capabilities. The owner also requested poll creation and editing for both accounts. See
-docs/2gb-file-send.md. No new paid storage or public HA endpoint without approval.
+Current owner scope: build the single Home Assistant app and multi-account dashboard described in docs/multi-account.md. Preserve the working three-app deployment through staged acceptance and rollback verification. Previous file-transfer acceptance is recorded in docs/2gb-file-send.md.
 
 Approved WhatsApp source identities and incremental reading checkpoints are in
 `docs/whatsapp-state.json`, a git-ignored local file. Load the relevant source

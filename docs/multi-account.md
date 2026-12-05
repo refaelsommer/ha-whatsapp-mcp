@@ -1,17 +1,15 @@
-# WhatsApp MCP accounts
+# Single-app WhatsApp MCP migration
 
-Target: one gateway and one private WhatsApp MCP Tunnel, with up to ten separately paired account containers. The gateway dashboard owns account setup. Account references survive display-name changes. A/B keep their existing Supervisor slugs and data volumes.
+**Goal:** one entry under Home Assistant Settings → Apps. Open Web UI lists up to ten named WhatsApp accounts, their connection state and gateway health. Add account starts a dedicated worker and shows its protected pairing QR. Each worker is a separate process inside the app. An app update restarts all local workers.
 
-When adopting existing workers, preserve each installation’s configured display
-names for Person A and Person B. Keep reusable defaults generic and retain
-stable account references, data volumes,
-paired sessions, recipient permissions and invocation mappings. Neither existing
-account should need a new QR scan. Before retiring the second tunnel, verify
-that selecting each display name routes to its original WhatsApp account.
+## Implementation and acceptance
 
-- [x] Define ten stable slot references and use the configured subset in dashboard rendering.
-- [ ] Publish eight optional Supervisor worker slots backed by a generic worker image. Install on demand; each slot must own its own /data and credentials.
-- [ ] Add an admin-only Add account flow: atomically reserve a free slot, install and start it through Supervisor, open its protected QR pairing view, verify login, and recover interrupted setup without creating another worker.
-- [ ] Route shared MCP calls by explicit account reference; enforce account-specific recipient grants, aliases and file job ownership. Bind any default account at the authenticated client boundary. A missing account must never silently route to A.
-- [ ] Verify A/B sessions, messaging, media, polls, wrong-account denial and reconnect on the shared tunnel. Exercise the tenth-account limit and recovery after HA restarts.
-- [ ] Rename the A tunnel and switch Dot to the shared catalog. Retire the B tunnel after Dot verifies both accounts via the surviving route.
+- [x] Start a persistent, bounded account registry with stable references, transactional allocation and repeatable add requests. The registry is a local candidate.
+- [ ] Integrate the registry with admin ingress. Show worker health separately from WhatsApp login and tunnel connectivity. Support pairing, retry and recovery without exposing QR or tokens through cloud tools.
+- [ ] Supervise one process per account with separate credentials, database, storage, policy and job ownership. Test crashes, concurrent setup, restart, disk pressure and the ten-account limit.
+- [ ] Pair a test account and verify account isolation for reads, writes, invocation aliases, polls and private Drive transfers. Test a wrong-account request and an ambiguous or missing account reference.
+- [ ] Back up existing workers and verify a restore before switching either account. Reserve the original two references during migration. Preserve deployment-specific names, sessions, allowlists, webhook mappings, outstanding jobs and receipts. Stop each old worker before opening its database with its replacement. Keep a rollback copy and avoid replaying completed sends.
+- [ ] Bind cloud requests to an authorized account on a shared tunnel. Verify both original identities independently with Dot before retiring either legacy route.
+- [ ] After owner acceptance and rollback review, retire the old apps and redundant tunnel. Publish installation, upgrade, rollback and account-onboarding instructions with generic names.
+
+The installed three-app deployment remains the production system during development. New accounts are not additional HA apps. The earlier optional Supervisor-worker-slot design is superseded.

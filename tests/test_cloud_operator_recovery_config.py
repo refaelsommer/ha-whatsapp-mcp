@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -10,7 +11,7 @@ sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
 from cloud_account_observation import ROLES
 from cloud_protected_inventory import FEATURES
 from cloud_recovery_inventory import recovery_inventory
-from cloud_operator_recovery_config import _clients, initialize_operator_recovery, load_operator_recovery
+from cloud_operator_recovery_config import _clients, _configuration, initialize_operator_recovery, load_operator_recovery, load_operator_recovery_configuration
 import test_cloud_recovery_transport as tls_fixture
 
 
@@ -47,6 +48,46 @@ class RecoveryConfigTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 _clients(json.dumps(dict(version=1,accounts=accounts)).encode(),reviewed,
                          [accounts['person-a']['token']] if mode=='other' else [])
+
+    def test_device_configuration_requires_pin_and_exact_distinct_account_bindings(self):
+        devices={'person-a':'31600000001:7@s.whatsapp.net','person-b':'31600000002:9@s.whatsapp.net'}
+        def raw(value):return json.dumps(dict(version=2,accounts=self.accounts,device_jids=value)).encode()
+        encoded=raw(devices);pin=hashlib.sha256(encoded).hexdigest()
+        with patch('socket.create_connection',side_effect=AssertionError('offline only')):
+            loaded=_configuration(encoded,self.reviewed,[],pin)
+        self.assertEqual(loaded['device_jids'],devices);self.assertEqual(loaded['configuration_digest'],pin)
+        devices['person-a']='changed'
+        self.assertEqual(loaded['device_jids']['person-a'],'31600000001:7@s.whatsapp.net')
+        for expected in (None,'f'*64,True,'bad'):
+            with self.assertRaises(ValueError):_configuration(encoded,self.reviewed,[],expected)
+        for changed in ({},dict.fromkeys(('person-a','person-b'),'same'),devices):
+            encoded_changed=raw(changed)
+            with self.assertRaises(ValueError):
+                _configuration(encoded_changed,self.reviewed,[],pin)
+        for invalid in ({},dict.fromkeys(('person-a','person-b'),'same'),{'person-a':False,'person-b':'fixture'}):
+            malformed=raw(invalid)
+            with self.assertRaises(ValueError):
+                _configuration(malformed,self.reviewed,[],hashlib.sha256(malformed).hexdigest())
+        legacy=_configuration(self.raw(),self.reviewed,[])
+        self.assertIsNone(legacy['device_jids'])
+
+    @unittest.skipUnless(os.geteuid()==0,'Root-private persistence fixture')
+    def test_persisted_devices_survive_reload_but_not_changed_file_or_missing_pin(self):
+        devices={'person-a':'31600000001:7@s.whatsapp.net','person-b':'31600000002:9@s.whatsapp.net'}
+        with tempfile.TemporaryDirectory() as directory:
+            parent=Path(directory);parent.chmod(0o700);root=parent/'recovery'
+            pin=initialize_operator_recovery(root,self.accounts,self.reviewed,other_tokens=[],device_jids=devices)
+            original=(root/'recovery.json').read_bytes()
+            self.assertEqual(hashlib.sha256(original).hexdigest(),pin)
+            loaded=load_operator_recovery_configuration(root,self.reviewed,other_tokens=[],expected_digest=pin)
+            self.assertEqual(loaded['device_jids'],devices)
+            with self.assertRaises(ValueError):load_operator_recovery(root,self.reviewed,other_tokens=[])
+            with self.assertRaises(ValueError):
+                load_operator_recovery_configuration(root,self.reviewed,other_tokens=[],expected_digest='f'*64)
+            changed=json.loads(original);changed['device_jids']['person-a']='31600000003:7@s.whatsapp.net'
+            (root/'recovery.json').write_text(json.dumps(changed))
+            with self.assertRaises(ValueError):
+                load_operator_recovery_configuration(root,self.reviewed,other_tokens=[],expected_digest=pin)
 
     @unittest.skipUnless(os.geteuid()==0,'Root-private persistence fixture')
     def test_private_persistence_and_no_overwrite(self):

@@ -2819,3 +2819,10 @@ HA integration gap is now fixed in source: reviewed device identities reach the
 recovery collector and are frozen at both entry registration and asynchronous
 startup. Fourteen local dependency tests passed; real HA lifecycle fixtures cover
 the remaining native validation. No live credentials, scopes or apps changed.
+
+Fresh backup recheck run `47518117928` at `24474d1` passed both architectures.
+HA identity startup run `47518408244` at `401a031` remains active. New source adds
+version-2 private recovery configuration with reviewed device identities and a
+mandatory separately retained exact-file pin. Startup loads that checked mapping
+and rejects conflicting explicit input. Local validation: 19 tests, 17 passes,
+two root-only persistence skips; native persistence/HA validation is next.

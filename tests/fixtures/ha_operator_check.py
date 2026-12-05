@@ -143,6 +143,23 @@ async def check_operator(hass, snapshot, bindings):
             except ValueError:pass
             else:raise AssertionError('Incomplete recovery binding initialized')
             reopened=RolloutJournal(path,snapshot,bindings,'arm64');reopened.close()
+        persisted_recovery_args=dict(recovery_args)
+        persisted_recovery_args.pop('recovery_clients');persisted_recovery_args.pop('recovery_device_jids')
+        persisted_recovery_args.update(recovery_directory='/synthetic/private/recovery',
+            recovery_reviewed={'synthetic':'review'},recovery_other_tokens=[],recovery_digest='e'*64)
+        with patch('ha_operator.load_operator_recovery_configuration',return_value=dict(
+                clients=recovery_clients,device_jids=dict(devices),configuration_digest='e'*64)) as loader:
+            state=await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(**persisted_recovery_args))
+            try:
+                assert state.recovery_source._devices==devices
+                assert loader.call_args.kwargs['expected_digest']=='e'*64
+            finally:await hass.async_add_executor_job(state.close)
+            try:
+                await hass.async_add_executor_job(lambda:ha_operator.initialize_operator(**dict(
+                    persisted_recovery_args,recovery_device_jids=dict(devices))))
+            except ValueError:pass
+            else:raise AssertionError('Two competing recovery identity sources accepted')
+        print('HA operator recovery: pinned saved device identities reach collector, conflicting input rejected PASS')
         # The executor may start after the caller changes its input mapping.
         # Manager admission must freeze the reviewed identities before yielding.
         entered_device=asyncio.Event();release_device=threading.Event()

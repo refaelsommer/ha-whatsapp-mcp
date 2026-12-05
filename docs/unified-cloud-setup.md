@@ -992,3 +992,14 @@ calls. Registration and deferred startup copy the map before yielding.
 Absent identities mean no account-device verification claim. This parameter does
 not enable the disabled review bootstrap, approve a backup, expand recipients or
 activate rollout. Complete trusted preflight and production setup remain required.
+
+For a restartable trusted recovery configuration, provision with
+`initialize_operator_recovery(..., device_jids=reviewed_devices)` and keep the
+returned exact-file SHA-256 separately in trusted installer state. Pass it as
+`recovery_digest` together with `recovery_directory`, `recovery_reviewed` and
+`recovery_other_tokens` when constructing the operator. Do not also supply
+`recovery_device_jids`: two competing identity sources are rejected. Software,
+profile and endpoint expectations still come from independent reviewed inputs.
+Version-2 saved identities require the pin; the legacy client-only loader will
+not discard them to make startup succeed. This is private provisioning, not an
+automatic migration or additional live authorization.

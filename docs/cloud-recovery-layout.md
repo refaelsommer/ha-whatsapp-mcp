@@ -732,3 +732,29 @@ Fourteen local collector/packaging tests passed and modified fixtures compile.
 The actual pinned HA fixtures now test constructor propagation, duplicate/missing
 identity rejection, registration-time freezing and mutation while the HA executor
 is waiting. Native results remain pending; this adds no live access or activation.
+
+## Persisted reviewed devices and exact-file pin
+
+`initialize_operator_recovery(..., device_jids=...)` now writes a version-2
+root-private `recovery.json` and returns its SHA-256 pin. Its caller must retain
+that pin separately in trusted installer state. The private file holds the same
+three independently reviewed recovery endpoints/credentials plus the two reviewed
+device identities. Provisioning validates inputs offline and never overwrites an
+existing directory or discovers identities.
+
+`load_operator_recovery_configuration(..., expected_digest=...)` checks the exact
+file bytes against the retained pin before constructing clients. Version 2 without
+a pin, wrong pins, malformed/duplicate devices, unsafe file metadata and changed
+files fail closed. The original version-1 client-only loader remains supported;
+it cannot silently load version 2 and discard its identity bindings.
+
+HA operator startup accepts `recovery_digest` with its existing private recovery
+directory/reviewed inputs. It forwards the checked saved identities to the source
+collector and rejects competing explicit and persisted device mappings. A digest
+without its recovery directory is rejected. Existing live files are not migrated,
+replaced or read by this code change. The disabled review bootstrap remains
+non-executable; final trusted production activation is still outstanding.
+
+Local validation: 19 tests, 17 passed and two root-only persistence skips. Native
+fixtures cover actual root-private provisioning/reload/change rejection and the
+HA initializer wiring. No credentials or real identities are emitted in results.

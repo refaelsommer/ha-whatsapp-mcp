@@ -11,7 +11,7 @@ import time
 
 from cloud_backup_acquisition import reconcile_backup_staging
 from cloud_approved_recovery import ApprovedRecoveryCollection
-from cloud_operator_recovery_config import load_operator_recovery
+from cloud_operator_recovery_config import load_operator_recovery_configuration
 from cloud_operator_saved_plan import load_saved_plan
 from cloud_operator_inspection_config import open_operator_inspection, load_inspection_configuration
 from cloud_installation_inspection import RemoteInstallationInspection
@@ -46,7 +46,7 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot=None, 
                         platform, approval, request=None, observe, preflight, clock=time.time, inspection=None,
                         standby_bindings=None, standby_callbacks=None, standby_callback_directory=None, standby_clients=None, standby_private_directory=None, supervisor_directory=None,
                         recovery_clients=None, recovery_preservation=None, recovery_directory=None,
-                        recovery_reviewed=None, recovery_other_tokens=None, recovery_device_jids=None, saved_plan_directory=None,
+                        recovery_reviewed=None, recovery_other_tokens=None, recovery_device_jids=None, recovery_digest=None, saved_plan_directory=None,
                         inspection_configuration=None, inspection_directory=None, inspection_digest=None):
     """Trusted initializer; optional explicit parent identity reads, never writes."""
     journal = None
@@ -89,9 +89,13 @@ def initialize_operator(*, journal_directory, staging_directory, snapshot=None, 
         if recovery_directory is not None:
             if recovery_clients is not None or recovery_reviewed is None or recovery_other_tokens is None:
                 raise ValueError('Conflicting or missing recovery configuration bindings')
-            recovery_clients = load_operator_recovery(recovery_directory, recovery_reviewed,
-                                                       other_tokens=recovery_other_tokens)
-        elif recovery_reviewed is not None or recovery_other_tokens is not None:
+            recovered=load_operator_recovery_configuration(recovery_directory,recovery_reviewed,
+                other_tokens=recovery_other_tokens,expected_digest=recovery_digest)
+            recovery_clients=recovered['clients']
+            if recovered['device_jids'] is not None:
+                if recovery_device_jids is not None:raise ValueError('Conflicting persisted recovery device bindings')
+                recovery_device_jids=recovered['device_jids']
+        elif recovery_reviewed is not None or recovery_other_tokens is not None or recovery_digest is not None:
             raise ValueError('Recovery configuration requires its private directory')
         if recovery_device_jids is not None:
             from cloud_recovery_inventory import reviewed_device_bindings

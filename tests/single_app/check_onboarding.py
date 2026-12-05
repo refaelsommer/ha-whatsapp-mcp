@@ -39,7 +39,8 @@ with tempfile.TemporaryDirectory() as tmp:
         status, headers, body = request('HEAD', '/?first=open')
         assert status == 200 and int(headers['Content-Length']) > 0 and body == ''
         fields = dict(re.findall(r'type="hidden" name="([^"]+)" value="([^"]+)"', page))
-        form = urlencode(dict(fields, name='Test & phone'))
+        assert '<textarea name="display_label"' in page and 'autocomplete="off"' in page
+        form = urlencode(dict(fields, display_label='Test & phone'))
         for _ in range(2):
             code, headers, _ = request('POST', '/accounts', form)
             assert code == 303 and headers['Location'] == 'setup/person-c'

@@ -27,7 +27,7 @@ html,body {background:var(--page);color:var(--ink)}
   body {box-sizing:border-box;min-height:100vh;min-height:100dvh;transform:translateZ(0)}
 }
 a {color:var(--link)}
-input {background:var(--surface);color:var(--ink)}
+input,textarea {background:var(--surface);color:var(--ink)}
 </style>"""
 
 
@@ -125,14 +125,14 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             used = {ref for ref, _ in accounts}
             available = SLOTS[2:] if self.server.accounts.reserve_legacy else SLOTS
             if any(ref not in used for ref in available):
-                form = f'''<form method="post" action="accounts"><label>Account name
-<input name="name" required maxlength="64"></label><input type="hidden" name="token" value="{self.server.form_token}">
+                form = f'''<form method="post" action="accounts" autocomplete="off"><label>Display label
+<textarea name="display_label" rows="1" cols="24" maxlength="64" required autocomplete="off" placeholder="e.g. Personal"></textarea></label><input type="hidden" name="token" value="{self.server.form_token}">
 <input type="hidden" name="request" value="{secrets.token_hex(16)}"><button>＋ Add account</button></form>'''
             return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>WhatsApp accounts</title>
 {THEME}<style>*{{box-sizing:border-box}}body{{background:var(--page);color:var(--ink);font:16px system-ui;margin:0}}
 main{{max-width:760px;margin:auto;padding:clamp(16px,5vw,48px)}}article,form{{background:var(--surface);border:1px solid var(--border);padding:18px;border-radius:12px;margin:12px 0}}
-h1,h2{{margin:.3em 0}}label,input{{display:block}}input,button{{padding:10px;border:1px solid var(--border);border-radius:6px;margin-top:8px;font:inherit;max-width:100%}}
+h1,h2{{margin:.3em 0}}label,input,textarea{{display:block}}textarea{{resize:none}}input,textarea,button{{padding:10px;border:1px solid var(--border);border-radius:6px;margin-top:8px;font:inherit;max-width:100%}}
 button{{background:var(--action);color:white}}</style><main><header style="display:flex;align-items:center;gap:12px"><img src="icon.png" alt="" width="48" height="48" style="border-radius:10px"><h1>WhatsApp accounts</h1></header>
 <p>Dashboard running · {self.server.tunnel.status() if self.server.tunnel else "Shared tunnel disabled"} · {len(accounts)} of 10 account slots used</p>{''.join(rows)}{form}</main></html>''')
         if path.startswith('/delete/'):
@@ -253,7 +253,8 @@ main{{max-width:540px;margin:auto;padding:24px}}img{{display:block;width:100%;ma
                 return
             if not hmac.compare_digest(form['token'][0].encode(), self.server.form_token.encode()):
                 return self.reply(403, 'Reload the dashboard and try again')
-            ref = self.server.accounts.add(form['name'][0], form['request'][0])
+            label = form['display_label'][0] if 'display_label' in form else form['name'][0]
+            ref = self.server.accounts.add(' '.join(label.splitlines()), form['request'][0])
         except (KeyError, ValueError):
             return self.reply(400, 'Unable to add account. Reload and check available slots.')
         self.send_response(303)

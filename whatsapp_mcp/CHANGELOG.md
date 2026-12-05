@@ -1,3 +1,7 @@
+## 0.0.11
+
+- Use a plain display-label box with autofill disabled when adding an account to reduce saved-login suggestions.
+
 ## 0.0.10
 
 - Allow removal of a previously linked account after phone logout using both full local-data deletion confirmations. Reserved accounts remain protected.

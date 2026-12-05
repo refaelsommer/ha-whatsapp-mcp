@@ -28,5 +28,30 @@ class SQLiteImageTests(unittest.TestCase):
         def expired():raise TimeoutError()
         with self.assertRaises(ValueError):verify_sqlite_image(data,expired)
 
+    @unittest.skipUnless(hasattr(sqlite3.Connection,'serialize'),'SQLite serialization support')
+    def test_real_managed_journals_schema_and_account_without_mutation(self):
+        import tempfile
+        sys.path.insert(0,str(Path(__file__).parents[1]/'candidates'))
+        from cloud_maintenance_gate import MaintenanceGate
+        from invocation_queue import InvocationQueue
+        for kind,owner_type,name in (('maintenance',MaintenanceGate,'maintenance.sqlite3'),
+                                     ('invocation',InvocationQueue,'invocations.sqlite3')):
+            with tempfile.TemporaryDirectory() as directory:
+                root=Path(directory)/'journal'
+                owner=owner_type(root,'person-a',initialize=True);owner.close()
+                data=(root/name).read_bytes()
+                verify_sqlite_image(data,lambda:None,kind=kind,account='person-a')
+                self.assertEqual((root/name).read_bytes(),data)
+                with self.assertRaises(ValueError):verify_sqlite_image(data,lambda:None,kind=kind,account='person-b')
+                db=sqlite3.connect(':memory:')
+                try:
+                    db.deserialize(data)
+                    table='cycles' if kind=='maintenance' else 'items'
+                    db.execute('DROP TABLE '+table)
+                    broken=db.serialize()
+                finally:db.close()
+                verify_sqlite_image(broken,lambda:None)  # structurally valid is insufficient
+                with self.assertRaises(ValueError):verify_sqlite_image(broken,lambda:None,kind=kind,account='person-a')
+
 
 if __name__=='__main__':unittest.main()

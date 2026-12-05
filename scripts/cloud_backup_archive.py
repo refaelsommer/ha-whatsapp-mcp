@@ -208,7 +208,10 @@ def verify_backup_archive(path,backup_slug,bindings,expected_sha256,*,password=N
                                         if digest.hexdigest()!=expected['sha256']:raise ValueError()
                                         verified.add(key)
                                     if sqlite_data is not None:
-                                        verify_sqlite_image(sqlite_data,check);sqlite_verified+=1
+                                        kind={'data/cloud-maintenance/gate/maintenance.sqlite3':'maintenance',
+                                              'data/cloud-maintenance/invocations/invocations.sqlite3':'invocation'}.get(key)
+                                        verify_sqlite_image(sqlite_data,check,kind=kind,account=role if kind else None)
+                                        sqlite_verified+=1
                                         del sqlite_data
                                     file_bytes+=size
                         # Consume trailers/final ciphertext frames even after tar EOF.

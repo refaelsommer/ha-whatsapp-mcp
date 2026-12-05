@@ -8,7 +8,7 @@ import sqlite3
 MAX_SQLITE_BYTES=128*1024*1024
 
 
-def verify_sqlite_image(data,check):
+def verify_sqlite_image(data,check,*,kind=None,account=None):
     database=None
     try:
         if (type(data) not in (bytes,bytearray) or not 100<=len(data)<=MAX_SQLITE_BYTES
@@ -32,7 +32,44 @@ def verify_sqlite_image(data,check):
         rows=database.execute('PRAGMA integrity_check').fetchmany(2)
         check()
         if rows!=[('ok',)]:raise ValueError()
+        if kind is not None:_managed_schema(database,kind,account)
+        elif account is not None:raise ValueError()
+        check()
     except Exception:
         raise ValueError('SQLite image integrity unavailable') from None
     finally:
         if database is not None:database.close()
+
+
+MANAGED_SCHEMAS = {
+    'maintenance': {
+        'gate': {'id','account','phase','owner','release_evidence'},
+        'work': {'id','kind','state','evidence','participant','local_id'},
+        'cycles': {'id','released','evidence'},
+        'supervision_runs': {'sequence','work_id'},
+    },
+    'invocation': {
+        'binding': {'account'}, 'chats': {'chat','generation','state','batch'},
+        'batches': {'id','state'}, 'items': {'batch','chat','generation'},
+        'reviews': {'batch','outcome','evidence','snapshot'},
+        'recovery_requests': {'id','batch','packet'},
+    },
+}
+
+
+def _managed_schema(database,kind,account):
+    from cloud_account_observation import ROLES
+    if kind not in MANAGED_SCHEMAS or account not in ROLES:raise ValueError()
+    if kind=='invocation' and account=='gateway':raise ValueError()
+    for table,columns in MANAGED_SCHEMAS[kind].items():
+        if database.execute('SELECT type FROM sqlite_schema WHERE name=?',(table,)).fetchall()!=[('table',)]:
+            raise ValueError()
+        # Names are exclusively from the source-owned constant above.
+        actual={row[1] for row in database.execute('PRAGMA table_info('+table+')')}
+        if actual!=columns:raise ValueError()
+    if kind=='maintenance':
+        rows=database.execute('SELECT id,account,phase FROM gate').fetchmany(2)
+        if len(rows)!=1 or rows[0][0]!=1 or rows[0][1]!=account or rows[0][2] not in ('open','draining','held'):
+            raise ValueError()
+    elif database.execute('SELECT account FROM binding').fetchmany(2)!=[(account,)]:
+        raise ValueError()

@@ -2230,3 +2230,18 @@ Six approved-source and two packaging tests also pass. Native validation is pend
 prior approved-source/session runs remain active. Final operator command/preflight
 composition, trusted activation and production acceptance remain unfinished.
 No live calls, permission changes or HA notifications occurred.
+
+
+### Managed journal schema/account verification
+
+Archive SQLite verification now selects maintenance/invocation schema checks by
+canonical source-owned paths. The isolated memory copy must have the expected
+current tables/columns and exact account binding. No checkpoint, migration or
+source mutation is performed. Actual owner-created synthetic journals pass;
+wrong-account and missing-table images fail despite structural integrity. Three
+SQLite tests pass on Python 3.14; backup suite: 30 tests, 29 passes/one Linux skip;
+two packaging tests pass. Native approved-source/session runs `47499229415` and
+`47499322967` passed both architectures. New schema native validation is pending.
+See `cloud-recovery-layout.md` for the remaining semantic/schema/restore checks.
+Final operator/preflight integration and production acceptance remain incomplete.
+No live calls, permission changes or HA notifications occurred.

@@ -65,3 +65,18 @@ are present. A missing optional database stays absent. Any present or unaccounte
 sidecar fails this strategy; it is never silently omitted or checkpointed. Final
 inventory/source provenance and supported recovery for WAL-bearing snapshots
 remain unresolved production requirements.
+
+
+## Managed journal checks in isolated backup verification
+
+For canonical maintenance and invocation database paths selected for SQLite
+verification, the archive verifier now requires the current source-owned table
+and column sets and the exact component account row. Maintenance phase must be a
+recognized value; invocation bindings must contain exactly one matching account.
+These checks run on the deserialized memory copy after structural integrity and
+original-byte hash verification, without opening or migrating the source journal.
+Tests create journals with the actual owner classes and show that a wrong account
+or missing table is rejected even when structural SQLite integrity passes.
+This is a table/column/account compatibility check, not complete constraint,
+row-state or restore validation. WhatsApp and media schema compatibility, restored
+permissions and safe uncertain-job reconciliation remain to be established.

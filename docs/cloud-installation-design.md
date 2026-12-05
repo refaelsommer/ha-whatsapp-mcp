@@ -2927,7 +2927,9 @@ source-completeness/barrier/authorization flags are preserved; this does not
 replace deployed source provenance, quiescence or backup/recovery checks.
 
 Six local collector tests pass, plus seven protocol and four host-snapshot tests.
-Native acceptance is pending. The added native integration fixture uses actual
+Native run `47464141681` passed on amd64 and arm64 for exact source
+`d0cf8112f13a6e1efcea2f4822b0cf2d66e9dd1b`: six collector tests plus the
+combined integration fixture. The native integration fixture uses actual
 UID-bound temporary account files, SQLite maintenance gates, TLS listeners and
 clients for all three roles; only host app-info responses are simulated. It checks
 stable composition, a changed Person A file affecting only that account, drift
@@ -2935,3 +2937,15 @@ rejection, foreign host identity rejection before account I/O, and a foreign
 account endpoint refusing the credential. This is synthetic integration evidence,
 not live HA or Dot acceptance. Runtime provisioning/wiring remains outstanding;
 no deployment, permission change or HA notification occurred.
+
+Concrete runtime ownership constraint: account `run.py` uses UID/GID 65532 for
+workers while `load_token()` creates the root-owned `mcp-token` with mode 0600.
+The candidate launcher (`prepare_cloud_account_candidate.py`) constructs
+`MaintenanceChild` with those worker IDs; that child explicitly uses `su-exec`
+to launch the maintenance daemon. Therefore the root-file reader and non-root
+maintenance owner cannot simply be co-located with their current permissions.
+The synthetic root fixture does not prove that deployment arrangement. Next
+runtime wiring must separate the root-owned file fingerprint operation from a
+bounded private read-only status call to the existing maintenance owner. Preserve
+UIDs and file modes; do not duplicate the SQLite owner, weaken token-file access
+or add Supervisor/Docker privileges to bypass this boundary.

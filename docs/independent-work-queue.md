@@ -1001,8 +1001,13 @@ or cloud-visible management method exists.
   `0e2c4fcbdd22b123b5f781bb2ad33809d6b61493`. Local profile binding also passes;
   UID-specific cases are not claimed as Mac acceptance.
 - [x] Implement operator composition of account-local fingerprints and host
-  metadata without account host-API grants. Six collector tests pass locally;
-  native integration over real TLS/files/gates is pending.
+  metadata without account host-API grants. Six collector tests pass locally and
+  on amd64/arm64, together with the real TLS/files/gates integration fixture, in
+  native run `47464141681`, source `d0cf8112f13a6e1efcea2f4822b0cf2d66e9dd1b`.
 - [ ] Wire and provision the composed collector in the operator runtime; verify
   endpoint/source roots, UID access, artifact/profile provenance and host identity
   before activation. No live permissions are implied by the synthetic tests.
+- [ ] Resolve the verified runtime UID boundary: root-owned token files versus
+  maintenance daemon UID 65532. Separate file fingerprints from authenticated
+  read-only maintenance status; preserve existing modes, UIDs and SQLite ownership.
+  Native all-root fixtures do not establish this deployed process arrangement.

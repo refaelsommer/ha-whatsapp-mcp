@@ -5392,7 +5392,9 @@ source-completeness/barrier/authorization flags are preserved; this does not
 replace deployed source provenance, quiescence or backup/recovery checks.
 
 Six local collector tests pass, plus seven protocol and four host-snapshot tests.
-Native acceptance is pending. The added native integration fixture uses actual
+Native run `47464141681` passed on amd64 and arm64 for exact source
+`d0cf8112f13a6e1efcea2f4822b0cf2d66e9dd1b`: six collector tests plus the
+combined integration fixture. The native integration fixture uses actual
 UID-bound temporary account files, SQLite maintenance gates, TLS listeners and
 clients for all three roles; only host app-info responses are simulated. It checks
 stable composition, a changed Person A file affecting only that account, drift

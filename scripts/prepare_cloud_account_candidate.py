@@ -42,10 +42,20 @@ def ensure_config_fields(text, section, fields):
 
 def wire_standby_owner(source, role):
     source = replace_once(source, 'def main(*, observation_binding=None, standby_requested=None):',
-        'def _run_parent(*, observation_binding=None, standby_requested=None, standby_requests=None):')
+        'def _run_parent(*, observation_binding=None, standby_requested=None, standby_requests=None, standby_authorize=None, standby_owner=None):\n    standby_service = None')
     guard = "        if standby_requested is not None and not observation_artifact:"
     features = '{}' if role == 'gateway' else 'observation_features'
+    root = "Path('/data')" if role == 'gateway' else 'DATA'
+    source = replace_once(source, 'from cloud_observation_startup import',
+        'from cloud_standby_service import open_standby\nfrom cloud_observation_startup import')
     source = replace_once(source, guard,
+        "        if standby_authorize is not None:\n"
+        "            if not observation_artifact:raise ValueError('Standby requires bound observation')\n"
+        f"            standby_service = open_standby({root}, '{role}', observation_artifact, {features}, standby_authorize)\n"
+        "            standby_owner.callback(standby_service.close)\n"
+        "            standby_service.check()\n"
+        "            standby_requests = standby_service.requests\n"
+        "            standby_requested = standby_requests.event\n"
         "        if standby_requests is not None:\n"
         "            from cloud_protected_inventory import observation_profile\n"
         f"            standby_profile = observation_profile('{role}', {features}, observation_artifact, root_owner=0, traversable_directories=True)\n"
@@ -55,17 +65,22 @@ def wire_standby_owner(source, role):
     source = replace_once(source, cleanup,
         cleanup.replace('    finally:\n', '    finally:\n        if standby_requests is not None:standby_requests.close()\n', 1))
     wrapper = """
-def main(*, observation_binding=None, standby_requested=None, standby_requests=None):
+def main(*, observation_binding=None, standby_requested=None, standby_requests=None, standby_authorize=None):
+    from contextlib import ExitStack
+    if standby_authorize is not None and (not callable(standby_authorize) or standby_requests is not None or standby_requested is not None):
+        raise ValueError('Invalid standby startup authorization provider')
     if standby_requests is not None:
         from cloud_standby_request import ParentStandbyRequests
         if type(standby_requests) is not ParentStandbyRequests or standby_requested is not None:
             raise ValueError('Invalid parent standby owner')
         standby_requested = standby_requests.event
-    try:
-        return _run_parent(observation_binding=observation_binding,
-            standby_requested=standby_requested, standby_requests=standby_requests)
-    finally:
-        if standby_requests is not None:standby_requests.close()
+    with ExitStack() as standby_owner:
+        try:
+            return _run_parent(observation_binding=observation_binding,
+                standby_requested=standby_requested, standby_requests=standby_requests,
+                standby_authorize=standby_authorize, standby_owner=standby_owner)
+        finally:
+            if standby_requests is not None:standby_requests.close()
 
 """
     marker = source.index('\nif __name__')
@@ -229,6 +244,10 @@ def prepare(repo, output, account, revision, *, reactions=False):
         'managed_stop, media_child, observation=observation, standby_requested=standby_requested) if maintenance_enabled')
     entrypoint = replace_once(entrypoint, 'standby_requested=standby_requested) if maintenance_enabled',
         'standby_requested=standby_requested, standby_requests=standby_requests) if maintenance_enabled')
+    entrypoint = replace_once(entrypoint, 'standby_requests=standby_requests) if maintenance_enabled',
+        'standby_requests=standby_requests, standby_service=standby_service) if maintenance_enabled')
+    entrypoint = replace_once(entrypoint, 'failure_pending=sys.exc_info()[0] is not None, observation=observation)',
+        'failure_pending=sys.exc_info()[0] is not None, observation=observation, standby_service=standby_service)')
     entrypoint = wire_standby_owner(entrypoint, 'person-'+account)
     compile(entrypoint, str(output / 'run.py'), 'exec')
     (output / 'run.py').write_text(entrypoint)

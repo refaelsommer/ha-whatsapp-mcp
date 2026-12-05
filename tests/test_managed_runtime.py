@@ -86,6 +86,15 @@ class ManagedRuntimeTests(unittest.TestCase):
             wait_managed_backend(backend,controller,publisher,stop,observation=observation)
         stop.wait.assert_not_called();backend.terminate.assert_not_called()
 
+    def test_standby_listener_close_failure_still_stops_all_workers_and_retains_owner(self):
+        order,c,p,m,b,o=self.fixture();observation=Mock();service=Mock()
+        service.close.side_effect=RuntimeError('fixture listener still running')
+        with self.assertRaises(MaintenanceError):
+            finish_managed_children(c,p,m,b,o,observation=observation,standby_service=service)
+        service.close.assert_called_once();observation.close.assert_called_once();c.stop.assert_called_once()
+        p.stop.assert_called_once();m.stop.assert_called_once();b.terminate.assert_called_once()
+        c.confirm_workers_stopped.assert_not_called();o.close.assert_not_called()
+
     def test_standby_retains_observation_controller_and_owner_until_final_close(self):
         order,c,p,m,b,o=self.fixture();observation=Mock()
         c.hold_stopped_runtime.side_effect=lambda:order.append('held')

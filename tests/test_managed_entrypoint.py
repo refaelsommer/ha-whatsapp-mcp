@@ -13,6 +13,7 @@ from prepare_cloud_account_candidate import prepare
 from invocation_registry import migrate_registry
 from cloud_maintenance_gate import MaintenanceError
 from cloud_standby_request import StandbyRequestError
+from cloud_standby_service import StandbyService
 from standby_fixture import accepted_standby
 from cloud_protected_inventory import observation_profile
 
@@ -60,10 +61,17 @@ class ManagedEntrypointTests(unittest.TestCase):
             handlers={}
             request=module.threading.Event() if standby else None
             requests=status=None
-            if standby in ('owned','owned_failure','owned_bad'):
+            if standby in ('owned','owned_failure','owned_bad','service','service_lost','service_startup'):
                 profile=observation_profile('person-'+account,binding['features'],'b'*64,root_owner=0,traversable_directories=True)['profile_digest']
                 requests,status=accepted_standby('person-'+account,'b'*64 if standby=='owned_bad' else profile)
                 request=requests.event
+            service_mode=isinstance(standby,str) and standby.startswith('service')
+            server=Mock();service=StandbyService(server,requests) if service_mode else None
+            authorize=Mock(return_value=True)
+            if standby=='service_lost':
+                def service_check():
+                    if 'held' in order:raise StandbyRequestError('fixture listener lost')
+                server.check.side_effect=service_check
             if status:
                 def closing():
                     with self.assertRaises(StandbyRequestError):status()
@@ -102,6 +110,7 @@ class ManagedEntrypointTests(unittest.TestCase):
                  patch.object(module,'configure_download',return_value=True), \
                  patch.object(module,'configure_media',return_value=owner), \
                  patch.object(module,'configure_archive'), \
+                 patch.object(module,'open_standby',side_effect=StandbyRequestError('fixture startup') if standby=='service_startup' else None,return_value=service) as standby_factory, \
                  patch.object(module,'open_observation',side_effect=observation_start) as observation_factory, \
                  patch.object(module,'MaintenanceChild',side_effect=controller_start) as controller_factory, \
                  patch.object(module,'InvocationChild',side_effect=publisher_start) as publisher_factory, \
@@ -130,7 +139,17 @@ class ManagedEntrypointTests(unittest.TestCase):
                     self.assertEqual(media.check.call_count,2 if media_failure=='runtime' else 1)
                     return
                 kwargs=dict(observation_binding=None if observation_mode=='persisted' else binding,
-                            standby_requested=None if requests else request,standby_requests=requests)
+                            standby_requested=None if requests else request,standby_requests=None if service_mode else requests,
+                            standby_authorize=authorize if service_mode else None)
+                if standby=='service_startup':
+                    with self.assertRaises(StandbyRequestError):module.main(**kwargs)
+                    spawn.assert_not_called();controller_factory.assert_not_called();authorize.assert_not_called()
+                    return
+                if standby=='service_lost':
+                    with self.assertRaises(MaintenanceError):module.main(**kwargs)
+                    with self.assertRaises(StandbyRequestError):status()
+                    server.close.assert_called_once();owner.close.assert_not_called();authorize.assert_not_called()
+                    return
                 if standby=='owned_bad':
                     with self.assertRaises(StandbyRequestError):module.main(**kwargs)
                     with self.assertRaises(StandbyRequestError):status()
@@ -142,6 +161,10 @@ class ManagedEntrypointTests(unittest.TestCase):
                     owner.close.assert_not_called()
                     return
                 self.assertEqual(module.main(**kwargs),0)
+                if service_mode:
+                    standby_factory.assert_called_once_with(data,'person-'+account,'b'*64,binding['features'],authorize)
+                    server.close.assert_called_once();authorize.assert_not_called()
+                else:standby_factory.assert_not_called()
                 if status:
                     with self.assertRaises(StandbyRequestError):status()
                 if standby:
@@ -187,7 +210,7 @@ class ManagedEntrypointTests(unittest.TestCase):
 
     def test_generated_accounts_publish_hold_only_after_lifecycle_acknowledgement(self):
         for account in ('a','b'):
-            for mode in ('owned','owned_failure','owned_bad'):
+            for mode in ('owned','owned_failure','owned_bad','service','service_lost','service_startup'):
                 self.run_parent(account,observation_mode='enabled',standby=mode)
 
     def test_explicit_observation_binding_lifecycle_for_both_accounts(self):

@@ -14,6 +14,7 @@ from prepare_cloud_gateway_candidate import prepare_gateway
 from setup_view import gateway_page
 from cloud_maintenance_gate import MaintenanceError
 from cloud_standby_request import StandbyRequestError
+from cloud_standby_service import StandbyService
 from standby_fixture import accepted_standby
 from cloud_protected_inventory import observation_profile
 
@@ -80,7 +81,7 @@ class SetupCandidateTests(unittest.TestCase):
 
     def test_generated_gateway_standby_waits_without_restarting_routes(self):
         for panel_enabled in (False,True):
-            for lost in (False,True,'binding'):
+            for lost in (False,True,'binding','service','service_lost','service_startup'):
                 with tempfile.TemporaryDirectory() as directory:
                     output=Path(directory)/'gateway';prepare_gateway(Path(__file__).parents[1],output,setup_panel=panel_enabled)
                     spec=importlib.util.spec_from_file_location('standby_gateway_fixture',output/'run.py')
@@ -92,6 +93,11 @@ class SetupCandidateTests(unittest.TestCase):
                     requests,status=accepted_standby('gateway','a'*64 if lost=='binding' else profile)
                     request=requests.event;handlers={};children=[];held=[]
                     owner=Mock();panel=Mock()
+                    service_mode=isinstance(lost,str) and lost.startswith('service')
+                    server=Mock();service=StandbyService(server,requests);authorize=Mock(return_value=True)
+                    def service_check():
+                        if held and lost=='service_lost':raise StandbyRequestError('fixture listener lost')
+                    server.check.side_effect=service_check
                     def launch(*args,**kwargs):
                         child=Mock();child.poll.return_value=None;children.append(child);return child
                     def standby(routes,view):
@@ -104,7 +110,7 @@ class SetupCandidateTests(unittest.TestCase):
                         if held:
                             self.assertEqual(status()['phase'],'held')
                             owner.close.assert_not_called()
-                            if lost:raise MaintenanceError('fixture observer loss')
+                            if lost is True:raise MaintenanceError('fixture observer loss')
                             handlers[module.signal.SIGTERM]()
                     owner.check.side_effect=check
                     def closing(*args,**kwargs):
@@ -117,20 +123,32 @@ class SetupCandidateTests(unittest.TestCase):
                         stack.enter_context(patch.object(module.time,'sleep'))
                         spawn=stack.enter_context(patch.object(module.subprocess,'Popen',side_effect=launch))
                         stack.enter_context(patch.object(module,'GatewayObservation',return_value=owner))
+                        opener=stack.enter_context(patch.object(module,'open_standby',return_value=service,
+                            side_effect=StandbyRequestError('fixture startup') if lost=='service_startup' else None))
                         if panel_enabled:
                             stack.enter_context(patch.object(module,'SetupChild',return_value=panel))
                             stack.enter_context(patch.object(module,'check_private_storage'))
+                        kwargs=dict(observation_binding=binding,standby_requests=None if service_mode else requests,
+                                    standby_authorize=authorize if service_mode else None)
+                        if lost=='service_startup':
+                            self.assertEqual(module.main(**kwargs),1)
+                            spawn.assert_not_called();authorize.assert_not_called()
+                            continue
                         if lost=='binding':
                             self.assertEqual(module.main(observation_binding=binding,standby_requests=requests),1)
                             with self.assertRaises(StandbyRequestError):status()
                             spawn.assert_not_called();owner.standby.assert_not_called()
                             continue
-                        if lost:
-                            with self.assertRaises(MaintenanceError):module.main(observation_binding=binding,standby_requests=requests)
-                        else:self.assertEqual(module.main(observation_binding=binding,standby_requests=requests),0)
+                        if lost is True or lost=='service_lost':
+                            with self.assertRaises((MaintenanceError,StandbyRequestError)):module.main(**kwargs)
+                        else:self.assertEqual(module.main(**kwargs),0)
+                        if service_mode:
+                            opener.assert_called_once_with(Path('/data'),'gateway','a'*64,{},authorize)
+                            server.close.assert_called_once();authorize.assert_not_called()
+                        else:opener.assert_not_called()
                         with self.assertRaises(StandbyRequestError):status()
                         self.assertEqual(spawn.call_count,3);owner.standby.assert_called_once();owner.close.assert_called_once()
-                        self.assertEqual(owner.close.call_args.kwargs['failure_pending'],lost)
+                        self.assertEqual(owner.close.call_args.kwargs['failure_pending'],lost is True or lost=='service_lost')
                         owner.close.call_args.args[2].cleanup()
 
     def test_assembled_panel_failure_preserves_route_launch_and_cleanup(self):

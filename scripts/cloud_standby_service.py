@@ -82,6 +82,7 @@ def initialize_standby(data_root, account, *, bind_host, bind_port, certificate,
 class StandbyService:
     def __init__(self, server, requests):
         self._server, self._requests = server, requests
+        self._closed = False
 
     @property
     def requests(self):return self._requests
@@ -89,12 +90,16 @@ class StandbyService:
     @property
     def address(self):return self._server.address
 
-    def check(self):self._server.check()
+    def check(self):
+        if self._closed:raise StandbyRequestError('Standby service closed')
+        self._server.check()
 
     def close(self):
+        if self._closed:return
         # Invalidate status before tearing down the endpoint. Never resume work.
         self._requests.close()
         self._server.close()
+        self._closed = True
 
 
 def open_standby(data_root, account, artifact_digest, features, authorize):

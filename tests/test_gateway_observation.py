@@ -45,6 +45,13 @@ class GatewayObservationTests(unittest.TestCase):
             children[1].wait.assert_called_once();o.close.assert_called_once();c.stop.assert_called_once()
             c.confirm_workers_stopped.assert_not_called();cert.cleanup.assert_not_called()
 
+    def test_standby_listener_close_failure_retains_resources_but_stops_other_owners(self):
+        owner,c,o,cert=self.fixture();child=Mock();child.poll.return_value=None;child.wait.return_value=0
+        service=Mock();service.close.side_effect=RuntimeError('fixture listener still running')
+        with self.assertRaises(MaintenanceError):owner.close([child],None,cert,standby_service=service)
+        service.close.assert_called_once();o.close.assert_called_once();c.stop.assert_called_once()
+        child.terminate.assert_called_once();c.confirm_workers_stopped.assert_not_called();cert.cleanup.assert_not_called()
+
     def test_standby_checks_clean_routes_and_retains_observer_until_final_close(self):
         owner,c,o,cert=self.fixture();child=Mock();child.poll.return_value=None;child.wait.return_value=0
         owner.standby([child],None)

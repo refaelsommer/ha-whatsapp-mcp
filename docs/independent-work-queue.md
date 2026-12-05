@@ -1536,7 +1536,39 @@ or permission expanded by that profile derivation.
 Generated account/gateway assembly and inventory tests pass locally. The non-root
 provisioning/open boundary passes locally; eight root TLS/filesystem/service tests
 require the native ARM64/AMD64 fixture. Full local regression passed: 868 tests,
-823 passed and 45 platform/root skips. Native run `47484075171` is validating
-source `e2fbb7f32b65ad84887f5b1444cdd35cd1ff75d4`; its results remain pending. The service is packaged but not automatically
+823 passed and 45 platform/root skips. Native run `47484075171` passed on ARM64 and AMD64 for source
+`e2fbb7f32b65ad84887f5b1444cdd35cd1ff75d4`, including all eight root-only
+TLS/provisioning/service tests without skips in the native fixture. The service is packaged but not automatically
 activated: trusted startup service ownership, HA credential distribution/current
 authorizer composition and an owner-approved installation remain required.
+
+
+## Parent-owned standby startup — source only
+
+Generated A/B and gateway `main` entry points now accept an explicit trusted
+`standby_authorize` callable. It is mutually exclusive with externally supplied
+standby events/handlers. With no callable, behavior stays disabled. Once the
+parent has validated its actual observation/image/features binding, it opens the
+pre-provisioned private service and registers cleanup before worker startup.
+No browser field, HA option or environment variable grants this activation.
+
+The parent checks listener health during normal operation and while held.
+Shutdown invalidates the handler before dismantling evidence; listener closure
+participates in ordered cleanup. An unconfirmed close still attempts worker,
+observer and controller cleanup, but prevents a clean runtime acknowledgement,
+resource release or automatic resume. An outer cleanup owner also covers early
+startup returns/failures. Successful service closure is idempotent.
+
+Local generated-parent tests cover both accounts and both gateway panel profiles,
+explicit startup, no authorizer call during startup, startup failure and listener
+loss while held. Six gateway ownership tests and sixteen account runtime tests
+include listener-close failure while remaining cleanup proceeds. Full regression
+and native validation for this ownership extension remain pending.
+
+The live authorization provider and HA/operator credential composition are still
+required. In particular, do not implement the parent callback by reacquiring the
+same rollout-journal lock: `StandbyDispatch` holds it during the network exchange,
+and `RolloutConsent.is_active` also acquires it. A callback into that locked path
+would deadlock. The integration must use a bounded independent read of committed
+intent/consent state, preserve revocation/expiry and exact request/account binding,
+and receive separate acceptance coverage. No live configuration changed.

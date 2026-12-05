@@ -97,7 +97,7 @@ def prepare_gateway(repo, output, *, setup_panel=False):
     original=source[start+len('    finally:\n'):end].rstrip('\n')
     panel_arg='panel' if setup_panel else 'None'
     source=source[:start]+('    finally:\n        if observation is not None:\n'
-        f'            observation.close(children,{panel_arg},certificates,failure_pending=sys.exc_info()[0] is not None or not stopping)\n'
+        f'            observation.close(children,{panel_arg},certificates,failure_pending=sys.exc_info()[0] is not None or not stopping,standby_service=standby_service)\n'
         '        else:\n'+'\n'.join('    '+line for line in original.splitlines())+'\n')+source[end:]
     source=replace_once(source,'import tempfile','import tempfile\nimport threading')
     source=replace_once(source,'def main(*, observation_binding=None):',
@@ -106,10 +106,12 @@ def prepare_gateway(repo, output, *, setup_panel=False):
         "        if standby_requested is not None and not observation_artifact:\n            raise ValueError('Standby requires bound observation')\n        options = json.loads(Path('/data/options.json').read_text())")
     source=replace_once(source,'        while all(child.poll() is None for child in children):\n',
         '        while all(child.poll() is None for child in children):\n'
+        '            if standby_service is not None:standby_service.check()\n'
         '            if standby_requested is not None and standby_requested.is_set():\n'
         f'                observation.standby(children,{panel_arg})\n'
         '                if standby_requests is not None:standby_requests.mark_held()\n'
         '                while not stopping:\n'
+        '                    if standby_service is not None:standby_service.check()\n'
         '                    observation.check()\n'
         '                    time.sleep(.25)\n'
         '                return 0\n')

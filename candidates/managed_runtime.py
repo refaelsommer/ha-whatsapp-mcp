@@ -4,7 +4,7 @@ from cloud_maintenance_gate import MaintenanceError
 from media_supervisor import finish_media_children
 
 
-def wait_managed_backend(backend, controller, publisher, stop, media=None, *, observation=None, standby_requested=None, standby_requests=None):
+def wait_managed_backend(backend, controller, publisher, stop, media=None, *, observation=None, standby_requested=None, standby_requests=None, standby_service=None):
     if standby_requested is not None and (type(standby_requested) is not threading.Event or observation is None):
         raise MaintenanceError('Standby requires an explicit parent event and observation')
     if standby_requests is not None:
@@ -13,6 +13,7 @@ def wait_managed_backend(backend, controller, publisher, stop, media=None, *, ob
             raise MaintenanceError('Standby request owner mismatch')
     while backend.poll() is None:
         if stop.is_set(): return 0
+        if standby_service is not None:standby_service.check()
         controller.check()
         if observation is not None:observation.check()
         if standby_requested is not None and standby_requested.is_set():
@@ -25,6 +26,7 @@ def wait_managed_backend(backend, controller, publisher, stop, media=None, *, ob
             # Do not poll/restart stopped workers. Only final stop or ownership
             # failure exits this state; an expired request never resumes work.
             while not stop.is_set():
+                if standby_service is not None:standby_service.check()
                 controller.check();observation.check()
                 stop.wait(.25)
             return 0
@@ -34,13 +36,13 @@ def wait_managed_backend(backend, controller, publisher, stop, media=None, *, ob
     return backend.returncode
 
 
-def finish_managed_children(controller, publisher, media, backend, owner, *, failure_pending=False, observation=None):
+def finish_managed_children(controller, publisher, media, backend, owner, *, failure_pending=False, observation=None, standby_service=None):
     """Request drain first; stop workers before waiting for controller exit.
 
     Never release parent media ownership after unconfirmed/unclean cleanup.
     Attempt all cleanup paths even if another child reports failure.
     """
-    if controller is None and publisher is None and observation is None:
+    if controller is None and publisher is None and observation is None and standby_service is None:
         return finish_media_children(media,backend,owner)
     failures=['parent failure'] if failure_pending else []
     if controller is not None:
@@ -54,6 +56,9 @@ def finish_managed_children(controller, publisher, media, backend, owner, *, fai
     except Exception:failures.append('media/backend exit')
     # Stop root readers before their non-root status owner exits. A failed
     # close must not turn into a clean maintenance acknowledgement or release.
+    if standby_service is not None:
+        try:standby_service.close()
+        except Exception:failures.append('standby listener exit')
     if observation is not None:
         try:observation.close()
         except Exception:failures.append('observation exit')

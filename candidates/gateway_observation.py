@@ -70,7 +70,7 @@ class GatewayObservation:
             self.check()
         except Exception:raise MaintenanceError('Gateway standby unavailable') from None
 
-    def close(self,children,panel,certificates,*,failure_pending=False):
+    def close(self,children,panel,certificates,*,failure_pending=False,standby_service=None):
         """Attempt every shutdown; acknowledge only confirmed clean exits.
 
         A forced or failed child exit preserves durable uncertainty. This does
@@ -81,6 +81,9 @@ class GatewayObservation:
         try:self.controller.request_drain()
         except Exception:failures.append('drain')
         failures.extend(self._stop_children(children,panel))
+        if standby_service is not None:
+            try:standby_service.close()
+            except Exception:failures.append('standby listener')
         try:self.observer.close()
         except Exception:failures.append('observer')
         if not failures:

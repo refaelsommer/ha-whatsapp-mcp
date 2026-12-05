@@ -18,22 +18,48 @@ def build():
         for name in source.namelist():
             if name.startswith(PACKAGE+'/'):files[PREFIX+name]=source.read(name)
         files[PREFIX+'operator-bundle.json']=source.read('operator-bundle.json')
-    manifest=dict(domain=DOMAIN,name='WhatsApp Cloud Setup',version='0.0.1',config_flow=False,
+    manifest=dict(domain=DOMAIN,name='WhatsApp Cloud Setup',version='0.0.1',config_flow=True,
                   documentation='https://github.com/refaelsommer/ha-whatsapp-mcp',
                   codeowners=[],dependencies=[],requirements=[],iot_class='local_push',integration_type='service',single_config_entry=True)
     files[PREFIX+'manifest.json']=(json.dumps(manifest,sort_keys=True,indent=2)+'\n').encode()
-    # Core imports config_flow even for an installer-created existing entry, to
-    # resolve its schema version. This handler cannot create an entry or consent.
-    files[PREFIX+'config_flow.py']=b'''"""Version handler for privately provisioned entries; user setup is not ready."""
+    # Confirmation creates only a provisioned read-only entry, never authority.
+    files[PREFIX+'config_flow.py']=b'''"""Create an empty review entry for an explicitly provisioned private bootstrap."""
+from functools import partial
+import platform
 from homeassistant.config_entries import ConfigFlow
+from .whatsapp_cloud_operator.cloud_operator_bootstrap import DIRECTORY, review_bootstrap_identity
 
 class WhatsAppSetupFlow(ConfigFlow, domain='whatsapp_cloud_setup'):
     VERSION=1
     MINOR_VERSION=1
 
     async def async_step_user(self, user_input=None):
-        return self.async_abort(reason='private_provisioning_required')
+        if user_input is not None and (type(user_input) is not dict or user_input):
+            return self.async_abort(reason='private_provisioning_required')
+        try:
+            architecture={'aarch64':'arm64','arm64':'arm64','x86_64':'amd64','AMD64':'amd64'}.get(platform.machine())
+            reviewed=await self.hass.async_add_executor_job(partial(review_bootstrap_identity,
+                self.hass.config.path(DIRECTORY),platform=architecture))
+        except Exception:
+            return self.async_abort(reason='private_provisioning_required')
+        previous=getattr(self,'_review_binding',None)
+        if previous is not None and previous!=reviewed:
+            return self.async_abort(reason='private_provisioning_changed')
+        await self.async_set_unique_id(reviewed['unique_id'])
+        self._abort_if_unique_id_configured()
+        self._review_binding=reviewed
+        if user_input is None or previous is None:
+            return self.async_show_form(step_id='user')
+        return self.async_create_entry(title='WhatsApp Cloud Setup',data={})
 '''
+    strings=dict(title='WhatsApp Cloud Setup',config=dict(
+        step=dict(user=dict(title='Open installation review',description=
+            'Open the prepared Person A and Person B installation review. This does not update apps, approve maintenance, change WhatsApp permissions or send messages.')),
+        abort=dict(private_provisioning_required='Private installation preparation is missing or invalid. Complete the installer preparation before adding this integration.',
+                   private_provisioning_changed='The prepared installation changed. Start setup again to review the current configuration.',
+                   already_configured='This installation review is already configured.')))
+    for name in ('strings.json','translations/en.json'):
+        files[PREFIX+name]=(json.dumps(strings,sort_keys=True,indent=2)+'\n').encode()
     files[PREFIX+'__init__.py']=b'''"""Candidate integration; private installer provisioning is required before setup."""
 from .whatsapp_cloud_operator.ha_config_entry import async_setup_entry, async_unload_entry
 
@@ -43,7 +69,7 @@ async def async_setup(hass, config):
     return True
 '''
     report=dict(schema_version=1,domain=DOMAIN,installed=False,execution_authorized=False,
-                provisioning_required=True,config_flow_available=False,
+                provisioning_required=True,config_flow_available=True,
                 sha256={name:hashlib.sha256(data).hexdigest() for name,data in sorted(files.items())})
     files['integration-candidate.json']=(json.dumps(report,sort_keys=True,indent=2)+'\n').encode()
     output=io.BytesIO()

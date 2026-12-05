@@ -16,7 +16,7 @@ class IntegrationBundleTests(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             report=json.loads(archive.read('integration-candidate.json'))
             self.assertFalse(report['installed']);self.assertFalse(report['execution_authorized'])
-            self.assertTrue(report['provisioning_required']);self.assertFalse(report['config_flow_available'])
+            self.assertTrue(report['provisioning_required']);self.assertTrue(report['config_flow_available'])
             self.assertEqual(set(archive.namelist()),set(report['sha256'])|{'integration-candidate.json'})
             for name,digest in report['sha256'].items():
                 self.assertTrue(name.startswith(PREFIX));self.assertNotIn('..',name)
@@ -24,9 +24,11 @@ class IntegrationBundleTests(unittest.TestCase):
             manifest=json.loads(archive.read(PREFIX+'manifest.json'))
             self.assertEqual(manifest['domain'],'whatsapp_cloud_setup')
             self.assertTrue(manifest['single_config_entry'])
-            self.assertFalse(manifest['config_flow']);self.assertEqual(manifest['requirements'],[])
+            self.assertTrue(manifest['config_flow']);self.assertEqual(manifest['requirements'],[])
             self.assertIn(PREFIX+'whatsapp_cloud_operator/ha_config_entry.py',archive.namelist())
             flow=archive.read(PREFIX+'config_flow.py').decode()
-            self.assertIn('async_abort',flow);self.assertNotIn('async_create_entry',flow)
+            self.assertIn('async_abort',flow);self.assertIn("async_create_entry(title='WhatsApp Cloud Setup',data={})",flow)
+            self.assertIn('review_bootstrap_identity',flow)
+            self.assertEqual(archive.read(PREFIX+'strings.json'),archive.read(PREFIX+'translations/en.json'))
             self.assertIn(PREFIX+'whatsapp_cloud_operator/data/reviewed-artifact-bundles.json',archive.namelist())
             self.assertNotIn('register_entry_bindings',archive.read(PREFIX+'__init__.py').decode())

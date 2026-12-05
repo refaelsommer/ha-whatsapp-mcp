@@ -84,3 +84,13 @@ class ReviewBootstrapTests(unittest.TestCase):
             with self.assertRaises(ValueError):bootstrap.initialize_review_bootstrap(self.path,**self.args)
         finally:journal.close()
         self.assertFalse(self.path.exists())
+
+    def test_flow_identity_is_validated_and_returns_only_identity_and_pin(self):
+        bootstrap.initialize_review_bootstrap(self.path,**self.args)
+        value=bootstrap.review_bootstrap_identity(self.path,platform='arm64')
+        self.assertEqual(set(value),{'unique_id','bootstrap_digest'})
+        self.assertEqual(value['unique_id'],'fixture')
+        self.assertEqual(len(value['bootstrap_digest']),64)
+        self.assertNotIn(str(self.root),json.dumps(value))
+        with self.assertRaises(ValueError):bootstrap.review_bootstrap_identity(self.path,platform='amd64')
+        self.supervisor.assert_not_called();self.preserve.assert_not_called()

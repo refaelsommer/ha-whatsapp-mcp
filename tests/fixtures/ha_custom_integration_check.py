@@ -41,6 +41,8 @@ async def main():
             await issue_registry.async_load(hass)
             integration=await loader.async_get_integration(hass,DOMAIN)
             assert integration.domain==DOMAIN and not integration.is_built_in
+            missing=await hass.config_entries.flow.async_init(DOMAIN,context={'source':'user'})
+            assert missing['type']=='abort' and missing['reason']=='private_provisioning_required',missing
             bundles=json.loads(artifacts.CATALOG.read_text())['bundles']
             snapshot=dict(target_bundle=bundles[-1]['id'],components={r:dict(
                 installed_version=bundles[0]['components'][r]['version'],
@@ -105,6 +107,29 @@ async def main():
                     else:raise AssertionError('Review bootstrap acquired execution consent')
                     for provider in (request,docker,preservation,*health.values()):assert not provider.mock_calls
                     assert await hass.config_entries.async_unload(entry.entry_id)
+                assert await hass.config_entries.async_remove(entry.entry_id)
+                started=await hass.config_entries.flow.async_init(DOMAIN,context={'source':'user'})
+                assert started['type']=='form' and started['step_id']=='user',started
+                bootstrap_file=root/bootstrap.DIRECTORY/'bootstrap.json'
+                original_bootstrap=await hass.async_add_executor_job(bootstrap_file.read_bytes)
+                await hass.async_add_executor_job(bootstrap_file.write_bytes,original_bootstrap+b' ')
+                changed=await hass.config_entries.flow.async_configure(started['flow_id'],{})
+                assert changed['type']=='abort' and changed['reason']=='private_provisioning_changed',changed
+                await hass.async_add_executor_job(bootstrap_file.write_bytes,original_bootstrap)
+                started=await hass.config_entries.flow.async_init(DOMAIN,context={'source':'user'})
+                assert started['type']=='form',started
+                created=await hass.config_entries.flow.async_configure(started['flow_id'],{})
+                assert created['type']=='create_entry',created
+                await hass.async_block_till_done()
+                created_entry=created['result']
+                assert created_entry.data=={} and created_entry.options=={}
+                assert created_entry.unique_id=='fixture' and created_entry.state is ConfigEntryState.LOADED
+                assert not created_entry.runtime_data.runtime._state.controller.approval.enabled
+                duplicate=await hass.config_entries.flow.async_init(DOMAIN,context={'source':'user'})
+                assert duplicate['type']=='abort',duplicate
+                for provider in (request,docker,preservation,*health.values()):assert not provider.mock_calls
+                assert await hass.config_entries.async_unload(created_entry.entry_id)
+                print('HA setup flow: provisioned confirmation, empty entry, duplicate denial and disabled runtime PASS')
             print('HA private review bootstrap: empty registration, two disk reconstructions, no provider calls or execution authority PASS')
             flow=importlib.import_module('custom_components.'+DOMAIN+'.config_flow').WhatsAppSetupFlow()
             flow.hass=hass

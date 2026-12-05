@@ -682,8 +682,8 @@ its separately scoped read-only clients. Startup itself makes no remote calls.
 
 The native fixture exercises two entry reloads from disk with an empty binding
 registry, inactive consent, denied approval and no provider calls. This is not
-yet physical HA restart evidence. User-facing config-flow creation, installer
-provisioning of this trust anchor, a fresh owner-approved execution proposal and
+yet physical HA restart evidence. The provisioned-entry config flow is described
+below; installer provisioning of this trust anchor, a fresh owner-approved execution proposal and
 complete recovery/preflight composition remain required for production setup.
 No candidate integration has been installed on the live HA system.
 
@@ -707,3 +707,29 @@ browser checks at 1280×1000 and 390×844 verified the text, disabled confirmati
 and write controls, no write requests and no narrow-screen horizontal overflow.
 Screenshots and browser evidence are retained locally in
 `/tmp/wa-review-ui-20261205-1003`. No live HA browser or service was used.
+
+### Add the provisioned review entry through HA
+
+The custom-integration candidate now advertises a config flow. After a separately
+approved installation and trusted private provisioning, use HA's Add integration
+flow for **WhatsApp Cloud Setup**. Its confirmation explains that this opens the
+prepared Person A/B review without updating apps, approving maintenance, changing
+WhatsApp permissions or sending messages. The form contains no credential, path,
+recipient or permission inputs.
+
+The flow validates the fixed bootstrap and saved plan in HA's executor before
+showing confirmation and again before creating the entry. It binds both the
+unique installation ID and exact bootstrap digest across those steps. Missing
+provisioning, changed preparation and duplicate identities are rejected. The
+created entry has empty data/options; subsequent startup uses the same disabled
+private review bootstrap. YAML provisioning remains unsupported. This flow does
+not install apps or provision the bootstrap, and it cannot enable maintenance.
+
+The implementation follows HA's [config-flow interface](https://contributors.home-assistant.io/core/integrations/config-flow/),
+with unique-ID checking, a confirmation form and translated UI/abort strings.
+Five bootstrap and six packaging tests pass locally. The native fixture covers
+missing preparation, preparation changed before confirmation, successful empty
+entry creation, duplicate rejection and no remote provider calls. Its newest
+execution and actual frontend rendering remain pending; this is not a claim of
+an installed user-facing setup. The trusted initial provisioning and approved
+execution/recovery flow are still unfinished.

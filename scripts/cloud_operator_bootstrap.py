@@ -85,3 +85,18 @@ def load_review_bootstrap(directory,entry_unique_id,*,platform):
         return result
     except Exception:
         raise ValueError('Private review bootstrap unavailable') from None
+
+
+def review_bootstrap_identity(directory, *, platform):
+    """Validate the fixed bootstrap for entry creation; return no private paths."""
+    try:
+        import hashlib
+        root=Path(directory)
+        if not root.is_absolute():raise ValueError()
+        identity=_private_directory(root);loaded=_private_file(root/'bootstrap.json')
+        value=_decode(loaded[0])
+        _bindings(value,value['entry_unique_id'],platform)
+        if _private_directory(root)!=identity or _private_file(root/'bootstrap.json')!=loaded:raise ValueError()
+        return dict(unique_id=value['entry_unique_id'],bootstrap_digest=hashlib.sha256(loaded[0]).hexdigest())
+    except Exception:
+        raise ValueError('Private review bootstrap unavailable') from None

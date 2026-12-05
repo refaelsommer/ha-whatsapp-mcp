@@ -8,6 +8,12 @@ no questions or blocked status while independent work remains.
 ## Engineering that can proceed without Dot
 
 Current focus: finish trusted backup/preflight and installer activation composition.
+The candidate now offers HA confirmation-based entry creation for an already
+provisioned private bootstrap. It accepts no fields, validates identity/digest
+before confirmation and creation, and starts only the disabled review session.
+Five bootstrap and six package checks pass; actual HA flow-manager acceptance and
+frontend rendering are pending. Initial private provisioning, execution activation
+and full recovery preflight remain open.
 The setup panel now distinguishes disabled review from an enabled maintenance
 proposal via server-owned `maintenance_enabled` metadata. It suppresses placeholder
 1970 dates and blocks writes before dispatch; server approval checks remain

@@ -7,6 +7,7 @@ from cloud_artifact_check import COMPONENTS
 from cloud_running_collection import bind_running_images
 from cloud_observation_clients import open_preservation_collector
 from cloud_operator_health_config import load_operator_health
+from cloud_operator_docker_config import load_operator_docker
 from cloud_rollout_review import collect_rollout_review, RolloutReviewError
 
 
@@ -14,8 +15,13 @@ class RemoteInstallationInspection:
     def __init__(self,directory,request,docker,bindings,image_bindings,*,platform,
                  expected_profiles,expected_bundles,target_bundle,account_health=None,
                  container_names=None,clock=time.time,monotonic=time.monotonic,
-                 health_directory=None,health_urls=None,maintenance_cycles=None,supervised_roles=(),approved_holds=None):
+                 health_directory=None,health_urls=None,maintenance_cycles=None,supervised_roles=(),approved_holds=None,
+                 docker_directory=None,docker_reviewed=None):
         # Construct in the integration's executor, using server-owned bindings.
+        if docker_directory is not None or docker_reviewed is not None:
+            if docker_directory is None or docker_reviewed is None or docker is not None:
+                raise ValueError('Conflicting or missing private Docker bindings')
+            docker=load_operator_docker(docker_directory,docker_reviewed)
         if health_directory is not None or health_urls is not None:
             if health_directory is None or health_urls is None or account_health is not None:
                 raise ValueError('Conflicting or missing private health bindings')

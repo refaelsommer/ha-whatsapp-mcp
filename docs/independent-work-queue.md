@@ -8,6 +8,11 @@ no questions or blocked status while independent work remains.
 ## Engineering that can proceed without Dot
 
 Current focus: finish trusted backup/preflight and installer activation composition.
+The operator now reconstructs an exact-object Docker inspection transport from
+private saved configuration and independently reviewed bindings, without startup
+requests or additional permissions. Local provider/inspection/package checks
+passed (17 tests); native validation is pending. This closes one provider-loading
+gap, not complete persistent bootstrap, recovery certification or setup UI.
 Candidate 0.1.35 / 0.0.13 publication passed in `47504888612` at frozen runtime
 source `ae88c77`; native HA and full reaction/2 GB synthetic validation passed.
 Independent registry verification passed for all six platform images and three

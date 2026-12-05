@@ -536,3 +536,36 @@ on AMD64 and ARM64 in run `47454220553` (`687b208`). Fixture certificates are
 created on the CI runner and mounted read-only because Core has no openssl CLI;
 TLS authentication/verification still executes normally. This validation does
 not imply that the new source is installed on HA.
+
+### Saved Docker inspection provider
+
+The uninstalled operator now supports `cloud_operator_docker_config` for the
+read-only Docker inspection provider used by `RemoteInstallationInspection`.
+This is trusted installer code, not a Dot tool or config-entry option. It does
+not mount a socket, grant Docker permissions, install an integration or approve
+maintenance.
+
+`initialize_operator_docker(directory, reviewed)` exclusively creates a private
+root-owned directory and `docker.json` (0700/0600). `reviewed` has exactly:
+`version: 1`, `mode: "id"` or `"name"`, a canonical absolute `socket_path`, integer
+`owner_uid`, explicit `api_version` (for example `v1.45`), and `bindings` for
+`person-a`, `person-b`, and `gateway`. Each role binds its reviewed `image_id`
+(`sha256:…`) and either `container_id` or `container_name`, matching the mode.
+There are no defaults, socket searches or Docker writes. Existing or partial
+configuration requires review; provisioning never overwrites it.
+
+`load_operator_docker(directory, reviewed)` compares the saved configuration to
+an independently supplied trusted review, validates the private files and socket
+metadata, and returns the existing exact-object inspection transport without
+connecting. File drift or an account swap is rejected. The transport checks the
+bound socket identity again before each request. This is local integrity
+checking, not proof of an authenticated HA execution boundary or a live restart
+barrier. Such deployment provenance remains a separate requirement.
+
+To use this in `RemoteInstallationInspection`, pass `docker=None`,
+`docker_directory` and `docker_reviewed` together. Passing a live transport too,
+or omitting half the saved binding, is rejected. Existing explicit in-memory
+transport injection remains supported. Trusted review reconstruction and startup
+registration still need to be completed; do not treat the file itself as consent.
+The module is included through the operator's namespaced dependency packaging.
+This newer operator source does not change the published runtime candidate.

@@ -23,6 +23,26 @@ class RemoteInspectionTests(unittest.TestCase):
             self.assertEqual(args.kwargs['expected_bundles']['person-a'],'bundle')
             self.assertIs(args.kwargs['preservation'],preserve)
 
+    def test_private_docker_configuration_loads_without_requests(self):
+        docker=Mock();review={'fixture':'reviewed'}
+        with patch('cloud_installation_inspection.load_operator_docker',return_value=docker) as load, \
+             patch('cloud_installation_inspection.open_preservation_collector'), \
+             patch('cloud_installation_inspection.collect_rollout_review') as collect:
+            provider=RemoteInstallationInspection('/private',Mock(),None,{}, {},
+                platform='arm64',expected_profiles={},expected_bundles={},target_bundle='target',
+                docker_directory='/docker',docker_reviewed=review)
+            load.assert_called_once_with('/docker',review)
+            self.assertEqual(docker.mock_calls,[])
+            provider()
+            self.assertIs(collect.call_args.args[1],docker)
+            load.reset_mock()
+            for extra in (dict(docker_directory='/docker'),dict(docker_reviewed=review),
+                          dict(docker_directory='/docker',docker_reviewed=review)):
+                with self.assertRaises(ValueError):
+                    RemoteInstallationInspection('/private',Mock(),Mock(),{}, {},platform='arm64',
+                        expected_profiles={},expected_bundles={},target_bundle='target',**extra)
+            load.assert_not_called()
+
     def test_explicit_health_configuration_loads_offline_and_rejects_conflicts(self):
         clients={role:Mock() for role in ('person-a','person-b')}
         urls={role:'reviewed-'+role for role in clients}

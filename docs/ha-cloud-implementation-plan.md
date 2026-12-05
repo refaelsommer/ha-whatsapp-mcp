@@ -5222,3 +5222,10 @@ STOP precedes executor closure but has a 100-second stage timeout, so the adapte
 cannot claim unlimited/hard cleanup guarantees. A dedicated native fixture tests
 real Core shutdown and load/unload races. Results pending. Packaging, trusted
 provider configuration and approved live installation remain unfinished.
+
+HA lifecycle native acceptance: `47460544972` passed on `f46e975` for ARM64
+and AMD64. Both dedicated fixtures verify setup failure cleanup, duplicate denial,
+cancelled unload ownership, fresh reload and journal closure through actual
+`HomeAssistant.async_stop`. The existing native suites also passed. This proves
+the uninstalled lifecycle adapter, not trusted provider configuration, integration
+packaging or live recovery. No production HA change or notification occurred.

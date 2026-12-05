@@ -949,8 +949,10 @@ or cloud-visible management method exists.
   pending/cancelled startup cleanup. Stops reject new starts and retain runtime
   ownership until journals close. Native run `47460124052` passed on `dd4ead6`
   for both architectures, including overlapping/cancelled start/stop cases.
-- [ ] Wire the barrier into actual integration unload/HA stop and explicitly
-  provision a fresh owner on reload; no installed bootstrap or stop hook yet.
+- [x] Wire the candidate barrier into actual HA STOP and explicit unload/reload;
+  native run `47460544972` passed both architectures on `f46e975`. A configured
+  integration package and live installation remain unfinished.
 - [x] Add candidate lifecycle wiring for the actual HA STOP event and explicit
-  unload/reload ownership. Syntax checks pass; dedicated real-Core shutdown and
-  reload acceptance is pending native CI. No live integration installed.
+  unload/reload ownership. Native run `47460544972` passed on `f46e975` for
+  both architectures, including real-Core shutdown and reload acceptance. No
+  live integration installed.

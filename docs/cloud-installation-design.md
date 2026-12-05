@@ -2683,7 +2683,7 @@ shutdown. Native run `47460124052` passed on `dd4ead6` for ARM64 and AMD64,
 with explicit shutdown-barrier PASS markers in both logs. This closes
 the previous callback-tracking design gap in candidate code, not live deployment.
 
-### HA stop/unload/reload wiring (candidate, native check pending)
+### HA stop/unload/reload wiring (native-tested, uninstalled)
 
 `candidates/setup-admin/ha_integration.py` reserves one integration owner per HA
 instance before startup, installs a one-shot `EVENT_HOMEASSISTANT_STOP` listener,
@@ -2706,6 +2706,7 @@ owner and await `async_unload` before returning unload success.
 A separate native fixture now covers invalid setup cleanup, duplicate-load denial,
 cancelled unload, blocked early reload, successful fresh reload, stale-owner
 unload, real `HomeAssistant.async_stop` and rejection after shutdown. Native
-results are pending. This is an uninstalled lifecycle adapter, not a configured
+run `47460544972` passed on `f46e975` for ARM64 and AMD64, with explicit
+real-Core STOP/reload PASS markers in both logs. This is an uninstalled lifecycle adapter, not a configured
 integration package: trusted providers, manifest/config-entry plumbing, approved
 installation and live recovery evidence remain unfinished.

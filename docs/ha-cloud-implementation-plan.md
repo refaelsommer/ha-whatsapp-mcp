@@ -35,7 +35,7 @@ Historical entries below retain their original dates and do not renew grants.
 | Unified setup preparation | Offline report; bound read-only inventory and reviewed planning; preservation hashes/keys; rollout journal, transport, coordinator and explicit outcome reconciliation. Inventory/planning native runs `47396794368` and `47397259608` passed. | Installed setup/consent UI, trusted credential/collector wiring, complete preserved-state snapshots, recovery verification and live maintenance evidence. |
 | Operator preservation source | Explicit source inventories, private-file HMAC reader, bound Supervisor snapshots, two-pass drift checks and private-stdin operator command. Full synthetic file-to-journal pipeline passed both architectures in `47441785459`; command implementation run `47442373200` passed; expanded private-stdin/key entry-point run `47442672862` passed both architectures. | Exact deployed source/profile/root bindings, actual private state and source authenticity, maintenance/recovery/health evidence and trusted rollout integration. No operator command has run against live HA. |
 | Managed-runtime candidate | Generated A/B parents supervise controller/publisher/media/backend, close admission with acknowledgement, reject unclean exits, and retain durable runtime responsibility. Native integration run `47428393294` passed all four jobs on source `96127db`, including real runtime-UID A/B checks on both architectures. Latest full local Python suite: 914 total, 857 passed and 57 Linux/root fixture skips; offline runtime-review native run `47429463688` also passed; container-exit observation run `47430139661` passed on `1308e06`. Earlier acknowledged-shutdown, strict-exit, media-supervision and controller-contract native runs passed. | Approved cutover, managed activation and actual Pi/runtime coverage before claiming a held live barrier. Included in published 0.1.34 candidates; activation remains default-off. |
-| HA admin review candidate | Maintenance panel supports explicit review/status/inspection and owner approval, revocation, step execution and reconciliation through a server-bound coordinator. Inspection displays versions, configuration comparison and auto-update blockers. Owner-only standby preparation and read-only per-role status are now included; matching server/panel schemas are required. Desktop/mobile synthetic checks and native HA bridge/packaging run `47482489011` passed on both architectures. Parent lifecycle binding also passed native run `47483070905`; private standby TLS passed `47483643458`. Private service provisioning and corrected profile binding passed `47484075171`. Parent-owned listener startup passed `47484543546`; independent committed-consent reading passed `47485072129`. Authenticated callback transport passed `47485567680`; operator-owned callback startup/cleanup passed native run `47486320244`. Persisted parent configuration passed `47487163998`; operator TLS/config loading passed `47487524722`. Explicit parent identity bootstrap passed `47487818911`; saved private endpoint composition passed `47488104947`. The config-entry adapter passed `47488477410`; custom-integration packaging/manager acceptance is newer source awaiting validation. | Trusted integration bootstrap/provider wiring, actual HA registration and UI acceptance, and approved deployment. Source implementation is not an installed setup experience. |
+| HA admin review candidate | Maintenance panel supports explicit review/status/inspection and owner approval, revocation, step execution and reconciliation through a server-bound coordinator. Inspection displays versions, configuration comparison and auto-update blockers. Owner-only standby preparation and read-only per-role status are now included; matching server/panel schemas are required. Desktop/mobile synthetic checks and native HA bridge/packaging run `47482489011` passed on both architectures. Parent lifecycle binding also passed native run `47483070905`; private standby TLS passed `47483643458`. Private service provisioning and corrected profile binding passed `47484075171`. Parent-owned listener startup passed `47484543546`; independent committed-consent reading passed `47485072129`. Authenticated callback transport passed `47485567680`; operator-owned callback startup/cleanup passed native run `47486320244`. Persisted parent configuration passed `47487163998`; operator TLS/config loading passed `47487524722`. Explicit parent identity bootstrap passed `47487818911`; saved private endpoint composition passed `47488104947`. The config-entry adapter passed `47488477410`; custom-integration loader/manager acceptance passed `47489659578`. Persistent private provisioning and a user setup flow remain unfinished. | Trusted integration bootstrap/provider wiring, actual HA registration and UI acceptance, and approved deployment. Source implementation is not an installed setup experience. |
 | Optional setup panel source | Explicit candidate-only ingress profile; fixed generic route view; supervised UID/GID 65531 with no supplementary groups/effective capabilities; private data/options prerequisite. Native identity run `47438218861`, storage-prerequisite run `47438620216` and actual private-file denial probe `47438969624` passed both architectures. | Trusted full setup observations, external coordinator/consent wiring and actual HA provisioning/ingress acceptance. No panel image published or installed. |
 | Unpublished recovery source | Authenticated ticket origin, bounded correlated inspection, explicit unknown/terminal invocation review, saved exact requests and offline resume command. The preceding native runs through `47427562450` passed; no automatic replay or admission release. | Trusted supervisor/runtime-outcome review, orphan/unattributed ticket procedures, operational recovery UI and actual Pi failure/recovery evidence. |
 | Media/storage | Synthetic round trips, local/native storage and recovery fixtures; historical 35-byte live round trips. | Progressive actual cloud transfer measurements, Pi physical cleanup/resource inspection and approved fault/restart recovery. No two-way 2 GB claim. |
@@ -6782,5 +6782,30 @@ not advertise a user setup flow. Native acceptance must include both corrections
 the existing local package test confirms the closed artifact includes the handler.
 No installed component or live configuration was changed.
 
-Native run `47489659578` is validating both corrections on source
-`a0f1be1c4f25768546a8b002cc50925732903793`; results remain pending.
+Native run `47489659578` passed on ARM64 and AMD64 for source
+`a0f1be1c4f25768546a8b002cc50925732903793`. The actual custom-integration loader
+and entry-manager setup/unload/reload/unprovisioned-denial marker passed on both
+architectures. Both earlier failures are superseded by this evidence.
+
+
+## Scoped Supervisor operator transport — source only
+
+The private operator needs exact-app inventory reads during rollout preflight,
+plus journal-bound install/update submissions and job polling. The previous
+write-only transport rejected those preflight metadata routes, while the separate
+inventory transport intentionally rejected mutations. `SupervisorOperatorTransport`
+now composes both route sets for exactly the three reviewed app slugs, using the
+existing fixed internal Supervisor endpoint and bounded HTTP implementation.
+
+It copies the slug roster before use, rejects all foreign-app routes and excludes
+options, start/stop, backup and general listing APIs. Update payloads remain exact
+and require the separately verified recovery path; there are no automatic retries.
+The existing rollout adapter still checks consent/journal state and binds job IDs
+before polling. Transport availability is not authority to install or send messages.
+
+Nine local transport tests and eight rollout-adapter tests pass, including actual
+loopback HTTP for all three scoped app routes, rejected broader requests without
+connection and a lost submission response with no retry. The native workflow now
+includes the transport tests in both architecture jobs. Private startup provider
+composition remains unfinished; no live Supervisor request or permission change
+has occurred. Native validation for this new source remains pending.

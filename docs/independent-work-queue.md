@@ -1737,3 +1737,10 @@ The candidate also includes the config-flow version handler required by Core for
 existing entries. User setup still aborts pending private provisioning; no creation
 or approval path was added. Manager acceptance must include this correction and
 the registry-order fixture fix, not just the earlier adapter passes.
+
+Custom-integration manager acceptance passed native run `47489659578` on both
+architectures after registry and version-handler corrections. Setup/unload/reload
+and rejection without provisioning are verified with the actual packaged library.
+Persistent provisioning/user setup remains unfinished. A scoped combined Supervisor
+inventory/rollout transport is implemented with targeted local tests; see [the canonical transport section](ha-cloud-implementation-plan.md#scoped-supervisor-operator-transport--source-only).
+No live HA or notification changes.

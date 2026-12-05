@@ -123,3 +123,22 @@ class SupervisorBackupReviewTransport(SupervisorTransport):
 
     def _allowed(self, method, path, payload):
         return method=='GET' and type(path) is str and path==self._route and payload is None
+
+
+class SupervisorOperatorTransport(SupervisorInventoryTransport):
+    """Bound inventory + rollout transport for the private journaled coordinator.
+
+    Exactly three app slugs; no backup, options, start/stop or general API access.
+    Job IDs must still be bound by SupervisorRolloutAdapter before polling. This
+    class performs no discovery, approval checks or requests during construction.
+    """
+    def __init__(self,token,slugs,timeout=15):
+        bound=tuple(slugs) if type(slugs) in (list,tuple) else slugs
+        super().__init__(token,bound,timeout)
+        self._mutations=frozenset('/store/addons/'+slug+'/'+operation
+                                 for slug in bound for operation in ('install','update'))
+
+    def _allowed(self,method,path,payload):
+        if super()._allowed(method,path,payload):return True
+        if method=='POST' and (type(path) is not str or path not in self._mutations):return False
+        return SupervisorTransport._allowed(self,method,path,payload)

@@ -132,3 +132,29 @@ class SupervisorTransportTests(unittest.TestCase):
             with self.assertRaises(SupervisorTransportError):
                 SupervisorInventoryTransport('x'*32,slugs)
         self.assertFalse(self.origins)
+
+    def test_operator_transport_combines_exact_preflight_and_rollout_routes(self):
+        from supervisor_transport import SupervisorOperatorTransport
+        slugs=['fixture_a','fixture_b','fixture_gateway']
+        transport=SupervisorOperatorTransport('fixture-secret-'+'x'*32,slugs,timeout=.15)
+        slugs[0]='foreign'
+        for slug in ('fixture_a','fixture_b','fixture_gateway'):
+            transport('GET','/addons/'+slug+'/info',None)
+            transport('GET','/store/addons/'+slug,None)
+            transport('POST','/store/addons/'+slug+'/install',{'background':True})
+            transport('POST','/store/addons/'+slug+'/update',{'background':True,'backup':False})
+        transport('GET','/jobs/fixture_job',None)
+        self.assertEqual(len(self.calls),13)
+        self.assertTrue(all(call[3]=='Bearer fixture-secret-'+'x'*32 for call in self.calls))
+        before=len(self.origins)
+        for request in [('POST','/store/addons/foreign/update',{'background':True,'backup':False}),
+                        ('GET','/addons/foreign/info',None),('POST','/addons/fixture_a/options',{}),
+                        ('POST','/addons/fixture_a/stop',{}),('POST','/backups/new/partial',{}),
+                        ('GET','/store/addons',None),('GET','/jobs/fixture_job?extra=1',None),
+                        ('POST','/store/addons/fixture_a/update',{'background':True,'backup':True})]:
+            with self.assertRaises(SupervisorTransportError):transport(*request)
+        self.assertEqual(len(self.origins),before)
+        self.mode='disconnect'
+        with self.assertRaises(SupervisorTransportError):
+            transport('POST','/store/addons/fixture_a/update',{'background':True,'backup':False})
+        self.assertEqual(len(self.calls),14)

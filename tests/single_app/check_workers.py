@@ -1,4 +1,4 @@
-"""Exercise real process and filesystem boundaries with two synthetic workers on Linux."""
+"""Exercise real process and filesystem boundaries with ten synthetic workers on Linux."""
 import os
 from pathlib import Path
 import sys
@@ -6,14 +6,14 @@ import tempfile
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
-from accounts import Accounts
+from accounts import Accounts, SLOTS
 from workers import Workers
 
 with tempfile.TemporaryDirectory() as tmp:
     base = Path(tmp)
     base.chmod(0o711)
     accounts = Accounts(base / 'registry')
-    for key in ('a', 'b'):
+    for key in SLOTS:
         accounts.add(key, key)
     fake = base / 'fixture'
     fake.write_text('''#!/usr/bin/python3
@@ -40,22 +40,32 @@ time.sleep(60)
     workers = Workers(accounts, base / 'workers', str(fake))
     try:
         workers.reconcile()
-        for key in ('person-a', 'person-b'):
+        for key in SLOTS:
             for _ in range(100):
                 if (workers.storage / key / 'ready').exists():
                     break
                 time.sleep(.05)
             else:
                 raise RuntimeError('Worker did not initialize: ' + key)
-        a, b = workers.running.values()
-        assert a.token != b.token and a.port != b.port
+        a = workers.running['person-a']
+        peers = {key: workers.running[key] for key in SLOTS[1:]}
+        assert len({w.token for w in workers.running.values()}) == len(SLOTS)
+        assert len({w.port for w in workers.running.values()}) == len(SLOTS)
+        marker = workers.storage / 'person-a' / 'ready'
+        marker.unlink()
         a.process.kill()
         a.process.wait()
         workers.reconcile()
-        assert 'person-a' not in workers.running and b.process.poll() is None
+        assert 'person-a' not in workers.running and all(w.process.poll() is None for w in peers.values())
         time.sleep(2.1)
         workers.reconcile()
         assert workers.running['person-a'].process.pid != a.process.pid
-        assert workers.running['person-b'] is b
+        for _ in range(100):
+            if marker.exists():
+                break
+            time.sleep(.05)
+        assert marker.exists()
+        assert all(workers.running[key] is worker and worker.process.poll() is None
+                   for key, worker in peers.items())
     finally:
         workers.close()

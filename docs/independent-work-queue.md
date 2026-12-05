@@ -2581,3 +2581,22 @@ including actual HA startup with persisted expired consent and inactive executio
 (`/tmp/wa-saved-plan-native.log`). An intermediate full local run passed 1,068
 tests with 76 skips. After the final truncated/missing-database guards, 70 rollout
 and six saved-plan tests pass; the final full-suite rerun is in progress.
+
+### Intermittent shutdown failure and signal-lock correction
+
+The final operation-history run finished with 1,070 tests, 76 skips and one
+failure: `test_acknowledged_drain_retains_owner_and_finish_ipc_until_final_stop`
+reported an unclean stop (`/tmp/wa-saved-operation-final-suite.log`). It is not
+a passing full-suite result. All 16 supervisor tests passed on isolated rerun.
+A separate bounded subprocess reproduced the signal-handler deadlock pattern:
+`Event.set()` blocks when a signal interrupts the same Event's non-reentrant
+condition lock. No stack trace from the failed suite proves this was its cause.
+
+The maintenance daemon now uses private main-thread signal flags with no locks
+and a maximum 50 ms wait polling interval. Parent acknowledgements, durable work
+tracking and admission rules remain unchanged. A real-signal subprocess test
+rejects any Event.set path and verifies bounded and unbounded waits; daemon tests
+pass (10 tests, one platform skip), as do all 16 supervisor tests. The full suite
+is rerunning after this correction. Native `47503515936` passed both architectures
+for the prior saved-operation safeguards; it predates the signal correction.
+No HA notifications or live deployment changes occurred.

@@ -8275,3 +8275,12 @@ rejected; new initialization requires exclusive file creation. The normal owner 
 share the same check. Eight corruption cases preserve source bytes on rejection;
 70 rollout tests pass and the full local suite rerun is pending. No deployed
 version or live permission changed.
+
+Native operation-history validation (`47503515936`) passed both architectures.
+The corresponding local full run had one intermittent controller-stop failure
+out of 1,070 tests (76 skips), so it is not a green full-suite result. Isolated
+supervisor rerun passed. A separate deterministic subprocess demonstrated the
+Event.set/signal-handler lock hazard; the failed suite did not capture its stack.
+Maintenance signal handlers now use lock-free main-thread flags and 50 ms polling,
+preserving parent acknowledgement and admission rules. Ten daemon tests (one
+platform skip) and 16 supervisor tests pass; full and native reruns are pending.

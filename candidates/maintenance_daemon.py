@@ -12,11 +12,31 @@ import os
 import stat
 import signal
 import sys
-import threading
+import time
 
 from cloud_maintenance_gate import MaintenanceError
 from cloud_maintenance_provision import open_controller
 from cloud_maintenance_status_config import open_status
+
+
+class _SignalFlag:
+    """Main-thread signal flag: handlers must not acquire Event condition locks.
+
+    A signal can interrupt Event.wait/clear while its non-reentrant lock is held.
+    Calling Event.set from that handler can then deadlock graceful shutdown.
+    This flag is private to the daemon main thread; waits poll at most 50 ms.
+    """
+    def __init__(self):self._requested=False
+    def set(self):self._requested=True
+    def clear(self):self._requested=False
+    def is_set(self):return self._requested
+    def wait(self,timeout=None):
+        deadline=None if timeout is None else time.monotonic()+max(0,timeout)
+        while not self._requested:
+            remaining=.05 if deadline is None else deadline-time.monotonic()
+            if remaining<=0:return False
+            time.sleep(min(.05,remaining))
+        return True
 
 READY = 'maintenance_controller_ready'
 DRAINED = 'maintenance_admission_closed'
@@ -130,7 +150,7 @@ def main():
     parser.add_argument('--parent-control',action='store_true',help='Read ordered parent commands from inherited stdin pipe')
     parser.add_argument('--status-directory',default=None,help='Explicit pre-provisioned private read-only status directory')
     args = parser.parse_args()
-    stop = threading.Event();drain_requested=threading.Event();workers_stopped=threading.Event()
+    stop = _SignalFlag();drain_requested=_SignalFlag();workers_stopped=_SignalFlag()
     for event in (signal.SIGTERM, signal.SIGINT):
         signal.signal(event, lambda *_: stop.set())
     signal.signal(signal.SIGUSR1,signal.SIG_IGN if args.parent_control else lambda *_:drain_requested.set())

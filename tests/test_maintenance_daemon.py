@@ -18,6 +18,27 @@ from cloud_maintenance_gate import MaintenanceGate, MaintenanceError
 
 
 class MaintenanceDaemonTests(unittest.TestCase):
+    def test_signal_flags_do_not_enter_event_locks_and_unbounded_wait_stops(self):
+        script='''import os,signal,sys,threading
+from unittest.mock import patch
+sys.path[:0]=[sys.argv[1],sys.argv[2]]
+from maintenance_daemon import _SignalFlag
+flag=_SignalFlag();event=threading.Event()
+signal.signal(signal.SIGTERM,lambda *_:flag.set())
+with patch.object(threading.Event,'set',side_effect=AssertionError('signal handler took Event path')):
+    with event._cond:os.kill(os.getpid(),signal.SIGTERM)
+    assert flag.wait(0) and flag.is_set()
+    flag.clear();assert not flag.wait(.001)
+    signal.signal(signal.SIGALRM,lambda *_:flag.set())
+    signal.setitimer(signal.ITIMER_REAL,.01)
+    assert flag.wait()
+print('signal flag clean exit')
+'''
+        result=subprocess.run([sys.executable,'-c',script,str(ROOT/'scripts'),str(ROOT/'candidates')],
+                              capture_output=True,text=True,timeout=3)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(result.stdout,'signal flag clean exit\n')
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix='mcd-', dir='/tmp'); self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name).resolve()

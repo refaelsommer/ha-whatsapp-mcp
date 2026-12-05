@@ -534,6 +534,14 @@ stop and reconcile through approved archive access rather than sending the same
 poll again. Durable production write reconciliation and independent A/B cloud
 acceptance remain required; passing synthetic relay tests grants no live access.
 
+When the owner asks to edit a poll before it has been sent, revise the draft
+question and options and send the final version once. For a published poll,
+the pinned MCP has no operation to edit its question or options. Explain that
+a corrected poll would be a new message with fresh votes. If the owner requests
+that replacement, use the same account and approved recipient and call
+`send_poll` once. Keep the original poll and its votes. Never substitute
+`edit_message`, which accepts only text or a media caption.
+
 ### Reaction uncertainty in newer candidates
 
 Where `message_reactions` is explicitly granted, preserve the exact returned

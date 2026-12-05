@@ -169,3 +169,14 @@ The background worker avoids the tunnel's 120-second request deadline; its
 private upstream call has a one-hour limit. Neither these local tests nor the
 2 GB code limit proves that a real 2 GB WhatsApp send works. Live tests from both
 accounts, plugin discovery, and payload cleanup remain required before release.
+
+### Open Web UI — connection status (unreleased)
+
+Open the gateway app in Home Assistant and select **Open Web UI**. Refresh to
+check the gateway process uptime and both WhatsApp sessions. Each card shows
+the configured route and the result of a fresh connection_status call.
+The dashboard uses the account's health HTTPS /mcp URL, token and pinned CA
+(person_a_health_* or person_b_health_*), falling back to a configured file,
+read or write connection. Missing or unavailable probes are labeled separately.
+Uptime measures the local gateway process. Cloud connectivity requires a
+successful call from Dot. The experimental setup-panel build keeps its setup UI.

@@ -132,7 +132,7 @@ def prepare_gateway(repo, output, *, setup_panel=False):
     config = ensure_config_fields(config, 'options', defaults)
     config = ensure_config_fields(config, 'schema', schema)
     if setup_panel:
-        config += '\ningress: true\ningress_port: 8099\npanel_admin: true\npanel_title: WhatsApp setup\npanel_icon: mdi:chat\n'
+        config = config.replace('ingress_port: 8100', 'ingress_port: 8099') + '\npanel_title: WhatsApp setup\npanel_icon: mdi:chat\n'
     (output / 'config.yaml').write_text(config)
 
 

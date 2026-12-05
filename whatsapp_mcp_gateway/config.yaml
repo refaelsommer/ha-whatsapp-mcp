@@ -87,3 +87,12 @@ schema:
   person_b_file_upstream_url: str?
   person_b_file_token: password?
   person_b_file_ca_pem: str?
+  person_a_health_upstream_url: str?
+  person_a_health_token: password?
+  person_a_health_ca_pem: str?
+  person_b_health_upstream_url: str?
+  person_b_health_token: password?
+  person_b_health_ca_pem: str?
+ingress: true
+ingress_port: 8100
+panel_admin: true

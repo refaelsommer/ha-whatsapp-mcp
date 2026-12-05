@@ -113,6 +113,8 @@ if __name__=='__main__':
     signal.signal(signal.SIGTERM, terminate)
     server=make_server()
     try:
+        import dashboard
+        dashboard.start(options)
         writes.start()
         synthetic.start_reaper()
         server.serve_forever()

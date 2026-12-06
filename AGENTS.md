@@ -35,3 +35,10 @@ Dot reports directly to the originating Codex chat. Keep the goal active while
 awaiting its asynchronous reply and continue independent work. Correlate replies
 by request ID and avoid duplicate dispatch. Ask the owner only for decisions or
 permissions that Dot cannot supply. See the Dot operating guide.
+
+## Visual spacing checks for UI changes
+
+- For every new or modified screen, inspect the rendered layout on both axes. Check the changed component together with its neighboring controls, headings, and cards.
+- **Horizontal spacing:** Give independent controls such as **Refresh list** and **All accounts** a visible gap. Use a shared flex or grid toolbar with an explicit gap, consistent control heights, aligned icons and labels, and enough inline padding for both English and Hebrew.
+- **Vertical spacing:** Use the dashboard’s spacing scale for row gaps and section margins. Keep labels close to their fields and headings close to their content. Check the space above and below toolbars, especially when buttons wrap; adjacent margins can create an unintended blank band.
+- Before marking UI work complete, visually check desktop and narrow phone widths in English (LTR) and Hebrew (RTL). Verify that independent controls stay separated, wrapped rows have breathing room, and long labels and focus outlines remain visible. Fix spacing defects and inspect the affected layout again. Report any viewport or language that could not be verified.

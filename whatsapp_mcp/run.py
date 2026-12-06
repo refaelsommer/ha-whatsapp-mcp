@@ -55,7 +55,7 @@ def main():
             library = None
             if options.get('automation_library_enabled') is True:
                 library = AutomationLibrary(accounts, [route['ref'] for route in routes])
-            catalog = configured_catalog(routes, profiles, workers.approvals, library)
+            catalog = configured_catalog(routes, profiles, workers.approvals, library, lists)
             server.library = catalog.library = library
             workers.bound_routes = set(catalog.endpoints)
             server.approval_routes = {ref for ref, endpoint in catalog.endpoints.items()

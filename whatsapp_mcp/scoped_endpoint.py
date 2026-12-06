@@ -164,7 +164,7 @@ class NativeScopedClient(ScopedClient):
         return WorkerConnection(self.ref, timeout=30)
 
 
-def configured_catalog(routes, profiles=None, approvals=None, library=None):
+def configured_catalog(routes, profiles=None, approvals=None, library=None, signal_lists=None):
     from cloud_catalog import CloudCatalog
     if not isinstance(routes, list) or not 1 <= len(routes) <= 10:
         raise ValueError('Expected one to ten scoped routes')
@@ -229,6 +229,10 @@ def configured_catalog(routes, profiles=None, approvals=None, library=None):
                 raise ValueError('Invocation tools require native worker and automation library')
             from scoped_invocation import bind as bind_invocation
             endpoint = bind_invocation(endpoint, profiles[endpoint.ref], approvals, library)
+        if 'list_invocation_names' in permitted:
+            if signal_lists is None or 'url' in route:
+                raise ValueError('Invocation name discovery requires a native account')
+            endpoint = signal_lists.bind_discovery(endpoint, profiles[endpoint.ref].get('signal'))
         endpoints.append(endpoint)
     return CloudCatalog(endpoints, approvals.accounts if approvals else None,
                         [r['ref'] for r in routes if 'url' not in r])

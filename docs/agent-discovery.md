@@ -32,3 +32,8 @@ These proposed contracts are part of the current goal. Use them only after disco
 4. Run restore validation and stage the automation disabled. Reconcile outbox and checkpoint state before the executor handoff. List missing tools, grants and external connectors explicitly.
 5. Implement discovery from the same effective policies used for dispatch, including dynamic approvals, account generation, expiry, deletion and tool binding. Bound and paginate responses. Do not export credentials, tokens, raw manifests, private webhook URLs or message contents. Never probe authorization by sending a message.
 6. Test filtering, expired grants, slot reuse, concurrent revocation, alias-only privacy, and read/write separation with local fixtures. Verify each new API once successfully from Dot on Person A, within authorized scope. Record the actual schemas and results before marking these planned tools available.
+
+
+### Invocation name discovery candidate
+
+An explicitly bound native route can expose `person_a__list_invocation_names({})` (use the discovered account prefix). The source implementation returns `account_ref`, `names`, `signal_configured` and `changes_pending`. Names reflect startup configuration. Pending dashboard edits take effect at restart. Signal configuration alone cannot confirm publisher health or the agent's Slack subscription. New and deleting slots require a valid current account binding. Deployment and independent cloud discovery are pending.

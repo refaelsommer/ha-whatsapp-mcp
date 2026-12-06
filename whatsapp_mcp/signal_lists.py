@@ -1,6 +1,7 @@
 """HA-admin list edits layered over the configured signal profile."""
 from contextlib import closing
 import hashlib
+import json
 import re
 
 
@@ -38,6 +39,36 @@ class SignalLists:
             chats = self.values(ref, 'chats', db)
         return dict(self.base[ref], invocation_names=','.join(names),
                     watches={alias: jid for jid, alias in chats.items()})
+
+    def bind_discovery(self, endpoint, running_signal):
+        from cloud_catalog import AccountEndpoint
+        name = 'list_invocation_names'
+        ref = endpoint.ref
+        generation = self.accounts.generation(ref)
+        active = tuple(dict.fromkeys(value.strip() for value in
+                       (running_signal or {}).get('invocation_names', '').split(',') if value.strip()))
+        schema = dict(name=name, description='Show invocation names loaded at startup and whether saved changes await restart.',
+                      inputSchema=dict(type='object', properties={}, additionalProperties=False),
+                      annotations=dict(readOnlyHint=True))
+
+        def call(operation, args):
+            if operation != name:
+                return endpoint.call_tool(operation, args)
+            if args != {}:
+                raise ValueError('list_invocation_names takes no arguments')
+            with closing(self.accounts.connect()) as db:
+                db.execute('BEGIN')
+                current = db.execute('SELECT request_key FROM accounts WHERE ref=? AND ref NOT IN '
+                                     '(SELECT ref FROM deleting)', (ref,)).fetchone()
+                if generation is None or current != (generation,):
+                    raise ValueError('Account discovery unavailable')
+                saved = self.values(ref, 'names', db) if ref in self.base else {}
+            result = dict(account_ref=ref, names=list(active), signal_configured=bool(running_signal),
+                          changes_pending=set(active) != set(saved))
+            return {'structuredContent': result, 'content': [{'type':'text', 'text':json.dumps(result, ensure_ascii=False)}]}
+
+        return AccountEndpoint(ref, endpoint.allowed_tools,
+                               lambda: [*endpoint.list_tools(), schema], call)
 
     def edit(self, ref, generation, kind, value, add):
         value = value.strip()

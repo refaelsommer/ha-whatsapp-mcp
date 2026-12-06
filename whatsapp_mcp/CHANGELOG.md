@@ -1,3 +1,7 @@
+## 0.0.60
+
+- Identify new tokens by name and a masked four-character ending after leaving the creation page.
+
 ## 0.0.59
 
 - Show newly created tokens in a responsive confirmation card with masking, copy and reveal controls.

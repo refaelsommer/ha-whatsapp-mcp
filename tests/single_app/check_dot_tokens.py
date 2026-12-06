@@ -21,7 +21,9 @@ class Tokens(unittest.TestCase):
             store.revoke(key)
             self.assertFalse(store.accepts(('Bearer '+a).encode()))
             self.assertTrue(store.accepts(('Bearer '+b).encode()))
-            self.assertNotIn(b,store.panel('example'))
+            panel=store.panel('example')
+            self.assertNotIn(b,panel)
+            self.assertIn('•••• '+b[-4:],panel)
 
 if __name__=='__main__':
     unittest.main()

@@ -11,8 +11,12 @@ class DotTokens:
     def __init__(self, accounts):
         self.accounts = accounts
         with closing(accounts.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
             db.execute('CREATE TABLE IF NOT EXISTS dot_tokens (id TEXT PRIMARY KEY, label TEXT NOT NULL, '
                        'digest TEXT UNIQUE, created INTEGER NOT NULL, revoked INTEGER)')
+
+            if 'suffix' not in {row[1] for row in db.execute('PRAGMA table_info(dot_tokens)')}:
+                db.execute('ALTER TABLE dot_tokens ADD COLUMN suffix TEXT')
 
     def create(self, label):
         if not isinstance(label,str) or not 1 <= len(label.strip()) <= 80 or not label.isprintable():
@@ -23,8 +27,8 @@ class DotTokens:
             db.execute('BEGIN IMMEDIATE')
             if db.execute('SELECT 1 FROM dot_tokens WHERE label=? AND revoked IS NULL',(label,)).fetchone():
                 raise ValueError('Choose a distinct name for this token')
-            db.execute('INSERT INTO dot_tokens VALUES (?,?,?,unixepoch(),NULL)',
-                       (secrets.token_hex(16),label,sha256(secret.encode()).hexdigest()))
+            db.execute('INSERT INTO dot_tokens (id,label,digest,created,suffix) VALUES (?,?,?,unixepoch(),?)',
+                       (secrets.token_hex(16),label,sha256(secret.encode()).hexdigest(),secret[-4:]))
         return secret
 
     def accepts(self, authorization):
@@ -46,11 +50,12 @@ class DotTokens:
                 f'<label>{tr("Token name")}<input required maxlength="80" name="label" autocomplete="off"></label>'
                 f'<button>{tr("Create token")}</button></form><p>{tr("Each token can use the shared plugin’s approved tools and accounts.")}</p></section>']
         with closing(self.accounts.connect()) as db:
-            for key,label,created,revoked in db.execute('SELECT id,label,created,revoked FROM dot_tokens ORDER BY created DESC,id'):
+            for key,label,created,revoked,suffix in db.execute('SELECT id,label,created,revoked,suffix FROM dot_tokens ORDER BY created DESC,id'):
                 date=datetime.fromtimestamp(created,timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
                 action=(f'<details><summary>{tr("Revoke token")}</summary><form method="post" action="dot-token-revoke">{hidden}'
                         f'<input type="hidden" name="id" value="{escape(key)}"><button>{tr("Confirm revocation")}</button></form></details>')
-                output.append(f'<article class="panel"><h2>{escape(label)}</h2><p>Created {date} · '
+                masked = f'<code dir="ltr">•••• {escape(suffix)}</code>' if suffix else '<code>••••</code>'
+                output.append(f'<article class="panel"><h2>{escape(label)}</h2>{masked}<p>{tr("Created")} {date} · '
                               +tr('Revoked' if revoked is not None else 'Active')+'</p>'
                               +(action if revoked is None else '')+'</article>')
         return ''.join(output)
@@ -77,6 +82,8 @@ function reveal(show) {
   toggle.setAttribute('aria-pressed', String(show));
 }
 toggle.onclick = () => reveal(field.type === 'password');
+window.addEventListener('pagehide', () => { field.value = ''; });
+window.addEventListener('pageshow', event => { if (event.persisted) location.replace('settings'); });
 document.getElementById('copy').onclick = async () => {
   const status = document.getElementById('copy-state');
   try {

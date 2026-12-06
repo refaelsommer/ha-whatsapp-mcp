@@ -1118,7 +1118,7 @@ For remote use, provision a separate tunnel identity using codex_tunnel_id and c
 
 Use the requesting account's resolve_chat_by_name to resolve an exact display name. Then call its request_named_chat_read with alias, since, until, expires_at (integer Unix seconds in UTC) and max_messages (1–20). The history interval must end by now and span at most seven days. Access must expire within one hour. Preserve the bounds on retries. The response contains request_id and state.
 
-For a pending request, the owner opens the HA dashboard, then Dot → Chat read requests. Approve once activates the exact request immediately. Allow future reads authorizes subsequent requests for the same linked account and chat within the displayed lookback and rolling 24-hour message budget. This applies to callers of the shared connection. Decline or revoke from the same screen. Linking a replacement account invalidates the binding.
+For a pending request, the owner opens the HA dashboard, then Dot → Chat permissions. Approve once activates the exact request immediately. Allow future reads authorizes subsequent requests for the same linked account and chat within the displayed lookback and rolling 24-hour message budget. This applies to callers of the shared connection. Decline or revoke from the same screen. Linking a replacement account invalidates the binding.
 
 Check named_chat_read_status before calling list_messages with the returned alias and an explicit limit. Returned messages count against the request's remaining quota, including repeated reads. The app checks the live grant again before releasing archive results. HA records requests, decisions and successful read counts. A private chat instruction alone cannot approve a pending request. Sending and editing have separate permissions.
 
@@ -1131,3 +1131,12 @@ In HA open **WhatsApp MCP → Open Web UI → Chat permissions**. Review the lin
 For an approved read, call `named_chat_read_status` with the alias, then `list_messages` with `chat_jid` set to the alias and an explicit limit of 1–20. The standing read covers the most recent 24 hours. For an approved send, call `send_approved_chat_text` with `alias`, `text`, and the actual `reply_to` when required. Only existing account worker recipients are eligible. Other account-specific quote, invocation and text rules remain applicable. If a send outcome is uncertain, reconcile before retrying. These grants do not confer media, edit, delete or forwarding rights.
 
 During a restore, reconnect the private plugin, rediscover account-qualified tools and query the saved chat binding. A restored automation or copied alias cannot confer access to a replacement WhatsApp account. For fresh installations configure the shared secure tunnel before requesting chat access. No per-client API tokens are needed.
+
+#### When reading works but sending needs approval
+
+An existing account-qualified group ID and a name-based alias can have different grants for the same chat. An authorized read using the verified group ID remains usable even when the alias has no read grant. A successful read establishes only the read operation. Use the verified ID from the existing authorized binding and keep it private.
+
+1. Rediscover the shared plugin's tools in the current chat. For a standing text-send request, look for the same account's `resolve_chat_by_name`, `request_chat_permissions` and `send_approved_chat_text`.
+2. Resolve the exact chat and submit `{"alias":"<resolved alias>","operations":["send_text"]}`. If the response says pending, direct the owner to **Open Web UI → Chat permissions → Pending**. The **Approved** tab lists standing grants issued through this workflow. Its count excludes pre-existing worker permissions.
+3. If discovery omits a tool, report its exact missing name. An unavailable request tool creates no dashboard row. An operator can compare HA's ingress `/cloud-tools` with live client discovery, use **Refresh tools** in the installed plugin, then check the client again. Refresh alone does not establish visibility or grant access.
+4. Once approved, a separately requested message can be sent with `send_approved_chat_text`. A permission request or approval alone is never an instruction to send a test message. Invocation approval applies to its own workflow.

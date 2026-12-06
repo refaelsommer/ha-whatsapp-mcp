@@ -351,4 +351,4 @@ For separate Codex sending permissions, see [Codex-only text destinations](docs/
 
 For one-time or recurring read-only approvals, see [requesting bounded access to a named chat](docs/dot-operating-guide.md#requesting-bounded-access-to-a-named-chat).
 
-[Approve, decline and revoke shared chat permissions](docs/dot-operating-guide.md#shared-chat-permissions).
+Use **Chat permissions → Pending / Approved** to manage standing shared grants. If an agent can read a group but cannot request sending access, see [read versus send permissions and missing cloud tools](docs/dot-operating-guide.md#when-reading-works-but-sending-needs-approval).

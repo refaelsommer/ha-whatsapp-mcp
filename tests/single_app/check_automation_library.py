@@ -64,6 +64,33 @@ class Handoff(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'outside declared accounts'):
             call('automation_save',key=key,revision=1,definition=dict(doc,routes=[dict(account_ref=self.ref)]))
 
+    def test_dashboard_backup_categories_and_search(self):
+        from types import SimpleNamespace
+        from backup_dashboard import panel
+        server = SimpleNamespace(accounts=self.accounts,library=True)
+        call = self.client(self.ref)
+        def save(key, name, accounts, capability, description):
+            doc = dict(self.document,name=name,accounts=accounts,description=description,
+                       dependencies=[dict(capability=capability,required=True)])
+            call('automation_save',key=key,revision=0,definition=doc)
+        self.assertIn('No backups in this category.',panel(server,{'list':'other'}))
+        save('bound','Mailbox task',[self.ref],'calendar','Shared schedule')
+        save('dependency','Optional workflow',[],'whatsapp.list_messages','Lookup')
+        save('mail','WhatsApp newsletter',[],'gmail.search','Mail cleanup')
+        whatsapp = panel(server)
+        self.assertIn('WhatsApp MCP (2)',whatsapp)
+        self.assertIn('Other Automations (1)',whatsapp)
+        self.assertIn('backup-delete/bound',whatsapp)
+        self.assertIn('backup-delete/dependency',whatsapp)
+        self.assertNotIn('backup-delete/mail',whatsapp)
+        for term in ('newsletter','cleanup','mail'):
+            other = panel(server,dict(list='other',q=term))
+            self.assertIn('backup-delete/mail',other)
+            self.assertNotIn('backup-delete/bound',other)
+            self.assertIn('q='+term,other)
+            self.assertIn('name="list" value="other"',other)
+        self.assertIn('No matches.',panel(server,dict(list='other',q='Shared schedule')))
+
     def test_description_round_trip(self):
         call = self.client(self.ref)
         call('automation_save', key='example', revision=0, definition=self.document)

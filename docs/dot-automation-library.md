@@ -1,5 +1,7 @@
 # Back up and restore automations on the shared MCP
 
+In the HA dashboard, open **Dot → Automation backups**. **WhatsApp MCP** lists definitions with a WhatsApp account binding or a declared `whatsapp` or `whatsapp.*` capability (required or optional). **Other Automations** lists the remaining definitions. The number on each tab counts all backups in that category. Search matches the name, description and stable automation key in the selected category. Switching categories keeps the search term. Both tabs use the same backup records and deletion confirmation.
+
 ### Back up an automation that uses other connectors
 
 For a Gmail, calendar or other connector-only automation, pass empty arrays for both `definition.accounts` and `definition.routes`. Record each external dependency under `dependencies`, for example `{"capability":"gmail.search","required":true}`. Store the schedule, original instructions and logical connector references. Keep credentials in the connector's secure storage. The private library's revision, checkpoint, digest and disabled-restore APIs apply to these records too. A new agent must connect and authorize its own external dependencies before activation.

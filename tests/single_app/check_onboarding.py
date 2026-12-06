@@ -69,7 +69,8 @@ with tempfile.TemporaryDirectory() as tmp:
         history = request('GET','/dot?tab=history&q=alpha')[2]
         assert history.count('Alpha automation') == 2 and history.index('complete') < history.index('reserved')
         assert 'Alpha automation' not in request('GET','/dot?tab=history&q=nomatch')[2]
-        assert 'Alpha automation' in request('GET','/dot?tab=backups&q=alpha')[2]
+        assert 'Alpha automation' not in request('GET','/dot?tab=backups&q=alpha')[2]
+        assert 'Alpha automation' in request('GET','/dot?tab=backups&list=other&q=alpha')[2]
         assert 'Alpha automation' not in request('GET','/dot?tab=backups&q=nomatch')[2]
         def ticket_form(page):
             return dict(re.findall(r'name="(stage|mode|ticket)" value="([^"]+)"', page))

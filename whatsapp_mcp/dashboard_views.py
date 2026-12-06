@@ -6,6 +6,8 @@ from urllib.parse import parse_qs, urlencode
 import sqlite3
 
 HE = {
+    'Other Automations':'אוטומציות אחרות','Automation categories':'קטגוריות אוטומציה',
+    'No backups in this category.':'אין גיבויים בקטגוריה הזו.',
     'Approve invocation access':'אישור הרשאת הפעלה',
     'Who can invoke Dot':'מי יכול להפעיל את Dot','Search people or groups':'חיפוש אנשים או קבוצות',
     'Revoke access':'ביטול הרשאה','Confirm revocation':'אישור ביטול ההרשאה',

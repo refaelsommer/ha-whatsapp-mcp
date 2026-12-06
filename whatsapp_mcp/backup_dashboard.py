@@ -1,6 +1,7 @@
 """Ingress-only management of saved automation records."""
 from contextlib import closing
 from html import escape
+from urllib.parse import urlencode
 import dashboard_views as views
 import sqlite3
 import time
@@ -33,6 +34,10 @@ def install(db):
 QUERY = """SELECT d.key, json_extract(d.definition,'$.name'), json_extract(d.definition,'$.description'), d.revision, c.updated,
     COALESCE(c.version,'legacy'), COALESCE(r.revision,0), COALESCE(r.expires,0),
     (SELECT count(*) FROM automation_actions a WHERE a.key=d.key AND a.state!='complete')
+    , (EXISTS(SELECT 1 FROM json_each(d.bindings)) OR EXISTS(
+        SELECT 1 FROM json_each(d.definition,'$.dependencies') dep
+        WHERE lower(trim(json_extract(dep.value,'$.capability'))) = 'whatsapp'
+           OR lower(trim(json_extract(dep.value,'$.capability'))) GLOB 'whatsapp.*'))
     FROM dot_automations d LEFT JOIN backup_changes c USING(key) LEFT JOIN automation_runtime r USING(key)"""
 
 
@@ -46,7 +51,19 @@ def panel(server, params=None, tr=str):
     except sqlite3.Error:
         return f'<section class="panel"><h2>{tr("Dot automation backups")}</h2><p>{tr("Backup library unavailable.")}</p></section>'
     items = []
-    for key,name,summary,revision,updated,_,checkpoint,expires,pending in rows:
+    selected = 'other' if params.get('list') == 'other' else 'whatsapp'
+    params = dict(params, tab='backups', list=selected)
+    counts = {'whatsapp': sum(row[-1] for row in rows)}
+    counts['other'] = len(rows) - counts['whatsapp']
+    tabs = []
+    for value, label in [('whatsapp','WhatsApp MCP'), ('other','Other Automations')]:
+        query = urlencode(dict(params, list=value))
+        current = str(value == selected).lower()
+        tabs.append(f'<a href="?{escape(query,quote=True)}" aria-current="{current}">'
+                    f'{tr(label)} ({counts[value]})</a>')
+    for key,name,summary,revision,updated,_,checkpoint,expires,pending,is_whatsapp in rows:
+        if bool(is_whatsapp) != (selected == 'whatsapp'):
+            continue
         if not views.matches(params.get('q',''),key,name,summary):
             continue
         health = (f'{pending} {tr("action(s) need reconciliation")}' if pending else
@@ -57,8 +74,8 @@ def panel(server, params=None, tr=str):
                      f'<span class="ref">{tr("Last change")}: {updated or tr("Date unavailable")}</span></div>'
                      f'<span class="state">{tr(health)}</span><a href="backup-delete/{key}">{tr("Review deletion")}</a></article>')
     return (f'<section class="panel"><h2>{tr("Dot automation backups")}</h2>'
-            f'<p>{len(rows)} {tr("saved in the MCP library")}</p>' + views.search('Search automations',params,tr)
-            + (''.join(items) or ('<p>'+tr('No matches.')+'</p>' if rows else '')) + '</section>')
+            '<nav class="segments" aria-label="'+tr('Automation categories')+'">'+''.join(tabs)+'</nav>' + views.search('Search automations',params,tr)
+            + (''.join(items) or '<p>'+tr('No matches.' if counts[selected] else 'No backups in this category.')+'</p>') + '</section>')
 
 
 def deletion(handler, key, form, theme):
@@ -70,7 +87,7 @@ def deletion(handler, key, form, theme):
         row = db.execute(QUERY + ' WHERE d.key=?',(key,)).fetchone()
         if not row:
             return handler.reply(404,'Backup unavailable')
-        _, name, _, _, _, version, _, expires, pending = row
+        _, name, _, _, _, version, _, expires, pending, _ = row
         if pending or expires > time.time():
             return handler.reply(409,'Reconcile outstanding actions and release the active executor before deleting.')
         stage = 'review'

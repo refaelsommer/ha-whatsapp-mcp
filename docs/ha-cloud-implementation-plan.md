@@ -129,6 +129,8 @@ The recording test ran on combined app 0.0.33. Supervisor subsequently confirmed
 | Opt-in transfer notice | Same-message edits verified; first transfer showed delivery. Second upload reached 100% at Google but HA delivery was interrupted | Live test waived by owner |
 | Drive and HA cleanup | Successful staged test objects independently checked. The interrupted demonstration has no delivery receipt and remains under review | Successful 100 MB staged object independently checked |
 
+HA release 0.0.61 records the first intermediate Drive download percentage in `ha_fetch_sample`, with received bytes and observation time. The automated streaming test verified 50%. A live sample from an authorized transfer is still pending. See [document transfer verification](2gb-file-send.md).
+
 The December 6 read/progress pilot expires at 01:38:58 UTC. Deployment does not renew this window. Posting the remaining acceptance results or separately authorizing a reaction write does not authorize a third document send.
 
 ## Current status — December 6, 2026

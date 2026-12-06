@@ -1,3 +1,7 @@
+## 0.0.47
+
+- Give the Dot dashboard more vertical space between the heading, connection details, tabs and search results.
+
 ## 0.0.46
 
 - Show saved outgoing account permissions on the account card, including role labels and an explicit empty state.

@@ -1,3 +1,8 @@
+## 0.0.26
+
+- Bound reaction collection to the exact test message and time window when a fixture is configured.
+- Permit paired image and audio receipts in one same-chat attachment test window.
+
 ## 0.0.25
 
 - Include the reviewed worker for job-bound transfer notice edits and preserve existing account policies during upgrade.

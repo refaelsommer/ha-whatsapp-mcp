@@ -80,7 +80,10 @@ class Workers:
         if signal_config:
             source_binding = None
             if profiles[ref].get('invocation_source_events') is True:
-                source_binding = (self.accounts, ref, self.accounts.generation(ref), self.source_handlers.get(ref))
+                from worker_policy import invocation_routes
+                routes = invocation_routes(profiles[ref]) if ref in self.source_handlers else {}
+                source_binding = (self.accounts, ref, self.accounts.generation(ref), self.source_handlers.get(ref),
+                                  {chat:rules['automation'] for chat,rules in routes.items()})
                 env['HA_DOT_SOURCE_EVENTS'] = 'true'
             publisher = self.publishers.get(ref)
             if not publisher or not publisher.thread.is_alive():

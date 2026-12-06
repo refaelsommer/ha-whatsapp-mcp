@@ -27,6 +27,7 @@ jobs:
           sudo env PYTHONDONTWRITEBYTECODE=1 python3 "$fixture/tests/single_app/check_native_route.py"
       - run: python3 -m unittest discover -s tests -p test_invoked_approval.py
       - run: python3 tests/single_app/check_restore.py
+      - run: python3 tests/single_app/check_invocation_queue.py
       - run: python3 tests/single_app/check_invocation_provider.py
       - run: python3 tests/single_app/check_transfer_notice.py
       - run: python3 tests/single_app/check_upload_progress.py

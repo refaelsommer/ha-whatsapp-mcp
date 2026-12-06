@@ -111,7 +111,7 @@ class Handler(BaseHTTPRequestHandler):
                     and str(exc) in {'Fresh invocation unavailable', 'Fresh invocation source unavailable',
                                      'Invocation archive unavailable', 'Unverified invocation',
                                      'Invocation send scope unverified', 'Expired or stale executor',
-                                     'Reconcile outstanding action first', 'Checkpoint changed',
+                                     'Earlier invocation queued', 'Lease unavailable', 'Reconcile outstanding action first', 'Checkpoint changed',
                                      'Invocation unavailable or requires reconciliation'}):
                 return error(-32602, str(exc))
             if params.get('name') == 'automation_save' and str(exc) in {

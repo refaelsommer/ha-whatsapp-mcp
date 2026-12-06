@@ -5,6 +5,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import re
+import sqlite3
 import socket
 import os
 import secrets
@@ -201,6 +202,7 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
     invocations = set()
     uncertain = set()
     last_invocation = -float("inf")
+    last_queue_poll = -float("inf")
     last_sent = -float("inf")
     event_socket.settimeout(0.5)
     try:
@@ -229,6 +231,19 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
             pass
         except OSError:
             break
+        from worker_signals import InvocationSourceSocket
+        if isinstance(event_socket, InvocationSourceSocket) and time.monotonic() - last_queue_poll >= 1:
+            last_queue_poll = time.monotonic()
+            from invocation_queue import next_wake
+            for responder in set(event_socket.queue_routes.values()):
+                try:
+                    item = next_wake(event_socket.accounts,responder,event_socket.ref,event_socket.generation)
+                    if item:
+                        chat, ref = item
+                        post_signal(url, "DOT-WA-INVOKE " + account_label + " " + registry.register(chat),
+                                    bot_token, channel, ref)
+                except (ValueError, RuntimeError, OSError, SlackRejected, sqlite3.Error):
+                    print("Queued invocation wake pending", flush=True)
         if dispatcher is not None and time.monotonic() - last_invocation >= 5:
             try:
                 dispatcher.dispatch_once()

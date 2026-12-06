@@ -44,3 +44,5 @@ Version 0.0.77 supports an optional opaque Slack event reference in invocation_s
 On an account with compound invocations enabled and one configured responder, new messages and supported edits that invoke the assistant use that responder across eligible private and group chats. Automatic routes require existing native recipient, scoped text, message-context and typing permissions; the final reply quotes the source. Source verification and current worker permissions still apply. Explicit routes retain their settings.
 
 [PDF delivery with a shared Write grant, admission errors and safe recovery](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/2gb-file-send.md#send-a-pdf-with-an-approved-chat-write-permission)
+
+[How agents handle simultaneous invocations across accounts](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/dot-operating-guide.md#simultaneous-invocations-and-queued-slack-wakes)

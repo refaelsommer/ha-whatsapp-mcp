@@ -355,3 +355,5 @@ For separate Codex sending permissions, see [Codex-only text destinations](docs/
 For one-time or recurring read-only approvals, see [requesting bounded access to a named chat](docs/dot-operating-guide.md#requesting-bounded-access-to-a-named-chat).
 
 Use **Chat permissions → Pending / Approved** to manage standing shared Read and Write grants. If an agent can read a group but cannot request sending access, see [read versus send permissions and missing cloud tools](docs/dot-operating-guide.md#when-reading-works-but-sending-needs-approval).
+
+[How agents handle simultaneous invocations across accounts](docs/dot-operating-guide.md#simultaneous-invocations-and-queued-slack-wakes)

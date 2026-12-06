@@ -35,7 +35,8 @@ def validate_signal(config):
 class InvocationSourceSocket:
     """Consume private source envelopes locally; pass existing Slack signals through."""
 
-    def __init__(self, sock, accounts, ref, generation, on_source=None):
+    def __init__(self, sock, accounts, ref, generation, on_source=None, queue_routes=None):
+        self.queue_routes = queue_routes or {}
         self.sock = sock
         self.on_source = on_source
         self.pending_sources = {}
@@ -61,6 +62,8 @@ class InvocationSourceSocket:
         if len(data) > size:
             return b''
         if not data.startswith((b'SOURCE1 ', b'SOURCE2 ')):
+            if data.startswith(b'INVOKE:') and data[7:].decode('ascii', 'replace') in self.queue_routes:
+                return b''  # The paired SOURCE envelope owns this wake.
             return data
         delegated = data.startswith(b'SOURCE2 ')
         match = re.fullmatch(rb'SOURCE[12] (new|edit) ([0-9T:.Z-]{20,35}) ([A-Za-z0-9_-]{1,128}) '
@@ -99,6 +102,11 @@ class InvocationSourceSocket:
                     db.execute('DELETE FROM invocation_event_refs WHERE observed < ?', (now-600,))
                     db.execute('INSERT INTO invocation_event_refs VALUES(?,?,?,?,?,?,?,?)',
                                (event_ref,self.ref,self.generation,chat,message_id,kind,stamp,now))
+                    if chat in self.queue_routes:
+                        from automation_library import invocation_action_key
+                        from invocation_queue import enqueue
+                        action = invocation_action_key(self.ref,self.generation,chat,message_id)
+                        enqueue(db,self.queue_routes[chat],self.ref,self.generation,chat,action,event_ref,int(source.timestamp())+600)
         except sqlite3.Error:
             print('Invocation source recording unavailable', flush=True)
             return b''
@@ -110,7 +118,7 @@ class InvocationSourceSocket:
             self.pending_sources = {key: ts for key, ts in self.pending_sources.items() if ts >= now-600}
             self.pending_sources[(chat,message_id)] = now
             self.on_source(chat, message_id)
-        return ('INVOKE:' + chat).encode('ascii') if delegated else b''
+        return ('INVOKE:' + chat).encode('ascii') if delegated and chat not in self.queue_routes else b''
 
     def reference_for(self, batch):
         if len(batch) == 1:

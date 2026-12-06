@@ -135,9 +135,9 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
             return verified
         return event, verify
 
-    if source_handlers is not None and session.provider.reactions:
+    if source_handlers is not None:
         def receive(chat, mid, failed=False):
-            if chat in scope:
+            if chat in scope and session.provider.reactions:
                 return session.receive(generation, chat, mid, lambda: source_verifier(chat, mid)[1](), failed=failed)
         source_handlers[ref] = receive
 

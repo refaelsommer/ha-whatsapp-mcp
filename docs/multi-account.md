@@ -233,3 +233,5 @@ For a single verified invocation, version 0.0.79 publishes one Slack message. Ma
 December 6, 2026 — Verified one PDF delivery and subsequent Drive deletion using the existing shared Write grant and corrected transport filename. [PDF delivery with a shared Write grant, admission errors and safe recovery](2gb-file-send.md#send-a-pdf-with-an-approved-chat-write-permission)
 
 December 6, 2026 — An authorized reference-based run spent about 36 seconds between metadata readiness and client token readiness. Version 0.0.80 supports server-issued executor tokens. End-to-end latency with the new contract awaits a normal invocation.
+
+December 6 — Two consecutive genuine invocations on one account each produced one verified quoted reply, separate lease epochs and confirmed releases. Version 0.0.81 adds durable cross-account ordering. The simultaneous two-account regression uses a reopened registry and simulated WhatsApp delivery. Live two-account acceptance requires distinct genuine sources and verified receipts.

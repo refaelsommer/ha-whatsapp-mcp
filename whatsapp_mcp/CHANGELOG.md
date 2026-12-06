@@ -1,3 +1,7 @@
+## 0.0.81
+
+- Queue fresh invocations across account workers in the HA registry and wake the designated responder in acceptance order.
+
 ## 0.0.80
 
 - Allow HA to issue the private executor token for a fresh reference-based invocation.

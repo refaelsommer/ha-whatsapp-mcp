@@ -94,6 +94,8 @@ class AutomationLibrary:
         self.state = StateStore()
         with closing(accounts.connect()) as db, db:
             self.state.create_tables(db)
+            from invocation_queue import install as install_queue
+            install_queue(db)
             db.execute('CREATE TABLE IF NOT EXISTS dot_automations '
                        '(key TEXT PRIMARY KEY, revision INTEGER, bindings TEXT, definition TEXT)')
 
@@ -125,6 +127,10 @@ class AutomationLibrary:
                 if found is None:
                     raise ValueError('Fresh invocation source unavailable')
             action_key = invocation_action_key(ref, generation, chat, source_id)
+            from invocation_queue import head
+            first = head(db, key)
+            if first and first[3] != action_key:
+                raise ValueError('Earlier invocation queued')
             fence = dict(executor_token=executor_token, epoch=epoch)
             lease = self.state.call(db, 'automation_lease', key,
                                     dict(fence, operation='renew' if epoch else 'claim'), row)

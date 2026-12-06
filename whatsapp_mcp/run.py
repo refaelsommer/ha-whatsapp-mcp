@@ -43,8 +43,10 @@ def main():
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())
     server = Dashboard(('0.0.0.0', 8100), accounts, workers)
-    from chat_permissions import initialize
+    from chat_permissions import initialize, invocation_write_bindings
     initialize(accounts)
+    workers.approvals.write_bindings = {ref: invocation_write_bindings(accounts,ref,profile)
+                                       for ref,profile in profiles.items()}
     server.signal_lists = lists
     progress_threads = []
     cloud = None

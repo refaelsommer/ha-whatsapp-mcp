@@ -49,6 +49,7 @@ class InvokedApprovals:
         if not isinstance(receipts, dict):
             raise ValueError('Invalid invocation approval records')
         self.receipts = receipts
+        self.write_bindings = {}
         with closing(accounts.connect()) as db, db:
             db.execute('CREATE TABLE IF NOT EXISTS invoked_approvals '
                        '(receipt TEXT PRIMARY KEY, binding TEXT NOT NULL)')
@@ -135,4 +136,16 @@ class InvokedApprovals:
             if binding == current:
                 profile = approved_profile(profile, ref, record['alias'],
                     {record['alias']: record['jid']}, record, self.accounts.generation(ref))
+        targets = self.write_bindings.get(ref,{})
+        if targets:
+            profile = deepcopy(profile)
+            manifest = json.loads(profile['policy'])
+            for jid in targets:
+                if jid not in profile['send_recipients']:
+                    profile['send_recipients'].append(jid)
+                for grant in manifest['grants']:
+                    field = {'send_message':'recipient','typing':'chat_jid'}.get(grant['tool'])
+                    if field and jid not in grant['arguments'][field]:
+                        grant['arguments'][field].append(jid)
+            profile['policy'] = json.dumps(manifest,separators=(',',':'))
         return profile

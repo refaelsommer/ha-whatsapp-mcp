@@ -39,6 +39,37 @@ class SharedPermissions(unittest.TestCase):
             guard(accounts,ref,'send_message',{'recipient':'2@g.us'})
             guard(accounts,ref,'list_messages',{'chat_jid':'1@g.us'})
 
+    def test_bootstrap_compound_route_from_exact_write_approval(self):
+        import json
+        from invoked_approval import InvokedApprovals
+        from worker_policy import invocation_routes
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            accounts = Accounts(root)
+            ref = accounts.add('Example','generation')
+            grants.initialize(accounts)
+            profile = dict(token='fixture',send_recipients=['1@g.us'],invocation_source_events=True,
+                invocation_routes={'1@g.us':dict(automation='responder',quote_required=True,editable=False)},
+                signal={'watches':{'FAMILY':'2@g.us'}},
+                policy=json.dumps({'grants':[dict(tool=tool,argument_scope='constrained',arguments={field:values})
+                    for tool,field,values in [('send_message','recipient',['1@g.us']),
+                        ('typing','chat_jid',['1@g.us']),('message_context','chat_jid',['2@g.us'])]]}))
+            approvals = InvokedApprovals(accounts,root,{ref:profile},{})
+            endpoint = bind(AccountEndpoint(ref,{RESOLVE,STATUS,'send_message'},lambda:[],Mock()),profile,approvals,Mock())
+            with patch('named_chats.subprocess.run',return_value=SimpleNamespace(returncode=0,stdout='["2@g.us"]')):
+                alias = endpoint.call_tool(RESOLVE,{'name':'Family'})['structuredContent']['alias']
+            endpoint.call_tool('request_chat_permissions',{'alias':alias,'operations':['write']})
+            self.assertEqual(grants.invocation_write_bindings(accounts,ref,profile),{})
+            with closing(accounts.connect()) as db:
+                key, = db.execute('SELECT id FROM shared_chat_permissions').fetchone()
+            grants.decide(accounts,key,'approve')
+            approvals.write_bindings[ref] = grants.invocation_write_bindings(accounts,ref,profile)
+            configured = approvals.profile(ref)
+            self.assertEqual(invocation_routes(configured)['2@g.us'],profile['invocation_routes']['1@g.us'])
+            self.assertEqual(profile['send_recipients'],['1@g.us'])
+            grants.decide(accounts,key,'revoke')
+            self.assertEqual(grants.invocation_write_bindings(accounts,ref,profile),{})
+
     def test_shared_grant_lifecycle(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)

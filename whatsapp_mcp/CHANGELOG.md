@@ -1,3 +1,7 @@
+## 0.0.86
+
+Provision eligible compound invocation routes from exact dashboard Write approvals at startup.
+
 ## 0.0.85
 
 Open pending approvals in a dashboard popup. Place collapsed responder settings below permissions and show webhook fields only for GrokBot.

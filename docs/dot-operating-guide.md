@@ -1175,3 +1175,5 @@ Version 0.0.82 adds **GrokBot → Automation backups** and **Settings → Active
 The home dashboard bell opens a **Pending chat approvals** popup. Its badge counts outstanding shared chat operations and unexpired named-read requests when the page loads or refreshes. Review the account, chat and operation before approving. An MCP rejection before request creation produces no entry.
 
 A resolved chat can request Write before its worker recipient is configured. Review the returned operations state for the dashboard decision. If worker_recipient_status is NOT_CONFIGURED, the request can still appear in Pending. Actual delivery requires the account’s worker recipient scope as well as dashboard approval.
+
+At app startup, HA provisions a quoted compound reply route for an exact current-generation Write-approved named chat when its account already watches the chat, grants scoped message context, and has one designated responder. New dashboard approvals on this path take effect after app restart. Revoking Write blocks the derived send and preflight on the running server. Use a fresh event reference after activation.

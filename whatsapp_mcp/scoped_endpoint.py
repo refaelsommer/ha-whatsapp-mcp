@@ -198,6 +198,18 @@ def configured_catalog(routes, profiles=None, approvals=None, library=None, sign
         if approvals is not None and 'url' not in route:
             from legacy_permissions import guard
             def guarded(name,args,e=endpoint):
+                if name in ('send_message','typing','check_text_send','set_invocation_reaction'):
+                    field = {'send_message':'recipient','check_text_send':'canonical_jid'}.get(name,'chat_jid')
+                    target = args.get(field)
+                    bindings = getattr(approvals,'write_bindings',{}).get(e.ref,{})
+                    if isinstance(target,str) and target in bindings:
+                        from chat_permissions import state
+                        from contextlib import closing
+                        with closing(approvals.accounts.connect()) as db:
+                            binding = bindings[target]
+                            if (approvals.accounts.generation(e.ref)!=binding[1] or e.ref in approvals.accounts.deleting()
+                                    or state(db,binding,'write')!='approved'):
+                                raise ValueError('Shared Write permission required')
                 if name == 'check_text_send':
                     guard(approvals.accounts,e.ref,'send_message',{'recipient':args.get('canonical_jid')})
                 guard(approvals.accounts,e.ref,name,args)
@@ -232,7 +244,7 @@ def configured_catalog(routes, profiles=None, approvals=None, library=None, sign
             if approvals is None or 'url' in route:
                 raise ValueError('Named lookup requires an account-local archive')
             from named_chats import bind
-            endpoint = bind(endpoint, profiles[endpoint.ref], approvals, workers)
+            endpoint = bind(endpoint, approvals.profile(endpoint.ref) if getattr(approvals,"write_bindings",{}).get(endpoint.ref) else profiles[endpoint.ref], approvals, workers)
         if {'invocation_start', 'invocation_finish', 'account_permissions', 'manage_invocation_permission'}.intersection(permitted):
             if library is None or approvals is None or 'url' in route:
                 raise ValueError('Invocation tools require native worker and automation library')

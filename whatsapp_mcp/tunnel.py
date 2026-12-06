@@ -19,6 +19,10 @@ class Tunnel:
                      '--mcp.oauth-discovery=disabled', '--control-plane.poll-channel=main',
                      '--health.listen-addr', '127.0.0.1:0']
         self.env = {'CONTROL_PLANE_API_KEY':key, 'MCP_UPSTREAM_AUTHORIZATION':'Bearer ' + bearer}
+        if options.get('forward_client_authorization') is True:
+            offset = self.argv.index('--mcp.extra-headers')
+            del self.argv[offset:offset+2]
+            del self.env['MCP_UPSTREAM_AUTHORIZATION']
         self.process = None
         self.retry_at = 0
         self.delay = 1

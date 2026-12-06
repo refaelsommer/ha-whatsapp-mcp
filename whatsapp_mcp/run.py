@@ -43,6 +43,8 @@ def main():
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())
     server = Dashboard(('0.0.0.0', 8100), accounts, workers)
+    from dot_tokens import DotTokens
+    server.dot_tokens = DotTokens(accounts)
     server.signal_lists = lists
     progress_threads = []
     cloud = None
@@ -64,7 +66,7 @@ def main():
                 tunnel = Tunnel(options)
             server.catalog = catalog
             cloud = CloudServer(18120, options['shared_cloud_token'], catalog,
-                                json.loads(options.get('requester_credentials','{}')))
+                                json.loads(options.get('requester_credentials','{}')), server.dot_tokens)
         except (KeyError, TypeError, ValueError, OSError):
             server.server_close()
             raise SystemExit('Invalid private shared cloud configuration') from None

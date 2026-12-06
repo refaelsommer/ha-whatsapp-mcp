@@ -199,12 +199,14 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             return self.reply(200, Path(__file__).with_name('icon.png').read_bytes(), 'image/png')
         if path == '/dot':
             tab = self.params.get('tab','history')
-            tabs = {'history':'Action history','backups':'Automation backups','invokers':'Who can invoke Dot','reads':'Chat read requests'}
+            tabs = {'history':'Action history','backups':'Automation backups','invokers':'Who can invoke Dot','reads':'Chat read requests','tokens':'API tokens'}
             if tab not in tabs:
                 tab = 'history'
             navigation = ''.join(f'<a href="?tab={k}" aria-current="{str(k==tab).lower()}">{tr(v)}</a>'
                                  for k,v in tabs.items())
-            if tab == 'reads':
+            if tab == 'tokens':
+                body = self.server.dot_tokens.panel(self.server.form_token)
+            elif tab == 'reads':
                 import read_requests
                 body = read_requests.panel(self.server)
             elif tab == 'invokers':
@@ -317,13 +319,36 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         signals = self.path.startswith('/signals/')
         backup = self.path.startswith("/backup-delete/")
         permissions = self.path.startswith('/permissions/')
-        if not permissions and not backup and self.path not in ('/accounts','/revoke-invoker','/confirm-invoker','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop') and not deleting and not approving and not signals:
+        if not permissions and not backup and self.path not in ('/accounts','/revoke-invoker','/confirm-invoker','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/dot-token-create','/dot-token-revoke') and not deleting and not approving and not signals:
             return self.reply(404, 'Unknown operation')
         try:
             size = int(self.headers.get('Content-Length', '0'))
             if not 0 < size <= 2048 or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
                 return self.reply(400, 'Invalid account form')
             form = parse_qs(self.rfile.read(size).decode(), strict_parsing=True, max_num_fields=4)
+            if self.path in ('/dot-token-create','/dot-token-revoke'):
+                create = self.path.endswith('-create')
+                field = 'label' if create else 'id'
+                if (set(form) != {'token',field} or any(len(v)!=1 for v in form.values())
+                        or not hmac.compare_digest(form['token'][0].encode(), self.server.form_token.encode())):
+                    return self.reply(403,'Invalid token request')
+                if create:
+                    try:
+                        secret = self.server.dot_tokens.create(form[field][0])
+                    except ValueError as exc:
+                        return self.reply(400,escape(str(exc)))
+                    return self.reply(200, f'<!doctype html><html><meta charset="utf-8">{THEME}<main><h1>API token created</h1>'
+                        f'<p>Copy this token into your secure connection settings. It is shown once.</p>'
+                        f'<input aria-label="New API token" readonly value="{escape(secret)}" autocomplete="off">'
+                        '<p><a class="back-button" href="dot?tab=tokens">Back to API tokens</a></p></main></html>')
+                try:
+                    self.server.dot_tokens.revoke(form[field][0])
+                except ValueError:
+                    return self.reply(409,'Token unavailable')
+                self.send_response(303)
+                self.send_header('Location','dot?tab=tokens')
+                self.end_headers()
+                return
             if self.path in ('/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop'):
                 import read_requests
                 if (set(form) != {'token','grant'} or any(len(v)!=1 for v in form.values())

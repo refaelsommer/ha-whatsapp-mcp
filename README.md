@@ -347,3 +347,5 @@ Candidate read setup: [explicit approval and activation](docs/cloud-read-activat
 For separate Codex sending permissions, see [Codex-only text destinations](docs/dot-operating-guide.md#codex-only-text-destinations).
 
 For one-time or recurring read-only approvals, see [requesting bounded access to a named chat](docs/dot-operating-guide.md#requesting-bounded-access-to-a-named-chat).
+
+[Create, rotate and revoke named Dot API tokens](docs/dot-operating-guide.md#named-api-tokens).

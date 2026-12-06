@@ -1,3 +1,7 @@
+## 0.0.55
+
+- Create multiple named Dot API tokens, reveal each once, and revoke them individually in the dashboard.
+
 ## 0.0.54
 
 - Request, approve and revoke bounded named-chat reads in the dashboard, including optional standing limits.

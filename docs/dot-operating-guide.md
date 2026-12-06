@@ -1121,3 +1121,9 @@ Use the requesting account's resolve_chat_by_name to resolve an exact display na
 For a pending request, the owner opens the HA dashboard, then Dot → Chat read requests. Approve once activates the exact request immediately. Allow future reads authorizes subsequent requests for the same linked account and chat within the displayed lookback and rolling 24-hour message budget. This applies to callers of the shared connection. Decline or revoke from the same screen. Linking a replacement account invalidates the binding.
 
 Check named_chat_read_status before calling list_messages with the returned alias and an explicit limit. Returned messages count against the request's remaining quota, including repeated reads. The app checks the live grant again before releasing archive results. HA records requests, decisions and successful read counts. A private chat instruction alone cannot approve a pending request. Sending and editing have separate permissions.
+
+### Named API tokens
+
+In Open Web UI → Dot → API tokens, enter a distinct name for each installation. Copy the value once into a secure bearer-credential field. HA stores its digest. Revoke an individual token from its row and confirm. New requests using that credential fail immediately after revocation. The token authenticates all shared MCP operations under their existing scopes. Dashboard-only settings and Codex-only destinations remain separately authorized.
+
+The existing tunnel injects a fixed credential. To enforce individual revocation across that tunnel, first configure each client to send its own bearer and verify header forwarding in a separate connection. Then enable forward_client_authorization and restart. This disables the fixed upstream header on the shared tunnel. Clients without a supported bearer credential field need a compatible authentication adapter. Never paste tokens into conversations, tool arguments or automation backups.

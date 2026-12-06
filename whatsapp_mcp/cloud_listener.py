@@ -10,11 +10,12 @@ from automation_library import DefinitionError
 
 
 class CloudServer(ThreadingHTTPServer):
-    def __init__(self, port, token, catalog, requester_credentials=None):
+    def __init__(self, port, token, catalog, requester_credentials=None, dot_tokens=None):
         if not isinstance(token, str) or not token.isascii() or len(token) < 32 or any(c.isspace() for c in token):
             raise ValueError('A private tunnel credential is required')
         self.authorization = ('Bearer ' + token).encode()
         self.catalog = catalog
+        self.dot_tokens = dot_tokens
         from cloud_catalog import RequestingAccountCatalog
         self.principals = {self.authorization:catalog}
         if requester_credentials is not None and not isinstance(requester_credentials,dict):
@@ -57,6 +58,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(403)
         auth = self.headers.get('Authorization', '').encode()
         catalog = next((view for key,view in self.server.principals.items() if hmac.compare_digest(auth,key)), None)
+        if catalog is None and self.server.dot_tokens and self.server.dot_tokens.accepts(auth):
+            catalog = self.server.catalog
         if catalog is None:
             return self.respond(401)
         if self.headers.get_content_type() != 'application/json':

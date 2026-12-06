@@ -28,7 +28,7 @@ Codex sends each authorized test directly to Dot through the verified private Sl
 
 ## Account discovery for recovery
 
-Active goal: expose read-only shared `list_accounts({})` to new and existing agents. Match saved references to dashboard labels and tool prefixes on authorized native routes. Source implementation and local tests cover unbound accounts, deletion and slot reuse. Deployment and independent Dot discovery and execution remain pending.
+Active goal: expose read-only shared `list_accounts({})` to new and existing agents. Match saved references to dashboard labels and tool prefixes on authorized native routes. Local tests cover unbound accounts, deletion and slot reuse. On December 6 Dot discovered and called the shared tool once from its cloud runtime. It returned two accounts, both with display names and account-qualified prefixes matching their saved automation bindings.
 
 ## Agent setup and permission discovery
 

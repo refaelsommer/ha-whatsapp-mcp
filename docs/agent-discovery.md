@@ -7,7 +7,7 @@ Connect through the owner-authorized shared private plugin. Read its live tool c
 | Question | API and limits |
 | --- | --- |
 | Which operations does this plugin expose? | MCP `tools/list` returns actual operation names and input schemas. Discovery alone establishes neither permission for a specific destination nor provider health. |
-| Which accounts are routed here? | Shared `list_accounts({})` is implemented in 0.0.37. Each returned row has `account_ref`, `display_name` and `tool_prefix`. Check runtime visibility first. |
+| Which accounts are routed here? | Shared `list_accounts({})` is implemented in 0.0.37. Each returned row has `account_ref`, `display_name` and `tool_prefix`. Dot verified both existing account bindings through the shared cloud plugin on December 6. Discover the tool in each new agent runtime before restoring. |
 | Which archive chats can I look up? | Where exposed, account-qualified `list_chats({"limit":20})` returns a bounded list of matching archive chats inside the active constrained read scope. Optional `query` filters results. The maximum is 50 per call. This is a lookup, not a complete permission export or a send-recipient list. |
 | Is this named-chat read valid? | Resolve one exact display name using `resolve_chat_by_name`, then call `named_chat_read_status({"alias":"<returned alias>"})`. Resolution does not grant reads. |
 | Which words trigger the owner’s assistant? Which destinations allow a particular action? | Invocation names are managed in the HA dashboard. There is currently no dedicated cloud tool listing effective invocation names or the full operation-specific chat grants. Watched chat IDs route signals; receiving a signal grants no authority. |

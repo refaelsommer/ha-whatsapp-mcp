@@ -23,7 +23,7 @@ def parse_profiles(raw):
     for ref, profile in profiles.items():
         if (not isinstance(profile, dict) or not {'token', 'policy'} <= profile.keys()
                 or profile.keys() - {'token', 'policy', 'reaction_chats', 'send_recipients', 'signal', 'media',
-                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats', 'attachment_fixture', 'self_attachment_fixture', 'reaction_fixture', 'reaction_write_fixture', 'named_read_grants', 'notice_edit_key', 'notice_fixture', 'reaction_reads', 'poll_results_fixture'}):
+                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats', 'attachment_fixture', 'self_attachment_fixture', 'reaction_fixture', 'reaction_write_fixture', 'named_read_grants', 'notice_edit_key', 'notice_fixture', 'reaction_reads', 'poll_results_fixture', 'forward_fixture'}):
             raise ValueError('Invalid worker policy fields')
         token, policy = profile['token'], profile['policy']
         if (not isinstance(token, str) or not re.fullmatch('[A-Za-z0-9_-]{32,512}', token)
@@ -177,6 +177,26 @@ def native_policy(profile):
         validated = attachment_policy({'policy': json.dumps({'grants': archive}), 'attachment_fixture': fixture})
         grant = json.loads(validated)['grants'][-1]
         grant['tool'] = 'poll_results'
+        manifest['grants'].append(grant)
+        raw = json.dumps(manifest, separators=(',', ':'))
+    if 'forward_fixture' in profile:
+        fixture = profile['forward_fixture']
+        fields = {'from_chat_jid', 'message_id', 'recipient', 'starts_at', 'expires_at'}
+        if not isinstance(fixture, dict) or set(fixture) != fields:
+            raise ValueError('Expected an exact forwarding approval')
+        manifest = json.loads(raw)
+        if any(g['tool'] == 'forward_message' for g in manifest['grants']):
+            raise ValueError('Conflicting forwarding grant')
+        archive = [g for g in manifest['grants'] if g['tool'] == 'list_messages']
+        source = {k: fixture[k] for k in ('message_id', 'starts_at', 'expires_at')}
+        source['chat_jid'] = fixture['from_chat_jid']
+        validated = attachment_policy({'policy': json.dumps({'grants': archive}), 'attachment_fixture': source})
+        grant = json.loads(validated)['grants'][-1]
+        recipient = fixture['recipient']
+        if not isinstance(recipient, str) or recipient not in profile.get('send_recipients', []):
+            raise ValueError('Forward destination is outside account send permissions')
+        grant.update(tool='forward_message', arguments={'from_chat_jid': [source['chat_jid']],
+                     'message_id': [source['message_id']], 'recipient': [recipient]})
         manifest['grants'].append(grant)
         raw = json.dumps(manifest, separators=(',', ':'))
     if 'reaction_write_fixture' in profile:

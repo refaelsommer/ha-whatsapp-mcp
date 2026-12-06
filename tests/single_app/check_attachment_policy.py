@@ -48,6 +48,20 @@ class AttachmentPolicy(unittest.TestCase):
             with self.assertRaises(ValueError):
                 compile_fixture(dict(fixture, **change))
 
+    def test_forward_requires_exact_source_and_permitted_destination(self):
+        source = dict(self.source, starts_at='2026-12-06T00:00:00Z', expires_at='2026-12-06T01:00:00Z')
+        profile = dict(policy=json.dumps({'grants':[source]}), send_recipients=['destination'])
+        fixture = dict(from_chat_jid='one', message_id='approved', recipient='destination',
+                       starts_at=source['starts_at'], expires_at=source['expires_at'])
+        def compile_fixture(value):
+            return json.loads(native_policy(dict(profile, forward_fixture=value)))['grants'][-1]
+        self.assertEqual(compile_fixture(fixture)['arguments'],
+                         {'from_chat_jid':['one'], 'message_id':['approved'], 'recipient':['destination']})
+        for change in ({'from_chat_jid':'unknown'}, {'recipient':'one'}, {'message_id':''},
+                       {'expires_at':'2026-12-06T02:00:00Z'}):
+            with self.assertRaises(ValueError):
+                compile_fixture(dict(fixture, **change))
+
     def test_paired_fixtures_keep_one_chat_and_one_window(self):
         fixture = dict(chat_jid='one', message_ids=['photo','audio'], starts_at='2026-12-06T00:01:00Z',
                        expires_at='2026-12-06T00:30:00Z')

@@ -1002,3 +1002,13 @@ native contact-search grant and an active constrained archive grant. It searches
 the worker address book using its normal name, push-name and phone matching.
 Only exact approved private JIDs and their names are returned. Discover the
 tool before calling it. An empty result can mean no permitted match.
+
+### Forwarding an approved message
+
+An operator can configure `forward_fixture` with `from_chat_jid`, `message_id`,
+`recipient`, `starts_at` and `expires_at` in the same account profile. Use an
+explicit forwarding approval, a source in its active archive grant, and a
+destination in its send allowlist. The test window is at most one hour.
+After the account-qualified `forward_message` route is enabled and discovered,
+supply exactly the three approved identifiers. Reconcile an uncertain send
+before trying again. The fixture does not provide exactly-once delivery.

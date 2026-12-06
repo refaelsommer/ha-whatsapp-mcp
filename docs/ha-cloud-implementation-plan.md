@@ -10,6 +10,10 @@ Codex sends each authorized test directly to Dot through the verified private Sl
 
 Active goal: expose read-only shared `list_accounts({})` to new and existing agents. Match saved references to dashboard labels and tool prefixes on authorized native routes. Source implementation and local tests cover unbound accounts, deletion and slot reuse. Deployment and independent Dot discovery and execution remain pending.
 
+## Agent setup and permission discovery
+
+Active goal: implement, document, deploy and verify the account-qualified `list_invocation_names`, `list_chat_grants`, `chat_grant_status` and `account_readiness` contracts. Include active-versus-pending invocation settings, operation-specific constraints, account isolation and restore integration. See the [discovery schemas, workflow and acceptance criteria](agent-discovery.md). These four tools are planned.
+
 ## Active goal additions — December 6
 
 The owner selected the following nine capability groups for the shared MCP. Track each through implementation, account-scoped exposure, documentation and acceptance.

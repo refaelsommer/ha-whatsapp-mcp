@@ -5,6 +5,8 @@ acting; follow the linked contracts for aliases and large media. Account names
 are generic. Never infer the account from a contact's name or reuse another
 account's token, aliases or approvals.
 
+For an inventory of available account and chat discovery operations and the planned permission queries, see [Agent discovery](agent-discovery.md).
+
 ## First connection from a new Dot
 
 For event-driven automations, [Set up and verify Slack wakes](dot-slack-trigger-setup.md). The runbook covers the HA publisher, the receiving subscription, a transport-only test and moving control to a new agent.

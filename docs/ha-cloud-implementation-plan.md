@@ -1,5 +1,23 @@
 # Goal and implementation plan — Person A and Person B
 
+## Active goal additions — December 6
+
+The owner selected the following nine capability groups for the shared MCP. Track each through implementation, account-scoped exposure, documentation and acceptance.
+
+| Selection | Capability | Tools | Status |
+| --- | --- | --- | --- |
+| 1 | Forward an existing message | `forward_message` | Pending |
+| 2 | Read poll results | `poll_results` | Pending |
+| 3 | Delete a message | `delete_message` | Pending |
+| 6 | List chats and resolve a chat reference | `list_chats`, `resolve_chat_reference` | Pending |
+| 7 | Search messages and read recent messages across approved chats | `search_messages`, `recent_messages` | Pending |
+| 8 | Fetch older history | `fetch_older_messages` | Pending |
+| 9 | Search contacts, inspect a contact and check a number | `search_contacts`, `contact_info`, `check_number` | Pending |
+| 10 | Retrieve a profile picture | `get_profile_picture` | Pending |
+| 11 | Send a location or contact card | `send_location`, `send_contact` | Pending |
+
+Use existing account-specific authorization. Directory and archive results must respect the permitted sources. Forwarding requires both an authorized source and destination. Deletion must enforce the exact message and account rules. Adding a capability to the plan does not activate a live grant. Keep Person B's live-test waiver and explicit restrictions. Coordinate authorized Dot acceptance through the private Slack relay.
+
 ## Invocation response latency
 
 One owner-reported December 6 run took 57 seconds from Slack receipt to acknowledgment and 43 more seconds to the final edit. Typing appeared about 20 seconds after acknowledgment. This sample cannot establish percentiles or attribute delay to the worker. The scoped gateway currently initializes and closes a worker MCP session for each tool call. Gateway timing instrumentation records initialization, initialized notification, operation and close durations without recording arguments or results.

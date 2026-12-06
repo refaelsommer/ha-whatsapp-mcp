@@ -22,6 +22,8 @@ class DriveJobs:
         os.chmod(root / 'drive-jobs.sqlite', 0o600)
         self.db.execute('CREATE TABLE IF NOT EXISTS jobs (job TEXT PRIMARY KEY, args TEXT, file_id TEXT, session TEXT, state TEXT)')
         self.db.execute('CREATE TABLE IF NOT EXISTS fetch_progress (job TEXT PRIMARY KEY, received INTEGER NOT NULL)')
+        self.db.execute('CREATE TABLE IF NOT EXISTS fetch_sample (job TEXT PRIMARY KEY, received INTEGER NOT NULL, observed INTEGER NOT NULL)')
+        self.db.execute('CREATE TABLE IF NOT EXISTS fetch_sample (job TEXT PRIMARY KEY, received INTEGER NOT NULL, observed INTEGER NOT NULL)')
         # An interrupted fetch can never be assumed delivered.
         with self.db:
             self.db.execute("UPDATE jobs SET state='reconcile' WHERE state='fetching'")
@@ -77,6 +79,10 @@ class DriveJobs:
             def record_fetch(received):
                 with self.lock, self.db:
                     self.db.execute('INSERT OR REPLACE INTO fetch_progress VALUES (?,?)', (job,received))
+                    if 0 < received * 100 // args['size'] < 100:
+                        self.db.execute('INSERT OR IGNORE INTO fetch_sample VALUES (?,?,unixepoch())',(job,received))
+                    if 0 < received * 100 // args['size'] < 100:
+                        self.db.execute('INSERT OR IGNORE INTO fetch_sample VALUES (?,?,unixepoch())',(job,received))
             stage_and_commit(source,self.controller,args,on_fetch=record_fetch)
         except Exception:
             # Check the ledger before deciding whether cancellation is safe.
@@ -91,10 +97,16 @@ class DriveJobs:
         with self.lock:
             args,_,state = self._record(job)
             row = self.db.execute('SELECT received FROM fetch_progress WHERE job=?',(job,)).fetchone()
+            sample = self.db.execute('SELECT received,observed FROM fetch_sample WHERE job=?',(job,)).fetchone()
+            sample = self.db.execute('SELECT received,observed FROM fetch_sample WHERE job=?',(job,)).fetchone()
         media = self.controller.status(job)
         result = dict(job=job,declared_bytes=args['size'],drive_state=state,media_state=media['state'],receipt=media.get('receipt'))
         if row:
             result.update(ha_fetch_bytes=row[0], ha_fetch_percent=row[0]*100//args['size'])
+        if sample:
+            result['ha_fetch_sample'] = dict(received_bytes=sample[0],percent=sample[0]*100//args['size'],observed_unix=sample[1])
+        if sample:
+            result['ha_fetch_sample'] = dict(received_bytes=sample[0],percent=sample[0]*100//args['size'],observed_unix=sample[1])
         return result
 
     def _reconcile(self):

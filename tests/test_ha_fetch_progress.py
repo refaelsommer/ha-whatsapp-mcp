@@ -53,6 +53,10 @@ class FetchProgressTests(unittest.TestCase):
                     worker_threads[0].join(5)
                     self.assertFalse(worker_threads[0].is_alive())
                     self.assertEqual(jobs.status(job)["ha_fetch_percent"], 100)
+                    sample = jobs.status(job)["ha_fetch_sample"]
+                    self.assertEqual((sample["received_bytes"],sample["percent"]),(CHUNK,50))
+                    self.assertGreater(sample["observed_unix"],0)
+                    self.assertEqual(sample,status["ha_fetch_sample"])
                     controller.commit.assert_called_once_with(job)
             finally:
                 resume.set()

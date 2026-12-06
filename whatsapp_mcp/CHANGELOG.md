@@ -1,3 +1,7 @@
+## 0.0.61
+
+- Retain one intermediate HA fetch measurement with its byte count and time for later transfer verification.
+
 ## 0.0.60
 
 - Identify new tokens by name and a masked four-character ending after leaving the creation page.

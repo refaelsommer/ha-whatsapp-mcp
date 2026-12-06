@@ -18,6 +18,19 @@ Open **WhatsApp MCP → Open Web UI → Dot** for connection details, automation
 4. At the owner-approved handoff, stop the old executor, reconcile pending actions, copy the final checkpoints and transfer the leases. Verify the new executor owns each lease before enabling its schedules and subscriptions. An unknown outcome needs reconciliation before another send. [Executor handoff](docs/dot-automation-library.md#restore-rehearsal-and-handoff)
 5. Observe a normal scheduled run and a Slack-triggered run. Verify the intended account, action outcome and checkpoint advancement, then track each restored automation through normal execution. Save future definition changes and checkpoint every run. [Fresh-agent acceptance checklist](docs/ha-cloud-implementation-plan.md#fresh-dot-migration-acceptance-after-the-active-goal)
 
+#### Copy this into a new Dot
+
+```text
+Set me up on the existing Home Assistant WhatsApp MCP system.
+Read the recovery checklist at https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/README.md and follow its linked operating, Slack and backup guides.
+
+1. In my authorized ChatGPT workspace, discover the private plugin named WhatsApp MCP Connectivity. If it is missing, tell me which workspace or connector authorization the owner must complete. For a different workspace, use the workspace setup runbook. Keep the existing HA installation and WhatsApp pairings.
+2. Discover the actual runtime tool names. Use list_accounts to match each saved account reference to its tool prefix. Verify the read/write capabilities needed by each automation separately. Keep the accounts and approved chat scopes separate.
+3. List the saved automations and read their definitions, checkpoints and outstanding actions. Validate each restore and stage its schedule or event handler disabled. Report missing grants, unavailable tools, unknown cursors and actions with uncertain outcomes. Never replay an uncertain send.
+4. Verify the Slack connection, channel, trusted publisher and event filters using the Slack trigger guide. Test a harmless wake with WhatsApp actions disabled. Reauthorize any other required private connectors through their own setup flows.
+5. Report which automations are ready and which need owner setup. Wait for the owner-approved handoff before activating schedules or subscriptions. Reconcile the old executor, transfer leases and verify that only one executor can send. Confirm execution and checkpoint advancement on normally authorized runs.
+```
+
 ### 2. Full starter installation on a new HA system
 
 1. In Home Assistant, open **Settings → Apps → App store → Repositories**, add this repository, install **WhatsApp MCP**, start the app and select **Open Web UI**. [HA app guide](whatsapp_mcp/DOCS.md)

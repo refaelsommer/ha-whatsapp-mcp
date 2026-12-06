@@ -33,6 +33,7 @@ jobs:
       - run: python3 -m unittest discover -s tests -p test_drive_delivery.py
       - run: python3 -m unittest discover -s tests -p test_ha_fetch_progress.py
       - run: python3 tests/single_app/check_named_chats.py
+      - run: python3 tests/single_app/check_read_requests.py
       - run: python3 tests/single_app/check_attachment_policy.py
       - run: python3 tests/single_app/check_cloud_catalog.py
       - run: python3 tests/single_app/check_automation_library.py

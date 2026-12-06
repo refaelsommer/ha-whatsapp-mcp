@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 
+import read_requests
 from accounts import SLOTS
 from cloud_catalog import AccountEndpoint
 
@@ -29,6 +30,12 @@ TOOLS = [schema(RESOLVE, 'Resolve one exact NFC-normalized account-local display
                                chat_type=dict(type='string', enum=['group','contact']))),
          schema(STATUS, 'Check the current owner-issued read window and limit for a named alias.',
                 ['alias'], dict(alias=dict(type='string', pattern='^'+ALIAS+'$')))]
+
+REQUEST = 'request_named_chat_read'
+_read_fields = dict(alias=dict(type='string',pattern='^'+ALIAS+'$'),
+                    since=dict(type='integer'),until=dict(type='integer'),expires_at=dict(type='integer'),
+                    max_messages=dict(type='integer',minimum=1,maximum=20))
+TOOLS.append(schema(REQUEST, 'Request HA owner approval for an exact named alias. Unix seconds in UTC. History spans at most 7 days, access expires within one hour, and at most 20 messages may be returned in total. Pending requests confer no access.',list(_read_fields),_read_fields))
 
 
 def result(value, error=False):
@@ -51,6 +58,7 @@ def bind(endpoint, profile, approvals):
     accounts, ref = approvals.accounts, endpoint.ref
     uid = 63000 + SLOTS.index(ref)
     with closing(accounts.connect()) as db, db:
+        read_requests.tables(db)
         db.execute('CREATE TABLE IF NOT EXISTS named_aliases '
                    '(account TEXT,generation TEXT,alias TEXT,jid TEXT,PRIMARY KEY(account,generation,alias))')
 
@@ -70,7 +78,7 @@ def bind(endpoint, profile, approvals):
     def call(name, args):
         alias = args.get('chat_jid')
         named_read = name == 'list_messages' and isinstance(alias,str) and alias.startswith('CHAT_')
-        if name not in (RESOLVE,STATUS,'list_chats','search_contacts') and not named_read:
+        if name not in (RESOLVE,STATUS,REQUEST,'list_chats','search_contacts') and not named_read:
             return endpoint.call_tool(name,args)
         generation = accounts.generation(ref)
         if not generation or ref in accounts.deleting():
@@ -134,7 +142,17 @@ def bind(endpoint, profile, approvals):
                 if not current():
                     return result(dict(error_code='ACCOUNT_UNAVAILABLE'),True)
                 db.execute('INSERT OR IGNORE INTO named_aliases VALUES(?,?,?,?)',(ref,generation,alias,jid))
+                db.execute('INSERT OR REPLACE INTO named_read_labels VALUES(?,?,?,?)',(ref,generation,alias,display))
             return result(dict(alias=alias))
+        if name == REQUEST:
+            alias = args.get('alias')
+            if (set(args) != set(_read_fields) or not isinstance(alias,str) or not re.fullmatch(ALIAS,alias)
+                    or any(type(args[k]) is not int for k in _read_fields if k != 'alias')):
+                return result(dict(error_code='INVALID_ARGUMENT'), True)
+            try:
+                return result(read_requests.request(accounts,ref,generation,alias,args))
+            except ValueError as exc:
+                return result(dict(error_code='REQUEST_DENIED',detail=str(exc)),True)
         if name == STATUS:
             alias = args.get('alias')
         if (set(args) != ({'alias'} if name==STATUS else {'chat_jid','limit'})
@@ -144,6 +162,9 @@ def bind(endpoint, profile, approvals):
         with closing(accounts.connect()) as db:
             row = db.execute('SELECT jid FROM named_aliases WHERE account=? AND generation=? AND alias=?',
                              (ref,generation,alias)).fetchone()
+            dynamic = read_requests.active(db,ref,generation,alias)
+        if dynamic:
+            grant = dict(zip(('since','until','expires_at','max_messages'),dynamic[1:]))
         if not row or not grant or alias != chat_alias(generation, row[0]) or time.time()>=grant['expires_at']:
             return result(dict(error_code='READ_NOT_GRANTED'),True)
         if name==STATUS:
@@ -154,6 +175,14 @@ def bind(endpoint, profile, approvals):
         messages=archive(dict(operation='read',jid=row[0],since=grant['since'],until=grant['until'],limit=limit))
         if not current() or time.time()>=grant['expires_at']:
             return result(dict(error_code='READ_NOT_GRANTED'),True)
+        if dynamic:
+            with closing(accounts.connect()) as db, db:
+                db.execute('BEGIN IMMEDIATE')
+                live = read_requests.active(db,ref,generation,alias)
+                if not live or live[0] != dynamic[0] or len(messages)>live[4]:
+                    return result(dict(error_code='READ_NOT_GRANTED'),True)
+                db.execute('UPDATE named_read_requests SET remaining=remaining-? WHERE id=?',(len(messages),live[0]))
+                read_requests.audit(db,live[0],'read',len(messages))
         return result(dict(alias=alias,messages=messages))
     def discover():
         tools = deepcopy(endpoint.list_tools())

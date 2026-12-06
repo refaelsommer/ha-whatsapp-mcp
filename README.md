@@ -345,3 +345,5 @@ Cloud synthetic acceptance: [verified results](docs/cloud-synthetic-results-2026
 Candidate read setup: [explicit approval and activation](docs/cloud-read-activation.md). Disabled by default; not deployed.
 
 For separate Codex sending permissions, see [Codex-only text destinations](docs/dot-operating-guide.md#codex-only-text-destinations).
+
+For one-time or recurring read-only approvals, see [requesting bounded access to a named chat](docs/dot-operating-guide.md#requesting-bounded-access-to-a-named-chat).

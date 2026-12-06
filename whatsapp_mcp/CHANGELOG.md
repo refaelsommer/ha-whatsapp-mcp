@@ -1,3 +1,7 @@
+## 0.0.54
+
+- Request, approve and revoke bounded named-chat reads in the dashboard, including optional standing limits.
+
 ## 0.0.53
 
 - Support a separately authenticated Codex-only text connection for selected destinations.

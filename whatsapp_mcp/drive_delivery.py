@@ -39,14 +39,18 @@ def stage_and_commit(source, controller, arguments, on_fetch=None):
     return controller.commit(job_id)
 
 
-def finish_cleanup(source, controller, job_id):
+def finish_cleanup(source, controller, job_id, *, delete_accepted=False, record_acceptance=None):
     """Cleanup is separate from dispatch so a cleanup retry cannot send again."""
     job = controller.status(job_id)
     if (job.get('state') != 'succeeded' or
             not re.fullmatch('[A-Za-z0-9_-]{1,128}', job.get('receipt') or '')):
         return {**job, 'drive_cleanup': 'awaiting_receipt'}
     try:
-        source.delete_and_verify()
+        if not delete_accepted:
+            source.delete()
+            if record_acceptance is not None:
+                record_acceptance()
+        source.verify_deleted()
     except Exception:
         return {**job, 'drive_cleanup': 'unconfirmed'}
     return {**job, 'drive_cleanup': 'deleted'}

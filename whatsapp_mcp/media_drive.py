@@ -108,7 +108,7 @@ class DriveJobs:
 
     def _reconcile_once(self, include_reviews):
         with self.lock:
-            jobs = list(self.db.execute("SELECT job,state FROM jobs WHERE state='reconcile' "
+            jobs = list(self.db.execute("SELECT job,state FROM jobs WHERE state IN ('reconcile','verifying_deletion') "
                                         "OR (? AND state='review_required')", (include_reviews,)))
         for job, previous_state in jobs:
             try:
@@ -116,7 +116,10 @@ class DriveJobs:
                     _, source, _ = self._record(job)
                 media = self.controller.status(job)
                 if media['state']=='succeeded':
-                    if finish_cleanup(source,self.controller,job)['drive_cleanup']=='deleted':
+                    result = finish_cleanup(source, self.controller, job,
+                                            delete_accepted=previous_state == 'verifying_deletion',
+                                            record_acceptance=lambda: self._state(job, 'verifying_deletion'))
+                    if result['drive_cleanup'] == 'deleted':
                         self._state(job,'deleted')
                 elif previous_state != 'review_required' and media['state'] in ('expired','interrupted','unknown_outcome','cancelled'):
                     self._state(job,'review_required')

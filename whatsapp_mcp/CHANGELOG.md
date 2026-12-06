@@ -1,3 +1,7 @@
+## 0.0.43
+
+- Persist Google’s deletion acknowledgment before checking file absence. A failed verification can resume after restart without sending or deleting again.
+
 ## 0.0.42
 
 - Archive an accepted outgoing reaction in its approved chat and message scope even when the linked device receives no event echo.

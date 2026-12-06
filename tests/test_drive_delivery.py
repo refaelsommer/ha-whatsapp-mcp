@@ -27,7 +27,7 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual([c.args[1] for c in calls], [0, CHUNK])
         self.assertEqual(b''.join(c.args[2] for c in calls), self.data)
         self.controller.commit.assert_called_once_with('j')
-        self.source.delete_and_verify.assert_not_called()
+        self.source.delete.assert_not_called()
 
     def test_drive_commit_after_ledger_interruption_skips_google_fetch(self):
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'candidates'))
@@ -48,7 +48,7 @@ class DeliveryTests(unittest.TestCase):
                         self.assertIsNone(result['receipt'])
                     staged.return_value.validate.assert_not_called()
                     staged.return_value.open.assert_not_called()
-                    staged.return_value.delete_and_verify.assert_not_called()
+                    staged.return_value.delete.assert_not_called()
                 self.controller.commit.assert_not_called()
             finally:
                 jobs.close()
@@ -93,17 +93,43 @@ class DeliveryTests(unittest.TestCase):
                     for media in ({'state':'interrupted'}, {'state':'succeeded','receipt':None}):
                         self.controller.status.return_value = media
                         jobs._reconcile_once(True)
-                        staged.return_value.delete_and_verify.assert_not_called()
+                        staged.return_value.delete.assert_not_called()
                     self.controller.status.return_value = {'state':'succeeded','receipt':'confirmed1'}
                     jobs._reconcile_once(False)
-                    staged.return_value.delete_and_verify.assert_not_called()
+                    staged.return_value.delete.assert_not_called()
                     jobs._reconcile_once(True)
                     jobs._reconcile_once(True)
-                    staged.return_value.delete_and_verify.assert_called_once()
+                    staged.return_value.delete.assert_called_once()
                     self.assertEqual(jobs.status('j')['drive_state'], 'deleted')
                     self.controller.commit.assert_not_called()
             finally:
                 jobs.db.close()
+
+    def test_cleanup_check_resumes_after_confirmed_delete(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "candidates"))
+        from media_drive import DriveJobs
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'drive.json').write_text('{"folder_id":"fixture"}')
+            jobs = DriveJobs(root,self.controller)
+            jobs.close()
+            with jobs.db:
+                jobs.db.execute('INSERT INTO jobs VALUES (?,?,?,?,?)',
+                                ('j','{"size":10,"sha256":"test"}','id',None,'reconcile'))
+            self.controller.status.return_value = dict(state='succeeded',receipt='confirmed1')
+            with patch('media_drive.StagedFile') as staged:
+                staged.return_value.verify_deleted.side_effect = [OSError(),None]
+                jobs._reconcile_once(False)
+                self.assertEqual(jobs.status('j')['drive_state'],'verifying_deletion')
+                jobs.db.close()
+                jobs = DriveJobs(root,self.controller)
+                jobs.close()
+                jobs._reconcile_once(False)
+                self.assertEqual(jobs.status('j')['drive_state'],'deleted')
+                staged.return_value.delete.assert_called_once()
+                self.assertEqual(staged.return_value.verify_deleted.call_count,2)
+                self.controller.commit.assert_not_called()
+            jobs.db.close()
 
     def test_changed_source_never_commits(self):
         self.source.open.return_value = io.BytesIO(b'z' * len(self.data))
@@ -119,11 +145,11 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(stage_and_commit(self.source, self.controller, self.args), result)
         self.source.open.assert_not_called()
         self.assertEqual(finish_cleanup(self.source,self.controller,'j')['drive_cleanup'], 'awaiting_receipt')
-        self.source.delete_and_verify.assert_not_called()
+        self.source.delete.assert_not_called()
 
     def test_cleanup_failure_preserves_receipt(self):
         self.controller.status.return_value = dict(state='succeeded', receipt='msg1')
-        self.source.delete_and_verify.side_effect = OSError()
+        self.source.delete.side_effect = OSError()
         result = finish_cleanup(self.source,self.controller,'j')
         self.assertEqual((result['receipt'],result['drive_cleanup']), ('msg1','unconfirmed'))
         self.controller.commit.assert_not_called()

@@ -1,0 +1,46 @@
+"""A rejected invocation may be marked failed only with definitive delivery evidence."""
+from pathlib import Path
+import socket
+import sys
+from tempfile import TemporaryDirectory
+from threading import Event
+from unittest import TestCase, main
+from unittest.mock import Mock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "whatsapp_mcp"))
+import slack_signal
+
+
+class SlackOutcomeTests(TestCase):
+    def exercise(self, outcomes):
+        event = b'INVOKE:1@g.us'
+        receiver = Mock()
+        stop = Event()
+        receiver.recv.side_effect = [event] + [socket.timeout()] * len(outcomes)
+        attempts = iter(outcomes)
+
+        def publish(url, text, *args):
+            if text.startswith('DOT-WA-INVOKE'):
+                result = next(attempts)
+                if receiver.recv.call_count == len(outcomes):
+                    stop.set()
+                if result:
+                    raise result
+
+        with TemporaryDirectory() as directory, patch.object(slack_signal, 'post_signal', publish), \
+                patch.object(slack_signal.time, 'monotonic', side_effect=range(0, 1000, 10)):
+            slack_signal.run('', 'https://hooks.slack.com/services/A/B/C', '', stop,
+                             extra='{"SELF":"1@g.us"}', event_socket=receiver,
+                             account_label='PERSON_A', registry_path=Path(directory)/'registry.json')
+        return [c.args for c in receiver.delivery_result.call_args_list if c.args[0]]
+
+    def test_permanent_rejection(self):
+        self.assertIn(([b'INVOKE:1@g.us'], True), self.exercise([slack_signal.SlackRejected()]))
+
+    def test_rejection_after_uncertain_attempt(self):
+        self.assertEqual(self.exercise([TimeoutError(), slack_signal.SlackRejected()]),
+                         [([b'INVOKE:1@g.us'], False)])
+
+
+if __name__ == '__main__':
+    main()

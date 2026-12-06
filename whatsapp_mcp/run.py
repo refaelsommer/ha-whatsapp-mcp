@@ -75,6 +75,21 @@ def main():
                 monitor = Thread(target=poll_notices, args=(accounts, endpoint, stop), daemon=True)
                 monitor.start()
                 progress_threads.append(monitor)
+    codex_cloud = codex_tunnel = None
+    if options.get('codex_send_grants'):
+        from codex_sends import CodexSends
+        token = options['codex_cloud_token']
+        requester_tokens = [b['token'] for b in json.loads(options.get('requester_credentials','{}')).values()]
+        if token in [options.get('shared_cloud_token'), *requester_tokens]:
+            raise ValueError('Codex requires a separate credential')
+        grants = json.loads(options['codex_send_grants'])
+        if options.get('codex_tunnel_id') or options.get('codex_tunnel_runtime_key'):
+            if options.get('codex_tunnel_id') == options.get('shared_tunnel_id'):
+                raise ValueError('Codex requires a separate tunnel identity')
+            codex_tunnel = Tunnel(dict(shared_cloud_token=token, shared_tunnel_id=options['codex_tunnel_id'],
+                                       shared_tunnel_runtime_key=options['codex_tunnel_runtime_key']), port=18121)
+        codex_cloud = CloudServer(18121, token, CodexSends(workers, grants))
+        Thread(target=codex_cloud.serve_forever, daemon=True).start()
     server.tunnel = tunnel
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -82,6 +97,8 @@ def main():
         while not stop.is_set():
             if tunnel:
                 tunnel.reconcile()
+            if codex_tunnel:
+                codex_tunnel.reconcile()
             workers.reconcile()
             stop.wait(0.5)
     finally:
@@ -90,6 +107,11 @@ def main():
             monitor.join(timeout=2)
         if tunnel:
             tunnel.close()
+        if codex_tunnel:
+            codex_tunnel.close()
+        if codex_cloud:
+            codex_cloud.shutdown()
+            codex_cloud.server_close()
         if cloud:
             cloud.shutdown()
             cloud.server_close()

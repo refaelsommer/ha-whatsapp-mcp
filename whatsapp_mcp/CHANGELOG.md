@@ -1,3 +1,7 @@
+## 0.0.53
+
+- Support a separately authenticated Codex-only text connection for selected destinations.
+
 ## 0.0.52
 
 - Mark verified invocation sources with 👀 while HA dispatches the Slack wake. Show 🤔 when the executor starts and ❌ on a definitive Slack rejection.

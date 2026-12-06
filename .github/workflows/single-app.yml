@@ -36,6 +36,8 @@ jobs:
       - run: python3 tests/single_app/check_attachment_policy.py
       - run: python3 tests/single_app/check_cloud_catalog.py
       - run: python3 tests/single_app/check_automation_library.py
+      - run: python3 tests/single_app/check_codex_sends.py
+      - run: python3 tests/single_app/check_slack_rejection.py
       - run: python3 tests/single_app/check_listener.py
       - run: python3 tests/single_app/check_onboarding.py
   packaged:

@@ -40,6 +40,7 @@ def audio_document_response(result):
 
 
 class ScopedClient:
+    path = "/cloud/mcp"
     def __init__(self, url, token, ca_pem):
         parsed = urlsplit(url)
         if (parsed.scheme != 'https' or parsed.path != '/cloud/mcp' or parsed.query or
@@ -63,7 +64,7 @@ class ScopedClient:
             headers['Mcp-Session-Id'] = session
         conn = self.connection()
         try:
-            conn.request(method, '/cloud/mcp', json.dumps(body).encode() if body else None, headers)
+            conn.request(method, self.path, json.dumps(body).encode() if body else None, headers)
             response = conn.getresponse()
             if response.status not in (200, 202, 204):
                 raise RuntimeError('Scoped account endpoint rejected request')

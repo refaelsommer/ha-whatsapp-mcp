@@ -5,7 +5,7 @@ import time
 
 
 class Tunnel:
-    def __init__(self, options):
+    def __init__(self, options, port=18120):
         tunnel_id = options.get('shared_tunnel_id', '')
         key = options.get('shared_tunnel_runtime_key', '')
         bearer = options.get('shared_cloud_token', '')
@@ -14,7 +14,7 @@ class Tunnel:
                 or key == bearer):
             raise ValueError('Invalid shared tunnel configuration')
         self.argv = ['/usr/local/bin/tunnel-client', 'run', '--control-plane.tunnel-id', tunnel_id,
-                     '--mcp.server-url', 'http://127.0.0.1:18120/mcp',
+                     '--mcp.server-url', f'http://127.0.0.1:{port}/mcp',
                      '--mcp.extra-headers', 'Authorization: env:MCP_UPSTREAM_AUTHORIZATION',
                      '--mcp.oauth-discovery=disabled', '--control-plane.poll-channel=main',
                      '--health.listen-addr', '127.0.0.1:0']

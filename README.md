@@ -343,3 +343,5 @@ Account migration / new Dot setup: [end-to-end account migration](docs/cloud-acc
 Cloud synthetic acceptance: [verified results](docs/cloud-synthetic-results-2026-12-04.md). Scoped live cloud reads also passed for both accounts: [read evidence](docs/cloud-read-results-2026-12-04.md). Next: [text pilot preparation](docs/cloud-text-pilot-plan.md), requiring separate explicit approval before live writes.
 
 Candidate read setup: [explicit approval and activation](docs/cloud-read-activation.md). Disabled by default; not deployed.
+
+For separate Codex sending permissions, see [Codex-only text destinations](docs/dot-operating-guide.md#codex-only-text-destinations).

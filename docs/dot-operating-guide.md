@@ -1106,3 +1106,10 @@ For revocation, use `"action":"revoke"` and the ID of the owner's **new revoke r
 On reaction-enabled routes HA independently verifies the source and send scope when the local invocation signal arrives. It attempts 👀 in parallel with the Slack wake. Start reports 🤔 when Dot begins preparing the answer. Finish reports ✅ after the confirmed answer. If Dot cannot answer before final dispatch, call the same account’s invocation_finish with cancel=true, the original chat and source ID, current executor token and epoch, and checkpoint and revision. Omit text. HA attempts ❌ and records cancellation. Reconcile any uncertain final send before reporting failure.
 
 A definitive rejection by Slack can produce ❌ before Dot starts. A network timeout leaves delivery uncertain. These indicators are best effort and require a functioning account worker and WhatsApp connection.
+
+
+### Codex-only text destinations
+
+Version 0.0.53 supports a second authenticated listener on HA loopback port 18121. Its only operation is account-qualified plain-text send to exact owner-selected destinations. Provision a private codex_cloud_token and codex_send_grants mapping of account references to their current generation and a recipients array of verified canonical destinations already permitted by that account worker. The shared plugin’s cloud policy continues to govern Dot. A replaced account requires a new grant. This send-only connection provides no standing reads or edits. Person B’s quote-required route is excluded.
+
+For remote use, provision a separate tunnel identity using codex_tunnel_id and codex_tunnel_runtime_key. Restrict the consuming connection to the intended Codex environment. Never install it in an agent workspace also accessible to Dot. Verify the distinct credentials, the advertised recipient scope and the original shared send restrictions independently before handoff.

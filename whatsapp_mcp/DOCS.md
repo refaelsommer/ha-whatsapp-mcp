@@ -30,3 +30,5 @@ Open **Chat permissions** on the main dashboard to approve, decline or revoke Re
 **Pending** shows requests awaiting a decision. **Approved** shows standing grants issued here. Each tab displays its count. Previously declined or revoked requests can be reopened under **Previous decisions**.
 
 Approve **Write** once per chat for supported writes by both clients. To upgrade a text-only approval, choose **Grant Write permission** on its Approved card.
+
+Use **Refresh list** to reload the current view, including pending permission requests. The dashboard remembers the current screen, selected tabs and submitted search in this browser tab when Home Assistant reloads its embedded dashboard. **All accounts** returns to the main screen.

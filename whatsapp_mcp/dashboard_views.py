@@ -31,7 +31,7 @@ HE = {
     'Deletion permanently removes the linked session, archived messages, reactions and temporary files from this app and frees its slot. This cannot be undone. Pairing again starts a new local archive.':'המחיקה מסירה לצמיתות את החיבור, ההודעות שבארכיון, התגובות והקבצים הזמניים מהיישום ומפנה מקום לחשבון אחר. אי אפשר לבטל את הפעולה. קישור מחדש ייצור ארכיון חדש.',
     'Chats on your phone, delivered files and existing backups remain. Review the device under Linked devices in WhatsApp.':'השיחות בטלפון, הקבצים שנמסרו והגיבויים הקיימים יישמרו. אפשר לבדוק את המכשיר ברשימת המכשירים המקושרים ב־WhatsApp.',
     'Accounts':'חשבונות','Dot connection':'חיבור Dot','Action history':'היסטוריית פעולות','Automation backups':'גיבויי אוטומציות',
-    'Search':'חיפוש','Clear':'ניקוי','No matches.':'לא נמצאו תוצאות.','Language':'שפה',
+    'Refresh list':'רענון הרשימה','Search':'חיפוש','Clear':'ניקוי','No matches.':'לא נמצאו תוצאות.','Language':'שפה',
     'Search accounts':'חיפוש חשבונות','Search automations':'חיפוש אוטומציות','Search actions':'חיפוש פעולות',
     'Search invocation names':'חיפוש שמות הפעלה','Search chat IDs or aliases':'חיפוש מזהי צ׳אט או כינויים',
     'Dashboard':'לוח בקרה','Running':'פעיל','Shared tunnel':'מנהרה משותפת','Account slots':'חשבונות בשימוש',
@@ -139,3 +139,31 @@ def invocation_people(server, params, tr):
                     f'<button class="danger">{tr("Confirm revocation")}</button></form></details></article>')
     empty = 'No matches.' if params.get('q') else 'No group invocation permissions.'
     return search('Search people or groups', params, tr) + (''.join(rows) or f'<p>{tr(empty)}</p>')
+
+def list_navigation(route, params, nonce):
+    """Restore only read-only dashboard locations when HA rebuilds the ingress iframe."""
+    import json
+    query = urlencode(params)
+    current = route + ('?' + query if query else '')
+    encoded = json.dumps(current)  # Query values have already been URL-encoded.
+    return rf"""<script nonce="{nonce}">
+    (() => {{
+      try {{
+        const key = 'whatsapp-mcp.dashboard.location';
+        const current = {encoded};
+        const saved = sessionStorage.getItem(key);
+        if (!current && !location.search && saved &&
+            /^(?:dot|settings|setup\/person-[a-j])?(?:\?.*)?$/.test(saved)) {{
+          const target = new URL(saved, location.href);
+          const root = new URL('./', location.href);
+          if (target.origin === root.origin && target.pathname.startsWith(root.pathname) &&
+              /^(dot|settings|setup\/person-[a-j])?$/.test(target.pathname.slice(root.pathname.length))) {{
+            sessionStorage.removeItem(key);
+            location.replace(target.href);
+            return;
+          }}
+        }}
+        sessionStorage.setItem(key, current);
+      }} catch {{ /* Storage may be disabled in embedded browsers. */ }}
+    }})();
+    </script>"""

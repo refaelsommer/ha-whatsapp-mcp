@@ -71,6 +71,15 @@ class Handler(BaseHTTPRequestHandler):
             data = data.replace('<html lang="en">', f'<html lang="{lang}" dir="{"rtl" if lang == "he" else "ltr"}">', 1)
             main = data.index('>', data.index('<main')) + 1
             data = data[:main] + views.controls(self.path, self.params, lang) + data[main:]
+            route = self.path.partition('?')[0].lstrip('/')
+            if status == 200 and self.command == 'GET' and (
+                    route in ('', 'settings', 'dot') or route in {f'setup/{ref}' for ref in SLOTS}):
+                script_nonce = script_nonce or secrets.token_urlsafe(16)
+                query = views.urlencode(self.params)
+                refresh_url = './' + route.rsplit('/', 1)[-1] + ('?' + query if query else ('' if route else '?home=1'))
+                refresh = f'<a class="refresh-list" href="{escape(refresh_url, quote=True)}">↻ {self.tr("Refresh list")}</a>'
+                data = data.replace('</nav>', '</nav>' + refresh, 1)
+                data = data.replace('</main>', views.list_navigation(route, self.params, script_nonce) + '</main>', 1)
         if isinstance(data, str):
             data = data.encode()
         self.send_response(status)
@@ -201,7 +210,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             from chat_permissions import panel as shared_panel
             panel = shared_panel(self.server, tr, self.params.get("view"))
             return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-                f'<title>{tr("Chat permissions")} · WhatsApp MCP</title>{THEME}<main class="chat-permissions"><a class="back-button" href="./">{tr("All accounts")}</a>'
+                f'<title>{tr("Chat permissions")} · WhatsApp MCP</title>{THEME}<main class="chat-permissions"><a class="back-button" href="./?home=1">{tr("All accounts")}</a>'
                 f'<h1>{tr("Chat permissions")}</h1>{panel}</main></html>')
         if path == '/dot':
             tab = self.params.get('tab','history')
@@ -227,7 +236,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                                                    for label,value in metrics)+'</dl>'
             connection += '<p class="note">'+tr('These indicators describe the server configuration. A successful call from Dot verifies cloud access.')+'</p>'
             return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-                              f'<title>Dot · WhatsApp MCP</title>{THEME}<main class="dot-dashboard"><a class="back-button" href="./">{tr("All accounts")}</a><h1>Dot</h1>'
+                              f'<title>Dot · WhatsApp MCP</title>{THEME}<main class="dot-dashboard"><a class="back-button" href="./?home=1">{tr("All accounts")}</a><h1>Dot</h1>'
                               f'{connection}<nav class="segments">{navigation}</nav>{body}</main></html>')
         if path == '/':
             accounts = self.server.accounts.list()
@@ -294,7 +303,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                             f'<p>{tr("Permanently remove this account and its local data from this app.")}</p></section>')
             return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">{refresh}
-<title>{escape(name)} · WhatsApp accounts</title>{THEME}<main class="detail"><a class="back-button" href="../">{tr("All accounts")}</a>
+<title>{escape(name)} · WhatsApp accounts</title>{THEME}<main class="detail"><a class="back-button" href="../?home=1">{tr("All accounts")}</a>
 <h1>{escape(name)}</h1><p class="ref">{ref} · {tr(state)}</p>{content}</main></html>''')
         prefix = '/pair/'
         ref = path[len(prefix):] if path.startswith(prefix) else None

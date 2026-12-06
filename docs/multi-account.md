@@ -215,3 +215,5 @@ December 6: the shared permission workflow adds one standing Write role per link
 December 6: Codex verified a live reaction through the general Write tool. Version 0.0.70 removes the duplicate shortcut.
 
 December 6: Version 0.0.71 removes invocation placeholder text. Finish sends the final answer with existing quote rules; a saved pre-upgrade acknowledgment still finishes by editing its original message.
+
+Use **Refresh list** to reload the current view, including pending permission requests. The dashboard remembers the current screen, selected tabs and submitted search in this browser tab when Home Assistant reloads its embedded dashboard. **All accounts** returns to the main screen.

@@ -1,3 +1,7 @@
+## 0.0.72
+
+- Preserve dashboard navigation across ingress reloads and add a Refresh list control.
+
 ## 0.0.71
 
 - Show preparation with typing and the configured 🤔 reaction. Send the final invocation answer once.

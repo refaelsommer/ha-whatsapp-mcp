@@ -40,10 +40,27 @@ finish_schema['properties']['cancel'] = {'type':'boolean', 'enum':[True]}
 
 PARTICIPANT_TOOL = dict(name='manage_invocation_permission',
     description='Request owner confirmation in HA to grant or revoke invocation by one group participant.',
-    inputSchema=dict(type='object',required=['action','chat_jid','participant_jid'],additionalProperties=False,
+    inputSchema=dict(type='object',required=['action','chat_jid','participant_jid','owner_message_id'],additionalProperties=False,
         properties=dict(action=dict(type='string',enum=['grant','revoke']),
+                        owner_message_id=dict(type='string',pattern=r'^[A-Za-z0-9_-]{1,128}$'),
                         chat_jid=dict(type='string',pattern=r'^[0-9]+(-[0-9]+)?@g\.us$'),
                         participant_jid=dict(type='string',pattern=r'^[0-9]+@(lid|s\.whatsapp\.net)$'))))
+
+
+def verify_owner_request(endpoint, group_id, message_id):
+    response = endpoint.call_tool('message_context', dict(chat_jid=group_id, message_id=message_id,
+                                                          before=0, after=0))
+    context = response.get('structuredContent') or {}
+    messages = context.get('messages') or []
+    if (response.get('isError') or context.get('chat_jid') != group_id or len(messages) != 1
+            or context.get('target_index') != 0):
+        raise ValueError('Owner request unavailable in this group')
+    message = messages[0]
+    if (message.get('id') != message_id or message.get('from_me') is not True
+            or message.get('forwarded') or message.get('chat_jid') != group_id
+            or not (message.get('text') or '').strip()
+            or message['text'].lstrip().startswith('🤖')):
+        raise ValueError('Owner request unavailable in this group')
 
 
 def bind(endpoint, profile, approvals, library):
@@ -73,6 +90,7 @@ def bind(endpoint, profile, approvals, library):
             group_id, person = args['chat_jid'], args['participant_jid']
             if group_id not in scope:
                 raise ValueError('Invocation group unavailable')
+            verify_owner_request(endpoint, group_id, args['owner_message_id'])
             group_name, person_name = group_id, person
             if args['action'] == 'grant':
                 if 'group_info' not in endpoint.allowed_tools:

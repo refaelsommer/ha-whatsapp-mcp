@@ -17,11 +17,11 @@ from named_chats import bind, RESOLVE, STATUS
 class NamedChatTest(unittest.TestCase):
     def test_invocation_archive_requires_current_owner_source_and_hides_text(self):
         with sqlite3.connect(':memory:') as db:
-            db.execute('CREATE TABLE messages(seq,chat_jid,message_id,from_me,forwarded,deleted,expires_at,text,timestamp,edited_at)')
-            db.execute("INSERT INTO messages VALUES (1,'chat','m',1,0,0,0,'Assistant hello',100,0)")
+            db.execute('CREATE TABLE messages(seq,chat_jid,message_id,from_me,forwarded,deleted,expires_at,text,timestamp,edited_at,sender_jid)')
+            db.execute("INSERT INTO messages VALUES (1,'chat','m',1,0,0,0,'Assistant hello',100,0,'owner')")
             args = dict(operation='verify_invocation', jid='chat', message_id='m', kind='new', source_seconds=100, names=['Assistant'])
             self.assertEqual(query(db,args), {'verified':True,'later_message':False})
-            db.execute("INSERT INTO messages VALUES (2,'chat','other',0,0,0,0,'private',100,0)")
+            db.execute("INSERT INTO messages VALUES (2,'chat','other',0,0,0,0,'private',100,0,'other')")
             self.assertEqual(query(db,args), {'verified':True,'later_message':True})
             for field,value in [('deleted',1),('expires_at',1),('forwarded',1),('from_me',0),
                                 ('text','Assistant CODEX-DOT-TEST'),('text','Edited away'),('edited_at',101)]:
@@ -31,6 +31,10 @@ class NamedChatTest(unittest.TestCase):
                     self.assertEqual(query(db,args), {'verified':False})
                     db.execute('ROLLBACK TO mutate')
                     db.execute('RELEASE mutate')
+            db.execute("UPDATE messages SET text='Assistant hello' WHERE seq=2")
+            delegated = dict(args,message_id='other',participant='other')
+            self.assertTrue(query(db,delegated)['verified'])
+            self.assertFalse(query(db,dict(delegated,participant='someone-else'))['verified'])
             db.execute('UPDATE messages SET edited_at=105 WHERE seq=1')
             self.assertTrue(query(db,dict(args,kind='edit',source_seconds=105))['verified'])
             self.assertFalse(query(db,dict(args,kind='edit',source_seconds=104))['verified'])

@@ -9,6 +9,21 @@ from invocation_provider import InvocationProvider
 
 
 class InvocationProviderTests(unittest.TestCase):
+    def test_permission_request_requires_exact_owner_source(self):
+        from scoped_invocation import verify_owner_request
+        group = '123@g.us'
+        endpoint = Mock()
+        message = dict(id='request',chat_jid=group,from_me=True,text='Please approve this member')
+        context = dict(chat_jid=group,messages=[message],target_index=0)
+        endpoint.call_tool.return_value = dict(structuredContent=context)
+        verify_owner_request(endpoint,group,'request')
+        for change in (dict(chat_jid='456@g.us'),dict(from_me=False),dict(id='other'),
+                       dict(forwarded=True),dict(text='🤖 approved')):
+            with self.subTest(change=change):
+                endpoint.call_tool.return_value = dict(structuredContent=dict(context,messages=[dict(message,**change)]))
+                with self.assertRaises(ValueError):
+                    verify_owner_request(endpoint,group,'request')
+
     def setUp(self):
         self.endpoint = Mock(allowed_tools={'send_message', 'typing', 'edit_message'})
         self.endpoint.call_tool.return_value = {'structuredContent': {'chat_jid': 'chat', 'id': 'ack', 'from_me': True}}

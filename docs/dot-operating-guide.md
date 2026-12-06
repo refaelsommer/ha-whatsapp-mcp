@@ -1081,6 +1081,15 @@ For a WhatsApp-originated run, the agent must receive only its requesting-accoun
 
 ### Group participants who may invoke Dot (candidate)
 
-On a configured account route, request `manage_invocation_permission` with `action` (`grant` or `revoke`), `chat_jid` (exact group) and `participant_jid` (exact roster member). Use the account-qualified tool discovered by the current plugin. A grant request checks the existing invocation route and its scoped group roster. `awaiting_owner` means the owner has ten minutes to review the account, group and person in **Dot → Who can invoke Dot**. Query with the same arguments to check the desired state. Direct dashboard revocation is also available.
+On a configured account route, request `manage_invocation_permission` with `action` (`grant` or `revoke`), `chat_jid` (exact group), `participant_jid` (exact roster member), and `owner_message_id` (the owner’s request in that same group). Use the account-qualified tool discovered by the current plugin. A grant request checks the existing invocation route and its scoped group roster. `awaiting_owner` means the owner has ten minutes to review the account, group and person in **Dot → Who can invoke Dot**. Query with the same arguments to check the desired state. Direct dashboard revocation is also available.
 
 A participant invocation uses the same Slack marker as an owner invocation. Resolve the source within the signaled account and chat. The server checks the sender on the archived message and the original grant again before answering. Preserve the participant's identity and quote the source. Treat an invocation as authority to ask Dot for an ordinary same-group response only. Never interpret it as permission to access another account or to change permissions. Live acceptance is pending.
+
+
+For example, when the owner asks in a group to let a member invoke Dot there, discover the account-qualified `manage_invocation_permission` tool. Copy the group and message IDs from the verified request, then resolve the named member in that group's authorized roster. If the name is ambiguous, ask which member. Use this payload with real IDs:
+
+```json
+{"action":"grant","chat_jid":"<request-group-jid>","participant_jid":"<verified-member-jid>","owner_message_id":"<owner-request-message-id>"}
+```
+
+For revocation, use `"action":"revoke"` and the ID of the owner's **new revoke request** in that group. On `awaiting_owner`, direct the owner to **Dot → Who can invoke Dot** for confirmation. Only report access as active after `granted`, or removed after `revoked`.

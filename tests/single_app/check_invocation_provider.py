@@ -84,7 +84,7 @@ class InvocationProviderTests(unittest.TestCase):
                 schema_version=1,name='Example',instructions='Reply once',accounts=[ref],
                 triggers=[],dependencies=[],routes=[],extensions={},intended_enabled=True)))
             chat = '111@g.us'
-            permitted = {'invocation_start','invocation_finish','message_context','typing','send_message'}
+            permitted = {'account_permissions','invocation_start','invocation_finish','message_context','typing','send_message'}
             def dispatch(name,args):
                 if name == 'check_text_send':
                     return {'structuredContent':dict(jid=chat,reply_chat_jid=chat,reply_id='source',allow_send=True,recipient_allowed=True)}
@@ -94,7 +94,7 @@ class InvocationProviderTests(unittest.TestCase):
             profile = dict(cloud_write_preflight=True,invocation_source_events=True,send_recipients=[chat],signal={'invocation_names':'Example'},
                            invocation_routes={chat:dict(automation='example',editable=False,quote_required=True)})
             catalog = CloudCatalog([bind(endpoint,profile,SimpleNamespace(accounts=accounts,root=root),library)])
-            self.assertEqual([t['name'] for t in catalog.list_tools()],['person_a__invocation_start','person_a__invocation_finish'])
+            self.assertEqual([t['name'] for t in catalog.list_tools()],['person_a__invocation_start','person_a__invocation_finish','person_a__account_permissions'])
             with self.assertRaisesRegex(ValueError, 'unauthorized'):
                 catalog.call_tool('person_a__check_text_send', {})
             finish = catalog.list_tools()[1]['inputSchema']
@@ -114,6 +114,15 @@ class InvocationProviderTests(unittest.TestCase):
                 self.assertIsNone(start['ack'])
                 self.assertEqual(set(start['timings']), {'server_received_utc_ms', 'scope_verified_utc_ms', 'typing_accepted_utc_ms'})
                 self.assertLessEqual(start['timings']['scope_verified_utc_ms'], start['timings']['typing_accepted_utc_ms'])
+                other = accounts.add('Second','second-generation')
+                read = dict(args,epoch=start['epoch'])
+                def read_roles():
+                    return catalog.call_tool('person_a__account_permissions',read)['structuredContent']['accounts']
+                for role in ('none','read','write','none'):
+                    accounts.set_permission(ref,other,'generation','second-generation',role)
+                    self.assertEqual(read_roles(),[dict(account_ref=other,display_name='Second',granted=role!='none',role=role)])
+                with self.assertRaises(ValueError):
+                    catalog.call_tool('person_a__account_permissions',dict(read,executor_token='z'*40))
                 final = dict(args,epoch=start['epoch'],text='🤖 Final',checkpoint_revision=0,checkpoint={'source':'source'})
                 for first_dispatch in (True, False):
                     result = catalog.call_tool('person_a__invocation_finish',final)['structuredContent']
@@ -121,6 +130,8 @@ class InvocationProviderTests(unittest.TestCase):
                     timings = result['timings']
                     self.assertEqual('final_accepted_utc_ms' in timings, first_dispatch)
                     self.assertGreaterEqual(timings['cleanup_completed_utc_ms'], timings['finish_received_utc_ms'])
+            with self.assertRaises(ValueError):
+                read_roles()
             sends = [c.args[1] for c in send.call_args_list if c.args[0]=='send_message']
             self.assertEqual(sends,[dict(recipient=chat,text='🤖 Final',reply_to='source')])
 

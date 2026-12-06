@@ -1,5 +1,6 @@
 """Expose compound operations only on explicitly configured native invocation routes."""
 from contextlib import closing
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -7,7 +8,7 @@ import subprocess
 import sys
 
 from accounts import SLOTS
-from automation_library import FENCE, OBJECT, REVISION, tool, validate
+from automation_library import FENCE, OBJECT, REVISION, invocation_action_key, tool, validate
 from cloud_catalog import AccountEndpoint
 from invocation_provider import InvocationProvider
 from invocation_session import InvocationSession
@@ -22,6 +23,12 @@ TOOLS = [
          {**COMMON, 'text': {'type':'string','minLength':2,'maxLength':4096},
           'checkpoint_revision': REVISION, 'checkpoint': OBJECT}),
 ]
+
+PERMISSIONS = 'account_permissions'
+PERMISSION_TOOL = tool(PERMISSIONS, 'Read the current outgoing roles for the verified requesting account during an active invocation.',
+                      COMMON)
+PERMISSION_TOOL['annotations'] = {'readOnlyHint': True}
+
 
 # A finish either provides a final answer or explicitly cancels preparation.
 finish_schema = TOOLS[1]['inputSchema']
@@ -53,15 +60,38 @@ def bind(endpoint, profile, approvals, library):
     names = profile['signal']['invocation_names'].split(',')
 
     def call(name,args):
-        if name not in (START,FINISH):
+        if name not in (START,FINISH,PERMISSIONS):
             return endpoint.call_tool(name,args)
-        schema = TOOLS[0 if name == START else 1]['inputSchema']
+        schema = (PERMISSION_TOOL if name == PERMISSIONS else TOOLS[0 if name == START else 1])['inputSchema']
         validate(args,schema,'invocation')
         chat, mid = args['chat_jid'],args['message_id']
         if chat not in scope or not re.fullmatch('[A-Za-z0-9_-]{1,128}',mid):
             raise ValueError('Invocation outside approved route')
         rules = scope[chat]
         target = (rules['automation'],generation,chat,mid)
+        if name == PERMISSIONS:
+            action = invocation_action_key(ref, generation, chat, mid)
+            with closing(approvals.accounts.connect()) as db:
+                db.execute('BEGIN')
+                active = db.execute("""
+                    SELECT 1 FROM invocation_delivery d JOIN automation_runtime r ON r.key=d.automation
+                    JOIN accounts s ON s.ref=? AND s.request_key=?
+                    WHERE d.action=? AND d.automation=? AND d.state='preparing'
+                    AND d.epoch=? AND r.epoch=d.epoch AND r.expires>unixepoch()
+                    AND r.owner=? AND s.ref NOT IN (SELECT ref FROM deleting)
+                """, (ref,generation,action,rules['automation'],args['epoch'],
+                      sha256(args['executor_token'].encode()).hexdigest())).fetchone()
+                if not active:
+                    raise ValueError('Active requesting account required')
+                rows = db.execute("""
+                    SELECT t.ref,t.name,coalesce(p.role,'none') FROM accounts t
+                    LEFT JOIN account_permissions p ON p.source=? AND p.target=t.request_key
+                    WHERE t.ref<>? AND t.ref NOT IN (SELECT ref FROM deleting) ORDER BY t.ref
+                """, (generation,ref))
+                value = dict(requesting_account=ref, accounts=[
+                    dict(account_ref=other, display_name=label, granted=role!='none', role=role)
+                    for other,label,role in rows])
+            return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
         if name == FINISH:
             if ('cancel' in args) == ('text' in args):
                 raise ValueError('Choose one final response or cancellation')
@@ -100,4 +130,4 @@ def bind(endpoint, profile, approvals, library):
             value = session.finish(*target,args['executor_token'],args['epoch'],args['text'],
                                    args['checkpoint_revision'],args['checkpoint'],verify)
         return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
-    return AccountEndpoint(ref,endpoint.allowed_tools,lambda:[*endpoint.list_tools(),*TOOLS],call)
+    return AccountEndpoint(ref,endpoint.allowed_tools,lambda:[*endpoint.list_tools(),*TOOLS,PERMISSION_TOOL],call)

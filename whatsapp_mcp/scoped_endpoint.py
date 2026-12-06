@@ -224,7 +224,7 @@ def configured_catalog(routes, profiles=None, approvals=None, library=None):
                 raise ValueError('Named lookup requires an account-local archive')
             from named_chats import bind
             endpoint = bind(endpoint, profiles[endpoint.ref], approvals)
-        if {'invocation_start', 'invocation_finish'}.intersection(permitted):
+        if {'invocation_start', 'invocation_finish', 'account_permissions'}.intersection(permitted):
             if library is None or approvals is None or 'url' in route:
                 raise ValueError('Invocation tools require native worker and automation library')
             from scoped_invocation import bind as bind_invocation

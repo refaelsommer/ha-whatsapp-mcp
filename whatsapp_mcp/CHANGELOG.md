@@ -1,3 +1,8 @@
+## 0.0.29
+
+- Support a temporary reaction write scoped to one approved recipient, message and emoji.
+- Verify the paired device identity before enabling a temporary self-chat attachment read.
+
 ## 0.0.28
 
 - Provide live shared tool names through the admin ingress for plugin discovery diagnostics.

@@ -8749,3 +8749,5 @@ The owner requested outgoing reactions in addition to reaction reads. Deliver ac
 - [ ] Test allowed and denied targets, account isolation and exact Unicode. Verify a real authorized reaction against the target message by readback. Keep the current live pilot read-only for reactions until its owner separately approves a bounded reaction write.
 
 Repository implementation: account-local reaction_write_fixture now generates an add-only native react grant bound to one recipient, message, emoji and window. Eleven provisioning checks passed, and the native MCP harness passed eight reaction subcases across both accounts. The same source includes the paired-device-bound self_attachment_fixture for exact incoming receipts. Neither feature is activated in HA. A real reaction write still requires separate owner approval and live readback.
+
+Combined-app worker tests and network-isolated package checks passed on Linux ARM64 and AMD64 in run 47591145252. Release 0.0.29 makes both temporary grants available for operator configuration. Publishing this release does not activate a grant.

@@ -92,6 +92,30 @@ class Handoff(unittest.TestCase):
         saved = self.client(self.ref)('automation_get', key='reminder')
         self.assertEqual((saved['revision'], saved['definition']['name']), (2, winners[0]))
 
+    def test_internal_invocation_claim_and_reservation(self):
+        key = 'example.invocation'
+        call = self.client(self.ref)
+        call('automation_save', key=key, revision=0, definition=self.document)
+        library = AutomationLibrary(self.accounts, [self.ref])
+        reserve = library.reserve_verified_invocation
+        owner = 'a' * 40
+        target = (key, self.ref, 'first-generation', 'private-chat')
+        first = reserve(*target, 'source-1', owner, 0)
+        epoch = first['lease']['epoch']
+        self.assertTrue(first['may_execute'])
+        self.assertFalse(reserve(*target, 'source-1', owner, epoch)['may_execute'])
+        with self.assertRaisesRegex(ValueError, 'outstanding action'):
+            reserve(*target, 'source-2', owner, epoch)
+        with self.assertRaisesRegex(ValueError, 'Unavailable invocation account'):
+            reserve(key, self.ref, 'replaced-generation', 'private-chat', 'source-1', owner, epoch)
+        with self.assertRaisesRegex(ValueError, 'stale executor'):
+            reserve(*target, 'source-1', owner, epoch + 1)
+        call('automation_lease', key=key, executor_token=owner, epoch=epoch, operation='release')
+        with self.assertRaisesRegex(ValueError, 'outstanding action'):
+            reserve(*target, 'source-2', 'b' * 40, 0)
+        # Reservation failure rolled back the new executor's lease claim too.
+        self.assertFalse(reserve(*target, 'source-1', owner, 0)['may_execute'])
+
     def test_concurrent_invocation_ack_reservation(self):
         first, second = self.client(self.ref), self.client(self.ref)
         key = 'example.invocation'

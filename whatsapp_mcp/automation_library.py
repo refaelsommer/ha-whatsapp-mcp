@@ -1,7 +1,7 @@
 """Portable Dot definitions, scoped to the current shared routes and account generations."""
 from contextlib import closing
 import json
-from automation_state import StateStore, encode
+from automation_state import StateStore, digest, encode
 import re
 
 
@@ -99,6 +99,27 @@ class AutomationLibrary:
     def visible(self, bindings, current):
         return all(ref in self.routes and current.get(ref) == generation
                    for ref, generation in bindings.items())
+
+    def reserve_verified_invocation(self, key, ref, generation, chat, source_id, executor_token, epoch):
+        """Internal only. The caller must have verified the source, freshness and scope."""
+        with closing(self.accounts.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            current = dict(db.execute('SELECT ref,request_key FROM accounts WHERE ref NOT IN (SELECT ref FROM deleting)'))
+            row = db.execute('SELECT revision,bindings,definition FROM dot_automations WHERE key=?', (key,)).fetchone()
+            if not row:
+                raise ValueError('Unavailable automation')
+            bindings = json.loads(row[1])
+            if ref not in bindings or bindings[ref] != generation or not self.visible(bindings, current):
+                raise ValueError('Unavailable invocation account')
+            identity = digest(json.dumps([ref, generation, chat, source_id], separators=(',', ':')))
+            action_key = 'invoke.' + identity
+            fence = dict(executor_token=executor_token, epoch=epoch)
+            lease = self.state.call(db, 'automation_lease', key,
+                                    dict(fence, operation='renew' if epoch else 'claim'), row)
+            fence['epoch'] = lease['epoch']
+            action = self.state.call(db, 'automation_action', key,
+                                     dict(fence, operation='reserve', action_key=action_key, evidence={}), row)
+            return dict(lease=lease, action_key=action_key, **action)
 
     def call(self, name, args):
         fields = next(t['inputSchema']['required'] for t in TOOLS if t['name'] == name)

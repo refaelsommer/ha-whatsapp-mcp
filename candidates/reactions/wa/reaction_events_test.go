@@ -174,3 +174,21 @@ func TestReactionFixtureIngestionBoundaries(t *testing.T) {
 		})
 	}
 }
+
+func TestReactionAcceptedSendArchivedWithoutEcho(t *testing.T) {
+	c, fake, _, _ := newTestClient(t)
+	ctx := context.Background()
+	target := incoming(alicePN, alicePN, "target", 100, "hello")
+	archive(t, c, target)
+	if err := c.React(ctx, alicePN, target, "🎧"); err != nil {
+		t.Fatal(err)
+	}
+	fake.sendErr = fmt.Errorf("offline")
+	if err := c.React(ctx, alicePN, target, ""); err == nil {
+		t.Fatal("failed removal reported success")
+	}
+	rows, err := c.store.MessageReactions(ctx, alicePN.String(), "target")
+	if err != nil || len(rows) != 1 || rows[0].Emoji != "🎧" || rows[0].EventID != "OUT1" || rows[0].ReactorJID != ownJID.ToNonAD().String() {
+		t.Fatalf("accepted reaction missing or changed after failed removal: %v %v", rows, err)
+	}
+}

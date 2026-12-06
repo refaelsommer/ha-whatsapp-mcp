@@ -43,3 +43,26 @@
  			if conv.EphemeralExpiration != nil {
  				c.recordTimer(ctx, chat.JID, int64(conv.GetEphemeralExpiration()))
  			}
+--- a/internal/wa/interact.go
++++ b/internal/wa/interact.go
+@@ -29,8 +29,19 @@
+ 		return errNotLoggedIn
+ 	}
+ 	sender := c.wireSender(ctx, chat, target)
+-	if _, err := c.cli.SendMessage(ctx, chat, c.cli.BuildReaction(chat, sender, target.MessageID, emoji)); err != nil {
++	wire := c.cli.BuildReaction(chat, sender, target.MessageID, emoji)
++	accepted, err := c.cli.SendMessage(ctx, chat, wire)
++	if err != nil {
+ 		return fmt.Errorf("react: %w", err)
++	}
++	// The sending device may never receive its own reaction as an incoming event.
++	// Use the original wire timestamp so a later sync can reconcile the same event.
++	stamp := wire.GetReactionMessage().GetSenderTimestampMS()
++	own := c.Canonical(ctx, c.device.GetJID().ToNonAD())
++	if accepted.ID != "" && stamp > 0 && !own.IsEmpty() {
++		c.recordReaction(ctx, store.Reaction{ChatJID: c.Canonical(ctx, chat).String(),
++			MessageID: target.MessageID, ReactorJID: own.String(), Emoji: emoji,
++			EventAt: stamp, EventID: accepted.ID})
+ 	}
+ 	c.log.Info("reacted to message", "chat", chat.String(), "id", target.MessageID, "removed", emoji == "")
+ 	return nil

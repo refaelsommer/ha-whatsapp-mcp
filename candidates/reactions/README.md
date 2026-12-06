@@ -217,3 +217,5 @@ PostgreSQL image and SQLite. It does not prove live WhatsApp history behavior,
 all possible database schedules or Dot access. No new image was published or
 installed by this validation. The newer TLS message-fidelity test was added
 after this source and has separate local evidence.
+
+A worker records its own accepted outgoing reaction using the WhatsApp send receipt ID and the original reaction timestamp. This lets a permitted read return the emoji even if the sending device receives no event echo. It uses the same account, chat, fixture and expiry checks as inbound ingestion. Failed sends do not change the archive. The native test TestReactionAcceptedSendArchivedWithoutEcho covers the accepted send followed by a rejected removal.

@@ -6,6 +6,7 @@ on:
       - 'whatsapp_mcp/**'
       - 'tests/single_app/**'
       - 'tests/test_invoked_approval.py'
+      - 'tests/test_ha_fetch_progress.py'
       - '.github/workflows/single-app.yml'
 permissions:
   contents: read
@@ -30,6 +31,7 @@ jobs:
       - run: python3 tests/single_app/check_transfer_notice.py
       - run: python3 tests/single_app/check_upload_progress.py
       - run: python3 -m unittest discover -s tests -p test_drive_delivery.py
+      - run: python3 -m unittest discover -s tests -p test_ha_fetch_progress.py
       - run: python3 tests/single_app/check_named_chats.py
       - run: python3 tests/single_app/check_attachment_policy.py
       - run: python3 tests/single_app/check_cloud_catalog.py

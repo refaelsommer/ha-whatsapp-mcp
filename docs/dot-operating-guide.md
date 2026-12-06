@@ -1049,3 +1049,5 @@ for a window of up to one hour. For `send_contact`, approve the international
 those fields are unused. Dot calls the discovered account-qualified tool with the
 exact payload fields, omitting the operator's window fields. Reconcile an
 uncertain outcome before retrying either send.
+
+For message deletion, an operator can configure a Person A `delete_fixture` with the exact `chat_jid`, `message_id`, `starts_at` and `expires_at` for an explicitly approved outgoing message. The chat requires both archive and recipient access and the window is at most one hour. Dot must verify the owner request and exact target before calling `delete_message`. Reconcile an uncertain result before taking any further action.

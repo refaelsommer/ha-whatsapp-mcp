@@ -48,6 +48,21 @@ class AttachmentPolicy(unittest.TestCase):
             with self.assertRaises(ValueError):
                 compile_fixture(dict(fixture, **change))
 
+    def test_delete_requires_specific_person_a_recipient_and_archive_message(self):
+        source = dict(self.source, starts_at='2026-12-06T00:00:00Z', expires_at='2026-12-06T01:00:00Z')
+        fixture = dict(chat_jid='one', message_id='approved', starts_at=source['starts_at'], expires_at=source['expires_at'])
+        def compile_grant(account, recipients, target):
+            policy = json.dumps(dict(account=account, grants=[source]))
+            return json.loads(native_policy(dict(policy=policy, send_recipients=recipients, delete_fixture=target)))['grants'][-1]
+        grant = compile_grant('person-a', ['one'], fixture)
+        self.assertEqual(grant['tool'], 'delete_message')
+        self.assertEqual(grant['arguments'], {'chat_jid':['one'], 'message_id':['approved']})
+        for account, recipients, target in [('person-b', ['one'], fixture), ('person-a', [], fixture),
+                                           ('person-a', ['other'], dict(fixture, chat_jid='other')),
+                                           ('person-a', ['one'], dict(fixture, message_id=''))]:
+            with self.assertRaises(ValueError):
+                compile_grant(account, recipients, target)
+
     def test_forward_requires_exact_source_and_permitted_destination(self):
         source = dict(self.source, starts_at='2026-12-06T00:00:00Z', expires_at='2026-12-06T01:00:00Z')
         profile = dict(policy=json.dumps({'grants':[source]}), send_recipients=['destination'])

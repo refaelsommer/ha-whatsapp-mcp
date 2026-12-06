@@ -14,7 +14,7 @@ The owner selected the following nine capability groups for the shared MCP. Trac
 | --- | --- | --- | --- |
 | 1 | Forward an existing message | `forward_message` | Exact source/message/destination provisioning tested; live activation pending |
 | 2 | Read poll results | `poll_results` | Exact-poll worker provisioning tested; live activation pending |
-| 3 | Delete a message | `delete_message` | Pending |
+| 3 | Delete a message | `delete_message` | Exact Person A target provisioning tested locally; live activation pending |
 | 6 | List chats and resolve a chat reference | `list_chats`, `resolve_chat_reference` | Allowlisted archive listing implemented in source; exact chat-reference provisioning tested; live exposure pending |
 | 7 | Search messages and read recent messages across approved chats | `search_messages`, `recent_messages` | Native per-chat query scopes tested; live configuration pending |
 | 8 | Fetch older history | `fetch_older_messages` | Explicit source, count and wait provisioning tested; live activation pending |

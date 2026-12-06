@@ -1,3 +1,7 @@
+## 0.0.44
+
+- Allow explicitly configured native account routes to report invocation names and pending dashboard changes through a read-only discovery tool.
+
 ## 0.0.43
 
 - Persist Google’s deletion acknowledgment before checking file absence. A failed verification can resume after restart without sending or deleting again.

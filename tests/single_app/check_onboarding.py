@@ -21,6 +21,8 @@ class TestDashboard(Dashboard):
 
 with tempfile.TemporaryDirectory() as tmp:
     registry = Accounts(Path(tmp), reserve_legacy=True)
+    import chat_permissions
+    chat_permissions.initialize(registry)
     server = TestDashboard(('127.0.0.1', 0), registry, Workers(registry, Path(tmp) / 'workers'))
     server.tunnel = None
     thread = Thread(target=server.serve_forever)
@@ -52,6 +54,15 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert 'Test &amp; phone' in page
                 assert ('../pair/person-c' in page) == (state == 'Awaiting QR scan')
                 assert ('http-equiv="refresh"' in page) == (state != 'Logged in')
+        assert 'class="approval-count"' not in request('GET','/')[2]
+        binding = ('person-c',registry.generation('person-c'),'CHAT_TEST')
+        chat_permissions.request(registry,binding,'Fixture chat',['write'])
+        assert 'class="approval-count">1' in request('GET','/')[2]
+        inbox = request('GET','/approvals')[2]
+        assert 'Fixture chat' in inbox and 'action="chat-access-approve"' in inbox
+        grant = re.search(r'name="grant" value="([^"]+)"',inbox)[1]
+        assert request('POST','/chat-access-approve',urlencode(dict(token=server.form_token,grant=grant)))[0]==303
+        assert 'class="approval-count"' not in request('GET','/')[2]
         assert 'href="dot"' in request('GET','/')[2]
         from responder import settings, publish
         from unittest.mock import Mock

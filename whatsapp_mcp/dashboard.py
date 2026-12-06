@@ -14,6 +14,7 @@ from worker_http import WorkerConnection
 
 from concurrent.futures import ThreadPoolExecutor
 from accounts import SLOTS
+import chat_permissions
 import responder
 import backup_dashboard
 import dashboard_views as views
@@ -74,7 +75,7 @@ class Handler(BaseHTTPRequestHandler):
             data = data[:main] + views.controls(self.path, self.params, lang) + data[main:]
             route = self.path.partition('?')[0].lstrip('/')
             if status == 200 and self.command == 'GET' and (
-                    route in ('', 'settings', 'dot', 'grok') or route in {f'setup/{ref}' for ref in SLOTS}):
+                    route in ('', 'settings', 'dot', 'grok', 'approvals') or route in {f'setup/{ref}' for ref in SLOTS}):
                 script_nonce = script_nonce or secrets.token_urlsafe(16)
                 query = views.urlencode(self.params)
                 refresh_url = './' + route.rsplit('/', 1)[-1] + ('?' + query if query else ('' if route else '?home=1'))
@@ -212,6 +213,10 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             return backup_dashboard.deletion(self,path.removeprefix('/backup-delete/'),None,THEME)
         if path == '/icon.png':
             return self.reply(200, Path(__file__).with_name('icon.png').read_bytes(), 'image/png')
+        if path == '/approvals':
+            body = chat_permissions.panel(self.server,tr,query=self.params.get('q',''),pending_only=True)
+            return self.reply(200,f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+                              f'<title>{tr("Pending chat approvals")}</title>{THEME}<main class="chat-permissions"><h1>{tr("Pending chat approvals")}</h1>{body}</main></html>')
         if path == '/settings':
             from chat_permissions import panel as shared_panel
             panel = shared_panel(self.server, tr, self.params.get("view"),query=self.params.get("q",""))
@@ -274,7 +279,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
 <input type="hidden" name="request" value="{secrets.token_hex(16)}"><button>＋ {tr("Add account")}</button></form></section>'''
             return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{tr("WhatsApp accounts")}</title>
-{THEME}<main><header><img src="icon.png" alt="" width="52" height="52"><h1>{tr("WhatsApp accounts")}</h1><a class="open dot-entry" href="dot">Dot</a><a class="open" href="grok">GrokBot</a><a class="open settings-entry" href="settings"><svg class="settings-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M19.43 12.98a7.8 7.8 0 0 0 0-1.96l2.11-1.65-2-3.46-2.49 1a7.5 7.5 0 0 0-1.7-.98L15 3.27h-4l-.38 2.66a7.5 7.5 0 0 0-1.69.98l-2.49-1-2 3.46 2.11 1.65a7.8 7.8 0 0 0 0 1.96l-2.11 1.65 2 3.46 2.49-1a7.5 7.5 0 0 0 1.69.98l.38 2.66h4l.35-2.66a7.5 7.5 0 0 0 1.7-.98l2.49 1 2-3.46zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg> {tr("Settings")}</a></header>
+{THEME}<main><header><img src="icon.png" alt="" width="52" height="52"><h1>{tr("WhatsApp accounts")}</h1><a class="open dot-entry" href="dot">Dot</a><a class="open" href="grok">GrokBot</a><a class="open settings-entry" href="settings"><svg class="settings-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M19.43 12.98a7.8 7.8 0 0 0 0-1.96l2.11-1.65-2-3.46-2.49 1a7.5 7.5 0 0 0-1.7-.98L15 3.27h-4l-.38 2.66a7.5 7.5 0 0 0-1.69.98l-2.49-1-2 3.46 2.11 1.65a7.8 7.8 0 0 0 0 1.96l-2.11 1.65 2 3.46 2.49-1a7.5 7.5 0 0 0 1.69.98l.38 2.66h4l.35-2.66a7.5 7.5 0 0 0 1.7-.98l2.49 1 2-3.46zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg> {tr("Settings")}</a>{chat_permissions.bell(self.server.accounts,tr)}</header>
 <dl class="metrics"><div><dt>{tr("Dashboard")}</dt><dd>{tr("Running")}</dd></div><div><dt>{tr("Shared tunnel")}</dt><dd>{tr(self.server.tunnel.status() if self.server.tunnel else "Disabled")}</dd></div><div><dt>{tr("Account slots")}</dt><dd>{len(accounts)} / {len(SLOTS)}</dd></div></dl>
 <section class="panel"><h2>{tr("Accounts")}</h2>{views.search('Search accounts',self.params,tr)}{''.join(rows) or '<p>'+tr('No matches.' if accounts else 'No accounts added yet.')+'</p>'}</section>{form}</main></html>''')
         if path.startswith('/delete/'):

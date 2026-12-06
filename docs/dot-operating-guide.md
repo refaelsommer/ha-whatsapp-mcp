@@ -1171,3 +1171,5 @@ Process each independently authenticated Slack envelope using its own account pr
 To verify parallel arrivals, invoke from two authorized accounts before either response finishes. Compare account, source, quoted destination, accepted receipt, checkpoint and lease release for each. Two successful runs on the same account verify a different case.
 
 Version 0.0.82 adds **GrokBot → Automation backups** and **Settings → Active responder**. Both responders use the same portable automation library. Dot via Slack is the default. Configure and rehearse Grok before switching live delivery. [GrokBot setup and handoff](grok-bot-install.md).
+
+The home dashboard bell opens **Pending chat approvals**. Its badge counts outstanding shared chat operations and unexpired named-read requests when the page loads or refreshes. Review the account, chat and operation before approving. An MCP rejection before request creation produces no entry.

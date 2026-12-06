@@ -1,3 +1,7 @@
+## 0.0.83
+
+Add a dashboard bell with the pending approval count and a direct approval list.
+
 ## 0.0.82
 
 Add the GrokBot dashboard and a persistent choice of Slack or authenticated Grok routine webhook for HA wakes. Existing installations default to Dot.

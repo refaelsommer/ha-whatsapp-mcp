@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urlencode
 import sqlite3
 
 HE = {
+    "Pending chat approvals":"בקשות גישה לצ׳אטים הממתינות לאישור",
     'Active responder':'הסוכן הפעיל','Webhook':'Webhook','Not configured':'לא הוגדר',
     'Routine webhook URL':'כתובת ה־Webhook של השגרה','Webhook bearer key':'מפתח ה־Webhook',
     'Leave both fields empty to keep the saved webhook.':'השאירו את שני השדות ריקים כדי לשמור את החיבור הקיים.',
@@ -157,11 +158,11 @@ def list_navigation(route, params, nonce):
         const current = {encoded};
         const saved = sessionStorage.getItem(key);
         if (!current && !location.search && saved &&
-            /^(?:dot|grok|settings|setup\/person-[a-j])?(?:\?.*)?$/.test(saved)) {{
+            /^(?:dot|grok|settings|approvals|setup\/person-[a-j])?(?:\?.*)?$/.test(saved)) {{
           const target = new URL(saved, location.href);
           const root = new URL('./', location.href);
           if (target.origin === root.origin && target.pathname.startsWith(root.pathname) &&
-              /^(dot|grok|settings|setup\/person-[a-j])?$/.test(target.pathname.slice(root.pathname.length))) {{
+              /^(dot|grok|settings|approvals|setup\/person-[a-j])?$/.test(target.pathname.slice(root.pathname.length))) {{
             sessionStorage.removeItem(key);
             location.replace(target.href);
             return;

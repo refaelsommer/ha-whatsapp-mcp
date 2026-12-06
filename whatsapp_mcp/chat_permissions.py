@@ -69,7 +69,23 @@ def decide(accounts, key, action):
             raise ValueError('Request unavailable')
 
 
-def panel(server, tr, selected='pending', base='?', query=''):
+def bell(accounts, tr):
+    with closing(accounts.connect()) as db:
+        count = db.execute("""SELECT count(*) FROM (
+            SELECT account,generation FROM shared_chat_permissions WHERE state='pending'
+            UNION ALL SELECT account,generation FROM named_read_requests
+            WHERE state='pending' AND expires>unixepoch() AND remaining>0
+        ) p JOIN accounts a ON a.ref=p.account AND a.request_key=p.generation
+        WHERE a.ref NOT IN (SELECT ref FROM deleting)""").fetchone()[0]
+    badge = f'<span class="approval-count">{count}</span>' if count else ''
+    label = f'{tr("Pending chat approvals")} ({count})'
+    return (f'<a class="open approval-bell" href="approvals" title="{label}" aria-label="{label}">'
+            '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">'
+            '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 20a2 2 0 0 0 4 0"/></svg>'
+            f'{badge}</a>')
+
+
+def panel(server, tr, selected='pending', base='?', query='', pending_only=False):
     if selected not in ('pending','approved'):
         selected = 'pending'
     with closing(server.accounts.connect()) as db:
@@ -77,7 +93,7 @@ def panel(server, tr, selected='pending', base='?', query=''):
             JOIN accounts a ON a.ref=p.account AND a.request_key=p.generation
             WHERE a.ref NOT IN (SELECT ref FROM deleting)
             ORDER BY CASE state WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END, updated DESC''').fetchall()
-    legacy = legacy_permissions.inventory(server)
+    legacy = {} if pending_only else legacy_permissions.inventory(server)
     named_cards, named_counts = read_requests.panel(server, selected, query, tr)
     suffix = "&amp;" + escape(urlencode({"q":query})) if query else ""
     tabs = ''.join(f'<a href="{base}view={state}{suffix}" aria-current="{str(selected==state).lower()}">{tr(state.capitalize())} ({sum(row[4]==state for row in rows) + named_counts[state] + (len(legacy) if state=="approved" else 0)})</a>'
@@ -119,6 +135,8 @@ def panel(server, tr, selected='pending', base='?', query=''):
         params['tab'] = 'reads'
     search = views.search('Search chat permissions',params,tr)
     content = ''.join(cards) or f'<p class="permission-empty">{tr(empty)}</p>'
+    if pending_only:
+        return search + content
     history = (f'<details class="previous-decisions"><summary>{tr("Previous decisions")}</summary>{"".join(previous)}</details>'
                if previous else '')
     return (f'<section class="permission-browser"><nav class="segments" aria-label="{tr("Chat permissions")}">{tabs}</nav>'

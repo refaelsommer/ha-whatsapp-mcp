@@ -6,6 +6,6 @@ RUN /usr/local/bin/tunnel-client run --help >/dev/null
 WORKDIR /app/single
 COPY media_drive.py drive_delivery.py /
 RUN cp /cloud_provision.py /slack_signal.py /media_*.py ./
-COPY scoped_progress.py transfer_notice.py named_archive.py named_chats.py upload_progress.py backup_dashboard.py icon.png invoked_approval.py automation_library.py automation_state.py accounts.py workers.py worker_entry.py worker_policy.py worker_signals.py worker_media.py worker_http.py signal_lists.py dashboard.css dashboard.py cloud_catalog.py cloud_listener.py scoped_endpoint.py session_restore.py session_snapshot.py stage_account.py alias_restore.py register_restore.py media_restore.py profile_import.py policy_restore.py tunnel.py run.py ./
+COPY invocation_provider.py scoped_progress.py transfer_notice.py named_archive.py named_chats.py upload_progress.py backup_dashboard.py icon.png invoked_approval.py automation_library.py automation_state.py accounts.py workers.py worker_entry.py worker_policy.py worker_signals.py worker_media.py worker_http.py signal_lists.py dashboard.css dashboard.py cloud_catalog.py cloud_listener.py scoped_endpoint.py session_restore.py session_snapshot.py stage_account.py alias_restore.py register_restore.py media_restore.py profile_import.py policy_restore.py tunnel.py run.py ./
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 ENTRYPOINT ["python3", "/app/single/run.py"]

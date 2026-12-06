@@ -1,0 +1,39 @@
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import Mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
+from invocation_provider import InvocationProvider
+
+
+class InvocationProviderTests(unittest.TestCase):
+    def setUp(self):
+        self.endpoint = Mock(allowed_tools={'send_message', 'typing', 'edit_message'})
+        self.endpoint.call_tool.return_value = {'structuredContent': {'chat_jid': 'chat', 'id': 'ack', 'from_me': True}}
+        self.provider = InvocationProvider(self.endpoint)
+
+    def test_language_quote_and_exact_edit(self):
+        self.assertEqual(self.provider.acknowledge('chat', 'he', None), 'ack')
+        self.endpoint.call_tool.assert_called_with('send_message', {'recipient': 'chat', 'text': '🤖 חושב…'})
+        self.provider.send('chat', '🤖 Answer', 'source')
+        self.endpoint.call_tool.assert_called_with('send_message', {'recipient': 'chat', 'text': '🤖 Answer', 'reply_to': 'source'})
+        self.assertEqual(self.provider.edit('chat', 'ack', '🤖 Answer'), 'ack')
+        self.endpoint.call_tool.return_value['structuredContent']['id'] = 'different'
+        with self.assertRaises(RuntimeError):
+            self.provider.edit('chat', 'ack', '🤖 Answer')
+
+    def test_denied_uncertain_and_foreign_receipts(self):
+        self.endpoint.allowed_tools.remove('edit_message')
+        with self.assertRaises(ValueError):
+            self.provider.edit('chat', 'ack', 'text')
+        self.endpoint.call_tool.assert_not_called()
+        for result in ({'isError': True}, {}, {'structuredContent': {'chat_jid':'other','id':'ack','from_me':True}}):
+            self.endpoint.call_tool.return_value = result
+            with self.assertRaises(RuntimeError):
+                self.provider.send('chat', 'answer', 'source')
+        self.assertEqual(self.endpoint.call_tool.call_count, 3)
+
+
+if __name__ == '__main__':
+    unittest.main()

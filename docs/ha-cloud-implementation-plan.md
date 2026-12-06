@@ -76,6 +76,8 @@ The native worker source now optionally emits a private SOURCE1 datagram immedia
 
 The internal finish transaction binds the confirmed action to the same account generation, chat and source as the reservation, checks executor ownership and atomically saves the confirmed evidence and checkpoint. A stale checkpoint revision rolls back both changes; an identical retry returns the same checkpoint revision. The cloud finish tool and provider side effects are still pending.
 
+The invocation provider now calls the account’s scoped send, edit and typing operations. It supports Hebrew and English acknowledgments and verifies the same-chat outgoing receipt and exact edit ID. Synthetic tests cover missing edit permission and uncertain or mismatched receipts. The provider is not yet bound to a live invocation tool.
+
 The current native signal contains only `INVOKE:<chat JID>`. The publisher holds pending invocation datagrams in a set, so two invocations in the same chat can produce one Slack wake. The Slack marker identifies an account and alias but cannot identify the message, order two nearby requests, or distinguish an edit. Before acknowledging, the compound operation must verify the exact source against the account archive or a trusted worker event record. A wake timestamp or caller-supplied message ID alone cannot prove that association. Preserve the current Slack marker for existing subscriptions. Treat the wake as a cue to inspect eligible sources, and key reservations by verified source identity and the applicable edit policy.
 
 - [ ] Correlate trigger arrival, agent wake, validation, acknowledgment, typing, model preparation, finish and cleanup using UTC timestamps. Measure p50/p95 with sample counts and separate gateway, worker and agent intervals.

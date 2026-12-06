@@ -94,3 +94,8 @@ a.back-button,.detail > a.back-button {
  border-block-end:2px solid currentColor;transform:rotate(45deg)}
 [dir=rtl] .back-button::before {transform:rotate(-45deg)}
 a.back-button:hover {background:var(--soft);border-color:var(--accent)}
+
+#permissions fieldset {display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:8px 12px;min-inline-size:0}
+#permissions legend {padding-inline:4px;overflow-wrap:anywhere}
+#permissions label {display:inline-flex;align-items:center;gap:6px;min-height:44px}
+input[type="radio"] {width:1.1rem;height:1.1rem;min-height:0;margin:0;padding:0;accent-color:var(--ink)}

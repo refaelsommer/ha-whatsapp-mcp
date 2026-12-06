@@ -1,3 +1,8 @@
+## 0.0.42
+
+- Archive an accepted outgoing reaction in its approved chat and message scope even when the linked device receives no event echo.
+- Configure directional account role preferences in the dashboard. Restricted agent connections can inspect the requesting account’s roles and use permitted delegated reads. These connections require separate provisioning and runtime isolation.
+
 ## 0.0.41
 
 - Recheck staged Drive jobs held for review every five minutes. Cleanup can resume if the account ledger later confirms delivery with a valid receipt. A job without a receipt stays under review.

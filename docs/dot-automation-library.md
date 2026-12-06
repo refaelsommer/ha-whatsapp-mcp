@@ -1,5 +1,10 @@
 # Back up and restore automations on the shared MCP
 
+### Back up an automation that uses other connectors
+
+For a Gmail, calendar or other connector-only automation, pass empty arrays for both `definition.accounts` and `definition.routes`. Record each external dependency under `dependencies`, for example `{"capability":"gmail.search","required":true}`. Store the schedule, original instructions and logical connector references. Keep credentials in the connector's secure storage. The private library's revision, checkpoint, digest and disabled-restore APIs apply to these records too. A new agent must connect and authorize its own external dependencies before activation.
+
+
 HA app 0.0.16 adds an opt-in private library. Set `automation_library_enabled: true` in HA, restart the app and refresh the shared plugin catalog. Clients authorized for this shared connection can read and edit records for configured account generations. Use one stable key per automation (for example `family.schedule`). Re-pairing another identity in a reused slot does not transfer a record.
 
 ## APIs

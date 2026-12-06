@@ -23,7 +23,7 @@ DEFINITION = {'type': 'object', 'additionalProperties': False, 'properties': {
     'triggers': TRIGGERS, 'dependencies': DEPENDENCIES, 'routes': ROUTES, 'extensions': dict(OBJECT, additionalProperties=True, description='Open metadata object for agent-specific fields and logical credential references.'),
     'intended_enabled': {'type':'boolean'},
     'accounts': {'type':'array', 'items':{'type':'string'}, 'uniqueItems':True,
-                 'minItems':1, 'maxItems':10}}}
+                 'minItems':0, 'maxItems':10, 'description':'WhatsApp account bindings. Use [] for a connector-only automation with no WhatsApp routes.'}}}
 DEFINITION['required'] = list(DEFINITION['properties'])
 DEFINITION['properties']['description'] = dict(TEXT, maxLength=320, description='Short plain-language summary of the trigger and purpose.')
 FENCE = {'executor_token': {'type':'string', 'minLength':32}, 'epoch': REVISION}

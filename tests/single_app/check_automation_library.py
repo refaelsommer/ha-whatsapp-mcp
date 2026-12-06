@@ -45,6 +45,25 @@ class Handoff(unittest.TestCase):
         self.assertEqual(call('automation_save', **request)['revision'], 1)
         self.assertEqual(call('automation_backup', key=request['key'])['definition'], request['definition'])
 
+    def test_connector_only_definition_checkpoint_and_disabled_restore(self):
+        call = self.client()
+        doc = dict(self.document, accounts=[], routes=[], dependencies=[dict(capability='gmail.search',required=True)])
+        key = 'mail-review'
+        self.assertEqual(call('automation_save',key=key,revision=0,definition=doc)['revision'],1)
+        token = 'x'*40
+        lease = call('automation_lease',key=key,epoch=0,executor_token=token,operation='claim')
+        call('checkpoint_save',key=key,epoch=lease['epoch'],executor_token=token,revision=0,
+             checkpoint={'verification':'unknown'})
+        restored = self.client()
+        snapshot = restored('automation_backup',key=key)
+        self.assertEqual(snapshot['definition'],doc)
+        report = restored('automation_restore',key=key,definition_sha256=snapshot['definition_sha256'],
+                          checkpoint_sha256=snapshot['checkpoint_sha256'],available_capabilities=[])
+        self.assertFalse(report['restore_enabled'])
+        self.assertEqual(report['missing_required'],['gmail.search'])
+        with self.assertRaisesRegex(ValueError,'outside declared accounts'):
+            call('automation_save',key=key,revision=1,definition=dict(doc,routes=[dict(account_ref=self.ref)]))
+
     def test_description_round_trip(self):
         call = self.client(self.ref)
         call('automation_save', key='example', revision=0, definition=self.document)

@@ -6,6 +6,11 @@ from urllib.parse import parse_qs, urlencode
 import sqlite3
 
 HE = {
+    'API token created':'אסימון API נוצר','API token':'אסימון API','Show token':'הצגת האסימון','Hide token':'הסתרת האסימון',
+    'Copy token':'העתקת האסימון','Copied':'הועתק','Back to Settings':'חזרה להגדרות',
+    'Token selected. Use your device’s Copy action.':'האסימון סומן. השתמשו בפקודת ההעתקה במכשיר.',
+    'Save this token in your client’s secure credential settings before leaving this page.':'לפני היציאה מהעמוד, שמרו את האסימון בהגדרות האישורים המאובטחות של היישום.',
+
     'Settings':'הגדרות','API tokens':'אסימוני API','Token name':'שם האסימון','Create token':'יצירת אסימון',
     'Create a separate token for each app or AI agent that connects to this MCP server.':'צרו אסימון נפרד לכל יישום או סוכן AI שמתחבר לשרת MCP זה.',
     'Each token can use the shared plugin’s approved tools and accounts.':'לכל אסימון יש גישה לכלים ולחשבונות שאושרו בחיבור המשותף.',

@@ -65,7 +65,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def reply(self, status, data, mime='text/html; charset=utf-8'):
+    def reply(self, status, data, mime='text/html; charset=utf-8', script_nonce=None):
         if isinstance(data, str) and mime.startswith('text/html') and '<main' in data:
             lang = views.language(self)
             data = data.replace('<html lang="en">', f'<html lang="{lang}" dir="{"rtl" if lang == "he" else "ltr"}">', 1)
@@ -83,7 +83,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-store')
         self.send_header('Referrer-Policy', 'no-referrer')
         self.send_header('X-Content-Type-Options', 'nosniff')
-        self.send_header('Content-Security-Policy', "default-src 'none'; form-action 'self'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'")
+        self.send_header('Content-Security-Policy', "default-src 'none'; form-action 'self'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'" + (f"; script-src 'nonce-{script_nonce}'" if script_nonce else ""))
         self.send_header('Content-Length', str(len(data)))
         self.end_headers()
         if self.command != 'HEAD':
@@ -340,10 +340,9 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                         secret = self.server.dot_tokens.create(form[field][0])
                     except ValueError as exc:
                         return self.reply(400,escape(str(exc)))
-                    return self.reply(200, f'<!doctype html><html><meta charset="utf-8">{THEME}<main><h1>API token created</h1>'
-                        f'<p>Copy this token into your secure connection settings. It is shown once.</p>'
-                        f'<input aria-label="New API token" readonly value="{escape(secret)}" autocomplete="off">'
-                        '<p><a class="back-button" href="settings">Back to API tokens</a></p></main></html>')
+                    from dot_tokens import confirmation
+                    page, nonce = confirmation(secret, form[field][0], self.tr, THEME)
+                    return self.reply(200,page,script_nonce=nonce)
                 try:
                     self.server.dot_tokens.revoke(form[field][0])
                 except ValueError:

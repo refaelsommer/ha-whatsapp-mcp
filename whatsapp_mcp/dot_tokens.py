@@ -54,3 +54,40 @@ class DotTokens:
                               +tr('Revoked' if revoked is not None else 'Active')+'</p>'
                               +(action if revoked is None else '')+'</article>')
         return ''.join(output)
+
+
+def confirmation(secret, label, tr, theme):
+    nonce = secrets.token_urlsafe(24)
+    page = f'''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{tr("API token created")} · WhatsApp MCP</title>{theme}<main class="token-confirmation">
+<section class="panel"><h1>{tr("API token created")}</h1><strong>{escape(label)}</strong>
+<p>{tr("Save this token in your client’s secure credential settings before leaving this page.")}</p>
+<label for="new-token">{tr("API token")}</label>
+<input id="new-token" type="password" dir="ltr" readonly autocomplete="off" spellcheck="false" value="{escape(secret)}">
+<div class="token-actions"><button id="copy">{tr("Copy token")}</button>
+<button class="secondary" id="reveal" aria-pressed="false" data-show="{tr("Show token")}" data-hide="{tr("Hide token")}">{tr("Show token")}</button></div>
+<span role="status" id="copy-state" data-ok="{tr("Copied")}" data-manual="{tr("Token selected. Use your device’s Copy action.")}"></span>
+</section><a class="back-button" href="settings">{tr("Back to Settings")}</a>
+<script nonce="{nonce}">''' + """
+const field = document.getElementById('new-token');
+const toggle = document.getElementById('reveal');
+function reveal(show) {
+  field.type = show ? 'text' : 'password';
+  toggle.textContent = show ? toggle.dataset.hide : toggle.dataset.show;
+  toggle.setAttribute('aria-pressed', String(show));
+}
+toggle.onclick = () => reveal(field.type === 'password');
+document.getElementById('copy').onclick = async () => {
+  const status = document.getElementById('copy-state');
+  try {
+    await navigator.clipboard.writeText(field.value);
+    status.textContent = status.dataset.ok;
+  } catch {
+    reveal(true);
+    field.focus();
+    field.select();
+    status.textContent = status.dataset.manual;
+  }
+};
+</script></main></html>"""
+    return page, nonce

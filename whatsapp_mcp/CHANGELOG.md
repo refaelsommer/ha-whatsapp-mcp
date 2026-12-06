@@ -1,3 +1,7 @@
+## 0.0.59
+
+- Show newly created tokens in a responsive confirmation card with masking, copy and reveal controls.
+
 ## 0.0.58
 
 - Enlarge the Settings gear and separate it from the label on desktop and mobile.

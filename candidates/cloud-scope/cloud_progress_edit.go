@@ -87,11 +87,11 @@ func registerNoticeEdit(server *mcp.Server, backend WhatsApp, st *store.Store, o
 }
 
 type invocationReactionIn struct {
-	Chat string `json:"chat_jid"`
-	Source string `json:"message_id"`
-	Emoji string `json:"emoji"`
-	Expires int64 `json:"expires"`
-	Proof string `json:"proof"`
+	Chat    string `json:"chat_jid"`
+	Source  string `json:"message_id"`
+	Emoji   string `json:"emoji"`
+	Expires int64  `json:"expires"`
+	Proof   string `json:"proof"`
 }
 
 func verifiedInvocationReaction(key []byte, account string, in invocationReactionIn, now int64) bool {
@@ -106,7 +106,9 @@ func verifiedInvocationReaction(key []byte, account string, in invocationReactio
 		return false
 	}
 	signature, err := hex.DecodeString(in.Proof)
-	if err != nil { return false }
+	if err != nil {
+		return false
+	}
 	mac := hmac.New(sha256.New, key)
 	mac.Write([]byte(strings.Join([]string{"invocation-reaction-v1", account, in.Chat, in.Source, in.Emoji, strconv.FormatInt(in.Expires, 10)}, "\x00")))
 	return hmac.Equal(signature, mac.Sum(nil))

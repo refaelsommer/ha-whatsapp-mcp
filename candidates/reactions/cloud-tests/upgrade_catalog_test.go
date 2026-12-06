@@ -17,13 +17,13 @@ import (
 // peer, account connection, credential or chat content is needed.
 func TestReviewAccountCatalogUpgrade(t *testing.T) {
 	type settings struct {
-		Account    string
-		Recipients []string
-		MaxBytes   int64
-		Baseline   string
+		Account         string
+		Recipients      []string
+		MaxBytes        int64
+		Baseline        string
 		BaselineProfile string
-		Identity   bool
-		Preflight  bool
+		Identity        bool
+		Preflight       bool
 	}
 	cfg := settings{Account: "person-a", Recipients: []string{alice}, MaxBytes: 2000000000, Identity: true, Preflight: true}
 	input := os.Getenv("WA_PRIVATE_CATALOG_INPUT")

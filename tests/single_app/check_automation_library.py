@@ -116,6 +116,23 @@ class Handoff(unittest.TestCase):
         # Reservation failure rolled back the new executor's lease claim too.
         self.assertFalse(reserve(*target, 'source-1', owner, 0)['may_execute'])
 
+    def test_finish_invocation_commits_checkpoint_and_evidence_together(self):
+        key = 'example.invocation'
+        call = self.client(self.ref)
+        call('automation_save', key=key, revision=0, definition=self.document)
+        library = AutomationLibrary(self.accounts, [self.ref])
+        reserved = library.reserve_verified_invocation(key, self.ref, 'first-generation', 'chat', 'source', 'a'*40, 0)
+        args = (key, self.ref, 'first-generation', 'chat', 'source', 'a'*40, reserved['lease']['epoch'])
+        evidence = {'receipt':'verified-fixture'}
+        checkpoint = {'source':'source'}
+        with self.assertRaisesRegex(ValueError, 'Checkpoint changed'):
+            library.finish_invocation_action(*args, evidence, 9, checkpoint)
+        self.assertEqual(call('checkpoint_get', key=key)['actions'][0]['state'], 'reserved')
+        for _ in range(2):
+            self.assertEqual(library.finish_invocation_action(*args, evidence, 0, checkpoint),
+                             {'action_state':'complete', 'checkpoint_revision':1})
+        self.assertEqual(call('checkpoint_get', key=key)['checkpoint'], checkpoint)
+
     def test_simultaneous_verified_starts_share_one_action_and_epoch(self):
         key = 'example.invocation'
         self.client(self.ref)('automation_save', key=key, revision=0, definition=self.document)

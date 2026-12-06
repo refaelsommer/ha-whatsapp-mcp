@@ -83,6 +83,10 @@ def validate(value, schema, path):
             raise DefinitionError(f'{path}: text too long')
 
 
+def invocation_action_key(ref, generation, chat, source_id):
+    return 'invoke.' + digest(json.dumps([ref, generation, chat, source_id], separators=(',', ':')))
+
+
 class AutomationLibrary:
     def __init__(self, accounts, routes):
         self.accounts = accounts
@@ -111,8 +115,7 @@ class AutomationLibrary:
             bindings = json.loads(row[1])
             if ref not in bindings or bindings[ref] != generation or not self.visible(bindings, current):
                 raise ValueError('Unavailable invocation account')
-            identity = digest(json.dumps([ref, generation, chat, source_id], separators=(',', ':')))
-            action_key = 'invoke.' + identity
+            action_key = invocation_action_key(ref, generation, chat, source_id)
             fence = dict(executor_token=executor_token, epoch=epoch)
             lease = self.state.call(db, 'automation_lease', key,
                                     dict(fence, operation='renew' if epoch else 'claim'), row)
@@ -120,6 +123,26 @@ class AutomationLibrary:
             action = self.state.call(db, 'automation_action', key,
                                      dict(fence, operation='reserve', action_key=action_key, evidence={}), row)
             return dict(lease=lease, action_key=action_key, **action)
+
+    def finish_invocation_action(self, key, ref, generation, chat, source_id, executor_token, epoch,
+                                 evidence, checkpoint_revision, checkpoint):
+        """Commit a confirmed outcome and its checkpoint together under the active lease."""
+        with closing(self.accounts.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute('SELECT revision,bindings,definition FROM dot_automations WHERE key=?', (key,)).fetchone()
+            current = dict(db.execute('SELECT ref,request_key FROM accounts WHERE ref NOT IN (SELECT ref FROM deleting)'))
+            if not row:
+                raise ValueError('Unavailable automation')
+            bindings = json.loads(row[1])
+            if ref not in bindings or bindings[ref] != generation or not self.visible(bindings, current):
+                raise ValueError('Unavailable invocation account')
+            action_key = invocation_action_key(ref, generation, chat, source_id)
+            fence = dict(executor_token=executor_token, epoch=epoch)
+            action = self.state.call(db, 'automation_action', key,
+                                     dict(fence, operation='complete', action_key=action_key, evidence=evidence), row)
+            saved = self.state.call(db, 'checkpoint_save', key,
+                                    dict(fence, revision=checkpoint_revision, checkpoint=checkpoint), row)
+            return dict(action_state=action['state'], checkpoint_revision=saved['revision'])
 
     def call(self, name, args):
         fields = next(t['inputSchema']['required'] for t in TOOLS if t['name'] == name)

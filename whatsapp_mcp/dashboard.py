@@ -322,14 +322,14 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         signals = self.path.startswith('/signals/')
         backup = self.path.startswith("/backup-delete/")
         permissions = self.path.startswith('/permissions/')
-        if not permissions and not backup and self.path not in ('/accounts','/revoke-invoker','/confirm-invoker','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/dot-token-create','/dot-token-revoke') and not deleting and not approving and not signals:
+        if not permissions and not backup and self.path not in ('/accounts','/revoke-invoker','/confirm-invoker','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/dot-token-create','/dot-token-revoke','/dot-token-delete') and not deleting and not approving and not signals:
             return self.reply(404, 'Unknown operation')
         try:
             size = int(self.headers.get('Content-Length', '0'))
             if not 0 < size <= 2048 or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
                 return self.reply(400, 'Invalid account form')
             form = parse_qs(self.rfile.read(size).decode(), strict_parsing=True, max_num_fields=4)
-            if self.path in ('/dot-token-create','/dot-token-revoke'):
+            if self.path in ('/dot-token-create','/dot-token-revoke','/dot-token-delete'):
                 create = self.path.endswith('-create')
                 field = 'label' if create else 'id'
                 if (set(form) != {'token',field} or any(len(v)!=1 for v in form.values())
@@ -344,7 +344,10 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                     page, nonce = confirmation(secret, form[field][0], self.tr, THEME)
                     return self.reply(200,page,script_nonce=nonce)
                 try:
-                    self.server.dot_tokens.revoke(form[field][0])
+                    if self.path == '/dot-token-delete':
+                        self.server.dot_tokens.delete_revoked(form[field][0])
+                    else:
+                        self.server.dot_tokens.revoke(form[field][0])
                 except ValueError:
                     return self.reply(409,'Token unavailable')
                 self.send_response(303)

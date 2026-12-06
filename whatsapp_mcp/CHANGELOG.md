@@ -1,3 +1,7 @@
+## 0.0.62
+
+- Issue client-neutral API tokens, list active credentials first, and allow permanent deletion of revoked token records after confirmation.
+
 ## 0.0.61
 
 - Retain one intermediate HA fetch measurement with its byte count and time for later transfer verification.

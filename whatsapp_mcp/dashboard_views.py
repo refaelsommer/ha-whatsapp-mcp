@@ -22,6 +22,7 @@ HE = {
     'No backups in this category.':'אין גיבויים בקטגוריה הזו.',
     'Approve invocation access':'אישור הרשאת הפעלה',
     'Who can invoke Dot':'מי יכול להפעיל את Dot','Search people or groups':'חיפוש אנשים או קבוצות',
+    'Delete token':'מחיקת אסימון','Permanently delete token':'מחיקת האסימון לצמיתות',
     'Revoke access':'ביטול הרשאה','Confirm revocation':'אישור ביטול ההרשאה',
     'No group invocation permissions.':'אין הרשאות להפעלת Dot בקבוצות.',
     'Add permissions':'הוספת הרשאות','Account permissions':'הרשאות חשבון','No access':'ללא גישה',

@@ -1,5 +1,20 @@
 # Goal and implementation plan — Person A and Person B
 
+## Current live acceptance — December 6
+
+Home Assistant is running combined app 0.0.31. Both accounts were logged in after installation. The registry lock regression passed in [combined-app CI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47593342236).
+
+| Capability | Person A | Person B |
+| --- | --- | --- |
+| Image attachment and OCR | Exact image text verified by Dot | Awaiting approved self-chat test receipts |
+| Audio attachment and transcription | Audio document delivered; transcription pending | Awaiting approved self-chat test receipts |
+| Emoji reaction read | Tool exposed for a single test message; returned emoji pending | No live read fixture activated |
+| Add an emoji reaction | Provisioning and native tests passed; live owner grant pending | Provisioning and native tests passed; no live grant |
+| Opt-in transfer notice | Same-message edits verified; first transfer showed delivery. Second upload reached 100% at Google but HA delivery was interrupted | No live progress grant or result |
+| Drive and HA cleanup | Successful staged test objects independently checked. The interrupted demonstration has no delivery receipt and remains under review | Successful 100 MB staged object independently checked |
+
+The December 6 read/progress pilot expires at 01:38:58 UTC. Deployment does not renew this window. Posting the remaining acceptance results or separately authorizing a reaction write does not authorize a third document send.
+
 ## Current status — December 6, 2026
 
 The combined HA app serves two linked accounts through one shared plugin. All 12 automation definitions use the shared routes. Dot verified normal execution through A (text send) and B (scoped message list). Earlier pilot entries below describe their status at the time of each test.

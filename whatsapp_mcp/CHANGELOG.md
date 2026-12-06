@@ -1,3 +1,7 @@
+## 0.0.58
+
+- Enlarge the Settings gear and separate it from the label on desktop and mobile.
+
 ## 0.0.57
 
 - In English and Hebrew, the progress notice confirms a completed Drive upload when WhatsApp delivery is interrupted and awaiting review.

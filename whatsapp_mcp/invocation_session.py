@@ -5,7 +5,6 @@ from threading import BoundedSemaphore, Event, Lock, Thread
 import time
 
 from automation_library import invocation_action_key
-from invocation_provider import THINKING
 
 
 class InvocationTyping:
@@ -98,7 +97,7 @@ class InvocationSession:
 
     def start(self, key, generation, chat, source_id, event, token, epoch, language,
               editable, quote_required, verify):
-        if language not in THINKING:
+        if language not in ('en', 'he'):
             raise ValueError('Unsupported invocation language')
         # verify is the trusted account-local scope/archive check, never a tool argument.
         timings = {'server_received_utc_ms': time.time_ns() // 1_000_000}
@@ -137,12 +136,9 @@ class InvocationSession:
             timings['typing_accepted_utc_ms'] = time.time_ns() // 1_000_000
             with self.reaction_order:
                 reactions["🤔"] = self.provider.reaction(chat, source_id, "🤔")
-            ack = self.provider.acknowledge(chat, language, quote) if editable else None
-            if ack:
-                timings['ack_accepted_utc_ms'] = time.time_ns() // 1_000_000
             with closing(self.library.accounts.connect()) as db, db:
-                db.execute("UPDATE invocation_delivery SET state='preparing',ack=? WHERE action=?", (ack,action))
-            return dict(action=action,epoch=epoch,state='preparing',ack=ack,reactions=reactions,timings=timings,accepted_at_ms=time.time_ns()//1000000)
+                db.execute("UPDATE invocation_delivery SET state='preparing' WHERE action=?", (action,))
+            return dict(action=action,epoch=epoch,state='preparing',ack=None,reactions=reactions,timings=timings,accepted_at_ms=time.time_ns()//1000000)
         except Exception:
             self.indicator.finish(chat, action)
             raise

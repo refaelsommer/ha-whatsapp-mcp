@@ -189,7 +189,7 @@ class Handoff(unittest.TestCase):
         self.client(self.ref)('automation_save', key=key, revision=0, definition=self.document)
         provider = Mock()
         provider.endpoint.ref = self.ref
-        provider.acknowledge.return_value = provider.edit.return_value = 'receipt'
+        provider.send.return_value = 'receipt'
         sock = Mock()
         stamp = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
         sock.recv.return_value = f'SOURCE1 new {stamp} fixture 123@g.us'.encode()
@@ -198,15 +198,15 @@ class Handoff(unittest.TestCase):
         verify = lambda: {'verified':True,'later_message':False}
         target = (key,'first-generation','123@g.us','fixture')
         start = session.start(*target,('new',stamp),'a'*40,0,'en',True,False,verify)
-        self.assertEqual(start['ack'],'receipt')
+        self.assertIsNone(start['ack'])
         epoch = start['epoch']
         session.start(*target,('new',stamp),'a'*40,epoch,'en',True,False,verify)
-        provider.acknowledge.assert_called_once()
+        provider.send.assert_not_called()
         with self.assertRaisesRegex(ValueError,'Checkpoint changed'):
             session.finish(*target,'a'*40,epoch,'🤖 Answer',8,{'source':'fixture'},verify)
         self.assertEqual(session.finish(*target,'a'*40,epoch,'🤖 Answer',0,{'source':'fixture'},verify)['receipt'],'receipt')
-        provider.edit.assert_called_once_with('123@g.us','receipt','🤖 Answer')
-        provider.send.assert_not_called()
+        provider.send.assert_called_once_with('123@g.us','🤖 Answer',None)
+        provider.edit.assert_not_called()
 
     def test_cancel_clears_typing_and_rejects_late_final(self):
         from datetime import datetime, timezone

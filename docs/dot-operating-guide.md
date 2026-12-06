@@ -1142,3 +1142,5 @@ An existing account-qualified group ID and a name-based alias can have different
 4. Once approved, a separately requested message can be sent with `send_approved_chat_text`. A permission request or approval alone is never an instruction to send a test message. Invocation approval applies to its own workflow.
 
 For reactions under a standing Write grant, call the account-qualified `write_approved_chat` with `{"alias":"<resolved alias>","operation":"react","arguments":{"message_id":"<verified message ID>","emoji":"👍"}}`.
+
+For new compound invocations, start returns `state: preparing` with `ack: null`. Typing and the configured 🤔 reaction indicate preparation. Continue to finish with the final answer; never send a separate thinking message.

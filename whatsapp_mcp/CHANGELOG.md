@@ -1,3 +1,7 @@
+## 0.0.71
+
+- Show preparation with typing and the configured 🤔 reaction. Send the final invocation answer once.
+
 ## 0.0.70
 
 - Remove the duplicate approved-chat reaction shortcut. Use the general Write tool with `react`.

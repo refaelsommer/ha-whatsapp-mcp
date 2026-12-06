@@ -72,9 +72,7 @@ class InvocationProviderTests(unittest.TestCase):
         self.assertEqual(args['message_id'], 'source')
         self.assertEqual(len(args['proof']), 64)
 
-    def test_language_quote_and_exact_edit(self):
-        self.assertEqual(self.provider.acknowledge('chat', 'he', None), 'ack')
-        self.endpoint.call_tool.assert_called_with('send_message', {'recipient': 'chat', 'text': '🤖 חושב…'})
+    def test_quote_and_exact_edit(self):
         self.provider.send('chat', '🤖 Answer', 'source')
         self.endpoint.call_tool.assert_called_with('send_message', {'recipient': 'chat', 'text': '🤖 Answer', 'reply_to': 'source'})
         self.assertEqual(self.provider.edit('chat', 'ack', '🤖 Answer'), 'ack')

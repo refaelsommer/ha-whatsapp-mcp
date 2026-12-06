@@ -5,7 +5,6 @@ import re
 import time
 
 
-THINKING = {'en': '🤖 Thinking…', 'he': '🤖 חושב…'}
 MESSAGE_ID = re.compile(r'[A-Za-z0-9_-]{1,128}')
 
 
@@ -68,11 +67,6 @@ class InvocationProvider:
             args['reply_to'] = quote
         message = self._call('send_message', args)
         return self._receipt(chat, message)
-
-    def acknowledge(self, chat, language, quote):
-        if language not in THINKING:
-            raise ValueError('Unsupported acknowledgment language')
-        return self.send(chat, THINKING[language], quote)
 
     def edit(self, chat, receipt, text):
         if not isinstance(receipt, str) or not MESSAGE_ID.fullmatch(receipt):

@@ -57,7 +57,7 @@ class Handler(BaseHTTPRequestHandler):
     @property
     def params(self):
         return {k:v[0][:160] for k,v in parse_qs(self.path.partition('?')[2]).items()
-                if k in ('q','list','tab')}
+                if k in ('q','list','tab','view')}
 
     def tr(self, text):
         return views.HE.get(text, text) if views.language(self) == 'he' else text

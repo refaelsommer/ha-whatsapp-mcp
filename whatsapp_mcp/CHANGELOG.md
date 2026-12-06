@@ -1,3 +1,8 @@
+## 0.0.66
+
+- Honor the selected permissions tab when opening its link.
+
+
 ## 0.0.65
 
 - Separate pending and approved shared chat permissions into counted tabs and improve page spacing.

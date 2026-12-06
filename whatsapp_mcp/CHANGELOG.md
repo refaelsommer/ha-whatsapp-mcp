@@ -1,3 +1,7 @@
+## 0.0.51
+
+- Report worker acceptance of individual invocation reactions in start and finish results.
+
 ## 0.0.50
 
 - Package the worker that verifies source-bound signatures for opt-in invocation reactions.

@@ -101,16 +101,16 @@ class InvocationSession:
                         "AND r.owner=? AND NOT EXISTS(SELECT 1 FROM deleting WHERE ref=a.ref)",
                         (self.ref,generation,key,action,epoch,sha256(token.encode()).hexdigest())).fetchone()
                 return bool(active) and verify()['verified']
-            self.provider.reaction(chat, source_id, "👀")
+            reactions = {"👀": self.provider.reaction(chat, source_id, "👀")}
             self.indicator.start(chat, action, still_owned)
             timings['typing_accepted_utc_ms'] = time.time_ns() // 1_000_000
-            self.provider.reaction(chat, source_id, "🤔")
+            reactions["🤔"] = self.provider.reaction(chat, source_id, "🤔")
             ack = self.provider.acknowledge(chat, language, quote) if editable else None
             if ack:
                 timings['ack_accepted_utc_ms'] = time.time_ns() // 1_000_000
             with closing(self.library.accounts.connect()) as db, db:
                 db.execute("UPDATE invocation_delivery SET state='preparing',ack=? WHERE action=?", (ack,action))
-            return dict(action=action,epoch=epoch,state='preparing',ack=ack,timings=timings,accepted_at_ms=time.time_ns()//1000000)
+            return dict(action=action,epoch=epoch,state='preparing',ack=ack,reactions=reactions,timings=timings,accepted_at_ms=time.time_ns()//1000000)
         except Exception:
             self.indicator.finish(chat, action)
             raise
@@ -127,10 +127,11 @@ class InvocationSession:
                 raise ValueError('Invocation cannot be cancelled without reconciliation')
             db.execute("UPDATE invocation_delivery SET state='cancelled' WHERE action=?", (action,))
         self.indicator.finish(chat,action)
-        if row[0] == "preparing":
-            self.provider.reaction(chat, source_id, "❌")
-        return self.library.finish_invocation_action(key,self.ref,generation,chat,source_id,token,epoch,
+        reactions = {"❌": self.provider.reaction(chat, source_id, "❌")} if row[0] == "preparing" else {}
+        saved = self.library.finish_invocation_action(key,self.ref,generation,chat,source_id,token,epoch,
                                                      {'outcome':'cancelled'},checkpoint_revision,checkpoint)
+
+        return dict(reactions=reactions, **saved)
 
     def finish(self, key, generation, chat, source_id, token, epoch, text, checkpoint_revision,
                checkpoint, verify):
@@ -154,6 +155,7 @@ class InvocationSession:
             if state == 'preparing':
                 db.execute("UPDATE invocation_delivery SET state='finishing',final_hash=? WHERE action=?",
                            (fingerprint,action))
+        reactions = {}
         try:
             if state == 'preparing':
                 receipt = (self.provider.edit(chat,ack,text) if ack else
@@ -161,10 +163,10 @@ class InvocationSession:
                 timings['final_accepted_utc_ms'] = time.time_ns() // 1_000_000
                 with closing(self.library.accounts.connect()) as db, db:
                     db.execute("UPDATE invocation_delivery SET state='confirmed',receipt=? WHERE action=?", (receipt,action))
-                self.provider.reaction(chat, source_id, "✅")
+                reactions["✅"] = self.provider.reaction(chat, source_id, "✅")
             saved = self.library.finish_invocation_action(key,self.ref,generation,chat,source_id,token,epoch,
                                                          {'receipt':receipt},checkpoint_revision,checkpoint)
         finally:
             self.indicator.finish(chat, action)
         timings['cleanup_completed_utc_ms'] = time.time_ns() // 1_000_000
-        return dict(receipt=receipt, timings=timings, **saved)
+        return dict(receipt=receipt, timings=timings, reactions=reactions, **saved)

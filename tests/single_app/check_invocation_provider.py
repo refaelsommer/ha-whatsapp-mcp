@@ -66,7 +66,7 @@ class InvocationProviderTests(unittest.TestCase):
         self.endpoint.ref = 'person-a'
         provider.reaction_key = 'aa'*32
         self.endpoint.call_tool.side_effect = TimeoutError()
-        provider.reaction('chat', 'source', '✅')
+        self.assertEqual(provider.reaction('chat', 'source', '✅'), 'unconfirmed')
         name, args = self.endpoint.call_tool.call_args.args
         self.assertEqual(name, 'set_invocation_reaction')
         self.assertEqual(args['message_id'], 'source')
@@ -145,6 +145,8 @@ class InvocationProviderTests(unittest.TestCase):
             chat = '111@g.us'
             permitted = {'react','account_permissions','invocation_start','invocation_finish','message_context','typing','send_message'}
             def dispatch(name,args):
+                if name == 'set_invocation_reaction':
+                    return {'structuredContent':dict(chat_jid=chat,message_id='source',removed=False)}
                 if name == 'check_text_send':
                     return {'structuredContent':dict(jid=chat,reply_chat_jid=chat,reply_id='source',allow_send=True,recipient_allowed=True)}
                 return {'structuredContent':dict(chat_jid=chat,id='sent',from_me=True)}
@@ -188,6 +190,7 @@ class InvocationProviderTests(unittest.TestCase):
                 start = catalog.call_tool('person_a__invocation_start',dict(args,language='en'))['structuredContent']
                 self.assertGreater(start['epoch'], lease['epoch'])
                 self.assertIsNone(start['ack'])
+                self.assertEqual(start['reactions'], {'👀':'accepted', '🤔':'accepted'})
                 self.assertEqual(set(start['timings']), {'server_received_utc_ms', 'source_verified_utc_ms', 'scope_verified_utc_ms',
                                                         'action_reserved_utc_ms', 'typing_accepted_utc_ms'})
                 self.assertLessEqual(start['timings']['scope_verified_utc_ms'], start['timings']['typing_accepted_utc_ms'])
@@ -204,6 +207,7 @@ class InvocationProviderTests(unittest.TestCase):
                 for first_dispatch in (True, False):
                     result = catalog.call_tool('person_a__invocation_finish',final)['structuredContent']
                     self.assertEqual(result['receipt'], 'sent')
+                    self.assertEqual(result['reactions'], {'✅':'accepted'} if first_dispatch else {})
                     timings = result['timings']
                     self.assertEqual('final_accepted_utc_ms' in timings, first_dispatch)
                     self.assertGreaterEqual(timings['cleanup_completed_utc_ms'], timings['finish_received_utc_ms'])

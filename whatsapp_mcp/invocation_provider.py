@@ -39,18 +39,23 @@ class InvocationProvider:
 
     def reaction(self, chat, source_id, emoji):
         if not self.reactions or not self.reaction_key:
-            return
+            return 'disabled'
         if emoji not in ('👀', '🤔', '✅', '❌') or not MESSAGE_ID.fullmatch(source_id):
             raise ValueError('Invalid invocation reaction')
         try:
             expires = int(time.time()) + 15
             data = '\0'.join(('invocation-reaction-v1', self.endpoint.ref, chat, source_id, emoji, str(expires)))
             proof = hmac.new(bytes.fromhex(self.reaction_key), data.encode(), hashlib.sha256).hexdigest()
-            self.endpoint.call_tool('set_invocation_reaction', dict(chat_jid=chat, message_id=source_id,
+            result = self.endpoint.call_tool('set_invocation_reaction', dict(chat_jid=chat, message_id=source_id,
                                                                     emoji=emoji, expires=expires, proof=proof))
+            receipt = result.get('structuredContent') or {}
+            if (not result.get('isError') and receipt.get('chat_jid') == chat
+                    and receipt.get('message_id') == source_id and receipt.get('removed') is False):
+                return 'accepted'
+            return 'unconfirmed'
         except Exception:
             # A notice has no authority over the reply. Never retry an uncertain reaction here.
-            return
+            return 'unconfirmed'
 
     def typing(self, chat, on):
         self._call('typing', {'chat_jid': chat, 'on': on})

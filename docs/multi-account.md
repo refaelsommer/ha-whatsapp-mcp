@@ -261,3 +261,5 @@ Before handoff, verify the eight remaining saved wrapper texts, current checkpoi
 ### Grok SELF trial source text (0.0.95)
 
 A newly accepted start on the dedicated trial connection returns `structuredContent.source_text` from the exact verified message version. Treat it as the user’s question. The trial has no general history reader. If the text is unavailable after an accepted start, cancel and release the owned lease. The first live trial verified start, cancellation and release. A final reply using this field still needs live verification.
+
+On 2026-12-07 HA 0.0.95 activated the dedicated Grok runtime credential under existing shared permissions. Live discovery returned 50 tools including both account-qualified invocation starts, list_accounts and automation_save. This catalog check did not execute a write.

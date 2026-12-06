@@ -40,6 +40,9 @@ Read the recovery checklist at https://github.com/refaelsommer/ha-whatsapp-mcp/b
 3. Configure the shared secure tunnel and private plugin, authorize the agent, and discover the account-qualified tools from its cloud runtime. Verify the intended account’s connection. [Connection setup](docs/dot-operating-guide.md#first-connection-from-a-new-dot) · [HA configuration](whatsapp_mcp/DOCS.md)
    Set up and verify [standing chat permissions](docs/dot-operating-guide.md#shared-chat-permissions) before enabling schedules.
 4. For event-driven automations, configure the HA Slack publisher and the agent’s receiving subscription, then verify a harmless wake. For large files, configure private Drive staging and validate a small transfer and cleanup first. [Slack setup](docs/dot-slack-trigger-setup.md) · [Drive file transfers](docs/2gb-file-send.md)
+
+[PDF delivery with a shared Write grant, admission errors and safe recovery](docs/2gb-file-send.md#send-a-pdf-with-an-approved-chat-write-permission)
+
 5. Enable the automation library, create the intended automations and save their definitions and checkpoints. Verify backup readback and create an encrypted HA app backup. If importing an existing library, follow the recovery checklist above before enabling restored schedules. [Automation library](docs/dot-automation-library.md)
 
 For day-to-day use, consult the [operating guide](docs/dot-operating-guide.md), [tool schemas](docs/pinned-tool-reference.md), [capability inventory](docs/cloud-capability-parity.md) and [current implementation plan](docs/ha-cloud-implementation-plan.md).

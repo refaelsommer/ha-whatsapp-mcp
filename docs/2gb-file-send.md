@@ -1,12 +1,45 @@
 # Focused 2 GB file sending
 
+## Send a PDF with an approved chat Write permission
+
+A small PDF can use the same private Drive workflow as a large document. Keep one agent responsible for delivery through receipt and cleanup.
+
+1. Resolve the exact destination on the authorized account. With an approved Write role, call its `write_approved_chat` with the resolved alias and `operation="drive_begin"`. The wrapper supplies the recipient. The account's media policy also checks the recipient, time window, file size and required caption prefix.
+2. Supply the fields below inside `arguments`. Choose a stable request key for this delivery. Replace the example byte count and digest with the exact local file values. For PDFs use `application/pdf`. The transport filename accepts 1–128 ASCII letters, digits, dots, hyphens or underscores, excluding `.` and `..`. Use a filename such as `action-plan-he.pdf` for a Hebrew document. Keep the original bytes and intended Hebrew caption. Captions allow up to 2,048 UTF-8 bytes and must satisfy the account’s configured prefix.
+3. Save the returned job ID and upload the original bytes to its private Google resumable session. Keep the session URL private. After Google acknowledges the full upload, call the same account’s `drive_commit` once. Poll `drive_status` for that job until delivery and cleanup are known.
+
+```json
+{
+  "alias": "<resolved chat alias>",
+  "operation": "drive_begin",
+  "arguments": {
+    "filename": "action-plan-he.pdf",
+    "mime_type": "application/pdf",
+    "size": 98878,
+    "sha256": "<64 lowercase hexadecimal characters>",
+    "caption": "מצורפת תוכנית הפעולות לעיון.",
+    "request_key": "example-action-plan-v1"
+  }
+}
+```
+
+| Observation | Agent action |
+| --- | --- |
+| Inline `send_media` reports “outside the approved cloud scope” | Check the exact operation and its argument constraints. A rejection alone cannot identify a missing recipient grant. Use the private Drive workflow only when authorized for the same file and destination and the first attempt definitively did not send. |
+| `drive_begin` reports `REQUEST_DENIED` or “Media request denied” | Check the filename, byte count, SHA-256, request key, caption and account media policy. The error covers several checks. A confirmed invalid filename fails before this call reserves a key or creates a Drive session. When this was the first attempt for the key, correct the filename and reuse that key with the same account, alias, caption and bytes. |
+| Begin timed out or a job already exists | Preserve the key and original metadata. Reconcile the existing job or repeat begin with identical metadata to recover its status. A missing job ID in a client response alone does not establish rejection. |
+| Ordinary job received a progress-report denial | Upload reporting is optional. An account may expose `drive_report_upload` while restricting it to a job created by a specific progress-test grant. Continue the existing ordinary job through commit and status. |
+| `media_state=succeeded`, receipt present, `drive_state=reconcile` | The document was sent. Poll status only. Report cleanup confirmed once `drive_state=deleted`. Never resend to force cleanup. |
+
+On December 6, 2026 a 98,878-byte Hebrew PDF passed this recovery on a shared Write route. Changing only the transport filename preserved the file digest, produced one WhatsApp receipt and ended with confirmed Drive deletion.
+
 ## Reading progress after an interruption
 
 Check the original job with the account-qualified `drive_status`. The three stages have separate evidence.
 
 | Stage | What confirms it |
 | --- | --- |
-| Dot to Google Drive | `acknowledged_bytes` reaches the declared size and the resumable upload returns its final HTTP 200. |
+| Dot to Google Drive | Google confirms the full resumable upload with its final HTTP 200. When authorized, the optional MCP upload report can also record the acknowledged byte count. |
 | Home Assistant fetching from Drive | When present, `ha_fetch_bytes` and `ha_fetch_percent` report progress reading the staged document. From 0.0.61, HA retains the first observed whole percentage between 1 and 99 in `ha_fetch_sample`, with `received_bytes`, `percent` and `observed_unix`. Small or historical jobs may have no sample. |
 | WhatsApp delivery and Drive cleanup | `media_state=succeeded`, a WhatsApp receipt, and then `drive_state=deleted`. |
 

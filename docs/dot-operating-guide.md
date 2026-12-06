@@ -917,6 +917,10 @@ An HA administrator can manage invocation names and manually configured watch de
 
 When installing a new agent, discover `automation_list` in the shared catalog before creating schedules. Follow the [automation backup, disabled restore and credential recovery procedure](dot-automation-library.md). An existing agent saves each automation it adds or edits.
 
+
+
+[PDF delivery with a shared Write grant, admission errors and safe recovery](2gb-file-send.md#send-a-pdf-with-an-approved-chat-write-permission)
+
 ### Drive fetch progress
 
 From shared app 0.0.20, drive_status may include ha_fetch_bytes and ha_fetch_percent. These are bytes accepted on the Pi from Drive, reported at five-percent thresholds. Older jobs can omit both. Only media_state=succeeded with a WhatsApp receipt confirms a send.
@@ -927,7 +931,7 @@ Discover the account-qualified get_media tool. Use the exact chat and message ID
 
 Operators select exact canonical IDs in each worker profile's attachment_chats and add get_media to that account's shared route. Each selected chat must already have a constrained list_messages grant. The worker preserves its activation and expiry times and rejects source grants with additional constraints it cannot translate. Existing invocation approvals keep their original policy fingerprint. An empty selection adds no grant. For a temporary acceptance test, the operator can instead set attachment_fixture with one chat_jid, one message_id, starts_at and expires_at (timezone-aware timestamps). The maximum window is one hour within the existing archive grant. The two attachment settings are mutually exclusive. Starting with the paired-fixture update, an operator testing OCR and transcription together may replace message_id with message_ids containing the two distinct receipt IDs. Both share one account, chat and deadline. Older releases accept only message_id.
 
-When drive_report_upload appears in the shared account catalog, report cumulative Google-acknowledged bytes for the original job at each five-percent boundary. For a 308 response use the end of the acknowledged range plus one. Use the full size only after Google confirms completion. The tool returns the highest reported offset across retries and restarts. A report alone never commits a job, sends a progress message or establishes WhatsApp delivery. Continue using the original drive_commit and drive_status workflow.
+When drive_report_upload is authorized for the specific job, report cumulative Google-acknowledged bytes for the original job at each five-percent boundary. For a 308 response use the end of the acknowledged range plus one. Use the full size only after Google confirms completion. The tool returns the highest reported offset across retries and restarts. A report alone never commits a job, sends a progress message or establishes WhatsApp delivery. Continue using the original drive_commit and drive_status workflow.
 
 For a bounded reaction test, set the account profile’s reaction_fixture with chat_jid, message_id, starts_at, expires_at and the operator-reviewed catalog_sha256 for the reaction-enabled worker. Set reaction_chats to that single chat and include message_reactions in its shared route. Use limit 10. The worker independently verifies the full catalog digest at startup. Remove the fixture and restore the prior observation settings after testing.
 

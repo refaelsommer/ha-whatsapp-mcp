@@ -6,6 +6,13 @@ from urllib.parse import parse_qs, urlencode
 import sqlite3
 
 HE = {
+    'Select Dot or GrokBot.':'בחרו Dot או GrokBot.',
+    'Paste the routine POST URL.':'הדביקו את כתובת ה־POST של השגרה.',
+    'Paste the complete HTTPS POST URL from the routine panel.':'הדביקו את כתובת ה־HTTPS POST המלאה מלוח השגרה.',
+    'Unsupported webhook host. Check the routine POST URL.':'שרת ה־Webhook אינו נתמך. בדקו את כתובת ה־POST של השגרה.',
+    'Paste the webhook key or the complete Authorization: Bearer header.':'הדביקו את המפתח או את כותרת Authorization: Bearer המלאה.',
+    'Enter the webhook URL and key before testing.':'הזינו כתובת ומפתח לפני הבדיקה.',
+    'Enter the webhook URL and key before activation.':'הזינו כתובת ומפתח לפני ההפעלה.',
     "Save and test webhook only":"שמירה ובדיקת Webhook בלבד","Save responder":"שמירת הסוכן הפעיל","Webhook accepted":"בקשת הבדיקה התקבלה","Webhook acceptance unconfirmed":"קבלת הבדיקה לא אומתה","Check this ID in Grok routine history.":"בדקו את המזהה בהיסטוריית ההרצות של Grok.",
     "Pending chat approvals":"בקשות גישה לצ׳אטים הממתינות לאישור",
     'Active responder':'הסוכן הפעיל','Webhook':'Webhook','Not configured':'לא הוגדר',

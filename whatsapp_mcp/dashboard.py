@@ -358,7 +358,8 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             return self.reply(404, 'Unknown operation')
         try:
             size = int(self.headers.get('Content-Length', '0'))
-            if not 0 < size <= 2048 or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
+            limit = 32768 if self.path in ('/responder','/webhook-check') else 2048
+            if not 0 < size <= limit or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
                 return self.reply(400, 'Invalid account form')
             form = parse_qs(self.rfile.read(size).decode(), strict_parsing=True, max_num_fields=4)
             if self.path in ('/responder','/webhook-check'):
@@ -377,8 +378,9 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                             status,label = 502,'Webhook acceptance unconfirmed'
                         return self.reply(status,f'<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{self.tr(label)}</title>{THEME}<main><h1>{self.tr(label)}</h1><p>{self.tr("Check this ID in Grok routine history.")}</p><code>{test_id}</code><p><a class="back-button" href="settings">{self.tr("Settings")}</a></p></main></html>')
 
-                except ValueError:
-                    return self.reply(400,'Check the responder selection, routine HTTPS URL and bearer key.')
+                except responder.FormError as error:
+                    editor = responder.panel(self.server,self.tr,error,form.get('mode',['grok'])[0])
+                    return self.reply(400,f'<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{self.tr("Settings")}</title>{THEME}<main><a class="back-button" href="settings">{self.tr("Settings")}</a>{editor}</main></html>')
                 self.send_response(303)
                 self.send_header('Location','settings')
                 self.end_headers()

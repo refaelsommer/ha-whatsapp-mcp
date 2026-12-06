@@ -79,9 +79,15 @@ with tempfile.TemporaryDirectory() as tmp:
             payload=send_check.call_args.args[2]
             assert payload['kind']=='connectivity_check' and payload['test_id'] in body
             assert 'fixture' not in body
+            for pasted in (' Bearer fixture ', 'Authorization: Bearer fixture', 'fixture'):
+                args['secret'] = pasted
+                assert request('POST','/webhook-check',urlencode(args))[0]==200
+                assert send_check.call_args.args[1]=='fixture'
+            send_check.reset_mock()
             args['url']='https://other.cursor.sh/routine'
-            assert request('POST','/webhook-check',urlencode(args))[0]==400
-            send_check.assert_called_once()
+            status,_,body=request('POST','/webhook-check',urlencode(args))
+            assert status==400 and 'Unsupported webhook host' in body and 'role="alert"' in body and 'fixture' not in body
+            send_check.assert_not_called()
         assert configure(mode='dot',url='https://example.com/routine',secret='fixture') == 400
         assert configure(mode='dot',url='https://api.grok.com/routine',secret='fixture') == 303
         slack = Mock()

@@ -1,3 +1,7 @@
+## 0.0.88
+
+Accept copied Grok authorization headers and show field-specific validation in the responder form.
+
 ## 0.0.87
 
 Add an HA-originated Grok webhook rehearsal with a unique test ID, preserving the active responder. Accept the exact routine host api2.cursor.sh.

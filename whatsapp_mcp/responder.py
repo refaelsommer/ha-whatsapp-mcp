@@ -11,15 +11,33 @@ def settings(accounts):
         return db.execute("SELECT mode,url,secret FROM responder WHERE id=1").fetchone() or ('dot','','')
 
 
+class FormError(ValueError):
+    """Safe, field-specific message suitable for display."""
+
+
 def save(accounts, mode, url, secret, *, preserve_mode=False):
     if mode not in ('dot','grok'):
-        raise ValueError('Invalid responder')
+        raise FormError('Select Dot or GrokBot.')
+    url,secret = url.strip(),secret.strip()
     if url or secret:
-        parsed = urlsplit(url)
-        if (parsed.scheme != 'https' or not re.fullmatch(r'(?:(?:[a-z0-9-]+\.)*(?:grok\.com|x\.ai|cursor\.com)|api2\.cursor\.sh)', parsed.netloc)
-                or not parsed.path.strip('/') or parsed.fragment or not url.isascii() or any(c.isspace() for c in url)
-                or not re.fullmatch(r'[!-~]{1,1024}', secret)):
-            raise ValueError('Enter the routine HTTPS URL and bearer key together.')
+        if not url:
+            raise FormError('Paste the routine POST URL.')
+        try:
+            parsed = urlsplit(url)
+            host = parsed.hostname or ''
+            valid_host = re.fullmatch(r'(?:(?:[a-z0-9-]+\.)*(?:grok\.com|x\.ai|cursor\.com)|api2\.cursor\.sh)',host)
+            valid_url = (parsed.scheme=='https' and parsed.netloc.lower() in (host,host+':443')
+                         and parsed.path.strip('/') and not parsed.fragment and len(url)<=4096
+                         and all(33<=ord(c)<=126 for c in url))
+        except ValueError:
+            valid_url = valid_host = False
+        if not valid_url:
+            raise FormError('Paste the complete HTTPS POST URL from the routine panel.')
+        if not valid_host:
+            raise FormError('Unsupported webhook host. Check the routine POST URL.')
+        secret = re.sub(r'^(?:authorization:[ \t]*)?bearer[ \t]+','',secret,flags=re.I)
+        if not re.fullmatch(r'[!-~]{1,4096}',secret) or secret.lower()=='bearer':
+            raise FormError('Paste the webhook key or the complete Authorization: Bearer header.')
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
         current,stored_url,stored_key = db.execute('SELECT mode,url,secret FROM responder WHERE id=1').fetchone() or ('dot','','')
@@ -28,9 +46,9 @@ def save(accounts, mode, url, secret, *, preserve_mode=False):
         if not url:
             url,secret = stored_url,stored_key
         if preserve_mode and not url:
-            raise ValueError('Webhook required')
+            raise FormError('Enter the webhook URL and key before testing.')
         if mode == 'grok' and not url:
-            raise ValueError('Configure the GrokBot webhook before activation.')
+            raise FormError('Enter the webhook URL and key before activation.')
         db.execute('INSERT OR REPLACE INTO responder VALUES(1,?,?,?)',(mode,url,secret))
     return url,secret
 
@@ -57,13 +75,15 @@ def post_webhook(url,secret,payload):
             raise OSError('GrokBot webhook rejected the wake')
 
 
-def panel(server,tr):
+def panel(server,tr,error=None,selected=None):
     mode,url,_ = settings(server.accounts)
-    choices = ''.join(f'<label><input type="radio" name="mode" value="{value}" {"checked" if mode==value else ""}> {name}</label>'
+    choices = ''.join(f'<label><input type="radio" name="mode" value="{value}" {"checked" if (selected or mode)==value else ""}> {name}</label>'
                       for value,name in [('dot','Dot · Slack'),('grok','GrokBot · Webhook')])
     active = 'GrokBot' if mode == 'grok' else 'Dot'
-    return (f'<details class="panel responder-settings"><summary>{tr("Active responder")} · {active}</summary><form action="responder" method="post" class="responder-form">'
-            f'<input type="hidden" name="token" value="{server.form_token}"><div class="page-actions">{choices}</div>'
+    alert = f'<p role="alert">{tr(str(error))}</p>' if error else ''
+    opened = " open" if error else ""
+    return (f'<details class="panel responder-settings"{opened}><summary>{tr("Active responder")} · {active}</summary><form action="responder" method="post" class="responder-form">'
+            f'<input type="hidden" name="token" value="{server.form_token}">{alert}<div class="page-actions">{choices}</div>'
             f'<div class="grok-credentials"><p>{tr("Webhook")} · {tr("Configured" if url else "Not configured")}</p>'
             f'<label>{tr("Routine webhook URL")}<input type="url" name="url" autocomplete="off"></label>'
             f'<label>{tr("Webhook bearer key")}<input type="password" name="secret" autocomplete="new-password"></label>'

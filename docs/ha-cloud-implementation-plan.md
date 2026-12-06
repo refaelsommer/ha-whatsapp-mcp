@@ -8876,7 +8876,7 @@ The owner requested outgoing reactions in addition to reaction reads. Deliver ac
 
 - [x] Implement and document the scoped write path and its discovery schema. Preserve existing recipient and operation grants. An empty emoji removes a reaction upstream; keep removal outside the add-only grant.
 - [x] Exercise the scoped native reaction tool with allowed and denied targets in the local harness.
-- [ ] Verify a real authorized reaction against the target message by readback. Keep the current live pilot read-only for reactions until its owner separately approves a bounded reaction write.
+- [x] Verify a real authorized reaction against the target message by readback. On December 6 the shared Person A plugin accepted one 🎧 reaction at 04:04:46.525 UTC. At 04:04:50.633 UTC the scoped read returned exactly that emoji from the same account on the same message (observed_only, truncated=false). Both test grants were then expired and HA confirmed the app restarted. This verifies newly observed reactions; historical archive completeness remains unknown.
 
 Repository implementation: account-local reaction_write_fixture now generates an add-only native react grant bound to one recipient, message, emoji and window. Eleven provisioning checks passed, and the native MCP harness passed eight reaction subcases across both accounts. The same source includes the paired-device-bound self_attachment_fixture for exact incoming receipts. Neither feature is activated in HA. A real reaction write still requires separate owner approval and live readback.
 

@@ -77,6 +77,8 @@ class Handler(BaseHTTPRequestHandler):
             if status == 200 and self.command == 'GET' and (
                     route in ('', 'settings', 'dot', 'grok', 'approvals') or route in {f'setup/{ref}' for ref in SLOTS}):
                 script_nonce = script_nonce or secrets.token_urlsafe(16)
+                if route == 'settings':
+                    data = data.replace('</main>', f'<script nonce="{script_nonce}">{views.RESPONDER_FORM}</script></main>',1)
                 query = views.urlencode(self.params)
                 refresh_url = './' + route.rsplit('/', 1)[-1] + ('?' + query if query else ('' if route else '?home=1'))
                 refresh = f'<a class="refresh-list" href="{escape(refresh_url, quote=True)}">↻ {self.tr("Refresh list")}</a>'
@@ -222,7 +224,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             panel = shared_panel(self.server, tr, self.params.get("view"),query=self.params.get("q",""))
             return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                 f'<title>{tr("Chat permissions")} · WhatsApp MCP</title>{THEME}<main class="chat-permissions">'
-                f'<h1>{tr("Settings")}</h1><h2>{tr("Chat permissions")}</h2>{panel}{responder.panel(self.server,tr)}</main></html>')
+                f'<h1>{tr("Settings")}</h1><h2>{tr("Chat permissions")}</h2>{panel}{responder.panel(self.server,tr).replace("<details ", "<details open ",1) if "responder=open" in self.path else responder.panel(self.server,tr)}</main></html>')
         if path in ('/dot','/grok'):
             grok = path == '/grok'
             name = 'GrokBot' if grok else 'Dot'
@@ -354,35 +356,34 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         signals = self.path.startswith('/signals/')
         backup = self.path.startswith("/backup-delete/")
         permissions = self.path.startswith('/permissions/')
-        if not permissions and not backup and self.path not in ('/webhook-check','/responder','/accounts','/revoke-invoker','/confirm-invoker','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
+        if not permissions and not backup and self.path not in ('/responder-revoke','/responder','/accounts','/revoke-invoker','/confirm-invoker','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
             return self.reply(404, 'Unknown operation')
         try:
             size = int(self.headers.get('Content-Length', '0'))
-            limit = 32768 if self.path in ('/responder','/webhook-check') else 2048
+            limit = 32768 if self.path in ('/responder','/responder-revoke') else 2048
             if not 0 < size <= limit or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
                 return self.reply(400, 'Invalid account form')
             form = parse_qs(self.rfile.read(size).decode(), strict_parsing=True, max_num_fields=4)
-            if self.path in ('/responder','/webhook-check'):
-                if (form.keys() - {'mode','url','secret','token'} or any(len(v)!=1 for v in form.values())
+            if self.path in ('/responder','/responder-revoke'):
+                if (form.keys() - ({'token','confirm'} if self.path=='/responder-revoke' else {'mode','url','secret','token'}) or any(len(v)!=1 for v in form.values())
                         or not hmac.compare_digest(form.get('token',[''])[0].encode(),self.server.form_token.encode())):
                     return self.reply(403,'Invalid settings form')
                 try:
-                    testing = self.path == '/webhook-check'
-                    url,key = responder.save(self.server.accounts,form.get('mode',[''])[0],form.get('url',[''])[0],form.get('secret',[''])[0],preserve_mode=testing)
-                    if testing:
-                        test_id = 'ha-'+secrets.token_hex(12)
-                        try:
-                            responder.post_webhook(url,key,dict(kind='connectivity_check',test_id=test_id))
-                            status,label = 200,'Webhook accepted'
-                        except (OSError,HTTPException):
-                            status,label = 502,'Webhook acceptance unconfirmed'
-                        return self.reply(status,f'<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{self.tr(label)}</title>{THEME}<main><h1>{self.tr(label)}</h1><p>{self.tr("Check this ID in Grok routine history.")}</p><code>{test_id}</code><p><a class="back-button" href="settings">{self.tr("Settings")}</a></p></main></html>')
-
+                    if self.path == '/responder-revoke':
+                        if set(form) != {'token','confirm'} or form['confirm'] != ['yes']:
+                            return self.reply(403,'Confirmation required')
+                        responder.revoke(self.server.accounts)
+                    else:
+                        responder.save(self.server.accounts,form.get('mode',[''])[0],form.get('url',[''])[0],form.get('secret',[''])[0])
+                    if self.headers.get('X-Responder-Panel') == '1':
+                        return self.reply(200,responder.panel(self.server,self.tr))
                 except responder.FormError as error:
                     editor = responder.panel(self.server,self.tr,error,form.get('mode',['grok'])[0])
+                    if self.headers.get('X-Responder-Panel') == '1':
+                        return self.reply(400,editor)
                     return self.reply(400,f'<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{self.tr("Settings")}</title>{THEME}<main><a class="back-button" href="settings">{self.tr("Settings")}</a>{editor}</main></html>')
                 self.send_response(303)
-                self.send_header('Location','settings')
+                self.send_header('Location','settings?responder=open#responder-settings')
                 self.end_headers()
                 return
             if self.path.startswith('/chat-access-'):

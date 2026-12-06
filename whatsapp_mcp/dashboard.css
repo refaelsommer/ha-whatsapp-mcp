@@ -140,3 +140,8 @@ input[type="radio"] {width:1.1rem;height:1.1rem;min-height:0;margin:0;padding:0;
 .responder-settings{margin-block-start:2rem;padding:1rem}.responder-settings summary{cursor:pointer;font-weight:700;padding:.25rem .875rem}.responder-settings .responder-form{margin-block-start:1rem;gap:.75rem}.responder-form .page-actions{margin:0;display:flex;gap:1rem;flex-wrap:wrap}.grok-credentials{display:none}.responder-form:has(input[value=grok]:checked) .grok-credentials{display:grid;gap:.75rem}
 #approval-inbox{box-sizing:border-box;width:min(27rem,calc(100vw - 2rem));max-height:75dvh;overflow:auto;border:1px solid var(--line);border-radius:1rem;background:var(--surface);color:var(--ink);padding:1rem;box-shadow:0 10px 40px #0003}
 #approval-inbox::backdrop{background:#0005}.inbox-heading{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-block-end:.75rem}.inbox-heading button{min-width:44px}.approval-bell{display:inline-flex;align-items:center;gap:.25rem;color:var(--accent);background:var(--surface)}
+
+.active-dot{display:inline-block;width:.7em;height:.7em;border-radius:50%;background:#238653;margin-inline-end:.5em}
+.responder-settings>.remove{margin-block-start:1rem}
+#revoke-webhook{width:min(26rem,calc(100vw - 2rem));padding:1.25rem;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:1rem}
+#revoke-webhook p,#revoke-webhook .actions{margin-block-start:1rem}#revoke-webhook::backdrop{background:#0006}

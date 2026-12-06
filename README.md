@@ -366,4 +366,4 @@ Version 0.0.82 adds **GrokBot → Automation backups** and **Settings → Active
 
 The home dashboard bell opens a **Pending chat approvals** popup. Its badge counts outstanding shared chat operations and unexpired named-read requests when the page loads or refreshes. Review the account, chat and operation before approving. An MCP rejection before request creation produces no entry.
 
-Grok rehearsal in 0.0.87: **Settings → Active responder → GrokBot → Save and test webhook only** sends a connectivity check while preserving Dot delivery. Compare the displayed ID with Grok’s run history. The Grok-to-HA MCP connection needs separate setup.
+**Settings → Active responder → GrokBot → Save** verifies the webhook and activates Grok after acceptance. Confirm **Revoke** to forget the webhook and return delivery to Dot.

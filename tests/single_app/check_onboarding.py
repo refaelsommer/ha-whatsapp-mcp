@@ -74,26 +74,30 @@ with tempfile.TemporaryDirectory() as tmp:
         assert configure(mode='grok') == 400
         with patch('responder.post_webhook') as send_check:
             args=dict(token=server.form_token,mode='grok',url='https://api2.cursor.sh/routine',secret='fixture')
-            status,_,body=request('POST','/webhook-check',urlencode(args))
-            assert status==200 and settings(registry)[0]=='dot'
-            payload=send_check.call_args.args[2]
-            assert payload['kind']=='connectivity_check' and payload['test_id'] in body
-            assert 'fixture' not in body
-            for pasted in (' Bearer fixture ', 'Authorization: Bearer fixture', 'fixture'):
-                args['secret'] = pasted
-                assert request('POST','/webhook-check',urlencode(args))[0]==200
-                assert send_check.call_args.args[1]=='fixture'
-            send_check.reset_mock()
+            args['secret']='Authorization: Bearer fixture'
+            with patch('responder.post_webhook',side_effect=OSError):
+                assert request('POST','/responder',urlencode(args))[0]==400
+                assert settings(registry)==('dot','','')
+            assert request('POST','/responder',urlencode(args))[0]==303
+            assert send_check.call_args.args[2]['kind']=='connectivity_check'
+            assert send_check.call_args.args[1]=='fixture'
+            page=request('GET','/settings')[2]
+            assert 'Accepted and active' in page and 'name="secret"' not in page and 'fixture' not in page
+            assert configure(mode='grok')==303
+            send_check.assert_called_once()
+            assert request('POST','/responder-revoke',urlencode(dict(token=server.form_token)))[0]==403
+            assert request('POST','/responder-revoke',urlencode(dict(token=server.form_token,confirm='yes')))[0]==303
+            assert settings(registry)==('dot','','')
             args['url']='https://other.cursor.sh/routine'
-            status,_,body=request('POST','/webhook-check',urlencode(args))
-            assert status==400 and 'Unsupported webhook host' in body and 'role="alert"' in body and 'fixture' not in body
-            send_check.assert_not_called()
-        assert configure(mode='dot',url='https://example.com/routine',secret='fixture') == 400
-        assert configure(mode='dot',url='https://api.grok.com/routine',secret='fixture') == 303
-        slack = Mock()
-        publish(registry,'person-a','DOT-HA-TEST',None,slack)
-        slack.assert_called_once()
-        assert configure(mode='grok') == 303
+            status,_,body=request('POST','/responder',urlencode(args))
+            assert status==400 and 'Unsupported webhook host' in body and 'fixture' not in body
+            args['url']='https://api2.cursor.sh/routine'
+            assert request('POST','/responder',urlencode(args))[0]==303
+            assert configure(mode='dot')==303
+            slack=Mock()
+            publish(registry,'person-a','DOT-HA-TEST',None,slack)
+            slack.assert_called_once()
+            assert configure(mode='grok')==303
         assert settings(Accounts(Path(tmp)))[0] == 'grok'
         with patch('responder.HTTPSConnection') as connect:
             conn = connect.return_value

@@ -2,6 +2,9 @@
 from contextlib import closing
 from http.client import HTTPSConnection
 import json
+import secrets
+from threading import Lock
+from http.client import HTTPException
 import re
 from urllib.parse import urlsplit
 
@@ -15,7 +18,7 @@ class FormError(ValueError):
     """Safe, field-specific message suitable for display."""
 
 
-def save(accounts, mode, url, secret, *, preserve_mode=False):
+def validate(mode, url, secret):
     if mode not in ('dot','grok'):
         raise FormError('Select Dot or GrokBot.')
     url,secret = url.strip(),secret.strip()
@@ -38,19 +41,38 @@ def save(accounts, mode, url, secret, *, preserve_mode=False):
         secret = re.sub(r'^(?:authorization:[ \t]*)?bearer[ \t]+','',secret,flags=re.I)
         if not re.fullmatch(r'[!-~]{1,4096}',secret) or secret.lower()=='bearer':
             raise FormError('Paste the webhook key or the complete Authorization: Bearer header.')
-    with closing(accounts.connect()) as db, db:
-        db.execute('BEGIN IMMEDIATE')
-        current,stored_url,stored_key = db.execute('SELECT mode,url,secret FROM responder WHERE id=1').fetchone() or ('dot','','')
-        if preserve_mode:
-            mode = current
-        if not url:
-            url,secret = stored_url,stored_key
-        if preserve_mode and not url:
-            raise FormError('Enter the webhook URL and key before testing.')
-        if mode == 'grok' and not url:
-            raise FormError('Enter the webhook URL and key before activation.')
-        db.execute('INSERT OR REPLACE INTO responder VALUES(1,?,?,?)',(mode,url,secret))
     return url,secret
+
+
+_settings_lock = Lock()
+
+
+def save(accounts, mode, url, secret):
+    url,secret = validate(mode,url,secret)
+    with _settings_lock, closing(accounts.connect()) as db, db:
+        current,stored_url,stored_key,accepted = db.execute(
+            'SELECT mode,url,secret,accepted_id FROM responder WHERE id=1').fetchone() or ('dot','','','')
+        if stored_url and url:
+            raise FormError('Revoke the saved webhook before replacing it.')
+        if mode == 'dot':
+            url,secret = stored_url,stored_key
+        else:
+            url,secret = (url,secret) if url else (stored_url,stored_key)
+            if not url:
+                raise FormError('Enter the webhook URL and key before activation.')
+            if current != 'grok' or not accepted:
+                accepted = 'ha-'+secrets.token_hex(12)
+                try:
+                    post_webhook(url,secret,dict(kind='connectivity_check',test_id=accepted))
+                except (OSError,HTTPException):
+                    raise FormError('Webhook acceptance unconfirmed') from None
+        db.execute('INSERT OR REPLACE INTO responder(id,mode,url,secret,accepted_id) VALUES(1,?,?,?,?)',
+                   (mode,url,secret,accepted))
+
+
+def revoke(accounts):
+    with _settings_lock, closing(accounts.connect()) as db, db:
+        db.execute('DELETE FROM responder WHERE id=1')
 
 
 def publish(accounts, ref, marker, event_ref, slack):
@@ -76,15 +98,32 @@ def post_webhook(url,secret,payload):
 
 
 def panel(server,tr,error=None,selected=None):
-    mode,url,_ = settings(server.accounts)
+    with closing(server.accounts.connect()) as db:
+        mode,configured,accepted = db.execute("SELECT mode,url!='',accepted_id FROM responder WHERE id=1").fetchone() or ('dot',False,'')
     choices = ''.join(f'<label><input type="radio" name="mode" value="{value}" {"checked" if (selected or mode)==value else ""}> {name}</label>'
                       for value,name in [('dot','Dot · Slack'),('grok','GrokBot · Webhook')])
     active = 'GrokBot' if mode == 'grok' else 'Dot'
     alert = f'<p role="alert">{tr(str(error))}</p>' if error else ''
     opened = " open" if error else ""
-    return (f'<details class="panel responder-settings"{opened}><summary>{tr("Active responder")} · {active}</summary><form action="responder" method="post" class="responder-form">'
-            f'<input type="hidden" name="token" value="{server.form_token}">{alert}<div class="page-actions">{choices}</div>'
-            f'<div class="grok-credentials"><p>{tr("Webhook")} · {tr("Configured" if url else "Not configured")}</p>'
-            f'<label>{tr("Routine webhook URL")}<input type="url" name="url" autocomplete="off"></label>'
-            f'<label>{tr("Webhook bearer key")}<input type="password" name="secret" autocomplete="new-password"></label>'
-            f'<p>{tr("Leave both fields empty to keep the saved webhook.")}</p><button type="submit" formaction="webhook-check">{tr("Save and test webhook only")}</button></div><button>{tr("Save responder")}</button></form></details>')
+    token = f'<input type="hidden" name="token" value="{server.form_token}">'
+    if configured:
+        status = ('Accepted and active' if mode=='grok' and accepted else
+                  'Webhook configured' if mode=='grok' else 'Webhook saved · inactive')
+        indicator = '<span class="active-dot" aria-hidden="true"></span>' if mode=='grok' and accepted else ''
+        fields = f'<p role="status">{indicator}{tr(status)}</p>'
+        if accepted:
+            fields += f'<small dir="ltr">{accepted}</small>'
+        revoke_control = (f'<button type="button" class="remove" popovertarget="revoke-webhook">{tr("Revoke")}</button>'
+            f'<div popover id="revoke-webhook" role="dialog" aria-labelledby="revoke-webhook-title">'
+            f'<h2 id="revoke-webhook-title">{tr("Revoke Grok webhook?")}</h2>'
+            f'<p>{tr("Home Assistant will remove the saved credentials and route future triggers to Dot.")}</p>'
+            f'<form action="responder-revoke" method="post">{token}<div class="actions">'
+            f'<button type="button" popovertarget="revoke-webhook" popovertargetaction="hide">{tr("Cancel")}</button>'
+            f'<button class="remove" name="confirm" value="yes">{tr("Confirm revocation")}</button></div></form></div>')
+    else:
+        fields = (f'<label>{tr("Routine webhook URL")}<input type="url" name="url" autocomplete="off"></label>'
+                  f'<label>{tr("Webhook bearer key")}<input type="password" name="secret" autocomplete="new-password"></label>')
+        revoke_control = ''
+    return (f'<details id="responder-settings" class="panel responder-settings"{opened}><summary>{tr("Active responder")} · {active}</summary>'
+            f'<form action="responder" method="post" class="responder-form">{token}{alert}<div class="page-actions">{choices}</div>'
+            f'<div class="grok-credentials">{fields}</div><button>{tr("Save")}</button></form>{revoke_control}</details>')

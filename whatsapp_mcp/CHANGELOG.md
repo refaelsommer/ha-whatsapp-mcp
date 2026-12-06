@@ -1,3 +1,7 @@
+## 0.0.89
+
+Verify and activate Grok with one Save in Settings, hide stored credential fields, and confirm revocation before switching back to Dot.
+
 ## 0.0.88
 
 Accept copied Grok authorization headers and show field-specific validation in the responder form.

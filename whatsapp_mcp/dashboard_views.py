@@ -6,6 +6,10 @@ from urllib.parse import parse_qs, urlencode
 import sqlite3
 
 HE = {
+    'Revoke the saved webhook before replacing it.':'כדי להחליף את החיבור יש לבטל אותו תחילה.',
+    'Accepted and active':'התקבל ופעיל','Webhook configured':'החיבור הוגדר','Webhook saved · inactive':'החיבור נשמר ואינו פעיל',
+    'Revoke Grok webhook?':'לבטל את חיבור Grok?',
+    'Home Assistant will remove the saved credentials and route future triggers to Dot.':'פרטי החיבור יימחקו מ־Home Assistant וההפעלות הבאות יועברו ל־Dot.',
     'Select Dot or GrokBot.':'בחרו Dot או GrokBot.',
     'Paste the routine POST URL.':'הדביקו את כתובת ה־POST של השגרה.',
     'Paste the complete HTTPS POST URL from the routine panel.':'הדביקו את כתובת ה־HTTPS POST המלאה מלוח השגרה.',
@@ -245,3 +249,28 @@ def permission_heading(label, account, permission, action, key, token, tr):
             f'<input type="hidden" name="token" value="{escape(token)}"><div class="actions">'
             f'<button type="button" class="open" popovertarget="{popup}" popovertargetaction="hide">{tr("Cancel")}</button>'
             f'<button class="remove">{tr("Confirm revocation")}</button></div></form></div>')
+
+RESPONDER_FORM = """
+document.addEventListener('submit', async event => {
+  const form = event.target;
+  const panel = form.closest('#responder-settings');
+  if (!panel) return;
+  event.preventDefault();
+  if (panel.hasAttribute('aria-busy')) return;
+  panel.setAttribute('aria-busy','true');
+  try {
+    const body = new URLSearchParams(new FormData(form,event.submitter));
+    const response = await fetch(form.action,{method:'POST',body,headers:{'X-Responder-Panel':'1'}});
+    const doc = new DOMParser().parseFromString(await response.text(),'text/html');
+    const next = doc.querySelector('#responder-settings');
+    if (!next) throw new Error();
+    next.open = true;
+    panel.replaceWith(next);
+    next.querySelector('summary').focus({preventScroll:true});
+  } catch {
+    location.reload();
+  } finally {
+    panel.removeAttribute('aria-busy');
+  }
+});
+"""

@@ -55,6 +55,6 @@ A resolved chat can request Write before its worker recipient is configured. Rev
 
 At app startup, HA provisions a quoted compound reply route for an exact current-generation Write-approved named chat when its account already watches the chat, grants scoped message context, and has one designated responder. New dashboard approvals on this path take effect after app restart. Revoking Write blocks the derived send and preflight on the running server. Use a fresh event reference after activation.
 
-Grok rehearsal in 0.0.87: **Settings → Active responder → GrokBot → Save and test webhook only** sends a connectivity check while preserving Dot delivery. Compare the displayed ID with Grok’s run history. The Grok-to-HA MCP connection needs separate setup.
+**Settings → Active responder → GrokBot → Save** verifies the webhook and activates Grok after acceptance. Confirm **Revoke** to forget the webhook and return delivery to Dot.
 
 The Grok webhook key field accepts the raw key or the copied Authorization: Bearer header. An invalid URL or key opens the settings form with a specific correction; paste both values again.

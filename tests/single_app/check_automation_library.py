@@ -162,6 +162,32 @@ class Handoff(unittest.TestCase):
         provider.edit.assert_called_once_with('123@g.us','receipt','🤖 Answer')
         provider.send.assert_not_called()
 
+    def test_cancel_clears_typing_and_rejects_late_final(self):
+        from datetime import datetime, timezone
+        from unittest.mock import Mock
+        from invocation_session import InvocationSession
+        from worker_signals import InvocationSourceSocket
+        key = 'example'
+        self.client(self.ref)('automation_save', key=key, revision=0, definition=self.document)
+        provider = Mock()
+        provider.endpoint.ref = self.ref
+        sock = Mock()
+        stamp = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+        sock.recv.return_value = f'SOURCE1 new {stamp} fixture 123@g.us'.encode()
+        InvocationSourceSocket(sock,self.accounts,self.ref,'first-generation').recv(256)
+        session = InvocationSession(AutomationLibrary(self.accounts,[self.ref]), provider)
+        verify = lambda: {'verified':True,'later_message':False}
+        target = (key,'first-generation','123@g.us','fixture')
+        start = session.start(*target,('new',stamp),'a'*40,0,'en',False,True,verify)
+        for _ in range(2):
+            saved = session.cancel(*target,'a'*40,start['epoch'],0,{'source':'fixture'})
+            self.assertEqual(saved['checkpoint_revision'],1)
+        provider.typing.assert_called_with('123@g.us', False)
+        with self.assertRaises(ValueError):
+            session.finish(*target,'a'*40,start['epoch'],'🤖 Late',1,{},verify)
+        provider.send.assert_not_called()
+        provider.edit.assert_not_called()
+
     def test_finish_invocation_commits_checkpoint_and_evidence_together(self):
         key = 'example.invocation'
         call = self.client(self.ref)

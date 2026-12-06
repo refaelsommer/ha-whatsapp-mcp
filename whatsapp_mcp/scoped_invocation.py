@@ -23,6 +23,12 @@ TOOLS = [
           'checkpoint_revision': REVISION, 'checkpoint': OBJECT}),
 ]
 
+# A finish either provides a final answer or explicitly cancels preparation.
+finish_schema = TOOLS[1]['inputSchema']
+finish_schema['required'].remove('text')
+finish_schema['properties']['cancel'] = {'type':'boolean', 'enum':[True]}
+finish_schema['oneOf'] = [{'required':['text']}, {'required':['cancel']}]
+
 
 def bind(endpoint, profile, approvals, library):
     required = {START, FINISH, 'send_message', 'typing', 'message_context', 'check_text_send'}
@@ -54,6 +60,14 @@ def bind(endpoint, profile, approvals, library):
         if chat not in scope or not re.fullmatch('[A-Za-z0-9_-]{1,128}',mid):
             raise ValueError('Invocation outside approved route')
         rules = scope[chat]
+        target = (rules['automation'],generation,chat,mid)
+        if name == FINISH:
+            if ('cancel' in args) == ('text' in args):
+                raise ValueError('Choose one final response or cancellation')
+            if args.get('cancel') is True:
+                value = session.cancel(*target,args['executor_token'],args['epoch'],
+                                       args['checkpoint_revision'],args['checkpoint'])
+                return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
         with closing(approvals.accounts.connect()) as db:
             event = db.execute("SELECT kind,source_time,unixepoch(source_time) FROM invocation_sources "
                                "JOIN accounts ON accounts.ref=account AND accounts.request_key=generation "
@@ -78,7 +92,6 @@ def bind(endpoint, profile, approvals, library):
             if proc.returncode:
                 raise ValueError('Invocation archive unavailable')
             return json.loads(proc.stdout)
-        target = (rules['automation'],generation,chat,mid)
         if name == START:
             value = session.start(*target,event[:2],args['executor_token'],args['epoch'],args['language'],
                                   rules['editable'],rules['quote_required'],verify)

@@ -106,6 +106,21 @@ class InvocationSession:
             self.indicator.finish(chat, action)
             raise
 
+    def cancel(self, key, generation, chat, source_id, token, epoch, checkpoint_revision, checkpoint):
+        """Stop preparation without dispatching a final message or replaying an uncertain send."""
+        action = invocation_action_key(self.ref,generation,chat,source_id)
+        self.library.call('automation_lease', dict(key=key,operation='renew',executor_token=token,epoch=epoch))
+        with closing(self.library.accounts.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute('SELECT state FROM invocation_delivery WHERE action=? AND automation=? AND epoch=?',
+                             (action,key,epoch)).fetchone()
+            if not row or row[0] not in ('preparing','cancelled'):
+                raise ValueError('Invocation cannot be cancelled without reconciliation')
+            db.execute("UPDATE invocation_delivery SET state='cancelled' WHERE action=?", (action,))
+        self.indicator.finish(chat,action)
+        return self.library.finish_invocation_action(key,self.ref,generation,chat,source_id,token,epoch,
+                                                     {'outcome':'cancelled'},checkpoint_revision,checkpoint)
+
     def finish(self, key, generation, chat, source_id, token, epoch, text, checkpoint_revision,
                checkpoint, verify):
         if not isinstance(text,str) or not text.startswith('🤖') or not text[1:].strip():

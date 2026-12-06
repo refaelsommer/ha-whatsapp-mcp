@@ -82,7 +82,6 @@ def bind(endpoint, profile, approvals, workers=None):
     shared_tools = []
     alias_field = dict(type='string', pattern='^'+ALIAS+'$')
     write_tool = 'write_approved_chat'
-    react_tool = 'react_approved_chat'
     # The destination always comes from the approved binding. Other operations
     # (job IDs, account settings, or group administration) have different scopes.
     targets = {op:'recipient' for op in ('send_message','send_poll','send_media','send_contact','send_location','forward_message','drive_begin')}
@@ -98,10 +97,6 @@ def bind(endpoint, profile, approvals, workers=None):
             shared_tools.append(schema(write_tool,'Use one standing Write grant for this chat. Supply operation-specific fields in arguments; HA supplies the destination.',
                 ['alias','operation','arguments'],dict(alias=alias_field,operation=dict(type='string',enum=sorted(writes)),
                 arguments=dict(type='object', properties={'message_id':dict(type='string'), 'emoji':dict(type='string')}, additionalProperties=True))))
-        if 'react' in writes:
-            shared_tools.append(schema(react_tool,'React to a verified message in this chat under its existing shared Write grant.',
-                ['alias','message_id','emoji'],dict(alias=alias_field,message_id=dict(type='string',minLength=1,maxLength=128),
-                                                   emoji=dict(type='string',maxLength=32))))
         if 'send_message' in endpoint.allowed_tools:
             shared_tools.append(schema(send_tool, 'Send text under a standing shared chat grant. Preserve account quote and signature rules.',
                 ['alias','text'], dict(alias=alias_field,text=dict(type='string',minLength=1,maxLength=4096),
@@ -126,11 +121,6 @@ def bind(endpoint, profile, approvals, workers=None):
                     or jid not in profile.get('send_recipients',[])):
                 raise ValueError('Sending requires an approved worker recipient')
             return result(dict(alias=alias,operations=chat_permissions.request(accounts,binding,label,ops)))
-        if name == react_tool:
-            if set(args) != {'alias','message_id','emoji'}:
-                raise ValueError('Invalid reaction')
-            return shared_call(write_tool,dict(alias=alias,operation='react',
-                arguments={'message_id':args['message_id'],'emoji':args['emoji']}),generation)
         if name == write_tool:
             op, fields = args.get('operation'), args.get('arguments')
             if (set(args)!={'alias','operation','arguments'} or not isinstance(op,str) or op not in writes

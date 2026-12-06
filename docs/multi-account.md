@@ -212,4 +212,4 @@ Use Search on the account list, invocation names, verified chat IDs, backups or 
 
 December 6: the shared permission workflow adds one standing Write role per linked account and verified chat. Existing text-only approvals retain their original scope. Runtime discovery and live reaction delivery require separate verification.
 
-December 6: Expose a flat reaction schema backed by the existing approved-chat Write handler. Codex cloud discovery requires independent verification.
+December 6: Codex verified a live reaction through the general Write tool. Version 0.0.70 removes the duplicate shortcut.

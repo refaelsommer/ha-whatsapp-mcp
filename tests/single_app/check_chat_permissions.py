@@ -59,7 +59,7 @@ class SharedPermissions(unittest.TestCase):
                     write_id = db.execute("SELECT id FROM shared_chat_permissions WHERE operation='write'").fetchone()[0]
                 grants.decide(accounts,write_id,'approve')
                 react()
-                call('react_approved_chat',alias=alias,message_id='fixture',emoji='👍')
+                self.assertNotIn('react_approved_chat', endpoint.allowed_tools)
                 self.assertEqual(send.call_args.args[1]['arguments']['chat_jid'],'1@g.us')
                 with self.assertRaises(ValueError):
                     react(chat_jid='other@g.us')

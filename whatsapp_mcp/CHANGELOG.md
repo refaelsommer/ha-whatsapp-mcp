@@ -1,3 +1,7 @@
+## 0.0.70
+
+- Remove the duplicate approved-chat reaction shortcut. Use the general Write tool with `react`.
+
 ## 0.0.69
 
 - Expose a flat reaction schema backed by the existing approved-chat Write handler.

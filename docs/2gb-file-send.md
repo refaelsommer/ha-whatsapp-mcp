@@ -10,6 +10,8 @@ Check the original job with the account-qualified `drive_status`. The three stag
 | Home Assistant fetching from Drive | When present, `ha_fetch_bytes` and `ha_fetch_percent` report progress reading the staged document. From 0.0.61, HA retains the first observed whole percentage between 1 and 99 in `ha_fetch_sample`, with `received_bytes`, `percent` and `observed_unix`. Small or historical jobs may have no sample. |
 | WhatsApp delivery and Drive cleanup | `media_state=succeeded`, a WhatsApp receipt, and then `drive_state=deleted`. |
 
+On December 6, Dot checked its accessible transfer history and found no ordinary transfer with a retained HA fetch sample. The streaming regression test captured 50%. Live verification remains open until an authorized transfer returns an intermediate sample.
+
 In release 0.0.43, `drive_state=verifying_deletion` means Google accepted the delete with HTTP 204 and HA recorded that acknowledgment. HA retries the metadata lookup after a transient failure or restart. A subsequent 404 completes verification. An initial 404 without a recorded delete acknowledgment cannot prove this cleanup succeeded.
 
 If the result is `upload_percent=100`, `media_state=interrupted`, `receipt=null` and `drive_state=review_required`, report “Uploaded to Drive; WhatsApp delivery unconfirmed; staged file retained.” Keep the original job ID. Do not start a replacement or delete the staged file. Version 0.0.41 periodically checks reviewed jobs for a confirmed receipt. That check can finish cleanup if delivery is subsequently confirmed. It does not resume a stopped send.

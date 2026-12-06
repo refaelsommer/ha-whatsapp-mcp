@@ -1,6 +1,7 @@
 """Loopback MCP endpoint for one explicitly configured tunnel principal."""
 from base64 import b64encode
 from pathlib import Path
+import hashlib
 import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -15,6 +16,7 @@ class CloudServer(ThreadingHTTPServer):
         if not isinstance(token, str) or not token.isascii() or len(token) < 32 or any(c.isspace() for c in token):
             raise ValueError('A private tunnel credential is required')
         self.authorization = ('Bearer ' + token).encode()
+        self.extra_principal = None
         self.catalog = catalog
         from cloud_catalog import RequestingAccountCatalog
         self.principals = {self.authorization:catalog}
@@ -59,6 +61,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(403)
         auth = self.headers.get('Authorization', '').encode()
         catalog = next((view for key,view in self.server.principals.items() if hmac.compare_digest(auth,key)), None)
+        if catalog is None and self.server.extra_principal:
+            digest, trial = self.server.extra_principal
+            if hmac.compare_digest(hashlib.sha256(auth).hexdigest(),digest):
+                catalog = trial
         if catalog is None:
             return self.respond(401)
         if self.headers.get_content_type() != 'application/json':

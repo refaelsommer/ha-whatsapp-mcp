@@ -108,6 +108,14 @@ def main():
         responders = {ref:{rules['automation'] for rules in invocation_routes(workers.approvals.profile(ref)).values()}
                       for ref in workers.source_handlers}
         discovery = CloudServer(18122, discovery_key, DiscoveryCatalog(catalog, responders), host='0.0.0.0')
+        verifier = root / 'grok-self-trial.sha256'
+        if verifier.exists():
+            from grok_trial import GrokTrial, KEY
+            from worker_policy import invocation_routes
+            profile = workers.approvals.profile('person-a')
+            chat = profile.get('self_attachment_fixture',{}).get('chat_jid')
+            if chat and invocation_routes(profile).get(chat,{}).get('automation') == KEY:
+                discovery.extra_principal = (verifier.read_text().strip(), GrokTrial(catalog, chat, accounts.generation('person-a')))
         Thread(target=discovery.serve_forever, daemon=True).start()
     server.tunnel = tunnel
     thread = Thread(target=server.serve_forever, daemon=True)

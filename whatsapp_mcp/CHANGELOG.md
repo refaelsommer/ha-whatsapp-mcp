@@ -1,3 +1,7 @@
+## 0.0.93
+
+Add separately authenticated runtime access for the Person A self-chat Grok trial.
+
 ## 0.0.92
 
 Allow the hosted Grok credential to read the selected paused-restore definitions and HA route assignments.

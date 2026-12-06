@@ -8915,3 +8915,12 @@ An optional account-bound listener credential now restricts catalog discovery an
 Resume with the designated executor after the owner renews the one-use authorization in Dot. Reconcile the outstanding action with distinct evidence, verify the renamed connector binding, and wait for Dot's READY before generating a fresh phone-originated invocation. Record acknowledgment and final edit receipts, typing cleanup, checkpoint advancement and timestamps before marking this test passed.
 
 **December 6 live invocation acceptance — PASS (Person A self-chat).** Dot verified a genuine owner source, one start, one finish, and a single WhatsApp receipt shared by the acknowledgment and edited final answer. Checkpoint revision 11 was read back with zero unresolved actions and the lease released. The one-use grant was consumed. From the 03:59:23.888 UTC Slack wake to start reaching HA took 58.057 seconds. HA accepted typing after 0.321 seconds and the acknowledgment after 0.772 seconds from start arrival. Finish arrived 18.706 seconds after acknowledgment; HA accepted the edit after 0.511 seconds and completed cleanup after 0.527 seconds from finish arrival. One sample establishes functional acceptance. To locate the remaining delay, instrument the cloud handler's connector setup, metadata reads, source lookup and lease acquisition individually before changing the flow.
+
+### Invocation status reactions on the owner's source message
+
+Requested lifecycle, pending implementation and live acceptance:
+
+- After validating a fresh owner invocation, acquiring the lease and reserving its action, place 👀 on the exact source message. Replace it with 🤔 when preparation begins. Scope these reactions to the verified account, chat and source ID.
+- After confirmed final send or edit, replace the reaction with ✅. Use ❌ for a definitive failure to answer. On a timeout or uncertain send, retain the last confirmed status until reconciliation determines the outcome.
+- Make the feature opt-in per account. The invocation worker owns the updates and needs a scoped server grant for the four status emoji. Preserve quote, edit and recipient rules. Reaction failures must not suppress or duplicate the answer. Reject stale, duplicate and unauthorized invocations before any reaction.
+- Test reaction replacement, late or reordered updates, loss of the executor lease, and uncertain final delivery. Verify on one genuine Person A self-chat invocation before enabling ongoing use.

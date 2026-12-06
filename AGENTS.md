@@ -25,6 +25,8 @@ Treat `docs/dot-operating-guide.md` as the entry point for a fresh Dot. In the s
 
 ## Direct Dot test requests
 
+Run at most one live acceptance test per API, on Person A only. Count an existing verified Person A test toward that limit. Record Person B live acceptance as waived; both accounts remain implementation targets. This rule supersedes earlier dual-account test checklists.
+
 Send Dot prompts directly through the configured private Slack test channel using
 the verified publisher, the prefix `CODEX-DOT-TEST`, and a fresh request ID.
 Dot reports directly to the originating Codex chat. Keep the goal active while

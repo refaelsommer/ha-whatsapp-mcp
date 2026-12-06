@@ -1,5 +1,9 @@
 # Goal and implementation plan — Person A and Person B
 
+## How this goal runs Dot tests
+
+Codex sends each authorized test directly to Dot through the verified private Slack subscription with the prefix `CODEX-DOT-TEST` and a unique request ID. Record the ID and the expected result. After dispatch, keep the goal active and await Dot’s direct reply in the originating Codex chat. Continue independent work in the meantime. A delayed reply alone is neither a failed test nor a reason to resend or ask the owner to relay the prompt. Match the reply to its request, verify the evidence, update the plan, and continue. Ask the owner only when a test requires a new permission or an owner-only decision.
+
 ## Active goal additions — December 6
 
 The owner selected the following nine capability groups for the shared MCP. Track each through implementation, account-scoped exposure, documentation and acceptance.

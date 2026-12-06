@@ -5,6 +5,7 @@ from pathlib import Path
 import os
 import secrets
 import shutil
+import sqlite3
 from threading import RLock
 import subprocess
 import sys
@@ -153,8 +154,15 @@ class Workers:
 
     def _reconcile(self):
         now = time.monotonic()
-        deleting = self.accounts.deleting()
-        for ref, _ in self.accounts.list():
+        try:
+            deleting = self.accounts.deleting()
+            accounts = self.accounts.list()
+        except sqlite3.OperationalError as exc:
+            # A busy registry must not tear down healthy workers and their transfers.
+            if getattr(exc, 'sqlite_errorcode', 0) & 0xff in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                return
+            raise
+        for ref, _ in accounts:
             if ref in deleting:
                 try:
                     self._finish_delete(ref)

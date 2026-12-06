@@ -1,5 +1,7 @@
 """Exercise real process and filesystem boundaries with ten synthetic workers on Linux."""
 import os
+import sqlite3
+from unittest.mock import patch
 from pathlib import Path
 import sys
 import tempfile
@@ -49,6 +51,14 @@ time.sleep(60)
                 time.sleep(.05)
             else:
                 raise RuntimeError('Worker did not initialize: ' + key)
+        before_lock = dict(workers.running)
+        with accounts.connect() as locker:
+            locker.execute('BEGIN EXCLUSIVE')
+            with patch.object(accounts, 'connect', lambda: sqlite3.connect(accounts.database, timeout=0)):
+                workers.reconcile()
+            assert workers.running == before_lock
+        workers.reconcile()
+        assert workers.running == before_lock
         a = workers.running['person-a']
         peers = {key: workers.running[key] for key in SLOTS[1:]}
         assert len({w.token for w in workers.running.values()}) == len(SLOTS)

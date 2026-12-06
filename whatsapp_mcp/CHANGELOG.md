@@ -1,3 +1,7 @@
+## 0.0.91
+
+Add an optional WhatsApp-only metadata inventory to the hosted discovery connector.
+
 ## 0.0.90
 
 Add an opt-in, independently authenticated discovery listener for hosted Grok setup.

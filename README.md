@@ -369,3 +369,5 @@ The home dashboard bell opens a **Pending chat approvals** popup. Its badge coun
 **Settings → Active responder → GrokBot → Save** verifies the webhook and activates Grok after acceptance. Confirm **Revoke** to forget the webhook and return delivery to Dot.
 
 A separate Grok discovery credential on internal port 18122 supports only list_accounts and automation_list. See the [hosted Grok connector guide](docs/grok-bot-install.md).
+
+For a hosted Grok inventory rehearsal, call `automation_list({"scope":"whatsapp"})` through the discovery connector. An empty argument object still lists all backup summaries. The filtered view selects current account bindings or declared `whatsapp` / `whatsapp.*` capabilities. It returns account prefixes, required and optional dependencies, saved enabled state, structured trigger metadata and checkpoint revision. Null means unrecorded. The responder flag is reported only for an explicit boolean in `extensions.designated_invocation_responder`. The inventory grants no execution or restore access.

@@ -106,6 +106,35 @@ class AutomationLibrary:
         return all(ref in self.routes and current.get(ref) == generation
                    for ref, generation in bindings.items())
 
+    def whatsapp_inventory(self, tool_name):
+        """Project saved metadata in one snapshot, checking current account generations."""
+        items = []
+        with closing(self.accounts.connect()) as db, db:
+            db.execute('BEGIN')
+            current = dict(db.execute('SELECT ref,request_key FROM accounts WHERE ref NOT IN (SELECT ref FROM deleting)'))
+            rows = db.execute("""SELECT d.key,d.revision,d.bindings,d.definition,COALESCE(r.revision,0)
+                                 FROM dot_automations d LEFT JOIN automation_runtime r USING(key) ORDER BY d.key""")
+            for key, revision, bindings, definition, checkpoint_revision in rows:
+                bindings = json.loads(bindings)
+                if not self.visible(bindings, current):
+                    continue
+                doc = json.loads(definition)
+                dependencies = [{'capability': dep['capability'], 'required': dep['required']}
+                                for dep in doc['dependencies']]
+                capabilities = [dep['capability'].strip().lower() for dep in dependencies]
+                if not bindings and not any(c == 'whatsapp' or c.startswith('whatsapp.') for c in capabilities):
+                    continue
+                triggers = [{field: trigger.get(field) if isinstance(trigger.get(field), str) else None
+                             for field in ('kind','connector_ref','event_type','subscription_id','ical','timezone')}
+                            for trigger in doc['triggers']]
+                role = doc['extensions'].get('designated_invocation_responder')
+                items.append(dict(key=key, name=doc['name'], revision=revision,
+                                  accounts=[dict(account_ref=ref, tool_prefix=tool_name(ref,'')) for ref in sorted(bindings)],
+                                  intended_enabled=doc['intended_enabled'], dependencies=dependencies, triggers=triggers,
+                                  designated_invocation_responder=role if type(role) is bool else None,
+                                  checkpoint_revision=checkpoint_revision))
+        return {'content':[{'type':'text','text':json.dumps({'automations':items}, ensure_ascii=False)}]}
+
     def reserve_verified_invocation(self, key, ref, generation, chat, source_id, executor_token, epoch, *, source_event=None):
         """Internal only. The caller must have verified the source, freshness and scope."""
         with closing(self.accounts.connect()) as db, db:

@@ -60,3 +60,5 @@ At app startup, HA provisions a quoted compound reply route for an exact current
 The Grok webhook key field accepts the raw key or the copied Authorization: Bearer header. An invalid URL or key opens the settings form with a specific correction; paste both values again.
 
 A separate Grok discovery credential on internal port 18122 supports only list_accounts and automation_list. See the [hosted Grok connector guide](../docs/grok-bot-install.md).
+
+For a hosted Grok inventory rehearsal, call `automation_list({"scope":"whatsapp"})` through the discovery connector. An empty argument object still lists all backup summaries. The filtered view selects current account bindings or declared `whatsapp` / `whatsapp.*` capabilities. It returns account prefixes, required and optional dependencies, saved enabled state, structured trigger metadata and checkpoint revision. Null means unrecorded. The responder flag is reported only for an explicit boolean in `extensions.designated_invocation_responder`. The inventory grants no execution or restore access.

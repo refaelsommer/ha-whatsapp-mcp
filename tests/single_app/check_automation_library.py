@@ -32,6 +32,25 @@ class Handoff(unittest.TestCase):
             return json.loads(response['content'][0]['text'])
         return call
 
+    def test_discovery_inventory(self):
+        from cloud_catalog import DiscoveryCatalog
+        catalog = CloudCatalog([])
+        catalog.library = AutomationLibrary(self.accounts,[self.ref])
+        discovery = DiscoveryCatalog(catalog)
+        call = self.client(self.ref)
+        for key, accounts, cap in [('bound',[self.ref],'calendar'),('capability',[],'WhatsApp.read'),('other',[],'gmail')]:
+            doc = dict(self.document, accounts=accounts, dependencies=[dict(capability=cap, required=True)])
+            call('automation_save', key=key,revision=0,definition=doc)
+        raw = discovery.call_tool('automation_list', {'scope':'whatsapp'})['content'][0]['text']
+        entries = json.loads(raw)['automations']
+        self.assertEqual([item['key'] for item in entries], ['bound','capability'])
+        self.assertEqual(entries[0]['accounts'][0]['tool_prefix'], catalog.name(self.ref,''))
+        self.assertIsNone(entries[0]['designated_invocation_responder'])
+        self.assertNotIn(self.document['instructions'], raw)
+        self.assertNotIn('first-generation', raw)
+        with self.assertRaises(ValueError):
+            discovery.call_tool('automation_backup', {'key':'bound'})
+
     def test_scheduled_documentation_example_and_dependency_path(self):
         guide = (Path(__file__).resolve().parents[2] / 'docs/dot-automation-library.md').read_text()
         request = json.loads(guide.split('```json')[-1].split('```')[0])

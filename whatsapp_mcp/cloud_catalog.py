@@ -38,9 +38,14 @@ class DiscoveryCatalog:
 
     def list_tools(self):
         summary = next(tool for tool in AUTOMATION_TOOLS if tool['name']=='automation_list')
-        return deepcopy([ACCOUNT_LIST, summary])
+        tools = deepcopy([ACCOUNT_LIST, summary])
+        tools[1]['description'] += ' Pass scope=whatsapp for read-only binding, trigger and dependency inventory.'
+        tools[1]['inputSchema']['properties']['scope'] = {'type':'string','enum':['whatsapp']}
+        return tools
 
     def call_tool(self, name, arguments):
+        if name == 'automation_list' and arguments == {'scope':'whatsapp'}:
+            return self.catalog.library.whatsapp_inventory(self.catalog.name)
         if arguments != {} or name not in ('list_accounts','automation_list'):
             raise ValueError('Discovery operation unavailable')
         return self.catalog.call_tool(name, {})

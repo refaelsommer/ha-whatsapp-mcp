@@ -74,3 +74,23 @@ class GrokTrial:
                 self.active = None
                 return result
             raise ValueError('Trial operation unavailable')
+
+class GrokRuntime:
+    """Use Dot's live catalog and dispatcher under Grok's own bearer."""
+
+    def __init__(self, catalog):
+        self.catalog = catalog
+
+    def list_tools(self):
+        entries = deepcopy(self.catalog.list_tools())
+        for entry in entries:
+            if entry['name'].endswith('__invocation_start'):
+                entry['description'] += ' A newly accepted start returns the verified source_text.'
+        return entries
+
+    def call_tool(self, name, args):
+        context = include_trial_source.set(isinstance(name, str) and name.endswith('__invocation_start'))
+        try:
+            return self.catalog.call_tool(name, args)
+        finally:
+            include_trial_source.reset(context)

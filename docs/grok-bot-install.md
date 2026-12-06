@@ -59,3 +59,7 @@ The optional self-chat trial uses a separate bearer on the discovery endpoint. P
 ### Grok SELF trial source text (0.0.95)
 
 A newly accepted start on the dedicated trial connection returns `structuredContent.source_text` from the exact verified message version. Treat it as the user’s question. The trial has no general history reader. If the text is unavailable after an accepted start, cancel and release the owned lease. The first live trial verified start, cancellation and release. A final reply using this field still needs live verification.
+
+### Grok runtime access
+
+An operator can promote the separate Grok trial bearer by moving its verifier from `/data/grok-self-trial.sha256` to `/data/grok-runtime.sha256` and restarting the app. The runtime uses Dot’s live catalog, account bindings and permission checks. The discovery credential stays read-only. Moving the verifier back and restarting restores trial scope. Credential changes do not enable routines. Grok receives the verified source text on a newly accepted start.

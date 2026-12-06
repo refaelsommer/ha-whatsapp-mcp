@@ -109,7 +109,11 @@ def main():
                       for ref in workers.source_handlers}
         discovery = CloudServer(18122, discovery_key, DiscoveryCatalog(catalog, responders), host='0.0.0.0')
         verifier = root / 'grok-self-trial.sha256'
-        if verifier.exists():
+        runtime_verifier = root / 'grok-runtime.sha256'
+        if runtime_verifier.exists():
+            from grok_trial import GrokRuntime
+            discovery.extra_principal = (runtime_verifier.read_text().strip(), GrokRuntime(catalog))
+        elif verifier.exists():
             from grok_trial import GrokTrial, KEY
             from worker_policy import invocation_routes
             profile = workers.approvals.profile('person-a')

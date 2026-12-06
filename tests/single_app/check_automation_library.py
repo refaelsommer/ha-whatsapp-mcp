@@ -116,6 +116,24 @@ class Handoff(unittest.TestCase):
         # Reservation failure rolled back the new executor's lease claim too.
         self.assertFalse(reserve(*target, 'source-1', owner, 0)['may_execute'])
 
+    def test_start_requires_exact_fresh_private_source_before_lease(self):
+        from worker_signals import InvocationSourceSocket
+        from unittest.mock import Mock
+        from datetime import datetime, timezone
+        key = 'example'
+        call = self.client(self.ref)
+        call('automation_save', key=key, revision=0, definition=self.document)
+        library = AutomationLibrary(self.accounts, [self.ref])
+        sock = Mock()
+        stamp = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+        sock.recv.return_value = f'SOURCE1 new {stamp} fixture 123@g.us'.encode()
+        InvocationSourceSocket(sock, self.accounts, self.ref, 'first-generation').recv(256)
+        args = (key, self.ref, 'first-generation', '123@g.us', 'fixture')
+        with self.assertRaisesRegex(ValueError, 'Fresh invocation'):
+            library.reserve_verified_invocation(*args, 'a'*40, 0, source_event=('edit', stamp))
+        accepted = library.reserve_verified_invocation(*args, 'b'*40, 0, source_event=('new', stamp))
+        self.assertTrue(accepted['may_execute'])
+
     def test_finish_invocation_commits_checkpoint_and_evidence_together(self):
         key = 'example.invocation'
         call = self.client(self.ref)

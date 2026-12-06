@@ -104,7 +104,7 @@ class AutomationLibrary:
         return all(ref in self.routes and current.get(ref) == generation
                    for ref, generation in bindings.items())
 
-    def reserve_verified_invocation(self, key, ref, generation, chat, source_id, executor_token, epoch):
+    def reserve_verified_invocation(self, key, ref, generation, chat, source_id, executor_token, epoch, *, source_event=None):
         """Internal only. The caller must have verified the source, freshness and scope."""
         with closing(self.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
@@ -115,6 +115,15 @@ class AutomationLibrary:
             bindings = json.loads(row[1])
             if ref not in bindings or bindings[ref] != generation or not self.visible(bindings, current):
                 raise ValueError('Unavailable invocation account')
+            if source_event is not None:
+                kind, stamp = source_event
+                found = db.execute(
+                    "SELECT 1 FROM invocation_sources WHERE account=? AND generation=? AND chat=? AND message_id=? "
+                    "AND kind=? AND source_time=? AND observed BETWEEN unixepoch()-600 AND unixepoch() "
+                    "AND unixepoch(source_time) BETWEEN unixepoch()-600 AND unixepoch()",
+                    (ref, generation, chat, source_id, kind, stamp)).fetchone()
+                if found is None:
+                    raise ValueError('Fresh invocation source unavailable')
             action_key = invocation_action_key(ref, generation, chat, source_id)
             fence = dict(executor_token=executor_token, epoch=epoch)
             lease = self.state.call(db, 'automation_lease', key,

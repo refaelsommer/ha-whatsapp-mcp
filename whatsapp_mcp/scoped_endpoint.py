@@ -225,4 +225,5 @@ def configured_catalog(routes, profiles=None, approvals=None):
             from named_chats import bind
             endpoint = bind(endpoint, profiles[endpoint.ref], approvals)
         endpoints.append(endpoint)
-    return CloudCatalog(endpoints)
+    return CloudCatalog(endpoints, approvals.accounts if approvals else None,
+                        [r['ref'] for r in routes if 'url' not in r])

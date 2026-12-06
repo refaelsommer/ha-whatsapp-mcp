@@ -1,5 +1,7 @@
 """Expose explicitly bound account tools through a single MCP catalog."""
+from contextlib import closing
 from copy import deepcopy
+import json
 from dataclasses import dataclass
 import re
 from typing import Callable
@@ -21,8 +23,18 @@ class AccountEndpoint:
     call_tool: Callable
 
 
+ACCOUNT_LIST = {
+    'name': 'list_accounts',
+    'description': 'List account references, dashboard display names and routing prefixes for local accounts bound to this shared plugin.',
+    'inputSchema': {'type': 'object', 'properties': {}, 'additionalProperties': False},
+    'annotations': {'readOnlyHint': True},
+}
+
+
 class CloudCatalog:
-    def __init__(self, endpoints):
+    def __init__(self, endpoints, accounts=None, local_refs=()):
+        self.accounts = accounts
+        self.local_generations = {}
         self.library = None
         self.routes = {}
         self.endpoints = {}
@@ -34,6 +46,18 @@ class CloudCatalog:
                 if not isinstance(tool, str) or not re.fullmatch('[a-z][a-z0-9_]{0,49}', tool):
                     raise ValueError('Invalid tool binding')
                 self.routes[self.name(endpoint.ref, tool)] = endpoint, tool
+
+        if accounts is not None:
+            self.local_generations = {ref: accounts.generation(ref) for ref in local_refs if ref in self.endpoints}
+
+    def list_accounts(self):
+        with closing(self.accounts.connect()) as db:
+            rows = db.execute('SELECT ref, name, request_key FROM accounts WHERE ref NOT IN '
+                              '(SELECT ref FROM deleting) ORDER BY ref')
+            entries = [dict(account_ref=ref, display_name=name, tool_prefix=self.name(ref, ''))
+                       for ref, name, generation in rows if self.local_generations.get(ref) == generation]
+        result = {'accounts': entries}
+        return {'structuredContent': result, 'content': [{'type': 'text', 'text': json.dumps(result, ensure_ascii=False)}]}
 
     @staticmethod
     def name(ref, tool):
@@ -54,11 +78,17 @@ class CloudCatalog:
                 exposed['name'] = self.name(ref, original)
                 exposed['description'] = f'Account {ref}. ' + entry.get('description', '')
                 result.append(exposed)
+        if self.accounts is not None:
+            result.append(deepcopy(ACCOUNT_LIST))
         if self.library:
             result.extend(deepcopy(AUTOMATION_TOOLS))
         return result
 
     def call_tool(self, name, arguments):
+        if self.accounts is not None and name == ACCOUNT_LIST['name']:
+            if arguments != {}:
+                raise ValueError('list_accounts takes no arguments')
+            return self.list_accounts()
         if self.library and any(t['name'] == name for t in AUTOMATION_TOOLS):
             return self.library.call(name, arguments)
         if not isinstance(name, str) or name not in self.routes or not isinstance(arguments, dict):

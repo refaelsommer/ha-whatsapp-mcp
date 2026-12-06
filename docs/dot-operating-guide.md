@@ -10,7 +10,7 @@ account's token, aliases or approvals.
 For event-driven automations, [Set up and verify Slack wakes](dot-slack-trigger-setup.md). The runbook covers the HA publisher, the receiving subscription, a transport-only test and moving control to a new agent.
 
 1. In the authorized workspace, discover the private plugin connected to the shared tunnel. In the migrated installation its display name is **Person A Connectivity Pilot**. That single plugin serves both accounts. For another workspace, follow the [workspace setup runbook](cloud-account-migration.md).
-2. Select the account from the automation or authenticated invocation. Within the shared plugin, use its discovered account-qualified operation, for example `person_a__list_messages` or `person_b__list_messages`. Both appear under the same client namespace. Read each runtime schema before calling it. The operation name selects the account. Keep aliases, approvals, message IDs and job IDs with their originating account.
+2. Call the shared `list_accounts({})` tool. Match the saved account reference to its current display name and tool prefix. Select the account from the automation or authenticated invocation. Within the shared plugin, use its discovered account-qualified operation, for example `person_a__list_messages` or `person_b__list_messages`. Both appear under the same client namespace. Read each runtime schema before calling it. The operation name selects the account. Keep aliases, approvals, message IDs and job IDs with their originating account.
 
    Dot independently discovered 23 tools on December 5, 2026. Both accounts exposed `list_messages`, `message_context`, `group_info`, `typing`, `send_message`, `send_poll`, `send_media`, `drive_begin`, `drive_commit`, `drive_status` and `approve_invoked_chat`. Only Person A exposed `edit_message`. A newly paired account requires its own policy and published route. Treat any missing operation as unavailable. Discovery verifies the catalog. A completed operation requires its own result.
 3. On a Slack invocation, select the account in the event and keep its AUTO tag
@@ -24,6 +24,7 @@ For event-driven automations, [Set up and verify Slack wakes](dot-slack-trigger-
 
 | Task | Cloud operation and completion check |
 | --- | --- |
+| Find my connected account routes | Call shared `list_accounts({})` without an account prefix. Its `accounts` array contains `account_ref`, `display_name` and `tool_prefix`, for example `person-a`, `Example`, `person_a__`. Cross-check required tools with discovery. An account entry describes configured routing and does not establish WhatsApp login health. |
 | Read the invocation | Call `list_messages` for its approved chat. Match the triggering message ID. Use `message_context` with the same chat and ID only within the approved history scope. |
 | Identify a group | Call `group_info` for the approved group using its discovered address field. Keep results within the task. |
 | Reply | Use `typing` with `chat_jid` and boolean `on` when available. Call `send_message` with the approved recipient and text. For Person B include exactly those two fields and a nonempty `reply_to` from that chat, and start the text with 🤖. Clear typing when finished or abandoned. Record the send receipt. |

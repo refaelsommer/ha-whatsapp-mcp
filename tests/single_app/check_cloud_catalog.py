@@ -50,6 +50,28 @@ class Routing(unittest.TestCase):
         client.request.return_value = denied
         self.assertEqual(route.call_tool('get_media', args), denied)
 
+    def test_account_directory_is_local_scoped_and_generation_bound(self):
+        from tempfile import TemporaryDirectory
+        from accounts import Accounts
+        with TemporaryDirectory() as tmp:
+            accounts = Accounts(tmp)
+            a = accounts.add('Example א', 'one')
+            accounts.add('Unbound', 'two')
+            endpoint = AccountEndpoint(a, {'typing'}, lambda: [], Mock())
+            catalog = CloudCatalog([endpoint], accounts, [a])
+            self.assertIn('list_accounts', [tool['name'] for tool in catalog.list_tools()])
+            def entries():
+                return catalog.call_tool('list_accounts', {})['structuredContent']['accounts']
+            self.assertEqual(entries(), [dict(account_ref=a, display_name='Example א', tool_prefix='person_a__')])
+            with self.assertRaises(ValueError):
+                catalog.call_tool('list_accounts', {'account_ref': a})
+            accounts.begin_delete(a, 'one')
+            self.assertEqual(entries(), [])
+            accounts.finish_delete(a)
+            self.assertEqual(accounts.add('Replacement', 'three'), a)
+            self.assertEqual(entries(), [])
+            endpoint.call_tool.assert_not_called()
+
     def test_qualified_discovery_and_calls(self):
         calls = []
         def endpoint(ref, tools):

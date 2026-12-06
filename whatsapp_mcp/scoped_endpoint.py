@@ -1,4 +1,6 @@
 """Connect a shared catalog to an existing account's permission-enforcing endpoint."""
+import base64
+import binascii
 import http.client
 from ipaddress import ip_address
 import json
@@ -9,6 +11,30 @@ from urllib.parse import urlsplit
 from cloud_catalog import AccountEndpoint
 from worker_http import WorkerConnection
 from accounts import SLOTS
+
+
+def audio_document_response(result):
+    """Present an Ogg Opus WhatsApp document as playable MCP audio."""
+    if result.get('isError') or not isinstance(result.get('content'), list):
+        return result
+    content = []
+    for block in result['content']:
+        resource = block.get('resource') if isinstance(block, dict) and block.get('type') == 'resource' else None
+        if isinstance(resource, dict) and isinstance(resource.get('mimeType'), str):
+            mime = resource['mimeType'].partition(';')[0].strip().lower()
+            blob = resource.get('blob')
+            if mime == 'audio/ogg' and isinstance(blob, str):
+                try:
+                    header = base64.b64decode(blob, validate=True)
+                except (ValueError, binascii.Error):
+                    header = b''
+                if header.startswith(b'OggS\x00') and len(header) >= 28:
+                    start = 27 + header[26]
+                    if header[start:start + 8] == b'OpusHead':
+                        content.append({'type': 'audio', 'mimeType': 'audio/ogg', 'data': blob})
+                        continue
+        content.append(block)
+    return {**result, 'content': content}
 
 
 class ScopedClient:
@@ -85,8 +111,10 @@ class ScopedClient:
             if result.get('nextCursor') or not isinstance(result.get('tools'),list):
                 raise RuntimeError('Incomplete account catalog')
             return result['tools']
-        return AccountEndpoint(ref, frozenset(permitted), discover,
-            lambda name, args: self.request('tools/call', {'name':name,'arguments':args}))
+        def call(name, args):
+            result = self.request('tools/call', {'name':name,'arguments':args})
+            return audio_document_response(result) if name == 'get_media' else result
+        return AccountEndpoint(ref, frozenset(permitted), discover, call)
 
 
 class NativeScopedClient(ScopedClient):

@@ -810,7 +810,7 @@ private even though these tools do not send messages.
 
 `get_media` requires an explicitly approved `chat_jid` and `message_id`. It returns
 MCP content rather than a structured file job: image/sticker content as an image,
-audio as audio, and documents/other files as an embedded resource. Save/decode the
+audio as audio, and documents/other files as an embedded resource. From combined app 0.0.32, an audio/ogg document with an Opus header also returns an MCP audio block. Transcription requires an agent that can process that audio. Save/decode the
 actual binary content and verify expected size/hash; a `whatsapp://media/...`
 resource identifier is not a public download URL. Message-text permission does
 not imply attachment permission. Do not infer large-file viability from a small

@@ -1,3 +1,7 @@
+## 0.0.32
+
+- Return Ogg Opus documents as MCP audio for transcription through the shared plugin.
+
 ## 0.0.31
 
 - Retry account registry scans after SQLite lock contention while keeping active workers and transfers running.

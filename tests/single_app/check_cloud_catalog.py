@@ -1,4 +1,6 @@
 from pathlib import Path
+import base64
+from unittest.mock import Mock
 import sys
 import unittest
 
@@ -7,6 +9,21 @@ from cloud_catalog import AccountEndpoint, CloudCatalog
 
 
 class Routing(unittest.TestCase):
+    def test_audio_document_through_shared_route(self):
+        from scoped_endpoint import NativeScopedClient
+        client = NativeScopedClient('person-a', 'fixture')
+        header = b'OggS' + bytes(22) + bytes([1, 19]) + b'OpusHead' + bytes(11)
+        blob = base64.b64encode(header).decode()
+        args = {'chat_jid': 'fixture', 'message_id': 'attachment'}
+        resource = {'type': 'resource', 'resource': {'mimeType': 'audio/ogg', 'blob': blob}}
+        client.request = Mock(return_value={'content': [resource]})
+        route = CloudCatalog([client.endpoint('person-a', ['get_media'])])
+        result = route.call_tool('person_a__get_media', args)
+        self.assertEqual(result['content'], [{'type': 'audio', 'mimeType': 'audio/ogg', 'data': blob}])
+        client.request.assert_called_once_with('tools/call', {'name': 'get_media', 'arguments': args})
+        resource['resource']['blob'] = 'invalid'
+        self.assertEqual(route.call_tool('person_a__get_media', args)['content'], [resource])
+
     def test_qualified_discovery_and_calls(self):
         calls = []
         def endpoint(ref, tools):

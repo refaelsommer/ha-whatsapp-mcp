@@ -1,3 +1,7 @@
+## 0.0.77
+
+- Attach an opaque source reference to unambiguous Slack invocation signals and accept it in invocation_start. Report HA listener arrival separately from processing.
+
 ## 0.0.76
 
 - Align Refresh list and All accounts in a wrapping toolbar with equal button heights and a 12 px gap.

@@ -27,14 +27,21 @@ def valid_webhook(url):
             and re.fullmatch(r"/services/[A-Za-z0-9]+/[A-Za-z0-9]+/[A-Za-z0-9_-]+", u.path)
             and not u.query and not u.fragment)
 
-def post_signal(url, text, bot_token="", channel=""):
+def post_signal(url, text, bot_token="", channel="", event_ref=None):
     if text not in ("DOT-HA-TEST", "DOT-WA-ACTIVITY") and not re.fullmatch(r"DOT-WA-(?:ACTIVITY |INVOKE (?:[A-Z][A-Z0-9_-]{0,31} )?)[A-Z][A-Z0-9_-]{0,31}(?:,[A-Z][A-Z0-9_-]{0,31}){0,199}", text):
         raise ValueError("Signal text not permitted")
+    payload = {"text": text}
+    if event_ref is not None:
+        if not text.startswith("DOT-WA-INVOKE ") or not re.fullmatch(r'[a-f0-9]{32}', event_ref):
+            raise ValueError("Invalid invocation reference")
+        payload["blocks"] = [
+            {"type":"section","text":{"type":"plain_text","text":text}},
+            {"type":"context","elements":[{"type":"plain_text","text":"event_ref="+event_ref}]}]
     if bot_token:
         if not bot_token.startswith("xoxb-") or not re.fullmatch(r"[CG][A-Z0-9]+", channel):
             raise ValueError("Invalid bot configuration")
         req = urllib.request.Request("https://slack.com/api/chat.postMessage",
-            data=json.dumps({"channel": channel, "text": text}).encode(),
+            data=json.dumps(dict(payload, channel=channel)).encode(),
             headers={"Content-Type":"application/json", "Authorization":"Bearer "+bot_token})
         with OPENER.open(req, timeout=8) as response:
             result = json.loads(response.read(8192))
@@ -47,7 +54,7 @@ def post_signal(url, text, bot_token="", channel=""):
         return
     if not valid_webhook(url):
         raise ValueError("Invalid Slack webhook")
-    req = urllib.request.Request(url, data=json.dumps({"text": text}).encode(),
+    req = urllib.request.Request(url, data=json.dumps(payload).encode(),
                                  headers={"Content-Type": "application/json"})
     with OPENER.open(req, timeout=8) as response:
         if response.status != 200 or response.read(32).strip() != b"ok":
@@ -231,7 +238,10 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
             try:
                 batch = sorted(invocations)[:200]
                 labels = sorted({registry.register(event.decode("ascii")[7:]) for event in batch})
-                post_signal(url, "DOT-WA-INVOKE " + ((account_label + " ") if account_label else "") + ",".join(labels), bot_token, channel)
+                marker = "DOT-WA-INVOKE " + ((account_label + " ") if account_label else "") + ",".join(labels)
+                from worker_signals import InvocationSourceSocket
+                event_ref = event_socket.reference_for(batch) if isinstance(event_socket, InvocationSourceSocket) else None
+                post_signal(url, marker, bot_token, channel, event_ref)
                 if hasattr(event_socket, 'delivery_result'):
                     event_socket.delivery_result(batch, False)
                 uncertain.difference_update(batch)

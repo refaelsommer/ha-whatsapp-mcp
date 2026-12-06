@@ -1144,3 +1144,11 @@ An existing account-qualified group ID and a name-based alias can have different
 For reactions under a standing Write grant, call the account-qualified `write_approved_chat` with `{"alias":"<resolved alias>","operation":"react","arguments":{"message_id":"<verified message ID>","emoji":"👍"}}`.
 
 For new compound invocations, start returns `state: preparing` with `ack: null`. Typing and the configured 🤔 reaction indicate preparation. Continue to finish with the final answer; never send a separate thinking message.
+
+### Starting from a Slack event reference
+
+The native publisher keeps the original Slack marker text and subscription filters. When it has one chat and one fresh source, its Slack context block contains plain text `event_ref=<32 lowercase hex characters>`. Clients receiving only the marker text, ambiguous batches, and older senders use the existing verified-source flow. No additional Slack history request is necessary.
+
+For an already authorized invocation on a configured compound route, take the reference only from the verified publisher's actual Slack event. Pass it to that account's `invocation_start` with `epoch: 0`, a securely generated private executor token, and `language` (`en` or `he`). Omit both `chat_jid` and `message_id` in reference mode. The reference expires within ten minutes, is specific to the account generation and source version, and confers no authority. HA checks the source, current send scope, participant grant where applicable, lease and action journal. Retain client-side checks required by the saved task. When source text or language is needed, fetch only the authorized exact context. Language is still required for protocol compatibility; start sends no localized placeholder.
+
+A newly accepted reference-based start returns `chat_jid`, `message_id`, the claimed `epoch`, `state: preparing` and `ack: null`. Use those identifiers and the same executor token for finish. A duplicate/reconciliation response is not a new reservation. After an uncertain call reconcile the original action. Never switch input modes to retry a possibly dispatched reply. Compare client dispatch UTC with `timings.ha_listener_received_utc_ms`; separate clock offsets and network transit from handler processing.

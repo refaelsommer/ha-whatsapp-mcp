@@ -4,6 +4,7 @@ from pathlib import Path
 import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import time
 
 
 from automation_library import DefinitionError
@@ -51,6 +52,7 @@ class Handler(BaseHTTPRequestHandler):
         self.respond(405)
 
     def do_POST(self):
+        received_ms = time.time_ns() // 1_000_000
         if self.path != '/mcp':
             return self.respond(404)
         if self.headers.get('Origin') is not None:
@@ -94,6 +96,11 @@ class Handler(BaseHTTPRequestHandler):
                 result = {'tools': catalog.list_tools()}
             elif method == 'tools/call':
                 result = catalog.call_tool(params.get('name'), params.get('arguments', {}))
+                if str(params.get('name','')).endswith('__invocation_start'):
+                    value = result.get('structuredContent', {})
+                    if 'timings' in value:
+                        value['timings']['ha_listener_received_utc_ms'] = received_ms
+                        result['content'] = [{'type':'text','text':json.dumps(value)}]
             else:
                 return error(-32601, 'Method not found')
         except DefinitionError as exc:

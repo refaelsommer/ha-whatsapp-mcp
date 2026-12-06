@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import socket
 import sqlite3
 from threading import Event, Thread
@@ -38,6 +39,7 @@ class InvocationSourceSocket:
         self.sock = sock
         self.on_source = on_source
         self.pending_sources = {}
+        self.pending_refs = {}
         self.accounts = accounts
         self.ref = ref
         self.generation = generation
@@ -47,6 +49,9 @@ class InvocationSourceSocket:
                        'source_time TEXT, observed INTEGER, PRIMARY KEY '
                        '(account,generation,chat,message_id,kind,source_time))')
 
+            db.execute('CREATE TABLE IF NOT EXISTS invocation_event_refs ('
+                       'ref TEXT PRIMARY KEY,account TEXT,generation TEXT,chat TEXT,message_id TEXT,'
+                       'kind TEXT,source_time TEXT,observed INTEGER)')
             db.execute('CREATE TABLE IF NOT EXISTS participant_sources (account TEXT,generation TEXT,chat TEXT,'
                        'message_id TEXT,kind TEXT,source_time TEXT,grant_id TEXT,'
                        'PRIMARY KEY(account,generation,chat,message_id,kind,source_time))')
@@ -89,9 +94,17 @@ class InvocationSourceSocket:
                            'SELECT ref, request_key, ?, ?, ?, ?, ? FROM accounts '
                            'WHERE ref=? AND request_key=? AND ref NOT IN (SELECT ref FROM deleting)',
                            (chat, message_id, kind, stamp, now, self.ref, self.generation)).rowcount
+                if inserted:
+                    event_ref = secrets.token_hex(16)
+                    db.execute('DELETE FROM invocation_event_refs WHERE observed < ?', (now-600,))
+                    db.execute('INSERT INTO invocation_event_refs VALUES(?,?,?,?,?,?,?,?)',
+                               (event_ref,self.ref,self.generation,chat,message_id,kind,stamp,now))
         except sqlite3.Error:
             print('Invocation source recording unavailable', flush=True)
             return b''
+        if inserted:
+            self.pending_refs = {k:v for k,v in self.pending_refs.items() if v[1]>=now-600}
+            self.pending_refs[event_ref] = (chat, now)
         if inserted and self.on_source:
             # Match a batched Slack rejection only to fresh sources from this publisher.
             self.pending_sources = {key: ts for key, ts in self.pending_sources.items() if ts >= now-600}
@@ -99,8 +112,18 @@ class InvocationSourceSocket:
             self.on_source(chat, message_id)
         return ('INVOKE:' + chat).encode('ascii') if delegated else b''
 
+    def reference_for(self, batch):
+        if len(batch) == 1:
+            chat = batch[0].decode('ascii')[7:]
+            refs = [key for key,(target,stamp) in self.pending_refs.items()
+                    if target == chat and stamp >= datetime.now(timezone.utc).timestamp()-600]
+            if len(refs) == 1:
+                return refs[0]
+        return None
+
     def delivery_result(self, batch, rejected):
         chats = {event.decode('ascii')[7:] for event in batch}
+        self.pending_refs = {k:v for k,v in self.pending_refs.items() if v[0] not in chats}
         for chat, mid in list(self.pending_sources):
             if chat in chats:
                 del self.pending_sources[(chat,mid)]

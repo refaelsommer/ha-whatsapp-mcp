@@ -38,3 +38,5 @@ Chat permissions → Approved includes earlier account-policy chat operations an
 Search Pending or Approved by chat, account or permission. On an approved row, select Revoke, review the account and chat in the popup, then confirm or cancel.
 
 Dashboard lists filter as you type. Use the × inside the search field to show the full list again.
+
+Version 0.0.77 supports an optional opaque Slack event reference in invocation_start. The original marker and exact-source invocation flow remain supported. See the Dot operating guide for the request and timing fields.

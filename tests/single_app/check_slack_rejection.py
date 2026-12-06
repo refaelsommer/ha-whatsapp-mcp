@@ -34,6 +34,20 @@ class SlackOutcomeTests(TestCase):
                              account_label='PERSON_A', registry_path=Path(directory)/'registry.json')
         return [c.args for c in receiver.delivery_result.call_args_list if c.args[0]]
 
+    def test_reference_keeps_marker_and_has_no_private_source_fields(self):
+        import json
+        marker = 'DOT-WA-INVOKE PERSONAL_A SELF'
+        ref = 'a' * 32
+        with patch.object(slack_signal.OPENER, 'open') as opened:
+            opened.return_value.__enter__.return_value.status = 200
+            opened.return_value.__enter__.return_value.read.return_value = b'{"ok":true}'
+            slack_signal.post_signal('', marker, 'xoxb-fixture', 'C123', ref)
+            payload = json.loads(opened.call_args.args[0].data)
+            self.assertEqual(payload['text'],marker)
+            self.assertEqual(payload['blocks'][1]['elements'][0]['text'],'event_ref='+ref)
+            with self.assertRaises(ValueError):
+                slack_signal.post_signal('', marker, 'xoxb-fixture', 'C123', 'not-an-event-ref')
+
     def test_permanent_rejection(self):
         self.assertIn(([b'INVOKE:1@g.us'], True), self.exercise([slack_signal.SlackRejected()]))
 

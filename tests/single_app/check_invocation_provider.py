@@ -167,7 +167,10 @@ class InvocationProviderTests(unittest.TestCase):
             sock = Mock()
             now = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
             sock.recv.return_value = f'SOURCE1 new {now} source {chat}'.encode()
-            InvocationSourceSocket(sock,accounts,ref,'generation').recv(256)
+            receiver = InvocationSourceSocket(sock,accounts,ref,'generation')
+            receiver.recv(256)
+            event_ref = receiver.reference_for([('INVOKE:'+chat).encode()])
+            self.assertRegex(event_ref, r'^[0-9a-f]{32}$')
             args = dict(chat_jid=chat,message_id='source',executor_token='a'*40,epoch=0)
             with patch('scoped_invocation.subprocess.run', return_value=SimpleNamespace(returncode=0,stdout='{"verified":true,"later_message":false}')):
                 handlers[ref](chat, 'source').join(5)
@@ -194,11 +197,20 @@ class InvocationProviderTests(unittest.TestCase):
                 library.call('automation_lease', dict(key='example', operation='release',
                              executor_token=args['executor_token'], epoch=lease['epoch']))
                 args['epoch'] = 0
-                start = catalog.call_tool('person_a__invocation_start',dict(args,language='en'))['structuredContent']
+                fast = dict(executor_token=args['executor_token'],epoch=0,language='en',event_ref=event_ref)
+                with self.assertRaises(ValueError):
+                    catalog.call_tool('person_a__invocation_start', dict(fast,event_ref='0'*32))
+                with self.assertRaises(ValueError):
+                    catalog.call_tool('person_a__invocation_start', dict(fast,message_id='source'))
+                start = catalog.call_tool('person_a__invocation_start',fast)['structuredContent']
                 self.assertGreater(start['epoch'], lease['epoch'])
+                self.assertEqual((start['chat_jid'],start['message_id']), (chat,'source'))
+                replay = catalog.call_tool('person_a__invocation_start',dict(args,epoch=start['epoch'],language='en'))['structuredContent']
+                self.assertEqual(start['action'],replay['action'])
+                self.assertNotIn('timings',replay)
                 self.assertIsNone(start['ack'])
                 self.assertEqual(start['reactions'], {'🤔':'accepted'})
-                self.assertEqual(set(start['timings']), {'server_received_utc_ms', 'source_verified_utc_ms', 'scope_verified_utc_ms',
+                self.assertEqual(set(start['timings']), {'handler_entered_utc_ms','server_received_utc_ms', 'source_verified_utc_ms', 'scope_verified_utc_ms',
                                                         'action_reserved_utc_ms', 'typing_accepted_utc_ms'})
                 self.assertLessEqual(start['timings']['scope_verified_utc_ms'], start['timings']['typing_accepted_utc_ms'])
                 other = accounts.add('Second','second-generation')

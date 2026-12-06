@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import time
 
 from accounts import SLOTS
 from automation_library import FENCE, OBJECT, REVISION, invocation_action_key, tool, validate
@@ -23,6 +24,12 @@ TOOLS = [
          {**COMMON, 'text': {'type':'string','minLength':2,'maxLength':4096},
           'checkpoint_revision': REVISION, 'checkpoint': OBJECT}),
 ]
+
+start_schema = TOOLS[0]['inputSchema']
+start_schema['properties']['event_ref'] = dict(type='string',pattern='^[0-9a-f]{32}$',
+    description='Exact source from the trusted Slack invocation context block. Supply this instead of both chat_jid and message_id.')
+for field in ('chat_jid','message_id'):
+    start_schema['required'].remove(field)
 
 PERMISSIONS = 'account_permissions'
 PERMISSION_TOOL = tool(PERMISSIONS, 'Read the current outgoing roles for the verified requesting account during an active invocation.',
@@ -156,7 +163,22 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
             return endpoint.call_tool(name,args)
         schema = (PERMISSION_TOOL if name == PERMISSIONS else TOOLS[0 if name == START else 1])['inputSchema']
         validate(args,schema,'invocation')
-        chat, mid = args['chat_jid'],args['message_id']
+        entered = time.time_ns() // 1_000_000
+        exact_event = None
+        if name == START and 'event_ref' in args:
+            if 'chat_jid' in args or 'message_id' in args:
+                raise ValueError('Choose one invocation source')
+            with closing(approvals.accounts.connect()) as db:
+                exact_event = db.execute('SELECT chat,message_id,kind,source_time FROM invocation_event_refs '
+                    'WHERE ref=? AND account=? AND generation=? AND observed BETWEEN unixepoch()-600 AND unixepoch()',
+                    (args['event_ref'],ref,generation)).fetchone()
+            if not exact_event:
+                raise ValueError('Fresh invocation unavailable')
+            chat,mid = exact_event[:2]
+        else:
+            if 'chat_jid' not in args or 'message_id' not in args:
+                raise ValueError('Exact invocation source required')
+            chat,mid = args['chat_jid'],args['message_id']
         if chat not in scope or not re.fullmatch('[A-Za-z0-9_-]{1,128}',mid):
             raise ValueError('Invocation outside approved route')
         rules = scope[chat]
@@ -194,9 +216,15 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
                                        args['checkpoint_revision'],args['checkpoint'])
                 return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
         event, verify = source_verifier(chat, mid)
+        if exact_event and exact_event[2:] != event[:2]:
+            raise ValueError('Fresh invocation unavailable')
         if name == START:
             value = session.start(*target,event[:2],args['executor_token'],args['epoch'],args['language'],
                                   rules['editable'],rules['quote_required'],verify)
+            if 'timings' in value:
+                value['timings']['handler_entered_utc_ms'] = entered
+                if exact_event:
+                    value.update(chat_jid=chat,message_id=mid)
         else:
             value = session.finish(*target,args['executor_token'],args['epoch'],args['text'],
                                    args['checkpoint_revision'],args['checkpoint'],verify)

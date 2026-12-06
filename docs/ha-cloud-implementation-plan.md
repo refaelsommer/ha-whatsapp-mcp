@@ -6,11 +6,11 @@ Home Assistant is running combined app 0.0.31. Both accounts were logged in afte
 
 | Capability | Person A | Person B |
 | --- | --- | --- |
-| Image attachment and OCR | Exact image text verified by Dot | Awaiting approved self-chat test receipts |
-| Audio attachment and transcription | Audio document delivered; transcription pending | Awaiting approved self-chat test receipts |
-| Emoji reaction read | Tool exposed for a single test message; returned emoji pending | No live read fixture activated |
-| Add an emoji reaction | Provisioning and native tests passed; live owner grant pending | Provisioning and native tests passed; no live grant |
-| Opt-in transfer notice | Same-message edits verified; first transfer showed delivery. Second upload reached 100% at Google but HA delivery was interrupted | No live progress grant or result |
+| Image attachment and OCR | Exact image text verified by Dot | Live test waived by owner |
+| Audio attachment and transcription | Dot retrieved the 20,329-byte audio/ogg document at 01:38:53 UTC as a file resource. Transcription failed; no words verified | Live test waived by owner |
+| Emoji reaction read | At 01:38:46 UTC the approved image returned an empty reaction list. Positive emoji readback remains unverified | Live test waived by owner |
+| Add an emoji reaction | Provisioning and native tests passed; live owner grant pending | Live test waived by owner |
+| Opt-in transfer notice | Same-message edits verified; first transfer showed delivery. Second upload reached 100% at Google but HA delivery was interrupted | Live test waived by owner |
 | Drive and HA cleanup | Successful staged test objects independently checked. The interrupted demonstration has no delivery receipt and remains under review | Successful 100 MB staged object independently checked |
 
 The December 6 read/progress pilot expires at 01:38:58 UTC. Deployment does not renew this window. Posting the remaining acceptance results or separately authorizing a reaction write does not authorize a third document send.

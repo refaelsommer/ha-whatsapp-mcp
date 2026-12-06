@@ -85,6 +85,22 @@ class AttachmentPolicy(unittest.TestCase):
             with self.assertRaises(ValueError):
                 compile_grant(dict(args, **change))
 
+    def test_identity_reads_require_explicit_approved_targets(self):
+        jid = '15550123@s.whatsapp.net'
+        group = '123@g.us'
+        source = dict(self.source, arguments=dict(chat_jid=[jid, group],limit=[5]))
+        profile = dict(policy=json.dumps(dict(grants=[source])))
+        def compile_grants(**reads):
+            return json.loads(native_policy(dict(profile, identity_reads=reads)))['grants'][1:]
+        grants = compile_grants(contact_info=[jid], check_number=[jid], get_profile_picture=[group],
+                                resolve_chat_reference=[group])
+        self.assertEqual([g['arguments'] for g in grants], [
+            {'jid':[jid]}, {'phones':[['+15550123']]}, {'jid':[group], 'preview':[True]}, {'chat_ref':[group]}])
+        for reads in ({'check_number':[group]}, {'contact_info':[group]}, {'get_profile_picture':['foreign']},
+                      {'resolve_chat_reference':['unverified']}, {'unknown':[jid]}):
+            with self.assertRaises(ValueError):
+                compile_grants(**reads)
+
     def test_paired_fixtures_keep_one_chat_and_one_window(self):
         fixture = dict(chat_jid='one', message_ids=['photo','audio'], starts_at='2026-12-06T00:01:00Z',
                        expires_at='2026-12-06T00:30:00Z')

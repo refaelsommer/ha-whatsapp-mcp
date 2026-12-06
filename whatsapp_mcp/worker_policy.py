@@ -23,7 +23,7 @@ def parse_profiles(raw):
     for ref, profile in profiles.items():
         if (not isinstance(profile, dict) or not {'token', 'policy'} <= profile.keys()
                 or profile.keys() - {'token', 'policy', 'reaction_chats', 'send_recipients', 'signal', 'media',
-                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats', 'attachment_fixture', 'self_attachment_fixture', 'reaction_fixture', 'reaction_write_fixture', 'named_read_grants', 'notice_edit_key', 'notice_fixture', 'reaction_reads', 'poll_results_fixture', 'forward_fixture', 'archive_queries'}):
+                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats', 'attachment_fixture', 'self_attachment_fixture', 'reaction_fixture', 'reaction_write_fixture', 'named_read_grants', 'notice_edit_key', 'notice_fixture', 'reaction_reads', 'poll_results_fixture', 'forward_fixture', 'archive_queries', 'identity_reads'}):
             raise ValueError('Invalid worker policy fields')
         token, policy = profile['token'], profile['policy']
         if (not isinstance(token, str) or not re.fullmatch('[A-Za-z0-9_-]{32,512}', token)
@@ -166,6 +166,35 @@ def reaction_policy(profile):
 
 def native_policy(profile):
     raw = reaction_policy(profile)
+    if 'identity_reads' in profile:
+        manifest = json.loads(raw)
+        selections = profile['identity_reads']
+        supported = {'contact_info', 'get_profile_picture', 'check_number', 'resolve_chat_reference'}
+        if not isinstance(selections, dict) or not selections or selections.keys() - supported:
+            raise ValueError('Expected explicit identity read operations')
+        sources = [g for g in manifest['grants'] if g['tool'] == 'list_messages']
+        if (len(sources) != 1 or sources[0].get('argument_scope') != 'constrained'
+                or set(sources[0].get('arguments', {})) != {'chat_jid', 'limit'}):
+            raise ValueError('Identity reads require a bounded archive source')
+        for tool, jids in selections.items():
+            if (not isinstance(jids, list) or not 1 <= len(jids) <= 256
+                    or not all(isinstance(jid, str) and jid in sources[0]['arguments']['chat_jid'] for jid in jids)
+                    or any(g['tool'] == tool for g in manifest['grants'])):
+                raise ValueError('Invalid identity read targets')
+            if tool == 'check_number':
+                if not all(re.fullmatch(r'[1-9][0-9]{1,14}@s\.whatsapp\.net', jid) for jid in jids):
+                    raise ValueError('Number checks require exact international phone JIDs')
+                arguments = {'phones': [['+' + jid.split('@')[0]] for jid in jids]}
+            elif tool == 'resolve_chat_reference':
+                arguments = {'chat_ref': jids}
+            else:
+                if tool == 'contact_info' and not all(re.fullmatch(r'[0-9]+@(?:lid|s\.whatsapp\.net)', jid) for jid in jids):
+                    raise ValueError('Contact details require exact private JIDs')
+                arguments = {'jid': jids}
+                if tool == 'get_profile_picture':
+                    arguments['preview'] = [True]
+            manifest['grants'].append(dict(sources[0], tool=tool, arguments=arguments))
+        raw = json.dumps(manifest, separators=(',', ':'))
     if 'archive_queries' in profile:
         manifest = json.loads(raw)
         requests = profile['archive_queries']

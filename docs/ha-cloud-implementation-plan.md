@@ -13,11 +13,11 @@ The owner selected the following nine capability groups for the shared MCP. Trac
 | 1 | Forward an existing message | `forward_message` | Exact source/message/destination provisioning tested; live activation pending |
 | 2 | Read poll results | `poll_results` | Exact-poll worker provisioning tested; live activation pending |
 | 3 | Delete a message | `delete_message` | Pending |
-| 6 | List chats and resolve a chat reference | `list_chats`, `resolve_chat_reference` | Allowlisted archive listing implemented in source; reference resolution and live exposure pending |
+| 6 | List chats and resolve a chat reference | `list_chats`, `resolve_chat_reference` | Allowlisted archive listing implemented in source; exact chat-reference provisioning tested; live exposure pending |
 | 7 | Search messages and read recent messages across approved chats | `search_messages`, `recent_messages` | Native per-chat query scopes tested; live configuration pending |
 | 8 | Fetch older history | `fetch_older_messages` | Explicit source, count and wait provisioning tested; live activation pending |
-| 9 | Search contacts, inspect a contact and check a number | `search_contacts`, `contact_info`, `check_number` | Contact-search result filtering tested; live configuration pending |
-| 10 | Retrieve a profile picture | `get_profile_picture` | Pending |
+| 9 | Search contacts, inspect a contact and check a number | `search_contacts`, `contact_info`, `check_number` | Contact-search filtering, private contact details and number scopes tested; live configuration pending |
+| 10 | Retrieve a profile picture | `get_profile_picture` | Approved-target thumbnail scope tested; full-size access and live activation pending |
 | 11 | Send a location or contact card | `send_location`, `send_contact` | Pending |
 
 The nine groups contain 14 tools. The pinned native cloud harness passed on December 6 using synthetic account fixtures. Its suites cover forwarding source and destination checks, poll-result access, message mutations, directory and identity reads, archive search and paging, history reads, and scoped contact/location sends. No live grants were changed by this test. Production route configuration and Dot discovery remain pending.

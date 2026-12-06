@@ -1028,3 +1028,13 @@ takes lists of permitted `chat_jid`, `count` and `wait_seconds` values. Each
 count must be approved by the archive source grant. The wrapper restricts waits
 to 1–30 seconds. Calling the native tool asks the paired device for older
 history. A timeout does not establish that there are no older messages.
+
+### Scoped identity reads
+
+In the combined worker source, `identity_reads` maps each selected operation
+to an explicit list of identities from that account's active archive-read grant.
+For `contact_info`, supply an approved private `jid`. For `check_number`, supply
+`phones` as a one-element array containing the approved international number
+with a leading plus. For `get_profile_picture`, supply the approved `jid` and
+`preview: true`. For `resolve_chat_reference`, supply the exact approved
+`chat_ref`. Each operation requires its own configured shared route.

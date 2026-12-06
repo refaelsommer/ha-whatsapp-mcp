@@ -1,0 +1,69 @@
+"""Owner decisions for shared clients, indexed by account generation and exact chat."""
+from contextlib import closing
+from html import escape
+import secrets
+
+OPERATIONS = ('read', 'send_text')
+LABELS = {'read': 'Read recent messages', 'send_text': 'Send text messages'}
+
+
+def initialize(accounts):
+    with closing(accounts.connect()) as db, db:
+        db.execute('DROP TABLE IF EXISTS dot_tokens')
+        db.execute('''CREATE TABLE IF NOT EXISTS shared_chat_permissions (
+            id TEXT PRIMARY KEY, account TEXT, generation TEXT REFERENCES accounts(request_key) ON DELETE CASCADE, alias TEXT, label TEXT,
+            operation TEXT, state TEXT, updated INTEGER,
+            UNIQUE(account,generation,alias,operation))''')
+
+
+def request(accounts, binding, label, operations):
+    if (not isinstance(operations, list) or not 1 <= len(operations) <= 2
+            or any(op not in OPERATIONS for op in operations) or len(set(operations)) != len(operations)):
+        raise ValueError('Invalid permission request')
+    states = {}
+    with closing(accounts.connect()) as db, db:
+        db.execute('BEGIN IMMEDIATE')
+        for op in operations:
+            db.execute("""INSERT INTO shared_chat_permissions VALUES(?,?,?,?,?,?,'pending',unixepoch())
+                ON CONFLICT(account,generation,alias,operation) DO NOTHING""",
+                       (secrets.token_hex(16), *binding, label, op))
+            states[op] = state(db, binding, op)
+    return states
+
+
+def state(db, binding, op):
+    row = db.execute('SELECT state FROM shared_chat_permissions WHERE account=? AND generation=? AND alias=? AND operation=?',
+                     (*binding, op)).fetchone()
+    return row[0] if row else None
+
+
+def decide(accounts, key, action):
+    transitions = {'approve': ('pending','approved'), 'decline': ('pending','declined'),
+                   'revoke': ('approved','revoked'), 'reopen': ('revoked','pending'),
+                   'reconsider': ('declined','pending')}
+    before, after = transitions[action]
+    with closing(accounts.connect()) as db, db:
+        changed = db.execute('''UPDATE shared_chat_permissions SET state=?,updated=unixepoch()
+            WHERE id=? AND state=? AND EXISTS (SELECT 1 FROM accounts a WHERE a.ref=account
+            AND a.request_key=generation AND a.ref NOT IN (SELECT ref FROM deleting))''',
+                             (after, key, before)).rowcount
+        if changed != 1:
+            raise ValueError('Request unavailable')
+
+
+def panel(server, tr):
+    with closing(server.accounts.connect()) as db:
+        rows = db.execute('''SELECT p.id,a.name,p.label,p.operation,p.state FROM shared_chat_permissions p
+            JOIN accounts a ON a.ref=p.account AND a.request_key=p.generation
+            WHERE a.ref NOT IN (SELECT ref FROM deleting)
+            ORDER BY CASE state WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END, updated DESC''').fetchall()
+    cards = []
+    for key, account, label, operation, status in rows:
+        actions = {'pending': [('approve','Approve'),('decline','Decline')], 'approved':[('revoke','Revoke')],
+                   'declined':[('reconsider','Review again')], 'revoked':[('reopen','Review again')]}[status]
+        buttons = ''.join(f'<form method="post" action="chat-access-{action}"><input type="hidden" name="grant" value="{escape(key)}">'
+                          f'<input type="hidden" name="token" value="{escape(server.form_token)}"><button>{tr(title)}</button></form>'
+                          for action,title in actions)
+        cards.append(f'<article class="panel"><h2>{escape(label)}</h2><p>{escape(account)} · {tr("Shared connection · Dot and Codex")}</p>'
+                     f'<strong>{tr(LABELS[operation])}</strong><p>{tr(status.capitalize())}</p>{buttons}</article>')
+    return ''.join(cards) or f'<p>{tr("No shared chat permission requests.")}</p>'

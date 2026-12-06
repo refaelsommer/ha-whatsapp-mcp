@@ -39,7 +39,7 @@ jobs:
       - run: python3 tests/single_app/check_automation_library.py
       - run: python3 tests/single_app/check_codex_sends.py
       - run: python3 tests/single_app/check_slack_rejection.py
-      - run: python3 tests/single_app/check_dot_tokens.py
+      - run: python3 tests/single_app/check_chat_permissions.py
       - run: python3 tests/single_app/check_listener.py
       - run: python3 tests/single_app/check_onboarding.py
   packaged:

@@ -6,23 +6,17 @@ from urllib.parse import parse_qs, urlencode
 import sqlite3
 
 HE = {
-    'API token created':'אסימון API נוצר','API token':'אסימון API','Show token':'הצגת האסימון','Hide token':'הסתרת האסימון',
-    'Copy token':'העתקת האסימון','Copied':'הועתק','Back to Settings':'חזרה להגדרות',
-    'Token selected. Use your device’s Copy action.':'האסימון סומן. השתמשו בפקודת ההעתקה במכשיר.',
-    'Save this token in your client’s secure credential settings before leaving this page.':'לפני היציאה מהעמוד, שמרו את האסימון בהגדרות האישורים המאובטחות של היישום.',
-
-    'Settings':'הגדרות','API tokens':'אסימוני API','Token name':'שם האסימון','Create token':'יצירת אסימון',
-    'Create a separate token for each app or AI agent that connects to this MCP server.':'צרו אסימון נפרד לכל יישום או סוכן AI שמתחבר לשרת MCP זה.',
-    'Each token can use the shared plugin’s approved tools and accounts.':'לכל אסימון יש גישה לכלים ולחשבונות שאושרו בחיבור המשותף.',
-    'Revoke token':'ביטול אסימון','Revoked':'בוטל','Active':'פעיל','Created':'נוצר',
-
+    'Chat permissions':'הרשאות צ׳אט','Shared connection · Dot and Codex':'חיבור משותף · Dot ו-Codex',
+    'Read recent messages':'קריאת הודעות אחרונות','Send text messages':'שליחת הודעות טקסט',
+    'Approve':'אישור','Decline':'דחייה','Revoke':'ביטול הרשאה','Review again':'בדיקה מחדש',
+    'Pending':'ממתין','Approved':'אושר','Declined':'נדחה','Revoked':'בוטל',
+    'No shared chat permission requests.':'אין בקשות הרשאה לצ׳אטים בחיבור המשותף.',
     'Access to other accounts':'גישה לחשבונות אחרים','Manage permissions':'ניהול הרשאות',
     'This account has no access to other WhatsApp accounts.':'לחשבון הזה אין גישה לחשבונות WhatsApp אחרים.',
     'Other Automations':'אוטומציות אחרות','Automation categories':'קטגוריות אוטומציה',
     'No backups in this category.':'אין גיבויים בקטגוריה הזו.',
     'Approve invocation access':'אישור הרשאת הפעלה',
     'Who can invoke Dot':'מי יכול להפעיל את Dot','Search people or groups':'חיפוש אנשים או קבוצות',
-    'Delete token':'מחיקת אסימון','Permanently delete token':'מחיקת האסימון לצמיתות',
     'Revoke access':'ביטול הרשאה','Confirm revocation':'אישור ביטול ההרשאה',
     'No group invocation permissions.':'אין הרשאות להפעלת Dot בקבוצות.',
     'Add permissions':'הוספת הרשאות','Account permissions':'הרשאות חשבון','No access':'ללא גישה',

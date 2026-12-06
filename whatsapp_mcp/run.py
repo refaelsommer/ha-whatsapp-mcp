@@ -43,8 +43,8 @@ def main():
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())
     server = Dashboard(('0.0.0.0', 8100), accounts, workers)
-    from dot_tokens import DotTokens
-    server.dot_tokens = DotTokens(accounts)
+    from chat_permissions import initialize
+    initialize(accounts)
     server.signal_lists = lists
     progress_threads = []
     cloud = None
@@ -57,7 +57,7 @@ def main():
             library = None
             if options.get('automation_library_enabled') is True:
                 library = AutomationLibrary(accounts, [route['ref'] for route in routes])
-            catalog = configured_catalog(routes, profiles, workers.approvals, library, lists, workers.source_handlers)
+            catalog = configured_catalog(routes, profiles, workers.approvals, library, lists, workers.source_handlers, workers)
             server.library = catalog.library = library
             workers.bound_routes = set(catalog.endpoints)
             server.approval_routes = {ref for ref, endpoint in catalog.endpoints.items()
@@ -66,7 +66,7 @@ def main():
                 tunnel = Tunnel(options)
             server.catalog = catalog
             cloud = CloudServer(18120, options['shared_cloud_token'], catalog,
-                                json.loads(options.get('requester_credentials','{}')), server.dot_tokens)
+                                json.loads(options.get('requester_credentials','{}')))
         except (KeyError, TypeError, ValueError, OSError):
             server.server_close()
             raise SystemExit('Invalid private shared cloud configuration') from None

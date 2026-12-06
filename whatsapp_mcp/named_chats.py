@@ -12,6 +12,7 @@ import sys
 import time
 
 import read_requests
+import chat_permissions
 from accounts import SLOTS
 from cloud_catalog import AccountEndpoint
 
@@ -54,7 +55,7 @@ def validate_grants(grants):
             raise ValueError('Invalid named read grant')
 
 
-def bind(endpoint, profile, approvals):
+def bind(endpoint, profile, approvals, workers=None):
     accounts, ref = approvals.accounts, endpoint.ref
     uid = 63000 + SLOTS.index(ref)
     with closing(accounts.connect()) as db, db:
@@ -75,7 +76,65 @@ def bind(endpoint, profile, approvals):
         binding = json.dumps([ref, generation, jid]).encode()
         return 'CHAT_' + hmac.new(profile['token'].encode(), binding, hashlib.sha256).hexdigest()[:32]
 
+    shared = workers is not None and RESOLVE in endpoint.allowed_tools
+    permissions_tool = 'request_chat_permissions'
+    send_tool = 'send_approved_chat_text'
+    shared_tools = []
+    alias_field = dict(type='string', pattern='^'+ALIAS+'$')
+    if shared:
+        shared_tools.append(schema(permissions_tool, 'Request standing owner approval for one resolved chat. Existing approvals are reused.',
+            ['alias','operations'], dict(alias=alias_field,operations=dict(type='array',minItems=1,maxItems=2,uniqueItems=True,
+                items=dict(type='string',enum=list(chat_permissions.OPERATIONS))))))
+        if 'send_message' in endpoint.allowed_tools:
+            shared_tools.append(schema(send_tool, 'Send text under a standing shared chat grant. Preserve account quote and signature rules.',
+                ['alias','text'], dict(alias=alias_field,text=dict(type='string',minLength=1,maxLength=4096),
+                                     reply_to=dict(type='string',minLength=1,maxLength=128))))
+
+    def shared_call(name,args,generation):
+        alias = args.get('alias')
+        if not isinstance(alias,str) or not re.fullmatch(ALIAS,alias):
+            raise ValueError('Invalid chat alias')
+        binding = (ref,generation,alias)
+        with closing(accounts.connect()) as db:
+            row = db.execute('SELECT n.jid,l.label FROM named_aliases n JOIN named_read_labels l USING(account,generation,alias) '
+                             'WHERE n.account=? AND n.generation=? AND n.alias=?',binding).fetchone()
+        if not row or chat_alias(generation,row[0]) != alias:
+            raise ValueError('Resolve the exact chat first')
+        jid,label = row
+        if name == permissions_tool:
+            if set(args) != {'alias','operations'}:
+                raise ValueError('Invalid request')
+            ops = args['operations']
+            if isinstance(ops,list) and 'send_text' in ops and ('send_message' not in endpoint.allowed_tools
+                    or jid not in profile.get('send_recipients',[])):
+                raise ValueError('Sending requires an approved worker recipient')
+            return result(dict(alias=alias,operations=chat_permissions.request(accounts,binding,label,ops)))
+        if (set(args)-{'alias','text','reply_to'} or not isinstance(args.get('text'),str)
+                or not args['text'].strip() or len(args['text'])>4096 or jid not in profile.get('send_recipients',[])
+                or ('reply_to' in args and (not isinstance(args['reply_to'],str) or not 1<=len(args['reply_to'])<=128))):
+            raise ValueError('Invalid shared text send')
+        with workers.lock, closing(accounts.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            if (accounts.generation(ref)!=generation or ref in accounts.deleting()
+                    or chat_permissions.state(db,binding,'send_text') != 'approved'):
+                raise ValueError('Shared text permission required')
+            send = {k:v for k,v in args.items() if k!='alias'}
+            send['recipient'] = jid
+            base_sends = [g for g in json.loads(profile['policy'])['grants'] if g['tool']=='send_message']
+            if ref != 'person-a' or any(jid in g.get('arguments',{}).get('recipient',[]) for g in base_sends):
+                return endpoint.call_tool('send_message',send)
+            from codex_sends import WorkerTextClient
+            worker = workers.running.get(ref)
+            if worker is None or worker.process.poll() is not None:
+                raise ValueError('Account unavailable')
+            return WorkerTextClient(ref,worker.token).request('tools/call',dict(name='send_message',arguments=send))
+
     def call(name, args):
+        if name in {t['name'] for t in shared_tools}:
+            generation = accounts.generation(ref)
+            if not generation or ref in accounts.deleting():
+                raise ValueError('Account unavailable')
+            return shared_call(name,args,generation)
         alias = args.get('chat_jid')
         named_read = name == 'list_messages' and isinstance(alias,str) and alias.startswith('CHAT_')
         if name not in (RESOLVE,STATUS,REQUEST,'list_chats','search_contacts') and not named_read:
@@ -163,6 +222,11 @@ def bind(endpoint, profile, approvals):
             row = db.execute('SELECT jid FROM named_aliases WHERE account=? AND generation=? AND alias=?',
                              (ref,generation,alias)).fetchone()
             dynamic = read_requests.active(db,ref,generation,alias)
+            standing = shared and chat_permissions.state(db,(ref,generation,alias),'read') == 'approved'
+        if standing:
+            now = int(time.time())
+            grant = dict(since=now-86400,until=now,expires_at=now+60,max_messages=20)
+            dynamic = None
         if dynamic:
             grant = dict(zip(('since','until','expires_at','max_messages'),dynamic[1:]))
         if not row or not grant or alias != chat_alias(generation, row[0]) or time.time()>=grant['expires_at']:
@@ -175,6 +239,10 @@ def bind(endpoint, profile, approvals):
         messages=archive(dict(operation='read',jid=row[0],since=grant['since'],until=grant['until'],limit=limit))
         if not current() or time.time()>=grant['expires_at']:
             return result(dict(error_code='READ_NOT_GRANTED'),True)
+        if standing:
+            with closing(accounts.connect()) as db:
+                if chat_permissions.state(db,(ref,generation,alias),'read') != 'approved':
+                    return result(dict(error_code='READ_NOT_GRANTED'),True)
         if dynamic:
             with closing(accounts.connect()) as db, db:
                 db.execute('BEGIN IMMEDIATE')
@@ -208,5 +276,5 @@ def bind(endpoint, profile, approvals):
             tools.append(schema('list_chats', 'List names and IDs of account-local chats within the active archive read grant.',
                                 [], dict(query=dict(type='string', maxLength=256),
                                          limit=dict(type='integer', minimum=1, maximum=50))))
-        return [*tools, *TOOLS]
-    return AccountEndpoint(ref, endpoint.allowed_tools, discover, call)
+        return [*tools, *TOOLS, *shared_tools]
+    return AccountEndpoint(ref, endpoint.allowed_tools | {t["name"] for t in shared_tools}, discover, call)

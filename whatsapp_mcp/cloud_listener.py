@@ -10,12 +10,11 @@ from automation_library import DefinitionError
 
 
 class CloudServer(ThreadingHTTPServer):
-    def __init__(self, port, token, catalog, requester_credentials=None, dot_tokens=None):
+    def __init__(self, port, token, catalog, requester_credentials=None):
         if not isinstance(token, str) or not token.isascii() or len(token) < 32 or any(c.isspace() for c in token):
             raise ValueError('A private tunnel credential is required')
         self.authorization = ('Bearer ' + token).encode()
         self.catalog = catalog
-        self.dot_tokens = dot_tokens
         from cloud_catalog import RequestingAccountCatalog
         self.principals = {self.authorization:catalog}
         if requester_credentials is not None and not isinstance(requester_credentials,dict):
@@ -58,9 +57,6 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(403)
         auth = self.headers.get('Authorization', '').encode()
         catalog = next((view for key,view in self.server.principals.items() if hmac.compare_digest(auth,key)), None)
-        label = self.server.dot_tokens.identity(auth) if catalog is None and self.server.dot_tokens else None
-        if label is not None:
-            catalog = self.server.catalog
         if catalog is None:
             return self.respond(401)
         if self.headers.get_content_type() != 'application/json':
@@ -95,17 +91,9 @@ class Handler(BaseHTTPRequestHandler):
             elif method == 'ping':
                 result = {}
             elif method == 'tools/list':
-                result = {'tools': list(catalog.list_tools())}
-                if self.server.dot_tokens:
-                    result['tools'].append({'name':'connection_identity','description':'Report how HA authenticated this request and the name of the active API token, when present.', 'inputSchema':{'type':'object','properties':{},'additionalProperties':False}, 'annotations':{'readOnlyHint':True}})
+                result = {'tools': catalog.list_tools()}
             elif method == 'tools/call':
-                if self.server.dot_tokens and params.get('name') == 'connection_identity':
-                    if params.get('arguments', {}) != {}:
-                        return error(-32602, 'No arguments expected')
-                    identity = {'authentication':'named_token','label':label} if label is not None else {'authentication':'configured_credential'}
-                    result = {'content':[{'type':'text','text':json.dumps(identity)}]}
-                else:
-                    result = catalog.call_tool(params.get('name'), params.get('arguments', {}))
+                result = catalog.call_tool(params.get('name'), params.get('arguments', {}))
             else:
                 return error(-32601, 'Method not found')
         except DefinitionError as exc:

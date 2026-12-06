@@ -23,8 +23,6 @@ Enable **automation_library_enabled** to store portable automation definitions a
 
 Open a linked account and select **Add permissions**. For each other account, choose **No access**, **Read**, or **Write**, then save that account’s row. Read describes information lookup. Write additionally describes sending and deleting as the selected account. Permissions apply in one direction and a newly linked account starts with no grants. Selecting No access revokes the stored grant. These preferences are staged for source-authenticated agent access. Saving a preference currently leaves live MCP permissions unchanged.
 
-### MCP client API tokens
+### Shared chat permissions
 
-In Open Web UI → ⚙ Settings → API tokens, enter a distinct name for each installation. Copy the value once into a secure bearer-credential field. HA stores its digest and the last four characters for recognition. Older tokens show only their names and a mask. Revoke an individual token from its row and confirm. New requests using that credential fail immediately after revocation. The token authenticates all shared MCP operations under their existing scopes. Dashboard-only settings and Codex-only destinations remain separately authorized.
-
-The existing tunnel injects a fixed credential. To enforce individual revocation across that tunnel, first configure each client to send its own bearer and verify header forwarding in a separate connection. Then enable forward_client_authorization and restart. This disables the fixed upstream header on the shared tunnel. Clients without a supported bearer credential field need a compatible authentication adapter. Never paste tokens into conversations, tool arguments or automation backups.
+Open **Chat permissions** on the main dashboard to approve, decline or revoke read and text-send requests independently for Dot and Codex. Approvals persist across requests and restarts for the linked account. [Client instructions](../docs/dot-operating-guide.md#shared-chat-permissions)

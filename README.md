@@ -10,7 +10,7 @@ Open **WhatsApp MCP → Open Web UI → Dot** for connection details, automation
 
 ### 1. Recover a new Dot or AI agent on an existing HA system
 
-For a new Dot or Codex account, follow [individual client authentication](docs/dot-operating-guide.md#individual-client-authentication) before restoring automations.
+For a new Dot or Codex account, follow [shared chat permissions](docs/dot-operating-guide.md#shared-chat-permissions) before restoring automations.
 
 1. In the authorized ChatGPT workspace, connect the new agent to the existing private plugin **WhatsApp MCP Connectivity**. The Home Assistant app hosts the server on the Pi. The plugin registration is private to the workspace; installing the GitHub repository in HA does not install a plugin in ChatGPT. Have the owner authorize the new agent or workspace where required. Discover the live tools, then call `list_accounts({})` to match saved account references with dashboard names and routing prefixes. Verify each required operation in the live catalog and check the automation library. Keep the existing HA app, paired accounts and tunnel in place. [First connection](docs/dot-operating-guide.md#first-connection-from-a-new-dot)
    Use the [agent discovery guide](docs/agent-discovery.md) to distinguish active account routes, invocation names, watched chats and operation-specific grants before recovering a saved binding.
@@ -38,7 +38,7 @@ Read the recovery checklist at https://github.com/refaelsommer/ha-whatsapp-mcp/b
 1. In Home Assistant, open **Settings → Apps → App store → Repositories**, add this repository, install **WhatsApp MCP**, start the app and select **Open Web UI**. [HA app guide](whatsapp_mcp/DOCS.md)
 2. Add each account in the dashboard and scan its QR code from WhatsApp’s **Linked devices** screen. Verify the account identity, then configure its invocation names, approved chats and intended operations. [Account dashboard](docs/multi-account.md) · [Invocation aliases and approval](docs/auto-chat-aliases.md)
 3. Configure the shared secure tunnel and private plugin, authorize the agent, and discover the account-qualified tools from its cloud runtime. Verify the intended account’s connection. [Connection setup](docs/dot-operating-guide.md#first-connection-from-a-new-dot) · [HA configuration](whatsapp_mcp/DOCS.md)
-   Set up and verify [one credential per client](docs/dot-operating-guide.md#individual-client-authentication) before enabling schedules.
+   Set up and verify [standing chat permissions](docs/dot-operating-guide.md#shared-chat-permissions) before enabling schedules.
 4. For event-driven automations, configure the HA Slack publisher and the agent’s receiving subscription, then verify a harmless wake. For large files, configure private Drive staging and validate a small transfer and cleanup first. [Slack setup](docs/dot-slack-trigger-setup.md) · [Drive file transfers](docs/2gb-file-send.md)
 5. Enable the automation library, create the intended automations and save their definitions and checkpoints. Verify backup readback and create an encrypted HA app backup. If importing an existing library, follow the recovery checklist above before enabling restored schedules. [Automation library](docs/dot-automation-library.md)
 
@@ -351,4 +351,4 @@ For separate Codex sending permissions, see [Codex-only text destinations](docs/
 
 For one-time or recurring read-only approvals, see [requesting bounded access to a named chat](docs/dot-operating-guide.md#requesting-bounded-access-to-a-named-chat).
 
-[Create, rotate and revoke named MCP client API tokens](docs/dot-operating-guide.md#named-api-tokens).
+[Approve, decline and revoke shared chat permissions](docs/dot-operating-guide.md#shared-chat-permissions).

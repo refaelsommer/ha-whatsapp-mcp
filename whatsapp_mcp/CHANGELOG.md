@@ -1,3 +1,7 @@
+## 0.0.64
+
+- Replace named client tokens with owner-managed shared chat permissions. Approve reading and text sending separately and reuse each decision until revoked. Existing secure tunnel authentication remains in place.
+
 ## 0.0.63
 
 - Expose read-only connection identity so clients can verify the credential received by HA.

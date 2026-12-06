@@ -1,5 +1,11 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 6 deployment and self-chat observation
+
+Home Assistant installed 0.0.41 with backup enabled and reported the app started. The release rechecks interrupted Drive jobs for a confirmed delivery receipt before deleting staged files. The interrupted 5 MiB demonstration still lacks a verified receipt and cleanup remains pending.
+
+The owner confirmed receipt of one MCP-originated Person A self-chat message containing an invocation name. At the subsequent Slack observation wake, Dot saw no independent WhatsApp invocation for that source and no start, finish or reply receipt. This test verifies delivery to the self-chat only. The earlier phone-originated invocation did wake Dot, but its start request was denied.
+
 ## How this goal runs Dot tests
 
 Verify each API with one successful live acceptance test on Person A. Count an existing verified pass. After a failure, diagnose and fix the cause, then retry within the approved scope. Before retrying a write with an uncertain outcome, reconcile the original job or message receipt to prevent duplicate actions. Stop live testing that API once it passes. Record Person B live acceptance as waived; both accounts remain implementation targets. This rule supersedes earlier dual-account test checklists.

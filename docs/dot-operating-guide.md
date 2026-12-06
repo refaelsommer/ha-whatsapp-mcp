@@ -1172,6 +1172,6 @@ To verify parallel arrivals, invoke from two authorized accounts before either r
 
 Version 0.0.82 adds **GrokBot → Automation backups** and **Settings → Active responder**. Both responders use the same portable automation library. Dot via Slack is the default. Configure and rehearse Grok before switching live delivery. [GrokBot setup and handoff](grok-bot-install.md).
 
-The home dashboard bell opens **Pending chat approvals**. Its badge counts outstanding shared chat operations and unexpired named-read requests when the page loads or refreshes. Review the account, chat and operation before approving. An MCP rejection before request creation produces no entry.
+The home dashboard bell opens a **Pending chat approvals** popup. Its badge counts outstanding shared chat operations and unexpired named-read requests when the page loads or refreshes. Review the account, chat and operation before approving. An MCP rejection before request creation produces no entry.
 
 A resolved chat can request Write before its worker recipient is configured. Review the returned operations state for the dashboard decision. If worker_recipient_status is NOT_CONFIGURED, the request can still appear in Pending. Actual delivery requires the account’s worker recipient scope as well as dashboard approval.

@@ -222,7 +222,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             panel = shared_panel(self.server, tr, self.params.get("view"),query=self.params.get("q",""))
             return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                 f'<title>{tr("Chat permissions")} · WhatsApp MCP</title>{THEME}<main class="chat-permissions">'
-                f'<h1>{tr("Settings")}</h1>{responder.panel(self.server,tr)}<h2>{tr("Chat permissions")}</h2>{panel}</main></html>')
+                f'<h1>{tr("Settings")}</h1><h2>{tr("Chat permissions")}</h2>{panel}{responder.panel(self.server,tr)}</main></html>')
         if path in ('/dot','/grok'):
             grok = path == '/grok'
             name = 'GrokBot' if grok else 'Dot'
@@ -279,7 +279,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
 <input type="hidden" name="request" value="{secrets.token_hex(16)}"><button>＋ {tr("Add account")}</button></form></section>'''
             return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{tr("WhatsApp accounts")}</title>
-{THEME}<main><header><img src="icon.png" alt="" width="52" height="52"><h1>{tr("WhatsApp accounts")}</h1><a class="open dot-entry" href="dot">Dot</a><a class="open" href="grok">GrokBot</a><a class="open settings-entry" href="settings"><svg class="settings-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M19.43 12.98a7.8 7.8 0 0 0 0-1.96l2.11-1.65-2-3.46-2.49 1a7.5 7.5 0 0 0-1.7-.98L15 3.27h-4l-.38 2.66a7.5 7.5 0 0 0-1.69.98l-2.49-1-2 3.46 2.11 1.65a7.8 7.8 0 0 0 0 1.96l-2.11 1.65 2 3.46 2.49-1a7.5 7.5 0 0 0 1.69.98l.38 2.66h4l.35-2.66a7.5 7.5 0 0 0 1.7-.98l2.49 1 2-3.46zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg> {tr("Settings")}</a>{chat_permissions.bell(self.server.accounts,tr)}</header>
+{THEME}<main><header><img src="icon.png" alt="" width="52" height="52"><h1>{tr("WhatsApp accounts")}</h1><a class="open dot-entry" href="dot">Dot</a><a class="open" href="grok">GrokBot</a><a class="open settings-entry" href="settings"><svg class="settings-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M19.43 12.98a7.8 7.8 0 0 0 0-1.96l2.11-1.65-2-3.46-2.49 1a7.5 7.5 0 0 0-1.7-.98L15 3.27h-4l-.38 2.66a7.5 7.5 0 0 0-1.69.98l-2.49-1-2 3.46 2.11 1.65a7.8 7.8 0 0 0 0 1.96l-2.11 1.65 2 3.46 2.49-1a7.5 7.5 0 0 0 1.69.98l.38 2.66h4l.35-2.66a7.5 7.5 0 0 0 1.7-.98l2.49 1 2-3.46zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg> {tr("Settings")}</a>{chat_permissions.bell(self.server,tr)}</header>
 <dl class="metrics"><div><dt>{tr("Dashboard")}</dt><dd>{tr("Running")}</dd></div><div><dt>{tr("Shared tunnel")}</dt><dd>{tr(self.server.tunnel.status() if self.server.tunnel else "Disabled")}</dd></div><div><dt>{tr("Account slots")}</dt><dd>{len(accounts)} / {len(SLOTS)}</dd></div></dl>
 <section class="panel"><h2>{tr("Accounts")}</h2>{views.search('Search accounts',self.params,tr)}{''.join(rows) or '<p>'+tr('No matches.' if accounts else 'No accounts added yet.')+'</p>'}</section>{form}</main></html>''')
         if path.startswith('/delete/'):
@@ -345,6 +345,10 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             conn.close()
 
     def do_POST(self):
+        from_inbox = self.path in {f'/{action}?inbox=1' for action in (
+            'chat-access-approve','chat-access-decline','named-read-approve','named-read-standing','named-read-revoke')}
+        if from_inbox:
+            self.path = self.path.partition('?')[0]
         deleting = self.path.startswith('/delete/')
         approving = self.path.startswith('/approve/')
         signals = self.path.startswith('/signals/')
@@ -383,7 +387,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 except ValueError:
                     return self.reply(409,'Request unavailable')
                 self.send_response(303)
-                self.send_header('Location','settings')
+                self.send_header('Location','./?home=1' if from_inbox else 'settings')
                 self.end_headers()
                 return
             if self.path in ('/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop'):
@@ -397,7 +401,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 except ValueError:
                     return self.reply(409,'Request unavailable')
                 self.send_response(303)
-                self.send_header('Location','dot?tab=reads')
+                self.send_header('Location','./?home=1' if from_inbox else 'dot?tab=reads')
                 self.end_headers()
                 return
             if self.path in ('/revoke-invoker','/confirm-invoker'):

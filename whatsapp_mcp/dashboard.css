@@ -136,3 +136,7 @@ input[type="radio"] {width:1.1rem;height:1.1rem;min-height:0;margin:0;padding:0;
 .approval-bell{position:relative;min-width:44px;min-height:44px;justify-content:center}
 .approval-bell svg{width:22px;height:22px}
 .approval-count{display:inline-grid;place-items:center;min-width:1.4em;border-radius:1em;padding:0 .35em;background:var(--action);color:white;font-size:.8rem;font-weight:700}
+
+.responder-settings{margin-block-start:2rem;padding:1rem}.responder-settings summary{cursor:pointer;font-weight:700;padding:.25rem .875rem}.responder-settings .responder-form{margin-block-start:1rem;gap:.75rem}.responder-form .page-actions{margin:0;display:flex;gap:1rem;flex-wrap:wrap}.grok-credentials{display:none}.responder-form:has(input[value=grok]:checked) .grok-credentials{display:grid;gap:.75rem}
+#approval-inbox{box-sizing:border-box;width:min(27rem,calc(100vw - 2rem));max-height:75dvh;overflow:auto;border:1px solid var(--line);border-radius:1rem;background:var(--surface);color:var(--ink);padding:1rem;box-shadow:0 10px 40px #0003}
+#approval-inbox::backdrop{background:#0005}.inbox-heading{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-block-end:.75rem}.inbox-heading button{min-width:44px}.approval-bell{display:inline-flex;align-items:center;gap:.25rem;color:var(--accent);background:var(--surface)}

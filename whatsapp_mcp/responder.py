@@ -51,9 +51,10 @@ def panel(server,tr):
     mode,url,_ = settings(server.accounts)
     choices = ''.join(f'<label><input type="radio" name="mode" value="{value}" {"checked" if mode==value else ""}> {name}</label>'
                       for value,name in [('dot','Dot · Slack'),('grok','GrokBot · Webhook')])
-    return (f'<section class="panel"><h2>{tr("Active responder")}</h2><form action="responder" method="post" class="responder-form">'
+    active = 'GrokBot' if mode == 'grok' else 'Dot'
+    return (f'<details class="panel responder-settings"><summary>{tr("Active responder")} · {active}</summary><form action="responder" method="post" class="responder-form">'
             f'<input type="hidden" name="token" value="{server.form_token}"><div class="page-actions">{choices}</div>'
-            f'<p>{tr("Webhook")} · {tr("Configured" if url else "Not configured")}</p>'
+            f'<div class="grok-credentials"><p>{tr("Webhook")} · {tr("Configured" if url else "Not configured")}</p>'
             f'<label>{tr("Routine webhook URL")}<input type="url" name="url" autocomplete="off"></label>'
             f'<label>{tr("Webhook bearer key")}<input type="password" name="secret" autocomplete="new-password"></label>'
-            f'<p>{tr("Leave both fields empty to keep the saved webhook.")}</p><button>{tr("Save")}</button></form></section>')
+            f'<p>{tr("Leave both fields empty to keep the saved webhook.")}</p></div><button>{tr("Save")}</button></form></details>')

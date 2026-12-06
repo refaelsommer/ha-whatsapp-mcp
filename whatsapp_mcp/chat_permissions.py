@@ -69,8 +69,8 @@ def decide(accounts, key, action):
             raise ValueError('Request unavailable')
 
 
-def bell(accounts, tr):
-    with closing(accounts.connect()) as db:
+def bell(server, tr):
+    with closing(server.accounts.connect()) as db:
         count = db.execute("""SELECT count(*) FROM (
             SELECT account,generation FROM shared_chat_permissions WHERE state='pending'
             UNION ALL SELECT account,generation FROM named_read_requests
@@ -79,13 +79,16 @@ def bell(accounts, tr):
         WHERE a.ref NOT IN (SELECT ref FROM deleting)""").fetchone()[0]
     badge = f'<span class="approval-count">{count}</span>' if count else ''
     label = f'{tr("Pending chat approvals")} ({count})'
-    return (f'<a class="open approval-bell" href="approvals" title="{label}" aria-label="{label}">'
+    content = panel(server,tr,pending_only=True,popup=True) if count else f'<p>{tr("No requests are waiting for your approval.")}</p>'
+    return (f'<button type="button" class="open approval-bell" popovertarget="approval-inbox" title="{label}" aria-label="{label}">'
             '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">'
             '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 20a2 2 0 0 0 4 0"/></svg>'
-            f'{badge}</a>')
+            f'{badge}</button><section popover id="approval-inbox" aria-labelledby="inbox-title">'
+            f'<div class="inbox-heading"><h2 id="inbox-title">{tr("Pending chat approvals")}</h2>'
+            f'<button type="button" popovertarget="approval-inbox" popovertargetaction="hide" aria-label="{tr("Close")}">×</button></div>{content}</section>')
 
 
-def panel(server, tr, selected='pending', base='?', query='', pending_only=False):
+def panel(server, tr, selected='pending', base='?', query='', pending_only=False, popup=False):
     if selected not in ('pending','approved'):
         selected = 'pending'
     with closing(server.accounts.connect()) as db:
@@ -135,6 +138,10 @@ def panel(server, tr, selected='pending', base='?', query='', pending_only=False
         params['tab'] = 'reads'
     search = views.search('Search chat permissions',params,tr)
     content = ''.join(cards) or f'<p class="permission-empty">{tr(empty)}</p>'
+    if popup:
+        for action in ('chat-access-approve','chat-access-decline','named-read-approve','named-read-standing','named-read-revoke'):
+            content = content.replace(f'action="{action}"', f'action="{action}?inbox=1"')
+        return content
     if pending_only:
         return search + content
     history = (f'<details class="previous-decisions"><summary>{tr("Previous decisions")}</summary>{"".join(previous)}</details>'

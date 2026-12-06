@@ -1,3 +1,7 @@
+## 0.0.85
+
+Open pending approvals in a dashboard popup. Place collapsed responder settings below permissions and show webhook fields only for GrokBot.
+
 ## 0.0.84
 
 Accept permission requests for resolved chats before the worker recipient is configured. Report that prerequisite separately.

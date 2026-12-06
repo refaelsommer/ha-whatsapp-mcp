@@ -36,21 +36,26 @@ class InvocationTyping:
             try:
                 while not stop.wait(min(self.interval, max(0, deadline - time.monotonic()))):
                     with self.lock:
-                        if (self.active.get(chat) != (action, stop) or time.monotonic() >= deadline
-                                or not valid()):
+                        if self.active.get(chat) != (action, stop) or time.monotonic() >= deadline:
+                            break
+                        status = valid()
+                        if not status or isinstance(status, dict) and not status['verified']:
+                            if isinstance(status, dict) and status.get('deleted'):
+                                del self.active[chat]
                             break
                         self.provider.typing(chat, True)
             finally:
                 self.finish(chat, action)
         Thread(target=refresh, daemon=True).start()
 
-    def finish(self, chat, action):
+    def finish(self, chat, action, *, silent=False):
         with self.lock:
             current = self.active.get(chat)
             if current and current[0] == action:
                 current[1].set()
                 del self.active[chat]
-                self.provider.typing(chat, False)
+                if not silent:
+                    self.provider.typing(chat, False)
 
 
 class InvocationSession:
@@ -132,7 +137,9 @@ class InvocationSession:
                         "AND d.state IN ('starting','preparing') AND r.epoch=? AND r.expires>unixepoch() "
                         "AND r.owner=? AND NOT EXISTS(SELECT 1 FROM deleting WHERE ref=a.ref)",
                         (self.ref,generation,runtime,action,epoch,sha256(token.encode()).hexdigest())).fetchone()
-                return bool(active) and verify()['verified']
+                if not active:
+                    return {'verified':False}
+                return verify()
             reactions = {}
             self.indicator.start(chat, action, still_owned)
             timings['typing_accepted_utc_ms'] = time.time_ns() // 1_000_000
@@ -148,13 +155,28 @@ class InvocationSession:
             self.indicator.finish(chat, action)
             raise
 
-    def cancel(self, key, generation, chat, source_id, token, epoch, checkpoint_revision, checkpoint):
+    def cancel_deleted(self, db, runtime, chat, action, token, epoch):
+        row = db.execute('SELECT state,final_hash,receipt FROM invocation_delivery '
+                         'WHERE action=? AND automation=? AND epoch=?',(action,runtime,epoch)).fetchone()
+        if row != ('preparing',None,None):
+            raise ValueError('Invocation unavailable or requires reconciliation')
+        fence = dict(executor_token=token, epoch=epoch)
+        db.execute("UPDATE invocation_delivery SET state='cancelled' WHERE action=?", (action,))
+        self.library.state.call(db,'automation_action',runtime,dict(fence,operation='complete',
+            action_key=action,evidence={'outcome':'cancelled','reason':'source_deleted'}),None)
+        self.library.state.call(db,'automation_lease',runtime,dict(fence,operation='release'),None)
+        self.indicator.finish(chat,action,silent=True)
+        return dict(state='cancelled',reason='source_deleted',action_state='complete',expires=0)
+
+    def cancel(self, key, generation, chat, source_id, token, epoch, checkpoint_revision, checkpoint, *, deleted=False):
         """Stop preparation without dispatching a final message or replaying an uncertain send."""
         action = invocation_action_key(self.ref,generation,chat,source_id)
         with closing(self.library.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
             runtime = self.library.delivery_key(db,key,action)
             self.library.state.call(db,'automation_lease',runtime,dict(operation='renew',executor_token=token,epoch=epoch),None)
+            if deleted:
+                return self.cancel_deleted(db,runtime,chat,action,token,epoch)
             row = db.execute('SELECT state FROM invocation_delivery WHERE action=? AND automation=? AND epoch=?',
                              (action,runtime,epoch)).fetchone()
             if not row or row[0] not in ('preparing','cancelled'):
@@ -176,7 +198,7 @@ class InvocationSession:
         fingerprint = sha256(text.encode()).hexdigest()
         # Revalidate the route and executor before reserving the final dispatch.
         verified = verify()
-        if not verified['verified']:
+        if not verified['verified'] and not verified.get('deleted'):
             raise ValueError('Unverified invocation')
         with closing(self.library.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
@@ -184,6 +206,8 @@ class InvocationSession:
             self.library.state.call(db,'automation_lease',runtime,dict(operation='renew',executor_token=token,epoch=epoch),None)
             row = db.execute('SELECT state,ack,quote,final_hash,receipt FROM invocation_delivery '
                              'WHERE action=? AND automation=? AND epoch=?',(action,runtime,epoch)).fetchone()
+            if verified.get('deleted'):
+                return self.cancel_deleted(db,runtime,chat,action,token,epoch)
             if not row or row[0] not in ('preparing','confirmed') or row[3] not in (None,fingerprint):
                 raise ValueError('Invocation unavailable or requires reconciliation')
             if runtime != key and row[0]=='preparing':

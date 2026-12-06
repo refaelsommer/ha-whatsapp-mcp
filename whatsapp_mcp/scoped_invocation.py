@@ -96,6 +96,15 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
     uid = 63000 + SLOTS.index(ref)
     names = profile['signal']['invocation_names'].split(',')
 
+    def archive_query(request):
+        proc = subprocess.run([sys.executable,'-I',str(Path(__file__).with_name('named_archive.py').resolve())],
+                              cwd=approvals.root/'workers'/ref,user=uid,group=uid,extra_groups=[],
+                              input=json.dumps(request),capture_output=True,text=True,timeout=10,
+                              env={'PATH':'/usr/bin:/bin'})
+        if proc.returncode:
+            raise ValueError('Invocation archive unavailable')
+        return json.loads(proc.stdout)
+
     def source_verifier(chat, mid):
         with closing(approvals.accounts.connect()) as db:
             event = db.execute("SELECT kind,source_time,unixepoch(source_time) FROM invocation_sources "
@@ -117,8 +126,6 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
                 if delegated and not delegated[0]:
                     return {'verified':False}
             response = endpoint.call_tool('message_context',dict(chat_jid=chat,message_id=mid,before=0,after=0))
-            if response.get('isError'):
-                return {'verified': False}
             request = dict(operation='verify_invocation',kind=event[0],source_seconds=event[2],
                            jid=chat,message_id=mid,names=names)
             from grok_trial import include_trial_source
@@ -126,13 +133,9 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
                 request['include_source_text'] = True
             if delegated:
                 request['participant'] = delegated[0]
-            proc = subprocess.run([sys.executable,'-I',str(Path(__file__).with_name('named_archive.py').resolve())],
-                                  cwd=approvals.root/'workers'/ref,user=uid,group=uid,extra_groups=[],
-                                  input=json.dumps(request),capture_output=True,text=True,timeout=10,
-                                  env={'PATH':'/usr/bin:/bin'})
-            if proc.returncode:
-                raise ValueError('Invocation archive unavailable')
-            verified = json.loads(proc.stdout)
+            verified = archive_query(request)
+            if response.get('isError') and not verified.get('deleted'):
+                return {'verified': False}
             if delegated:
                 verified['later_message'] = True  # Always quote the group participant's source.
             return verified
@@ -220,7 +223,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
                 raise ValueError('Choose one final response or cancellation')
             if args.get('cancel') is True:
                 value = session.cancel(*target,args['executor_token'],args['epoch'],
-                                       args['checkpoint_revision'],args['checkpoint'])
+                                       args['checkpoint_revision'],args['checkpoint'],
+                                       deleted=archive_query(dict(operation='source_deleted',jid=chat,message_id=mid)))
                 return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
         event, verify = source_verifier(chat, mid)
         if exact_event and exact_event[2:] != event[:2]:

@@ -8,6 +8,9 @@ from contextlib import closing
 
 
 def query(db, args):
+    if args['operation'] == 'source_deleted':
+        return bool(db.execute('SELECT 1 FROM messages WHERE chat_jid=? AND message_id=? AND deleted=1',
+                               (args['jid'],args['message_id'])).fetchone())
     if args['operation'] == 'verify_invocation':
         # Called internally after an account-bound source event and route check.
         kind = args['kind']
@@ -22,7 +25,9 @@ def query(db, args):
             "AND deleted=0 AND (expires_at=0 OR expires_at>unixepoch())",
             (args['jid'], args['message_id'],int('participant' not in args),args.get('participant'),args.get('participant'))).fetchone()
         if not row:
-            return {'verified': False}
+            deleted = db.execute('SELECT 1 FROM messages WHERE chat_jid=? AND message_id=? AND deleted=1',
+                                 (args['jid'],args['message_id'])).fetchone()
+            return {'verified': False, 'deleted': True} if deleted else {'verified': False}
         text, timestamp, edited_at, later = row
         source_time = edited_at if kind == 'edit' else timestamp
         if (source_time != args['source_seconds'] or (kind == 'new' and edited_at)

@@ -227,6 +227,29 @@ class Handoff(unittest.TestCase):
         provider.send.assert_called_once_with('123@g.us','🤖 Answer',None)
         provider.edit.assert_not_called()
 
+    def test_deleted_source_settles_without_whatsapp_calls(self):
+        from datetime import datetime, timezone
+        from unittest.mock import Mock
+        from invocation_session import InvocationSession
+        from worker_signals import InvocationSourceSocket
+        key = 'example'
+        self.client(self.ref)('automation_save', key=key, revision=0, definition=self.document)
+        provider = Mock()
+        provider.endpoint.ref = self.ref
+        sock = Mock()
+        stamp = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+        sock.recv.return_value = f'SOURCE1 new {stamp} fixture 123@g.us'.encode()
+        InvocationSourceSocket(sock,self.accounts,self.ref,'first-generation').recv(256)
+        session = InvocationSession(AutomationLibrary(self.accounts,[self.ref]), provider)
+        verify = lambda: {'verified':True,'later_message':False}
+        target = (key,'first-generation','123@g.us','fixture')
+        start = session.start(*target,('new',stamp),'a'*40,0,'en',False,True,verify)
+        provider.reset_mock()
+        result = session.finish(*target,'a'*40,start['epoch'],'🤖 Late',0,{},
+                                lambda: {'verified':False,'deleted':True})
+        self.assertEqual((result['reason'],result['expires']),('source_deleted',0))
+        self.assertEqual(provider.mock_calls, [])
+
     def test_cancel_clears_typing_and_rejects_late_final(self):
         from datetime import datetime, timezone
         from unittest.mock import Mock

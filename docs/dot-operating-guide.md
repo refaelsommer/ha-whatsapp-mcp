@@ -1201,3 +1201,5 @@ December 7, 2026 — Version 0.0.97 adds [account-qualified per-chat execution f
 For a connector authentication error during finish, see the [listener diagnostic procedure](grok-bot-install.md#diagnosing-requires-authentication-on-finish).
 
 For compound finish, use the checkpoint revision supplied by that run’s start and prefix final text with 🤖. FINISH_INPUT_INVALID reports the rejected field condition.
+
+Version 0.0.100: if HA observes that the invoking message was deleted before final dispatch, finish returns `state=cancelled`, `reason=source_deleted` and `expires=0`. The action is settled without sending a reply or reaction. Treat this as terminal. Local-only deletions invisible to HA and deletions after dispatch cannot retract a reply.

@@ -28,7 +28,7 @@ class NamedChatTest(unittest.TestCase):
                 with self.subTest(field=field,value=value):
                     db.execute('SAVEPOINT mutate')
                     db.execute(f'UPDATE messages SET {field}=? WHERE seq=1',(value,))
-                    self.assertEqual(query(db,args), {'verified':False})
+                    self.assertEqual(query(db,args), {'verified':False,'deleted':True} if field=='deleted' else {'verified':False})
                     db.execute('ROLLBACK TO mutate')
                     db.execute('RELEASE mutate')
             db.execute("UPDATE messages SET text='Assistant hello' WHERE seq=2")

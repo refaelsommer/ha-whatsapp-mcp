@@ -406,3 +406,5 @@ An operator can promote the separate Grok trial bearer by moving its verifier fr
 ## 0.0.99
 
 Finish reports actionable tool errors for invalid response format or a mismatched lane checkpoint.
+
+Version 0.0.100: if HA observes that the invoking message was deleted before final dispatch, finish returns `state=cancelled`, `reason=source_deleted` and `expires=0`. The action is settled without sending a reply or reaction. Treat this as terminal. Local-only deletions invisible to HA and deletions after dispatch cannot retract a reply.

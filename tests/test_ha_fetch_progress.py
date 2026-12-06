@@ -1,0 +1,62 @@
+"""Observe a fetch in flight through the combined HA app's coordinator."""
+import hashlib
+import io
+from pathlib import Path
+import sys
+import threading
+import unittest
+from tempfile import TemporaryDirectory
+from unittest.mock import Mock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "whatsapp_mcp"))
+from drive_delivery import CHUNK
+from media_drive import DriveJobs
+
+
+class FetchProgressTests(unittest.TestCase):
+    def test_status_while_second_chunk_is_in_flight(self):
+        data = b"a" * (2 * CHUNK)
+        digest = hashlib.sha256(data).hexdigest()
+        second_chunk = threading.Event()
+        resume = threading.Event()
+        worker_threads = []
+        controller = Mock()
+        controller.begin.return_value = {"job": "example", "state": "receiving"}
+        controller.status.return_value = {"state": "receiving"}
+
+        def accept_chunk(job, offset, chunk, chunk_hash):
+            if offset == CHUNK:
+                worker_threads.append(threading.current_thread())
+                second_chunk.set()
+                if not resume.wait(5):
+                    raise TimeoutError("test did not release second chunk")
+
+        controller.upload.side_effect = accept_chunk
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "drive.json").write_text('{"folder_id":"example"}')
+            jobs = DriveJobs(root, controller)
+            try:
+                with patch("media_drive.begin_upload", return_value=(None, "file", "session")), \
+                     patch("media_drive.StagedFile") as source:
+                    source.return_value.size = len(data)
+                    source.return_value.digest = digest
+                    source.return_value.open.return_value = io.BytesIO(data)
+                    job = jobs.begin({"size": len(data), "sha256": digest})["job"]
+                    jobs.commit(job)
+                    try:
+                        self.assertTrue(second_chunk.wait(5))
+                        status = jobs.status(job)
+                        self.assertEqual((status["ha_fetch_bytes"], status["ha_fetch_percent"]), (CHUNK, 50))
+                    finally:
+                        resume.set()
+                    worker_threads[0].join(5)
+                    self.assertFalse(worker_threads[0].is_alive())
+                    self.assertEqual(jobs.status(job)["ha_fetch_percent"], 100)
+                    controller.commit.assert_called_once_with(job)
+            finally:
+                resume.set()
+                jobs.close()
+                for worker in worker_threads:
+                    worker.join(5)
+                jobs.db.close()

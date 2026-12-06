@@ -12,12 +12,12 @@ One owner-reported December 6 run took 57 seconds from Slack receipt to acknowle
 
 ## Current live acceptance — December 6
 
-Home Assistant Supervisor confirmed combined app 0.0.32 started after the audio-document fix. Both packaged architectures passed [release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47594426293). Live transcription through the updated shared plugin still requires a renewed receipt-specific read grant. Both accounts were logged in after the preceding 0.0.31 installation. The registry lock regression passed in [combined-app CI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47593342236).
+Home Assistant Supervisor confirmed combined app 0.0.33 started. Both packaged architectures passed [release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47595163981). The owner renewed only the Person A recording read until 02:48:58 UTC. Dot discovered the base64 schema. An independent offline recognizer transcribed the original synthetic fixture accurately; Dot's cloud recognizer setup and end-to-end transcript remain unverified.
 
 | Capability | Person A | Person B |
 | --- | --- | --- |
 | Image attachment and OCR | Exact image text verified by Dot | Live test waived by owner |
-| Audio attachment and transcription | Dot retrieved the 20,329-byte audio/ogg document at 01:38:53 UTC as a file resource. Transcription failed; no words verified | Live test waived by owner |
+| Audio attachment and transcription | Dot retrieved the 20,329-byte audio/ogg document at 01:38:53 UTC as a file resource. The 01:49:46 UTC call returned native audio, which the runtime omitted. File-based cloud transcription is pending | Live test waived by owner |
 | Emoji reaction read | At 01:38:46 UTC the approved image returned an empty reaction list. Positive emoji readback remains unverified | Live test waived by owner |
 | Add an emoji reaction | Provisioning and native tests passed; live owner grant pending | Live test waived by owner |
 | Opt-in transfer notice | Same-message edits verified; first transfer showed delivery. Second upload reached 100% at Google but HA delivery was interrupted | Live test waived by owner |

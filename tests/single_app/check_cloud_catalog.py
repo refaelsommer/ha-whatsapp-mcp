@@ -1,5 +1,6 @@
 from pathlib import Path
 import base64
+import json
 from unittest.mock import Mock
 import sys
 import unittest
@@ -21,7 +22,6 @@ class Routing(unittest.TestCase):
         result = route.call_tool('person_a__get_media', args)
         self.assertEqual(result['content'], [{'type': 'audio', 'mimeType': 'audio/ogg', 'data': blob}])
         client.request.assert_called_once_with('tools/call', {'name': 'get_media', 'arguments': args})
-        import json
         fallback = route.call_tool('person_a__get_media', {**args, 'audio_output': 'base64'})
         payload = json.loads(fallback['content'][0]['text'])
         self.assertEqual(base64.b64decode(payload['base64']), header)
@@ -29,6 +29,26 @@ class Routing(unittest.TestCase):
         client.request.assert_called_with('tools/call', {'name': 'get_media', 'arguments': args})
         resource['resource']['blob'] = 'invalid'
         self.assertEqual(route.call_tool('person_a__get_media', args)['content'], [resource])
+
+    def test_audio_fallback_limits_and_worker_denial(self):
+        from scoped_endpoint import NativeScopedClient
+        client = NativeScopedClient('person-a', 'fixture')
+        client.request = Mock()
+        route = client.endpoint('person-a', ['get_media'])
+        args = {'chat_jid': 'fixture', 'message_id': 'attachment', 'audio_output': 'base64'}
+        for size in (65536, 65537, 65539):
+            with self.subTest(size=size):
+                encoded = base64.b64encode(bytes(size)).decode()
+                client.request.return_value = {'content': [{'type': 'audio', 'mimeType': 'audio/ogg', 'data': encoded}]}
+                if size == 65536:
+                    block = route.call_tool('get_media', args)['content'][0]
+                    self.assertEqual(json.loads(block['text'])['bytes'], size)
+                else:
+                    with self.assertRaisesRegex(ValueError, 'exceeds 64 KiB'):
+                        route.call_tool('get_media', args)
+        denied = {'isError': True, 'content': [{'type': 'text', 'text': 'outside approved scope'}]}
+        client.request.return_value = denied
+        self.assertEqual(route.call_tool('get_media', args), denied)
 
     def test_qualified_discovery_and_calls(self):
         calls = []

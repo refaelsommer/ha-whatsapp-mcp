@@ -31,19 +31,49 @@ ACCOUNT_LIST = {
 }
 
 
+# Owner-selected restore trial. Future records require a separate opt-in.
+GROK_RESTORE_KEYS = frozenset("""
+bizu-project-assistant codex-whatsapp-answer-relay couple-moment daily-family-whatsapp-schedule
+family-schedule-changes kim-queen-daily-update morning-message-to-mummy ortal-whatsapp-suggestions
+personal-whatsapp-assistant whatsapp-event-pilot whatsapp-live-events whatsapp-response-assistant
+""".split())
+
+
 class DiscoveryCatalog:
-    """Hosted rehearsal principal with two metadata operations and no account tools."""
-    def __init__(self, catalog):
+    """Hosted rehearsal principal with bounded, read-only restore access."""
+    def __init__(self, catalog, responders=None):
         self.catalog = catalog
+        self.responders = responders or {}
 
     def list_tools(self):
         summary = next(tool for tool in AUTOMATION_TOOLS if tool['name']=='automation_list')
         tools = deepcopy([ACCOUNT_LIST, summary])
         tools[1]['description'] += ' Pass scope=whatsapp for read-only binding, trigger and dependency inventory.'
         tools[1]['inputSchema']['properties']['scope'] = {'type':'string','enum':['whatsapp']}
+        restore = deepcopy(next(t for t in AUTOMATION_TOOLS if t['name']=='automation_get'))
+        restore.update(description='Read the saved instructions, scopes, triggers and HA responder assignment for an enabled trial record. Restore paused.', annotations={'readOnlyHint':True})
+        tools.append(restore)
         return tools
 
     def call_tool(self, name, arguments):
+        if name == 'automation_get':
+            if (not isinstance(arguments,dict) or set(arguments) != {'key'}
+                    or not isinstance(arguments['key'],str) or arguments['key'] not in GROK_RESTORE_KEYS):
+                raise ValueError('Trial record unavailable')
+            saved = json.loads(self.catalog.library.call(name,arguments)['content'][0]['text'])
+            doc = saved['definition']
+            if not doc['intended_enabled'] or not (doc['accounts'] or any(
+                    d['capability'].strip().lower().split('.')[0]=='whatsapp' for d in doc['dependencies'])):
+                raise ValueError('Trial record unavailable')
+            native = doc['extensions'].get('dot',{})
+            native = native if isinstance(native,dict) else {}
+            saved['definition'] = {field:doc[field] for field in (
+                'schema_version','name','instructions','accounts','routes','triggers','dependencies','intended_enabled')}
+            saved['saved_trigger_details'] = {field:native[field] for field in (
+                'native_subscription_details','native_subscription_id','source_schedule','timezone','timing_mode')
+                if field in native}
+            saved['ha_invocation_responders'] = {ref:sorted(self.responders.get(ref,())) for ref in doc['accounts']}
+            return {'content':[{'type':'text','text':json.dumps(saved,ensure_ascii=False)}]}
         if name == 'automation_list' and arguments == {'scope':'whatsapp'}:
             return self.catalog.library.whatsapp_inventory(self.catalog.name)
         if arguments != {} or name not in ('list_accounts','automation_list'):

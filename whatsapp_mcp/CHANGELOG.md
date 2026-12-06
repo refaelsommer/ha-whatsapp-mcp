@@ -1,3 +1,7 @@
+## 0.0.92
+
+Allow the hosted Grok credential to read the selected paused-restore definitions and HA route assignments.
+
 ## 0.0.91
 
 Add an optional WhatsApp-only metadata inventory to the hosted discovery connector.

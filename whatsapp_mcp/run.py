@@ -104,7 +104,10 @@ def main():
                 or discovery_key == options.get('codex_cloud_token')
                 or any(discovery_key == profile.get('token') for profile in profiles.values())):
             raise ValueError('Grok discovery requires an independent credential')
-        discovery = CloudServer(18122, discovery_key, DiscoveryCatalog(catalog), host='0.0.0.0')
+        from worker_policy import invocation_routes
+        responders = {ref:{rules['automation'] for rules in invocation_routes(workers.approvals.profile(ref)).values()}
+                      for ref in workers.source_handlers}
+        discovery = CloudServer(18122, discovery_key, DiscoveryCatalog(catalog, responders), host='0.0.0.0')
         Thread(target=discovery.serve_forever, daemon=True).start()
     server.tunnel = tunnel
     thread = Thread(target=server.serve_forever, daemon=True)

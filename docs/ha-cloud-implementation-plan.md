@@ -2,6 +2,8 @@
 
 ## Planned dashboard permissions for questions about another account
 
+The account detail card lists saved outgoing grants with their Read or Write role. When empty, it explains that the current account has no access to other WhatsApp accounts.
+
 Every account starts with an empty set of accounts it may query. In an account’s dashboard, **Add permissions** opens a dialog listing the other linked accounts. Show the direction explicitly (“This account may read information from…”), support both granting and revoking, and persist the selection against both account generations. Deleting or relinking either account invalidates the old grant. No reciprocal or transitive grants. The owner chooses No access, Read, or Write for each target. Write includes Read plus sending and deleting as the selected account within its approved operations. Editing, managing approvals, credentials and automation-library data are outside this grant.
 
 The shared cloud listener authenticates one connector identity. An account prefix selects a destination; it cannot attest which account received a person's question. Before enabling this control, bind each WhatsApp-originated agent run to an authenticated source event and a short-lived account-scoped execution credential. Its tool environment must exclude unrestricted shared credentials, including indirect automation dispatch. Check the current directional grant on every delegated read and preserve the destination's existing chat, operation and history restrictions. Keep independently owner-authorized scheduled cross-account workflows separately scoped. Durable grants belong to the HA owner dashboard, never to model-supplied request fields.

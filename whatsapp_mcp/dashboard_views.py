@@ -6,6 +6,8 @@ from urllib.parse import parse_qs, urlencode
 import sqlite3
 
 HE = {
+    'Access to other accounts':'גישה לחשבונות אחרים','Manage permissions':'ניהול הרשאות',
+    'This account has no access to other WhatsApp accounts.':'לחשבון הזה אין גישה לחשבונות WhatsApp אחרים.',
     'Other Automations':'אוטומציות אחרות','Automation categories':'קטגוריות אוטומציה',
     'No backups in this category.':'אין גיבויים בקטגוריה הזו.',
     'Approve invocation access':'אישור הרשאת הפעלה',

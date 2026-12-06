@@ -92,7 +92,10 @@ class Handler(BaseHTTPRequestHandler):
     def permissions_panel(self, ref, name):
         tr = self.tr
         rows = []
+        grants = []
         for target, label, source_key, target_key, role in self.server.accounts.permission_targets(ref):
+            if role in ('read','write'):
+                grants.append(f'<li><bdi>{escape(label)}</bdi><span class="state">{tr(role.title())}</span></li>')
             options = ''.join(
                 f'<label><input type="radio" name="role" value="{value}"'
                 f'{" checked" if role == value else ""}> {tr(title)}</label>'
@@ -103,7 +106,11 @@ class Handler(BaseHTTPRequestHandler):
                         f'<input type="hidden" name="target" value="{escape(target_key, quote=True)}">'
                         f'<input type="hidden" name="token" value="{self.server.form_token}">'
                         f'<button>{tr("Save")}</button></fieldset></form>')
-        return (f'<section class="panel"><button popovertarget="permissions">{tr("Add permissions")}</button>'
+        summary = ('<ul class="access-list">' + ''.join(grants) + '</ul>' if grants else
+                   f'<p>{tr("This account has no access to other WhatsApp accounts.")}</p>')
+        action = 'Manage permissions' if grants else 'Add permissions'
+        return (f'<section class="panel"><h2>{tr("Access to other accounts")}</h2>{summary}'
+                f'<button popovertarget="permissions">{tr(action)}</button>'
                 f'<div popover id="permissions" role="dialog" aria-labelledby="permission-title">'
                 f'<h2 id="permission-title">{escape(name)} · {tr("Account permissions")}</h2>'
                 f'<p>{tr("Read allows lookup. Write also allows sending and deleting as the selected account.")}</p>'

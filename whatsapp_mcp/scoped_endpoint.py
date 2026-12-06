@@ -1,6 +1,7 @@
 """Connect a shared catalog to an existing account's permission-enforcing endpoint."""
 import base64
 import binascii
+import hashlib
 import http.client
 from ipaddress import ip_address
 import json
@@ -123,10 +124,34 @@ class ScopedClient:
             result = self.request('tools/list', {})
             if result.get('nextCursor') or not isinstance(result.get('tools'),list):
                 raise RuntimeError('Incomplete account catalog')
+            for tool in result['tools']:
+                if tool['name'] == 'get_media':
+                    tool['inputSchema']['properties']['audio_output'] = {
+                        'type': 'string', 'enum': ['native', 'base64'],
+                        'description': 'Use base64 for a small recording when the agent cannot accept audio input.'}
             return result['tools']
         def call(name, args):
-            result = self.request('tools/call', {'name':name,'arguments':args})
-            return audio_document_response(result) if name == 'get_media' else result
+            if name != 'get_media':
+                return self.request('tools/call', {'name':name,'arguments':args})
+            args = dict(args)
+            output = args.pop('audio_output', 'native')
+            if output not in ('native', 'base64'):
+                raise ValueError('Unsupported audio output')
+            result = audio_document_response(self.request('tools/call', {'name':name,'arguments':args}))
+            if output == 'native' or result.get('isError'):
+                return result
+            for block in result.get('content', []):
+                if block.get('type') == 'audio':
+                    encoded = block['data']
+                    if len(encoded) > 87384:
+                        raise ValueError('Base64 audio exceeds 64 KiB')
+                    data = base64.b64decode(encoded, validate=True)
+                    if len(data) > 65536:
+                        raise ValueError('Base64 audio exceeds 64 KiB')
+                    payload = {'mime_type': block['mimeType'], 'bytes': len(data),
+                               'sha256': hashlib.sha256(data).hexdigest(), 'base64': encoded}
+                    return {'content': [{'type': 'text', 'text': json.dumps(payload)}]}
+            raise ValueError('Requested attachment has no supported audio block')
         return AccountEndpoint(ref, frozenset(permitted), discover, call)
 
 

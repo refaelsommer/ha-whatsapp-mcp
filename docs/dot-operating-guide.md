@@ -810,7 +810,7 @@ private even though these tools do not send messages.
 
 `get_media` requires an explicitly approved `chat_jid` and `message_id`. It returns
 MCP content rather than a structured file job: image/sticker content as an image,
-audio as audio, and documents/other files as an embedded resource. From combined app 0.0.32, an audio/ogg document with an Opus header also returns an MCP audio block. Transcription requires an agent that can process that audio. Save/decode the
+audio as audio, and documents/other files as an embedded resource. From combined app 0.0.32, an audio/ogg document with an Opus header also returns an MCP audio block. If your runtime omits audio blocks, release 0.0.33 accepts optional `audio_output: "base64"` on the same scoped get_media call for audio up to 65,536 bytes. Decode the returned JSON base64 in your private cloud computer, verify byte count and SHA-256, and use an available local speech recognizer. Delete temporary files afterward. If your runtime cannot transfer the returned bytes to its computer intact or lacks a recognizer, report that specific limitation. Keep audio and its encoding out of chat and logs. Save/decode the
 actual binary content and verify expected size/hash; a `whatsapp://media/...`
 resource identifier is not a public download URL. Message-text permission does
 not imply attachment permission. Do not infer large-file viability from a small

@@ -21,6 +21,12 @@ class Routing(unittest.TestCase):
         result = route.call_tool('person_a__get_media', args)
         self.assertEqual(result['content'], [{'type': 'audio', 'mimeType': 'audio/ogg', 'data': blob}])
         client.request.assert_called_once_with('tools/call', {'name': 'get_media', 'arguments': args})
+        import json
+        fallback = route.call_tool('person_a__get_media', {**args, 'audio_output': 'base64'})
+        payload = json.loads(fallback['content'][0]['text'])
+        self.assertEqual(base64.b64decode(payload['base64']), header)
+        self.assertEqual(payload['bytes'], len(header))
+        client.request.assert_called_with('tools/call', {'name': 'get_media', 'arguments': args})
         resource['resource']['blob'] = 'invalid'
         self.assertEqual(route.call_tool('person_a__get_media', args)['content'], [resource])
 

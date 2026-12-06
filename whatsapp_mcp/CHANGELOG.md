@@ -1,3 +1,7 @@
+## 0.0.33
+
+- Add an optional byte-preserving text response for authorized audio attachments up to 64 KiB.
+
 ## 0.0.32
 
 - Return Ogg Opus documents as MCP audio for transcription through the shared plugin.

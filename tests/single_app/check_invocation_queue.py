@@ -19,6 +19,84 @@ from worker_signals import InvocationSourceSocket
 
 
 class ConcurrentRequests(unittest.TestCase):
+    def test_chat_heads_are_account_qualified_and_preserve_local_fifo(self):
+        from invocation_queue import enqueue, chat_heads, lane_key
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            a, b = accounts.add('A','genA'), accounts.add('B','genB')
+            AutomationLibrary(accounts,[a,b])
+            with closing(accounts.connect()) as db, db:
+                events = [(a,'shared','a1'),(a,'shared','a2'),(b,'shared','b1'),(a,'other','a3')]
+                for account, chat, action in events:
+                    enqueue(db,'responder',account,accounts.generation(account),chat,action,'ref'+action,200)
+                heads = lambda: [r[3] for r in chat_heads(db,'responder',100)]
+                self.assertEqual(heads(),['a1','b1','a3'])
+                lane = lane_key('responder',a,accounts.generation(a),'shared')
+                db.execute('INSERT INTO invocation_lanes VALUES(?,?,?,?,?)',(lane,'responder',a,accounts.generation(a),'shared'))
+                db.execute("INSERT INTO automation_actions VALUES(?,'a1','reserved','{}')",(lane,))
+                self.assertEqual(heads(),['b1','a3'])
+                db.execute("UPDATE automation_actions SET state='complete' WHERE action='a1'")
+                self.assertEqual(heads(),['a2','b1','a3'])
+
+    def test_overlapping_finishes_and_recovery(self):
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            a,b = accounts.add('A','genA'),accounts.add('B','genB')
+            lib = AutomationLibrary(accounts,[a,b])
+            key = 'responder'
+            lib.call('automation_save',dict(key=key,revision=0,definition=dict(schema_version=1,
+                name='Replies',instructions='Reply once',accounts=[a,b],triggers=[],dependencies=[],
+                routes=[],extensions={},intended_enabled=True)))
+            events=[(a,'100@g.us','first'),(a,'100@g.us','second'),(b,'100@g.us','third'),(a,'200@g.us','fourth')]
+            sends=[]
+            def provider(ref):
+                p=Mock()
+                p.endpoint.ref=ref
+                def send(chat,text,quote):
+                    sends.append((ref,chat,quote))
+                    return 'receipt-'+quote
+                p.send.side_effect=send
+                return p
+            sessions={ref:InvocationSession(lib,provider(ref)) for ref in (a,b)}
+            with closing(accounts.connect()) as db, db:
+                db.execute("INSERT INTO responder(id,mode,url,secret) VALUES(1,'grok','','')")
+            stamp=datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+            for i,(ref,chat,source) in enumerate(events):
+                sock=Mock()
+                receiver=InvocationSourceSocket(sock,accounts,ref,accounts.generation(ref),queue_routes={chat:key})
+                kind='edit' if i==1 else 'new'
+                sock.recv.return_value=f'SOURCE1 {kind} {stamp} {source} {chat}'.encode()
+                receiver.recv(256)
+                receiver.recv(256)
+            self.assertEqual(next_wake(accounts,key,a,accounts.generation(a))[0],'100@g.us')
+            self.assertEqual(next_wake(accounts,key,a,accounts.generation(a))[0],'200@g.us')
+            self.assertEqual(next_wake(accounts,key,b,accounts.generation(b))[0],'100@g.us')
+            self.assertIsNone(next_wake(accounts,key,a,accounts.generation(a)))
+            verify=lambda:dict(verified=True,later_message=False)
+            def target(i):
+                ref,chat,source=events[i]
+                return key,accounts.generation(ref),chat,source
+            def start(i):
+                return sessions[events[i][0]].start(*target(i),('edit' if i==1 else 'new',stamp),str(i)*32,0,'en',False,False,verify)
+            starts={}
+            for i in (0,2,3):
+                starts[i]=start(i)
+            with self.assertRaises(ValueError):
+                start(1)
+            def finish(i,token):
+                return sessions[events[i][0]].finish(*target(i),token,starts[i]['epoch'],'🤖 Answer',
+                    starts[i]['checkpoint_revision'],dict(answered=events[i][2]),verify)
+            with self.assertRaises(ValueError):
+                finish(2,'0'*32)
+            for i in (3,2,0,1):
+                if i==1:
+                    starts[i]=start(i)
+                    self.assertEqual(starts[i]['checkpoint'],dict(answered='first'))
+                for _ in range(2):
+                    self.assertEqual(finish(i,str(i)*32)['receipt'],'receipt-'+events[i][2])
+                lib.call('automation_lease',dict(key=key,operation='release',epoch=starts[i]['epoch'],executor_token=str(i)*32))
+            self.assertEqual(sends,[events[i] for i in (3,2,0,1)])
+
     def test_expired_preparation_recovery_excludes_inflight_and_current(self):
         with TemporaryDirectory() as root:
             accounts = Accounts(root)

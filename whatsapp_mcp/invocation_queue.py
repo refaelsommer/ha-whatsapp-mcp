@@ -1,5 +1,7 @@
 """Durable per-responder FIFO, shared by the native account publishers."""
 from contextlib import closing
+import hashlib
+import json
 
 
 def install(db):
@@ -8,7 +10,21 @@ def install(db):
         account TEXT NOT NULL, generation TEXT NOT NULL, chat TEXT NOT NULL,
         action TEXT NOT NULL UNIQUE, event_ref TEXT NOT NULL, deadline INTEGER NOT NULL,
         next_wake INTEGER NOT NULL DEFAULT 0)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS invocation_lanes (
+        lane TEXT PRIMARY KEY, responder TEXT NOT NULL, account TEXT NOT NULL,
+        generation TEXT NOT NULL, chat TEXT NOT NULL, UNIQUE(responder,account,generation,chat))""")
+    db.execute('CREATE INDEX IF NOT EXISTS invocation_chat_fifo ON invocation_queue(responder,account,generation,chat,seq)')
     db.execute('CREATE INDEX IF NOT EXISTS invocation_fifo ON invocation_queue(responder,seq)')
+
+
+def lane_key(responder, account, generation, chat):
+    identity = json.dumps([responder,account,generation,chat], separators=(',', ':'))
+    # Internal namespace cannot be expressed as a public automation key.
+    return ':' + hashlib.sha256(identity.encode()).hexdigest()
+
+
+def grok_enabled(db):
+    return bool(db.execute("SELECT 1 FROM responder WHERE id=1 AND mode='grok'").fetchone())
 
 
 def enqueue(db, responder, account, generation, chat, action, ref, deadline):
@@ -26,7 +42,7 @@ def head(db, responder):
         (deadline<unixepoch() OR NOT EXISTS(SELECT 1 FROM accounts a WHERE
          a.ref=q.account AND a.request_key=q.generation AND a.ref NOT IN (SELECT ref FROM deleting))
          OR EXISTS(SELECT 1 FROM automation_actions a WHERE a.key=q.responder
-                   AND a.action=q.action AND a.state='complete'))""", (responder,))
+                   AND a.action=q.action AND a.state='complete') OR EXISTS(SELECT 1 FROM invocation_lanes l JOIN automation_actions a ON a.key=l.lane WHERE l.responder=q.responder AND a.action=q.action AND a.state='complete'))""", (responder,))
     return db.execute("""SELECT account,generation,chat,action,event_ref,next_wake FROM invocation_queue
         WHERE responder=? ORDER BY seq LIMIT 1""", (responder,)).fetchone()
 
@@ -35,23 +51,37 @@ def cancel_expired_preparations(db, responder):
     """Called within the queue write transaction. A final dispatch first commits finishing."""
     if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='invocation_delivery'").fetchone():
         return
-    rows = db.execute("""SELECT d.action FROM invocation_delivery d
+    rows = db.execute("""SELECT d.action,d.automation FROM invocation_delivery d
         JOIN automation_runtime r ON r.key=d.automation
         JOIN automation_actions a ON a.key=d.automation AND a.action=d.action
-        WHERE d.automation=? AND d.state='preparing' AND d.final_hash IS NULL
+        WHERE (d.automation=? OR d.automation IN (SELECT lane FROM invocation_lanes WHERE responder=?)) AND d.state='preparing' AND d.final_hash IS NULL
         AND d.receipt IS NULL AND d.ack IS NULL AND a.state='reserved'
-        AND (d.epoch<r.epoch OR (d.epoch=r.epoch AND r.expires<=unixepoch()))""", (responder,)).fetchall()
-    for (action,) in rows:
+        AND (d.epoch<r.epoch OR (d.epoch=r.epoch AND r.expires<=unixepoch()))""", (responder,responder)).fetchall()
+    for action, runtime in rows:
         db.execute("UPDATE invocation_delivery SET state='cancelled' WHERE action=?", (action,))
         db.execute("""UPDATE automation_actions SET state='complete',
             evidence='{"outcome":"cancelled","reason":"lease expired before final dispatch"}'
-            WHERE key=? AND action=?""", (responder, action))
+            WHERE key=? AND action=?""", (runtime, action))
 
 
 def next_wake(accounts, responder, account, generation):
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
         cancel_expired_preparations(db, responder)
+        now, = db.execute('SELECT unixepoch()').fetchone()
+        # Remove stale and terminal entries without removing an unresolved lane head.
+        db.execute("""DELETE FROM invocation_queue AS q WHERE responder=? AND (
+            NOT EXISTS(SELECT 1 FROM accounts WHERE ref=q.account AND request_key=q.generation)
+            OR EXISTS(SELECT 1 FROM automation_actions a JOIN invocation_lanes l ON l.lane=a.key
+                WHERE l.responder=q.responder AND a.action=q.action AND a.state='complete')
+            OR (deadline<? AND NOT EXISTS(SELECT 1 FROM automation_actions a
+                WHERE a.action=q.action AND a.state!='complete')))""",(responder,now))
+        if grok_enabled(db):
+            for ref,gen,chat,action,event_ref in chat_heads(db,responder,now):
+                if (ref,gen) == (account,generation):
+                    db.execute('UPDATE invocation_queue SET next_wake=? WHERE action=?',(now+45,action))
+                    return chat,event_ref
+            return None
         row = head(db, responder)
         if not row or row[:2] != (account, generation):
             return None
@@ -63,3 +93,20 @@ def next_wake(accounts, responder, account, generation):
         # A crash or lost Slack acknowledgment can repeat a wake, never a reservation.
         db.execute('UPDATE invocation_queue SET next_wake=? WHERE action=?', (now+45,row[3]))
         return row[2], row[4]
+
+def chat_heads(db, responder, now):
+    """Return the oldest fresh, unfinished source for each account-bound destination."""
+    return db.execute("""
+        WITH pending AS (
+            SELECT q.*,l.lane, journal.state AS action_state, row_number() OVER (
+                PARTITION BY q.account,q.generation,q.chat ORDER BY q.seq
+            ) AS position
+            FROM invocation_queue q LEFT JOIN invocation_lanes l ON l.responder=q.responder AND l.account=q.account AND l.generation=q.generation AND l.chat=q.chat JOIN accounts a ON a.ref=q.account AND a.request_key=q.generation
+            LEFT JOIN automation_actions journal ON journal.key IN (q.responder,l.lane) AND journal.action=q.action
+            WHERE q.responder=? AND q.account NOT IN (SELECT ref FROM deleting)
+            AND (q.deadline>=? OR journal.state IN ('reserved','uncertain'))
+            AND (journal.state IS NULL OR journal.state!='complete')
+        )
+        SELECT account,generation,chat,action,event_ref FROM pending
+        WHERE position=1 AND next_wake<=? AND action_state IS NULL AND NOT EXISTS (SELECT 1 FROM automation_runtime r WHERE r.key IN (responder,lane) AND r.expires>?) AND NOT EXISTS (SELECT 1 FROM automation_actions a WHERE a.key=responder AND a.state!='complete') ORDER BY seq
+    """,(responder,now,now,now)).fetchall()

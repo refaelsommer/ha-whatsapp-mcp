@@ -104,7 +104,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
                                "AND observed BETWEEN unixepoch()-600 AND unixepoch() "
                                "AND unixepoch(source_time) BETWEEN unixepoch()-600 AND unixepoch() "
                                "AND NOT EXISTS(SELECT 1 FROM deleting WHERE ref=account) "
-                               "ORDER BY unixepoch(source_time) DESC,kind ASC LIMIT 1",
+                               "ORDER BY julianday(source_time) DESC,kind ASC,invocation_sources.rowid DESC LIMIT 1",
                                (ref,generation,chat,mid)).fetchone()
         if not event:
             raise ValueError('Fresh invocation unavailable')
@@ -197,10 +197,10 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
                 active = db.execute("""
                     SELECT 1 FROM invocation_delivery d JOIN automation_runtime r ON r.key=d.automation
                     JOIN accounts s ON s.ref=? AND s.request_key=?
-                    WHERE d.action=? AND d.automation=? AND d.state='preparing'
+                    WHERE d.action=? AND (d.automation=? OR d.automation IN (SELECT lane FROM invocation_lanes WHERE responder=?)) AND d.state='preparing'
                     AND d.epoch=? AND r.epoch=d.epoch AND r.expires>unixepoch()
                     AND r.owner=? AND s.ref NOT IN (SELECT ref FROM deleting)
-                """, (ref,generation,action,rules['automation'],args['epoch'],
+                """, (ref,generation,action,rules['automation'],rules['automation'],args['epoch'],
                       sha256(args['executor_token'].encode()).hexdigest())).fetchone()
                 participant_source = db.execute('SELECT 1 FROM participant_sources WHERE '
                     'account=? AND generation=? AND chat=? AND message_id=?',(ref,generation,chat,mid)).fetchone()

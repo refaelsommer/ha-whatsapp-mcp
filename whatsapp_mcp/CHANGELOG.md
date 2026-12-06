@@ -1,3 +1,7 @@
+## 0.0.97
+
+Grok invocation queues, leases and checkpoints are separate for each linked account and destination chat. A newly accepted start includes that chat’s checkpoint and revision. Finishing quotes the invoking message, including an edit that introduced the invocation name.
+
 ## 0.0.96
 
 Recover abandoned pre-dispatch invocations after lease expiry.

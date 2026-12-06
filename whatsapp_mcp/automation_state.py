@@ -40,6 +40,14 @@ class StateStore:
             actions = [dict(action_key=a,state=s,evidence=json.loads(e)) for a,s,e in db.execute(
                 'SELECT action,state,evidence FROM automation_actions WHERE key=? ORDER BY action', (key,))]
             snapshot = dict(checkpoint_revision=rev, checkpoint=json.loads(checkpoint), actions=actions)
+            lanes = {}
+            for lane, revision, data in db.execute('SELECT l.lane,r.revision,r.checkpoint FROM invocation_lanes l '
+                    'JOIN automation_runtime r ON r.key=l.lane WHERE l.responder=? ORDER BY l.lane',(key,)):
+                entries = [dict(action_key=a,state=s,evidence=json.loads(e)) for a,s,e in db.execute(
+                    'SELECT action,state,evidence FROM automation_actions WHERE key=? ORDER BY action',(lane,))]
+                lanes[lane] = dict(checkpoint_revision=revision,checkpoint=json.loads(data),actions=entries)
+            if lanes:
+                snapshot['invocation_lanes'] = lanes
             if name == 'checkpoint_get':
                 return snapshot
             checksum = digest(json.dumps(snapshot, sort_keys=True, ensure_ascii=False))
@@ -56,7 +64,7 @@ class StateStore:
             return dict(result, restore_enabled=False, owner_setup_required=['scheduler and subscriptions','connector grants'],
                         missing_required=[d['capability'] for d in definition['dependencies'] if d['required'] and d['capability'] not in capabilities],
                         missing_optional=[d['capability'] for d in definition['dependencies'] if not d['required'] and d['capability'] not in capabilities],
-                        unresolved_actions=[a['action_key'] for a in actions if a['state']!='complete'],
+                        unresolved_actions=[a['action_key'] for a in actions + [x for lane in lanes.values() for x in lane['actions']] if a['state']!='complete'],
                         checkpoint_verification=snapshot['checkpoint'].get('verification','unknown'))
         token = args['executor_token']
         if not isinstance(token,str) or not re.fullmatch('[A-Za-z0-9_-]{32,128}', token) or type(args['epoch']) is not int:

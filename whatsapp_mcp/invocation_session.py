@@ -111,15 +111,17 @@ class InvocationSession:
             key, self.ref, generation, chat, source_id, token, epoch, source_event=event)
         timings['action_reserved_utc_ms'] = time.time_ns() // 1_000_000
         action = result['action_key']
+        runtime = result['runtime_key']
+        parallel = runtime != key
         epoch = result['lease']['epoch']
         with closing(self.library.accounts.connect()) as db, db:
-            quote = source_id if quote_required or verified['later_message'] else None
+            quote = source_id if parallel or quote_required or verified['later_message'] else None
             inserted = result['may_execute'] and db.execute(
                 "INSERT OR IGNORE INTO invocation_delivery(action,automation,epoch,state,quote) VALUES(?,?,?,'starting',?)",
-                (action,key,epoch,quote)).rowcount
+                (action,runtime,epoch,quote)).rowcount
             if not inserted:
                 row = db.execute('SELECT state,ack FROM invocation_delivery WHERE action=? AND automation=? AND epoch=?',
-                                 (action,key,epoch)).fetchone()
+                                 (action,runtime,epoch)).fetchone()
                 return dict(action=action,epoch=epoch,state=row[0] if row else 'reconcile',ack=row[1] if row else None)
         try:
             def still_owned():
@@ -129,7 +131,7 @@ class InvocationSession:
                         "JOIN accounts a ON a.ref=? AND a.request_key=? WHERE r.key=? AND d.action=? "
                         "AND d.state IN ('starting','preparing') AND r.epoch=? AND r.expires>unixepoch() "
                         "AND r.owner=? AND NOT EXISTS(SELECT 1 FROM deleting WHERE ref=a.ref)",
-                        (self.ref,generation,key,action,epoch,sha256(token.encode()).hexdigest())).fetchone()
+                        (self.ref,generation,runtime,action,epoch,sha256(token.encode()).hexdigest())).fetchone()
                 return bool(active) and verify()['verified']
             reactions = {}
             self.indicator.start(chat, action, still_owned)
@@ -139,6 +141,8 @@ class InvocationSession:
             with closing(self.library.accounts.connect()) as db, db:
                 db.execute("UPDATE invocation_delivery SET state='preparing' WHERE action=?", (action,))
             source = {'source_text': verified['source_text']} if 'source_text' in verified else {}
+            if parallel:
+                source.update(checkpoint=result['checkpoint'], checkpoint_revision=result['checkpoint_revision'])
             return dict(**source,action=action,epoch=epoch,state='preparing',ack=None,reactions=reactions,timings=timings,accepted_at_ms=time.time_ns()//1000000)
         except Exception:
             self.indicator.finish(chat, action)
@@ -147,11 +151,12 @@ class InvocationSession:
     def cancel(self, key, generation, chat, source_id, token, epoch, checkpoint_revision, checkpoint):
         """Stop preparation without dispatching a final message or replaying an uncertain send."""
         action = invocation_action_key(self.ref,generation,chat,source_id)
-        self.library.call('automation_lease', dict(key=key,operation='renew',executor_token=token,epoch=epoch))
         with closing(self.library.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
+            runtime = self.library.delivery_key(db,key,action)
+            self.library.state.call(db,'automation_lease',runtime,dict(operation='renew',executor_token=token,epoch=epoch),None)
             row = db.execute('SELECT state FROM invocation_delivery WHERE action=? AND automation=? AND epoch=?',
-                             (action,key,epoch)).fetchone()
+                             (action,runtime,epoch)).fetchone()
             if not row or row[0] not in ('preparing','cancelled'):
                 raise ValueError('Invocation cannot be cancelled without reconciliation')
             db.execute("UPDATE invocation_delivery SET state='cancelled' WHERE action=?", (action,))
@@ -173,13 +178,22 @@ class InvocationSession:
         verified = verify()
         if not verified['verified']:
             raise ValueError('Unverified invocation')
-        self.library.call('automation_lease', dict(key=key,operation='renew',executor_token=token,epoch=epoch))
         with closing(self.library.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
+            runtime = self.library.delivery_key(db,key,action)
+            self.library.state.call(db,'automation_lease',runtime,dict(operation='renew',executor_token=token,epoch=epoch),None)
             row = db.execute('SELECT state,ack,quote,final_hash,receipt FROM invocation_delivery '
-                             'WHERE action=? AND automation=? AND epoch=?',(action,key,epoch)).fetchone()
+                             'WHERE action=? AND automation=? AND epoch=?',(action,runtime,epoch)).fetchone()
             if not row or row[0] not in ('preparing','confirmed') or row[3] not in (None,fingerprint):
                 raise ValueError('Invocation unavailable or requires reconciliation')
+            if runtime != key and row[0]=='preparing':
+                # Validate the checkpoint before any external send. The lane lease
+                # remains fenced through finish and other lanes have separate rows.
+                from automation_state import encode
+                encode(checkpoint,131072)
+                current, = db.execute('SELECT revision FROM automation_runtime WHERE key=?',(runtime,)).fetchone()
+                if checkpoint_revision != current:
+                    raise ValueError('Use checkpoint_revision returned by invocation_start')
             state, ack, quote, _, receipt = row
             if state == 'preparing':
                 db.execute("UPDATE invocation_delivery SET state='finishing',final_hash=? WHERE action=?",

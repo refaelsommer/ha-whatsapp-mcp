@@ -32,8 +32,8 @@ def install(db):
 
 
 QUERY = """SELECT d.key, json_extract(d.definition,'$.name'), json_extract(d.definition,'$.description'), d.revision, c.updated,
-    COALESCE(c.version,'legacy'), COALESCE(r.revision,0), COALESCE(r.expires,0),
-    (SELECT count(*) FROM automation_actions a WHERE a.key=d.key AND a.state!='complete')
+    COALESCE(c.version,'legacy'), COALESCE(r.revision,0), max(COALESCE(r.expires,0),COALESCE((SELECT max(lr.expires) FROM invocation_lanes l JOIN automation_runtime lr ON lr.key=l.lane WHERE l.responder=d.key),0)),
+    (SELECT count(*) FROM automation_actions a WHERE (a.key=d.key OR a.key IN (SELECT lane FROM invocation_lanes WHERE responder=d.key)) AND a.state!='complete')
     , (EXISTS(SELECT 1 FROM json_each(d.bindings)) OR EXISTS(
         SELECT 1 FROM json_each(d.definition,'$.dependencies') dep
         WHERE lower(trim(json_extract(dep.value,'$.capability'))) = 'whatsapp'
@@ -104,7 +104,8 @@ def deletion(handler, key, form, theme):
                 return handler.reply(409,'Confirmation expired or backup changed. Review the backup again.')
             if stage == 'final':
                 for table in ('dashboard_action_history','automation_actions','automation_runtime','backup_changes','dot_automations'):
-                    db.execute(f'DELETE FROM {table} WHERE key=?',(key,))
+                    db.execute(f'DELETE FROM {table} WHERE key=? OR key IN (SELECT lane FROM invocation_lanes WHERE responder=?)',(key,key))
+                db.execute('DELETE FROM invocation_lanes WHERE responder=?',(key,))
                 db.commit()
                 handler.send_response(303)
                 handler.send_header('Location','../dot?tab=backups')

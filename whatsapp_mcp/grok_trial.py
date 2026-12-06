@@ -85,7 +85,7 @@ class GrokRuntime:
         entries = deepcopy(self.catalog.list_tools())
         for entry in entries:
             if entry['name'].endswith('__invocation_start'):
-                entry['description'] += ' A newly accepted start returns the verified source_text.'
+                entry['description'] += ' A newly accepted start returns verified source_text. When checkpoint and checkpoint_revision are returned, use this account-and-chat snapshot for finish or cancel. Release with the same executor and the responder definition key.'
         return entries
 
     def call_tool(self, name, args):

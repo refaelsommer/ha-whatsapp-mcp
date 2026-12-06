@@ -156,17 +156,66 @@ class AutomationLibrary:
                 if found is None:
                     raise ValueError('Fresh invocation source unavailable')
             action_key = invocation_action_key(ref, generation, chat, source_id)
-            from invocation_queue import head
-            first = head(db, key)
+            from invocation_queue import grok_enabled, head, lane_key
+            parent = key
+            if grok_enabled(db):
+                key = lane_key(parent,ref,generation,chat)
+                db.execute('INSERT OR IGNORE INTO invocation_lanes VALUES(?,?,?,?,?)',(key,parent,ref,generation,chat))
+                # Drain pre-upgrade global work before entering independent leases.
+                if db.execute("""SELECT 1 FROM automation_runtime WHERE key=? AND expires>unixepoch()
+                    UNION ALL SELECT 1 FROM automation_actions WHERE key=? AND state!='complete'""",(parent,parent)).fetchone():
+                    raise ValueError('Previous responder execution outstanding')
+                first = db.execute("""SELECT q.account,q.generation,q.chat,q.action FROM invocation_queue q
+                    LEFT JOIN automation_actions a ON a.key IN (?,?) AND a.action=q.action
+                    WHERE q.responder=? AND q.account=? AND q.generation=? AND q.chat=?
+                    AND (q.deadline>=unixepoch() OR a.state IS NOT NULL)
+                    AND (a.state IS NULL OR a.state!='complete') ORDER BY q.seq LIMIT 1""",
+                    (parent,key,parent,ref,generation,chat)).fetchone()
+                if db.execute('SELECT 1 FROM automation_actions WHERE key=? AND action=?',(parent,action_key)).fetchone():
+                    raise ValueError('Invocation already journaled')
+                if db.execute('SELECT 1 FROM automation_actions WHERE key=? AND action=?',(key,action_key)).fetchone():
+                    raise ValueError('Invocation already journaled')
+                db.execute("""INSERT OR IGNORE INTO automation_runtime(key,revision,checkpoint)
+                    SELECT ?,revision,checkpoint FROM automation_runtime WHERE key=?""",(key,parent))
+            else:
+                if db.execute("""SELECT 1 FROM invocation_lanes l JOIN automation_actions a ON a.key=l.lane
+                    WHERE l.responder=? AND a.action=?""",(key,action_key)).fetchone():
+                    raise ValueError('Invocation already journaled')
+                if self.lane_work_pending(db,key):
+                    raise ValueError('Previous responder execution outstanding')
+                first = head(db, key)
             if first and first[3] != action_key:
                 raise ValueError('Earlier invocation queued')
             fence = dict(executor_token=executor_token, epoch=epoch)
+            if key != parent and db.execute('SELECT 1 FROM automation_runtime WHERE key!=? AND owner=? AND expires>unixepoch()',
+                                            (key,digest(executor_token))).fetchone():
+                raise ValueError('Use a unique invocation executor')
             lease = self.state.call(db, 'automation_lease', key,
                                     dict(fence, operation='renew' if epoch else 'claim'), row)
             fence['epoch'] = lease['epoch']
             action = self.state.call(db, 'automation_action', key,
                                      dict(fence, operation='reserve', action_key=action_key, evidence={}), row)
-            return dict(lease=lease, action_key=action_key, **action)
+            result = dict(lease=lease, action_key=action_key, runtime_key=key, **action)
+            if key != parent:
+                rev, data = db.execute('SELECT revision,checkpoint FROM automation_runtime WHERE key=?',(key,)).fetchone()
+                result.update(checkpoint_revision=rev, checkpoint=json.loads(data))
+            return result
+
+    @staticmethod
+    def lane_work_pending(db, key):
+        return db.execute("""SELECT 1 FROM invocation_lanes l JOIN automation_runtime r ON r.key=l.lane
+            WHERE l.responder=? AND r.expires>unixepoch() UNION ALL
+            SELECT 1 FROM invocation_lanes l JOIN automation_actions a ON a.key=l.lane
+            WHERE l.responder=? AND a.state!='complete' LIMIT 1""",(key,key)).fetchone()
+
+    @staticmethod
+    def delivery_key(db, key, action):
+        row = db.execute("""SELECT key FROM automation_actions WHERE action=? AND
+            (key=? OR key IN (SELECT lane FROM invocation_lanes WHERE responder=?))""",
+            (action,key,key)).fetchone()
+        if not row:
+            raise ValueError('Invocation delivery unavailable')
+        return row[0]
 
     def finish_invocation_action(self, key, ref, generation, chat, source_id, executor_token, epoch,
                                  evidence, checkpoint_revision, checkpoint):
@@ -181,6 +230,7 @@ class AutomationLibrary:
             if ref not in bindings or bindings[ref] != generation or not self.visible(bindings, current):
                 raise ValueError('Unavailable invocation account')
             action_key = invocation_action_key(ref, generation, chat, source_id)
+            key = self.delivery_key(db,key,action_key)
             fence = dict(executor_token=executor_token, epoch=epoch)
             action = self.state.call(db, 'automation_action', key,
                                      dict(fence, operation='complete', action_key=action_key, evidence=evidence), row)
@@ -214,7 +264,18 @@ class AutomationLibrary:
                 elif name != 'automation_save':
                     if not row:
                         raise ValueError('Unavailable automation')
-                    result = self.state.call(db, name, key, args, row)
+                    runtime = key
+                    if name=='automation_lease' and args['operation'] in ('renew','release'):
+                        matches = db.execute("""SELECT r.key FROM invocation_lanes l JOIN automation_runtime r ON r.key=l.lane
+                            WHERE l.responder=? AND r.owner=? AND r.epoch=?""",
+                            (key,digest(args['executor_token']),args['epoch'])).fetchall()
+                        if len(matches)>1:
+                            raise ValueError('Ambiguous executor')
+                        if matches:
+                            runtime = matches[0][0]
+                    if name=='automation_lease' and args['operation']=='claim' and self.lane_work_pending(db,key):
+                        raise ValueError('Invocation lease active')
+                    result = self.state.call(db, name, runtime, args, row)
                 else:
                     result = self.save(db, key, args, row, current)
         return {'content': [{'type': 'text', 'text': json.dumps(result, ensure_ascii=False)}]}

@@ -40,17 +40,17 @@ class DotTokens:
                               (key,)).rowcount:
                 raise ValueError('Token is already revoked or unavailable')
 
-    def panel(self, csrf):
+    def panel(self, csrf, tr=str):
         hidden=f'<input type="hidden" name="token" value="{escape(csrf)}">'
-        output=[f'<section class="panel"><h2>Create an API token</h2><form method="post" action="dot-token-create">{hidden}'
-                '<label>Token name<input required maxlength="80" name="label" autocomplete="off"></label>'
-                '<button>Create token</button></form><p>Each token can use the shared plugin’s approved tools and accounts.</p></section>']
+        output=[f'<section class="panel"><h2>{tr("API tokens")}</h2><p>{tr("Create a separate token for each app or AI agent that connects to this MCP server.")}</p><form method="post" action="dot-token-create">{hidden}'
+                f'<label>{tr("Token name")}<input required maxlength="80" name="label" autocomplete="off"></label>'
+                f'<button>{tr("Create token")}</button></form><p>{tr("Each token can use the shared plugin’s approved tools and accounts.")}</p></section>']
         with closing(self.accounts.connect()) as db:
             for key,label,created,revoked in db.execute('SELECT id,label,created,revoked FROM dot_tokens ORDER BY created DESC,id'):
                 date=datetime.fromtimestamp(created,timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
-                action=(f'<details><summary>Revoke token</summary><form method="post" action="dot-token-revoke">{hidden}'
-                        f'<input type="hidden" name="id" value="{escape(key)}"><button>Confirm revocation</button></form></details>')
+                action=(f'<details><summary>{tr("Revoke token")}</summary><form method="post" action="dot-token-revoke">{hidden}'
+                        f'<input type="hidden" name="id" value="{escape(key)}"><button>{tr("Confirm revocation")}</button></form></details>')
                 output.append(f'<article class="panel"><h2>{escape(label)}</h2><p>Created {date} · '
-                              +('Revoked' if revoked is not None else 'Active')+'</p>'
+                              +tr('Revoked' if revoked is not None else 'Active')+'</p>'
                               +(action if revoked is None else '')+'</article>')
         return ''.join(output)

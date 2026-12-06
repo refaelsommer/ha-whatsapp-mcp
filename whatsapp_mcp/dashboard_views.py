@@ -6,6 +6,11 @@ from urllib.parse import parse_qs, urlencode
 import sqlite3
 
 HE = {
+    'Settings':'הגדרות','API tokens':'אסימוני API','Token name':'שם האסימון','Create token':'יצירת אסימון',
+    'Create a separate token for each app or AI agent that connects to this MCP server.':'צרו אסימון נפרד לכל יישום או סוכן AI שמתחבר לשרת MCP זה.',
+    'Each token can use the shared plugin’s approved tools and accounts.':'לכל אסימון יש גישה לכלים ולחשבונות שאושרו בחיבור המשותף.',
+    'Revoke token':'ביטול אסימון','Revoked':'בוטל','Active':'פעיל','Created':'נוצר',
+
     'Access to other accounts':'גישה לחשבונות אחרים','Manage permissions':'ניהול הרשאות',
     'This account has no access to other WhatsApp accounts.':'לחשבון הזה אין גישה לחשבונות WhatsApp אחרים.',
     'Other Automations':'אוטומציות אחרות','Automation categories':'קטגוריות אוטומציה',

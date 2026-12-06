@@ -1124,6 +1124,6 @@ Check named_chat_read_status before calling list_messages with the returned alia
 
 ### Named API tokens
 
-In Open Web UI → Dot → API tokens, enter a distinct name for each installation. Copy the value once into a secure bearer-credential field. HA stores its digest. Revoke an individual token from its row and confirm. New requests using that credential fail immediately after revocation. The token authenticates all shared MCP operations under their existing scopes. Dashboard-only settings and Codex-only destinations remain separately authorized.
+In Open Web UI → ⚙ Settings → API tokens, enter a distinct name for each installation. Copy the value once into a secure bearer-credential field. HA stores its digest. Revoke an individual token from its row and confirm. New requests using that credential fail immediately after revocation. The token authenticates all shared MCP operations under their existing scopes. Dashboard-only settings and Codex-only destinations remain separately authorized.
 
 The existing tunnel injects a fixed credential. To enforce individual revocation across that tunnel, first configure each client to send its own bearer and verify header forwarding in a separate connection. Then enable forward_client_authorization and restart. This disables the fixed upstream header on the shared tunnel. Clients without a supported bearer credential field need a compatible authentication adapter. Never paste tokens into conversations, tool arguments or automation backups.

@@ -197,16 +197,19 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             return backup_dashboard.deletion(self,path.removeprefix('/backup-delete/'),None,THEME)
         if path == '/icon.png':
             return self.reply(200, Path(__file__).with_name('icon.png').read_bytes(), 'image/png')
+        if path == '/settings' or (path == '/dot' and self.params.get('tab') == 'tokens'):
+            panel = self.server.dot_tokens.panel(self.server.form_token, tr)
+            return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+                f'<title>{tr("Settings")} · WhatsApp MCP</title>{THEME}<main><a class="back-button" href="./">{tr("All accounts")}</a>'
+                f'<h1>{tr("Settings")}</h1>{panel}</main></html>')
         if path == '/dot':
             tab = self.params.get('tab','history')
-            tabs = {'history':'Action history','backups':'Automation backups','invokers':'Who can invoke Dot','reads':'Chat read requests','tokens':'API tokens'}
+            tabs = {'history':'Action history','backups':'Automation backups','invokers':'Who can invoke Dot','reads':'Chat read requests'}
             if tab not in tabs:
                 tab = 'history'
             navigation = ''.join(f'<a href="?tab={k}" aria-current="{str(k==tab).lower()}">{tr(v)}</a>'
                                  for k,v in tabs.items())
-            if tab == 'tokens':
-                body = self.server.dot_tokens.panel(self.server.form_token)
-            elif tab == 'reads':
+            if tab == 'reads':
                 import read_requests
                 body = read_requests.panel(self.server)
             elif tab == 'invokers':
@@ -248,7 +251,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
 <input type="hidden" name="request" value="{secrets.token_hex(16)}"><button>＋ {tr("Add account")}</button></form></section>'''
             return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{tr("WhatsApp accounts")}</title>
-{THEME}<main><header><img src="icon.png" alt="" width="52" height="52"><h1>{tr("WhatsApp accounts")}</h1><a class="open dot-entry" href="dot">Dot</a></header>
+{THEME}<main><header><img src="icon.png" alt="" width="52" height="52"><h1>{tr("WhatsApp accounts")}</h1><a class="open dot-entry" href="dot">Dot</a><a class="open settings-entry" href="settings"><span aria-hidden="true">⚙</span> {tr("Settings")}</a></header>
 <dl class="metrics"><div><dt>{tr("Dashboard")}</dt><dd>{tr("Running")}</dd></div><div><dt>{tr("Shared tunnel")}</dt><dd>{tr(self.server.tunnel.status() if self.server.tunnel else "Disabled")}</dd></div><div><dt>{tr("Account slots")}</dt><dd>{len(accounts)} / {len(SLOTS)}</dd></div></dl>
 <section class="panel"><h2>{tr("Accounts")}</h2>{views.search('Search accounts',self.params,tr)}{''.join(rows) or '<p>'+tr('No matches.' if accounts else 'No accounts added yet.')+'</p>'}</section>{form}</main></html>''')
         if path.startswith('/delete/'):
@@ -340,13 +343,13 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                     return self.reply(200, f'<!doctype html><html><meta charset="utf-8">{THEME}<main><h1>API token created</h1>'
                         f'<p>Copy this token into your secure connection settings. It is shown once.</p>'
                         f'<input aria-label="New API token" readonly value="{escape(secret)}" autocomplete="off">'
-                        '<p><a class="back-button" href="dot?tab=tokens">Back to API tokens</a></p></main></html>')
+                        '<p><a class="back-button" href="settings">Back to API tokens</a></p></main></html>')
                 try:
                     self.server.dot_tokens.revoke(form[field][0])
                 except ValueError:
                     return self.reply(409,'Token unavailable')
                 self.send_response(303)
-                self.send_header('Location','dot?tab=tokens')
+                self.send_header('Location','settings')
                 self.end_headers()
                 return
             if self.path in ('/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop'):

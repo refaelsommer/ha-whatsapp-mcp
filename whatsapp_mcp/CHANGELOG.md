@@ -1,3 +1,7 @@
+## 0.0.56
+
+- Manage API tokens for all MCP clients under Settings on the accounts dashboard.
+
 ## 0.0.55
 
 - Create multiple named Dot API tokens, reveal each once, and revoke them individually in the dashboard.

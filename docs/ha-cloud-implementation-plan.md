@@ -12,7 +12,7 @@ Dot runtime inspection (test `32e3ff9e-c77d-4ae4-aa63-5d0d073f3030`) found no pe
 
 ## Release 0.0.42
 
-Native reaction validation passed on ARM64 and AMD64 (Actions 47603949058). Worker image 0.1.47 was published (47604380257), pinned by manifest digest, and the packaged app checks passed (47604590425). Supervisor reported 0.0.42 started after installation with backup enabled. The outgoing reaction archive change is deployed. Positive live read-back remains pending. No requester credentials or delegated grants were provisioned by this upgrade.
+Native reaction validation passed on ARM64 and AMD64 (Actions 47603949058). Worker image 0.1.47 was published (47604380257), pinned by manifest digest, and the packaged app checks passed (47604590425). Supervisor reported 0.0.42 started after installation with backup enabled. The outgoing reaction archive change is deployed. Positive live readback subsequently passed on December 6 (see Current live acceptance). No requester credentials or delegated grants were provisioned by this upgrade.
 
 ## December 6 deployment and self-chat observation
 
@@ -122,8 +122,8 @@ Home Assistant Supervisor confirmed combined app 0.0.33 started. Both packaged a
 | --- | --- | --- |
 | Image attachment and OCR | Exact image text verified by Dot | Live test waived by owner |
 | Audio attachment and transcription | PASS on a 20,329-byte Ogg Opus document via scoped get_media, base64, FFmpeg PCM decode and cloud-local Faster-Whisper | Live test waived by owner |
-| Emoji reaction read | At 01:38:46 UTC the approved image returned an empty reaction list. Positive emoji readback remains unverified | Live test waived by owner |
-| Add an emoji reaction | Provisioning and native tests passed; live owner grant pending | Live test waived by owner |
+| Emoji reaction read | PASS. The scoped read returned the newly applied 🎧 from the expected account at 04:04:50 UTC. Coverage is limited to observed reactions | Live test waived by owner |
+| Add an emoji reaction | PASS. One 🎧 accepted at 04:04:46 UTC and confirmed by readback. A later separately authorized 👍 was accepted on retry after a timeout | Live test waived by owner |
 | Opt-in transfer notice | Same-message edits verified; first transfer showed delivery. Second upload reached 100% at Google but HA delivery was interrupted | Live test waived by owner |
 | Drive and HA cleanup | Successful staged test objects independently checked. The interrupted demonstration has no delivery receipt and remains under review | Successful 100 MB staged object independently checked |
 

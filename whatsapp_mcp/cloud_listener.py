@@ -1,4 +1,6 @@
 """Loopback MCP endpoint for one explicitly configured tunnel principal."""
+from base64 import b64encode
+from pathlib import Path
 import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -13,6 +15,8 @@ class CloudServer(ThreadingHTTPServer):
             raise ValueError('A private tunnel credential is required')
         self.authorization = ('Bearer ' + token).encode()
         self.catalog = catalog
+        icon = Path(__file__).with_name('icon.png').read_bytes()
+        self.icon = {'src': 'data:image/png;base64,' + b64encode(icon).decode('ascii'), 'mimeType': 'image/png'}
         super().__init__(('127.0.0.1', port), Handler)
 
 
@@ -67,6 +71,8 @@ class Handler(BaseHTTPRequestHandler):
                 requested = params.get('protocolVersion')
                 result = {'protocolVersion':requested if requested in versions else versions[-1],
                           'capabilities':{'tools':{}}, 'serverInfo':{'name':'whatsapp-mcp','version':'0.0.1'}}
+                if result['protocolVersion'] == '2025-11-25':
+                    result['serverInfo'].update(title='WhatsApp MCP Connectivity', icons=[self.server.icon])
             elif method == 'ping':
                 result = {}
             elif method == 'tools/list':

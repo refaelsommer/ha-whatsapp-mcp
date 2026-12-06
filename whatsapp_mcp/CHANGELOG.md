@@ -1,3 +1,8 @@
+## 0.0.40
+
+- Present named finish arguments to cloud schema importers and enforce final text or cancellation server-side.
+- Advertise the packaged logo and display name to MCP clients negotiating protocol 2025-11-25.
+
 ## 0.0.39
 
 - Use directional back buttons throughout account, Dot and confirmation screens.

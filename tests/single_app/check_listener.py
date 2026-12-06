@@ -33,6 +33,11 @@ class CloudListener(unittest.TestCase):
                 return response.status, json.loads(response.read() or b'null')
         try:
             self.assertEqual(post('tools/list',{},'wrong')[0],401)
+            import base64
+            info = post('initialize',{'protocolVersion':'2025-11-25'})[1]['result']['serverInfo']
+            self.assertEqual(info['title'], 'WhatsApp MCP Connectivity')
+            self.assertEqual(base64.b64decode(info['icons'][0]['src'].split(',',1)[1]), (Path(__file__).resolve().parents[2]/'whatsapp_mcp/icon.png').read_bytes())
+            self.assertNotIn('icons', post('initialize',{'protocolVersion':'2025-03-26'})[1]['result']['serverInfo'])
             self.assertEqual(len(post('tools/list',{})[1]['result']['tools']),2)
             self.assertIn('error',post('tools/call',{'name':'health'})[1])
             self.assertEqual(calls,[])

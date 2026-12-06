@@ -8,6 +8,31 @@ from contextlib import closing
 
 
 def query(db, args):
+    if args['operation'] == 'verify_invocation':
+        # Called internally after an account-bound source event and route check.
+        kind = args['kind']
+        if kind not in ('new', 'edit'):
+            return {'verified': False}
+        row = db.execute(
+            "SELECT text,timestamp,edited_at,EXISTS(SELECT 1 FROM messages AS later "
+            "WHERE later.chat_jid=m.chat_jid AND (later.timestamp>m.timestamp OR "
+            "(later.timestamp=m.timestamp AND later.seq>m.seq)) AND later.deleted=0 "
+            "AND (later.expires_at=0 OR later.expires_at>unixepoch())) "
+            "FROM messages AS m WHERE chat_jid=? AND message_id=? AND from_me=1 AND forwarded=0 "
+            "AND deleted=0 AND (expires_at=0 OR expires_at>unixepoch())",
+            (args['jid'], args['message_id'])).fetchone()
+        if not row:
+            return {'verified': False}
+        text, timestamp, edited_at, later = row
+        source_time = edited_at if kind == 'edit' else timestamp
+        if (source_time != args['source_seconds'] or (kind == 'new' and edited_at)
+                or (kind == 'edit' and not edited_at) or not isinstance(text, str)):
+            return {'verified': False}
+        folded = text.strip().lower()
+        if (folded.startswith('🤖') or 'codex-dot-test' in folded or 'dot-ha-test' in folded
+                or not any(name.strip().lower() in folded for name in args['names'] if name.strip())):
+            return {'verified': False}
+        return {'verified': True, 'later_message': bool(later)}
     if args['operation'] == 'list_approved':
         allowed = args['permitted_jids']
         if not allowed:

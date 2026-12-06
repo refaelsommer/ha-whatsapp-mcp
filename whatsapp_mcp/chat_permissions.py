@@ -41,6 +41,18 @@ def decide(accounts, key, action):
     transitions = {'approve': ('pending','approved'), 'decline': ('pending','declined'),
                    'revoke': ('approved','revoked'), 'reopen': ('revoked','pending'),
                    'reconsider': ('declined','pending')}
+    if action == 'upgrade':
+        with closing(accounts.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute("""SELECT p.account,p.generation,p.alias FROM shared_chat_permissions p
+                JOIN accounts a ON a.ref=p.account AND a.request_key=p.generation
+                WHERE p.id=? AND p.operation='send_text' AND p.state='approved'
+                AND a.ref NOT IN (SELECT ref FROM deleting)""",(key,)).fetchone()
+            if not row:
+                raise ValueError('Approved text permission required')
+            db.execute("DELETE FROM shared_chat_permissions WHERE account=? AND generation=? AND alias=? AND operation='write'",row)
+            db.execute("UPDATE shared_chat_permissions SET operation='write',updated=unixepoch() WHERE id=?",(key,))
+        return
     before, after = transitions[action]
     with closing(accounts.connect()) as db, db:
         changed = db.execute('''UPDATE shared_chat_permissions SET state=?,updated=unixepoch()
@@ -68,6 +80,8 @@ def panel(server, tr, selected='pending', base='?'):
             continue
         actions = {'pending': [('approve','Approve'),('decline','Decline')], 'approved':[('revoke','Revoke')],
                    'declined':[('reconsider','Review again')], 'revoked':[('reopen','Review again')]}[status]
+        if operation=='send_text' and status=='approved':
+            actions = [('upgrade','Grant Write permission'),*actions]
         buttons = ''.join(f'<form method="post" action="chat-access-{action}"><input type="hidden" name="grant" value="{escape(key)}">'
                           f'<input type="hidden" name="token" value="{escape(server.form_token)}"><button>{tr(title)}</button></form>'
                           for action,title in actions)

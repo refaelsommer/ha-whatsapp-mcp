@@ -324,7 +324,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         signals = self.path.startswith('/signals/')
         backup = self.path.startswith("/backup-delete/")
         permissions = self.path.startswith('/permissions/')
-        if not permissions and not backup and self.path not in ('/accounts','/revoke-invoker','/confirm-invoker','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider') and not deleting and not approving and not signals:
+        if not permissions and not backup and self.path not in ('/accounts','/revoke-invoker','/confirm-invoker','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade') and not deleting and not approving and not signals:
             return self.reply(404, 'Unknown operation')
         try:
             size = int(self.headers.get('Content-Length', '0'))

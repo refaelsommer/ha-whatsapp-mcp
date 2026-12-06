@@ -1,3 +1,7 @@
+## 0.0.68
+
+- Upgrade an existing approved text-only chat to Write from its dashboard card.
+
 ## 0.0.67
 
 - One shared Write approval per chat covers supported write operations. Existing text-only approvals retain their scope.

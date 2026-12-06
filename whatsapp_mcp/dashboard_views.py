@@ -7,6 +7,7 @@ import sqlite3
 
 HE = {
     'Includes messages, reactions and other supported chat writes, including edits and deletions where allowed.':'כולל הודעות, תגובות ופעולות כתיבה נתמכות נוספות, לרבות עריכה ומחיקה כאשר הן מותרות.',
+    'Grant Write permission':'הענקת הרשאת כתיבה',
     'Previous decisions':'החלטות קודמות','No requests are waiting for your approval.':'אין בקשות הממתינות לאישורך.',
     'No shared chat permissions have been approved here yet.':'עדיין לא אושרו כאן הרשאות צ׳אט משותפות.',
     'Chat permissions':'הרשאות צ׳אט','Shared connection · Dot and Codex':'חיבור משותף · Dot ו-Codex',

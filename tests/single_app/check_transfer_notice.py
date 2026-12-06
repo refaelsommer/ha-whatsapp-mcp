@@ -114,6 +114,21 @@ class NoticesTest(unittest.TestCase):
             tracker.update('job',dict(job='job',media_state='succeeded',receipt='reconciled'))
             provider.edit.assert_called_with('job','progress1','🤖 ✅ Delivered to WhatsApp')
 
+    def test_interruption_after_full_upload_edits_existing_notice_once(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / 'jobs.sqlite'
+            provider = Mock()
+            provider.send.return_value = 'progress1'
+            tracker = TransferNotices(path, provider)
+            tracker.enable('job', 'en')
+            tracker.update('job', dict(job='job', upload_percent=100))
+            stopped = dict(job='job', upload_percent=100, media_state='interrupted',
+                           drive_state='review_required', receipt=None)
+            TransferNotices(path, provider).update('job', stopped)
+            TransferNotices(path, provider).update('job', stopped)
+            provider.send.assert_called_once_with('job', '🤖 Uploading to Drive… 100%')
+            provider.edit.assert_called_once_with('job', 'progress1', '🤖 Transfer stopped before delivery')
+
     def test_restart_after_uncertain_send(self):
         with TemporaryDirectory() as folder:
             path=Path(folder)/'jobs.sqlite'

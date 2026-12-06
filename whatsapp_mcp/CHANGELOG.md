@@ -1,3 +1,7 @@
+## 0.0.31
+
+- Retry account registry scans after SQLite lock contention while keeping active workers and transfers running.
+
 ## 0.0.30
 
 - Return observed media and Drive states with acknowledged upload progress so agents can detect interrupted deliveries.

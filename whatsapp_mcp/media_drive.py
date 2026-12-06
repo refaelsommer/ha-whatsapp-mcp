@@ -54,6 +54,12 @@ class DriveJobs:
         with self.lock:
             args,source,state = self._record(job)
             if state == 'awaiting_upload':
+                media_state = self.controller.status(job)['state']
+                if media_state != 'receiving':
+                    # The ledger may have recovered or expired while the client was
+                    # uploading to Google. Only the existing receipt path may clean up.
+                    self._state(job, 'reconcile')
+                    return self.status(job)
                 source.validate()
                 self._state(job,'fetching')
                 self.running.add(job)

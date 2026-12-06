@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -110,6 +111,19 @@ class InvocationProviderTests(unittest.TestCase):
             InvocationSourceSocket(sock,accounts,ref,'generation').recv(256)
             args = dict(chat_jid=chat,message_id='source',executor_token='a'*40,epoch=0)
             with patch('scoped_invocation.subprocess.run', return_value=SimpleNamespace(returncode=0,stdout='{"verified":true,"later_message":false}')):
+                lease_response = library.call('automation_lease',dict(key='example',operation='claim',
+                                    executor_token=args['executor_token'],epoch=0))
+                lease = json.loads(lease_response['content'][0]['text'])
+                args['epoch'] = lease['epoch']
+                action = dict(key='example',epoch=lease['epoch'],executor_token=args['executor_token'],
+                              action_key='prior.typing-off')
+                library.call('automation_action',dict(action,operation='reserve',evidence={}))
+                library.call('automation_action',dict(action,operation='uncertain',evidence={'acceptance':'unknown'}))
+                with self.assertRaisesRegex(ValueError,'Reconcile outstanding action first'):
+                    catalog.call_tool('person_a__invocation_start',dict(args,language='en'))
+                self.assertEqual([call.args[0] for call in send.call_args_list],['message_context','check_text_send'])
+                library.call('automation_action',dict(action,operation='complete',evidence={
+                    'original_acceptance':'unknown','later_cleanup':'confirmed in fixture'}))
                 start = catalog.call_tool('person_a__invocation_start',dict(args,language='en'))['structuredContent']
                 self.assertIsNone(start['ack'])
                 self.assertEqual(set(start['timings']), {'server_received_utc_ms', 'scope_verified_utc_ms', 'typing_accepted_utc_ms'})

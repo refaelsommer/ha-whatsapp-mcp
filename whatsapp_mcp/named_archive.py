@@ -8,6 +8,16 @@ from contextlib import closing
 
 
 def query(db, args):
+    if args['operation'] == 'list_approved':
+        allowed = args['permitted_jids']
+        if not allowed:
+            return []
+        placeholders = ','.join('?' for _ in allowed)
+        db.create_function('name_key', 1, lambda value: unicodedata.normalize('NFC', value or '').casefold())
+        needle = unicodedata.normalize('NFC', args['query']).casefold()
+        return [dict(chat_jid=jid, name=name) for jid, name in db.execute(
+            f"SELECT jid,name FROM chats WHERE jid IN ({placeholders}) AND instr(name_key(name),?)>0 "
+            "ORDER BY name_key(name),jid LIMIT ?", (*allowed, needle, args['limit']))]
     if args['operation'] == 'resolve':
         db.create_function('nfc', 1, lambda s: unicodedata.normalize('NFC', s))
         db.create_function('chat_type', 1, lambda s: 'group' if re.fullmatch(r'[0-9]+(?:-[0-9]+)?@g\.us', s)

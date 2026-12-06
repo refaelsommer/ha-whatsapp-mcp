@@ -1,6 +1,7 @@
 """Exact-name discovery and separate operator-issued, time-bounded archive reads."""
 from contextlib import closing
 from copy import deepcopy
+from datetime import datetime
 import hashlib
 import hmac
 import json
@@ -69,13 +70,33 @@ def bind(endpoint, profile, approvals):
     def call(name, args):
         alias = args.get('chat_jid')
         named_read = name == 'list_messages' and isinstance(alias,str) and alias.startswith('CHAT_')
-        if name not in (RESOLVE,STATUS) and not named_read:
+        if name not in (RESOLVE,STATUS,'list_chats') and not named_read:
             return endpoint.call_tool(name,args)
         generation = accounts.generation(ref)
         if not generation or ref in accounts.deleting():
             return result(dict(error_code='ACCOUNT_UNAVAILABLE'),True)
         def current():
             return generation == accounts.generation(ref) and ref not in accounts.deleting()
+        if name == 'list_chats':
+            query, limit = args.get('query', ''), args.get('limit', 20)
+            if (set(args) - {'query', 'limit'} or not isinstance(query, str) or len(query) > 256
+                    or type(limit) is not int or not 1 <= limit <= 50):
+                return result(dict(error_code='INVALID_ARGUMENT'), True)
+            sources = [g for g in json.loads(profile['policy'])['grants'] if g['tool'] == 'list_messages']
+            if len(sources) != 1:
+                return result(dict(error_code='READ_NOT_GRANTED'), True)
+            source = sources[0]
+            scope = source.get('arguments', {})
+            if source.get('argument_scope') != 'constrained' or set(scope) != {'chat_jid', 'limit'}:
+                return result(dict(error_code='READ_NOT_GRANTED'), True)
+            start, end = (datetime.fromisoformat(source[k].replace('Z', '+00:00')).timestamp()
+                          for k in ('starts_at', 'expires_at'))
+            if not start <= time.time() < end:
+                return result(dict(error_code='READ_NOT_GRANTED'), True)
+            chats = archive(dict(operation='list_approved', permitted_jids=scope['chat_jid'], query=query, limit=limit))
+            if not current() or time.time() >= end:
+                return result(dict(error_code='READ_NOT_GRANTED'), True)
+            return result(dict(chats=chats))
         if name == RESOLVE:
             display = args.get('name')
             if (set(args)-{'name','chat_type'} or not isinstance(display,str) or not display.strip()
@@ -133,5 +154,10 @@ def bind(endpoint, profile, approvals):
                 # Keep root-relative native references valid when nesting the original schema.
                 root = {key:native.pop(key) for key in ('$schema','$defs','definitions') if key in native}
                 tool['outputSchema'] = {**root, 'type':'object', 'anyOf':[native,named]}
+        if 'list_chats' in endpoint.allowed_tools:
+            tools = [tool for tool in tools if tool['name'] != 'list_chats']
+            tools.append(schema('list_chats', 'List names and IDs of account-local chats within the active archive read grant.',
+                                [], dict(query=dict(type='string', maxLength=256),
+                                         limit=dict(type='integer', minimum=1, maximum=50))))
         return [*tools, *TOOLS]
     return AccountEndpoint(ref, endpoint.allowed_tools, discover, call)

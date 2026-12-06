@@ -219,7 +219,7 @@ def configured_catalog(routes, profiles=None, approvals=None):
             from scoped_progress import bind as bind_progress
             endpoint = bind_progress(endpoint, approvals.accounts, profiles[endpoint.ref].get('notice_edit_key'),
                                      profiles[endpoint.ref].get('notice_fixture'))
-        if 'resolve_chat_by_name' in permitted:
+        if {'resolve_chat_by_name', 'list_chats'}.intersection(permitted):
             if approvals is None or 'url' in route:
                 raise ValueError('Named lookup requires an account-local archive')
             from named_chats import bind

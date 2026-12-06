@@ -988,3 +988,11 @@ archive chat for up to one hour within its read window. Include `poll_results`
 in that account's shared route after approval. Once discovered, call the
 account-qualified tool with the exact `chat_jid` and `message_id`.
 Poll creation permission alone does not grant access to results.
+
+### Listing approved chats
+
+The combined-app source includes a scoped `list_chats` wrapper for native account routes.
+Once enabled and discovered, supply optional `query` (literal display-name substring)
+and `limit` (1–50, default 20). Results contain `chat_jid` and `name` for archive
+chats in the account's active constrained `list_messages` grant. Filtering happens
+before sorting and limiting. A listing grants no additional message or send access.

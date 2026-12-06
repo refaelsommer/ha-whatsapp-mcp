@@ -15,6 +15,15 @@ from named_chats import bind, RESOLVE, STATUS
 
 
 class NamedChatTest(unittest.TestCase):
+    def test_listing_filters_before_matching_and_limiting(self):
+        with sqlite3.connect(':memory:') as db:
+            db.execute('CREATE TABLE chats(jid,name)')
+            db.executemany('INSERT INTO chats VALUES (?,?)', [('foreign','Café A'),('approved','Café B')])
+            args = dict(operation='list_approved', permitted_jids=['approved'], query='CAFÉ', limit=1)
+            self.assertEqual(query(db,args), [{'chat_jid':'approved','name':'Café B'}])
+            self.assertEqual(query(db,dict(args,permitted_jids=[])), [])
+            self.assertEqual(query(db,dict(args,query='%')), [])
+
     def test_exact_resolution_and_independent_read(self):
         with TemporaryDirectory() as tmp, sqlite3.connect(':memory:') as archive:
             accounts=Accounts(Path(tmp))

@@ -116,6 +116,23 @@ class Handoff(unittest.TestCase):
         # Reservation failure rolled back the new executor's lease claim too.
         self.assertFalse(reserve(*target, 'source-1', owner, 0)['may_execute'])
 
+    def test_simultaneous_verified_starts_share_one_action_and_epoch(self):
+        key = 'example.invocation'
+        self.client(self.ref)('automation_save', key=key, revision=0, definition=self.document)
+        clients = [AutomationLibrary(Accounts(self.root), [self.ref]) for _ in range(2)]
+        ready = Barrier(2)
+
+        def start(client):
+            ready.wait(timeout=5)
+            return client.reserve_verified_invocation(
+                key, self.ref, 'first-generation', 'fixture-chat', 'same-source', 'a' * 40, 0)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(start, clients))
+        self.assertCountEqual([r['may_execute'] for r in results], [True, False])
+        self.assertEqual(results[0]['action_key'], results[1]['action_key'])
+        self.assertEqual(results[0]['lease']['epoch'], results[1]['lease']['epoch'])
+
     def test_concurrent_invocation_ack_reservation(self):
         first, second = self.client(self.ref), self.client(self.ref)
         key = 'example.invocation'

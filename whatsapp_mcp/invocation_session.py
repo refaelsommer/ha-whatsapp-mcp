@@ -1,7 +1,7 @@
 """Durable invocation delivery state, owned by the shared app."""
 from contextlib import closing
 from hashlib import sha256
-from threading import Event, Lock, Thread
+from threading import BoundedSemaphore, Event, Lock, Thread
 import time
 
 from automation_library import invocation_action_key
@@ -60,10 +60,41 @@ class InvocationSession:
         self.provider = provider
         self.ref = provider.endpoint.ref
         self.indicator = InvocationTyping(provider)
+        self.receive_slots = BoundedSemaphore(8)
+        self.reaction_order = Lock()
         with closing(library.accounts.connect()) as db, db:
             db.execute("""CREATE TABLE IF NOT EXISTS invocation_delivery (
                 action TEXT PRIMARY KEY, automation TEXT, epoch INTEGER, state TEXT,
                 ack TEXT, quote TEXT, final_hash TEXT, receipt TEXT)""")
+
+    def receive(self, generation, chat, source_id, verify, *, failed=False):
+        """Best-effort receipt indicator. Never hold up the Slack publisher."""
+        if not self.receive_slots.acquire(blocking=False):
+            return
+        def mark():
+            try:
+                if not verify()['verified']:
+                    return
+                self.provider.verify_send_scope(chat, source_id)
+                action = invocation_action_key(self.ref, generation, chat, source_id)
+                with self.reaction_order, closing(self.library.accounts.connect()) as db, db:
+                    db.execute('CREATE TABLE IF NOT EXISTS invocation_seen (action TEXT PRIMARY KEY, failed INTEGER NOT NULL)')
+                    if db.execute('SELECT 1 FROM invocation_delivery WHERE action=?', (action,)).fetchone():
+                        return
+                    claimed = db.execute('INSERT INTO invocation_seen VALUES (?,?) ON CONFLICT(action) '
+                        'DO UPDATE SET failed=1 WHERE excluded.failed=1 AND invocation_seen.failed=0',
+                        (action,int(failed))).rowcount
+                    if not claimed:
+                        return
+                    db.commit()
+                    self.provider.reaction(chat, source_id, "❌" if failed else "👀")
+            except Exception:
+                print('Invocation receipt indicator unavailable', flush=True)
+            finally:
+                self.receive_slots.release()
+        thread = Thread(target=mark, daemon=True)
+        thread.start()
+        return thread
 
     def start(self, key, generation, chat, source_id, event, token, epoch, language,
               editable, quote_required, verify):
@@ -101,10 +132,11 @@ class InvocationSession:
                         "AND r.owner=? AND NOT EXISTS(SELECT 1 FROM deleting WHERE ref=a.ref)",
                         (self.ref,generation,key,action,epoch,sha256(token.encode()).hexdigest())).fetchone()
                 return bool(active) and verify()['verified']
-            reactions = {"👀": self.provider.reaction(chat, source_id, "👀")}
+            reactions = {}
             self.indicator.start(chat, action, still_owned)
             timings['typing_accepted_utc_ms'] = time.time_ns() // 1_000_000
-            reactions["🤔"] = self.provider.reaction(chat, source_id, "🤔")
+            with self.reaction_order:
+                reactions["🤔"] = self.provider.reaction(chat, source_id, "🤔")
             ack = self.provider.acknowledge(chat, language, quote) if editable else None
             if ack:
                 timings['ack_accepted_utc_ms'] = time.time_ns() // 1_000_000

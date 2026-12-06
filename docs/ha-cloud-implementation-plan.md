@@ -8937,3 +8937,5 @@ Pending API and worker integration: expose an account-qualified operation with g
 ### Next priority after automation backup: invocation response latency
 
 All 25 automation backups passed independent readback of both definition and checkpoint/action digests after the connector refresh. Eleven have empty WhatsApp bindings. Fresh-agent restore remains a separate acceptance step. The designated invocation handler backup at revision 12 includes the owner-approved standing compound reply path. Prioritize the delay from Slack wake to invocation_start reaching HA over other feature work. The measured interval was 58.057 seconds on one successful run. HA accepted the acknowledgment within 0.78 seconds of receiving the call. Capture cloud tool discovery, source lookup, checkpoint and lease timing separately, including overlap. Optimize the measured slow stage while preserving authorization and duplicate suppression. Verify with Person A and report before/after timings and sample count.
+
+Version 0.0.52 moves 👀 to verified local signal intake and handles definitive Slack rejection before agent wake. Verify the new ordering on the next ordinary approved invocation.

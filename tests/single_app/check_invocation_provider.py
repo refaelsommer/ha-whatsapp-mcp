@@ -154,7 +154,8 @@ class InvocationProviderTests(unittest.TestCase):
             endpoint = AccountEndpoint(ref,permitted,lambda:[],send)
             profile = dict(notice_edit_key='11'*32,invocation_reactions=True,cloud_write_preflight=True,invocation_source_events=True,send_recipients=[chat],signal={'invocation_names':'Example'},
                            invocation_routes={chat:dict(automation='example',editable=False,quote_required=True)})
-            catalog = CloudCatalog([bind(endpoint,profile,SimpleNamespace(accounts=accounts,root=root),library)])
+            handlers = {}
+            catalog = CloudCatalog([bind(endpoint,profile,SimpleNamespace(accounts=accounts,root=root),library,handlers)])
             self.assertEqual([t['name'] for t in catalog.list_tools()],['person_a__invocation_start','person_a__invocation_finish','person_a__account_permissions'])
             with self.assertRaisesRegex(ValueError, 'unauthorized'):
                 catalog.call_tool('person_a__check_text_send', {})
@@ -171,6 +172,14 @@ class InvocationProviderTests(unittest.TestCase):
             InvocationSourceSocket(sock,accounts,ref,'generation').recv(256)
             args = dict(chat_jid=chat,message_id='source',executor_token='a'*40,epoch=0)
             with patch('scoped_invocation.subprocess.run', return_value=SimpleNamespace(returncode=0,stdout='{"verified":true,"later_message":false}')):
+                handlers[ref](chat, 'source').join(5)
+                handlers[ref](chat, 'source').join(5)
+                self.assertEqual([c.args[1]['emoji'] for c in send.call_args_list if c.args[0]=='set_invocation_reaction'], ['👀'])
+                handlers[ref](chat, 'source', failed=True).join(5)
+                handlers[ref](chat, 'source', failed=True).join(5)
+                handlers[ref](chat, 'source').join(5)
+                self.assertEqual([c.args[1]['emoji'] for c in send.call_args_list if c.args[0]=='set_invocation_reaction'], ['👀','❌'])
+                send.reset_mock()
                 lease_response = library.call('automation_lease',dict(key='example',operation='claim',
                                     executor_token=args['executor_token'],epoch=0))
                 lease = json.loads(lease_response['content'][0]['text'])
@@ -190,7 +199,7 @@ class InvocationProviderTests(unittest.TestCase):
                 start = catalog.call_tool('person_a__invocation_start',dict(args,language='en'))['structuredContent']
                 self.assertGreater(start['epoch'], lease['epoch'])
                 self.assertIsNone(start['ack'])
-                self.assertEqual(start['reactions'], {'👀':'accepted', '🤔':'accepted'})
+                self.assertEqual(start['reactions'], {'🤔':'accepted'})
                 self.assertEqual(set(start['timings']), {'server_received_utc_ms', 'source_verified_utc_ms', 'scope_verified_utc_ms',
                                                         'action_reserved_utc_ms', 'typing_accepted_utc_ms'})
                 self.assertLessEqual(start['timings']['scope_verified_utc_ms'], start['timings']['typing_accepted_utc_ms'])
@@ -215,7 +224,7 @@ class InvocationProviderTests(unittest.TestCase):
                 read_roles()
             reactions = [c.args[1] for c in send.call_args_list if c.args[0] == 'set_invocation_reaction']
             self.assertEqual([{k:v for k,v in r.items() if k not in ('proof','expires')} for r in reactions], [dict(chat_jid=chat, message_id='source', emoji=emoji)
-                                         for emoji in ('👀', '🤔', '✅')])
+                                         for emoji in ('🤔', '✅')])
             sends = [c.args[1] for c in send.call_args_list if c.args[0]=='send_message']
             self.assertEqual(sends,[dict(recipient=chat,text='🤖 Final',reply_to='source')])
 

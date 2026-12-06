@@ -39,6 +39,7 @@ class Workers:
         self.lock = RLock()
         self.bound_routes = set()
         self.publishers = {}
+        self.source_handlers = {}
         self.running = {}
         self.retry_at = {}
         self.failures = {}
@@ -79,7 +80,7 @@ class Workers:
         if signal_config:
             source_binding = None
             if profiles[ref].get('invocation_source_events') is True:
-                source_binding = (self.accounts, ref, self.accounts.generation(ref))
+                source_binding = (self.accounts, ref, self.accounts.generation(ref), self.source_handlers.get(ref))
                 env['HA_DOT_SOURCE_EVENTS'] = 'true'
             publisher = self.publishers.get(ref)
             if not publisher or not publisher.thread.is_alive():

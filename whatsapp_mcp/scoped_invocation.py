@@ -63,7 +63,7 @@ def verify_owner_request(endpoint, group_id, message_id):
         raise ValueError('Owner request unavailable in this group')
 
 
-def bind(endpoint, profile, approvals, library):
+def bind(endpoint, profile, approvals, library, source_handlers=None):
     required = {START, FINISH, 'send_message', 'typing', 'message_context'}
     if not required <= endpoint.allowed_tools or not profile.get('invocation_source_events') or profile.get('cloud_write_preflight') is not True:
         raise ValueError('Missing invocation prerequisites')
@@ -84,6 +84,51 @@ def bind(endpoint, profile, approvals, library):
                                                             reaction_key=profile.get('notice_edit_key')))
     uid = 63000 + SLOTS.index(ref)
     names = profile['signal']['invocation_names'].split(',')
+
+    def source_verifier(chat, mid):
+        with closing(approvals.accounts.connect()) as db:
+            event = db.execute("SELECT kind,source_time,unixepoch(source_time) FROM invocation_sources "
+                               "JOIN accounts ON accounts.ref=account AND accounts.request_key=generation "
+                               "WHERE account=? AND generation=? AND chat=? AND message_id=? "
+                               "AND observed BETWEEN unixepoch()-600 AND unixepoch() "
+                               "AND unixepoch(source_time) BETWEEN unixepoch()-600 AND unixepoch() "
+                               "AND NOT EXISTS(SELECT 1 FROM deleting WHERE ref=account) "
+                               "ORDER BY unixepoch(source_time) DESC,kind ASC LIMIT 1",
+                               (ref,generation,chat,mid)).fetchone()
+        if not event:
+            raise ValueError('Fresh invocation unavailable')
+        def verify():
+            with closing(approvals.accounts.connect()) as db:
+                delegated = db.execute('SELECT g.participant FROM participant_sources s '
+                    'LEFT JOIN invocation_participants g ON g.id=s.grant_id AND g.generation=s.generation AND g.chat=s.chat '
+                    'WHERE s.account=? AND s.generation=? AND s.chat=? AND s.message_id=? AND s.kind=? AND s.source_time=?',
+                    (ref,generation,chat,mid,*event[:2])).fetchone()
+                if delegated and not delegated[0]:
+                    return {'verified':False}
+            response = endpoint.call_tool('message_context',dict(chat_jid=chat,message_id=mid,before=0,after=0))
+            if response.get('isError'):
+                return {'verified': False}
+            request = dict(operation='verify_invocation',kind=event[0],source_seconds=event[2],
+                           jid=chat,message_id=mid,names=names)
+            if delegated:
+                request['participant'] = delegated[0]
+            proc = subprocess.run([sys.executable,'-I',str(Path(__file__).with_name('named_archive.py').resolve())],
+                                  cwd=approvals.root/'workers'/ref,user=uid,group=uid,extra_groups=[],
+                                  input=json.dumps(request),capture_output=True,text=True,timeout=10,
+                                  env={'PATH':'/usr/bin:/bin'})
+            if proc.returncode:
+                raise ValueError('Invocation archive unavailable')
+            verified = json.loads(proc.stdout)
+            if delegated:
+                verified['later_message'] = True  # Always quote the group participant's source.
+            return verified
+        return event, verify
+
+    if source_handlers is not None and session.provider.reactions:
+        def receive(chat, mid, failed=False):
+            if chat in scope:
+                return session.receive(generation, chat, mid, lambda: source_verifier(chat, mid)[1](), failed=failed)
+        source_handlers[ref] = receive
 
     def call(name,args):
         if name == PARTICIPANT_TOOL['name'] and name in endpoint.allowed_tools:
@@ -148,42 +193,7 @@ def bind(endpoint, profile, approvals, library):
                 value = session.cancel(*target,args['executor_token'],args['epoch'],
                                        args['checkpoint_revision'],args['checkpoint'])
                 return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
-        with closing(approvals.accounts.connect()) as db:
-            event = db.execute("SELECT kind,source_time,unixepoch(source_time) FROM invocation_sources "
-                               "JOIN accounts ON accounts.ref=account AND accounts.request_key=generation "
-                               "WHERE account=? AND generation=? AND chat=? AND message_id=? "
-                               "AND observed BETWEEN unixepoch()-600 AND unixepoch() "
-                               "AND unixepoch(source_time) BETWEEN unixepoch()-600 AND unixepoch() "
-                               "AND NOT EXISTS(SELECT 1 FROM deleting WHERE ref=account) "
-                               "ORDER BY unixepoch(source_time) DESC,kind ASC LIMIT 1",
-                               (ref,generation,chat,mid)).fetchone()
-        if not event:
-            raise ValueError('Fresh invocation unavailable')
-        def verify():
-            with closing(approvals.accounts.connect()) as db:
-                delegated = db.execute('SELECT g.participant FROM participant_sources s '
-                    'LEFT JOIN invocation_participants g ON g.id=s.grant_id AND g.generation=s.generation AND g.chat=s.chat '
-                    'WHERE s.account=? AND s.generation=? AND s.chat=? AND s.message_id=? AND s.kind=? AND s.source_time=?',
-                    (ref,generation,chat,mid,*event[:2])).fetchone()
-                if delegated and not delegated[0]:
-                    return {'verified':False}
-            response = endpoint.call_tool('message_context',dict(chat_jid=chat,message_id=mid,before=0,after=0))
-            if response.get('isError'):
-                return {'verified': False}
-            request = dict(operation='verify_invocation',kind=event[0],source_seconds=event[2],
-                           jid=chat,message_id=mid,names=names)
-            if delegated:
-                request['participant'] = delegated[0]
-            proc = subprocess.run([sys.executable,'-I',str(Path(__file__).with_name('named_archive.py').resolve())],
-                                  cwd=approvals.root/'workers'/ref,user=uid,group=uid,extra_groups=[],
-                                  input=json.dumps(request),capture_output=True,text=True,timeout=10,
-                                  env={'PATH':'/usr/bin:/bin'})
-            if proc.returncode:
-                raise ValueError('Invocation archive unavailable')
-            verified = json.loads(proc.stdout)
-            if delegated:
-                verified['later_message'] = True  # Always quote the group participant's source.
-            return verified
+        event, verify = source_verifier(chat, mid)
         if name == START:
             value = session.start(*target,event[:2],args['executor_token'],args['epoch'],args['language'],
                                   rules['editable'],rules['quote_required'],verify)

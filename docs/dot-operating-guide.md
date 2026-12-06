@@ -1099,3 +1099,10 @@ For example, when the owner asks in a group to let a member invoke Dot there, di
 ```
 
 For revocation, use `"action":"revoke"` and the ID of the owner's **new revoke request** in that group. On `awaiting_owner`, direct the owner to **Dot → Who can invoke Dot** for confirmation. Only report access as active after `granted`, or removed after `revoked`.
+
+
+### Invocation receipt and failure in 0.0.52
+
+On reaction-enabled routes HA independently verifies the source and send scope when the local invocation signal arrives. It attempts 👀 in parallel with the Slack wake. Start reports 🤔 when Dot begins preparing the answer. Finish reports ✅ after the confirmed answer. If Dot cannot answer before final dispatch, call the same account’s invocation_finish with cancel=true, the original chat and source ID, current executor token and epoch, and checkpoint and revision. Omit text. HA attempts ❌ and records cancellation. Reconcile any uncertain final send before reporting failure.
+
+A definitive rejection by Slack can produce ❌ before Dot starts. A network timeout leaves delivery uncertain. These indicators are best effort and require a functioning account worker and WhatsApp connection.

@@ -34,8 +34,10 @@ def validate_signal(config):
 class InvocationSourceSocket:
     """Consume private source envelopes locally; pass existing Slack signals through."""
 
-    def __init__(self, sock, accounts, ref, generation):
+    def __init__(self, sock, accounts, ref, generation, on_source=None):
         self.sock = sock
+        self.on_source = on_source
+        self.pending_sources = {}
         self.accounts = accounts
         self.ref = ref
         self.generation = generation
@@ -83,14 +85,27 @@ class InvocationSourceSocket:
                     db.execute('INSERT OR IGNORE INTO participant_sources VALUES (?,?,?,?,?,?,?)',
                         (self.ref,self.generation,chat,message_id,kind,stamp,grant[0]))
                 db.execute('DELETE FROM invocation_sources WHERE observed < ?', (now - 600,))
-                db.execute('INSERT OR IGNORE INTO invocation_sources '
+                inserted = db.execute('INSERT OR IGNORE INTO invocation_sources '
                            'SELECT ref, request_key, ?, ?, ?, ?, ? FROM accounts '
                            'WHERE ref=? AND request_key=? AND ref NOT IN (SELECT ref FROM deleting)',
-                           (chat, message_id, kind, stamp, now, self.ref, self.generation))
+                           (chat, message_id, kind, stamp, now, self.ref, self.generation)).rowcount
         except sqlite3.Error:
             print('Invocation source recording unavailable', flush=True)
             return b''
+        if inserted and self.on_source:
+            # Match a batched Slack rejection only to fresh sources from this publisher.
+            self.pending_sources = {key: ts for key, ts in self.pending_sources.items() if ts >= now-600}
+            self.pending_sources[(chat,message_id)] = now
+            self.on_source(chat, message_id)
         return ('INVOKE:' + chat).encode('ascii') if delegated else b''
+
+    def delivery_result(self, batch, rejected):
+        chats = {event.decode('ascii')[7:] for event in batch}
+        for chat, mid in list(self.pending_sources):
+            if chat in chats:
+                del self.pending_sources[(chat,mid)]
+                if rejected:
+                    self.on_source(chat, mid, failed=True)
 
     def settimeout(self, timeout):
         self.sock.settimeout(timeout)

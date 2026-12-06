@@ -1,3 +1,7 @@
+## 0.0.37
+
+- Add the read-only shared `list_accounts` tool. Agents can match restored automation bindings to current dashboard account names and tool prefixes.
+
 ## 0.0.36
 
 - Drive begin retries and commits consult the existing media job before returning an upload session or fetching the file. Interrupted jobs enter reconciliation.

@@ -1,3 +1,9 @@
+## 0.0.35
+
+- Operators can scope history retrieval to specific chats, batch sizes and wait times, and restrict identity lookups and profile thumbnails to approved targets.
+- Location and contact-card sends can be bound to an exact recipient and payload.
+- Person A can receive a time-limited deletion grant for one approved outgoing message. Each new operation requires explicit configuration.
+
 ## 0.0.34
 
 - Add optional account-local scopes for an exact poll result, a specific forward and bounded archive queries.

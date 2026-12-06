@@ -1,3 +1,7 @@
+## 0.0.39
+
+- Use directional back buttons throughout account, Dot and confirmation screens.
+
 ## 0.0.38
 
 - Open Dot from the accounts screen to inspect connection configuration, recent automation actions and backups. Search lists and select a persistent English or Hebrew interface.

@@ -139,7 +139,7 @@ class Handler(BaseHTTPRequestHandler):
         title = 'Delete account?' if stage == 'review' else 'Final confirmation'
         return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{tr(title)}</title>
-{THEME}<main class="detail"><div class="panel danger"><a href="../setup/{ref}">{tr("Cancel and return to account")}</a><h1>{tr(title)}</h1>
+{THEME}<main class="detail"><div class="panel danger"><a class="back-button" href="../setup/{ref}">{tr("Cancel and return to account")}</a><h1>{tr(title)}</h1>
 <p><strong>{escape(name)}</strong> · {tr("Deletion permanently removes the linked session, archived messages, reactions and temporary files from this app and frees its slot. This cannot be undone. Pairing again starts a new local archive.")}</p>
 <p>{tr("Chats on your phone, delivered files and existing backups remain. Review the device under Linked devices in WhatsApp.")}</p>
 <form method="post"><input type="hidden" name="stage" value="{stage}"><input type="hidden"
@@ -187,7 +187,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                                                        for label,value in metrics)+'</dl>'
                 body += '<p class="note">'+tr('These indicators describe the server configuration. A successful call from Dot verifies cloud access.')+'</p>'
             return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-                              f'<title>Dot · WhatsApp MCP</title>{THEME}<main><a href="./">{tr("All accounts")}</a><h1>Dot</h1>'
+                              f'<title>Dot · WhatsApp MCP</title>{THEME}<main><a class="back-button" href="./">{tr("All accounts")}</a><h1>Dot</h1>'
                               f'<nav class="segments">{navigation}</nav>{body}</main></html>')
         if path == '/':
             accounts = self.server.accounts.list()
@@ -252,7 +252,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                             f'<p>{tr("Permanently remove this account and its local data from this app.")}</p></section>')
             return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">{refresh}
-<title>{escape(name)} · WhatsApp accounts</title>{THEME}<main class="detail"><a href="../">{tr("All accounts")}</a>
+<title>{escape(name)} · WhatsApp accounts</title>{THEME}<main class="detail"><a class="back-button" href="../">{tr("All accounts")}</a>
 <h1>{escape(name)}</h1><p class="ref">{ref} · {tr(state)}</p>{content}</main></html>''')
         prefix = '/pair/'
         ref = path[len(prefix):] if path.startswith(prefix) else None
@@ -319,7 +319,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                     return self.reply(400, 'The alias and chat ID must match this registered account.')
                 return self.reply(200, f'<meta name="viewport" content="width=device-width,initial-scale=1">{THEME}'
                     f'<main class="detail"><section class="panel"><h1>Approval reference</h1><p>Give this reference privately to Dot.</p><code>{escape(receipt)}</code>'
-                    f'<p><a href="../setup/{ref}">Return to account</a></p></section></main>')
+                    f'<p><a class="back-button" href="../setup/{ref}">Return to account</a></p></section></main>')
             if deleting:
                 ref = self.path.removeprefix('/delete/')
                 stage, mode, ticket = (form[key][0] for key in ('stage', 'mode', 'ticket'))

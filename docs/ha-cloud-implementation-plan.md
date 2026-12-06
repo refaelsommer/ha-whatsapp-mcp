@@ -10,6 +10,10 @@ Acceptance requires server-side denial by default, A-to-B success after an expli
  
 Dot runtime inspection (test `32e3ff9e-c77d-4ae4-aa63-5d0d073f3030`) found no per-automation tool allowlist or connection selector in the exposed schema. Availability of an isolated execution context remains unknown. Keep restricted credentials out of any run which also has the privileged connection. Require a denied direct-tool call in an independently verified isolated environment before advertising production isolation.
 
+## Release 0.0.42
+
+Native reaction validation passed on ARM64 and AMD64 (Actions 47603949058). Worker image 0.1.47 was published (47604380257), pinned by manifest digest, and the packaged app checks passed (47604590425). Supervisor reported 0.0.42 started after installation with backup enabled. The outgoing reaction archive change is deployed. Positive live read-back remains pending. No requester credentials or delegated grants were provisioned by this upgrade.
+
 ## December 6 deployment and self-chat observation
 
 Home Assistant installed 0.0.41 with backup enabled and reported the app started. The release rechecks interrupted Drive jobs for a confirmed delivery receipt before deleting staged files. The interrupted 5 MiB demonstration still lacks a verified receipt and cleanup remains pending.

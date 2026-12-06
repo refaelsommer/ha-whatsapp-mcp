@@ -1,3 +1,7 @@
+## 0.0.27
+
+- Enforce the temporary progress-test job and expiry before forwarding a progress report or sync.
+
 ## 0.0.26
 
 - Bound reaction collection to the exact test message and time window when a fixture is configured.

@@ -942,6 +942,8 @@ On shared routes with drive_report_upload enabled, drive_status also returns the
 
 Use the account-qualified drive_begin_with_progress only when the shared plugin advertises it, the requester wants chat updates, and the destination has the required owner grant. Pass the ordinary drive_begin arguments plus progress_language ("en" or "he") and reply_to (the actual source message ID in that destination). Reuse the same request key and arguments if the begin result is interrupted. A successful begin can contain a private resumable upload URL; never put that URL in a message or a log.
 
+For a temporary progress test, use the exact request key, quoted message and recipient supplied by the operator. Use only the job returned by that begin operation and stop when the grant expires.
+
 During upload, call the same account’s drive_report_upload with job and acknowledged_bytes from Google's confirmed offset. Commit once with drive_commit and use drive_status to check the delivery receipt and cleanup. The MCP manages the progress message and its edits. An agent may call drive_sync_progress with just the same job to request an immediate update. If no progress tool is available, ordinary drive_begin still supports file delivery under its existing grant. Do not substitute free-form sends or edits when progress is unavailable.
 
 For a successful transfer report the WhatsApp receipt and drive_state. If media_state is unknown_outcome, follow up using the existing job. If Google accepted all bytes but WhatsApp has not confirmed receipt, report that the Drive upload completed and delivery is pending.

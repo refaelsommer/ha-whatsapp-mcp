@@ -91,6 +91,16 @@ def active_fixture(fixture):
     return start <= time.time() < end
 
 
+def fixture_owns_job(path, fixture, job):
+    if not active_fixture(fixture) or not isinstance(job, str):
+        return False
+    with closing(sqlite3.connect(path)) as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='notice_fixture_jobs'").fetchone():
+            return False
+        return db.execute('SELECT 1 FROM notice_fixture_jobs WHERE request_key=? AND job=?',
+                          (fixture['request_key'], job)).fetchone() is not None
+
+
 def bind(endpoint, accounts, signing_key=None, fixture=None):
     required = {'drive_begin','drive_commit','drive_status','drive_report_upload','send_message','edit_message'}
     if signing_key:
@@ -124,6 +134,8 @@ def bind(endpoint, accounts, signing_key=None, fixture=None):
         path = notice_database(accounts, endpoint.ref, generation)
         provider = ScopedNoticeProvider(path,endpoint,signing_key)
         notices = TransferNotices(path,provider)
+        if fixture and name in (SYNC, 'drive_report_upload') and not fixture_owns_job(path, fixture, args.get('job')):
+            raise ValueError('Outside approved progress test')
         if name==BEGIN:
             native = dict(args)
             language = native.pop('progress_language',None)
@@ -154,14 +166,8 @@ def bind(endpoint, accounts, signing_key=None, fixture=None):
             response = endpoint.call_tool('drive_status' if name==SYNC else name,args)
             status = response.get('structuredContent') or {}
             job = args.get('job')
-        if fixture:
-            if not active_fixture(fixture):
-                return response
-            with closing(sqlite3.connect(path)) as db:
-                table = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='notice_fixture_jobs'").fetchone()
-                if not table or not db.execute('SELECT 1 FROM notice_fixture_jobs WHERE request_key=? AND job=?',
-                                               (fixture['request_key'],job)).fetchone():
-                    return response
+        if fixture and not fixture_owns_job(path, fixture, job):
+            return response
         if not response.get('isError') and job and accounts.generation(endpoint.ref)==generation:
             try:
                 notices.update(job,status)

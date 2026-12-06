@@ -2,7 +2,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import sys
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'whatsapp_mcp'))
 from accounts import Accounts
 from cloud_catalog import AccountEndpoint
@@ -71,6 +71,35 @@ class NoticesTest(unittest.TestCase):
                 self.assertEqual((tool,edit['chat_jid'],edit['message_id']),('edit_message','chat','notice'))
             with self.assertRaises(ValueError):
                 bind(AccountEndpoint(ref,required-{'edit_message'},lambda:[],upstream),accounts)
+
+    def test_fixture_rejects_other_jobs_before_forwarding(self):
+        with TemporaryDirectory() as folder:
+            accounts = Accounts(Path(folder))
+            ref = accounts.add('Example', 'generation')
+            tools = {'drive_begin','drive_commit','drive_status','drive_report_upload','send_message','edit_message'}
+            job = 'media_' + 'a' * 32
+            upstream = Mock(return_value={'structuredContent': {'job':job}})
+            fixture = dict(request_key='key', reply_to='target', chat_jid='chat')
+            gateway = bind(AccountEndpoint(ref, tools, lambda:[], upstream), accounts, fixture=fixture)
+            with patch('scoped_progress.active_fixture', return_value=True):
+                for operation in (SYNC, 'drive_report_upload'):
+                    with self.assertRaises(ValueError):
+                        gateway.call_tool(operation, {'job':job})
+                upstream.assert_not_called()
+                gateway.call_tool(BEGIN,dict(request_key='key',reply_to='target',recipient='chat',progress_language='en'))
+                upstream.reset_mock()
+                with self.assertRaises(ValueError):
+                    gateway.call_tool('drive_report_upload',dict(job='media_'+'b'*32,acknowledged_bytes=5))
+                upstream.assert_not_called()
+                gateway.call_tool('drive_report_upload',dict(job=job,acknowledged_bytes=5))
+                upstream.assert_called_once()
+            upstream.reset_mock()
+            with patch('scoped_progress.active_fixture',return_value=False):
+                with self.assertRaises(ValueError):
+                    gateway.call_tool(SYNC,dict(job=job))
+                upstream.assert_not_called()
+                gateway.call_tool('drive_commit',dict(job=job))
+                upstream.assert_called_once_with('drive_commit',dict(job=job))
 
     def test_fetch_complete_and_unknown_outcome_never_claim_delivery(self):
         with TemporaryDirectory() as folder:

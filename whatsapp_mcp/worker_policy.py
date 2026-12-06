@@ -78,10 +78,16 @@ def attachment_policy(profile):
     chats = profile.get('attachment_chats', [])
     fixture = profile.get('attachment_fixture')
     if 'attachment_fixture' in profile:
+        fields = {'chat_jid', 'starts_at', 'expires_at'}
         if (chats or not isinstance(fixture, dict)
-                or set(fixture) != {'chat_jid', 'message_id', 'starts_at', 'expires_at'}
-                or not all(isinstance(value, str) and value.strip() for value in fixture.values())):
-            raise ValueError('Expected one exact attachment fixture')
+                or set(fixture) not in (fields | {'message_id'}, fields | {'message_ids'})
+                or not all(isinstance(fixture[key], str) and fixture[key].strip() for key in fields)):
+            raise ValueError('Expected exact attachment fixture references')
+        message_ids = fixture.get('message_ids', [fixture.get('message_id')])
+        if (not isinstance(message_ids, list) or not 1 <= len(message_ids) <= 2
+                or not all(isinstance(mid, str) and mid.strip() for mid in message_ids)
+                or len(set(message_ids)) != len(message_ids)):
+            raise ValueError('Expected one or two distinct attachment message IDs')
         chats = [fixture['chat_jid']]
     if not chats:
         return profile['policy']
@@ -107,7 +113,7 @@ def attachment_policy(profile):
                 and finish - begin <= timedelta(hours=1)):
             raise ValueError('Attachment fixture exceeds authorized window')
         start, end = fixture['starts_at'], fixture['expires_at']
-        arguments['message_id'] = [fixture['message_id']]
+        arguments['message_id'] = message_ids
     grants.append({'tool': 'get_media', 'starts_at': start, 'expires_at': end,
                    'argument_scope': 'constrained', 'arguments': arguments})
     return json.dumps(manifest, separators=(',', ':'))

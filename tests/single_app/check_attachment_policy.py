@@ -32,6 +32,20 @@ class AttachmentPolicy(unittest.TestCase):
             with self.assertRaises(ValueError):
                 attachment_policy(dict(profile, attachment_fixture=dict(fixture, **overrides)))
 
+    def test_paired_fixtures_keep_one_chat_and_one_window(self):
+        fixture = dict(chat_jid='one', message_ids=['photo','audio'], starts_at='2026-12-06T00:01:00Z',
+                       expires_at='2026-12-06T00:30:00Z')
+        source = dict(self.source, starts_at='2026-12-06T00:00:00Z', expires_at='2026-12-06T01:00:00Z')
+        profile = dict(policy=json.dumps(dict(grants=[source])))
+        def policy(record):
+            return json.loads(attachment_policy(dict(profile, attachment_fixture=record)))['grants']
+        self.assertEqual(policy(fixture), [source, dict(source, tool='get_media', starts_at=fixture['starts_at'],
+            expires_at=fixture['expires_at'], arguments=dict(chat_jid=['one'], message_id=['photo','audio']))])
+        for changes in [dict(message_ids=[]),dict(message_ids=['photo']*2),dict(message_ids=['a','b','c']),
+                        dict(message_ids='audio'),dict(message_id='extra'),dict(chat_jid='foreign')]:
+            with self.assertRaises(ValueError):
+                policy(dict(fixture, **changes))
+
     def test_reaction_fixture_requires_exact_capture_and_source(self):
         self.source.update(starts_at='2026-12-06T00:00:00Z', expires_at='2026-12-07T00:00:00Z')
         fixture = dict(chat_jid='two', message_id='item', starts_at='2026-12-06T03:00:00Z',

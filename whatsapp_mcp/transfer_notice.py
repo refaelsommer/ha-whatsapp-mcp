@@ -74,6 +74,10 @@ class TransferNotices:
             # row reserved; a second process cannot send a duplicate on restart.
             db.execute("UPDATE transfer_notices SET state='reserved' WHERE job=?",(job,))
         text = '🤖 ' + TEXT[language][phase]
+        if (media_state == 'interrupted' and status.get('upload_percent') == 100
+                and status.get('drive_state') == 'review_required' and not status.get('receipt')):
+            text = {'en': '🤖 Uploaded to Drive. WhatsApp delivery is unconfirmed.',
+                    'he': '🤖 הקובץ הועלה ל-Drive. טרם התקבל אישור מסירה מ-WhatsApp.'}[language]
         if phase < 2:
             text += '… ' + str(bucket*5) + '%'
         try:

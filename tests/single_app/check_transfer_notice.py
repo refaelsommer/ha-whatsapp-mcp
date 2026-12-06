@@ -127,7 +127,7 @@ class NoticesTest(unittest.TestCase):
             TransferNotices(path, provider).update('job', stopped)
             TransferNotices(path, provider).update('job', stopped)
             provider.send.assert_called_once_with('job', '🤖 Uploading to Drive… 100%')
-            provider.edit.assert_called_once_with('job', 'progress1', '🤖 Transfer stopped before delivery')
+            provider.edit.assert_called_once_with('job', 'progress1', '🤖 Uploaded to Drive. WhatsApp delivery is unconfirmed.')
 
     def test_restart_after_uncertain_send(self):
         with TemporaryDirectory() as folder:

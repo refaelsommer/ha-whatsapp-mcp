@@ -1,3 +1,7 @@
+## 0.0.57
+
+- In English and Hebrew, the progress notice confirms a completed Drive upload when WhatsApp delivery is interrupted and awaiting review.
+
 ## 0.0.56
 
 - Manage API tokens for all MCP clients under Settings on the accounts dashboard.

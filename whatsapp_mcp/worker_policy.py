@@ -320,6 +320,24 @@ def native_policy(profile):
             expires_at=fixture['expires_at'], argument_scope='constrained',
             arguments={key: [fixture[key]] for key in ('chat_jid', 'message_id', 'emoji')}))
         raw = json.dumps(manifest, separators=(',', ':'))
+    if 'invocation_routes' in profile:
+        manifest = json.loads(raw)
+        routes = profile['invocation_routes']
+        if not isinstance(routes, dict) or not routes or profile.get('cloud_write_preflight') is not True:
+            raise ValueError('Invocation routes require native send preflight')
+        grants = manifest['grants']
+        sends = [grant for grant in grants if grant['tool'] == 'send_message']
+        if (len(sends) != 1 or sends[0].get('argument_scope') != 'constrained'
+                or set(sends[0].get('arguments', {})) != {'recipient'}
+                or not set(routes).issubset(sends[0]['arguments']['recipient'])
+                or not set(routes).issubset(profile.get('send_recipients', []))
+                or any(grant['tool'] == 'check_text_send' for grant in grants)):
+            raise ValueError('Invocation preflight requires matching account send scope')
+        # Inherit the send window. The native tool verifies that both JIDs and the
+        # archived reply belong to the same approved recipient on each call.
+        grants.append(dict(sends[0], tool='check_text_send',
+                           arguments={'chat_ref': sorted(routes), 'canonical_jid': sorted(routes)}))
+        raw = json.dumps(manifest, separators=(',', ':'))
     if 'notice_fixture' not in profile:
         return raw
     fixture = profile['notice_fixture']

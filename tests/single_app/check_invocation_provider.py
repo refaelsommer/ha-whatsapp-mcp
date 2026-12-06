@@ -49,6 +49,22 @@ class InvocationProviderTests(unittest.TestCase):
                 self.provider.verify_send_scope('chat','source')
         self.assertTrue(all(c.args[0] == 'check_text_send' for c in self.endpoint.call_tool.call_args_list))
 
+    def test_worker_preflight_inherits_send_window_and_exact_route(self):
+        import json
+        from worker_policy import native_policy
+        send = dict(tool='send_message', argument_scope='constrained', starts_at='start', expires_at='end',
+                    arguments={'recipient':['self','other']})
+        profile = dict(policy=json.dumps({'grants':[send]}), cloud_write_preflight=True,
+                       invocation_routes={'self':{}}, send_recipients=['self','other'])
+        grant = json.loads(native_policy(profile))['grants'][-1]
+        self.assertEqual(grant, dict(send, tool='check_text_send',
+                                     arguments={'chat_ref':['self'], 'canonical_jid':['self']}))
+        with self.assertRaises(ValueError):
+            native_policy(dict(profile, invocation_routes={'foreign':{}}))
+        send['arguments']['reply_to'] = ['one-specific-message']
+        with self.assertRaises(ValueError):
+            native_policy(dict(profile, policy=json.dumps({'grants':[send]})))
+
     def test_bound_tools_select_one_source_and_finish_once(self):
         from datetime import datetime, timezone
         from tempfile import TemporaryDirectory

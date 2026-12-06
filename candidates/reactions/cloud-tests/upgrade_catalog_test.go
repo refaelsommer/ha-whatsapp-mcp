@@ -21,6 +21,7 @@ func TestReviewAccountCatalogUpgrade(t *testing.T) {
 		Recipients []string
 		MaxBytes   int64
 		Baseline   string
+		BaselineProfile string
 		Identity   bool
 		Preflight  bool
 	}
@@ -108,9 +109,7 @@ func TestReviewAccountCatalogUpgrade(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if profile == "baseline" && input != "" && digest != cfg.Baseline {
-			t.Fatal("baseline differs from approved catalog; stop upgrade")
-		}
+
 		for _, previous := range hashes {
 			if previous == digest {
 				t.Fatal("missing catalog capability")
@@ -119,6 +118,13 @@ func TestReviewAccountCatalogUpgrade(t *testing.T) {
 		hashes[profile] = digest
 	}
 	if input != "" {
+		baselineProfile := cfg.BaselineProfile
+		if baselineProfile == "" {
+			baselineProfile = "baseline"
+		}
+		if hashes[baselineProfile] != cfg.Baseline {
+			t.Fatal("selected installed profile differs from approved catalog; stop upgrade")
+		}
 		t.Logf("verified catalog digests: baseline=%s reactions=%s notices=%s both=%s invocation=%s", hashes["baseline"], hashes["reactions"], hashes["notices"], hashes["both"], hashes["invocation"])
 	}
 }

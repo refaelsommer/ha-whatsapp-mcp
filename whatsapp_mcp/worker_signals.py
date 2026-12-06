@@ -1,9 +1,12 @@
 """Keep each account's invocation socket, alias registry and Slack credentials together."""
+from contextlib import closing
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
 import re
 import socket
+import sqlite3
 from threading import Event, Thread
 
 
@@ -28,8 +31,58 @@ def validate_signal(config):
     parse_watches('', json.dumps(config.get('watches', {})))
 
 
+class InvocationSourceSocket:
+    """Consume private source envelopes locally; pass existing Slack signals through."""
+
+    def __init__(self, sock, accounts, ref, generation):
+        self.sock = sock
+        self.accounts = accounts
+        self.ref = ref
+        self.generation = generation
+        with closing(accounts.connect()) as db, db:
+            db.execute('CREATE TABLE IF NOT EXISTS invocation_sources ('
+                       'account TEXT, generation TEXT, chat TEXT, message_id TEXT, kind TEXT, '
+                       'source_time TEXT, observed INTEGER, PRIMARY KEY '
+                       '(account,generation,chat,message_id,kind,source_time))')
+
+    def recv(self, size):
+        data = self.sock.recv(size + 1)
+        if len(data) > size:
+            return b''
+        if not data.startswith(b'SOURCE1 '):
+            return data
+        match = re.fullmatch(rb'SOURCE1 (new|edit) ([0-9T:.Z-]{20,35}) ([A-Za-z0-9_-]{1,128}) '
+                             rb'([0-9]+(?:-[0-9]+)?@(?:s\.whatsapp\.net|g\.us))', data)
+        if not match:
+            return b''
+        kind, stamp, message_id, chat = (part.decode('ascii') for part in match.groups())
+        now = int(datetime.now(timezone.utc).timestamp())
+        try:
+            source = datetime.fromisoformat(stamp.replace('Z', '+00:00'))
+            if not stamp.endswith('Z') or not 0 <= now - int(source.timestamp()) <= 600:
+                return b''
+        except (ValueError, OverflowError):
+            return b''
+        try:
+            with closing(self.accounts.connect()) as db, db:
+                db.execute('DELETE FROM invocation_sources WHERE observed < ?', (now - 600,))
+                db.execute('INSERT OR IGNORE INTO invocation_sources '
+                           'SELECT ref, request_key, ?, ?, ?, ?, ? FROM accounts '
+                           'WHERE ref=? AND request_key=? AND ref NOT IN (SELECT ref FROM deleting)',
+                           (chat, message_id, kind, stamp, now, self.ref, self.generation))
+        except sqlite3.Error:
+            print('Invocation source recording unavailable', flush=True)
+        return b''
+
+    def settimeout(self, timeout):
+        self.sock.settimeout(timeout)
+
+    def close(self):
+        self.sock.close()
+
+
 class SignalPublisher:
-    def __init__(self, config, slot, uid):
+    def __init__(self, config, slot, uid, source_binding=None):
         from slack_signal import run
         self.stop = Event()
         self.path = Path(slot) / 'dot-events.sock'
@@ -41,10 +94,11 @@ class SignalPublisher:
             sock.bind(str(self.path))
             os.chown(self.path, uid, uid)
             self.path.chmod(0o600)
+            receiver = InvocationSourceSocket(sock, *source_binding) if source_binding else sock
             def publish():
                 with sock:
                     run('', config.get('webhook', ''), '', self.stop, config.get('bot_token', ''),
-                        config.get('channel', ''), json.dumps(config.get('watches', {})), sock,
+                        config.get('channel', ''), json.dumps(config.get('watches', {})), receiver,
                         config['label'], self.path.parent / 'slack-watch-chats.json', (uid, uid))
             self.thread = Thread(target=publish, daemon=True)
             self.thread.start()

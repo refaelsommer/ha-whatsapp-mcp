@@ -23,7 +23,7 @@ def parse_profiles(raw):
     for ref, profile in profiles.items():
         if (not isinstance(profile, dict) or not {'token', 'policy'} <= profile.keys()
                 or profile.keys() - {'token', 'policy', 'reaction_chats', 'send_recipients', 'signal', 'media',
-                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats', 'attachment_fixture', 'self_attachment_fixture', 'reaction_fixture', 'reaction_write_fixture', 'named_read_grants', 'notice_edit_key', 'notice_fixture', 'reaction_reads', 'poll_results_fixture', 'forward_fixture', 'archive_queries', 'identity_reads', 'send_fixtures', 'delete_fixture'}):
+                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats', 'attachment_fixture', 'self_attachment_fixture', 'reaction_fixture', 'reaction_write_fixture', 'named_read_grants', 'notice_edit_key', 'notice_fixture', 'reaction_reads', 'poll_results_fixture', 'forward_fixture', 'archive_queries', 'identity_reads', 'send_fixtures', 'delete_fixture', 'invocation_source_events'}):
             raise ValueError('Invalid worker policy fields')
         token, policy = profile['token'], profile['policy']
         if (not isinstance(token, str) or not re.fullmatch('[A-Za-z0-9_-]{32,512}', token)
@@ -40,7 +40,7 @@ def parse_profiles(raw):
                         r'(?:[0-9]+(?:-[0-9]+)?@g\.us|[0-9]+@(?:s\.whatsapp\.net|lid))', chat)
                                for chat in chats)):
                 raise ValueError('Exact account-local chat IDs required for ' + field)
-        for flag in ('cloud_read_identity', 'cloud_write_preflight'):
+        for flag in ('cloud_read_identity', 'cloud_write_preflight', 'invocation_source_events'):
             if flag in profile and type(profile[flag]) is not bool:
                 raise ValueError('Invalid native cloud check setting')
         if 'media' in profile:

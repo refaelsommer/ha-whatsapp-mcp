@@ -4,63 +4,29 @@
 
 One Home Assistant app manages up to ten isolated WhatsApp accounts. The two migrated accounts share one tunnel. Dot independently discovered both account catalogs through one plugin. The [dashboard migration plan](docs/multi-account.md) records cutover and remaining acceptance checks.
 
-**Automation recovery:** [Back up all definitions, restore them disabled, and reconnect Slack](docs/dot-automation-library.md).
+## Start here for Dot and other AI agents
 
-**New Dot setup:** Start with [First connection from a new Dot](docs/dot-operating-guide.md#first-connection-from-a-new-dot) for account selection, tool discovery, invocation handling, and file transfer. For event-driven operation, follow the [end-to-end Slack trigger setup](docs/dot-slack-trigger-setup.md).
+Use the shared private plugin from the agent’s cloud runtime. Select the account-qualified tool for the intended account, inspect its current schema, and check the applicable grant before acting. This route works with the Mac off. A new agent can follow the links below in order.
 
-Cloud migration remains in progress. Both accounts independently passed bounded
-cloud read, text and 35-byte media upload/download tests; those historical grants
-have expired. Full tool parity, physical HA cleanup, production media/recovery and
-the invocation/reply flow with the Mac off still need acceptance. See the
-[current engineering status and remaining gates](docs/ha-cloud-implementation-plan.md#current-engineering-and-remaining-gates)
-and [recorded media results](docs/cloud-media-results-2026-12-04.md).
+| Task | Where to start |
+| --- | --- |
+| Install the HA app, open the dashboard, link accounts and configure the shared connection | [HA app documentation](whatsapp_mcp/DOCS.md) · [Multi-account architecture and migration](docs/multi-account.md) |
+| Connect a fresh agent, discover tools and select the correct account | [First connection](docs/dot-operating-guide.md#first-connection-from-a-new-dot) · [Complete operating guide](docs/dot-operating-guide.md) |
+| Set up Slack so a verified event wakes the agent | [End-to-end Slack setup](docs/dot-slack-trigger-setup.md) |
+| Resolve an invocation alias and obtain the appropriate chat approval | [Invocation routing and approval](docs/auto-chat-aliases.md) · [Account-specific operating rules](docs/dot-operating-guide.md) |
+| Send a file, follow the Drive job, verify delivery and check cleanup | [File transfer procedure and measured limits](docs/2gb-file-send.md) · [Operating guide](docs/dot-operating-guide.md) |
+| Save definitions and checkpoints, restore schedules and prevent duplicate sends | [Automation backup and restore](docs/dot-automation-library.md) · [Fresh Dot migration acceptance](docs/ha-cloud-implementation-plan.md#fresh-dot-migration-acceptance-after-the-active-goal) |
+| Look up upstream schemas, compare supported capabilities and check live acceptance | [Tool reference](docs/pinned-tool-reference.md) · [Capability inventory](docs/cloud-capability-parity.md) · [Current implementation plan](docs/ha-cloud-implementation-plan.md) |
 
-The newer [0.1.36 account / 0.0.14 gateway candidate bundle](docs/cloud-candidate-0.1.36.md)
-is published and fully registry-verified, but is **not installed**. The account add-ons have since advanced to 0.1.40. Historical acceptance windows do not authorize
-new live calls, and 2 GB synthetic storage tests do not prove 2 GB cloud transfers.
-This candidate additionally supports explicitly configured v2 upload jobs
-up to 24 hours; existing v1 limits and live policies are unchanged. See the
-[large-file timing gate](docs/media-transfer-budget.md) before selecting limits.
+### Deployment and acceptance
 
-The published candidate includes optional managed shutdown and durable
-supervision. Activation remains default-off and uninstalled. The separate offline
-invocation recovery/operator tools are not cloud tools or an automatic installer.
-Git updates alone do not update HA images or Dot's approved tool inventory. The
-[operator-only recovery guide](docs/cloud-invocation-recovery.md) is an offline
-maintenance reference, not a set of cloud tools or permission for Dot to run them.
+The shared HA app was verified installed at **0.0.35** on December 6. Dot verified a 100 MB document send through private Drive on each account and a 2,000,000,000-byte send on Person A. For the 2 GB transfer, WhatsApp returned a receipt and the MCP reported Drive deletion. Independent physical storage verification is tracked separately. Each installation’s runtime catalog and owner grants determine which operations an agent can use. [Transfer evidence](docs/2gb-file-send.md) · [Deployment record and pending tests](docs/ha-cloud-implementation-plan.md)
 
-Unpublished source also includes an optional gateway review panel and
-[operator preservation collection](docs/unified-cloud-setup.md#operator-preservation-collection-not-a-cloud-tool).
-The collector compares bound Supervisor settings and explicitly inventoried
-protected files without emitting their contents. Native synthetic checks exercise
-file drift refusal through the rollout journal. These additions do not install
-a panel, expose a new Dot tool or supply live deployment approval.
+### Earlier deployment and operator references
 
-Experimental HAOS wrapper for [Stephan Meijer's whatsapp-mcp](https://github.com/StephanMeijer/whatsapp-mcp), pinned to 0.6.1. For authorized personal accounts only. Unofficial companion protocol may cause WhatsApp account restriction. No affiliation with WhatsApp or upstream.
+The earlier separate account apps, gateway candidates and Mac Python clients are historical deployment paths. Operators maintaining those systems can consult the [candidate release record](docs/cloud-candidate-0.1.36.md), [historical bounded media pilot](docs/cloud-media-results-2026-12-04.md), [large-file timing analysis](docs/media-transfer-budget.md), [offline invocation recovery](docs/cloud-invocation-recovery.md) and [unified cloud setup](docs/unified-cloud-setup.md).
 
-## Start here — current behavior
-
-**For Dot and other assistants: [read the operating guide](docs/dot-operating-guide.md).**
-It documents Person A / Person B selection, exact local commands, discovery,
-permissions, invocation aliases, text, media, cleanup and troubleshooting.
-
-Installed account release: **0.1.40** for both accounts, with gateway
-**0.0.8**. The owner-approved 35-byte cloud media pilot expired at
-2026-12-04T14:02:47Z; [independent results](docs/cloud-media-results-2026-12-04.md).
-Uploads and receipt-bound downloads passed for both accounts. Physical HA cleanup
-acceptance remains pending. Legacy media support was introduced in **0.1.26**. Local client media support
-also requires the updated Python bridge and `clients/media_args.py`; updating HA
-alone does not update a client-side command list. Local PDF validation and
-server discovery passed for both accounts; no media was sent during that check.
-Both live HA endpoints expose the private Drive begin, commit and status tools. A real 2 GB cloud-to-WhatsApp transfer remains unverified.
-
-- [Complete Dot operating guide](docs/dot-operating-guide.md)
-- [Pinned tool inputs and complete schemas](docs/pinned-tool-reference.md)
-- [Unified cloud setup and offline readiness checks](docs/unified-cloud-setup.md)
-- [Always-on HA connection research](docs/ha-always-on-research.md)
-- [Active implementation plan and acceptance tests for both accounts](docs/ha-cloud-implementation-plan.md)
-- [Invocation aliases and one-time approval](docs/auto-chat-aliases.md)
-- [Large-media protocol and storage contract](docs/large-media-send.md)
+This project uses [Stephan Meijer’s whatsapp-mcp](https://github.com/StephanMeijer/whatsapp-mcp) with account-specific extensions.
 
 The sections below record installation background and version history. Historical
 limits and pending checks describe those releases; use the guides above for the

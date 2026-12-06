@@ -23,6 +23,8 @@ Public documentation uses Person A and Person B and fictional chat references. K
 
 Treat `docs/dot-operating-guide.md` as the entry point for a fresh Dot. In the same change as any user-visible MCP tool, schema, route, approval, retry, file cleanup or setup change, update the affected instructions and examples there and in the linked procedure. Update README and the HA app Documentation tab when onboarding changes. Before release, check links and examples against the current schema and distinguish shipped code, runtime discovery and successful execution. Record dated cutover evidence in `docs/multi-account.md`. Label legacy procedures and keep examples generic.
 
+Keep the root README onboarding index current whenever setup, tools, authorization, Slack routing, transfer, backup or restore procedures change. Link to the canonical detailed guide and label historical deployment instructions. Verify relative links and heading anchors.
+
 ## Direct Dot test requests
 
 Verify each API with one successful live acceptance test on Person A. Count an existing verified pass. After a failure, diagnose and fix the cause, then retry within the approved scope. Before retrying a write with an uncertain outcome, reconcile the original job or message receipt to prevent duplicate actions. Stop live testing that API once it passes. Record Person B live acceptance as waived; both accounts remain implementation targets. This rule supersedes earlier dual-account test checklists.

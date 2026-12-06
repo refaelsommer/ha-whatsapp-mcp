@@ -37,6 +37,10 @@ Start this end-to-end test only after the active goal passes. Use a new Dot with
 5. Verify a real Slack event wakes the new Dot, it calls the correct shared MCP route, completes the approved action once and advances its checkpoint. Confirm a scheduled automation also runs at its intended time. Verify duplicate-event handling and observe normal authorized runs for all 12 automations, recording outcomes and unresolved branches. Use Person A for deliberate live API tests; Person B coverage may use existing authorized run history.
 6. Report end-to-end PASS only when the new Dot operates independently of the old Dot and Mac, all intended automations and connections are accounted for, and receipts, action records and checkpoints show continuity without duplicate sends. Record any unexercised branch separately. Update the onboarding guide with every correction found during the test.
 
+## Shared app deployment evidence
+
+On December 6, the release workflow passed for 0.0.35. Home Assistant installed the app with backup enabled and reported installed and latest versions both 0.0.35. Account-specific grants and live acceptance are tracked separately above.
+
 ## Next goal backlog
 
 Reserved for the next goal. Listing a capability here grants no live access.

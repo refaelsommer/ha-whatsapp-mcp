@@ -70,14 +70,14 @@ def bind(endpoint, profile, approvals):
     def call(name, args):
         alias = args.get('chat_jid')
         named_read = name == 'list_messages' and isinstance(alias,str) and alias.startswith('CHAT_')
-        if name not in (RESOLVE,STATUS,'list_chats') and not named_read:
+        if name not in (RESOLVE,STATUS,'list_chats','search_contacts') and not named_read:
             return endpoint.call_tool(name,args)
         generation = accounts.generation(ref)
         if not generation or ref in accounts.deleting():
             return result(dict(error_code='ACCOUNT_UNAVAILABLE'),True)
         def current():
             return generation == accounts.generation(ref) and ref not in accounts.deleting()
-        if name == 'list_chats':
+        if name in ('list_chats', 'search_contacts'):
             query, limit = args.get('query', ''), args.get('limit', 20)
             if (set(args) - {'query', 'limit'} or not isinstance(query, str) or len(query) > 256
                     or type(limit) is not int or not 1 <= limit <= 50):
@@ -93,6 +93,26 @@ def bind(endpoint, profile, approvals):
                           for k in ('starts_at', 'expires_at'))
             if not start <= time.time() < end:
                 return result(dict(error_code='READ_NOT_GRANTED'), True)
+            if name == 'search_contacts':
+                if set(args) != {'query'} or not query.strip():
+                    return result(dict(error_code='INVALID_ARGUMENT'), True)
+                upstream = endpoint.call_tool(name, args)
+                payload = upstream.get('structuredContent')
+                if upstream.get('isError') or not isinstance(payload, dict) or 'contacts' not in payload:
+                    return result(dict(error_code='CONTACT_SEARCH_UNAVAILABLE'), True)
+                contacts = payload['contacts']
+                if contacts is None:
+                    contacts = []
+                if not isinstance(contacts, list):
+                    return result(dict(error_code='CONTACT_SEARCH_UNAVAILABLE'), True)
+                permitted = set(scope['chat_jid'])
+                visible = [{k: contact[k] for k in ('jid', 'name', 'push_name') if k in contact}
+                           for contact in contacts if isinstance(contact, dict)
+                           and isinstance(contact.get('jid'), str) and contact['jid'] in permitted
+                           and re.fullmatch(r'[0-9]+@(?:lid|s\.whatsapp\.net)', contact['jid'])]
+                if not current() or time.time() >= end:
+                    return result(dict(error_code='READ_NOT_GRANTED'), True)
+                return result(dict(contacts=visible))
             chats = archive(dict(operation='list_approved', permitted_jids=scope['chat_jid'], query=query, limit=limit))
             if not current() or time.time() >= end:
                 return result(dict(error_code='READ_NOT_GRANTED'), True)

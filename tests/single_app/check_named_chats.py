@@ -24,6 +24,24 @@ class NamedChatTest(unittest.TestCase):
             self.assertEqual(query(db,dict(args,permitted_jids=[])), [])
             self.assertEqual(query(db,dict(args,query='%')), [])
 
+    def test_contact_search_rebuilds_both_result_channels(self):
+        with TemporaryDirectory() as tmp:
+            accounts = Accounts(Path(tmp))
+            ref = accounts.add('Example', 'generation')
+            source = dict(tool='list_messages', argument_scope='constrained',
+                          starts_at='2026-01-01T00:00:00Z', expires_at='2027-01-01T00:00:00Z',
+                          arguments={'chat_jid':['1@lid','2@g.us'], 'limit':[5]})
+            data = {'contacts':[{'jid':'1@lid','name':'Example','extra':'unrelated'},
+                                {'jid':'2@g.us','name':'unrelated'}, {'jid':'3@lid','name':'unrelated'}]}
+            native = AccountEndpoint(ref, {'search_contacts'}, lambda: [],
+                lambda name,args: {'structuredContent':data, 'content':[{'type':'text','text':'unrelated'}]})
+            gateway = bind(native, {'policy':json.dumps({'grants':[source]})}, SimpleNamespace(accounts=accounts))
+            with patch('named_chats.time.time',return_value=1796000000):
+                response = gateway.call_tool('search_contacts', {'query':'Example'})
+                self.assertEqual(response['structuredContent'], {'contacts':[{'jid':'1@lid','name':'Example'}]})
+                self.assertNotIn('unrelated',json.dumps(response))
+                self.assertTrue(gateway.call_tool('search_contacts', {'query':''})['isError'])
+
     def test_exact_resolution_and_independent_read(self):
         with TemporaryDirectory() as tmp, sqlite3.connect(':memory:') as archive:
             accounts=Accounts(Path(tmp))

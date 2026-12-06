@@ -996,3 +996,9 @@ Once enabled and discovered, supply optional `query` (literal display-name subst
 and `limit` (1–50, default 20). Results contain `chat_jid` and `name` for archive
 chats in the account's active constrained `list_messages` grant. Filtering happens
 before sorting and limiting. A listing grants no additional message or send access.
+
+The combined native route for `search_contacts` requires a nonempty `query`, a
+native contact-search grant and an active constrained archive grant. It searches
+the worker address book using its normal name, push-name and phone matching.
+Only exact approved private JIDs and their names are returned. Discover the
+tool before calling it. An empty result can mean no permitted match.

@@ -159,3 +159,30 @@ class CloudCatalog:
         if 'account' in arguments or 'account_ref' in arguments:
             raise ValueError('Conflicting account selector')
         return endpoint.call_tool(original, arguments)
+
+class RequestingAccountCatalog:
+    """A credential-bound invocation interface with no privileged account routes."""
+    def __init__(self, catalog, ref, generation):
+        if not generation or catalog.local_generations.get(ref) != generation:
+            raise ValueError('Invalid requesting account binding')
+        self.catalog = catalog
+        self.ref = ref
+        self.generation = generation
+        prefix = catalog.name(ref, '')
+        self.allowed = {prefix + tool for tool in ('account_permissions','invocation_start','invocation_finish')
+                        if prefix + tool in catalog.routes}
+        self.allowed.update(name for name,(source,_) in catalog.delegated.items() if source == ref)
+
+    def active(self):
+        accounts = self.catalog.accounts
+        return accounts.generation(self.ref) == self.generation and self.ref not in accounts.deleting()
+
+    def list_tools(self):
+        if not self.active():
+            return []
+        return [tool for tool in self.catalog.list_tools() if tool['name'] in self.allowed]
+
+    def call_tool(self, name, args):
+        if not isinstance(name,str) or name not in self.allowed or not self.active():
+            raise ValueError('Unknown or unauthorized account operation')
+        return self.catalog.call_tool(name,args)

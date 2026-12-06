@@ -10,11 +10,25 @@ from automation_library import DefinitionError
 
 
 class CloudServer(ThreadingHTTPServer):
-    def __init__(self, port, token, catalog):
+    def __init__(self, port, token, catalog, requester_credentials=None):
         if not isinstance(token, str) or not token.isascii() or len(token) < 32 or any(c.isspace() for c in token):
             raise ValueError('A private tunnel credential is required')
         self.authorization = ('Bearer ' + token).encode()
         self.catalog = catalog
+        from cloud_catalog import RequestingAccountCatalog
+        self.principals = {self.authorization:catalog}
+        if requester_credentials is not None and not isinstance(requester_credentials,dict):
+            raise ValueError('Invalid requesting account credentials')
+        for ref, binding in (requester_credentials or {}).items():
+            if not isinstance(binding,dict) or set(binding) != {'token','generation'}:
+                raise ValueError('Invalid requesting account binding')
+            secret = binding['token']
+            if not isinstance(secret,str) or not secret.isascii() or not secret.isprintable() or len(secret)<32 or any(c.isspace() for c in secret):
+                raise ValueError('Invalid requesting account credential')
+            bearer = ('Bearer ' + secret).encode()
+            if bearer in self.principals:
+                raise ValueError('Duplicate requesting account credential')
+            self.principals[bearer] = RequestingAccountCatalog(catalog,ref,binding['generation'])
         icon = Path(__file__).with_name('icon.png').read_bytes()
         self.icon = {'src': 'data:image/png;base64,' + b64encode(icon).decode('ascii'), 'mimeType': 'image/png'}
         super().__init__(('127.0.0.1', port), Handler)
@@ -42,7 +56,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get('Origin') is not None:
             return self.respond(403)
         auth = self.headers.get('Authorization', '').encode()
-        if not hmac.compare_digest(auth, self.server.authorization):
+        catalog = next((view for key,view in self.server.principals.items() if hmac.compare_digest(auth,key)), None)
+        if catalog is None:
             return self.respond(401)
         if self.headers.get_content_type() != 'application/json':
             return self.respond(415)
@@ -76,9 +91,9 @@ class Handler(BaseHTTPRequestHandler):
             elif method == 'ping':
                 result = {}
             elif method == 'tools/list':
-                result = {'tools': self.server.catalog.list_tools()}
+                result = {'tools': catalog.list_tools()}
             elif method == 'tools/call':
-                result = self.server.catalog.call_tool(params.get('name'), params.get('arguments', {}))
+                result = catalog.call_tool(params.get('name'), params.get('arguments', {}))
             else:
                 return error(-32601, 'Method not found')
         except DefinitionError as exc:

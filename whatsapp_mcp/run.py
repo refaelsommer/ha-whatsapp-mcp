@@ -63,7 +63,8 @@ def main():
             if options.get('shared_tunnel_enabled') is True:
                 tunnel = Tunnel(options)
             server.catalog = catalog
-            cloud = CloudServer(18120, options['shared_cloud_token'], catalog)
+            cloud = CloudServer(18120, options['shared_cloud_token'], catalog,
+                                json.loads(options.get('requester_credentials','{}')))
         except (KeyError, TypeError, ValueError, OSError):
             server.server_close()
             raise SystemExit('Invalid private shared cloud configuration') from None

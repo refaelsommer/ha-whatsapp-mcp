@@ -1,3 +1,7 @@
+## 0.0.76
+
+- Align Refresh list and All accounts in a wrapping toolbar with equal button heights and a 12 px gap.
+
 ## 0.0.75
 
 - Filter lists while typing and clear the filter using the search field’s native ×.

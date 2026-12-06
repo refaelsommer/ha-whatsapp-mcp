@@ -1,8 +1,11 @@
 """Separate bearer principal for the Person A self-chat responder trial."""
 from contextlib import closing
+from contextvars import ContextVar
 from copy import deepcopy
 from hashlib import sha256
 from threading import Lock
+
+include_trial_source = ContextVar('include_trial_source', default=False)
 
 KEY = 'personal-whatsapp-assistant'
 START = 'person_a__invocation_start'
@@ -30,6 +33,7 @@ class GrokTrial:
             if name == 'automation_lease':
                 props['operation']['enum'] = ['release']
             if name == START:
+                entry['description'] += ' A newly accepted SELF start returns source_text from the verified invocation.'
                 for field in ('executor_token','message_id','chat_jid'):
                     props.pop(field)
                 props['epoch']['enum'] = [0]
@@ -51,7 +55,11 @@ class GrokTrial:
                         (args['event_ref'],self.generation,self.chat)).fetchone()
                 if not match:
                     raise ValueError('Trial source unavailable')
-                result = self.catalog.call_tool(name,args)
+                context = include_trial_source.set(True)
+                try:
+                    result = self.catalog.call_tool(name,args)
+                finally:
+                    include_trial_source.reset(context)
                 value = result.get('structuredContent',{})
                 if value.get('executor_token') and value.get('chat_jid')==self.chat:
                     self.active = (sha256(value['executor_token'].encode()).digest(),value['epoch'],value['message_id'])

@@ -138,7 +138,8 @@ class InvocationSession:
                 reactions["🤔"] = self.provider.reaction(chat, source_id, "🤔")
             with closing(self.library.accounts.connect()) as db, db:
                 db.execute("UPDATE invocation_delivery SET state='preparing' WHERE action=?", (action,))
-            return dict(action=action,epoch=epoch,state='preparing',ack=None,reactions=reactions,timings=timings,accepted_at_ms=time.time_ns()//1000000)
+            source = {'source_text': verified['source_text']} if 'source_text' in verified else {}
+            return dict(**source,action=action,epoch=epoch,state='preparing',ack=None,reactions=reactions,timings=timings,accepted_at_ms=time.time_ns()//1000000)
         except Exception:
             self.indicator.finish(chat, action)
             raise

@@ -121,6 +121,9 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
                 return {'verified': False}
             request = dict(operation='verify_invocation',kind=event[0],source_seconds=event[2],
                            jid=chat,message_id=mid,names=names)
+            from grok_trial import include_trial_source
+            if include_trial_source.get():
+                request['include_source_text'] = True
             if delegated:
                 request['participant'] = delegated[0]
             proc = subprocess.run([sys.executable,'-I',str(Path(__file__).with_name('named_archive.py').resolve())],

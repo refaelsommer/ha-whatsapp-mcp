@@ -1,3 +1,7 @@
+## 0.0.95
+
+Return the verified invoking message in a newly accepted Grok self-trial start.
+
 ## 0.0.93
 
 Add separately authenticated runtime access for the Person A self-chat Grok trial.

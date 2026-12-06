@@ -32,7 +32,10 @@ def query(db, args):
         if (folded.startswith('🤖') or 'codex-dot-test' in folded or 'dot-ha-test' in folded
                 or not any(name.strip().lower() in folded for name in args['names'] if name.strip())):
             return {'verified': False}
-        return {'verified': True, 'later_message': bool(later)}
+        result = {'verified': True, 'later_message': bool(later)}
+        if args.get('include_source_text') is True:
+            result['source_text'] = text
+        return result
     if args['operation'] == 'list_approved':
         allowed = args['permitted_jids']
         if not allowed:

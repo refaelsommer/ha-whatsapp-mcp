@@ -9,6 +9,10 @@ For a Gmail, calendar or other connector-only automation, pass empty arrays for 
 
 HA app 0.0.16 adds an opt-in private library. Set `automation_library_enabled: true` in HA, restart the app and refresh the shared plugin catalog. Clients authorized for this shared connection can read and edit records for configured account generations. Use one stable key per automation (for example `family.schedule`). Re-pairing another identity in a reused slot does not transfer a record.
 
+## Deploy and verify each automation change
+
+Discover the executing agent’s live API before deployment. Apply only the intended native change, reopen the saved automation, then save its portable definition under the same MCP key using the current revision. Read it back and compare instructions, account bindings, routes, dependencies, schedule and enabled state with the reopened native record. Verify the snapshot digest using the procedure below. Record the revision and any unsupported capability. Preserve the independent checkpoint and existing subscriptions. For explicit WhatsApp invocations follow the [designated responder procedure](dot-operating-guide.md#combined-invocation-handling).
+
 ## APIs
 
 | Tool | Use |

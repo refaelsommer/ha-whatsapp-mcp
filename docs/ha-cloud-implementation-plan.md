@@ -16,6 +16,8 @@ The owner selected the following nine capability groups for the shared MCP. Trac
 | 10 | Retrieve a profile picture | `get_profile_picture` | Pending |
 | 11 | Send a location or contact card | `send_location`, `send_contact` | Pending |
 
+The nine groups contain 14 tools. The pinned native cloud harness passed on December 6 using synthetic account fixtures. Its suites cover forwarding source and destination checks, poll-result access, message mutations, directory and identity reads, archive search and paging, history reads, and scoped contact/location sends. No live grants were changed by this test. Production route configuration and Dot discovery remain pending.
+
 Use existing account-specific authorization. Directory and archive results must respect the permitted sources. Forwarding requires both an authorized source and destination. Deletion must enforce the exact message and account rules. Adding a capability to the plan does not activate a live grant. Keep Person B's live-test waiver and explicit restrictions. Coordinate authorized Dot acceptance through the private Slack relay.
 
 ## Invocation response latency

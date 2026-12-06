@@ -7,7 +7,7 @@ from cloud_catalog import AccountEndpoint
 
 
 NAME = 'drive_report_upload'
-TOOL = {'name': NAME, 'description': 'Record the cumulative byte offset acknowledged by Google for this account and Drive job. Retrying an older offset is safe. Returns upload progress only.',
+TOOL = {'name': NAME, 'description': 'Record the cumulative byte offset acknowledged by Google for this account and Drive job. Retrying an older offset is safe. Returns the saved upload offset and the observed HA media and Drive states. Stop uploading if HA reports a terminal media state.',
         'inputSchema': {'type': 'object', 'additionalProperties': False,
                         'required': ['job', 'acknowledged_bytes'], 'properties': {
                             'job': {'type': 'string', 'pattern': '^media_[a-f0-9]{32}$'},
@@ -82,5 +82,8 @@ class UploadProgress:
                 saved, = db.execute('SELECT received FROM upload_acknowledgements WHERE '
                                     'account=? AND generation=? AND job=?',key).fetchone()
             value = dict(job=job, acknowledged_bytes=saved, upload_percent=saved*100//size)
+            for field in ('media_state', 'drive_state'):
+                if isinstance(status.get(field), str):
+                    value[field] = status[field]
             return {'structuredContent':value, 'content':[{'type':'text','text':json.dumps(value)}]}
         return AccountEndpoint(endpoint.ref, endpoint.allowed_tools, discover, call)

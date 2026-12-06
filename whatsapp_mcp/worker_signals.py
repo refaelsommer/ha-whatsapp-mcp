@@ -75,8 +75,8 @@ class InvocationSourceSocket:
                     actor = match.group(5).decode('ascii')
                     grant = db.execute('SELECT p.id FROM invocation_participants p JOIN accounts a '
                         'ON a.request_key=p.generation WHERE p.generation=? AND a.ref=? AND p.chat=? '
-                        'AND p.participant=? AND a.ref NOT IN (SELECT ref FROM deleting)',
-                        (self.generation,self.ref,chat,actor)).fetchone()
+                        'AND p.participant=? AND p.created_at<=? AND a.ref NOT IN (SELECT ref FROM deleting)',
+                        (self.generation,self.ref,chat,actor,int(source.timestamp()))).fetchone()
                     if not grant or not chat.endswith('@g.us'):
                         return b''
                     db.execute('DELETE FROM participant_sources WHERE unixepoch(source_time) < unixepoch()-600')

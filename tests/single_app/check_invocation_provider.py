@@ -24,6 +24,33 @@ class InvocationProviderTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     verify_owner_request(endpoint,group,'request')
 
+    def test_participant_wake_requires_a_current_group_grant_at_event_time(self):
+        from datetime import datetime, timedelta, timezone
+        from tempfile import TemporaryDirectory
+        from accounts import Accounts
+        from worker_signals import InvocationSourceSocket
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            ref = accounts.add('Fixture', 'generation')
+            sock = Mock()
+            gate = InvocationSourceSocket(sock, accounts, ref, 'generation')
+            def wake(group='123@g.us', sender='555@lid', kind='new', age=0):
+                stamp = (datetime.now(timezone.utc)-timedelta(seconds=age)).isoformat().replace('+00:00','Z')
+                sock.recv.return_value = f'SOURCE2 {kind} {stamp} message {group} {sender}'.encode()
+                return gate.recv(256)
+            accounts.request_participant(ref,'generation','123@g.us','555@lid','Group','Person','grant')
+            self.assertEqual(wake(), b'')
+            with accounts.connect() as db:
+                request = db.execute('SELECT id FROM invocation_permission_requests').fetchone()[0]
+            accounts.confirm_participant(request)
+            self.assertEqual(wake(age=60), b'')
+            self.assertEqual(wake(sender='777@lid'), b'')
+            self.assertEqual(wake(group='456@g.us'), b'')
+            for kind in ('new','edit'):
+                self.assertEqual(wake(kind=kind), b'INVOKE:123@g.us')
+            accounts.revoke_participant(accounts.invocation_participants()[0][0])
+            self.assertEqual(wake(), b'')
+
     def setUp(self):
         self.endpoint = Mock(allowed_tools={'send_message', 'typing', 'edit_message'})
         self.endpoint.call_tool.return_value = {'structuredContent': {'chat_jid': 'chat', 'id': 'ack', 'from_me': True}}

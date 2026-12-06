@@ -30,6 +30,10 @@ class Accounts:
                 chat TEXT NOT NULL, participant TEXT NOT NULL, group_name TEXT NOT NULL,
                 participant_name TEXT NOT NULL, UNIQUE(generation,chat,participant))""")
 
+            if 'created_at' not in {r[1] for r in db.execute('PRAGMA table_info(invocation_participants)')}:
+                db.execute('ALTER TABLE invocation_participants ADD COLUMN created_at INTEGER NOT NULL DEFAULT 0')
+                db.execute('UPDATE invocation_participants SET created_at=unixepoch()')
+
             db.execute("""CREATE TABLE IF NOT EXISTS invocation_permission_requests (
                 id TEXT PRIMARY KEY,generation TEXT NOT NULL REFERENCES accounts(request_key) ON DELETE CASCADE,
                 chat TEXT NOT NULL,participant TEXT NOT NULL,group_name TEXT NOT NULL,participant_name TEXT NOT NULL,
@@ -61,7 +65,7 @@ class Accounts:
             if not row:
                 raise ValueError('Request expired')
             if row[5]=='grant':
-                db.execute('INSERT OR IGNORE INTO invocation_participants VALUES (?,?,?,?,?,?)',
+                db.execute('INSERT OR IGNORE INTO invocation_participants VALUES (?,?,?,?,?,?,unixepoch())',
                            (secrets.token_hex(16),*row[:5]))
             else:
                 db.execute('DELETE FROM invocation_participants WHERE id=?',(row[6],))

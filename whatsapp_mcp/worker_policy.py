@@ -23,7 +23,7 @@ def parse_profiles(raw):
     for ref, profile in profiles.items():
         if (not isinstance(profile, dict) or not {'token', 'policy'} <= profile.keys()
                 or profile.keys() - {'token', 'policy', 'reaction_chats', 'send_recipients', 'signal', 'media',
-                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats', 'attachment_fixture', 'reaction_fixture', 'named_read_grants', 'notice_edit_key', 'notice_fixture', 'reaction_reads'}):
+                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats', 'attachment_fixture', 'self_attachment_fixture', 'reaction_fixture', 'reaction_write_fixture', 'named_read_grants', 'notice_edit_key', 'notice_fixture', 'reaction_reads'}):
             raise ValueError('Invalid worker policy fields')
         token, policy = profile['token'], profile['policy']
         if (not isinstance(token, str) or not re.fullmatch('[A-Za-z0-9_-]{32,512}', token)
@@ -77,7 +77,12 @@ def attachment_policy(profile):
     """Add only an explicitly configured subset of this generation's archive-read grant."""
     chats = profile.get('attachment_chats', [])
     fixture = profile.get('attachment_fixture')
-    if 'attachment_fixture' in profile:
+    self_only = 'self_attachment_fixture' in profile
+    if self_only:
+        if 'attachment_fixture' in profile:
+            raise ValueError('Choose one attachment fixture')
+        fixture = profile['self_attachment_fixture']
+    if self_only or 'attachment_fixture' in profile:
         fields = {'chat_jid', 'starts_at', 'expires_at'}
         if (chats or not isinstance(fixture, dict)
                 or set(fixture) not in (fields | {'message_id'}, fields | {'message_ids'})
@@ -96,7 +101,7 @@ def attachment_policy(profile):
     sources = [grant for grant in grants if grant['tool'] == 'list_messages']
     if (len(sources) != 1 or sources[0].get('argument_scope') != 'constrained'
             or set(sources[0].get('arguments', {})) != {'chat_jid', 'limit'}
-            or not set(chats) <= set(sources[0]['arguments']['chat_jid'])
+            or (not self_only and not set(chats) <= set(sources[0]['arguments']['chat_jid']))
             or any(grant['tool'] == 'get_media' for grant in grants)):
         raise ValueError('Attachment scope conflicts with existing account policy')
     source = sources[0]
@@ -108,6 +113,8 @@ def attachment_policy(profile):
             if stamp.utcoffset() is None:
                 raise ValueError('Attachment fixture requires timezone-aware timestamps')
             return stamp
+        if self_only and not re.fullmatch(r'[0-9]+@s\.whatsapp\.net', fixture['chat_jid']):
+            raise ValueError('Expected a canonical self-chat identity')
         begin, finish = map(parse_time, (fixture['starts_at'], fixture['expires_at']))
         if not (parse_time(start) <= begin < finish <= parse_time(end)
                 and finish - begin <= timedelta(hours=1)):
@@ -159,6 +166,25 @@ def reaction_policy(profile):
 
 def native_policy(profile):
     raw = reaction_policy(profile)
+    if 'reaction_write_fixture' in profile:
+        fixture = profile['reaction_write_fixture']
+        fields = {'chat_jid', 'message_id', 'emoji', 'starts_at', 'expires_at'}
+        if (not isinstance(fixture, dict) or set(fixture) != fields
+                or not all(isinstance(v, str) and v.strip() for v in fixture.values())
+                or fixture['chat_jid'] not in profile.get('send_recipients', [])):
+            raise ValueError('Expected an exact approved reaction recipient, message and nonempty emoji')
+        begin, end = (datetime.fromisoformat(fixture[key].replace('Z', '+00:00'))
+                      for key in ('starts_at', 'expires_at'))
+        if (begin.utcoffset() is None or end.utcoffset() is None
+                or not timedelta(0) < end - begin <= timedelta(hours=1)):
+            raise ValueError('Expected a bounded reaction write window')
+        manifest = json.loads(raw)
+        if any(g['tool'] == 'react' for g in manifest['grants']):
+            raise ValueError('Conflicting reaction write grant')
+        manifest['grants'].append(dict(tool='react', starts_at=fixture['starts_at'],
+            expires_at=fixture['expires_at'], argument_scope='constrained',
+            arguments={key: [fixture[key]] for key in ('chat_jid', 'message_id', 'emoji')}))
+        raw = json.dumps(manifest, separators=(',', ':'))
     if 'notice_fixture' not in profile:
         return raw
     fixture = profile['notice_fixture']
@@ -237,6 +263,8 @@ def provision(profiles, root, ref, uid, env):
         env['HA_DOT_' + flag.upper()] = 'true' if profile.get(flag) is True else 'false'
     if 'notice_edit_key' in profile:
         env['HA_DOT_NOTICE_EDIT_KEY'] = profile['notice_edit_key']
+    if 'self_attachment_fixture' in profile:
+        env['HA_DOT_SELF_FIXTURE_JID'] = profile['self_attachment_fixture']['chat_jid']
     chats = profile.get('reaction_chats', [])
     env['HA_DOT_REACTION_CHATS'] = ','.join(chats)
     env['HA_DOT_REACTION_READ'] = 'true' if chats else 'false'

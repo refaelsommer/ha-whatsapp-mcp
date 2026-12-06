@@ -1,8 +1,24 @@
 """Prepare an account's media scratch space as its own UID before native startup."""
 import os
+import re
+import sqlite3
 import stat
 import sys
 from pathlib import Path
+
+
+def verify_self_fixture(database, expected):
+    # Run under the isolated worker UID. Only the paired device identity is needed.
+    with sqlite3.connect(database.as_uri() + '?mode=ro', uri=True) as db:
+        db.execute('PRAGMA trusted_schema=OFF')
+        if db.execute("SELECT type FROM sqlite_schema WHERE name='whatsmeow_device'").fetchall() != [('table',)]:
+            raise ValueError('Missing paired device identity')
+        devices = db.execute('SELECT jid FROM whatsmeow_device LIMIT 2').fetchall()
+    if len(devices) != 1 or not isinstance(devices[0][0], str):
+        raise ValueError('Expected one paired device')
+    jid = re.fullmatch(r'([0-9]+)(?::[0-9]+)?@s\.whatsapp\.net', devices[0][0])
+    if not jid or jid[1] + '@s.whatsapp.net' != expected:
+        raise ValueError('Self fixture does not match paired device')
 
 
 def main():
@@ -16,6 +32,8 @@ def main():
                 if db.execute(f'SELECT 1 FROM {table} LIMIT 1').fetchone():
                     sys.exit(1)
         return
+    if 'HA_DOT_SELF_FIXTURE_JID' in os.environ:
+        verify_self_fixture(Path('whatsapp.db').resolve(), os.environ['HA_DOT_SELF_FIXTURE_JID'])
     directory = Path(os.environ['TMPDIR'])
     directory.mkdir(mode=0o700, exist_ok=True)
     fd = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)

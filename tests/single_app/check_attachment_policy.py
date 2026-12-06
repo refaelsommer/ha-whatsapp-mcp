@@ -1,10 +1,13 @@
 """Attachment routing cannot broaden or change an existing archive or invocation grant."""
 import json
 from pathlib import Path
+import sqlite3
+from tempfile import TemporaryDirectory
 import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
+from worker_entry import verify_self_fixture
 from worker_policy import attachment_policy, native_policy, packaged_policy
 
 
@@ -46,6 +49,38 @@ class AttachmentPolicy(unittest.TestCase):
             with self.assertRaises(ValueError):
                 policy(dict(fixture, **changes))
 
+    def test_self_chat_device_identity(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / 'whatsapp.db'
+            expected = '100@s.whatsapp.net'
+            with sqlite3.connect(path) as db:
+                db.execute('CREATE TABLE whatsmeow_device(jid TEXT)')
+                for devices in ([], ['200:2@s.whatsapp.net'], ['100@lid'],
+                                ['100:2@s.whatsapp.net','100:3@s.whatsapp.net']):
+                    db.execute('DELETE FROM whatsmeow_device')
+                    db.executemany('INSERT INTO whatsmeow_device VALUES (?)', [(jid,) for jid in devices])
+                    db.commit()
+                    with self.assertRaises(ValueError):
+                        verify_self_fixture(path, expected)
+                db.execute('DELETE FROM whatsmeow_device')
+                db.execute("INSERT INTO whatsmeow_device VALUES ('100:2@s.whatsapp.net')")
+                db.commit()
+                verify_self_fixture(path, expected)
+
+    def test_self_attachment_fixture_adds_only_exact_receipts(self):
+        source = dict(self.source, starts_at='2026-12-06T00:00:00Z', expires_at='2026-12-06T02:00:00Z')
+        fixture = dict(chat_jid='100@s.whatsapp.net', message_ids=['img','audio'],
+                       starts_at=source['starts_at'], expires_at='2026-12-06T01:00:00Z')
+        profile = dict(policy=json.dumps(dict(grants=[source])), self_attachment_fixture=fixture)
+        grants = json.loads(native_policy(profile))['grants']
+        self.assertEqual(grants, [source, dict(tool='get_media', argument_scope='constrained',
+            starts_at=fixture['starts_at'], expires_at=fixture['expires_at'],
+            arguments=dict(chat_jid=[fixture['chat_jid']], message_id=['img','audio']))])
+        for override in (dict(chat_jid='100@g.us'), dict(message_ids=[]),
+                         dict(expires_at=source['expires_at'])):
+            with self.assertRaises(ValueError):
+                native_policy(dict(profile,self_attachment_fixture=dict(fixture,**override)))
+
     def test_reaction_fixture_requires_exact_capture_and_source(self):
         self.source.update(starts_at='2026-12-06T00:00:00Z', expires_at='2026-12-07T00:00:00Z')
         fixture = dict(chat_jid='two', message_id='item', starts_at='2026-12-06T03:00:00Z',
@@ -70,6 +105,19 @@ class AttachmentPolicy(unittest.TestCase):
                 native_policy(dict(profile,reaction_reads=dict(config,chats=chats)))
         with self.assertRaises(ValueError):
             native_policy(dict(profile,reaction_reads=config,reaction_fixture={}))
+
+    def test_reaction_write_fixture_is_independent_and_add_only(self):
+        fixture = dict(chat_jid='one', message_id='target', emoji='👍🏻',
+                       starts_at='2026-12-06T03:00:00Z', expires_at='2026-12-06T04:00:00Z')
+        base = dict(self.profile, send_recipients=['one'])
+        self.assertEqual(native_policy(base), self.profile['policy'])
+        grant = json.loads(native_policy(dict(base, reaction_write_fixture=fixture)))['grants'][-1]
+        self.assertEqual(grant['tool'], 'react')
+        self.assertEqual(grant['arguments'], {'chat_jid':['one'],'message_id':['target'],'emoji':['👍🏻']})
+        for changes in [dict(chat_jid='other'),dict(message_id=''),dict(emoji=''),dict(emoji=' '),
+                        dict(expires_at='2026-12-06T04:00:01Z')]:
+            with self.assertRaises(ValueError):
+                native_policy(dict(base, reaction_write_fixture=dict(fixture, **changes)))
 
     def test_notice_fixture_cannot_add_general_edit_or_new_recipient(self):
         send=dict(tool='send_message',argument_scope='constrained',arguments=dict(recipient=['chat']),

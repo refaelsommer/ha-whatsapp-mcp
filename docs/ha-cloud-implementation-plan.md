@@ -8747,3 +8747,5 @@ The owner requested outgoing reactions in addition to reaction reads. Deliver ac
 
 - [ ] Implement and document the scoped write path and its discovery schema. Preserve existing recipient and operation grants. An empty emoji removes a reaction upstream; keep removal outside the add-only grant.
 - [ ] Test allowed and denied targets, account isolation and exact Unicode. Verify a real authorized reaction against the target message by readback. Keep the current live pilot read-only for reactions until its owner separately approves a bounded reaction write.
+
+Repository implementation: account-local reaction_write_fixture now generates an add-only native react grant bound to one recipient, message, emoji and window. Eleven provisioning checks passed, and the native MCP harness passed eight reaction subcases across both accounts. The same source includes the paired-device-bound self_attachment_fixture for exact incoming receipts. Neither feature is activated in HA. A real reaction write still requires separate owner approval and live readback.

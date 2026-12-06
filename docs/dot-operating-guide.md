@@ -955,3 +955,11 @@ After the owner approves reaction reads for a chat, configure its canonical ID i
 Dot calls the account-qualified message_reactions with the exact chat_jid, the archived message_id, and limit 10. Check each relevant message separately and retain modifiers such as the skin tone in 👍🏻. An empty result means the archive has no observed reaction for that message.
 
 For a missing shared tool, the HA operator can request GET /cloud-tools through the app’s admin ingress. It returns only the names from the same live catalog used by MCP tools/list. A 503 means discovery is unavailable. Compare this response with the agent inventory before requesting a retry.
+
+### Add a reaction under a temporary grant
+
+Discover person_a__react or person_b__react on the authorized account. Supply exactly the approved chat_jid, message_id and nonempty emoji, preserving its Unicode sequence. The native tool attaches the reaction to the target message. A different emoji can replace the account’s prior reaction. An empty emoji removes it and is excluded from this grant. After an uncertain response, stop and reconcile with a separately approved message_reactions lookup before any retry.
+
+For the bounded test, the operator places reaction_write_fixture in the specific account profile with chat_jid, message_id, emoji, starts_at and expires_at and adds react to that account’s shared route. Use timezone-aware timestamps, at most one hour apart, and a recipient already approved on that account. No fixture or route is added automatically.
+
+For a separately approved attachment test in the account's own chat, self_attachment_fixture accepts the same exact receipt(s), chat and window as attachment_fixture. The isolated worker checks the canonical private chat against its single paired device at startup. This grants only get_media for those receipts and creates no chat-history, send or Drive grant.

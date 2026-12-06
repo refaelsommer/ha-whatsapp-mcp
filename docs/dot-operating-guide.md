@@ -179,16 +179,16 @@ For the legacy path, check both `--help` (local commands) and `tools/list` (serv
 The local command list intentionally can be narrower than the server list.
 Do not remove its restrictions or switch to raw HTTP to bypass them.
 
-The existing clients share these commands:
+The legacy local clients share these commands:
 
 `tools/list`, `list_chats`, `list_messages`, `recent_messages`, `search_messages`,
 `group_info`, `contact_info`, `message_receipts`, `get_media`,
 `fetch_older_messages`, `send_message`, `send_media`, `typing`.
 
-Person A additionally exposes `forward_message`, `edit_message` and
+The legacy Person A client additionally exposes `forward_message`, `edit_message` and
 `delete_message`, with existing extra restrictions. Person B does not expose
 those commands. These are deployment-specific client choices, not different
-server capabilities.
+server capabilities. The shared cloud deployment checked December 6 exposes no forwarding tool for either account. Check the current account-qualified catalog before using any operation.
 
 On both accounts the server requires send access and an eligible recipient.
 Dot must also retain the user's one-time approval for a newly invoked chat.

@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import sys
+from threading import Barrier
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -90,6 +91,25 @@ class Handoff(unittest.TestCase):
         self.assertEqual(len(winners), 1)
         saved = self.client(self.ref)('automation_get', key='reminder')
         self.assertEqual((saved['revision'], saved['definition']['name']), (2, winners[0]))
+
+    def test_concurrent_invocation_ack_reservation(self):
+        first, second = self.client(self.ref), self.client(self.ref)
+        key = 'example.invocation'
+        first('automation_save', key=key, revision=0, definition=self.document)
+        owner = dict(key=key, executor_token='a'*40)
+        lease = first('automation_lease', **owner, epoch=0, operation='claim')
+        args = dict(owner, epoch=lease['epoch'], action_key='event-1.ack')
+        ready = Barrier(2)
+
+        def reserve(client):
+            ready.wait(timeout=5)
+            return client('automation_action', **args, operation='reserve', evidence={})['may_execute']
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertCountEqual(pool.map(reserve, (first, second)), [True, False])
+        first('automation_action', **args, operation='uncertain', evidence={'reason': 'lost response'})
+        retry = self.client(self.ref)('automation_action', **args, operation='reserve', evidence={})
+        self.assertEqual(retry, {'may_execute': False, 'state': 'uncertain'})
 
     def test_twelve_disabled_restores_and_fencing(self):
         source, target = self.client(self.ref), self.client(self.ref)

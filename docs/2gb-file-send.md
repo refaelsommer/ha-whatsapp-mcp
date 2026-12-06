@@ -1,5 +1,17 @@
 # Focused 2 GB file sending
 
+## Reading progress after an interruption
+
+Check the original job with the account-qualified `drive_status`. The three stages have separate evidence.
+
+| Stage | What confirms it |
+| --- | --- |
+| Dot to Google Drive | `acknowledged_bytes` reaches the declared size and the resumable upload returns its final HTTP 200. |
+| Home Assistant fetching from Drive | When present, `ha_fetch_bytes` and `ha_fetch_percent` report progress reading the staged document. |
+| WhatsApp delivery and Drive cleanup | `media_state=succeeded`, a WhatsApp receipt, and then `drive_state=deleted`. |
+
+If the result is `upload_percent=100`, `media_state=interrupted`, `receipt=null` and `drive_state=review_required`, report “Uploaded to Drive; WhatsApp delivery unconfirmed; staged file retained.” Keep the original job ID. Do not start a replacement or delete the staged file. Version 0.0.41 periodically checks reviewed jobs for a confirmed receipt. That check can finish cleanup if delivery is subsequently confirmed. It does not resume a stopped send.
+
 ## Accepted transfer results — December 5, 2026
 
 Dot verified private Drive document delivery of a 2,948,433-byte PNG from A, a 100,000,000-byte document from both A and B, and one 2,000,000,000-byte document from A with a WhatsApp receipt. The owner confirmed the 2 GB document in WhatsApp and waived a second full-size send from B. The Mac was outside the transfer path. All jobs reported Drive deletion through MCP status. Independent checks subsequently returned HTTP 404 for the staged Drive objects and found empty account scratch directories (details below). On December 6, an opted-in Person A self-chat transfer also produced a quoted progress message. The archive recorded an edit on that message 49 seconds after creation, with final text “🤖 ✅ Delivered to WhatsApp.” Only the final text and edit timestamp were verified from the archive. The individual 5% updates and Person B progress require separate live evidence.

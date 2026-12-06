@@ -31,6 +31,23 @@ ACCOUNT_LIST = {
 }
 
 
+DELEGATED_READS = ('list_chats', 'search_messages', 'list_messages')
+
+
+def delegated_tool(original):
+    from scoped_invocation import COMMON
+    fields = {**COMMON, 'target_account': {'type':'string', 'enum':list(SLOTS)},
+              'limit': {'type':'integer', 'minimum':1, 'maximum':50}}
+    if original != 'list_chats':
+        fields['target_chat'] = {'type':'string', 'minLength':1, 'maxLength':128}
+    if original == 'search_messages':
+        fields['query'] = {'type':'string', 'minLength':1, 'maxLength':256}
+    return dict(name='delegated_' + original,
+                description='Use the active requesting invocation to read an owner-authorized target account. Both accounts enforce their current scope.',
+                inputSchema=dict(type='object', properties=fields, required=list(fields), additionalProperties=False),
+                annotations={'readOnlyHint':True})
+
+
 class CloudCatalog:
     def __init__(self, endpoints, accounts=None, local_refs=()):
         self.accounts = accounts
@@ -49,6 +66,43 @@ class CloudCatalog:
 
         if accounts is not None:
             self.local_generations = {ref: accounts.generation(ref) for ref in local_refs if ref in self.endpoints}
+
+        self.delegated = {}
+        for ref in self.local_generations:
+            if 'account_permissions' not in self.endpoints[ref].allowed_tools:
+                continue
+            for op in DELEGATED_READS:
+                if any(other != ref and op in self.endpoints[other].allowed_tools for other in self.local_generations):
+                    self.delegated[self.name(ref, 'delegated_' + op)] = ref, op
+
+    def delegated_read(self, ref, op, args):
+        from automation_library import validate
+        validate(args, delegated_tool(op)['inputSchema'], 'delegated read')
+        target = args['target_account']
+        dest = self.endpoints.get(target)
+        generation = self.local_generations.get(target)
+        if ref == target or not generation or op not in dest.allowed_tools:
+            raise ValueError('Delegated read unavailable')
+        source_args = {k:args[k] for k in ('chat_jid','message_id','executor_token','epoch')}
+
+        def authorize():
+            result = self.endpoints[ref].call_tool('account_permissions',source_args)
+            rows = result.get('structuredContent', {})
+            if (result.get('isError') or rows.get('requesting_account') != ref
+                    or not any(row['account_ref']==target and row['role'] in ('read','write')
+                               for row in rows.get('accounts',[]))
+                    or generation != self.accounts.generation(target) or target in self.accounts.deleting()):
+                raise ValueError('Delegated read unavailable')
+
+        authorize()
+        query = {'limit':args['limit']}
+        if 'target_chat' in args:
+            query['chat_jid'] = args['target_chat']
+        if 'query' in args:
+            query['query'] = args['query']
+        result = dest.call_tool(op, query)
+        authorize()
+        return result
 
     def list_accounts(self):
         with closing(self.accounts.connect()) as db:
@@ -80,11 +134,17 @@ class CloudCatalog:
                 result.append(exposed)
         if self.accounts is not None:
             result.append(deepcopy(ACCOUNT_LIST))
+        for ref, op in self.delegated.values():
+            schema = delegated_tool(op)
+            schema['name'] = self.name(ref, schema['name'])
+            result.append(schema)
         if self.library:
             result.extend(deepcopy(AUTOMATION_TOOLS))
         return result
 
     def call_tool(self, name, arguments):
+        if isinstance(name,str) and name in self.delegated:
+            return self.delegated_read(*self.delegated[name], arguments)
         if self.accounts is not None and name == ACCOUNT_LIST['name']:
             if arguments != {}:
                 raise ValueError('list_accounts takes no arguments')

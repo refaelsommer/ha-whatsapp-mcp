@@ -10,6 +10,36 @@ from cloud_catalog import AccountEndpoint, CloudCatalog
 
 
 class Routing(unittest.TestCase):
+    def test_delegated_read_rechecks_current_grant_before_returning(self):
+        from tempfile import TemporaryDirectory
+        from accounts import Accounts
+        with TemporaryDirectory() as root:
+            registry = Accounts(root)
+            a, b = registry.add('First','a'), registry.add('Second','b')
+            def permissions(op, args):
+                self.assertEqual(op,'account_permissions')
+                return {'structuredContent': {'requesting_account':a, 'accounts':[
+                    {'account_ref':ref,'role':role} for ref,_,_,_,role in registry.permission_targets(a)]}}
+            read = Mock(return_value={'structuredContent':{'messages':[]}})
+            endpoints = [AccountEndpoint(a,{'account_permissions'},lambda:[],permissions),
+                         AccountEndpoint(b,{'search_messages'},lambda:[],read)]
+            catalog = CloudCatalog(endpoints,registry,[a,b])
+            name = 'person_a__delegated_search_messages'
+            args = dict(chat_jid='origin',message_id='source',executor_token='x'*40,epoch=1,
+                        target_account=b,target_chat='archive',query='address',limit=3)
+            with self.assertRaises(ValueError):
+                catalog.call_tool(name,args)
+            read.assert_not_called()
+            registry.set_permission(a,b,'a','b','read')
+            self.assertEqual(catalog.call_tool(name,args),read.return_value)
+            read.assert_called_once_with('search_messages',dict(chat_jid='archive',query='address',limit=3))
+            def revoke(*unused):
+                registry.set_permission(a,b,'a','b','none')
+                return {'structuredContent':{'messages':['private']}}
+            read.side_effect = revoke
+            with self.assertRaises(ValueError):
+                catalog.call_tool(name,args)
+
     def test_audio_document_through_shared_route(self):
         from scoped_endpoint import NativeScopedClient
         client = NativeScopedClient('person-a', 'fixture')

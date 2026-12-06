@@ -59,6 +59,7 @@ def main():
                                       if 'approve_invoked_chat' in endpoint.allowed_tools}
             if options.get('shared_tunnel_enabled') is True:
                 tunnel = Tunnel(options)
+            server.catalog = catalog
             cloud = CloudServer(18120, options['shared_cloud_token'], catalog)
         except (KeyError, TypeError, ValueError, OSError):
             server.server_close()

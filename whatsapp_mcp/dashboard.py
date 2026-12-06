@@ -1,6 +1,7 @@
 """Supervisor ingress dashboard for the single-app pairing candidate."""
 from pathlib import Path
 import hmac
+import json
 import secrets
 import subprocess
 import time
@@ -41,6 +42,7 @@ def account_health(ref, worker):
 
 class Dashboard(ThreadingHTTPServer):
     def __init__(self, address, accounts, workers):
+        self.catalog = None
         self.accounts = accounts
         self.workers = workers
         self.form_token = secrets.token_urlsafe(32)
@@ -132,6 +134,14 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
 
     def do_GET(self):
         path = self.path.partition('?')[0]
+        if path == '/cloud-tools':
+            if self.server.catalog is None:
+                return self.reply(503, 'Shared cloud disabled', 'text/plain')
+            try:
+                names = sorted(tool['name'] for tool in self.server.catalog.list_tools())
+            except (HTTPException, OSError, RuntimeError, ValueError, KeyError):
+                return self.reply(503, 'Shared catalog unavailable', 'text/plain')
+            return self.reply(200, json.dumps({'tools': names}), 'application/json')
         if path.startswith('/backup-delete/'):
             return backup_dashboard.deletion(self,path.removeprefix('/backup-delete/'),None,THEME)
         if path == '/icon.png':

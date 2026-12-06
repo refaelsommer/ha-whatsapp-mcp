@@ -1,3 +1,7 @@
+## 0.0.28
+
+- Provide live shared tool names through the admin ingress for plugin discovery diagnostics.
+
 ## 0.0.27
 
 - Enforce the temporary progress-test job and expiry before forwarding a progress report or sync.

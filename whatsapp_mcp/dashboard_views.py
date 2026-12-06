@@ -6,6 +6,9 @@ from urllib.parse import parse_qs, urlencode
 import sqlite3
 
 HE = {
+    'Who can invoke Dot':'מי יכול להפעיל את Dot','Search people or groups':'חיפוש אנשים או קבוצות',
+    'Revoke access':'ביטול הרשאה','Confirm revocation':'אישור ביטול ההרשאה',
+    'No group invocation permissions.':'אין הרשאות להפעלת Dot בקבוצות.',
     'Add permissions':'הוספת הרשאות','Account permissions':'הרשאות חשבון','No access':'ללא גישה',
     'Read':'קריאה','Write':'כתיבה','Save':'שמירה','Close':'סגירה','No other accounts.':'אין חשבונות נוספים.',
     'Read allows lookup. Write also allows sending and deleting as the selected account.':'קריאה מאפשרת עיון. כתיבה מאפשרת גם לשלוח ולמחוק בשם החשבון שנבחר.',
@@ -98,3 +101,16 @@ def history(server, params, tr):
                     if matches(params.get('q',''),stamp,key,state,tr(state),name))
     return (f'<section class="panel"><h2>{tr("Action history")}</h2><p>{tr("Recent changes to automation action state, newest first.")}</p>'
             + search('Search actions',params,tr) + (items or '<p>'+tr('No matches.' if rows else 'No recorded actions yet.')+'</p>')+'</section>')
+
+def invocation_people(server, params, tr):
+    rows = []
+    for grant_id, account, group, person in server.accounts.invocation_participants():
+        if not matches(params.get('q', ''), account, group, person):
+            continue
+        rows.append(f'<article><h3 dir="auto">{escape(person)}</h3><p dir="auto">{escape(group)} · {escape(account)}</p>'
+                    f'<details><summary>{tr("Revoke access")}</summary><form method="post" action="revoke-invoker">'
+                    f'<input type="hidden" name="grant" value="{escape(grant_id, quote=True)}">'
+                    f'<input type="hidden" name="token" value="{escape(server.form_token, quote=True)}">'
+                    f'<button class="danger">{tr("Confirm revocation")}</button></form></details></article>')
+    empty = 'No matches.' if params.get('q') else 'No group invocation permissions.'
+    return search('Search people or groups', params, tr) + (''.join(rows) or f'<p>{tr(empty)}</p>')

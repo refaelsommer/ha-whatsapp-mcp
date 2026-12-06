@@ -192,12 +192,14 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             return self.reply(200, Path(__file__).with_name('icon.png').read_bytes(), 'image/png')
         if path == '/dot':
             tab = self.params.get('tab','connection')
-            tabs = {'connection':'Dot connection','history':'Action history','backups':'Automation backups'}
+            tabs = {'connection':'Dot connection','history':'Action history','backups':'Automation backups','invokers':'Who can invoke Dot'}
             if tab not in tabs:
                 tab = 'connection'
             navigation = ''.join(f'<a href="?tab={k}" aria-current="{str(k==tab).lower()}">{tr(v)}</a>'
                                  for k,v in tabs.items())
-            if tab == 'history':
+            if tab == 'invokers':
+                body = views.invocation_people(self.server,self.params,tr)
+            elif tab == 'history':
                 body = views.history(self.server,self.params,tr)
             elif tab == 'backups':
                 body = backup_dashboard.panel(self.server,self.params,tr)
@@ -306,13 +308,22 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         signals = self.path.startswith('/signals/')
         backup = self.path.startswith("/backup-delete/")
         permissions = self.path.startswith('/permissions/')
-        if not permissions and not backup and self.path != '/accounts' and not deleting and not approving and not signals:
+        if not permissions and not backup and self.path not in ('/accounts','/revoke-invoker') and not deleting and not approving and not signals:
             return self.reply(404, 'Unknown operation')
         try:
             size = int(self.headers.get('Content-Length', '0'))
             if not 0 < size <= 2048 or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
                 return self.reply(400, 'Invalid account form')
             form = parse_qs(self.rfile.read(size).decode(), strict_parsing=True, max_num_fields=4)
+            if self.path == '/revoke-invoker':
+                if (set(form) != {'token','grant'} or any(len(v) != 1 for v in form.values())
+                        or not hmac.compare_digest(form['token'][0].encode(), self.server.form_token.encode())):
+                    return self.reply(403, 'Invalid revocation request')
+                self.server.accounts.revoke_participant(form['grant'][0])
+                self.send_response(303)
+                self.send_header('Location', 'dot?tab=invokers')
+                self.end_headers()
+                return
             if permissions:
                 parts = self.path.split('/')
                 if (len(parts) != 4 or parts[2] not in SLOTS or parts[3] not in SLOTS

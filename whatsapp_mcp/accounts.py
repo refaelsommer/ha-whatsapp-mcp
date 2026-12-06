@@ -24,6 +24,21 @@ class Accounts:
                        "role TEXT NOT NULL CHECK(role IN ('read','write')), "
                        "PRIMARY KEY(source,target), CHECK(source<>target))")
 
+            db.execute("""CREATE TABLE IF NOT EXISTS invocation_participants (
+                id TEXT PRIMARY KEY, generation TEXT NOT NULL REFERENCES accounts(request_key) ON DELETE CASCADE,
+                chat TEXT NOT NULL, participant TEXT NOT NULL, group_name TEXT NOT NULL,
+                participant_name TEXT NOT NULL, UNIQUE(generation,chat,participant))""")
+
+    def invocation_participants(self):
+        with closing(self.connect()) as db:
+            return db.execute("""SELECT p.id,a.name,p.group_name,p.participant_name FROM invocation_participants p
+                JOIN accounts a ON a.request_key=p.generation WHERE a.ref NOT IN (SELECT ref FROM deleting)
+                ORDER BY a.name,p.group_name,p.participant_name,p.id""").fetchall()
+
+    def revoke_participant(self, grant_id):
+        with closing(self.connect()) as db, db:
+            db.execute('DELETE FROM invocation_participants WHERE id=?', (grant_id,))
+
     def permission_targets(self, ref):
         with closing(self.connect()) as db:
             return db.execute("""

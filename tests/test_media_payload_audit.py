@@ -88,6 +88,24 @@ class PayloadAuditTests(unittest.TestCase):
             self.assertEqual(report['payload_bytes'], 7)
             self.assertEqual(report['result'], 'payload_present')
 
+    def test_shared_app_actual_worker_and_coordinator_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            media = root/'data/account-config/person-a/cloud-media'
+            temp = root/'data/workers/person-a/media-tmp'
+            for path in (media, temp, root/'tmp', root/'proxy', root/'proc/123/fd'):
+                path.mkdir(parents=True)
+            (media/'drive.json').write_text('{}')
+            (media/'drive-jobs.sqlite').touch()
+            def inspect():
+                return audit_module.audit(root, root/'proc', ['/proxy'], account='person-a')
+            self.assertEqual(inspect()['result'], 'clean')
+            (media/'body').write_bytes(b'abc')
+            (temp/'wa-upload-fixture').write_bytes(b'ab')
+            self.assertEqual(inspect()['payload_bytes'], 5)
+            self.assertEqual(inspect()['named_payloads'], 2)
+            self.assertEqual(audit_module.audit(root, root/'proc', ['/proxy'], account='person-b')['result'], 'inconclusive')
+
     def test_missing_inspection_surfaces_are_not_clean(self):
         with tempfile.TemporaryDirectory() as directory:
             report = audit_module.audit(Path(directory), Path(directory)/'missing', [])

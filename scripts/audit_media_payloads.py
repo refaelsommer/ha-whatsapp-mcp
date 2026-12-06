@@ -7,11 +7,12 @@ A clean report covers these storage paths/descriptors at this instant only.
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 import stat
 
 
-def audit(root=Path('/'), proc=Path('/proc'), proxy_dirs=()):
+def audit(root=Path('/'), proc=Path('/proc'), proxy_dirs=(), account=None):
     result = {'scope': 'account_container_point_in_time', 'named_payloads': 0,
               'open_payload_descriptors': 0, 'unique_payload_files': 0, 'payload_bytes': 0,
               'inspection_errors': 0, 'proxy_paths_supplied': len(proxy_dirs),
@@ -19,11 +20,19 @@ def audit(root=Path('/'), proc=Path('/proc'), proxy_dirs=()):
               'descriptors_disappeared': 0}
     media = root / 'data/cloud-media'
     temporary_dirs = [root / 'tmp', root / 'data/store/media-tmp']
+    if account is not None:
+        if not isinstance(account, str) or not re.fullmatch(r'person-[a-j]', account):
+            raise ValueError('Unknown shared app account slot')
+        result['scope'] = 'shared_app_account_point_in_time'
+        media = root / 'data/account-config' / account / 'cloud-media'
+        temporary_dirs = [root / 'tmp', root / 'data/workers' / account / 'media-tmp']
     proxies = [root / str(p).lstrip('/') for p in proxy_dirs]
     # Configuration and durable metadata are intentionally retained, never read.
     metadata_files = {'media.json','archive.json','supervisor.lock','ledger/owner.lock',
                       'ledger/media.sqlite3','ledger/media.sqlite3-wal',
                       'ledger/media.sqlite3-shm','ledger/media.sqlite3-journal'}
+    metadata_files.update({'drive.json', 'drive-jobs.sqlite', 'drive-jobs.sqlite-wal',
+                           'drive-jobs.sqlite-shm', 'drive-jobs.sqlite-journal'})
     metadata_sockets = {'provider.sock','rpc.sock','archive.sock'}
 
     observed_files = set()
@@ -149,9 +158,11 @@ def audit(root=Path('/'), proc=Path('/proc'), proxy_dirs=()):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--proxy-dir', action='append', required=True, type=Path)
+    parser.add_argument('--account', choices=['person-' + c for c in 'abcdefghij'],
+                        help='Inspect this worker in the shared app layout')
     args = parser.parse_args()
     if any(not p.is_absolute() or '..' in p.parts for p in args.proxy_dir):
         parser.error('proxy directories must be absolute normalized paths')
-    report = audit(proxy_dirs=args.proxy_dir)
+    report = audit(proxy_dirs=args.proxy_dir, account=args.account)
     print(json.dumps(report, sort_keys=True))
     raise SystemExit(0 if report['result'] == 'clean' else 2)

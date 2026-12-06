@@ -25,7 +25,7 @@ Treat `docs/dot-operating-guide.md` as the entry point for a fresh Dot. In the s
 
 ## Direct Dot test requests
 
-Run at most one live acceptance test per API, on Person A only. Count an existing verified Person A test toward that limit. Record Person B live acceptance as waived; both accounts remain implementation targets. This rule supersedes earlier dual-account test checklists.
+Verify each API with one successful live acceptance test on Person A. Count an existing verified pass. After a failure, diagnose and fix the cause, then retry within the approved scope. Before retrying a write with an uncertain outcome, reconcile the original job or message receipt to prevent duplicate actions. Stop live testing that API once it passes. Record Person B live acceptance as waived; both accounts remain implementation targets. This rule supersedes earlier dual-account test checklists.
 
 Send Dot prompts directly through the configured private Slack test channel using
 the verified publisher, the prefix `CODEX-DOT-TEST`, and a fresh request ID.

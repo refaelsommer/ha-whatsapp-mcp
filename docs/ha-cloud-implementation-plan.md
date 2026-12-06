@@ -2,7 +2,7 @@
 
 ## How this goal runs Dot tests
 
-Run at most one live acceptance test per API, on Person A only. Count an existing verified Person A test toward that limit. Record Person B live acceptance as waived; both accounts remain implementation targets. This rule supersedes earlier dual-account test checklists.
+Verify each API with one successful live acceptance test on Person A. Count an existing verified pass. After a failure, diagnose and fix the cause, then retry within the approved scope. Before retrying a write with an uncertain outcome, reconcile the original job or message receipt to prevent duplicate actions. Stop live testing that API once it passes. Record Person B live acceptance as waived; both accounts remain implementation targets. This rule supersedes earlier dual-account test checklists.
 
 Codex sends each authorized test directly to Dot through the verified private Slack subscription with the prefix `CODEX-DOT-TEST` and a unique request ID. Record the ID and the expected result. After dispatch, keep the goal active and await Dot’s direct reply in the originating Codex chat. Continue independent work in the meantime. A delayed reply alone is neither a failed test nor a reason to resend or ask the owner to relay the prompt. Match the reply to its request, verify the evidence, update the plan, and continue. Ask the owner only when a test requires a new permission or an owner-only decision.
 

@@ -35,6 +35,19 @@ class AttachmentPolicy(unittest.TestCase):
             with self.assertRaises(ValueError):
                 attachment_policy(dict(profile, attachment_fixture=dict(fixture, **overrides)))
 
+    def test_poll_results_bind_one_archive_chat_and_message(self):
+        source = dict(self.source, starts_at='2026-12-06T00:00:00Z', expires_at='2026-12-06T01:00:00Z')
+        profile = {'policy': json.dumps({'grants': [source]})}
+        fixture = dict(chat_jid='one', message_id='poll', starts_at=source['starts_at'], expires_at=source['expires_at'])
+        def compile_fixture(value):
+            return json.loads(native_policy(dict(profile, poll_results_fixture=value)))['grants']
+        grants = compile_fixture(fixture)
+        self.assertEqual([g['tool'] for g in grants], ['list_messages', 'poll_results'])
+        self.assertEqual(grants[-1]['arguments'], {'chat_jid': ['one'], 'message_id': ['poll']})
+        for change in ({'chat_jid': 'other'}, {'message_id': ''}, {'expires_at': '2026-12-06T02:00:00Z'}):
+            with self.assertRaises(ValueError):
+                compile_fixture(dict(fixture, **change))
+
     def test_paired_fixtures_keep_one_chat_and_one_window(self):
         fixture = dict(chat_jid='one', message_ids=['photo','audio'], starts_at='2026-12-06T00:01:00Z',
                        expires_at='2026-12-06T00:30:00Z')

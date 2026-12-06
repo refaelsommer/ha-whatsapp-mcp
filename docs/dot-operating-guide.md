@@ -978,3 +978,13 @@ Once verified, Codex sends test prompts directly and the agent returns its resul
 asynchronously. Include the request ID, observed outcome, UTC time and exact failing
 stage where relevant. A pending reply does not require owner intervention. Test
 requests inherit only the scope and expiry already authorized by the owner.
+
+### Reading an approved poll result
+
+For a bounded read test, the combined worker source supports an optional
+`poll_results_fixture` profile entry with `chat_jid`, `message_id`, `starts_at`
+and `expires_at` (timezone-aware). Use one verified poll in an already authorized
+archive chat for up to one hour within its read window. Include `poll_results`
+in that account's shared route after approval. Once discovered, call the
+account-qualified tool with the exact `chat_jid` and `message_id`.
+Poll creation permission alone does not grant access to results.

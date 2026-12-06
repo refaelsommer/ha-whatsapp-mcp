@@ -23,7 +23,7 @@ def parse_profiles(raw):
     for ref, profile in profiles.items():
         if (not isinstance(profile, dict) or not {'token', 'policy'} <= profile.keys()
                 or profile.keys() - {'token', 'policy', 'reaction_chats', 'send_recipients', 'signal', 'media',
-                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats', 'attachment_fixture', 'self_attachment_fixture', 'reaction_fixture', 'reaction_write_fixture', 'named_read_grants', 'notice_edit_key', 'notice_fixture', 'reaction_reads'}):
+                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats', 'attachment_fixture', 'self_attachment_fixture', 'reaction_fixture', 'reaction_write_fixture', 'named_read_grants', 'notice_edit_key', 'notice_fixture', 'reaction_reads', 'poll_results_fixture'}):
             raise ValueError('Invalid worker policy fields')
         token, policy = profile['token'], profile['policy']
         if (not isinstance(token, str) or not re.fullmatch('[A-Za-z0-9_-]{32,512}', token)
@@ -166,6 +166,19 @@ def reaction_policy(profile):
 
 def native_policy(profile):
     raw = reaction_policy(profile)
+    if 'poll_results_fixture' in profile:
+        fixture = profile['poll_results_fixture']
+        if not isinstance(fixture, dict) or set(fixture) != {'chat_jid', 'message_id', 'starts_at', 'expires_at'}:
+            raise ValueError('Expected one exact poll result fixture')
+        manifest = json.loads(raw)
+        if any(grant['tool'] == 'poll_results' for grant in manifest['grants']):
+            raise ValueError('Conflicting poll result grant')
+        archive = [grant for grant in manifest['grants'] if grant['tool'] == 'list_messages']
+        validated = attachment_policy({'policy': json.dumps({'grants': archive}), 'attachment_fixture': fixture})
+        grant = json.loads(validated)['grants'][-1]
+        grant['tool'] = 'poll_results'
+        manifest['grants'].append(grant)
+        raw = json.dumps(manifest, separators=(',', ':'))
     if 'reaction_write_fixture' in profile:
         fixture = profile['reaction_write_fixture']
         fields = {'chat_jid', 'message_id', 'emoji', 'starts_at', 'expires_at'}

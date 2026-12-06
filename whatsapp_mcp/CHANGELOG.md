@@ -1,3 +1,7 @@
+## 0.0.46
+
+- Show saved outgoing account permissions on the account card, including role labels and an explicit empty state.
+
 ## 0.0.45
 
 - Keep connection details above the Dot dashboard tabs. Browse WhatsApp and other automation backups separately and save connector-only definitions.

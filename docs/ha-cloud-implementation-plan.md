@@ -118,7 +118,7 @@ The current native signal contains only `INVOKE:<chat JID>`. The publisher holds
 
 ## Current live acceptance — December 6
 
-Home Assistant Supervisor confirmed combined app 0.0.33 started. Both packaged architectures passed [release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47595163981). The owner renewed only the Person A recording read until 02:48:58 UTC. Dot retrieved the recording once with the base64 option at approximately 02:16:30 UTC. Its byte count and independently calculated SHA-256 matched the original fixture. Its cloud transcript matched the expected words. Dot verified removal of temporary audio, model and environment at 02:16:39 UTC.
+The recording test ran on combined app 0.0.33. Supervisor subsequently confirmed installation of 0.0.47. Both packaged architectures passed [release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47595163981). The owner renewed only the Person A recording read until 02:48:58 UTC. Dot retrieved the recording once with the base64 option at approximately 02:16:30 UTC. Its byte count and independently calculated SHA-256 matched the original fixture. Its cloud transcript matched the expected words. Dot verified removal of temporary audio, model and environment at 02:16:39 UTC.
 
 | Capability | Person A | Person B |
 | --- | --- | --- |
@@ -142,7 +142,8 @@ The combined HA app serves two linked accounts through one shared plugin. All 12
 - [ ] Verify the 12 readable names and descriptions. Complete a disabled restore rehearsal with a separately authorized agent, validate scheduler and Slack bindings, reconcile uncertain actions and test exclusive handoff before activation. Refresh the encrypted HA snapshot after verified metadata and checkpoint updates.
 - [ ] Follow up on the automation branches Dot reported inactive, including scoped incoming attachments, OCR/transcription and message reactions. Check actual shared-tool availability before enabling a branch.
 - [x] Independent staging cleanup check: six fresh Drive metadata lookups returned 404; both active accounts had empty scratch directories and no matching temporary payload descriptors.
-- [ ] Optional in-chat progress and live fetch-progress acceptance remain tracked in [the file-send plan](2gb-file-send.md).
+- [x] Opt-in in-chat upload progress: Dot confirmed all twenty 5% increments on the second demonstration.
+- [ ] HA fetch-progress acceptance remains separate. The interrupted 5 MiB job still reports 100% Google upload, no WhatsApp receipt and review required. Keep the staged file pending receipt reconciliation. See [the file-send plan](2gb-file-send.md).
 
 Named chat lookup and separate owner-issued read grants are implemented for native shared routes in 0.0.24. Live catalog and account-isolation acceptance remain pending.
 

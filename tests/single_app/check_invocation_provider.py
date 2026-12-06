@@ -139,14 +139,14 @@ class InvocationProviderTests(unittest.TestCase):
                 schema_version=1,name='Example',instructions='Reply once',accounts=[ref],
                 triggers=[],dependencies=[],routes=[],extensions={},intended_enabled=True)))
             chat = '111@g.us'
-            permitted = {'account_permissions','invocation_start','invocation_finish','message_context','typing','send_message'}
+            permitted = {'react','account_permissions','invocation_start','invocation_finish','message_context','typing','send_message'}
             def dispatch(name,args):
                 if name == 'check_text_send':
                     return {'structuredContent':dict(jid=chat,reply_chat_jid=chat,reply_id='source',allow_send=True,recipient_allowed=True)}
                 return {'structuredContent':dict(chat_jid=chat,id='sent',from_me=True)}
             send = Mock(side_effect=dispatch)
             endpoint = AccountEndpoint(ref,permitted,lambda:[],send)
-            profile = dict(cloud_write_preflight=True,invocation_source_events=True,send_recipients=[chat],signal={'invocation_names':'Example'},
+            profile = dict(invocation_reactions=True,cloud_write_preflight=True,invocation_source_events=True,send_recipients=[chat],signal={'invocation_names':'Example'},
                            invocation_routes={chat:dict(automation='example',editable=False,quote_required=True)})
             catalog = CloudCatalog([bind(endpoint,profile,SimpleNamespace(accounts=accounts,root=root),library)])
             self.assertEqual([t['name'] for t in catalog.list_tools()],['person_a__invocation_start','person_a__invocation_finish','person_a__account_permissions'])
@@ -205,6 +205,9 @@ class InvocationProviderTests(unittest.TestCase):
                     self.assertGreaterEqual(timings['cleanup_completed_utc_ms'], timings['finish_received_utc_ms'])
             with self.assertRaises(ValueError):
                 read_roles()
+            reactions = [c.args[1] for c in send.call_args_list if c.args[0] == 'react']
+            self.assertEqual(reactions, [dict(chat_jid=chat, message_id='source', emoji=emoji)
+                                         for emoji in ('👀', '🤔', '✅')])
             sends = [c.args[1] for c in send.call_args_list if c.args[0]=='send_message']
             self.assertEqual(sends,[dict(recipient=chat,text='🤖 Final',reply_to='source')])
 

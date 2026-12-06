@@ -26,6 +26,19 @@ The nine groups contain 14 tools. The pinned native cloud harness passed on Dece
 
 Use existing account-specific authorization. Directory and archive results must respect the permitted sources. Forwarding requires both an authorized source and destination. Deletion must enforce the exact message and account rules. Adding a capability to the plan does not activate a live grant. Keep Person B's live-test waiver and explicit restrictions. Coordinate authorized Dot acceptance through the private Slack relay.
 
+## Next goal backlog
+
+Reserved for the next goal. Listing a capability here grants no live access.
+
+1. Check message delivery and read receipts (`message_receipts`).
+2. Mark messages as read (`mark_read`).
+3. Manage chat settings such as archiving and pinning (`set_chat_state`).
+4. Set a chat’s disappearing-message timer (`set_disappearing_timer`).
+5. Read and publish WhatsApp Status updates (`list_status_updates`, `post_status`).
+6. View call history and reject incoming calls (`list_calls`, `reject_call`).
+7. Create or leave groups (`create_group`, `leave_group`).
+8. Manage group members, group details and invite links (`update_group_members`, `set_group_info`, `group_invite_link`).
+
 ## Invocation response latency
 
 One owner-reported December 6 run took 57 seconds from Slack receipt to acknowledgment and 43 more seconds to the final edit. Typing appeared about 20 seconds after acknowledgment. This sample cannot establish percentiles or attribute delay to the worker. The scoped gateway currently initializes and closes a worker MCP session for each tool call. Gateway timing instrumentation records initialization, initialized notification, operation and close durations without recording arguments or results.

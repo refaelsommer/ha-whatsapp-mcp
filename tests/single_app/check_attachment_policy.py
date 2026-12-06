@@ -76,6 +76,15 @@ class AttachmentPolicy(unittest.TestCase):
         with self.assertRaises(ValueError):
             compile_queries(recent_messages=dict(recent, since=recent['until']))
 
+    def test_fetch_older_requires_permitted_chat_count_and_wait(self):
+        args = dict(chat_jid=['one'], count=[5], wait_seconds=[1])
+        def compile_grant(value):
+            return json.loads(native_policy(dict(self.profile, archive_queries={'fetch_older_messages':value})))['grants'][-1]
+        self.assertEqual(compile_grant(args)['arguments'], args)
+        for change in ({'count':[10]}, {'chat_jid':['other']}, {'wait_seconds':[31]}, {'wait_seconds':[True]}):
+            with self.assertRaises(ValueError):
+                compile_grant(dict(args, **change))
+
     def test_paired_fixtures_keep_one_chat_and_one_window(self):
         fixture = dict(chat_jid='one', message_ids=['photo','audio'], starts_at='2026-12-06T00:01:00Z',
                        expires_at='2026-12-06T00:30:00Z')

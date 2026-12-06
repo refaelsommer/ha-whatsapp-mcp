@@ -169,22 +169,29 @@ def native_policy(profile):
     if 'archive_queries' in profile:
         manifest = json.loads(raw)
         requests = profile['archive_queries']
-        if not isinstance(requests, dict) or not requests or requests.keys() - {'search_messages', 'recent_messages'}:
+        if not isinstance(requests, dict) or not requests or requests.keys() - {'search_messages', 'recent_messages', 'fetch_older_messages'}:
             raise ValueError('Expected explicit archive query grants')
         sources = [g for g in manifest['grants'] if g['tool'] == 'list_messages']
         if len(sources) != 1 or sources[0].get('argument_scope') != 'constrained' or set(sources[0].get('arguments', {})) != {'chat_jid', 'limit'}:
             raise ValueError('Archive queries require a bounded archive source')
         scope = sources[0]['arguments']
         for tool, arguments in requests.items():
-            fields = {'chat_jid', 'limit', 'query'} if tool == 'search_messages' else {'chat_jid', 'limit', 'since', 'until', 'include_from_me'}
+            fields = {
+                'search_messages': {'chat_jid', 'limit', 'query'},
+                'recent_messages': {'chat_jid', 'limit', 'since', 'until', 'include_from_me'},
+                'fetch_older_messages': {'chat_jid', 'count', 'wait_seconds'},
+            }[tool]
             if not isinstance(arguments, dict) or set(arguments) != fields or any(
                     not isinstance(values, list) or not 1 <= len(values) <= 256 for values in arguments.values()):
                 raise ValueError('Expected exact archive query arguments')
             if (not all(isinstance(jid, str) and jid in scope['chat_jid'] for jid in arguments['chat_jid'])
-                    or not all(type(n) is int and n > 0 and n in scope['limit'] for n in arguments['limit'])
+                    or not all(type(n) is int and n > 0 and n in scope['limit'] for n in arguments['count' if tool == 'fetch_older_messages' else 'limit'])
                     or any(g['tool'] == tool for g in manifest['grants'])):
                 raise ValueError('Archive query exceeds account scope')
-            if tool == 'search_messages':
+            if tool == 'fetch_older_messages':
+                if not all(type(n) is int and 1 <= n <= 30 for n in arguments['wait_seconds']):
+                    raise ValueError('Expected a bounded history wait')
+            elif tool == 'search_messages':
                 if not all(isinstance(q, str) and q.strip() and len(q) <= 256 for q in arguments['query']):
                     raise ValueError('Expected nonempty search terms')
             else:

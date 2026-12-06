@@ -1022,3 +1022,9 @@ archive grant. Search requires approved nonempty `query` values. Recent reads
 require one exact timezone-aware `since` and `until` and an explicitly permitted
 boolean `include_from_me`. Each native call addresses one chat. A client may query
 multiple separately approved sources within its task purpose and overall read budget.
+
+For an explicitly approved history sync, `archive_queries.fetch_older_messages`
+takes lists of permitted `chat_jid`, `count` and `wait_seconds` values. Each
+count must be approved by the archive source grant. The wrapper restricts waits
+to 1–30 seconds. Calling the native tool asks the paired device for older
+history. A timeout does not establish that there are no older messages.

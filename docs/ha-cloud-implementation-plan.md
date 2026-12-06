@@ -15,7 +15,7 @@ The owner selected the following nine capability groups for the shared MCP. Trac
 | 3 | Delete a message | `delete_message` | Pending |
 | 6 | List chats and resolve a chat reference | `list_chats`, `resolve_chat_reference` | Allowlisted archive listing implemented in source; reference resolution and live exposure pending |
 | 7 | Search messages and read recent messages across approved chats | `search_messages`, `recent_messages` | Native per-chat query scopes tested; live configuration pending |
-| 8 | Fetch older history | `fetch_older_messages` | Pending |
+| 8 | Fetch older history | `fetch_older_messages` | Explicit source, count and wait provisioning tested; live activation pending |
 | 9 | Search contacts, inspect a contact and check a number | `search_contacts`, `contact_info`, `check_number` | Contact-search result filtering tested; live configuration pending |
 | 10 | Retrieve a profile picture | `get_profile_picture` | Pending |
 | 11 | Send a location or contact card | `send_location`, `send_contact` | Pending |

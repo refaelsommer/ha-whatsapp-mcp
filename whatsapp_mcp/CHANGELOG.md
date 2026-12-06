@@ -1,3 +1,7 @@
+## 0.0.63
+
+- Expose read-only connection identity so clients can verify the credential received by HA.
+
 ## 0.0.62
 
 - Issue client-neutral API tokens, list active credentials first, and allow permanent deletion of revoked token records after confirmation.

@@ -31,12 +31,16 @@ class DotTokens:
                        (secrets.token_hex(16),label,sha256(secret.encode()).hexdigest(),secret[-4:]))
         return secret
 
-    def accepts(self, authorization):
+    def identity(self, authorization):
         if not re.fullmatch(rb'Bearer (?:wamcp|dot)_[A-Za-z0-9_-]{43}', authorization):
-            return False
+            return None
         with closing(self.accounts.connect()) as db:
-            return db.execute('SELECT 1 FROM dot_tokens WHERE digest=? AND revoked IS NULL',
-                              (sha256(authorization[7:]).hexdigest(),)).fetchone() is not None
+            row = db.execute('SELECT label FROM dot_tokens WHERE digest=? AND revoked IS NULL',
+                              (sha256(authorization[7:]).hexdigest(),)).fetchone()
+        return row[0] if row else None
+
+    def accepts(self, authorization):
+        return self.identity(authorization) is not None
 
     def revoke(self, key):
         with closing(self.accounts.connect()) as db, db:

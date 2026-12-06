@@ -58,7 +58,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(403)
         auth = self.headers.get('Authorization', '').encode()
         catalog = next((view for key,view in self.server.principals.items() if hmac.compare_digest(auth,key)), None)
-        if catalog is None and self.server.dot_tokens and self.server.dot_tokens.accepts(auth):
+        label = self.server.dot_tokens.identity(auth) if catalog is None and self.server.dot_tokens else None
+        if label is not None:
             catalog = self.server.catalog
         if catalog is None:
             return self.respond(401)
@@ -94,9 +95,17 @@ class Handler(BaseHTTPRequestHandler):
             elif method == 'ping':
                 result = {}
             elif method == 'tools/list':
-                result = {'tools': catalog.list_tools()}
+                result = {'tools': list(catalog.list_tools())}
+                if self.server.dot_tokens:
+                    result['tools'].append({'name':'connection_identity','description':'Report how HA authenticated this request and the name of the active API token, when present.', 'inputSchema':{'type':'object','properties':{},'additionalProperties':False}, 'annotations':{'readOnlyHint':True}})
             elif method == 'tools/call':
-                result = catalog.call_tool(params.get('name'), params.get('arguments', {}))
+                if self.server.dot_tokens and params.get('name') == 'connection_identity':
+                    if params.get('arguments', {}) != {}:
+                        return error(-32602, 'No arguments expected')
+                    identity = {'authentication':'named_token','label':label} if label is not None else {'authentication':'configured_credential'}
+                    result = {'content':[{'type':'text','text':json.dumps(identity)}]}
+                else:
+                    result = catalog.call_tool(params.get('name'), params.get('arguments', {}))
             else:
                 return error(-32601, 'Method not found')
         except DefinitionError as exc:

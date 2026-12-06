@@ -337,6 +337,11 @@ def native_policy(profile):
         # archived reply belong to the same approved recipient on each call.
         grants.append(dict(sends[0], tool='check_text_send',
                            arguments={'chat_ref': sorted(routes), 'canonical_jid': sorted(routes)}))
+        if profile.get('invocation_reactions') is True:
+            if not profile.get('notice_edit_key') or any(g['tool'] == 'set_invocation_reaction' for g in grants):
+                raise ValueError('Invocation reactions require an account signing key and a derived grant')
+            grants.append(dict(sends[0], tool='set_invocation_reaction',
+                               arguments={'chat_jid': sorted(routes), 'emoji': ['👀','🤔','✅','❌']}))
         raw = json.dumps(manifest, separators=(',', ':'))
     if 'notice_fixture' not in profile:
         return raw
@@ -414,6 +419,8 @@ def provision(profiles, root, ref, uid, env):
         raise OSError('Unable to provision account policy')
     for flag in ('cloud_read_identity', 'cloud_write_preflight'):
         env['HA_DOT_' + flag.upper()] = 'true' if profile.get(flag) is True else 'false'
+    if profile.get('invocation_reactions') is True:
+        env['HA_DOT_INVOCATION_REACTIONS'] = 'true'
     if 'notice_edit_key' in profile:
         env['HA_DOT_NOTICE_EDIT_KEY'] = profile['notice_edit_key']
     if 'self_attachment_fixture' in profile:

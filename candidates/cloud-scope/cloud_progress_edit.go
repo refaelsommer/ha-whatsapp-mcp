@@ -73,5 +73,41 @@ func registerNoticeEdit(server *mcp.Server, backend WhatsApp, st *store.Store, o
 			}
 			return t.editMessage(ctx, req, EditMessageIn{ChatJID: in.Chat, MessageID: in.Receipt, Text: in.Text})
 		})
+	if os.Getenv("HA_DOT_INVOCATION_REACTIONS") == "true" {
+		mcp.AddTool(server, &mcp.Tool{Name: "set_invocation_reaction", Description: "Internal signed reaction to one verified invocation source."},
+			func(ctx context.Context, req *mcp.CallToolRequest, in invocationReactionIn) (*mcp.CallToolResult, ReactOut, error) {
+				if !verifiedInvocationReaction(key, account, in, time.Now().Unix()) {
+					return nil, ReactOut{}, errors.New("invocation reaction denied")
+				}
+				return t.react(ctx, req, ReactIn{ChatJID: in.Chat, MessageID: in.Source, Emoji: in.Emoji})
+			})
+	}
+
 	return nil
+}
+
+type invocationReactionIn struct {
+	Chat string `json:"chat_jid"`
+	Source string `json:"message_id"`
+	Emoji string `json:"emoji"`
+	Expires int64 `json:"expires"`
+	Proof string `json:"proof"`
+}
+
+func verifiedInvocationReaction(key []byte, account string, in invocationReactionIn, now int64) bool {
+	if len(key) != 32 || account == "" || in.Chat == "" || len(in.Chat) > 128 ||
+		strings.ContainsRune(account+in.Chat, 0) || !noticeID.MatchString(in.Source) ||
+		in.Expires < now || in.Expires-now > 30 {
+		return false
+	}
+	switch in.Emoji {
+	case "👀", "🤔", "✅", "❌":
+	default:
+		return false
+	}
+	signature, err := hex.DecodeString(in.Proof)
+	if err != nil { return false }
+	mac := hmac.New(sha256.New, key)
+	mac.Write([]byte(strings.Join([]string{"invocation-reaction-v1", account, in.Chat, in.Source, in.Emoji, strconv.FormatInt(in.Expires, 10)}, "\x00")))
+	return hmac.Equal(signature, mac.Sum(nil))
 }

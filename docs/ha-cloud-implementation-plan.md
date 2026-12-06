@@ -8921,7 +8921,7 @@ Resume with the designated executor after the owner renews the one-use authoriza
 
 ### Invocation status reactions on the owner's source message
 
-Requested lifecycle, pending implementation and live acceptance:
+Version 0.0.49 includes opt-in lifecycle calls. The follow-up worker candidate uses a short-lived account-signed proof over the exact source, chat and emoji, and rejects publication of the internal operation. Native catalog review, release, route activation and live acceptance remain pending:
 
 - After validating a fresh owner invocation, acquiring the lease and reserving its action, place 👀 on the exact source message. Replace it with 🤔 when preparation begins. Scope these reactions to the verified account, chat and source ID.
 - After confirmed final send or edit, replace the reaction with ✅. Use ❌ for a definitive failure to answer. On a timeout or uncertain send, retain the last confirmed status until reconciliation determines the outcome.

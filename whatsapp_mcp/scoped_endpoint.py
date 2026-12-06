@@ -178,7 +178,7 @@ def configured_catalog(routes, profiles=None, approvals=None, library=None, sign
         permitted = route['tools']
         if not isinstance(permitted, list) or not permitted or not all(isinstance(t,str) for t in permitted):
             raise ValueError('Explicit tool grants required')
-        if 'edit_transfer_notice' in permitted:
+        if {'edit_transfer_notice', 'set_invocation_reaction'}.intersection(permitted):
             raise ValueError('Internal job-bound operation cannot be published')
         if 'url' in route:
             client = ScopedClient(route['url'], route['token'], route['ca_pem'])

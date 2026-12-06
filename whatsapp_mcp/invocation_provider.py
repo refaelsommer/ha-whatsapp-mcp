@@ -1,5 +1,8 @@
 """WhatsApp side effects for a single validated invocation, through scoped tools."""
+import hashlib
+import hmac
 import re
+import time
 
 
 THINKING = {'en': '🤖 Thinking…', 'he': '🤖 חושב…'}
@@ -7,9 +10,10 @@ MESSAGE_ID = re.compile(r'[A-Za-z0-9_-]{1,128}')
 
 
 class InvocationProvider:
-    def __init__(self, endpoint, reactions=False):
+    def __init__(self, endpoint, reactions=False, reaction_key=None):
         self.endpoint = endpoint
         self.reactions = reactions
+        self.reaction_key = reaction_key
 
     def _call(self, name, arguments):
         if name not in self.endpoint.allowed_tools:
@@ -34,12 +38,16 @@ class InvocationProvider:
             raise ValueError('Invocation send scope unverified')
 
     def reaction(self, chat, source_id, emoji):
-        if not self.reactions or 'react' not in self.endpoint.allowed_tools:
+        if not self.reactions or not self.reaction_key:
             return
         if emoji not in ('👀', '🤔', '✅', '❌') or not MESSAGE_ID.fullmatch(source_id):
             raise ValueError('Invalid invocation reaction')
         try:
-            self._call('react', dict(chat_jid=chat, message_id=source_id, emoji=emoji))
+            expires = int(time.time()) + 15
+            data = '\0'.join(('invocation-reaction-v1', self.endpoint.ref, chat, source_id, emoji, str(expires)))
+            proof = hmac.new(bytes.fromhex(self.reaction_key), data.encode(), hashlib.sha256).hexdigest()
+            self.endpoint.call_tool('set_invocation_reaction', dict(chat_jid=chat, message_id=source_id,
+                                                                    emoji=emoji, expires=expires, proof=proof))
         except Exception:
             # A notice has no authority over the reply. Never retry an uncertain reaction here.
             return

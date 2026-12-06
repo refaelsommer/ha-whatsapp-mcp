@@ -1,3 +1,7 @@
+## 0.0.36
+
+- Drive begin retries and commits consult the existing media job before returning an upload session or fetching the file. Interrupted jobs enter reconciliation.
+
 ## 0.0.35
 
 - Operators can scope history retrieval to specific chats, batch sizes and wait times, and restrict identity lookups and profile thumbnails to approved targets.

@@ -29,9 +29,15 @@ class DriveJobs:
         self.reaper.start()
 
     def begin(self, args):
-        job = self.controller.begin(args)['job']
         with self.lock, self.db:
+            media = self.controller.begin(args)
+            job = media['job']
             row = self.db.execute('SELECT session,state FROM jobs WHERE job=?',(job,)).fetchone()
+            if media['state'] != 'receiving':
+                if row and row[1] == 'awaiting_upload':
+                    self._state(job, 'reconcile')
+                    return dict(job=job, state='reconcile', media_state=media['state'])
+                return dict(job=job, state=row[1] if row else media['state'], media_state=media['state'])
             if row:
                 return dict(job=job, state=row[1], **({'upload_url':row[0]} if row[0] else {}))
             _, fid, session = begin_upload(self.folder,args['size'],args['sha256'],self.token)

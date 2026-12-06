@@ -54,6 +54,29 @@ class DeliveryTests(unittest.TestCase):
                 jobs.close()
                 jobs.db.close()
 
+    def test_begin_retry_only_returns_upload_session_while_receiving(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'candidates'))
+        from media_drive import DriveJobs
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'drive.json').write_text('{"folder_id":"fixture"}')
+            jobs = DriveJobs(root, self.controller)
+            try:
+                with patch('media_drive.begin_upload', return_value=(None, 'id', 'session')) as create:
+                    first = jobs.begin(self.args)
+                    self.assertEqual(first, jobs.begin(self.args))
+                    self.assertEqual(first['upload_url'], 'session')
+                    self.controller.begin.return_value['state'] = 'interrupted'
+                    retry = jobs.begin(self.args)
+                    self.assertEqual(retry, {'job':'j','state':'reconcile','media_state':'interrupted'})
+                    self.assertIsNone(jobs.db.execute('SELECT session FROM jobs').fetchone()[0])
+                    self.controller.begin.return_value['job'] = 'missing-drive-row'
+                    self.assertNotIn('upload_url', jobs.begin(self.args))
+                    create.assert_called_once()
+            finally:
+                jobs.close()
+                jobs.db.close()
+
     def test_changed_source_never_commits(self):
         self.source.open.return_value = io.BytesIO(b'z' * len(self.data))
         observed = []

@@ -1051,3 +1051,5 @@ exact payload fields, omitting the operator's window fields. Reconcile an
 uncertain outcome before retrying either send.
 
 For message deletion, an operator can configure a Person A `delete_fixture` with the exact `chat_jid`, `message_id`, `starts_at` and `expires_at` for an explicitly approved outgoing message. The chat requires both archive and recipient access and the window is at most one hour. Dot must verify the owner request and exact target before calling `delete_message`. Reconcile an uncertain result before taking any further action.
+
+On a Drive begin retry, resume the Google upload only if the same job returns an active upload URL and its media state permits receiving. If it returns `reconcile`, `interrupted` or another terminal state, inspect that job with `drive_status`. Preserve its request key and wait for reconciliation.

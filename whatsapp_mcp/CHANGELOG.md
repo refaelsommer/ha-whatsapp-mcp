@@ -1,3 +1,7 @@
+## 0.0.50
+
+- Package the worker that verifies source-bound signatures for opt-in invocation reactions.
+
 ## 0.0.49
 
 - Add optional server-managed invocation reactions through the account’s scoped reaction tool.

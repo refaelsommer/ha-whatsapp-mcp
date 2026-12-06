@@ -134,6 +134,34 @@ class Handoff(unittest.TestCase):
         accepted = library.reserve_verified_invocation(*args, 'b'*40, 0, source_event=('new', stamp))
         self.assertTrue(accepted['may_execute'])
 
+    def test_session_retries_checkpoint_without_resending(self):
+        from datetime import datetime, timezone
+        from unittest.mock import Mock
+        from invocation_session import InvocationSession
+        from worker_signals import InvocationSourceSocket
+        key = 'example'
+        self.client(self.ref)('automation_save', key=key, revision=0, definition=self.document)
+        provider = Mock()
+        provider.endpoint.ref = self.ref
+        provider.acknowledge.return_value = provider.edit.return_value = 'receipt'
+        sock = Mock()
+        stamp = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+        sock.recv.return_value = f'SOURCE1 new {stamp} fixture 123@g.us'.encode()
+        InvocationSourceSocket(sock,self.accounts,self.ref,'first-generation').recv(256)
+        session = InvocationSession(AutomationLibrary(self.accounts,[self.ref]), provider)
+        verify = lambda: {'verified':True,'later_message':False}
+        target = (key,'first-generation','123@g.us','fixture')
+        start = session.start(*target,('new',stamp),'a'*40,0,'en',True,False,verify)
+        self.assertEqual(start['ack'],'receipt')
+        epoch = start['epoch']
+        session.start(*target,('new',stamp),'a'*40,epoch,'en',True,False,verify)
+        provider.acknowledge.assert_called_once()
+        with self.assertRaisesRegex(ValueError,'Checkpoint changed'):
+            session.finish(*target,'a'*40,epoch,'🤖 Answer',8,{'source':'fixture'},verify)
+        self.assertEqual(session.finish(*target,'a'*40,epoch,'🤖 Answer',0,{'source':'fixture'},verify)['receipt'],'receipt')
+        provider.edit.assert_called_once_with('123@g.us','receipt','🤖 Answer')
+        provider.send.assert_not_called()
+
     def test_finish_invocation_commits_checkpoint_and_evidence_together(self):
         key = 'example.invocation'
         call = self.client(self.ref)

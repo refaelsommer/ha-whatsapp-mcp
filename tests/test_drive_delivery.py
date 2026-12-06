@@ -77,6 +77,34 @@ class DeliveryTests(unittest.TestCase):
                 jobs.close()
                 jobs.db.close()
 
+    def test_review_cleanup_waits_for_verified_receipt(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'candidates'))
+        from media_drive import DriveJobs
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'drive.json').write_text('{"folder_id":"fixture"}')
+            jobs = DriveJobs(root, self.controller)
+            jobs.close()
+            try:
+                with jobs.db:
+                    jobs.db.execute('INSERT INTO jobs VALUES (?,?,?,?,?)',
+                                    ('j','{"size":10,"sha256":"test"}','id',None,'review_required'))
+                with patch('media_drive.StagedFile') as staged:
+                    for media in ({'state':'interrupted'}, {'state':'succeeded','receipt':None}):
+                        self.controller.status.return_value = media
+                        jobs._reconcile_once(True)
+                        staged.return_value.delete_and_verify.assert_not_called()
+                    self.controller.status.return_value = {'state':'succeeded','receipt':'confirmed1'}
+                    jobs._reconcile_once(False)
+                    staged.return_value.delete_and_verify.assert_not_called()
+                    jobs._reconcile_once(True)
+                    jobs._reconcile_once(True)
+                    staged.return_value.delete_and_verify.assert_called_once()
+                    self.assertEqual(jobs.status('j')['drive_state'], 'deleted')
+                    self.controller.commit.assert_not_called()
+            finally:
+                jobs.db.close()
+
     def test_changed_source_never_commits(self):
         self.source.open.return_value = io.BytesIO(b'z' * len(self.data))
         observed = []

@@ -98,21 +98,30 @@ class DriveJobs:
         return result
 
     def _reconcile(self):
+        next_review = 0
         while not self.stop.wait(5):
-            with self.lock:
-                jobs = list(self.db.execute("SELECT job FROM jobs WHERE state='reconcile'"))
-            for (job,) in jobs:
-                try:
-                    with self.lock:
-                        _, source, _ = self._record(job)
-                    media = self.controller.status(job)
-                    if media['state']=='succeeded':
-                        if finish_cleanup(source,self.controller,job)['drive_cleanup']=='deleted':
-                            self._state(job,'deleted')
-                    elif media['state'] in ('expired','interrupted','unknown_outcome','cancelled'):
-                        self._state(job,'review_required')
-                except Exception:
-                    continue
+            now = time.monotonic()
+            include_reviews = now >= next_review
+            if include_reviews:
+                next_review = now + 300
+            self._reconcile_once(include_reviews)
+
+    def _reconcile_once(self, include_reviews):
+        with self.lock:
+            jobs = list(self.db.execute("SELECT job,state FROM jobs WHERE state='reconcile' "
+                                        "OR (? AND state='review_required')", (include_reviews,)))
+        for job, previous_state in jobs:
+            try:
+                with self.lock:
+                    _, source, _ = self._record(job)
+                media = self.controller.status(job)
+                if media['state']=='succeeded':
+                    if finish_cleanup(source,self.controller,job)['drive_cleanup']=='deleted':
+                        self._state(job,'deleted')
+                elif previous_state != 'review_required' and media['state'] in ('expired','interrupted','unknown_outcome','cancelled'):
+                    self._state(job,'review_required')
+            except Exception:
+                continue
 
     def close(self):
         self.stop.set()

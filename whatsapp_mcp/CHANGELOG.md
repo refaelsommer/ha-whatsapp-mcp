@@ -1,3 +1,7 @@
+## 0.0.41
+
+- Recheck staged Drive jobs held for review every five minutes. Cleanup can resume if the account ledger later confirms delivery with a valid receipt. A job without a receipt stays under review.
+
 ## 0.0.40
 
 - Present named finish arguments to cloud schema importers and enforce final text or cancellation server-side.

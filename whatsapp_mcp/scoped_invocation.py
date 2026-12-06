@@ -18,7 +18,7 @@ COMMON = {'chat_jid': ID, 'message_id': ID, **FENCE}
 TOOLS = [
     tool(START, 'Verify a fresh owner invocation, reserve its action and begin preparing the reply.',
          {**COMMON, 'language': {'type':'string','enum':['en','he']}}),
-    tool(FINISH, 'Finalize the exact reserved invocation and save its checkpoint.',
+    tool(FINISH, 'Finalize the exact reserved invocation and save its checkpoint. Supply exactly one of text (the AI-identified final response) or cancel=true.',
          {**COMMON, 'text': {'type':'string','minLength':2,'maxLength':4096},
           'checkpoint_revision': REVISION, 'checkpoint': OBJECT}),
 ]
@@ -27,7 +27,8 @@ TOOLS = [
 finish_schema = TOOLS[1]['inputSchema']
 finish_schema['required'].remove('text')
 finish_schema['properties']['cancel'] = {'type':'boolean', 'enum':[True]}
-finish_schema['oneOf'] = [{'required':['text']}, {'required':['cancel']}]
+# The cloud connector erases named fields when it imports a top-level union.
+# call() enforces the exclusive choice before opening the archive or dispatching.
 
 
 def bind(endpoint, profile, approvals, library):

@@ -97,6 +97,13 @@ class InvocationProviderTests(unittest.TestCase):
             self.assertEqual([t['name'] for t in catalog.list_tools()],['person_a__invocation_start','person_a__invocation_finish'])
             with self.assertRaisesRegex(ValueError, 'unauthorized'):
                 catalog.call_tool('person_a__check_text_send', {})
+            finish = catalog.list_tools()[1]['inputSchema']
+            self.assertNotIn('oneOf', finish)
+            self.assertEqual(set(finish['required']), {'chat_jid','message_id','epoch','executor_token','checkpoint','checkpoint_revision'})
+            for choice in ({}, {'cancel':True,'text':'🤖 Answer'}):
+                with self.assertRaisesRegex(ValueError, 'Choose one'):
+                    catalog.call_tool('person_a__invocation_finish', dict(chat_jid=chat,message_id='source',
+                        executor_token='a'*40,epoch=1,checkpoint={},checkpoint_revision=0,**choice))
             sock = Mock()
             now = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
             sock.recv.return_value = f'SOURCE1 new {now} source {chat}'.encode()

@@ -1147,7 +1147,7 @@ For new compound invocations, start returns `state: preparing` with `ack: null`.
 
 ### Starting from a Slack event reference
 
-The native publisher keeps the original Slack marker text and subscription filters. When it has one chat and one fresh source, its Slack context block contains plain text `event_ref=<32 lowercase hex characters>`. Clients receiving only the marker text, ambiguous batches, and older senders use the existing verified-source flow. No additional Slack history request is necessary.
+For a single verified invocation, version 0.0.79 publishes one Slack message. Match the original marker on the first line. The optional second line is exactly `event_ref=<32 lowercase hex characters>`. The context block carries the same reference. Validate publisher, channel and account before passing it to invocation_start. Keep the marker-only fallback for older publishers and ambiguous batches. Whole-message equality filters must match the first line instead.
 
 For an already authorized invocation on a configured compound route, take the reference only from the verified publisher's actual Slack event. Pass it to that account's `invocation_start` with `epoch: 0`, a securely generated private executor token, and `language` (`en` or `he`). Omit both `chat_jid` and `message_id` in reference mode. The reference expires within ten minutes, is specific to the account generation and source version, and confers no authority. HA checks the source, current send scope, participant grant where applicable, lease and action journal. Retain client-side checks required by the saved task. When source text or language is needed, fetch only the authorized exact context. Language is still required for protocol compatibility; start sends no localized placeholder.
 

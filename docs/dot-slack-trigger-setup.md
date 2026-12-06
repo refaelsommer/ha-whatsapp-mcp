@@ -88,3 +88,5 @@ An eligible WhatsApp edit produces a **new Slack post**. Deduplicate Slack deliv
 ```text
 Set up the receiving side of the WhatsApp MCP Slack trigger runbook. Discover the shared plugin and map the owner-approved accounts. Verify my Slack workspace, private channel and publisher identities. Recreate the native Slack message subscription using the live schema. First run a transport-only DOT-HA-TEST check. Report what was actually verified and any missing binding, without secrets or chat contents. Keep operational handlers disabled until the old executor is stopped and its pending actions are reconciled.
 ```
+
+For a single verified invocation, version 0.0.79 publishes one Slack message. Match the original marker on the first line. The optional second line is exactly `event_ref=<32 lowercase hex characters>`. The context block carries the same reference. Validate publisher, channel and account before passing it to invocation_start. Keep the marker-only fallback for older publishers and ambiguous batches. Whole-message equality filters must match the first line instead.

@@ -1,3 +1,7 @@
+## 0.0.79
+
+- Include the invocation reference in Slack message text for clients that receive only plain text.
+
 ## 0.0.78
 
 - Automatically route invocations in eligible private and group chats to the configured account responder.

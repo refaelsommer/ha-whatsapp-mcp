@@ -34,6 +34,7 @@ def post_signal(url, text, bot_token="", channel="", event_ref=None):
     if event_ref is not None:
         if not text.startswith("DOT-WA-INVOKE ") or not re.fullmatch(r'[a-f0-9]{32}', event_ref):
             raise ValueError("Invalid invocation reference")
+        payload["text"] = text + "\nevent_ref=" + event_ref
         payload["blocks"] = [
             {"type":"section","text":{"type":"plain_text","text":text}},
             {"type":"context","elements":[{"type":"plain_text","text":"event_ref="+event_ref}]}]

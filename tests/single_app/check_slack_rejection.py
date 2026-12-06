@@ -43,7 +43,7 @@ class SlackOutcomeTests(TestCase):
             opened.return_value.__enter__.return_value.read.return_value = b'{"ok":true}'
             slack_signal.post_signal('', marker, 'xoxb-fixture', 'C123', ref)
             payload = json.loads(opened.call_args.args[0].data)
-            self.assertEqual(payload['text'],marker)
+            self.assertEqual(payload['text'].splitlines(), [marker, 'event_ref='+ref])
             self.assertEqual(payload['blocks'][1]['elements'][0]['text'],'event_ref='+ref)
             with self.assertRaises(ValueError):
                 slack_signal.post_signal('', marker, 'xoxb-fixture', 'C123', 'not-an-event-ref')

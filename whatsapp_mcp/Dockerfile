@@ -1,6 +1,6 @@
 FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-gateway:0.0.8@sha256:184b2357d483d41b2c0bf721aea62d2db86f20565e946b200bd95697b06ca999 AS tunnel
-FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-refael:0.1.47@sha256:b661a5dd3efd62f74157720f576c14dcdd2944a802348bb8a04059154a13c1d2
-ENV WA_PACKAGED_REVISION_PAIR=93fa5a8db66bf8c6cb633d014a2c65d92d48a1d3:e61027bcbcf488eda150a3c80a3027de3906c3bb
+FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-refael:0.1.48@sha256:a98038cddcd6962bbb9baade9c7b6014306cd29cf8dd746eaef3a9203007c7d2
+ENV WA_PACKAGED_REVISION_PAIR=93fa5a8db66bf8c6cb633d014a2c65d92d48a1d3:f767a0904e977b58c44df89e49fee119297bf1a0
 COPY --from=tunnel /usr/local/bin/tunnel-client /usr/local/bin/tunnel-client
 RUN /usr/local/bin/tunnel-client run --help >/dev/null
 WORKDIR /app/single

@@ -1,3 +1,8 @@
+## 0.0.45
+
+- Keep connection details above the Dot dashboard tabs. Browse WhatsApp and other automation backups separately and save connector-only definitions.
+- Add confirmed, account-local group participant invocation grants on explicitly configured routes.
+
 ## 0.0.44
 
 - Allow explicitly configured native account routes to report invocation names and pending dashboard changes through a read-only discovery tool.

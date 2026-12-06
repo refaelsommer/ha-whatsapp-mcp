@@ -89,6 +89,28 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != 'HEAD':
             self.wfile.write(data)
 
+    def permissions_panel(self, ref, name):
+        tr = self.tr
+        rows = []
+        for target, label, source_key, target_key, role in self.server.accounts.permission_targets(ref):
+            options = ''.join(
+                f'<label><input type="radio" name="role" value="{value}"'
+                f'{" checked" if role == value else ""}> {tr(title)}</label>'
+                for value, title in [('none','No access'),('read','Read'),('write','Write')])
+            rows.append(f'<form method="post" action="../permissions/{ref}/{target}"><fieldset>'
+                        f'<legend>{escape(label)}</legend>{options}'
+                        f'<input type="hidden" name="source" value="{escape(source_key, quote=True)}">'
+                        f'<input type="hidden" name="target" value="{escape(target_key, quote=True)}">'
+                        f'<input type="hidden" name="token" value="{self.server.form_token}">'
+                        f'<button>{tr("Save")}</button></fieldset></form>')
+        return (f'<section class="panel"><button popovertarget="permissions">{tr("Add permissions")}</button>'
+                f'<div popover id="permissions" role="dialog" aria-labelledby="permission-title">'
+                f'<h2 id="permission-title">{escape(name)} · {tr("Account permissions")}</h2>'
+                f'<p>{tr("Read allows lookup. Write also allows sending and deleting as the selected account.")}</p>'
+                f'<p>{tr("Saved for future delegated access. Agent access is not active yet.")}</p>'
+                + (''.join(rows) or tr("No other accounts.")) +
+                f'<button popovertarget="permissions" popovertargetaction="hide">{tr("Close")}</button></div></section>')
+
     def signal_panel(self, ref, name, kind):
         tr = self.tr
         lists = self.server.signal_lists
@@ -243,6 +265,8 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 content = f'<p>{tr("WhatsApp has ended the pairing session.")}</p>'
             else:
                 content = f'<p>{tr("Waiting for WhatsApp. This page checks again automatically.")}</p>'
+            if state == 'Logged in':
+                content += self.permissions_panel(ref, name)
             lists = getattr(self.server, 'signal_lists', None)
             if lists and ref in lists.base:
                 selected = parse_qs(self.path.partition('?')[2]).get('list', ['names'])[0]
@@ -281,13 +305,29 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         approving = self.path.startswith('/approve/')
         signals = self.path.startswith('/signals/')
         backup = self.path.startswith("/backup-delete/")
-        if not backup and self.path != '/accounts' and not deleting and not approving and not signals:
+        permissions = self.path.startswith('/permissions/')
+        if not permissions and not backup and self.path != '/accounts' and not deleting and not approving and not signals:
             return self.reply(404, 'Unknown operation')
         try:
             size = int(self.headers.get('Content-Length', '0'))
             if not 0 < size <= 2048 or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
                 return self.reply(400, 'Invalid account form')
             form = parse_qs(self.rfile.read(size).decode(), strict_parsing=True, max_num_fields=4)
+            if permissions:
+                parts = self.path.split('/')
+                if (len(parts) != 4 or parts[2] not in SLOTS or parts[3] not in SLOTS
+                        or set(form) != {'source','target','role','token'} or any(len(v)!=1 for v in form.values())
+                        or not hmac.compare_digest(form['token'][0].encode(), self.server.form_token.encode())):
+                    return self.reply(403, 'Invalid permission request')
+                try:
+                    self.server.accounts.set_permission(parts[2], parts[3], form['source'][0],
+                                                        form['target'][0], form['role'][0])
+                except ValueError:
+                    return self.reply(409, 'Account or role changed. Reload the dashboard.')
+                self.send_response(303)
+                self.send_header('Location', '../../setup/' + parts[2])
+                self.end_headers()
+                return
             if backup:
                 return backup_dashboard.deletion(self,self.path.removeprefix('/backup-delete/'),form,THEME)
             if signals:

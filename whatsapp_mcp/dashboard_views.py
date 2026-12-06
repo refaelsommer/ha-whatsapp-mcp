@@ -6,6 +6,11 @@ from urllib.parse import parse_qs, urlencode
 import sqlite3
 
 HE = {
+    'Add permissions':'הוספת הרשאות','Account permissions':'הרשאות חשבון','No access':'ללא גישה',
+    'Read':'קריאה','Write':'כתיבה','Save':'שמירה','Close':'סגירה','No other accounts.':'אין חשבונות נוספים.',
+    'Read allows lookup. Write also allows sending and deleting as the selected account.':'קריאה מאפשרת עיון. כתיבה מאפשרת גם לשלוח ולמחוק בשם החשבון שנבחר.',
+    'Saved for future delegated access. Agent access is not active yet.':'ההגדרות נשמרות לשימוש עתידי. הגישה דרך הסוכן עדיין אינה פעילה.',
+
     'Deletion permanently removes the linked session, archived messages, reactions and temporary files from this app and frees its slot. This cannot be undone. Pairing again starts a new local archive.':'המחיקה מסירה לצמיתות את החיבור, ההודעות שבארכיון, התגובות והקבצים הזמניים מהיישום ומפנה מקום לחשבון אחר. אי אפשר לבטל את הפעולה. קישור מחדש ייצור ארכיון חדש.',
     'Chats on your phone, delivered files and existing backups remain. Review the device under Linked devices in WhatsApp.':'השיחות בטלפון, הקבצים שנמסרו והגיבויים הקיימים יישמרו. אפשר לבדוק את המכשיר ברשימת המכשירים המקושרים ב־WhatsApp.',
     'Accounts':'חשבונות','Dot connection':'חיבור Dot','Action history':'היסטוריית פעולות','Automation backups':'גיבויי אוטומציות',

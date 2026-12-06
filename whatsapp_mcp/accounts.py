@@ -18,6 +18,39 @@ class Accounts:
 
             db.execute('CREATE TABLE IF NOT EXISTS deleting (ref TEXT PRIMARY KEY)')
 
+            db.execute("CREATE TABLE IF NOT EXISTS account_permissions ("
+                       "source TEXT REFERENCES accounts(request_key) ON DELETE CASCADE, "
+                       "target TEXT REFERENCES accounts(request_key) ON DELETE CASCADE, "
+                       "role TEXT NOT NULL CHECK(role IN ('read','write')), "
+                       "PRIMARY KEY(source,target), CHECK(source<>target))")
+
+    def permission_targets(self, ref):
+        with closing(self.connect()) as db:
+            return db.execute("""
+                SELECT t.ref,t.name,s.request_key,t.request_key,coalesce(p.role,'none')
+                FROM accounts s JOIN accounts t ON t.ref<>s.ref
+                LEFT JOIN account_permissions p ON p.source=s.request_key AND p.target=t.request_key
+                WHERE s.ref=? AND s.ref NOT IN (SELECT ref FROM deleting)
+                AND t.ref NOT IN (SELECT ref FROM deleting) ORDER BY t.ref
+            """, (ref,)).fetchall()
+
+    def set_permission(self, ref, target, generation, target_generation, role):
+        if ref == target or role not in ('none','read','write'):
+            raise ValueError('Invalid permission')
+        with closing(self.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            for slot, key in ((ref,generation),(target,target_generation)):
+                if not db.execute('SELECT 1 FROM accounts WHERE ref=? AND request_key=? '
+                                  'AND ref NOT IN (SELECT ref FROM deleting)', (slot,key)).fetchone():
+                    raise ValueError('Account changed')
+            if role == 'none':
+                db.execute('DELETE FROM account_permissions WHERE source=? AND target=?',
+                           (generation,target_generation))
+            else:
+                db.execute('INSERT INTO account_permissions VALUES (?,?,?) '
+                           'ON CONFLICT(source,target) DO UPDATE SET role=excluded.role',
+                           (generation,target_generation,role))
+
     def generation(self, ref):
         with closing(self.connect()) as db:
             row = db.execute('SELECT request_key FROM accounts WHERE ref=?', (ref,)).fetchone()
@@ -44,7 +77,9 @@ class Accounts:
             db.execute('DELETE FROM deleting WHERE ref=?', (ref,))
 
     def connect(self):
-        return sqlite3.connect(self.database, timeout=10)
+        db = sqlite3.connect(self.database, timeout=10)
+        db.execute('PRAGMA foreign_keys=ON')
+        return db
 
     def list(self):
         with closing(self.connect()) as db:

@@ -18,3 +18,7 @@ On a signal-enabled account, **View account → Invocation settings** switches b
 For Slack-triggered automations, follow the [HA publisher and new Dot subscription setup](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/dot-slack-trigger-setup.md).
 
 Enable **automation_library_enabled** to store portable automation definitions and checkpoints in HA. See [backup, disabled restore and credential recovery](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/dot-automation-library.md).
+
+### Account permissions
+
+Open a linked account and select **Add permissions**. For each other account, choose **No access**, **Read**, or **Write**, then save that account’s row. Read describes information lookup. Write additionally describes sending and deleting as the selected account. Permissions apply in one direction and a newly linked account starts with no grants. Selecting No access revokes the stored grant. These preferences are staged for source-authenticated agent access. Saving a preference currently leaves live MCP permissions unchanged.

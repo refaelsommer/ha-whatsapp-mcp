@@ -89,6 +89,8 @@ class InvocationProviderTests(unittest.TestCase):
             with patch('scoped_invocation.subprocess.run', return_value=SimpleNamespace(returncode=0,stdout='{"verified":true,"later_message":false}')):
                 start = catalog.call_tool('person_a__invocation_start',dict(args,language='en'))['structuredContent']
                 self.assertIsNone(start['ack'])
+                self.assertEqual(set(start['timings']), {'server_received_utc_ms', 'scope_verified_utc_ms', 'typing_accepted_utc_ms'})
+                self.assertLessEqual(start['timings']['scope_verified_utc_ms'], start['timings']['typing_accepted_utc_ms'])
                 final = dict(args,epoch=start['epoch'],text='🤖 Final',checkpoint_revision=0,checkpoint={'source':'source'})
                 for _ in range(2):
                     self.assertEqual(catalog.call_tool('person_a__invocation_finish',final)['structuredContent']['receipt'],'sent')

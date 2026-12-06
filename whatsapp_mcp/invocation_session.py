@@ -70,10 +70,12 @@ class InvocationSession:
         if language not in THINKING:
             raise ValueError('Unsupported invocation language')
         # verify is the trusted account-local scope/archive check, never a tool argument.
+        timings = {'server_received_utc_ms': time.time_ns() // 1_000_000}
         verified = verify()
         if not verified['verified']:
             raise ValueError('Unverified invocation')
         self.provider.verify_send_scope(chat, source_id)
+        timings['scope_verified_utc_ms'] = time.time_ns() // 1_000_000
         result = self.library.reserve_verified_invocation(
             key, self.ref, generation, chat, source_id, token, epoch, source_event=event)
         action = result['action_key']
@@ -98,10 +100,13 @@ class InvocationSession:
                         (self.ref,generation,key,action,epoch,sha256(token.encode()).hexdigest())).fetchone()
                 return bool(active) and verify()['verified']
             self.indicator.start(chat, action, still_owned)
+            timings['typing_accepted_utc_ms'] = time.time_ns() // 1_000_000
             ack = self.provider.acknowledge(chat, language, quote) if editable else None
+            if ack:
+                timings['ack_accepted_utc_ms'] = time.time_ns() // 1_000_000
             with closing(self.library.accounts.connect()) as db, db:
                 db.execute("UPDATE invocation_delivery SET state='preparing',ack=? WHERE action=?", (ack,action))
-            return dict(action=action,epoch=epoch,state='preparing',ack=ack,accepted_at_ms=time.time_ns()//1000000)
+            return dict(action=action,epoch=epoch,state='preparing',ack=ack,timings=timings,accepted_at_ms=time.time_ns()//1000000)
         except Exception:
             self.indicator.finish(chat, action)
             raise

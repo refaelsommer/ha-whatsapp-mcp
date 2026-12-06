@@ -12,12 +12,12 @@ One owner-reported December 6 run took 57 seconds from Slack receipt to acknowle
 
 ## Current live acceptance — December 6
 
-Home Assistant Supervisor confirmed combined app 0.0.33 started. Both packaged architectures passed [release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47595163981). The owner renewed only the Person A recording read until 02:48:58 UTC. Dot discovered the base64 schema. An independent offline recognizer transcribed the original synthetic fixture accurately; Dot's cloud recognizer setup and end-to-end transcript remain unverified.
+Home Assistant Supervisor confirmed combined app 0.0.33 started. Both packaged architectures passed [release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47595163981). The owner renewed only the Person A recording read until 02:48:58 UTC. Dot retrieved the recording once with the base64 option at approximately 02:16:30 UTC. Its byte count and independently calculated SHA-256 matched the original fixture. Its cloud transcript matched the expected words. Dot verified removal of temporary audio, model and environment at 02:16:39 UTC.
 
 | Capability | Person A | Person B |
 | --- | --- | --- |
 | Image attachment and OCR | Exact image text verified by Dot | Live test waived by owner |
-| Audio attachment and transcription | Dot retrieved the 20,329-byte audio/ogg document at 01:38:53 UTC as a file resource. The 01:49:46 UTC call returned native audio, which the runtime omitted. File-based cloud transcription is pending | Live test waived by owner |
+| Audio attachment and transcription | PASS on a 20,329-byte Ogg Opus document via scoped get_media, base64, FFmpeg PCM decode and cloud-local Faster-Whisper | Live test waived by owner |
 | Emoji reaction read | At 01:38:46 UTC the approved image returned an empty reaction list. Positive emoji readback remains unverified | Live test waived by owner |
 | Add an emoji reaction | Provisioning and native tests passed; live owner grant pending | Live test waived by owner |
 | Opt-in transfer notice | Same-message edits verified; first transfer showed delivery. Second upload reached 100% at Google but HA delivery was interrupted | Live test waived by owner |

@@ -965,3 +965,16 @@ For the bounded test, the operator places reaction_write_fixture in the specific
 For a separately approved attachment test in the account's own chat, self_attachment_fixture accepts the same exact receipt(s), chat and window as attachment_fixture. The isolated worker checks the canonical private chat against its single paired device at startup. This grants only get_media for those receipts and creates no chat-history, send or Drive grant.
 
 If a progress call disconnects, read drive_status for the existing job before resuming the private Google session. Check media_state as well as the acknowledged offset. An interrupted, expired, cancelled or unknown_outcome job cannot be resumed by uploading more bytes to Google. Stop, preserve the job ID and stage, and report both states. On versions where drive_report_upload returns media_state and drive_state, inspect them on every report. A Google HTTP 200 only confirms storage of the bytes.
+
+### Optional private Slack relay for agent tests
+
+Configure a separate event subscription on your private test channel. Verify the
+workspace, channel and publisher from Slack event metadata. Filter on the
+`CODEX-DOT-TEST` prefix and deduplicate using the request ID. Test automatic wake
+with a fresh marker and have the agent return its ID to the originating Codex
+chat. Keep this subscription separate from WhatsApp invocation automations.
+
+Once verified, Codex sends test prompts directly and the agent returns its result
+asynchronously. Include the request ID, observed outcome, UTC time and exact failing
+stage where relevant. A pending reply does not require owner intervention. Test
+requests inherit only the scope and expiry already authorized by the owner.

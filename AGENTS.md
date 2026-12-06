@@ -12,8 +12,8 @@ The cloud migration gates and current evidence are maintained in
 `docs/ha-cloud-implementation-plan.md`. Keep it current; independent Dot evidence
 and explicit approval are required before each live-access expansion.
 
-Owner re-enabled Home Assistant notifications on December 5. Notify when input
-or a Dot test is needed; respect the global quiet-hours and notification rules.
+Owner re-enabled Home Assistant notifications on December 5. Notify when owner input
+is needed; respect the global quiet-hours and notification rules.
 Continue independent migration work without requesting input while useful
 unblocked work remains; this does not renew expired live-access grants.
 
@@ -22,3 +22,12 @@ Public documentation uses Person A and Person B and fictional chat references. K
 ## Keeping the Dot guide current
 
 Treat `docs/dot-operating-guide.md` as the entry point for a fresh Dot. In the same change as any user-visible MCP tool, schema, route, approval, retry, file cleanup or setup change, update the affected instructions and examples there and in the linked procedure. Update README and the HA app Documentation tab when onboarding changes. Before release, check links and examples against the current schema and distinguish shipped code, runtime discovery and successful execution. Record dated cutover evidence in `docs/multi-account.md`. Label legacy procedures and keep examples generic.
+
+## Direct Dot test requests
+
+Send Dot prompts directly through the configured private Slack test channel using
+the verified publisher, the prefix `CODEX-DOT-TEST`, and a fresh request ID.
+Dot reports directly to the originating Codex chat. Keep the goal active while
+awaiting its asynchronous reply and continue independent work. Correlate replies
+by request ID and avoid duplicate dispatch. Ask the owner only for decisions or
+permissions that Dot cannot supply. See the Dot operating guide.

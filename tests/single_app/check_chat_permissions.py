@@ -56,6 +56,13 @@ class SharedPermissions(unittest.TestCase):
                 alias = call(RESOLVE,name='Group')['structuredContent']['alias']
             def request():
                 return call('request_chat_permissions',alias=alias,operations=['read','send_text'])['structuredContent']['operations']
+            profile['send_recipients'] = []
+            pending = call('request_chat_permissions',alias=alias,operations=['send_text'])['structuredContent']
+            self.assertEqual(pending['worker_recipient_status'],'NOT_CONFIGURED')
+            self.assertEqual(pending['operations'],{'send_text':'pending'})
+            with self.assertRaises(ValueError):
+                call('send_approved_chat_text',alias=alias,text='example')
+            profile['send_recipients'] = ['1@g.us']
             self.assertEqual(request(),{'read':'pending','send_text':'pending'})
             with closing(accounts.connect()) as db:
                 keys = dict(db.execute('SELECT operation,id FROM shared_chat_permissions'))

@@ -1,3 +1,7 @@
+## 0.0.84
+
+Accept permission requests for resolved chats before the worker recipient is configured. Report that prerequisite separately.
+
 ## 0.0.83
 
 Add a dashboard bell with the pending approval count and a direct approval list.

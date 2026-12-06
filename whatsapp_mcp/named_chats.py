@@ -119,10 +119,13 @@ def bind(endpoint, profile, approvals, workers=None):
             if set(args) != {'alias','operations'}:
                 raise ValueError('Invalid request')
             ops = args['operations']
-            if isinstance(ops,list) and any(op in ops for op in ('write','send_text')) and ('send_message' not in endpoint.allowed_tools
-                    or jid not in profile.get('send_recipients',[])):
-                raise ValueError('Sending requires an approved worker recipient')
-            return result(dict(alias=alias,operations=chat_permissions.request(accounts,binding,label,ops)))
+            if isinstance(ops,list) and any(op in ops for op in ('write','send_text')) and 'send_message' not in endpoint.allowed_tools:
+                return result(dict(error_code='WRITE_UNAVAILABLE'),True)
+            states = chat_permissions.request(accounts,binding,label,ops)
+            response = dict(alias=alias,operations=states)
+            if any(op in states for op in ('write','send_text')) and jid not in profile.get('send_recipients',[]):
+                response['worker_recipient_status'] = 'NOT_CONFIGURED'
+            return result(response)
         if name == write_tool:
             op, fields = args.get('operation'), args.get('arguments')
             if (set(args)!={'alias','operation','arguments'} or not isinstance(op,str) or op not in writes

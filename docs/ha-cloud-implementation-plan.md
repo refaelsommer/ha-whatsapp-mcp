@@ -2,7 +2,7 @@
 
 ## Current live acceptance — December 6
 
-Home Assistant is running combined app 0.0.31. Both accounts were logged in after installation. The registry lock regression passed in [combined-app CI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47593342236).
+Home Assistant Supervisor confirmed combined app 0.0.32 started after the audio-document fix. Both packaged architectures passed [release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47594426293). Live transcription through the updated shared plugin still requires a renewed receipt-specific read grant. Both accounts were logged in after the preceding 0.0.31 installation. The registry lock regression passed in [combined-app CI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47593342236).
 
 | Capability | Person A | Person B |
 | --- | --- | --- |

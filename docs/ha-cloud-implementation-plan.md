@@ -39,6 +39,8 @@ Start this end-to-end test only after the active goal passes. Use a new Dot with
 
 ## Shared app deployment evidence
 
+December 6: 0.0.36 passed the worker, AMD64 and ARM64 CI jobs. HA installed the update with backup enabled. A separate HA query confirmed version 0.0.36 with the installation complete. This deploys the Drive retry checks. The interrupted job still requires separate reconciliation.
+
 On December 6, the release workflow passed for 0.0.35. Home Assistant installed the app with backup enabled and reported installed and latest versions both 0.0.35. Account-specific grants and live acceptance are tracked separately above.
 
 ## Next goal backlog

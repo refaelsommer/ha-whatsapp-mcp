@@ -26,7 +26,7 @@ For day-to-day use, consult the [operating guide](docs/dot-operating-guide.md), 
 
 ### Deployment and acceptance
 
-The shared HA app was verified installed at **0.0.35** on December 6. Dot verified a 100 MB document send through private Drive on each account and a 2,000,000,000-byte send on Person A. For the 2 GB transfer, WhatsApp returned a receipt and the MCP reported Drive deletion. An independent December 5 check found all six staged Drive objects absent and both HA worker scratch directories empty. The December 6 interrupted 5 MiB transfer still requires separate reconciliation. [Independent cleanup evidence](docs/2gb-file-send.md#independent-cleanup-check-december-5) Each installation’s runtime catalog and owner grants determine which operations an agent can use. [Transfer evidence](docs/2gb-file-send.md) · [Deployment record and pending tests](docs/ha-cloud-implementation-plan.md)
+The shared HA app was verified installed at **0.0.36** on December 6. Dot verified a 100 MB document send through private Drive on each account and a 2,000,000,000-byte send on Person A. For the 2 GB transfer, WhatsApp returned a receipt and the MCP reported Drive deletion. An independent December 5 check found all six staged Drive objects absent and both HA worker scratch directories empty. The December 6 interrupted 5 MiB transfer still requires separate reconciliation. [Independent cleanup evidence](docs/2gb-file-send.md#independent-cleanup-check-december-5) Each installation’s runtime catalog and owner grants determine which operations an agent can use. [Transfer evidence](docs/2gb-file-send.md) · [Deployment record and pending tests](docs/ha-cloud-implementation-plan.md)
 
 ### Earlier deployment and operator references
 

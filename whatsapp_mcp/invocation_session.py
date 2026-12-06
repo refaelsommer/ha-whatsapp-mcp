@@ -73,6 +73,7 @@ class InvocationSession:
         verified = verify()
         if not verified['verified']:
             raise ValueError('Unverified invocation')
+        self.provider.verify_send_scope(chat, source_id)
         result = self.library.reserve_verified_invocation(
             key, self.ref, generation, chat, source_id, token, epoch, source_event=event)
         action = result['action_key']

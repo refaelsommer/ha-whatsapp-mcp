@@ -38,6 +38,18 @@ class InvocationProviderTests(unittest.TestCase):
             indicator.finish('chat','action')
             self.assertEqual(provider.typing.call_count, calls)
 
+    def test_preflight_rejects_incomplete_or_foreign_authorization(self):
+        self.endpoint.allowed_tools.add('check_text_send')
+        value = dict(allow_send=True, recipient_allowed=True, jid='chat', reply_chat_jid='chat', reply_id='source')
+        self.endpoint.call_tool.return_value = {'structuredContent':value}
+        self.provider.verify_send_scope('chat','source')
+        for field, replacement in [('allow_send', False),('recipient_allowed', False),('jid','other'),
+                                   ('reply_chat_jid','other'),('reply_id','different')]:
+            self.endpoint.call_tool.return_value = {'structuredContent': dict(value, **{field: replacement})}
+            with self.assertRaisesRegex(ValueError, 'scope unverified'):
+                self.provider.verify_send_scope('chat','source')
+        self.assertTrue(all(c.args[0] == 'check_text_send' for c in self.endpoint.call_tool.call_args_list))
+
     def test_denied_uncertain_and_foreign_receipts(self):
         self.endpoint.allowed_tools.remove('edit_message')
         with self.assertRaises(ValueError):

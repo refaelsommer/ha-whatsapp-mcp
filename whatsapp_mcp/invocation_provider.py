@@ -18,6 +18,16 @@ class InvocationProvider:
             raise RuntimeError('Invocation operation unconfirmed')
         return result.get('structuredContent') or {}
 
+    def verify_send_scope(self, chat, source_id):
+        """Check the recipient and source with the account worker before showing typing."""
+        if not isinstance(source_id, str) or not MESSAGE_ID.fullmatch(source_id):
+            raise ValueError('Invalid invocation source')
+        result = self._call('check_text_send', dict(chat_ref=chat, canonical_jid=chat, reply_to=source_id))
+        if (result.get('allow_send') is not True or result.get('recipient_allowed') is not True
+                or result.get('jid') != chat or result.get('reply_chat_jid') != chat
+                or result.get('reply_id') != source_id):
+            raise ValueError('Invocation send scope unverified')
+
     def typing(self, chat, on):
         self._call('typing', {'chat_jid': chat, 'on': on})
 

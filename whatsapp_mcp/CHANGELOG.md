@@ -1,3 +1,7 @@
+## 0.0.75
+
+- Filter lists while typing and clear the filter using the search field’s native ×.
+
 ## 0.0.74
 
 - Search chat permission lists and confirm revocation in a popup from the approved row.

@@ -36,3 +36,5 @@ Use **Refresh list** to reload the current view, including pending permission re
 Chat permissions → Approved includes earlier account-policy chat operations and active named reads alongside shared grants. Revoke removes the selected source of access. Separate approvals for the same chat are listed independently. Expired test grants, signal routing labels and automation instructions do not grant current chat access.
 
 Search Pending or Approved by chat, account or permission. On an approved row, select Revoke, review the account and chat in the popup, then confirm or cancel.
+
+Dashboard lists filter as you type. Use the × inside the search field to show the full list again.

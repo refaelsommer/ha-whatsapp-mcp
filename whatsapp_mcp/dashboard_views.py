@@ -92,10 +92,8 @@ def search(label, params, tr):
     q = params.get('q','')
     hidden = ''.join(f'<input type="hidden" name="{k}" value="{escape(params[k],quote=True)}">'
                      for k in ('tab','list','view') if k in params)
-    clear = '?' + urlencode({k: params[k] for k in ('tab','list','view') if k in params})
     return (f'<form role="search" class="filter" method="get">{hidden}<label>{tr(label)}'
-            f'<input type="search" name="q" maxlength="160" dir="auto" value="{escape(q,quote=True)}"></label>'
-            f'<button>{tr("Search")}</button>' + (f'<a href="{escape(clear)}">{tr("Clear")}</a>' if q else '') + '</form>')
+            f'<input type="search" name="q" maxlength="160" dir="auto" value="{escape(q,quote=True)}"></label></form>')
 
 
 def matches(query, *values):
@@ -168,7 +166,60 @@ def list_navigation(route, params, nonce):
         sessionStorage.setItem(key, current);
       }} catch {{ /* Storage may be disabled in embedded browsers. */ }}
     }})();
-    </script>"""
+    </script>""" + f'<script nonce="{nonce}">' + LIVE_SEARCH + '</script>'
+
+LIVE_SEARCH = """
+(() => {
+  const form = document.querySelector('form.filter');
+  if (!form) return;
+  const field = form.elements.q;
+  let timer, active;
+  async function filter() {
+    const controller = new AbortController();
+    active = controller;
+    const url = new URL(location.href);
+    url.search = new URLSearchParams(new FormData(form));
+    if (!field.value) url.searchParams.delete('q');
+    try {
+      const response = await fetch(url, {signal: controller.signal});
+      if (!response.ok) throw new Error('List unavailable');
+      const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const next = page.querySelector('form.filter');
+      if (!next) throw new Error('List unavailable');
+      if (controller.signal.aborted) return;
+      // Keep the focused search input and keyboard while replacing its results.
+      const results = document.createDocumentFragment();
+      while (next.nextElementSibling && next.nextElementSibling.tagName !== 'SCRIPT')
+        results.append(next.nextElementSibling);
+      while (form.nextElementSibling && form.nextElementSibling.tagName !== 'SCRIPT')
+        form.nextElementSibling.remove();
+      form.after(results);
+      for (const selector of ['.languages', '.refresh-list', 'nav.segments:not(.languages)']) {
+        const updated = page.querySelectorAll(selector);
+        document.querySelectorAll(selector).forEach((node, i) => {
+          if (updated[i]) node.replaceWith(updated[i].cloneNode(true));
+        });
+      }
+      history.replaceState(null, '', url);
+      try {
+        const path = url.pathname;
+        const route = path.endsWith('/') ? '' : path.split('/').slice(path.includes('/setup/') ? -2 : -1).join('/');
+        sessionStorage.setItem('whatsapp-mcp.dashboard.location', route + url.search);
+      } catch { /* Embedded storage can be disabled. */ }
+    } catch (error) {
+      if (!controller.signal.aborted) location.assign(url);
+    }
+  }
+  function schedule() {
+    active?.abort();
+    clearTimeout(timer);
+    timer = setTimeout(filter, 180);
+  }
+  field.addEventListener('input', event => { if (!event.isComposing) schedule(); });
+  field.addEventListener('compositionend', schedule);
+  form.addEventListener('submit', event => { event.preventDefault(); schedule(); });
+})();
+"""
 
 def permission_heading(label, account, permission, action, key, token, tr):
     popup = escape(action + '-' + key, quote=True)

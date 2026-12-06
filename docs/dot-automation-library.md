@@ -1,6 +1,6 @@
 # Back up and restore automations on the shared MCP
 
-In the HA dashboard, open **Dot → Automation backups**. **WhatsApp MCP** lists definitions with a WhatsApp account binding or a declared `whatsapp` or `whatsapp.*` capability (required or optional). **Other Automations** lists the remaining definitions. The number on each tab counts all backups in that category. Search matches the name, description and stable automation key in the selected category. Switching categories keeps the search term. Both tabs use the same backup records and deletion confirmation.
+Open **Dot** in the HA dashboard. The shared tunnel, plugin and library status appear above the tabs on every Dot screen. Select **Automation backups** to browse saved definitions. **WhatsApp MCP** lists definitions with a WhatsApp account binding or a declared `whatsapp` or `whatsapp.*` capability (required or optional). **Other Automations** lists the remaining definitions. The number on each tab counts all backups in that category. Search matches the name, description and stable automation key in the selected category. Switching categories keeps the search term. Both tabs use the same backup records and deletion confirmation.
 
 ### Back up an automation that uses other connectors
 

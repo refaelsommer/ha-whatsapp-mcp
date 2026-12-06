@@ -59,6 +59,11 @@ with tempfile.TemporaryDirectory() as tmp:
         assert 'dir="rtl"' in page and 'היסטוריית פעולות' in page
         cookie = headers['Set-Cookie'].split(';')[0]
         assert 'גיבויי האוטומציות' in request('GET','/dot?tab=backups',cookie=cookie)[2]
+        for tab in ('history','backups','invokers','connection'):
+            status, _, page = request('GET','/dot?tab=' + tab)
+            assert status == 200 and 'href="?tab=connection"' not in page
+            assert page.index('Shared tunnel') < page.index('href="?tab=history"')
+            assert page.index('Automation library') < page.index('href="?tab=backups"')
         from automation_library import AutomationLibrary
         server.library = AutomationLibrary(registry,['person-c'])
         with registry.connect() as db:

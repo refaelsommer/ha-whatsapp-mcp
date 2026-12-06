@@ -191,28 +191,27 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         if path == '/icon.png':
             return self.reply(200, Path(__file__).with_name('icon.png').read_bytes(), 'image/png')
         if path == '/dot':
-            tab = self.params.get('tab','connection')
-            tabs = {'connection':'Dot connection','history':'Action history','backups':'Automation backups','invokers':'Who can invoke Dot'}
+            tab = self.params.get('tab','history')
+            tabs = {'history':'Action history','backups':'Automation backups','invokers':'Who can invoke Dot'}
             if tab not in tabs:
-                tab = 'connection'
+                tab = 'history'
             navigation = ''.join(f'<a href="?tab={k}" aria-current="{str(k==tab).lower()}">{tr(v)}</a>'
                                  for k,v in tabs.items())
             if tab == 'invokers':
                 body = views.invocation_people(self.server,self.params,tr)
             elif tab == 'history':
                 body = views.history(self.server,self.params,tr)
-            elif tab == 'backups':
-                body = backup_dashboard.panel(self.server,self.params,tr)
             else:
-                metrics = [('Shared tunnel', self.server.tunnel.status() if self.server.tunnel else 'Disabled'),
-                           ('Shared plugin', 'Configured' if self.server.catalog else 'Disabled'),
-                           ('Automation library','Configured' if getattr(self.server,'library',None) else 'Disabled')]
-                body = '<dl class="metrics">'+''.join(f'<div><dt>{tr(label)}</dt><dd>{tr(value)}</dd></div>'
-                                                       for label,value in metrics)+'</dl>'
-                body += '<p class="note">'+tr('These indicators describe the server configuration. A successful call from Dot verifies cloud access.')+'</p>'
+                body = backup_dashboard.panel(self.server,self.params,tr)
+            metrics = [('Shared tunnel', self.server.tunnel.status() if self.server.tunnel else 'Disabled'),
+                       ('Shared plugin', 'Configured' if self.server.catalog else 'Disabled'),
+                       ('Automation library','Configured' if getattr(self.server,'library',None) else 'Disabled')]
+            connection = '<dl class="metrics">'+''.join(f'<div><dt>{tr(label)}</dt><dd>{tr(value)}</dd></div>'
+                                                   for label,value in metrics)+'</dl>'
+            connection += '<p class="note">'+tr('These indicators describe the server configuration. A successful call from Dot verifies cloud access.')+'</p>'
             return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                               f'<title>Dot · WhatsApp MCP</title>{THEME}<main><a class="back-button" href="./">{tr("All accounts")}</a><h1>Dot</h1>'
-                              f'<nav class="segments">{navigation}</nav>{body}</main></html>')
+                              f'{connection}<nav class="segments">{navigation}</nav>{body}</main></html>')
         if path == '/':
             accounts = self.server.accounts.list()
             with ThreadPoolExecutor(max_workers=10) as pool:

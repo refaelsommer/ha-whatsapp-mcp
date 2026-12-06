@@ -4,6 +4,8 @@
 
 One Home Assistant app manages up to ten isolated WhatsApp accounts. The two migrated accounts share one tunnel. Dot independently discovered both account catalogs through one plugin. The [dashboard migration plan](docs/multi-account.md) records cutover and remaining acceptance checks.
 
+Open **WhatsApp MCP → Open Web UI → Dot** for connection details, automation action history and searchable backups. The dashboard remembers English or Hebrew in the current browser. [Dashboard guide](docs/multi-account.md#dot-screen)
+
 ## Start here for Dot and other AI agents
 
 ### 1. Recover a new Dot or AI agent on an existing HA system

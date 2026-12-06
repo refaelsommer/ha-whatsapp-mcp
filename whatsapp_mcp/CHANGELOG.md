@@ -1,3 +1,8 @@
+## 0.0.38
+
+- Open Dot from the accounts screen to inspect connection configuration, recent automation actions and backups. Search lists and select a persistent English or Hebrew interface.
+- Package native invocation source events and opt-in combined start/finish operations. Each route requires explicit account configuration.
+
 ## 0.0.37
 
 - Add the read-only shared `list_accounts` tool. Agents can match restored automation bindings to current dashboard account names and tool prefixes.

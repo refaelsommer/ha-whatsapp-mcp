@@ -15,6 +15,7 @@ from worker_http import WorkerConnection
 from concurrent.futures import ThreadPoolExecutor
 from accounts import SLOTS
 import backup_dashboard
+import dashboard_views as views
 
 
 THEME = '<meta name="color-scheme" content="light dark"><style>' + Path(__file__).with_name('dashboard.css').read_text() + '</style>'
@@ -53,13 +54,31 @@ class Dashboard(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
+    @property
+    def params(self):
+        return {k:v[0][:160] for k,v in parse_qs(self.path.partition('?')[2]).items()
+                if k in ('q','list','tab')}
+
+    def tr(self, text):
+        return views.HE.get(text, text) if views.language(self) == 'he' else text
+
     def log_message(self, *args):
         pass
 
     def reply(self, status, data, mime='text/html; charset=utf-8'):
+        if isinstance(data, str) and mime.startswith('text/html') and '<main' in data:
+            lang = views.language(self)
+            data = data.replace('<html lang="en">', f'<html lang="{lang}" dir="{"rtl" if lang == "he" else "ltr"}">', 1)
+            main = data.index('>', data.index('<main')) + 1
+            data = data[:main] + views.controls(self.path, self.params, lang) + data[main:]
         if isinstance(data, str):
             data = data.encode()
         self.send_response(status)
+        if 'lang' in parse_qs(self.path.partition('?')[2]):
+            base = self.headers.get('X-Ingress-Path', '').rstrip('/')
+            if not base.startswith('/') or not all(c.isalnum() or c in '/_-' for c in base):
+                base = ''
+            self.send_header('Set-Cookie', f'wa_dashboard_lang={views.language(self)}; Path={base}/; Max-Age=31536000; HttpOnly; SameSite=Lax')
         self.send_header('Content-Type', mime)
         self.send_header('Cache-Control', 'no-store')
         self.send_header('Referrer-Policy', 'no-referrer')
@@ -71,13 +90,14 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(data)
 
     def signal_panel(self, ref, name, kind):
+        tr = self.tr
         lists = self.server.signal_lists
         generation = self.server.accounts.generation(ref)
         key = escape(generation, quote=True)
         token = self.server.form_token
         titles = {'names': 'Invocation Names', 'chats': 'Verified WhatsApp chat IDs'}
         label = 'Invocation name' if kind == 'names' else 'WhatsApp chat ID'
-        tabs = ''.join(f'<a aria-current="{str(k == kind).lower()}" href="?list={k}">{v}</a>'
+        tabs = ''.join(f'<a aria-current="{str(k == kind).lower()}" href="?list={k}">{tr(v)}</a>'
                        for k, v in titles.items())
         hidden = (f'<input type="hidden" name="token" value="{token}">'
                   f'<input type="hidden" name="generation" value="{key}">')
@@ -85,45 +105,46 @@ class Handler(BaseHTTPRequestHandler):
             rows = lists.values(ref, kind, db)
         items = []
         for idx, (value, alias) in enumerate(rows.items()):
+            if not views.matches(self.params.get('q',''),value,alias):
+                continue
             val = escape(value, quote=True)
             items.append(f'<li><span dir="auto">{val}<small>{escape(alias)}</small></span>'
-                         f'<button popovertarget="del{idx}" class="remove">Delete</button>'
-                         f'<div popover id="del{idx}" role="dialog" aria-label="Confirm deletion">'
-                         f'<h2>Delete {label.lower()}?</h2><p>Remove <bdi>{val}</bdi> from '
+                         f'<button popovertarget="del{idx}" class="remove">{tr("Delete")}</button>'
+                         f'<div popover id="del{idx}" role="dialog" aria-label="{tr("Confirm deletion")}">'
+                         f'<h2>{tr("Delete")} · {tr(label)}?</h2><p><bdi>{val}</bdi> · '
                          f'{escape(name)}?</p>'
                          f'<form method="post" action="../signals/{ref}/{kind}/delete">{hidden}'
                          f'<input type="hidden" name="value" value="{val}"><div class="actions">'
-                         f'<button type="button" popovertarget="del{idx}" popovertargetaction="hide" class="open">Cancel</button>'
-                         f'<button class="remove">Confirm delete</button></div></form></div></li>')
-        return (f'<section class="panel"><div class="listhead"><h2>Invocation settings</h2>'
-                f'<button popovertarget="add" aria-label="Add {label.lower()}">＋</button></div>'
-                f'<nav class="segments" aria-label="Invocation settings">{tabs}</nav>'
-                f'<ul class="settings-list">{"".join(items)}</ul>'
-                + ('' if items else '<p>No entries yet.</p>')
-                + '<p>Changes take effect at the next app restart. Chat IDs here configure signal routing.</p>'
-                f'<div popover id="add" role="dialog" aria-label="Add {label.lower()}"><h2>Add {label.lower()}</h2>'
+                         f'<button type="button" popovertarget="del{idx}" popovertargetaction="hide" class="open">{tr("Cancel")}</button>'
+                         f'<button class="remove">{tr("Confirm delete")}</button></div></form></div></li>')
+        return (f'<section class="panel"><div class="listhead"><h2>{tr("Invocation settings")}</h2>'
+                f'<button popovertarget="add" aria-label="{tr("Add")} · {tr(label)}">＋</button></div>'
+                f'<nav class="segments" aria-label="{tr("Invocation settings")}">{tabs}</nav>'
+                + views.search('Search invocation names' if kind=='names' else 'Search chat IDs or aliases', self.params, tr)
+                + f'<ul class="settings-list">{"".join(items)}</ul>'
+                + ('' if items else '<p>'+tr('No matches.' if rows else 'No entries yet.')+'</p>')
+                + f'<p>{tr("Changes take effect at the next app restart. Chat IDs here configure signal routing.")}</p>'
+                f'<div popover id="add" role="dialog" aria-label="{tr("Add")} · {tr(label)}"><h2>{tr("Add")} · {tr(label)}</h2>'
                 f'<form method="post" action="../signals/{ref}/{kind}/add">{hidden}'
-                f'<label>{label}<input name="value" required maxlength="128" autocomplete="off"></label>'
-                '<div class="actions"><button type="button" class="open" popovertarget="add" popovertargetaction="hide">Cancel</button>'
-                '<button>Add</button></div></form></div></section>')
+                f'<label>{tr(label)}<input name="value" required maxlength="128" autocomplete="off"></label>'
+                f'<div class="actions"><button type="button" class="open" popovertarget="add" popovertargetaction="hide">{tr("Cancel")}</button>'
+                f'<button>{tr("Add")}</button></div></form></div></section>')
 
     def delete_page(self, ref, stage, mode, ticket):
+        tr = self.tr
         name = dict(self.server.accounts.list()).get(ref)
         if name is None:
             return self.reply(404, 'Unknown account')
         button = 'Continue to final confirmation' if stage == 'review' else 'Permanently delete account'
         title = 'Delete account?' if stage == 'review' else 'Final confirmation'
         return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>
-{THEME}<main class="detail"><div class="panel danger"><a href="../setup/{ref}">Cancel and return to account</a><h1>{title}</h1>
-<p>Deleting <strong>{escape(name)}</strong> permanently removes its linked session, archived messages,
-reactions and temporary files from this app and frees its slot. This action cannot be undone in the dashboard.
-Pairing again starts a new local archive.</p>
-<p>Your WhatsApp account, chats on your phone, previously delivered files and existing backups remain.
-You can review this device in WhatsApp → Linked devices.</p>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>{tr(title)}</title>
+{THEME}<main class="detail"><div class="panel danger"><a href="../setup/{ref}">{tr("Cancel and return to account")}</a><h1>{tr(title)}</h1>
+<p><strong>{escape(name)}</strong> · {tr("Deletion permanently removes the linked session, archived messages, reactions and temporary files from this app and frees its slot. This cannot be undone. Pairing again starts a new local archive.")}</p>
+<p>{tr("Chats on your phone, delivered files and existing backups remain. Review the device under Linked devices in WhatsApp.")}</p>
 <form method="post"><input type="hidden" name="stage" value="{stage}"><input type="hidden"
 name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
-<button>{button}</button></form></div></main></html>''')
+<button>{tr(button)}</button></form></div></main></html>''')
 
     def delete_ticket(self, ref, generation, stage, mode, expires):
         data = repr((ref, generation, stage, mode, expires)).encode()
@@ -133,6 +154,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         self.do_GET()
 
     def do_GET(self):
+        tr = self.tr
         path = self.path.partition('?')[0]
         if path == '/cloud-tools':
             if self.server.catalog is None:
@@ -146,6 +168,27 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             return backup_dashboard.deletion(self,path.removeprefix('/backup-delete/'),None,THEME)
         if path == '/icon.png':
             return self.reply(200, Path(__file__).with_name('icon.png').read_bytes(), 'image/png')
+        if path == '/dot':
+            tab = self.params.get('tab','connection')
+            tabs = {'connection':'Dot connection','history':'Action history','backups':'Automation backups'}
+            if tab not in tabs:
+                tab = 'connection'
+            navigation = ''.join(f'<a href="?tab={k}" aria-current="{str(k==tab).lower()}">{tr(v)}</a>'
+                                 for k,v in tabs.items())
+            if tab == 'history':
+                body = views.history(self.server,self.params,tr)
+            elif tab == 'backups':
+                body = backup_dashboard.panel(self.server,self.params,tr)
+            else:
+                metrics = [('Shared tunnel', self.server.tunnel.status() if self.server.tunnel else 'Disabled'),
+                           ('Shared plugin', 'Configured' if self.server.catalog else 'Disabled'),
+                           ('Automation library','Configured' if getattr(self.server,'library',None) else 'Disabled')]
+                body = '<dl class="metrics">'+''.join(f'<div><dt>{tr(label)}</dt><dd>{tr(value)}</dd></div>'
+                                                       for label,value in metrics)+'</dl>'
+                body += '<p class="note">'+tr('These indicators describe the server configuration. A successful call from Dot verifies cloud access.')+'</p>'
+            return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+                              f'<title>Dot · WhatsApp MCP</title>{THEME}<main><a href="./">{tr("All accounts")}</a><h1>Dot</h1>'
+                              f'<nav class="segments">{navigation}</nav>{body}</main></html>')
         if path == '/':
             accounts = self.server.accounts.list()
             with ThreadPoolExecutor(max_workers=10) as pool:
@@ -155,22 +198,24 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             rows = []
             for ref, name in accounts:
                 state = statuses[ref]
+                if not views.matches(self.params.get('q',''),ref,name,state,tr(state)):
+                    continue
                 style = 'state online' if state == 'Logged in' else 'state'
                 rows.append(f'<article class="account"><div><strong>{escape(name)}</strong>'
-                            f'<span class="ref">{ref}</span></div><span class="{style}">{state}</span>'
-                            f'<a class="open" href="setup/{ref}" aria-label="View account: {escape(name, quote=True)}">View account</a></article>')
+                            f'<span class="ref">{ref}</span></div><span class="{style}">{tr(state)}</span>'
+                            f'<a class="open" href="setup/{ref}" aria-label="View account: {escape(name, quote=True)}">{tr("View account")}</a></article>')
             form = ''
             used = {ref for ref, _ in accounts}
             available = SLOTS[2:] if self.server.accounts.reserve_legacy else SLOTS
             if any(ref not in used for ref in available):
-                form = f'''<section class="panel"><h2>Add account</h2><form class="add" method="post" action="accounts" autocomplete="off"><label>Display label
-<textarea name="display_label" rows="1" cols="24" maxlength="64" required autocomplete="off" placeholder="e.g. Personal"></textarea></label><input type="hidden" name="token" value="{self.server.form_token}">
-<input type="hidden" name="request" value="{secrets.token_hex(16)}"><button>＋ Add account</button></form></section>'''
+                form = f'''<section class="panel"><h2>{tr("Add account")}</h2><form class="add" method="post" action="accounts" autocomplete="off"><label>{tr("Display label")}
+<textarea name="display_label" rows="1" cols="24" maxlength="64" required autocomplete="off" placeholder="{tr("e.g. Personal")}"></textarea></label><input type="hidden" name="token" value="{self.server.form_token}">
+<input type="hidden" name="request" value="{secrets.token_hex(16)}"><button>＋ {tr("Add account")}</button></form></section>'''
             return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>WhatsApp accounts</title>
-{THEME}<main><header><img src="icon.png" alt="" width="52" height="52"><h1>WhatsApp accounts</h1></header>
-<dl class="metrics"><div><dt>Dashboard</dt><dd>Running</dd></div><div><dt>Shared tunnel</dt><dd>{self.server.tunnel.status() if self.server.tunnel else "Disabled"}</dd></div><div><dt>Account slots</dt><dd>{len(accounts)} of {len(SLOTS)} used</dd></div></dl>
-<section class="panel"><h2>Accounts</h2>{''.join(rows) or '<p>No accounts added yet.</p>'}</section>{form}{backup_dashboard.panel(self.server)}</main></html>''')
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>{tr("WhatsApp accounts")}</title>
+{THEME}<main><header><img src="icon.png" alt="" width="52" height="52"><h1>{tr("WhatsApp accounts")}</h1><a class="open dot-entry" href="dot">Dot</a></header>
+<dl class="metrics"><div><dt>{tr("Dashboard")}</dt><dd>{tr("Running")}</dd></div><div><dt>{tr("Shared tunnel")}</dt><dd>{tr(self.server.tunnel.status() if self.server.tunnel else "Disabled")}</dd></div><div><dt>{tr("Account slots")}</dt><dd>{len(accounts)} / {len(SLOTS)}</dd></div></dl>
+<section class="panel"><h2>{tr("Accounts")}</h2>{views.search('Search accounts',self.params,tr)}{''.join(rows) or '<p>'+tr('No matches.' if accounts else 'No accounts added yet.')+'</p>'}</section>{form}</main></html>''')
         if path.startswith('/delete/'):
             ref = path.removeprefix('/delete/')
             generation = self.server.accounts.generation(ref)
@@ -190,25 +235,25 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             refresh = '<meta http-equiv="refresh" content="5">'
             if state == 'Logged in':
                 refresh = ''
-                content = '<p>This account is linked.</p>'
+                content = f'<p>{tr("This account is linked.")}</p>'
             elif state == 'Awaiting QR scan':
-                content = (f'<p>On your phone, open WhatsApp → Linked devices → Link a device.</p>'
+                content = (f'<p>{tr("On your phone, open WhatsApp → Linked devices → Link a device.")}</p>'
                            f'<img class="qr" src="../pair/{ref}" alt="WhatsApp pairing QR code">')
             elif state == 'Signed out':
-                content = '<p>WhatsApp has ended the pairing session.</p>'
+                content = f'<p>{tr("WhatsApp has ended the pairing session.")}</p>'
             else:
-                content = '<p>Waiting for WhatsApp. This page checks again automatically.</p>'
+                content = f'<p>{tr("Waiting for WhatsApp. This page checks again automatically.")}</p>'
             lists = getattr(self.server, 'signal_lists', None)
             if lists and ref in lists.base:
                 selected = parse_qs(self.path.partition('?')[2]).get('list', ['names'])[0]
                 content += self.signal_panel(ref, name, 'chats' if selected == 'chats' else 'names')
             if self.server.workers.removable(ref):
-                content += (f'<section class="panel danger"><h2>Danger zone</h2><a href="../delete/{ref}">Delete account</a>'
-                            '<p>Permanently remove this account and its local data from this app.</p></section>')
+                content += (f'<section class="panel danger"><h2>{tr("Danger zone")}</h2><a href="../delete/{ref}">{tr("Delete account")}</a>'
+                            f'<p>{tr("Permanently remove this account and its local data from this app.")}</p></section>')
             return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">{refresh}
-<title>{escape(name)} · WhatsApp accounts</title>{THEME}<main class="detail"><a href="../">All accounts</a>
-<h1>{escape(name)}</h1><p class="ref">{ref} · {state}</p>{content}</main></html>''')
+<title>{escape(name)} · WhatsApp accounts</title>{THEME}<main class="detail"><a href="../">{tr("All accounts")}</a>
+<h1>{escape(name)}</h1><p class="ref">{ref} · {tr(state)}</p>{content}</main></html>''')
         prefix = '/pair/'
         ref = path[len(prefix):] if path.startswith(prefix) else None
         if ref not in SLOTS or ref not in dict(self.server.accounts.list()):

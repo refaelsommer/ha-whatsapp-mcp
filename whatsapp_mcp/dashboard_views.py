@@ -1,0 +1,95 @@
+"""Server-rendered ingress navigation, language preference and searchable Dot views."""
+from contextlib import closing
+from html import escape
+from http.cookies import SimpleCookie, CookieError
+from urllib.parse import parse_qs, urlencode
+import sqlite3
+
+HE = {
+    'Deletion permanently removes the linked session, archived messages, reactions and temporary files from this app and frees its slot. This cannot be undone. Pairing again starts a new local archive.':'המחיקה מסירה לצמיתות את החיבור, ההודעות שבארכיון, התגובות והקבצים הזמניים מהיישום ומפנה מקום לחשבון אחר. אי אפשר לבטל את הפעולה. קישור מחדש ייצור ארכיון חדש.',
+    'Chats on your phone, delivered files and existing backups remain. Review the device under Linked devices in WhatsApp.':'השיחות בטלפון, הקבצים שנמסרו והגיבויים הקיימים יישמרו. אפשר לבדוק את המכשיר ברשימת המכשירים המקושרים ב־WhatsApp.',
+    'Accounts':'חשבונות','Dot connection':'חיבור Dot','Action history':'היסטוריית פעולות','Automation backups':'גיבויי אוטומציות',
+    'Search':'חיפוש','Clear':'ניקוי','No matches.':'לא נמצאו תוצאות.','Language':'שפה',
+    'Search accounts':'חיפוש חשבונות','Search automations':'חיפוש אוטומציות','Search actions':'חיפוש פעולות',
+    'Search invocation names':'חיפוש שמות הפעלה','Search chat IDs or aliases':'חיפוש מזהי צ׳אט או כינויים',
+    'Dashboard':'לוח בקרה','Running':'פעיל','Shared tunnel':'מנהרה משותפת','Account slots':'חשבונות בשימוש',
+    'Tunnel client running':'לקוח המנהרה פעיל','Tunnel client restarting':'לקוח המנהרה מופעל מחדש','Disabled':'מושבת',
+    'Shared plugin':'תוסף משותף','Configured':'מוגדר','Automation library':'ספריית אוטומציות',
+    'These indicators describe the server configuration. A successful call from Dot verifies cloud access.':'המדדים מתארים את תצורת השרת. קריאה מוצלחת מ־Dot מאמתת גישה מהענן.',
+    'Recent changes to automation action state, newest first.':'שינויים אחרונים במצב פעולות האוטומציות, מהחדש לישן.',
+    'No recorded actions yet.':'עדיין לא נרשמו פעולות.','History unavailable.':'היסטוריה לא זמינה.',
+    'reserved':'שוריינה','complete':'הושלמה','uncertain':'תוצאה לא ודאית',
+    'WhatsApp accounts':'חשבונות WhatsApp','All accounts':'כל החשבונות','View account':'הצגת חשבון','Add account':'הוספת חשבון',
+    'Display label':'שם לתצוגה','e.g. Personal':'למשל, אישי','No accounts added yet.':'עדיין לא נוספו חשבונות.',
+    'Logged in':'מחובר','Signed out':'מנותק','Awaiting QR scan':'ממתין לסריקת QR','Worker starting':'השירות עולה',
+    'Health check unavailable':'בדיקת תקינות אינה זמינה','Unknown session state':'מצב החיבור אינו ידוע',
+    'This account is linked.':'החשבון מקושר.','On your phone, open WhatsApp → Linked devices → Link a device.':'בטלפון, פתחו את WhatsApp ← מכשירים מקושרים ← קישור מכשיר.',
+    'WhatsApp has ended the pairing session.':'WhatsApp סיים את תהליך הקישור.','Waiting for WhatsApp. This page checks again automatically.':'ממתין ל־WhatsApp. העמוד יבדוק שוב אוטומטית.',
+    'Invocation settings':'הגדרות הפעלה','Invocation Names':'שמות הפעלה','Verified WhatsApp chat IDs':'מזהי צ׳אט מאומתים',
+    'Invocation name':'שם הפעלה','WhatsApp chat ID':'מזהה צ׳אט','Delete':'מחיקה','Cancel':'ביטול','Add':'הוספה',
+    'Confirm delete':'אישור מחיקה','Confirm deletion':'אישור מחיקה','No entries yet.':'עדיין אין רשומות.',
+    'Changes take effect at the next app restart. Chat IDs here configure signal routing.':'השינויים יחולו בהפעלה הבאה של היישום. מזהי הצ׳אט כאן קובעים את ניתוב האותות.',
+    'Danger zone':'אזור סכנה','Delete account':'מחיקת חשבון','Delete account?':'למחוק את החשבון?','Final confirmation':'אישור סופי',
+    'Continue to final confirmation':'המשך לאישור סופי','Permanently delete account':'מחיקת החשבון לצמיתות',
+    'Permanently remove this account and its local data from this app.':'מחיקת החשבון והנתונים המקומיים שלו מהיישום לצמיתות.',
+    'Cancel and return to account':'ביטול וחזרה לחשבון','Cancel and return':'ביטול וחזרה',
+    'Dot automation backups':'גיבויי האוטומציות של Dot','Library disabled.':'הספרייה מושבתת.','Backup library unavailable.':'ספריית הגיבויים אינה זמינה.',
+    'Checkpoint saved':'נקודת המשך נשמרה','Awaiting checkpoint':'ממתין לנקודת המשך','Review deletion':'בדיקת מחיקה','Date unavailable':'תאריך לא זמין',
+    'Definition':'הגדרה','Checkpoint':'נקודת המשך','Last change':'שינוי אחרון','saved in the MCP library':'שמורות בספריית MCP',
+    'action(s) need reconciliation':'פעולות דורשות בירור','Delete backup':'מחיקת גיבוי','Permanently delete backup':'מחיקת הגיבוי לצמיתות',
+    'Deleting this backup permanently removes its MCP definition, checkpoint and duplicate-send history. The automation in Dot may still run. Stop its scheduler before deletion. Recovery requires an earlier HA backup.':'מחיקת הגיבוי תסיר לצמיתות את ההגדרה, נקודת ההמשך והיסטוריית מניעת הכפילויות. האוטומציה ב־Dot עשויה להמשיך לפעול. יש לעצור את התזמון לפני המחיקה. שחזור דורש גיבוי קודם של Home Assistant.',
+}
+
+
+def language(handler):
+    query = parse_qs(handler.path.partition('?')[2])
+    requested = query.get('lang', [''])[0]
+    if requested in ('en', 'he'):
+        return requested
+    cookie = SimpleCookie()
+    try:
+        cookie.load(handler.headers.get('Cookie', ''))
+    except CookieError:
+        pass
+    return 'he' if cookie.get('wa_dashboard_lang') and cookie['wa_dashboard_lang'].value == 'he' else 'en'
+
+
+def controls(path, params, language):
+    tr = lambda s: HE.get(s, s) if language == 'he' else s
+    def links(entries):
+        return ''.join(f'<a href="{escape(url, quote=True)}" aria-current="{str(active).lower()}">{text}</a>'
+                       for url, text, active in entries)
+    selector = links([('?' + urlencode(dict(params, lang=code)), label, code == language)
+                      for code, label in [('en','English'), ('he','עברית')]])
+    return f'<nav class="languages segments" aria-label="{tr("Language")}">{selector}</nav>'
+
+
+def search(label, params, tr):
+    q = params.get('q','')
+    hidden = ''.join(f'<input type="hidden" name="{k}" value="{escape(params[k],quote=True)}">'
+                     for k in ('tab','list') if k in params)
+    clear = '?' + urlencode({k: params[k] for k in ('tab','list') if k in params})
+    return (f'<form role="search" class="filter" method="get">{hidden}<label>{tr(label)}'
+            f'<input type="search" name="q" maxlength="160" dir="auto" value="{escape(q,quote=True)}"></label>'
+            f'<button>{tr("Search")}</button>' + (f'<a href="{escape(clear)}">{tr("Clear")}</a>' if q else '') + '</form>')
+
+
+def matches(query, *values):
+    return any(query.casefold() in str(value or '').casefold() for value in values)
+
+
+def history(server, params, tr):
+    if not getattr(server,'library',None):
+        return '<p>' + tr('Library disabled.') + '</p>'
+    try:
+        with closing(server.accounts.connect()) as db:
+            rows = db.execute("""SELECT h.stamp,h.key,h.state,json_extract(d.definition,'$.name')
+                FROM dashboard_action_history h JOIN dot_automations d USING(key) ORDER BY h.id DESC""").fetchall()
+    except sqlite3.Error:
+        return '<p>' + tr('History unavailable.') + '</p>'
+    items = ''.join(f'<article class="account"><div><strong dir="auto">{escape(name)}</strong>'
+                    f'<span class="ref">{escape(key)}</span></div><span class="state">{escape(tr(state))}</span>'
+                    f'<time dir="ltr">{stamp}</time></article>' for stamp,key,state,name in rows
+                    if matches(params.get('q',''),stamp,key,state,tr(state),name))
+    return (f'<section class="panel"><h2>{tr("Action history")}</h2><p>{tr("Recent changes to automation action state, newest first.")}</p>'
+            + search('Search actions',params,tr) + (items or '<p>'+tr('No matches.' if rows else 'No recorded actions yet.')+'</p>')+'</section>')

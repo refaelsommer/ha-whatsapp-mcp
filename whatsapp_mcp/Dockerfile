@@ -1,11 +1,11 @@
 FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-gateway:0.0.8@sha256:184b2357d483d41b2c0bf721aea62d2db86f20565e946b200bd95697b06ca999 AS tunnel
-FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-refael:0.1.45@sha256:2a5ccdde0b07cc6aa2643ee5423474488c469d239b687d2637ee2a71c061aa80
-ENV WA_PACKAGED_REVISION_PAIR=93fa5a8db66bf8c6cb633d014a2c65d92d48a1d3:148cb1ec19bcb0e5aedc8934a9b4da80ab3c36ed
+FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-refael:0.1.46@sha256:31d9f09012f1b56ead1b1ad11d04e6a2bd32812c92bf47308a6deb83d51174ab
+ENV WA_PACKAGED_REVISION_PAIR=93fa5a8db66bf8c6cb633d014a2c65d92d48a1d3:d4da16dc57fdc63a923ff9387f5dba53787b0ef0
 COPY --from=tunnel /usr/local/bin/tunnel-client /usr/local/bin/tunnel-client
 RUN /usr/local/bin/tunnel-client run --help >/dev/null
 WORKDIR /app/single
 COPY media_drive.py drive_delivery.py /
 RUN cp /cloud_provision.py /slack_signal.py /media_*.py ./
-COPY scoped_invocation.py invocation_session.py invocation_provider.py scoped_progress.py transfer_notice.py named_archive.py named_chats.py upload_progress.py backup_dashboard.py icon.png invoked_approval.py automation_library.py automation_state.py accounts.py workers.py worker_entry.py worker_policy.py worker_signals.py worker_media.py worker_http.py signal_lists.py dashboard.css dashboard.py cloud_catalog.py cloud_listener.py scoped_endpoint.py session_restore.py session_snapshot.py stage_account.py alias_restore.py register_restore.py media_restore.py profile_import.py policy_restore.py tunnel.py run.py ./
+COPY scoped_invocation.py invocation_session.py invocation_provider.py scoped_progress.py transfer_notice.py named_archive.py named_chats.py upload_progress.py backup_dashboard.py icon.png invoked_approval.py automation_library.py automation_state.py accounts.py workers.py worker_entry.py worker_policy.py worker_signals.py worker_media.py worker_http.py signal_lists.py dashboard_views.py dashboard.css dashboard.py cloud_catalog.py cloud_listener.py scoped_endpoint.py session_restore.py session_snapshot.py stage_account.py alias_restore.py register_restore.py media_restore.py profile_import.py policy_restore.py tunnel.py run.py ./
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 ENTRYPOINT ["python3", "/app/single/run.py"]

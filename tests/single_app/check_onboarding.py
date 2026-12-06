@@ -25,10 +25,10 @@ with tempfile.TemporaryDirectory() as tmp:
     server.tunnel = None
     thread = Thread(target=server.serve_forever)
     thread.start()
-    def request(method, path, body=None):
+    def request(method, path, body=None, cookie=""):
         conn = HTTPConnection(*server.server_address, timeout=5)
         try:
-            conn.request(method, path, body, {'Content-Type':'application/x-www-form-urlencoded'})
+            conn.request(method, path, body, {'Content-Type':'application/x-www-form-urlencoded','Cookie':cookie})
             with conn.getresponse() as response:
                 return response.status, response.headers, response.read().decode()
         finally:
@@ -52,6 +52,25 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert 'Test &amp; phone' in page
                 assert ('../pair/person-c' in page) == (state == 'Awaiting QR scan')
                 assert ('http-equiv="refresh"' in page) == (state != 'Logged in')
+        assert 'href="dot"' in request('GET','/')[2]
+        assert 'Dot automation backups' not in request('GET','/')[2]
+        assert 'Test &amp; phone' not in request('GET','/?q=nomatch')[2]
+        _, headers, page = request('GET','/dot?lang=he')
+        assert 'dir="rtl"' in page and 'היסטוריית פעולות' in page
+        cookie = headers['Set-Cookie'].split(';')[0]
+        assert 'גיבויי האוטומציות' in request('GET','/dot?tab=backups',cookie=cookie)[2]
+        from automation_library import AutomationLibrary
+        server.library = AutomationLibrary(registry,['person-c'])
+        with registry.connect() as db:
+            db.execute("INSERT INTO dot_automations VALUES ('alpha',1,'{}',?)", ('{"name":"Alpha automation"}',))
+            db.execute("INSERT INTO automation_actions VALUES ('alpha','action','reserved','{}')")
+            db.execute("UPDATE automation_actions SET state='complete' WHERE key='alpha'")
+            db.execute("UPDATE automation_actions SET state='complete' WHERE key='alpha'")
+        history = request('GET','/dot?tab=history&q=alpha')[2]
+        assert history.count('Alpha automation') == 2 and history.index('complete') < history.index('reserved')
+        assert 'Alpha automation' not in request('GET','/dot?tab=history&q=nomatch')[2]
+        assert 'Alpha automation' in request('GET','/dot?tab=backups&q=alpha')[2]
+        assert 'Alpha automation' not in request('GET','/dot?tab=backups&q=nomatch')[2]
         def ticket_form(page):
             return dict(re.findall(r'name="(stage|mode|ticket)" value="([^"]+)"', page))
 

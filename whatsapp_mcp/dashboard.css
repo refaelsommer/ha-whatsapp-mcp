@@ -78,3 +78,10 @@ button {justify-self:start;background:var(--action);color:white;border:0;cursor:
 [popover]::backdrop {background:#101c1780}
 .actions {justify-content:flex-end}
 .actions .open {background:var(--page)}
+.languages {width:max-content;margin:0 0 16px auto;font-size:.85rem}
+.languages a {padding:5px 12px}
+.dot-entry {margin-inline-start:auto;white-space:nowrap}
+.filter {display:flex;align-items:end;gap:10px;margin:12px 0 16px;flex-wrap:wrap}
+.filter label {flex:1 1 160px;font-size:.875rem}
+.note {margin-block:16px;color:var(--muted)}
+@media(max-width:600px){header{flex-wrap:wrap}header h1{flex:1}.dot-entry{margin-inline-start:0}}

@@ -2,6 +2,7 @@
 from contextlib import closing
 from datetime import datetime, timezone
 from html import escape
+import dashboard_views as views
 import secrets
 import time
 
@@ -99,7 +100,7 @@ def active(db,ref,generation,alias):
     return row
 
 
-def panel(server, selected=None):
+def panel(server, selected=None, query="", tr=str):
     with closing(server.accounts.connect()) as db:
         tables(db)
         rows=db.execute('SELECT r.id,a.name,r.label,r.alias,r.since,r.until,r.expires,r.quota,r.remaining,r.state,r.created '
@@ -113,21 +114,24 @@ def panel(server, selected=None):
     counts["approved"] += len(standing)
     blocks=[]
     for key,account,label,alias,start,end,expiry,quota,remaining,state,created in rows:
-        if selected and state != selected:
+        if not views.matches(query, account,label,alias,'read',tr('Read recent messages')) or (selected and state != selected):
             continue
         def button(action,title):
             return (f'<form method="post" action="named-read-{action}"><input type="hidden" name="grant" value="{escape(key)}">'
                     f'<input type="hidden" name="token" value="{escape(server.form_token)}"><button>{title}</button></form>')
-        blocks.append(f'<article class="panel"><h2>{escape(label)}</h2><p>{escape(account)} · {escape(alias)}</p>'
+        heading = (views.permission_heading(label,account,tr('Read recent messages'),'named-read-revoke',key,server.form_token,tr)
+                   if state=='approved' else f'<h2>{escape(label)}</h2>')
+        blocks.append(f'<article class="panel">{heading}<p>{escape(account)} · {escape(alias)}</p>'
             f'<p>History from {utc(start)} through {utc(end)}. Expires {utc(expiry)}.</p>'
             f'<p>{remaining} of {quota} messages available · {escape(state)}</p>'
             +(button('approve','Approve once')+button('standing',f'Allow future reads for this chat · look back up to {created-start} seconds · {quota} messages per 24 hours') if state=='pending' else '')
-            +button('revoke','Decline' if state=='pending' else 'Revoke read access')+'</article>')
+            +(button('revoke','Decline') if state=='pending' else '')+'</article>')
     for key,account,label,lookback,quota in standing if selected != 'pending' else []:
-        blocks.append(f'<article class="panel"><h2>{escape(label)}</h2><p>{escape(account)} · Standing read access for the shared connection. '
-            f'Lookback {lookback} seconds · {quota} messages per rolling 24 hours</p>'
-            f'<form method="post" action="named-read-stop"><input type="hidden" name="grant" value="{escape(key)}">'
-            f'<input type="hidden" name="token" value="{escape(server.form_token)}"><button>Revoke standing access</button></form></article>')
+        if not views.matches(query, account,label,'standing read',tr('Read recent messages')):
+            continue
+        heading = views.permission_heading(label,account,tr('Standing read access'),'named-read-stop',key,server.form_token,tr)
+        blocks.append(f'<article class="panel">{heading}<p>{escape(account)} · Standing read access for the shared connection. '
+            f'Lookback {lookback} seconds · {quota} messages per rolling 24 hours</p></article>')
     if selected:
         return blocks, counts
     return ''.join(blocks) or '<p>No pending or active named-chat read requests.</p>'

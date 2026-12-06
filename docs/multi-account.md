@@ -219,3 +219,5 @@ December 6: Version 0.0.71 removes invocation placeholder text. Finish sends the
 Use **Refresh list** to reload the current view, including pending permission requests. The dashboard remembers the current screen, selected tabs and submitted search in this browser tab when Home Assistant reloads its embedded dashboard. **All accounts** returns to the main screen.
 
 Chat permissions → Approved includes earlier account-policy chat operations and active named reads alongside shared grants. Revoke removes the selected source of access. Separate approvals for the same chat are listed independently. Expired test grants, signal routing labels and automation instructions do not grant current chat access.
+
+Search Pending or Approved by chat, account or permission. On an approved row, select Revoke, review the account and chat in the popup, then confirm or cancel.

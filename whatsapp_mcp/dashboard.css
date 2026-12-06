@@ -121,3 +121,8 @@ input[type="radio"] {width:1.1rem;height:1.1rem;min-height:0;margin:0;padding:0;
 .previous-decisions {margin-block-start:24px}
 
 .refresh-list {display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid currentColor;border-radius:8px;text-decoration:none;margin-block-end:16px}
+
+.permission-heading h2 {min-width:0;overflow-wrap:anywhere}
+.permission-heading button {flex:none}
+.permission-browser [popover] p {margin-block:12px 20px;overflow-wrap:anywhere}
+.permission-browser .actions {flex-wrap:wrap}

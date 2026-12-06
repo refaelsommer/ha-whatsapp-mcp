@@ -208,7 +208,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             return self.reply(200, Path(__file__).with_name('icon.png').read_bytes(), 'image/png')
         if path == '/settings':
             from chat_permissions import panel as shared_panel
-            panel = shared_panel(self.server, tr, self.params.get("view"))
+            panel = shared_panel(self.server, tr, self.params.get("view"),query=self.params.get("q",""))
             return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                 f'<title>{tr("Chat permissions")} · WhatsApp MCP</title>{THEME}<main class="chat-permissions"><a class="back-button" href="./?home=1">{tr("All accounts")}</a>'
                 f'<h1>{tr("Chat permissions")}</h1>{panel}</main></html>')
@@ -221,7 +221,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                                  for k,v in tabs.items())
             if tab == 'reads':
                 from chat_permissions import panel as shared_panel
-                body = shared_panel(self.server,tr,self.params.get("view"),"?tab=reads&amp;")
+                body = shared_panel(self.server,tr,self.params.get("view"),"?tab=reads&amp;",self.params.get("q",""))
             elif tab == 'invokers':
                 body = views.invocation_people(self.server,self.params,tr)
             elif tab == 'history':

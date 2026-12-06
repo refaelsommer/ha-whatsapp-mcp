@@ -1,3 +1,7 @@
+## 0.0.74
+
+- Search chat permission lists and confirm revocation in a popup from the approved row.
+
 ## 0.0.73
 
 - Show earlier chat-specific account policies and named reads in Approved, with scoped revocation.

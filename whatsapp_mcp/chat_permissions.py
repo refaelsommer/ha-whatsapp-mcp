@@ -4,6 +4,8 @@ from html import escape
 import secrets
 import legacy_permissions
 import read_requests
+import dashboard_views as views
+from urllib.parse import urlencode
 
 OPERATIONS = ('read', 'write', 'send_text')
 LABELS = {'read': 'Read recent messages', 'write': 'Write', 'send_text': 'Send text messages'}
@@ -67,7 +69,7 @@ def decide(accounts, key, action):
             raise ValueError('Request unavailable')
 
 
-def panel(server, tr, selected='pending', base='?'):
+def panel(server, tr, selected='pending', base='?', query=''):
     if selected not in ('pending','approved'):
         selected = 'pending'
     with closing(server.accounts.connect()) as db:
@@ -76,15 +78,18 @@ def panel(server, tr, selected='pending', base='?'):
             WHERE a.ref NOT IN (SELECT ref FROM deleting)
             ORDER BY CASE state WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END, updated DESC''').fetchall()
     legacy = legacy_permissions.inventory(server)
-    named_cards, named_counts = read_requests.panel(server, selected)
-    tabs = ''.join(f'<a href="{base}view={state}" aria-current="{str(selected==state).lower()}">{tr(state.capitalize())} ({sum(row[4]==state for row in rows) + named_counts[state] + (len(legacy) if state=="approved" else 0)})</a>'
+    named_cards, named_counts = read_requests.panel(server, selected, query, tr)
+    suffix = "&amp;" + escape(urlencode({"q":query})) if query else ""
+    tabs = ''.join(f'<a href="{base}view={state}{suffix}" aria-current="{str(selected==state).lower()}">{tr(state.capitalize())} ({sum(row[4]==state for row in rows) + named_counts[state] + (len(legacy) if state=="approved" else 0)})</a>'
                    for state in ('pending','approved'))
     cards = []
     previous = []
     for key, account, label, operation, status in rows:
+        if not views.matches(query, account, label, operation, tr(LABELS[operation])):
+            continue
         if status in ('pending','approved') and status != selected:
             continue
-        actions = {'pending': [('approve','Approve'),('decline','Decline')], 'approved':[('revoke','Revoke')],
+        actions = {'pending': [('approve','Approve'),('decline','Decline')], 'approved':[],
                    'declined':[('reconsider','Review again')], 'revoked':[('reopen','Review again')]}[status]
         if operation=='send_text' and status=='approved':
             actions = [('upgrade','Grant Write permission'),*actions]
@@ -93,20 +98,28 @@ def panel(server, tr, selected='pending', base='?'):
                           for action,title in actions)
         detail = f'<p>{tr("Includes messages, reactions and other supported chat writes, including edits and deletions where allowed.")}</p>' if operation=='write' else ''
         section = previous if status in ('declined','revoked') else cards
-        section.append(f'<article class="panel"><h2>{escape(label)}</h2><p>{escape(account)} · {tr("Shared connection · Dot and Codex")}</p>'
+        heading = (views.permission_heading(label,account,tr(LABELS[operation]),'chat-access-revoke',key,server.form_token,tr)
+                   if status=='approved' else f'<h2>{escape(label)}</h2>')
+        section.append(f'<article class="panel">{heading}<p>{escape(account)} · {tr("Shared connection · Dot and Codex")}</p>'
                      f'<strong>{tr(LABELS[operation])}</strong>{detail}<p>{tr(status.capitalize())}</p>{buttons}</article>')
     if selected == 'approved':
         for key,(scope,account,label) in sorted(legacy.items(),key=lambda item:(item[1][1],item[1][2],item[1][0])):
-            cards.append(f'<article class="panel"><h2>{escape(label)}</h2><p>{escape(account)} · {tr("Existing account policy")}</p>'
-                         f'<strong>{escape(scope[2])}</strong> · {escape(scope[3])}'
-                         f'<details><summary>{tr("Revoke")}</summary><form method="post" action="chat-access-revoke-policy">'
-                         f'<input type="hidden" name="grant" value="{key}"><input type="hidden" name="token" value="{escape(server.form_token)}">'
-                         f'<button>{tr("Confirm revocation")}</button></form></details></article>')
+            if not views.matches(query, account, label, scope[2], scope[3], scope[-1]):
+                continue
+            heading = views.permission_heading(label,account,scope[2],'chat-access-revoke-policy',key,server.form_token,tr)
+            cards.append(f'<article class="panel">{heading}<p>{escape(account)} · {tr("Existing account policy")}</p>'
+                         f'<strong>{escape(scope[2])}</strong> · {escape(scope[3])}</article>')
     cards.extend(named_cards)
     empty = ('No requests are waiting for your approval.' if selected=='pending'
              else 'No shared chat permissions have been approved here yet.')
+    if query:
+        empty = 'No matches.'
+    params = dict(view=selected,q=query)
+    if base.startswith('?tab=reads'):
+        params['tab'] = 'reads'
+    search = views.search('Search chat permissions',params,tr)
     content = ''.join(cards) or f'<p class="permission-empty">{tr(empty)}</p>'
     history = (f'<details class="previous-decisions"><summary>{tr("Previous decisions")}</summary>{"".join(previous)}</details>'
                if previous else '')
     return (f'<section class="permission-browser"><nav class="segments" aria-label="{tr("Chat permissions")}">{tabs}</nav>'
-            f'{content}{history}</section>')
+            f'{search}{content}{history}</section>')

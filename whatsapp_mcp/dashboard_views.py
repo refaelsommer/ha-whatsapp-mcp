@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urlencode
 import sqlite3
 
 HE = {
+    "Search chat permissions":"חיפוש הרשאות צ׳אט", "Revoke this permission?":"לבטל את ההרשאה הזו?",
     "Existing account policy":"מדיניות החשבון הקיימת",
     'Includes messages, reactions and other supported chat writes, including edits and deletions where allowed.':'כולל הודעות, תגובות ופעולות כתיבה נתמכות נוספות, לרבות עריכה ומחיקה כאשר הן מותרות.',
     'Grant Write permission':'הענקת הרשאת כתיבה',
@@ -90,8 +91,8 @@ def controls(path, params, language):
 def search(label, params, tr):
     q = params.get('q','')
     hidden = ''.join(f'<input type="hidden" name="{k}" value="{escape(params[k],quote=True)}">'
-                     for k in ('tab','list') if k in params)
-    clear = '?' + urlencode({k: params[k] for k in ('tab','list') if k in params})
+                     for k in ('tab','list','view') if k in params)
+    clear = '?' + urlencode({k: params[k] for k in ('tab','list','view') if k in params})
     return (f'<form role="search" class="filter" method="get">{hidden}<label>{tr(label)}'
             f'<input type="search" name="q" maxlength="160" dir="auto" value="{escape(q,quote=True)}"></label>'
             f'<button>{tr("Search")}</button>' + (f'<a href="{escape(clear)}">{tr("Clear")}</a>' if q else '') + '</form>')
@@ -168,3 +169,15 @@ def list_navigation(route, params, nonce):
       }} catch {{ /* Storage may be disabled in embedded browsers. */ }}
     }})();
     </script>"""
+
+def permission_heading(label, account, permission, action, key, token, tr):
+    popup = escape(action + '-' + key, quote=True)
+    return (f'<div class="listhead permission-heading"><h2 dir="auto">{escape(label)}</h2>'
+            f'<button class="remove" type="button" popovertarget="{popup}">{tr("Revoke")}</button></div>'
+            f'<div popover id="{popup}" role="dialog" aria-labelledby="{popup}-title">'
+            f'<h2 id="{popup}-title">{tr("Revoke this permission?")}</h2>'
+            f'<p><bdi>{escape(account)}</bdi> · <bdi>{escape(label)}</bdi> · <bdi>{escape(permission)}</bdi></p>'
+            f'<form method="post" action="{escape(action)}"><input type="hidden" name="grant" value="{escape(key)}">'
+            f'<input type="hidden" name="token" value="{escape(token)}"><div class="actions">'
+            f'<button type="button" class="open" popovertarget="{popup}" popovertargetaction="hide">{tr("Cancel")}</button>'
+            f'<button class="remove">{tr("Confirm revocation")}</button></div></form></div>')

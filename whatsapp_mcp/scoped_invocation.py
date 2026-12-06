@@ -22,9 +22,9 @@ COMMON = {'chat_jid': ID, 'message_id': ID, **FENCE}
 TOOLS = [
     tool(START, 'Verify a fresh owner invocation, reserve its action and begin preparing the reply.',
          {**COMMON, 'epoch': {**FENCE['epoch'], 'description': 'Use 0 when starting without a current lease. HA atomically claims the lease and reserves the source action. An existing executor supplies its current epoch. Use the returned epoch for finish.'}, 'language': {'type':'string','enum':['en','he']}}),
-    tool(FINISH, 'Finalize the exact reserved invocation and save its checkpoint. Supply exactly one of text (the AI-identified final response) or cancel=true.',
+    tool(FINISH, 'Finalize the exact reserved invocation and save its checkpoint. Supply exactly one of text (start with 🤖) or cancel=true.',
          {**COMMON, 'text': {'type':'string','minLength':2,'maxLength':4096},
-          'checkpoint_revision': REVISION, 'checkpoint': OBJECT}),
+          'checkpoint_revision': {**REVISION, 'description':'Use the lane revision from this invocation_start whenever returned. A shared checkpoint revision belongs to a different scope.'}, 'checkpoint': OBJECT}),
 ]
 
 start_schema = TOOLS[0]['inputSchema']

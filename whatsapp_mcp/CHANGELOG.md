@@ -402,3 +402,7 @@ Add the GrokBot dashboard and a persistent choice of Slack or authenticated Grok
 ### Grok runtime access
 
 An operator can promote the separate Grok trial bearer by moving its verifier from `/data/grok-self-trial.sha256` to `/data/grok-runtime.sha256` and restarting the app. The runtime uses Dot’s live catalog, account bindings and permission checks. The discovery credential stays read-only. Moving the verifier back and restarting restores trial scope. Credential changes do not enable routines. Grok receives the verified source text on a newly accepted start.
+
+## 0.0.99
+
+Finish reports actionable tool errors for invalid response format or a mismatched lane checkpoint.

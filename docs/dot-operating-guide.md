@@ -1199,3 +1199,5 @@ The queue reconciles an expired preparing invocation only when its reservation i
 December 7, 2026 — Version 0.0.97 adds [account-qualified per-chat execution for Grok](grok-bot-install.md#concurrent-invocations-0097). The integration fixture covers overlapping accounts in one group, independent chats, FIFO, an edited invocation, repeated finishes and exact source quotes. Dot keeps its existing lease and checkpoint contract.
 
 For a connector authentication error during finish, see the [listener diagnostic procedure](grok-bot-install.md#diagnosing-requires-authentication-on-finish).
+
+For compound finish, use the checkpoint revision supplied by that run’s start and prefix final text with 🤖. FINISH_INPUT_INVALID reports the rejected field condition.

@@ -13,6 +13,13 @@ import time
 from automation_library import DefinitionError
 
 
+# These messages contain no request values and identify pre-dispatch corrections.
+FINISH_VALIDATION_ERRORS = frozenset({
+    'Use checkpoint_revision returned by invocation_start',
+    'Expected AI-identified final response',
+    'Choose one final response or cancellation',
+})
+
 class CloudServer(ThreadingHTTPServer):
     def __init__(self, port, token, catalog, requester_credentials=None, *, host="127.0.0.1"):
         if not isinstance(token, str) or not token.isascii() or len(token) < 32 or any(c.isspace() for c in token):
@@ -62,13 +69,16 @@ class Handler(BaseHTTPRequestHandler):
         if isinstance(body,dict) and 'error' in body:
             details['rpc_code'] = body['error']['code']
             reason = body['error']['message']
-            if reason in {'Expired or stale executor','Checkpoint changed','Unverified invocation',
+            if reason in FINISH_VALIDATION_ERRORS or reason in {'Expired or stale executor','Checkpoint changed','Unverified invocation',
                           'Invocation outside approved route','Unknown or unauthorized account operation',
                           'Invocation unavailable or requires reconciliation','Shared Write permission required',
                           'Invocation send scope unverified','Fresh invocation unavailable'}:
                 details['reason'] = reason
         if isinstance(body,dict) and isinstance(body.get('result'),dict) and body['result'].get('isError'):
             details['tool_error'] = True
+            reason = body['result'].get('structuredContent', {}).get('reason')
+            if isinstance(reason, str) and reason in FINISH_VALIDATION_ERRORS:
+                details['reason'] = reason
         self.trace('response',http_status=status,**details)
         self.send_response(status)
         self.send_header('X-MCP-Request-ID',self.trace_id)
@@ -154,6 +164,11 @@ class Handler(BaseHTTPRequestHandler):
         except DefinitionError as exc:
             return error(-32602, str(exc))
         except ValueError as exc:
+            if method == 'tools/call' and self.trace_operation.endswith('__invocation_finish') and str(exc) in FINISH_VALIDATION_ERRORS:
+                reason = str(exc)
+                result = {'isError': True, 'content': [{'type': 'text', 'text': reason}],
+                          'structuredContent': {'error_code': 'FINISH_INPUT_INVALID', 'reason': reason}}
+                return self.respond(200, {'jsonrpc': '2.0', 'id': identifier, 'result': result})
             if (method == 'tools/call' and isinstance(params.get('name'), str)
                     and params['name'].endswith(('__invocation_start', '__invocation_finish'))
                     and str(exc) in {'Fresh invocation unavailable', 'Fresh invocation source unavailable',

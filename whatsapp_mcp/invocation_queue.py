@@ -31,9 +31,27 @@ def head(db, responder):
         WHERE responder=? ORDER BY seq LIMIT 1""", (responder,)).fetchone()
 
 
+def cancel_expired_preparations(db, responder):
+    """Called within the queue write transaction. A final dispatch first commits finishing."""
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='invocation_delivery'").fetchone():
+        return
+    rows = db.execute("""SELECT d.action FROM invocation_delivery d
+        JOIN automation_runtime r ON r.key=d.automation
+        JOIN automation_actions a ON a.key=d.automation AND a.action=d.action
+        WHERE d.automation=? AND d.state='preparing' AND d.final_hash IS NULL
+        AND d.receipt IS NULL AND d.ack IS NULL AND a.state='reserved'
+        AND (d.epoch<r.epoch OR (d.epoch=r.epoch AND r.expires<=unixepoch()))""", (responder,)).fetchall()
+    for (action,) in rows:
+        db.execute("UPDATE invocation_delivery SET state='cancelled' WHERE action=?", (action,))
+        db.execute("""UPDATE automation_actions SET state='complete',
+            evidence='{"outcome":"cancelled","reason":"lease expired before final dispatch"}'
+            WHERE key=? AND action=?""", (responder, action))
+
+
 def next_wake(accounts, responder, account, generation):
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
+        cancel_expired_preparations(db, responder)
         row = head(db, responder)
         if not row or row[:2] != (account, generation):
             return None

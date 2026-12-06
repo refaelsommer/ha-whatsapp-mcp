@@ -1,3 +1,7 @@
+## 0.0.96
+
+Recover abandoned pre-dispatch invocations after lease expiry.
+
 ## 0.0.95
 
 Return the verified invoking message in a newly accepted Grok self-trial start.

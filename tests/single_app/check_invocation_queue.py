@@ -13,12 +13,28 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'whatsapp_mcp'))
 from accounts import Accounts
 from automation_library import AutomationLibrary
 from invocation_provider import InvocationProvider
-from invocation_queue import next_wake
+from invocation_queue import next_wake, cancel_expired_preparations
 from invocation_session import InvocationSession
 from worker_signals import InvocationSourceSocket
 
 
 class ConcurrentRequests(unittest.TestCase):
+    def test_expired_preparation_recovery_excludes_inflight_and_current(self):
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            library = AutomationLibrary(accounts, [])
+            InvocationSession(library, Mock())
+            with closing(accounts.connect()) as db, db:
+                for key, state, expiry in [('expired','preparing',0), ('live','preparing',4102444800),
+                                           ('uncertain','finishing',0), ('confirmed','confirmed',0)]:
+                    db.execute('INSERT INTO automation_runtime(key,epoch,expires) VALUES(?,1,?)',(key,expiry))
+                    db.execute("INSERT INTO automation_actions VALUES(?,?,'reserved','{}')",(key,key))
+                    db.execute('INSERT INTO invocation_delivery(action,automation,epoch,state) VALUES(?,?,1,?)',
+                               (key,key,state))
+                    cancel_expired_preparations(db,key)
+                states = dict(db.execute('SELECT key,state FROM automation_actions'))
+                self.assertEqual(states,dict(expired='complete',live='reserved',uncertain='reserved',confirmed='reserved'))
+
     def test_two_accounts_restart_and_duplicate_wakes(self):
         with TemporaryDirectory() as root:
             accounts = Accounts(root)

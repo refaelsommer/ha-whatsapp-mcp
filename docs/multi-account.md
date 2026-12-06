@@ -265,3 +265,5 @@ A newly accepted start on the dedicated trial connection returns `structuredCont
 On 2026-12-07 HA 0.0.95 activated the dedicated Grok runtime credential under existing shared permissions. Live discovery returned 50 tools including both account-qualified invocation starts, list_accounts and automation_save. This catalog check did not execute a write.
 
 The first completed hosted Grok Person A self-chat trial produced one Hebrew reply. Grok reported accepted typing and preparing reaction, a confirmed final receipt and lease release with expires=0. From webhook receipt, start took 10.7 seconds and final acceptance took about 33 seconds. WhatsApp source-to-reply time was unavailable. The responder paused after the run; all 11 WhatsApp wrappers and the separate relay were then paused.
+
+The queue reconciles an expired preparing invocation only when its reservation is intact and there is no acknowledgment, final dispatch fingerprint or receipt. It records cancellation without sending or replaying. Finishing and uncertain deliveries still require reconciliation. This recovery does not update the WhatsApp reaction.

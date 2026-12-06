@@ -1,3 +1,7 @@
+## 0.0.48
+
+- Report source verification and action reservation timestamps on fresh invocation starts.
+
 ## 0.0.47
 
 - Give the Dot dashboard more vertical space between the heading, connection details, tabs and search results.

@@ -172,7 +172,8 @@ class InvocationProviderTests(unittest.TestCase):
                 start = catalog.call_tool('person_a__invocation_start',dict(args,language='en'))['structuredContent']
                 self.assertGreater(start['epoch'], lease['epoch'])
                 self.assertIsNone(start['ack'])
-                self.assertEqual(set(start['timings']), {'server_received_utc_ms', 'scope_verified_utc_ms', 'typing_accepted_utc_ms'})
+                self.assertEqual(set(start['timings']), {'server_received_utc_ms', 'source_verified_utc_ms', 'scope_verified_utc_ms',
+                                                        'action_reserved_utc_ms', 'typing_accepted_utc_ms'})
                 self.assertLessEqual(start['timings']['scope_verified_utc_ms'], start['timings']['typing_accepted_utc_ms'])
                 other = accounts.add('Second','second-generation')
                 read = dict(args,epoch=start['epoch'])

@@ -74,10 +74,12 @@ class InvocationSession:
         verified = verify()
         if not verified['verified']:
             raise ValueError('Unverified invocation')
+        timings["source_verified_utc_ms"] = time.time_ns() // 1_000_000
         self.provider.verify_send_scope(chat, source_id)
         timings['scope_verified_utc_ms'] = time.time_ns() // 1_000_000
         result = self.library.reserve_verified_invocation(
             key, self.ref, generation, chat, source_id, token, epoch, source_event=event)
+        timings['action_reserved_utc_ms'] = time.time_ns() // 1_000_000
         action = result['action_key']
         epoch = result['lease']['epoch']
         with closing(self.library.accounts.connect()) as db, db:

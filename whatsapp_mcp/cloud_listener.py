@@ -1,5 +1,7 @@
 """Loopback MCP endpoint for one explicitly configured tunnel principal."""
 from base64 import b64encode
+from datetime import datetime, timezone
+from uuid import uuid4
 from pathlib import Path
 import hashlib
 import hmac
@@ -41,9 +43,35 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def begin_trace(self):
+        self.trace_id = uuid4().hex
+        self.trace_started = time.monotonic_ns()
+        self.trace_auth = 'unchecked'
+        self.trace_operation = 'unknown'
+
+    def trace(self, stage, **fields):
+        print(json.dumps(dict(event='mcp_request', utc=datetime.now(timezone.utc).isoformat(timespec='milliseconds'),
+                              request_id=self.trace_id, port=self.server.server_port, stage=stage,
+                              authentication=self.trace_auth, operation=self.trace_operation,
+                              duration_ms=(time.monotonic_ns()-self.trace_started)//1_000_000,
+                              **fields)), flush=True)
+
     def respond(self, status, body=None):
         data = json.dumps(body).encode() if body is not None else b''
+        details = {}
+        if isinstance(body,dict) and 'error' in body:
+            details['rpc_code'] = body['error']['code']
+            reason = body['error']['message']
+            if reason in {'Expired or stale executor','Checkpoint changed','Unverified invocation',
+                          'Invocation outside approved route','Unknown or unauthorized account operation',
+                          'Invocation unavailable or requires reconciliation','Shared Write permission required',
+                          'Invocation send scope unverified','Fresh invocation unavailable'}:
+                details['reason'] = reason
+        if isinstance(body,dict) and isinstance(body.get('result'),dict) and body['result'].get('isError'):
+            details['tool_error'] = True
+        self.trace('response',http_status=status,**details)
         self.send_response(status)
+        self.send_header('X-MCP-Request-ID',self.trace_id)
         self.send_header('Content-Type', 'application/json')
         self.send_header('Cache-Control', 'no-store')
         self.send_header('Content-Length', str(len(data)))
@@ -51,9 +79,11 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
+        self.begin_trace()
         self.respond(405)
 
     def do_POST(self):
+        self.begin_trace()
         received_ms = time.time_ns() // 1_000_000
         if self.path != '/mcp':
             return self.respond(404)
@@ -66,7 +96,9 @@ class Handler(BaseHTTPRequestHandler):
             if hmac.compare_digest(hashlib.sha256(auth).hexdigest(),digest):
                 catalog = trial
         if catalog is None:
+            self.trace_auth = 'invalid' if auth else 'missing'
             return self.respond(401)
+        self.trace_auth = 'accepted'
         if self.headers.get_content_type() != 'application/json':
             return self.respond(415)
         try:
@@ -88,6 +120,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(200, {'jsonrpc':'2.0', 'id':identifier, 'error':{'code':code, 'message':message}})
         if not isinstance(params, dict):
             return error(-32602, 'Invalid parameters')
+        if method in ('initialize','ping','tools/list'):
+            self.trace_operation = method
+        elif method == 'tools/call':
+            self.trace_operation = 'tools/call'
+            for prefix in ('person_a__','person_b__'):
+                for name in ('invocation_start','invocation_finish','account_permissions'):
+                    if params.get('name') == prefix + name:
+                        self.trace_operation = prefix + name
+            if self.trace_operation.endswith('__invocation_finish'):
+                self.trace('dispatch')
         try:
             if method == 'initialize':
                 versions = ('2025-03-26', '2025-06-18', '2025-11-25')

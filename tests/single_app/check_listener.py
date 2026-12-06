@@ -40,7 +40,19 @@ class CloudListener(unittest.TestCase):
                 response = conn.getresponse()
                 return response.status, json.loads(response.read() or b'null')
         try:
-            self.assertEqual(post('tools/list',{},'wrong')[0],401)
+            from contextlib import redirect_stdout
+            from io import StringIO
+            logs = StringIO()
+            with redirect_stdout(logs):
+                self.assertEqual(post('tools/list',{},'private-test-bearer')[0],401)
+                status,reply = post('tools/call',{'name':'person_a__invocation_finish','arguments':{'text':'private-test-message'}})
+                self.assertEqual((status,reply['error']['code']),(200,-32602))
+            denied, dispatch, response = map(json.loads,logs.getvalue().splitlines())
+            self.assertEqual((denied['authentication'],denied['http_status'],denied['operation']),('invalid',401,'unknown'))
+            self.assertEqual((dispatch['stage'],response['rpc_code']),('dispatch',-32602))
+            self.assertEqual(dispatch['request_id'],response['request_id'])
+            self.assertNotIn('private-test',logs.getvalue())
+            self.assertNotIn(token,logs.getvalue())
             import base64
             info = post('initialize',{'protocolVersion':'2025-11-25'})[1]['result']['serverInfo']
             self.assertEqual(info['title'], 'WhatsApp MCP Connectivity')

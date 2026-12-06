@@ -1197,3 +1197,5 @@ An operator can promote the separate Grok trial bearer by moving its verifier fr
 The queue reconciles an expired preparing invocation only when its reservation is intact and there is no acknowledgment, final dispatch fingerprint or receipt. It records cancellation without sending or replaying. Finishing and uncertain deliveries still require reconciliation. This recovery does not update the WhatsApp reaction.
 
 December 7, 2026 — Version 0.0.97 adds [account-qualified per-chat execution for Grok](grok-bot-install.md#concurrent-invocations-0097). The integration fixture covers overlapping accounts in one group, independent chats, FIFO, an edited invocation, repeated finishes and exact source quotes. Dot keeps its existing lease and checkpoint contract.
+
+For a connector authentication error during finish, see the [listener diagnostic procedure](grok-bot-install.md#diagnosing-requires-authentication-on-finish).

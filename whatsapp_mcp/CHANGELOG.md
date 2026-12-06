@@ -1,3 +1,7 @@
+## 0.0.80
+
+- Allow HA to issue the private executor token for a fresh reference-based invocation.
+
 ## 0.0.79
 
 - Include the invocation reference in Slack message text for clients that receive only plain text.

@@ -215,12 +215,18 @@ class InvocationProviderTests(unittest.TestCase):
                     catalog.call_tool('person_a__invocation_start', dict(fast,event_ref='0'*32))
                 with self.assertRaises(ValueError):
                     catalog.call_tool('person_a__invocation_start', dict(fast,message_id='source'))
+                del fast['executor_token']
+                with self.assertRaises(ValueError):
+                    catalog.call_tool('person_a__invocation_start',dict(fast,epoch=lease['epoch']))
                 start = catalog.call_tool('person_a__invocation_start',fast)['structuredContent']
+                args['executor_token'] = start['executor_token']
+                self.assertGreaterEqual(len(args['executor_token']), 32)
                 self.assertGreater(start['epoch'], lease['epoch'])
                 self.assertEqual((start['chat_jid'],start['message_id']), (chat,'source'))
                 replay = catalog.call_tool('person_a__invocation_start',dict(args,epoch=start['epoch'],language='en'))['structuredContent']
                 self.assertEqual(start['action'],replay['action'])
                 self.assertNotIn('timings',replay)
+                self.assertNotIn('executor_token',replay)
                 self.assertIsNone(start['ack'])
                 self.assertEqual(start['reactions'], {'🤔':'accepted'})
                 self.assertEqual(set(start['timings']), {'handler_entered_utc_ms','server_received_utc_ms', 'source_verified_utc_ms', 'scope_verified_utc_ms',

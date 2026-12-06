@@ -4,6 +4,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
+import secrets
 import subprocess
 import sys
 import time
@@ -29,7 +30,9 @@ TOOLS = [
 start_schema = TOOLS[0]['inputSchema']
 start_schema['properties']['event_ref'] = dict(type='string',pattern='^[0-9a-f]{32}$',
     description='Exact source from the trusted Slack invocation context block. Supply this instead of both chat_jid and message_id.')
-for field in ('chat_jid','message_id'):
+start_schema['properties']['executor_token'] = {**FENCE['executor_token'], 'description':
+    'Optional for a fresh event_ref with epoch 0. HA generates a private executor token and returns it only on a new successful reservation. Keep it private for finish and lease release.'}
+for field in ('chat_jid','message_id','executor_token'):
     start_schema['required'].remove(field)
 
 PERMISSIONS = 'account_permissions'
@@ -220,10 +223,18 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
         if exact_event and exact_event[2:] != event[:2]:
             raise ValueError('Fresh invocation unavailable')
         if name == START:
-            value = session.start(*target,event[:2],args['executor_token'],args['epoch'],args['language'],
+            token = args.get('executor_token')
+            server_issued = token is None
+            if server_issued:
+                if not exact_event or args['epoch'] != 0:
+                    raise ValueError('Existing executor token required')
+                token = secrets.token_urlsafe(32)
+            value = session.start(*target,event[:2],token,args['epoch'],args['language'],
                                   rules['editable'],rules['quote_required'],verify)
             if 'timings' in value:
                 value['timings']['handler_entered_utc_ms'] = entered
+                if server_issued:
+                    value['executor_token'] = token
                 if exact_event:
                     value.update(chat_jid=chat,message_id=mid)
         else:

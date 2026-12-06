@@ -231,3 +231,5 @@ On an account with compound invocations enabled and one configured responder, ne
 For a single verified invocation, version 0.0.79 publishes one Slack message. Match the original marker on the first line. The optional second line is exactly `event_ref=<32 lowercase hex characters>`. The context block carries the same reference. Validate publisher, channel and account before passing it to invocation_start. Keep the marker-only fallback for older publishers and ambiguous batches. Whole-message equality filters must match the first line instead.
 
 December 6, 2026 — Verified one PDF delivery and subsequent Drive deletion using the existing shared Write grant and corrected transport filename. [PDF delivery with a shared Write grant, admission errors and safe recovery](2gb-file-send.md#send-a-pdf-with-an-approved-chat-write-permission)
+
+December 6, 2026 — An authorized reference-based run spent about 36 seconds between metadata readiness and client token readiness. Version 0.0.80 supports server-issued executor tokens. End-to-end latency with the new contract awaits a normal invocation.

@@ -1,5 +1,15 @@
 # Goal and implementation plan — Person A and Person B
 
+## Invocation response latency
+
+One owner-reported December 6 run took 57 seconds from Slack receipt to acknowledgment and 43 more seconds to the final edit. Typing appeared about 20 seconds after acknowledgment. This sample cannot establish percentiles or attribute delay to the worker. The scoped gateway currently initializes and closes a worker MCP session for each tool call. Gateway timing instrumentation records initialization, initialized notification, operation and close durations without recording arguments or results.
+
+- [ ] Correlate trigger arrival, agent wake, validation, acknowledgment, typing, model preparation, finish and cleanup using UTC timestamps. Measure p50/p95 with sample counts and separate gateway, worker and agent intervals.
+- [ ] Add account-qualified invocation_start and invocation_finish. Bind fresh verified owner source, actual account, exact chat, automation lease/fence, dedup key and reserved action before any side effect. Reject duplicate, stale, test-marker and unauthorized events. Recover uncertain external outcomes without blind retry.
+- [ ] Enable an editable localized AI acknowledgment only under an existing matching edit grant. Bind the final edit to its exact receipt. Otherwise type and send one final reply. Preserve mandatory quoting; decide optional quoting before sending the acknowledgment because edits cannot change its quote.
+- [ ] Maintain typing during active preparation with verified provider refresh semantics, timeout and cleanup on finish, cancellation, lease loss or restart. Keep private notifications outside the critical path.
+- [ ] Cover concurrency, interruption, isolation and no-duplicate behavior offline, then verify with authorized self-chat traffic. Publish schemas and client instructions when implemented.
+
 ## Current live acceptance — December 6
 
 Home Assistant Supervisor confirmed combined app 0.0.32 started after the audio-document fix. Both packaged architectures passed [release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47594426293). Live transcription through the updated shared plugin still requires a renewed receipt-specific read grant. Both accounts were logged in after the preceding 0.0.31 installation. The registry lock regression passed in [combined-app CI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/47593342236).

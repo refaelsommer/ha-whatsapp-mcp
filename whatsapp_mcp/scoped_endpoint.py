@@ -6,6 +6,7 @@ from ipaddress import ip_address
 import json
 import re
 import ssl
+import time
 from urllib.parse import urlsplit
 
 from cloud_catalog import AccountEndpoint
@@ -91,19 +92,31 @@ class ScopedClient:
 
     def request(self, method, params):
         session = None
+        timings = []
+        started = time.monotonic_ns()
+        def exchange(stage, *args):
+            before = time.monotonic_ns()
+            try:
+                return self._exchange(*args)
+            finally:
+                timings.append((stage, (time.monotonic_ns() - before) // 1_000_000))
         try:
-            _, session = self._exchange('POST', {'jsonrpc':'2.0', 'method':'initialize','id':1,
+            _, session = exchange('initialize', 'POST', {'jsonrpc':'2.0', 'method':'initialize','id':1,
                 'params':{'protocolVersion':'2025-03-26','capabilities':{},
                           'clientInfo':{'name':'whatsapp-account-gateway','version':'1'}}})
-            self._exchange('POST', {'jsonrpc':'2.0','method':'notifications/initialized'}, session)
-            result, _ = self._exchange('POST', {'jsonrpc':'2.0','method':method,'params':params,'id':2}, session)
+            exchange('initialized', 'POST', {'jsonrpc':'2.0','method':'notifications/initialized'}, session)
+            result, _ = exchange('operation', 'POST', {'jsonrpc':'2.0','method':method,'params':params,'id':2}, session)
             return result
         finally:
             if session:
                 try:
-                    self._exchange('DELETE', None, session)
+                    exchange('close', 'DELETE', None, session)
                 except (OSError, RuntimeError, http.client.HTTPException):
                     pass
+            if method == 'tools/call':
+                print(json.dumps({'event': 'scoped_call_timing', 'unix_ms': time.time_ns() // 1_000_000,
+                                  'tool': params['name'], 'stages_ms': dict(timings),
+                                  'elapsed_ms': (time.monotonic_ns() - started) // 1_000_000}), flush=True)
 
     def endpoint(self, ref, permitted):
         def discover():

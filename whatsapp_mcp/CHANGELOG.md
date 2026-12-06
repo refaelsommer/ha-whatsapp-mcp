@@ -1,3 +1,9 @@
+## 0.0.34
+
+- Add optional account-local scopes for an exact poll result, a specific forward and bounded archive queries.
+- Restrict shared directory and contact search results to approved archive chats when those routes are enabled.
+- Add an internal transaction for reserving a verified invocation acknowledgment and its executor lease.
+
 ## 0.0.33
 
 - Add an optional byte-preserving text response for authorized audio attachments up to 64 KiB.

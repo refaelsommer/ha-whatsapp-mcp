@@ -23,7 +23,7 @@ def parse_profiles(raw):
     for ref, profile in profiles.items():
         if (not isinstance(profile, dict) or not {'token', 'policy'} <= profile.keys()
                 or profile.keys() - {'token', 'policy', 'reaction_chats', 'send_recipients', 'signal', 'media',
-                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats', 'attachment_fixture', 'self_attachment_fixture', 'reaction_fixture', 'reaction_write_fixture', 'named_read_grants', 'notice_edit_key', 'notice_fixture', 'reaction_reads', 'poll_results_fixture', 'forward_fixture', 'archive_queries', 'identity_reads'}):
+                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats', 'attachment_fixture', 'self_attachment_fixture', 'reaction_fixture', 'reaction_write_fixture', 'named_read_grants', 'notice_edit_key', 'notice_fixture', 'reaction_reads', 'poll_results_fixture', 'forward_fixture', 'archive_queries', 'identity_reads', 'send_fixtures'}):
             raise ValueError('Invalid worker policy fields')
         token, policy = profile['token'], profile['policy']
         if (not isinstance(token, str) or not re.fullmatch('[A-Za-z0-9_-]{32,512}', token)
@@ -166,6 +166,37 @@ def reaction_policy(profile):
 
 def native_policy(profile):
     raw = reaction_policy(profile)
+    if 'send_fixtures' in profile:
+        manifest = json.loads(raw)
+        fixtures = profile['send_fixtures']
+        if not isinstance(fixtures, dict) or not fixtures or fixtures.keys() - {'send_location', 'send_contact'}:
+            raise ValueError('Expected exact location or contact approvals')
+        for tool, fixture in fixtures.items():
+            fields = {'recipient', 'name', 'phone'} if tool == 'send_contact' else {'recipient', 'latitude', 'longitude', 'name', 'address'}
+            if (not isinstance(fixture, dict) or set(fixture) != fields | {'starts_at', 'expires_at'}
+                    or fixture['recipient'] not in profile.get('send_recipients', [])
+                    or any(g['tool'] == tool for g in manifest['grants'])):
+                raise ValueError('Invalid payload or recipient for send fixture')
+            if not isinstance(fixture['name'], str) or len(fixture['name']) > 256:
+                raise ValueError('Invalid approved display name')
+            if tool == 'send_contact':
+                if not fixture['name'].strip() or not isinstance(fixture['phone'], str) or not re.fullmatch(r'\+[1-9][0-9]{1,14}', fixture['phone']):
+                    raise ValueError('Expected an approved international contact card')
+            else:
+                for key, bound in [('latitude', 90), ('longitude', 180)]:
+                    if type(fixture[key]) not in (int,float) or not -bound <= fixture[key] <= bound:
+                        raise ValueError('Invalid approved location coordinates')
+                if not isinstance(fixture['address'], str) or len(fixture['address']) > 512:
+                    raise ValueError('Invalid approved address')
+            if not all(isinstance(fixture[k], str) for k in ('starts_at','expires_at')):
+                raise ValueError('Expected a bounded send window')
+            start, end = [datetime.fromisoformat(fixture[k].replace('Z','+00:00')) for k in ('starts_at','expires_at')]
+            if start.utcoffset() is None or end.utcoffset() is None or not timedelta(0) < end-start <= timedelta(hours=1):
+                raise ValueError('Expected a bounded send window')
+            manifest['grants'].append(dict(tool=tool, argument_scope='constrained',
+                    starts_at=fixture['starts_at'], expires_at=fixture['expires_at'],
+                    arguments={field: [fixture[field]] for field in sorted(fields)}))
+        raw = json.dumps(manifest, separators=(',', ':'))
     if 'identity_reads' in profile:
         manifest = json.loads(raw)
         selections = profile['identity_reads']

@@ -101,6 +101,21 @@ class AttachmentPolicy(unittest.TestCase):
             with self.assertRaises(ValueError):
                 compile_grants(**reads)
 
+    def test_contact_and_location_payloads_are_bound(self):
+        common = dict(recipient='one', name='Example', starts_at='2026-12-06T00:00:00Z', expires_at='2026-12-06T01:00:00Z')
+        card = dict(common, phone='+15550123')
+        pin = dict(common, latitude=0, longitude=-1.25, address='')
+        def grants(**opts):
+            return json.loads(native_policy(dict(self.profile, send_recipients=['one'], send_fixtures=opts)))['grants']
+        contact, location = grants(send_contact=card, send_location=pin)[1:]
+        self.assertEqual(contact['arguments']['phone'], ['+15550123'])
+        self.assertEqual(location['arguments']['longitude'], [-1.25])
+        self.assertEqual(location['arguments']['address'], [''])
+        for opts in [dict(send_contact=dict(card,recipient='foreign')), dict(send_contact=dict(card,phone='bad')),
+                     dict(send_location=dict(pin,latitude=91)), dict(send_location=dict(pin,longitude=True))]:
+            with self.assertRaises(ValueError):
+                grants(**opts)
+
     def test_paired_fixtures_keep_one_chat_and_one_window(self):
         fixture = dict(chat_jid='one', message_ids=['photo','audio'], starts_at='2026-12-06T00:01:00Z',
                        expires_at='2026-12-06T00:30:00Z')

@@ -1038,3 +1038,14 @@ For `contact_info`, supply an approved private `jid`. For `check_number`, supply
 with a leading plus. For `get_profile_picture`, supply the approved `jid` and
 `preview: true`. For `resolve_chat_reference`, supply the exact approved
 `chat_ref`. Each operation requires its own configured shared route.
+
+### Sending an approved location or contact card
+
+A private worker profile may define one exact payload per tool under
+`send_fixtures`. Each needs `recipient`, `name`, `starts_at` and `expires_at`
+for a window of up to one hour. For `send_contact`, approve the international
+`phone` on the card separately from its recipient. For `send_location`, approve
+`latitude`, `longitude` and `address`; supply empty name/address strings when
+those fields are unused. Dot calls the discovered account-qualified tool with the
+exact payload fields, omitting the operator's window fields. Reconcile an
+uncertain outcome before retrying either send.

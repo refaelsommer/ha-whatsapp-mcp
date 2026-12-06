@@ -20,7 +20,7 @@ The owner selected the following nine capability groups for the shared MCP. Trac
 | 8 | Fetch older history | `fetch_older_messages` | Explicit source, count and wait provisioning tested; live activation pending |
 | 9 | Search contacts, inspect a contact and check a number | `search_contacts`, `contact_info`, `check_number` | Contact-search filtering, private contact details and number scopes tested; live configuration pending |
 | 10 | Retrieve a profile picture | `get_profile_picture` | Approved-target thumbnail scope tested; full-size access and live activation pending |
-| 11 | Send a location or contact card | `send_location`, `send_contact` | Pending |
+| 11 | Send a location or contact card | `send_location`, `send_contact` | Exact payload and recipient configuration tested; live activation pending |
 
 The nine groups contain 14 tools. The pinned native cloud harness passed on December 6 using synthetic account fixtures. Its suites cover forwarding source and destination checks, poll-result access, message mutations, directory and identity reads, archive search and paging, history reads, and scoped contact/location sends. No live grants were changed by this test. Production route configuration and Dot discovery remain pending.
 

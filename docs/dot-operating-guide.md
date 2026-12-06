@@ -340,6 +340,15 @@ are `recipient`, `kind`, one of `data`/`path`/`source_url`, and optional `captio
 when the grant fixes optional fields (including empty strings), include them.
 Account-local AUTO aliases work in `recipient` before normal recipient checks.
 
+For an inline PNG under a grant that fixes both unused sources to empty strings,
+use the following argument shape with the account-qualified send_media tool.
+Replace the recipient and data placeholders with the approved destination and
+the actual base64 bytes. The empty strings are literal grant constraints.
+
+```json
+{"recipient":"APPROVED_RECIPIENT","kind":"image","data":"BASE64_PNG_BYTES","path":"","source_url":"","mime_type":"image/png","file_name":"fixture.png","caption":"🤖 Self-chat image test"}
+```
+
 For small inline files, `data` is actual base64 generated from the bytes on the
 cloud computer. The server's inline send limit is 16 MiB, but the cloud runtime's
 request ceiling may be smaller; a server limit is not an end-to-end capacity

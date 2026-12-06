@@ -1,26 +1,32 @@
 --- a/internal/wa/events.go
 +++ b/internal/wa/events.go
-@@ -69,6 +69,9 @@
+@@ -69,6 +69,12 @@
  	if ch, ok := c.changeFor(ctx, e, canon); ok {
  		if c.applyChange(ctx, ch) && ch.kind == changeEdit && (!e.Info.IsFromMe || !assistantMessage(ch.text)) {
  			signalChatActivity("EDIT:" + ch.chat)
 +			if e.Info.IsFromMe && isAssistantInvocation(ch.text) {
++				if os.Getenv("HA_DOT_SOURCE_EVENTS") == "true" && len(ch.target) > 0 && len(ch.target) <= 128 && !strings.ContainsAny(ch.target, " \t\r\n") {
++					signalChatActivity("SOURCE1 edit " + time.Unix(ch.at, 0).UTC().Format(time.RFC3339Nano) + " " + ch.target + " " + ch.chat)
++				}
 +				signalChatActivity("INVOKE:" + ch.chat)
 +			}
  		}
  		return
  	}
-@@ -90,6 +93,9 @@
+@@ -90,6 +96,12 @@
  	// Signal only live, successfully archived messages, never history sync.
  	if !m.FromMe || !assistantMessage(m.Text) {
  		signalChatActivity(m.ChatJID)
 +		if m.FromMe && isAssistantInvocation(m.Text) {
++			if os.Getenv("HA_DOT_SOURCE_EVENTS") == "true" && len(m.MessageID) > 0 && len(m.MessageID) <= 128 && !strings.ContainsAny(m.MessageID, " \t\r\n") {
++				signalChatActivity("SOURCE1 new " + e.Info.Timestamp.UTC().Format(time.RFC3339Nano) + " " + m.MessageID + " " + m.ChatJID)
++			}
 +			signalChatActivity("INVOKE:" + m.ChatJID)
 +		}
  	}
  	// After saving, so a brand-new group's chat exists to be named.
  	if e.Info.IsGroup {
-@@ -272,3 +278,16 @@
+@@ -272,3 +284,16 @@
      }
      return false
  }

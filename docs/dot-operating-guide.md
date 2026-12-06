@@ -1056,3 +1056,9 @@ uncertain outcome before retrying either send.
 For message deletion, an operator can configure a Person A `delete_fixture` with the exact `chat_jid`, `message_id`, `starts_at` and `expires_at` for an explicitly approved outgoing message. The chat requires both archive and recipient access and the window is at most one hour. Dot must verify the owner request and exact target before calling `delete_message`. Reconcile an uncertain result before taking any further action.
 
 On a Drive begin retry, resume the Google upload only if the same job returns an active upload URL and its media state permits receiving. If it returns `reconcile`, `interrupted` or another terminal state, inspect that job with `drive_status`. Preserve its request key and wait for reconciliation.
+
+### Combined invocation handling (candidate)
+
+After discovering the account-qualified tools, call `invocation_start` with the verified source’s `chat_jid`, `message_id`, the designated automation’s private `executor_token`, its current `epoch` (zero for a new lease claim), and `language` (`en` or `he`). Keep the returned epoch. The server checks its own source record, archive and approved account route. A duplicate or uncertain action requires reconciliation before any further WhatsApp side effect.
+
+Call `invocation_finish` with the same account, chat, source ID, token and returned epoch, plus AI-identified `text`, `checkpoint_revision` and the updated `checkpoint` object. The server uses its own acknowledgment receipt to select the edit target. On a reply-only route it sends one final response with the required quote. An identical finish retry after confirmed dispatch can save the checkpoint without repeating the send. Discover both tools before switching a live automation to this path. Deployment and independent cloud acceptance are pending.

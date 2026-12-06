@@ -50,6 +50,50 @@ class InvocationProviderTests(unittest.TestCase):
                 self.provider.verify_send_scope('chat','source')
         self.assertTrue(all(c.args[0] == 'check_text_send' for c in self.endpoint.call_tool.call_args_list))
 
+    def test_bound_tools_select_one_source_and_finish_once(self):
+        from datetime import datetime, timezone
+        from tempfile import TemporaryDirectory
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from accounts import Accounts
+        from automation_library import AutomationLibrary
+        from cloud_catalog import AccountEndpoint, CloudCatalog
+        from scoped_invocation import bind
+        from worker_signals import InvocationSourceSocket
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            accounts = Accounts(root)
+            ref = accounts.add('Example','generation')
+            library = AutomationLibrary(accounts,[ref])
+            library.call('automation_save',dict(key='example',revision=0,definition=dict(
+                schema_version=1,name='Example',instructions='Reply once',accounts=[ref],
+                triggers=[],dependencies=[],routes=[],extensions={},intended_enabled=True)))
+            chat = '111@g.us'
+            permitted = {'invocation_start','invocation_finish','message_context','typing','send_message','check_text_send'}
+            def dispatch(name,args):
+                if name == 'check_text_send':
+                    return {'structuredContent':dict(jid=chat,reply_chat_jid=chat,reply_id='source',allow_send=True,recipient_allowed=True)}
+                return {'structuredContent':dict(chat_jid=chat,id='sent',from_me=True)}
+            send = Mock(side_effect=dispatch)
+            endpoint = AccountEndpoint(ref,permitted,lambda:[],send)
+            profile = dict(invocation_source_events=True,send_recipients=[chat],signal={'invocation_names':'Example'},
+                           invocation_routes={chat:dict(automation='example',editable=False,quote_required=True)})
+            catalog = CloudCatalog([bind(endpoint,profile,SimpleNamespace(accounts=accounts,root=root),library)])
+            self.assertEqual([t['name'] for t in catalog.list_tools()],['person_a__invocation_start','person_a__invocation_finish'])
+            sock = Mock()
+            now = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+            sock.recv.return_value = f'SOURCE1 new {now} source {chat}'.encode()
+            InvocationSourceSocket(sock,accounts,ref,'generation').recv(256)
+            args = dict(chat_jid=chat,message_id='source',executor_token='a'*40,epoch=0)
+            with patch('scoped_invocation.subprocess.run', return_value=SimpleNamespace(returncode=0,stdout='{"verified":true,"later_message":false}')):
+                start = catalog.call_tool('person_a__invocation_start',dict(args,language='en'))['structuredContent']
+                self.assertIsNone(start['ack'])
+                final = dict(args,epoch=start['epoch'],text='🤖 Final',checkpoint_revision=0,checkpoint={'source':'source'})
+                for _ in range(2):
+                    self.assertEqual(catalog.call_tool('person_a__invocation_finish',final)['structuredContent']['receipt'],'sent')
+            sends = [c.args[1] for c in send.call_args_list if c.args[0]=='send_message']
+            self.assertEqual(sends,[dict(recipient=chat,text='🤖 Final',reply_to='source')])
+
     def test_denied_uncertain_and_foreign_receipts(self):
         self.endpoint.allowed_tools.remove('edit_message')
         with self.assertRaises(ValueError):

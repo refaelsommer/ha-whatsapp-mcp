@@ -51,9 +51,12 @@ def main():
         raise SystemExit("The shared tunnel requires the scoped listener")
     if options.get('shared_cloud_enabled') is True:
         try:
-            catalog = configured_catalog(json.loads(options['shared_cloud_routes']), profiles, workers.approvals)
+            routes = json.loads(options['shared_cloud_routes'])
+            library = None
             if options.get('automation_library_enabled') is True:
-                server.library = catalog.library = AutomationLibrary(accounts, catalog.endpoints)
+                library = AutomationLibrary(accounts, [route['ref'] for route in routes])
+            catalog = configured_catalog(routes, profiles, workers.approvals, library)
+            server.library = catalog.library = library
             workers.bound_routes = set(catalog.endpoints)
             server.approval_routes = {ref for ref, endpoint in catalog.endpoints.items()
                                       if 'approve_invoked_chat' in endpoint.allowed_tools}

@@ -11,22 +11,28 @@ def settings(accounts):
         return db.execute("SELECT mode,url,secret FROM responder WHERE id=1").fetchone() or ('dot','','')
 
 
-def save(accounts, mode, url, secret):
+def save(accounts, mode, url, secret, *, preserve_mode=False):
     if mode not in ('dot','grok'):
         raise ValueError('Invalid responder')
     if url or secret:
         parsed = urlsplit(url)
-        if (parsed.scheme != 'https' or not re.fullmatch(r'(?:[a-z0-9-]+\.)*(?:grok\.com|x\.ai|cursor\.com)', parsed.netloc)
+        if (parsed.scheme != 'https' or not re.fullmatch(r'(?:(?:[a-z0-9-]+\.)*(?:grok\.com|x\.ai|cursor\.com)|api2\.cursor\.sh)', parsed.netloc)
                 or not parsed.path.strip('/') or parsed.fragment or not url.isascii() or any(c.isspace() for c in url)
                 or not re.fullmatch(r'[!-~]{1,1024}', secret)):
             raise ValueError('Enter the routine HTTPS URL and bearer key together.')
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
+        current,stored_url,stored_key = db.execute('SELECT mode,url,secret FROM responder WHERE id=1').fetchone() or ('dot','','')
+        if preserve_mode:
+            mode = current
         if not url:
-            url,secret = db.execute("SELECT url,secret FROM responder WHERE id=1").fetchone() or ('','')
+            url,secret = stored_url,stored_key
+        if preserve_mode and not url:
+            raise ValueError('Webhook required')
         if mode == 'grok' and not url:
             raise ValueError('Configure the GrokBot webhook before activation.')
         db.execute('INSERT OR REPLACE INTO responder VALUES(1,?,?,?)',(mode,url,secret))
+    return url,secret
 
 
 def publish(accounts, ref, marker, event_ref, slack):
@@ -38,6 +44,10 @@ def publish(accounts, ref, marker, event_ref, slack):
         payload['kind'] = 'whatsapp_invocation'
         if event_ref:
             payload['event_ref'] = event_ref
+    post_webhook(url,secret,payload)
+
+
+def post_webhook(url,secret,payload):
     parsed = urlsplit(url)
     with closing(HTTPSConnection(parsed.hostname, timeout=8)) as conn:
         conn.request('POST',parsed.path + ('?' + parsed.query if parsed.query else ''),
@@ -57,4 +67,4 @@ def panel(server,tr):
             f'<div class="grok-credentials"><p>{tr("Webhook")} · {tr("Configured" if url else "Not configured")}</p>'
             f'<label>{tr("Routine webhook URL")}<input type="url" name="url" autocomplete="off"></label>'
             f'<label>{tr("Webhook bearer key")}<input type="password" name="secret" autocomplete="new-password"></label>'
-            f'<p>{tr("Leave both fields empty to keep the saved webhook.")}</p></div><button>{tr("Save")}</button></form></details>')
+            f'<p>{tr("Leave both fields empty to keep the saved webhook.")}</p><button type="submit" formaction="webhook-check">{tr("Save and test webhook only")}</button></div><button>{tr("Save responder")}</button></form></details>')

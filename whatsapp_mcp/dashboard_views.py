@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urlencode
 import sqlite3
 
 HE = {
+    "Save and test webhook only":"שמירה ובדיקת Webhook בלבד","Save responder":"שמירת הסוכן הפעיל","Webhook accepted":"בקשת הבדיקה התקבלה","Webhook acceptance unconfirmed":"קבלת הבדיקה לא אומתה","Check this ID in Grok routine history.":"בדקו את המזהה בהיסטוריית ההרצות של Grok.",
     "Pending chat approvals":"בקשות גישה לצ׳אטים הממתינות לאישור",
     'Active responder':'הסוכן הפעיל','Webhook':'Webhook','Not configured':'לא הוגדר',
     'Routine webhook URL':'כתובת ה־Webhook של השגרה','Webhook bearer key':'מפתח ה־Webhook',

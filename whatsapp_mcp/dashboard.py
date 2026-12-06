@@ -354,19 +354,29 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         signals = self.path.startswith('/signals/')
         backup = self.path.startswith("/backup-delete/")
         permissions = self.path.startswith('/permissions/')
-        if not permissions and not backup and self.path not in ('/responder','/accounts','/revoke-invoker','/confirm-invoker','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
+        if not permissions and not backup and self.path not in ('/webhook-check','/responder','/accounts','/revoke-invoker','/confirm-invoker','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
             return self.reply(404, 'Unknown operation')
         try:
             size = int(self.headers.get('Content-Length', '0'))
             if not 0 < size <= 2048 or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
                 return self.reply(400, 'Invalid account form')
             form = parse_qs(self.rfile.read(size).decode(), strict_parsing=True, max_num_fields=4)
-            if self.path == '/responder':
+            if self.path in ('/responder','/webhook-check'):
                 if (form.keys() - {'mode','url','secret','token'} or any(len(v)!=1 for v in form.values())
                         or not hmac.compare_digest(form.get('token',[''])[0].encode(),self.server.form_token.encode())):
                     return self.reply(403,'Invalid settings form')
                 try:
-                    responder.save(self.server.accounts,form.get('mode',[''])[0],form.get('url',[''])[0],form.get('secret',[''])[0])
+                    testing = self.path == '/webhook-check'
+                    url,key = responder.save(self.server.accounts,form.get('mode',[''])[0],form.get('url',[''])[0],form.get('secret',[''])[0],preserve_mode=testing)
+                    if testing:
+                        test_id = 'ha-'+secrets.token_hex(12)
+                        try:
+                            responder.post_webhook(url,key,dict(kind='connectivity_check',test_id=test_id))
+                            status,label = 200,'Webhook accepted'
+                        except (OSError,HTTPException):
+                            status,label = 502,'Webhook acceptance unconfirmed'
+                        return self.reply(status,f'<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{self.tr(label)}</title>{THEME}<main><h1>{self.tr(label)}</h1><p>{self.tr("Check this ID in Grok routine history.")}</p><code>{test_id}</code><p><a class="back-button" href="settings">{self.tr("Settings")}</a></p></main></html>')
+
                 except ValueError:
                     return self.reply(400,'Check the responder selection, routine HTTPS URL and bearer key.')
                 self.send_response(303)

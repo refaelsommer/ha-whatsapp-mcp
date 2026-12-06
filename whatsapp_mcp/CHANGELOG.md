@@ -1,3 +1,7 @@
+## 0.0.87
+
+Add an HA-originated Grok webhook rehearsal with a unique test ID, preserving the active responder. Accept the exact routine host api2.cursor.sh.
+
 ## 0.0.86
 
 Provision eligible compound invocation routes from exact dashboard Write approvals at startup.

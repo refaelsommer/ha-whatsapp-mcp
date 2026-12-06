@@ -365,3 +365,5 @@ Use **Chat permissions → Pending / Approved** to manage standing shared Read a
 Version 0.0.82 adds **GrokBot → Automation backups** and **Settings → Active responder**. Both responders use the same portable automation library. Dot via Slack is the default. Configure and rehearse Grok before switching live delivery. [GrokBot setup and handoff](docs/grok-bot-install.md).
 
 The home dashboard bell opens a **Pending chat approvals** popup. Its badge counts outstanding shared chat operations and unexpired named-read requests when the page loads or refreshes. Review the account, chat and operation before approving. An MCP rejection before request creation produces no entry.
+
+Grok rehearsal in 0.0.87: **Settings → Active responder → GrokBot → Save and test webhook only** sends a connectivity check while preserving Dot delivery. Compare the displayed ID with Grok’s run history. The Grok-to-HA MCP connection needs separate setup.

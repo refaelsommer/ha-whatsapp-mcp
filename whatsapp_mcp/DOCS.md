@@ -54,3 +54,5 @@ The home dashboard bell opens a **Pending chat approvals** popup. Its badge coun
 A resolved chat can request Write before its worker recipient is configured. Review the returned operations state for the dashboard decision. If worker_recipient_status is NOT_CONFIGURED, the request can still appear in Pending. Actual delivery requires the account’s worker recipient scope as well as dashboard approval.
 
 At app startup, HA provisions a quoted compound reply route for an exact current-generation Write-approved named chat when its account already watches the chat, grants scoped message context, and has one designated responder. New dashboard approvals on this path take effect after app restart. Revoking Write blocks the derived send and preflight on the running server. Use a fresh event reference after activation.
+
+Grok rehearsal in 0.0.87: **Settings → Active responder → GrokBot → Save and test webhook only** sends a connectivity check while preserving Dot delivery. Compare the displayed ID with Grok’s run history. The Grok-to-HA MCP connection needs separate setup.

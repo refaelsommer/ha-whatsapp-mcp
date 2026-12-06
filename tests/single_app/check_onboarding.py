@@ -72,6 +72,16 @@ with tempfile.TemporaryDirectory() as tmp:
         def configure(**fields):
             return request('POST','/responder',urlencode(dict(token=server.form_token,**fields)))[0]
         assert configure(mode='grok') == 400
+        with patch('responder.post_webhook') as send_check:
+            args=dict(token=server.form_token,mode='grok',url='https://api2.cursor.sh/routine',secret='fixture')
+            status,_,body=request('POST','/webhook-check',urlencode(args))
+            assert status==200 and settings(registry)[0]=='dot'
+            payload=send_check.call_args.args[2]
+            assert payload['kind']=='connectivity_check' and payload['test_id'] in body
+            assert 'fixture' not in body
+            args['url']='https://other.cursor.sh/routine'
+            assert request('POST','/webhook-check',urlencode(args))[0]==400
+            send_check.assert_called_once()
         assert configure(mode='dot',url='https://example.com/routine',secret='fixture') == 400
         assert configure(mode='dot',url='https://api.grok.com/routine',secret='fixture') == 303
         slack = Mock()

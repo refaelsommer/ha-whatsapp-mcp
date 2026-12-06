@@ -51,19 +51,33 @@ def decide(accounts, key, action):
             raise ValueError('Request unavailable')
 
 
-def panel(server, tr):
+def panel(server, tr, selected='pending', base='?'):
+    if selected not in ('pending','approved'):
+        selected = 'pending'
     with closing(server.accounts.connect()) as db:
         rows = db.execute('''SELECT p.id,a.name,p.label,p.operation,p.state FROM shared_chat_permissions p
             JOIN accounts a ON a.ref=p.account AND a.request_key=p.generation
             WHERE a.ref NOT IN (SELECT ref FROM deleting)
             ORDER BY CASE state WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END, updated DESC''').fetchall()
+    tabs = ''.join(f'<a href="{base}view={state}" aria-current="{str(selected==state).lower()}">{tr(state.capitalize())} ({sum(row[4]==state for row in rows)})</a>'
+                   for state in ('pending','approved'))
     cards = []
+    previous = []
     for key, account, label, operation, status in rows:
+        if status in ('pending','approved') and status != selected:
+            continue
         actions = {'pending': [('approve','Approve'),('decline','Decline')], 'approved':[('revoke','Revoke')],
                    'declined':[('reconsider','Review again')], 'revoked':[('reopen','Review again')]}[status]
         buttons = ''.join(f'<form method="post" action="chat-access-{action}"><input type="hidden" name="grant" value="{escape(key)}">'
                           f'<input type="hidden" name="token" value="{escape(server.form_token)}"><button>{tr(title)}</button></form>'
                           for action,title in actions)
-        cards.append(f'<article class="panel"><h2>{escape(label)}</h2><p>{escape(account)} · {tr("Shared connection · Dot and Codex")}</p>'
+        section = previous if status in ('declined','revoked') else cards
+        section.append(f'<article class="panel"><h2>{escape(label)}</h2><p>{escape(account)} · {tr("Shared connection · Dot and Codex")}</p>'
                      f'<strong>{tr(LABELS[operation])}</strong><p>{tr(status.capitalize())}</p>{buttons}</article>')
-    return ''.join(cards) or f'<p>{tr("No shared chat permission requests.")}</p>'
+    empty = ('No requests are waiting for your approval.' if selected=='pending'
+             else 'No shared chat permissions have been approved here yet.')
+    content = ''.join(cards) or f'<p class="permission-empty">{tr(empty)}</p>'
+    history = (f'<details class="previous-decisions"><summary>{tr("Previous decisions")}</summary>{"".join(previous)}</details>'
+               if previous else '')
+    return (f'<section class="permission-browser"><nav class="segments" aria-label="{tr("Chat permissions")}">{tabs}</nav>'
+            f'{content}{history}</section>')

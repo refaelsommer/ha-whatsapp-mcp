@@ -1,3 +1,7 @@
+## 0.0.65
+
+- Separate pending and approved shared chat permissions into counted tabs and improve page spacing.
+
 ## 0.0.64
 
 - Replace named client tokens with owner-managed shared chat permissions. Approve reading and text sending separately and reuse each decision until revoked. Existing secure tunnel authentication remains in place.

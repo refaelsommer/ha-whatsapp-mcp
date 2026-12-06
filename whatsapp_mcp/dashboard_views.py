@@ -6,6 +6,8 @@ from urllib.parse import parse_qs, urlencode
 import sqlite3
 
 HE = {
+    'Previous decisions':'החלטות קודמות','No requests are waiting for your approval.':'אין בקשות הממתינות לאישורך.',
+    'No shared chat permissions have been approved here yet.':'עדיין לא אושרו כאן הרשאות צ׳אט משותפות.',
     'Chat permissions':'הרשאות צ׳אט','Shared connection · Dot and Codex':'חיבור משותף · Dot ו-Codex',
     'Read recent messages':'קריאת הודעות אחרונות','Send text messages':'שליחת הודעות טקסט',
     'Approve':'אישור','Decline':'דחייה','Revoke':'ביטול הרשאה','Review again':'בדיקה מחדש',

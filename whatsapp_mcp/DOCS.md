@@ -26,3 +26,5 @@ Open a linked account and select **Add permissions**. For each other account, ch
 ### Shared chat permissions
 
 Open **Chat permissions** on the main dashboard to approve, decline or revoke read and text-send requests independently for Dot and Codex. Approvals persist across requests and restarts for the linked account. [Client instructions](../docs/dot-operating-guide.md#shared-chat-permissions)
+
+**Pending** shows requests awaiting a decision. **Approved** shows standing grants issued here. Each tab displays its count. Previously declined or revoked requests can be reopened under **Previous decisions**.

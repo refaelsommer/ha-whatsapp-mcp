@@ -2,7 +2,7 @@
 
 ## Accepted transfer results — December 5, 2026
 
-Dot verified private Drive document delivery of a 2,948,433-byte PNG from A, a 100,000,000-byte document from both A and B, and one 2,000,000,000-byte document from A with a WhatsApp receipt. The owner confirmed the 2 GB document in WhatsApp and waived a second full-size send from B. The Mac was outside the transfer path. All jobs reported Drive deletion through MCP status. Independent checks subsequently returned HTTP 404 for the staged Drive objects and found empty account scratch directories (details below). In-chat progress updates remain a separate planned feature.
+Dot verified private Drive document delivery of a 2,948,433-byte PNG from A, a 100,000,000-byte document from both A and B, and one 2,000,000,000-byte document from A with a WhatsApp receipt. The owner confirmed the 2 GB document in WhatsApp and waived a second full-size send from B. The Mac was outside the transfer path. All jobs reported Drive deletion through MCP status. Independent checks subsequently returned HTTP 404 for the staged Drive objects and found empty account scratch directories (details below). On December 6, an opted-in Person A self-chat transfer also produced a quoted progress message. The archive recorded an edit on that message 49 seconds after creation, with final text “🤖 ✅ Delivered to WhatsApp.” Only the final text and edit timestamp were verified from the archive. The individual 5% updates and Person B progress require separate live evidence.
 
 
 Owner narrowed the task on December 5: permanent file sending on Person A/B
@@ -18,10 +18,9 @@ Dot verified the cloud → private Drive → HA → WhatsApp path with the same
 Each upload used 12 acknowledged chunks and returned HTTP 200. Each account
 produced a WhatsApp receipt from one commit. Person A took 134 seconds and
 Person B took 143 seconds. Both jobs reported `media_state=succeeded` and
-`drive_state=deleted`. Dot removed the generated cloud fixture. Independent
-Drive inspection and physical HA payload cleanup remain unverified.
+`drive_state=deleted`. Dot removed the generated cloud fixture. The later independent cleanup check below covered both 100 MB jobs.
 
-Person A also delivered exactly 2,000,000,000 bytes. Google acknowledged the final upload, the account endpoint returned a WhatsApp receipt and confirmed Drive deletion, and the recipient screenshot showed the 2 GB document. Physical HA storage was not independently inspected. Person B size testing concluded at 100 MB as requested.
+Person A also delivered exactly 2,000,000,000 bytes. Google acknowledged the final upload, the account endpoint returned a WhatsApp receipt and confirmed Drive deletion, and the recipient screenshot showed the 2 GB document. The later inspection found the account staging areas empty. Person B size testing concluded at 100 MB as requested.
 
 Dot reported fixture SHA-256 `f87f0b02f90a36ee4c4b7a81a370d2e7165159e63630646b6856d6a0c75f1549`. The cloud-only transfer took approximately 44 minutes including interruptions, recovery within the same resumable upload session, and delivery. Google returned HTTP 200, and one commit produced one WhatsApp receipt. Dot verified removal of its generated fixture and temporary session artifacts.
 

@@ -60,18 +60,19 @@ func TestReviewAccountCatalogUpgrade(t *testing.T) {
 	opts := Options{AllowRecipients: cfg.Recipients}
 	policy := MediaAdmissionPolicy{Account: cfg.Account, Approval: "review", Recipients: cfg.Recipients, Starts: 1, Expires: 10000, MaxFileBytes: cfg.MaxBytes, MaxActiveJobs: 1, JobSeconds: 60}
 	hashes := map[string]string{}
-	for _, profile := range []string{"baseline", "reactions", "notices", "both"} {
+	for _, profile := range []string{"baseline", "reactions", "notices", "both", "invocation"} {
 		server, err := New("review", backend, archive, opts)
 		if err != nil {
 			t.Fatal("catalog initialization failed")
 		}
-		t.Setenv("HA_DOT_REACTION_READ", flag(profile == "reactions" || profile == "both"))
+		t.Setenv("HA_DOT_REACTION_READ", flag(profile == "reactions" || profile == "both" || profile == "invocation"))
 		RegisterCloudReactionTools(server, backend, archive)
 		key := ""
-		if profile == "notices" || profile == "both" {
+		if profile == "notices" || profile == "both" || profile == "invocation" {
 			key = strings.Repeat("01", 32)
 		}
 		t.Setenv("HA_DOT_NOTICE_EDIT_KEY", key)
+		t.Setenv("HA_DOT_INVOCATION_REACTIONS", flag(profile == "invocation"))
 		if err := registerNoticeEdit(server, backend, archive, opts, cfg.Account); err != nil {
 			t.Fatal(err)
 		}
@@ -94,6 +95,15 @@ func TestReviewAccountCatalogUpgrade(t *testing.T) {
 		if err != nil || result.NextCursor != "" {
 			t.Fatal("incomplete catalog")
 		}
+		hasInvocationReaction := false
+		for _, tool := range result.Tools {
+			if tool.Name == "set_invocation_reaction" {
+				hasInvocationReaction = true
+			}
+		}
+		if hasInvocationReaction != (profile == "invocation") {
+			t.Fatal("unexpected signed invocation reaction availability")
+		}
 		digest, err := CloudCatalogDigest(result.Tools)
 		if err != nil {
 			t.Fatal(err)
@@ -109,6 +119,6 @@ func TestReviewAccountCatalogUpgrade(t *testing.T) {
 		hashes[profile] = digest
 	}
 	if input != "" {
-		t.Logf("verified catalog digests: baseline=%s reactions=%s notices=%s both=%s", hashes["baseline"], hashes["reactions"], hashes["notices"], hashes["both"])
+		t.Logf("verified catalog digests: baseline=%s reactions=%s notices=%s both=%s invocation=%s", hashes["baseline"], hashes["reactions"], hashes["notices"], hashes["both"], hashes["invocation"])
 	}
 }

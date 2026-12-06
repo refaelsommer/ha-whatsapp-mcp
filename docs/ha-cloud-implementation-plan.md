@@ -26,6 +26,17 @@ The nine groups contain 14 tools. The pinned native cloud harness passed on Dece
 
 Use existing account-specific authorization. Directory and archive results must respect the permitted sources. Forwarding requires both an authorized source and destination. Deletion must enforce the exact message and account rules. Adding a capability to the plan does not activate a live grant. Keep Person B's live-test waiver and explicit restrictions. Coordinate authorized Dot acceptance through the private Slack relay.
 
+## Fresh Dot migration acceptance after the active goal
+
+Start this end-to-end test only after the active goal passes. Use a new Dot with no prior conversation, saved automations or knowledge of this MCP. Give it the published onboarding guide and normal owner-assisted connection approvals. Record any undocumented step or instruction it needs.
+
+1. Capture the existing system’s automation keys, revisions, enabled states, trigger bindings, checkpoints, pending actions and current executor. Verify the backup against the source. Keep the current Dot running while the new Dot stages its restore with execution disabled.
+2. Have the new Dot connect to the shared private MCP and Slack using the guide. Verify the account-qualified tools, authenticated Slack publisher, channel and event filters. Establish or reauthorize connections through supported flows and keep credentials in secure storage.
+3. Restore all 12 automations from the MCP into the new Dot. Reopen each restored definition and compare its instructions, schedule, timezone, dependencies, account routes and checkpoint against the source. Report missing dependencies, unknown state and any manual setup.
+4. At an owner-approved handoff, stop the old executor, save final checkpoints, reconcile pending sends and Drive jobs, and transfer execution ownership. Activate each intended schedule or subscription once. Preserve a rollback path that fences the new executor before the old one resumes.
+5. Verify a real Slack event wakes the new Dot, it calls the correct shared MCP route, completes the approved action once and advances its checkpoint. Confirm a scheduled automation also runs at its intended time. Verify duplicate-event handling and observe normal authorized runs for all 12 automations, recording outcomes and unresolved branches. Use Person A for deliberate live API tests; Person B coverage may use existing authorized run history.
+6. Report end-to-end PASS only when the new Dot operates independently of the old Dot and Mac, all intended automations and connections are accounted for, and receipts, action records and checkpoints show continuity without duplicate sends. Record any unexercised branch separately. Update the onboarding guide with every correction found during the test.
+
 ## Next goal backlog
 
 Reserved for the next goal. Listing a capability here grants no live access.

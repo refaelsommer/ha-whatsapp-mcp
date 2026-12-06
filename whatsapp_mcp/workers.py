@@ -159,7 +159,11 @@ class Workers:
             accounts = self.accounts.list()
         except sqlite3.OperationalError as exc:
             # A busy registry must not tear down healthy workers and their transfers.
-            if getattr(exc, 'sqlite_errorcode', 0) & 0xff in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+            code = getattr(exc, 'sqlite_errorcode', None)
+            if code is None:  # Python before 3.11 does not expose SQLite result codes.
+                if str(exc) in ('database is locked', 'database table is locked'):
+                    return
+            elif (code & 0xff) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
                 return
             raise
         for ref, _ in accounts:

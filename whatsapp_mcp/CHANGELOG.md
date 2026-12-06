@@ -1,3 +1,7 @@
+## 0.0.30
+
+- Return observed media and Drive states with acknowledged upload progress so agents can detect interrupted deliveries.
+
 ## 0.0.29
 
 - Support a temporary reaction write scoped to one approved recipient, message and emoji.

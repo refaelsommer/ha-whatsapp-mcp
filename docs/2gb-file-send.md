@@ -185,3 +185,5 @@ For a bounded acceptance test the operator can configure notice_fixture with one
 ### Shared app storage audit
 
 Run the operator script `scripts/audit_media_payloads.py` inside the Linux app namespace with `--account person-a` (or the actual worker slot) and `--proxy-dir` for each verified proxy temporary directory accessible in that namespace. The account option checks the worker’s media-tmp directory, its Drive coordinator directory, shared temporary files and open file descriptors. The default uses the legacy layout. Missing directories or incomplete inspection produce an inconclusive result. Record the timestamp and result after delivery. Check external proxy storage and Google Drive separately.
+
+The coordinator source checks the media ledger before validating a completed Google upload. If the media job has left the receiving state, commit returns the existing job for reconciliation. An interrupted job without a receipt retains the staged file for operator review. This guard requires a worker image containing the change.

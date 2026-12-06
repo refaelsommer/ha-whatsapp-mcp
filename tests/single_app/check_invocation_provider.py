@@ -56,6 +56,18 @@ class InvocationProviderTests(unittest.TestCase):
         self.endpoint.call_tool.return_value = {'structuredContent': {'chat_jid': 'chat', 'id': 'ack', 'from_me': True}}
         self.provider = InvocationProvider(self.endpoint)
 
+    def test_reactions_require_opt_in_and_scoped_transport(self):
+        provider = InvocationProvider(self.endpoint, reactions=True)
+        provider.reaction('chat', 'source', '👀')
+        self.endpoint.call_tool.assert_not_called()
+        self.endpoint.allowed_tools.add('react')
+        self.provider.reaction('chat', 'source', '🤔')
+        self.endpoint.call_tool.assert_not_called()
+        self.endpoint.call_tool.side_effect = TimeoutError()
+        provider.reaction('chat', 'source', '✅')
+        self.endpoint.call_tool.assert_called_once_with('react', {
+            'chat_jid':'chat', 'message_id':'source', 'emoji':'✅'})
+
     def test_language_quote_and_exact_edit(self):
         self.assertEqual(self.provider.acknowledge('chat', 'he', None), 'ack')
         self.endpoint.call_tool.assert_called_with('send_message', {'recipient': 'chat', 'text': '🤖 חושב…'})

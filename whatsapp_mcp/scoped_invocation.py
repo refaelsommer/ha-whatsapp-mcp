@@ -80,7 +80,7 @@ def bind(endpoint, profile, approvals, library):
                 or (ref == 'person-b' and (rules['editable'] or not rules['quote_required']))):
             raise ValueError('Invalid invocation route')
     generation = approvals.accounts.generation(ref)
-    session = InvocationSession(library, InvocationProvider(endpoint))
+    session = InvocationSession(library, InvocationProvider(endpoint, reactions=profile.get('invocation_reactions') is True))
     uid = 63000 + SLOTS.index(ref)
     names = profile['signal']['invocation_names'].split(',')
 

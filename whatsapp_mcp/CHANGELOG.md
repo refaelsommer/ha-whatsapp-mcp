@@ -1,3 +1,7 @@
+## 0.0.49
+
+- Add optional server-managed invocation reactions through the account’s scoped reaction tool.
+
 ## 0.0.48
 
 - Report source verification and action reservation timestamps on fresh invocation starts.

@@ -7,8 +7,9 @@ MESSAGE_ID = re.compile(r'[A-Za-z0-9_-]{1,128}')
 
 
 class InvocationProvider:
-    def __init__(self, endpoint):
+    def __init__(self, endpoint, reactions=False):
         self.endpoint = endpoint
+        self.reactions = reactions
 
     def _call(self, name, arguments):
         if name not in self.endpoint.allowed_tools:
@@ -31,6 +32,17 @@ class InvocationProvider:
                 or result.get('jid') != chat or result.get('reply_chat_jid') != chat
                 or result.get('reply_id') != source_id):
             raise ValueError('Invocation send scope unverified')
+
+    def reaction(self, chat, source_id, emoji):
+        if not self.reactions or 'react' not in self.endpoint.allowed_tools:
+            return
+        if emoji not in ('👀', '🤔', '✅', '❌') or not MESSAGE_ID.fullmatch(source_id):
+            raise ValueError('Invalid invocation reaction')
+        try:
+            self._call('react', dict(chat_jid=chat, message_id=source_id, emoji=emoji))
+        except Exception:
+            # A notice has no authority over the reply. Never retry an uncertain reaction here.
+            return
 
     def typing(self, chat, on):
         self._call('typing', {'chat_jid': chat, 'on': on})

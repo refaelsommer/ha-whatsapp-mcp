@@ -109,7 +109,7 @@ class Handler(BaseHTTPRequestHandler):
         summary = ('<ul class="access-list">' + ''.join(grants) + '</ul>' if grants else
                    f'<p>{tr("This account has no access to other WhatsApp accounts.")}</p>')
         action = 'Manage permissions' if grants else 'Add permissions'
-        return (f'<section class="panel"><h2>{tr("Access to other accounts")}</h2>{summary}'
+        return (f'<section class="panel access-panel"><h2>{tr("Access to other accounts")}</h2>{summary}'
                 f'<button popovertarget="permissions">{tr(action)}</button>'
                 f'<div popover id="permissions" role="dialog" aria-labelledby="permission-title">'
                 f'<h2 id="permission-title">{escape(name)} · {tr("Account permissions")}</h2>'

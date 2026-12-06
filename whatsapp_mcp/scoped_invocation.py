@@ -31,8 +31,8 @@ finish_schema['oneOf'] = [{'required':['text']}, {'required':['cancel']}]
 
 
 def bind(endpoint, profile, approvals, library):
-    required = {START, FINISH, 'send_message', 'typing', 'message_context', 'check_text_send'}
-    if not required <= endpoint.allowed_tools or not profile.get('invocation_source_events'):
+    required = {START, FINISH, 'send_message', 'typing', 'message_context'}
+    if not required <= endpoint.allowed_tools or not profile.get('invocation_source_events') or profile.get('cloud_write_preflight') is not True:
         raise ValueError('Missing invocation prerequisites')
     scope = profile.get('invocation_routes')
     if not isinstance(scope, dict) or not scope:

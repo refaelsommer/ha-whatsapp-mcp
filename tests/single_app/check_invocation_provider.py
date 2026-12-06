@@ -39,7 +39,6 @@ class InvocationProviderTests(unittest.TestCase):
             self.assertEqual(provider.typing.call_count, calls)
 
     def test_preflight_rejects_incomplete_or_foreign_authorization(self):
-        self.endpoint.allowed_tools.add('check_text_send')
         value = dict(allow_send=True, recipient_allowed=True, jid='chat', reply_chat_jid='chat', reply_id='source')
         self.endpoint.call_tool.return_value = {'structuredContent':value}
         self.provider.verify_send_scope('chat','source')
@@ -69,17 +68,19 @@ class InvocationProviderTests(unittest.TestCase):
                 schema_version=1,name='Example',instructions='Reply once',accounts=[ref],
                 triggers=[],dependencies=[],routes=[],extensions={},intended_enabled=True)))
             chat = '111@g.us'
-            permitted = {'invocation_start','invocation_finish','message_context','typing','send_message','check_text_send'}
+            permitted = {'invocation_start','invocation_finish','message_context','typing','send_message'}
             def dispatch(name,args):
                 if name == 'check_text_send':
                     return {'structuredContent':dict(jid=chat,reply_chat_jid=chat,reply_id='source',allow_send=True,recipient_allowed=True)}
                 return {'structuredContent':dict(chat_jid=chat,id='sent',from_me=True)}
             send = Mock(side_effect=dispatch)
             endpoint = AccountEndpoint(ref,permitted,lambda:[],send)
-            profile = dict(invocation_source_events=True,send_recipients=[chat],signal={'invocation_names':'Example'},
+            profile = dict(cloud_write_preflight=True,invocation_source_events=True,send_recipients=[chat],signal={'invocation_names':'Example'},
                            invocation_routes={chat:dict(automation='example',editable=False,quote_required=True)})
             catalog = CloudCatalog([bind(endpoint,profile,SimpleNamespace(accounts=accounts,root=root),library)])
             self.assertEqual([t['name'] for t in catalog.list_tools()],['person_a__invocation_start','person_a__invocation_finish'])
+            with self.assertRaisesRegex(ValueError, 'unauthorized'):
+                catalog.call_tool('person_a__check_text_send', {})
             sock = Mock()
             now = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
             sock.recv.return_value = f'SOURCE1 new {now} source {chat}'.encode()

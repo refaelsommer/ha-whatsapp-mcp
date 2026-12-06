@@ -22,7 +22,11 @@ class InvocationProvider:
         """Check the recipient and source with the account worker before showing typing."""
         if not isinstance(source_id, str) or not MESSAGE_ID.fullmatch(source_id):
             raise ValueError('Invalid invocation source')
-        result = self._call('check_text_send', dict(chat_ref=chat, canonical_jid=chat, reply_to=source_id))
+        # This fixed internal call still passes through the worker's scoped transport.
+        response = self.endpoint.call_tool('check_text_send', dict(chat_ref=chat, canonical_jid=chat, reply_to=source_id))
+        if response.get('isError'):
+            raise ValueError('Invocation send scope unverified')
+        result = response.get('structuredContent') or {}
         if (result.get('allow_send') is not True or result.get('recipient_allowed') is not True
                 or result.get('jid') != chat or result.get('reply_chat_jid') != chat
                 or result.get('reply_id') != source_id):

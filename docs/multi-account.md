@@ -211,3 +211,5 @@ Open **Dot** on the accounts screen, then select **Dot connection**, **Action hi
 Use Search on the account list, invocation names, verified chat IDs, backups or history. Clear restores the full list. Select English or עברית on any main view. The choice applies to this browser, including the right-to-left layout; clearing site preferences resets it.
 
 December 6: the shared permission workflow adds one standing Write role per linked account and verified chat. Existing text-only approvals retain their original scope. Runtime discovery and live reaction delivery require separate verification.
+
+December 6: Expose a flat reaction schema backed by the existing approved-chat Write handler. Codex cloud discovery requires independent verification.

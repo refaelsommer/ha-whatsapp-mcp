@@ -1140,3 +1140,5 @@ An existing account-qualified group ID and a name-based alias can have different
 2. Resolve the exact chat and submit `{"alias":"<resolved alias>","operations":["write"]}`. If the response says pending, direct the owner to **Open Web UI → Chat permissions → Pending**. The **Approved** tab lists standing grants issued through this workflow. Its count excludes pre-existing worker permissions.
 3. If discovery omits a tool, report its exact missing name. An unavailable request tool creates no dashboard row. An operator can compare HA's ingress `/cloud-tools` with live client discovery, use **Refresh tools** in the installed plugin, then check the client again. Refresh alone does not establish visibility or grant access.
 4. Once approved, a separately requested message can be sent with `send_approved_chat_text`. A permission request or approval alone is never an instruction to send a test message. Invocation approval applies to its own workflow.
+
+For clients that do not discover the general Write tool, discover the account-qualified `react_approved_chat(alias, message_id, emoji)`. It calls the same Write handler with the same checks. Use one route only.

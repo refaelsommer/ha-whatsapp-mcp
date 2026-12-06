@@ -1,3 +1,7 @@
+## 0.0.69
+
+- Expose a flat reaction schema backed by the existing approved-chat Write handler.
+
 ## 0.0.68
 
 - Upgrade an existing approved text-only chat to Write from its dashboard card.

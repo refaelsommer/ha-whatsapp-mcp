@@ -234,6 +234,13 @@ def provision(profiles, root, ref, uid, env):
     chats = profile.get('reaction_chats', [])
     env['HA_DOT_REACTION_CHATS'] = ','.join(chats)
     env['HA_DOT_REACTION_READ'] = 'true' if chats else 'false'
+    fixture = profile.get('reaction_fixture')
+    for field in ('message_id', 'starts_at', 'expires_at'):
+        key = 'HA_DOT_REACTION_FIXTURE_' + field.upper()
+        if fixture:
+            env[key] = fixture[field]
+        else:
+            env.pop(key, None)
     recipients = profile.get('send_recipients', [])
     if recipients:
         env['WHATSAPP_MCP_ALLOW_RECIPIENTS'] = ','.join(recipients)

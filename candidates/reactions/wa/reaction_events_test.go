@@ -4,6 +4,7 @@ package wa
 import (
 	"context"
 	"fmt"
+	"github.com/StephanMeijer/whatsapp-mcp/internal/store"
 	"go.mau.fi/whatsmeow/proto/waCommon"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/proto/waHistorySync"
@@ -11,6 +12,7 @@ import (
 	"go.mau.fi/whatsmeow/types"
 	"google.golang.org/protobuf/proto"
 	"testing"
+	"time"
 )
 
 func reactionPayload(target, emoji string, at int64) *waE2E.Message {
@@ -143,5 +145,32 @@ func TestSingleAppShoppingReactionScope(t *testing.T) {
 		if err != nil || (tc.want == "" && len(rows) != 0) || (tc.want != "" && (len(rows) != 1 || rows[0].Emoji != tc.want)) {
 			t.Fatalf("unexpected reaction at step %d", i)
 		}
+	}
+}
+
+func TestReactionFixtureIngestionBoundaries(t *testing.T) {
+	begin := time.Unix(100, 0).UTC()
+	end := begin.Add(time.Hour)
+	startText, endText := begin.Format(time.RFC3339), end.Format(time.RFC3339)
+	for _, tc := range []struct {
+		name, id   string
+		now, event time.Time
+		start, end string
+		want       bool
+	}{
+		{"active", "target", begin, begin, startText, endText, true},
+		{"wrong message", "other", begin, begin, startText, endText, false},
+		{"expired", "target", end, begin, startText, endText, false},
+		{"historical replay", "target", begin, begin.Add(-time.Second), startText, endText, false},
+		{"future event", "target", begin, end, startText, endText, false},
+		{"missing deadline", "target", begin, begin, startText, "", false},
+		{"ongoing scope", "", begin, begin, "", "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := store.Reaction{MessageID: "target", EventAt: tc.event.UnixMilli()}
+			if got := withinReactionFixture(r, tc.now, tc.id, tc.start, tc.end); got != tc.want {
+				t.Fatalf("allowed=%v, want %v", got, tc.want)
+			}
+		})
 	}
 }

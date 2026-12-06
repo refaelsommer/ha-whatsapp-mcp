@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/StephanMeijer/whatsapp-mcp/internal/store"
 	"go.mau.fi/whatsmeow/proto/waWeb"
@@ -36,6 +37,19 @@ func reactionEvent(e *events.Message, canon func(types.JID) types.JID) (store.Re
 	return store.Reaction{ChatJID: chat.String(), MessageID: r.GetKey().GetID(), ReactorJID: sender.String(), Emoji: r.GetText(), EventAt: r.GetSenderTimestampMS(), EventID: e.Info.ID}, true
 }
 
+// An active fixture limits both live and history ingestion to the approved
+// message and window. Missing pieces of a configured fixture fail closed.
+func withinReactionFixture(r store.Reaction, now time.Time, id, start, end string) bool {
+	if id == "" && start == "" && end == "" {
+		return true
+	}
+	begin, errStart := time.Parse(time.RFC3339Nano, start)
+	finish, errEnd := time.Parse(time.RFC3339Nano, end)
+	event := time.UnixMilli(r.EventAt)
+	return id != "" && r.MessageID == id && errStart == nil && errEnd == nil &&
+		!now.Before(begin) && now.Before(finish) && !event.Before(begin) && event.Before(finish)
+}
+
 func (c *Client) recordReaction(ctx context.Context, r store.Reaction) {
 	if os.Getenv("HA_DOT_SINGLE_APP_ACCOUNT") != "" {
 		allowed := false
@@ -45,7 +59,8 @@ func (c *Client) recordReaction(ctx context.Context, r store.Reaction) {
 				break
 			}
 		}
-		if !allowed {
+		if !allowed || !withinReactionFixture(r, time.Now(), os.Getenv("HA_DOT_REACTION_FIXTURE_MESSAGE_ID"),
+			os.Getenv("HA_DOT_REACTION_FIXTURE_STARTS_AT"), os.Getenv("HA_DOT_REACTION_FIXTURE_EXPIRES_AT")) {
 			return
 		}
 	}

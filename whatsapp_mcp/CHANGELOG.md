@@ -1,3 +1,7 @@
+## 0.0.90
+
+Add an opt-in, independently authenticated discovery listener for hosted Grok setup.
+
 ## 0.0.89
 
 Verify and activate Grok with one Save in Settings, hide stored credential fields, and confirm revocation before switching back to Dot.

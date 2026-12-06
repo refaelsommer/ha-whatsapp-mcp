@@ -11,7 +11,7 @@ from automation_library import DefinitionError
 
 
 class CloudServer(ThreadingHTTPServer):
-    def __init__(self, port, token, catalog, requester_credentials=None):
+    def __init__(self, port, token, catalog, requester_credentials=None, *, host="127.0.0.1"):
         if not isinstance(token, str) or not token.isascii() or len(token) < 32 or any(c.isspace() for c in token):
             raise ValueError('A private tunnel credential is required')
         self.authorization = ('Bearer ' + token).encode()
@@ -32,7 +32,7 @@ class CloudServer(ThreadingHTTPServer):
             self.principals[bearer] = RequestingAccountCatalog(catalog,ref,binding['generation'])
         icon = Path(__file__).with_name('icon.png').read_bytes()
         self.icon = {'src': 'data:image/png;base64,' + b64encode(icon).decode('ascii'), 'mimeType': 'image/png'}
-        super().__init__(('127.0.0.1', port), Handler)
+        super().__init__((host, port), Handler)
 
 
 class Handler(BaseHTTPRequestHandler):

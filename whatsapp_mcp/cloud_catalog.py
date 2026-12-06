@@ -31,6 +31,21 @@ ACCOUNT_LIST = {
 }
 
 
+class DiscoveryCatalog:
+    """Hosted rehearsal principal with two metadata operations and no account tools."""
+    def __init__(self, catalog):
+        self.catalog = catalog
+
+    def list_tools(self):
+        summary = next(tool for tool in AUTOMATION_TOOLS if tool['name']=='automation_list')
+        return deepcopy([ACCOUNT_LIST, summary])
+
+    def call_tool(self, name, arguments):
+        if arguments != {} or name not in ('list_accounts','automation_list'):
+            raise ValueError('Discovery operation unavailable')
+        return self.catalog.call_tool(name, {})
+
+
 DELEGATED_READS = ('list_chats', 'search_messages', 'list_messages')
 
 

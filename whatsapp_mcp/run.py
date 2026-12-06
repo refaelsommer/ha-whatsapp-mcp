@@ -94,6 +94,18 @@ def main():
                                        shared_tunnel_runtime_key=options['codex_tunnel_runtime_key']), port=18121)
         codex_cloud = CloudServer(18121, token, CodexSends(workers, grants))
         Thread(target=codex_cloud.serve_forever, daemon=True).start()
+    discovery = None
+    discovery_key = options.get('grok_discovery_token')
+    if discovery_key:
+        from cloud_catalog import DiscoveryCatalog
+        if not cloud or not catalog.library:
+            raise ValueError('Grok discovery requires the shared catalog and library')
+        if (('Bearer '+discovery_key).encode() in cloud.principals
+                or discovery_key == options.get('codex_cloud_token')
+                or any(discovery_key == profile.get('token') for profile in profiles.values())):
+            raise ValueError('Grok discovery requires an independent credential')
+        discovery = CloudServer(18122, discovery_key, DiscoveryCatalog(catalog), host='0.0.0.0')
+        Thread(target=discovery.serve_forever, daemon=True).start()
     server.tunnel = tunnel
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -116,6 +128,9 @@ def main():
         if codex_cloud:
             codex_cloud.shutdown()
             codex_cloud.server_close()
+        if discovery:
+            discovery.shutdown()
+            discovery.server_close()
         if cloud:
             cloud.shutdown()
             cloud.server_close()

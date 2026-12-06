@@ -58,3 +58,5 @@ At app startup, HA provisions a quoted compound reply route for an exact current
 **Settings → Active responder → GrokBot → Save** verifies the webhook and activates Grok after acceptance. Confirm **Revoke** to forget the webhook and return delivery to Dot.
 
 The Grok webhook key field accepts the raw key or the copied Authorization: Bearer header. An invalid URL or key opens the settings form with a specific correction; paste both values again.
+
+A separate Grok discovery credential on internal port 18122 supports only list_accounts and automation_list. See the [hosted Grok connector guide](../docs/grok-bot-install.md).

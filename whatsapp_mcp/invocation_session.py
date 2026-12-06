@@ -131,6 +131,7 @@ class InvocationSession:
         if not isinstance(text,str) or not text.startswith('🤖') or not text[1:].strip():
             raise ValueError('Expected AI-identified final response')
         action = invocation_action_key(self.ref,generation,chat,source_id)
+        timings = {'finish_received_utc_ms': time.time_ns() // 1_000_000}
         fingerprint = sha256(text.encode()).hexdigest()
         # Revalidate the route and executor before reserving the final dispatch.
         verified = verify()
@@ -151,10 +152,12 @@ class InvocationSession:
             if state == 'preparing':
                 receipt = (self.provider.edit(chat,ack,text) if ack else
                            self.provider.send(chat,text,source_id if verified['later_message'] else quote))
+                timings['final_accepted_utc_ms'] = time.time_ns() // 1_000_000
                 with closing(self.library.accounts.connect()) as db, db:
                     db.execute("UPDATE invocation_delivery SET state='confirmed',receipt=? WHERE action=?", (receipt,action))
             saved = self.library.finish_invocation_action(key,self.ref,generation,chat,source_id,token,epoch,
                                                          {'receipt':receipt},checkpoint_revision,checkpoint)
-            return dict(receipt=receipt,**saved)
         finally:
             self.indicator.finish(chat, action)
+        timings['cleanup_completed_utc_ms'] = time.time_ns() // 1_000_000
+        return dict(receipt=receipt, timings=timings, **saved)

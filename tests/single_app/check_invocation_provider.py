@@ -92,8 +92,12 @@ class InvocationProviderTests(unittest.TestCase):
                 self.assertEqual(set(start['timings']), {'server_received_utc_ms', 'scope_verified_utc_ms', 'typing_accepted_utc_ms'})
                 self.assertLessEqual(start['timings']['scope_verified_utc_ms'], start['timings']['typing_accepted_utc_ms'])
                 final = dict(args,epoch=start['epoch'],text='🤖 Final',checkpoint_revision=0,checkpoint={'source':'source'})
-                for _ in range(2):
-                    self.assertEqual(catalog.call_tool('person_a__invocation_finish',final)['structuredContent']['receipt'],'sent')
+                for first_dispatch in (True, False):
+                    result = catalog.call_tool('person_a__invocation_finish',final)['structuredContent']
+                    self.assertEqual(result['receipt'], 'sent')
+                    timings = result['timings']
+                    self.assertEqual('final_accepted_utc_ms' in timings, first_dispatch)
+                    self.assertGreaterEqual(timings['cleanup_completed_utc_ms'], timings['finish_received_utc_ms'])
             sends = [c.args[1] for c in send.call_args_list if c.args[0]=='send_message']
             self.assertEqual(sends,[dict(recipient=chat,text='🤖 Final',reply_to='source')])
 

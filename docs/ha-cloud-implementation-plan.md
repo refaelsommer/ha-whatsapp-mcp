@@ -8874,8 +8874,9 @@ Supervisor confirmed 0.0.28 started. The shared gateway’s live catalog via adm
 
 The owner requested outgoing reactions in addition to reaction reads. Deliver account-qualified person_a__react and person_b__react in the shared plugin so an authorized agent can attach an emoji to an exact message. Preserve Unicode modifiers and sequences. Keep the target message bound to its account and chat. Reaction reads, text-send rights and a grant for another account do not authorize this write.
 
-- [ ] Implement and document the scoped write path and its discovery schema. Preserve existing recipient and operation grants. An empty emoji removes a reaction upstream; keep removal outside the add-only grant.
-- [ ] Test allowed and denied targets, account isolation and exact Unicode. Verify a real authorized reaction against the target message by readback. Keep the current live pilot read-only for reactions until its owner separately approves a bounded reaction write.
+- [x] Implement and document the scoped write path and its discovery schema. Preserve existing recipient and operation grants. An empty emoji removes a reaction upstream; keep removal outside the add-only grant.
+- [x] Exercise the scoped native reaction tool with allowed and denied targets in the local harness.
+- [ ] Verify a real authorized reaction against the target message by readback. Keep the current live pilot read-only for reactions until its owner separately approves a bounded reaction write.
 
 Repository implementation: account-local reaction_write_fixture now generates an add-only native react grant bound to one recipient, message, emoji and window. Eleven provisioning checks passed, and the native MCP harness passed eight reaction subcases across both accounts. The same source includes the paired-device-bound self_attachment_fixture for exact incoming receipts. Neither feature is activated in HA. A real reaction write still requires separate owner approval and live readback.
 

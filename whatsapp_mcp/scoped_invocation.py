@@ -9,6 +9,7 @@ import sys
 import time
 
 from accounts import SLOTS
+from worker_policy import invocation_routes
 from automation_library import FENCE, OBJECT, REVISION, invocation_action_key, tool, validate
 from cloud_catalog import AccountEndpoint
 from invocation_provider import InvocationProvider
@@ -74,7 +75,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
     required = {START, FINISH, 'send_message', 'typing', 'message_context'}
     if not required <= endpoint.allowed_tools or not profile.get('invocation_source_events') or profile.get('cloud_write_preflight') is not True:
         raise ValueError('Missing invocation prerequisites')
-    scope = profile.get('invocation_routes')
+    scope = invocation_routes(profile) if 'policy' in profile else profile.get('invocation_routes')
     if not isinstance(scope, dict) or not scope:
         raise ValueError('Explicit invocation routes required')
     ref = endpoint.ref

@@ -198,6 +198,8 @@ def configured_catalog(routes, profiles=None, approvals=None, library=None, sign
         if approvals is not None and 'url' not in route:
             from legacy_permissions import guard
             def guarded(name,args,e=endpoint):
+                if name == 'check_text_send':
+                    guard(approvals.accounts,e.ref,'send_message',{'recipient':args.get('canonical_jid')})
                 guard(approvals.accounts,e.ref,name,args)
                 return e.call_tool(name,args)
             endpoint = AccountEndpoint(endpoint.ref,endpoint.allowed_tools,endpoint.list_tools,guarded)
@@ -235,7 +237,7 @@ def configured_catalog(routes, profiles=None, approvals=None, library=None, sign
             if library is None or approvals is None or 'url' in route:
                 raise ValueError('Invocation tools require native worker and automation library')
             from scoped_invocation import bind as bind_invocation
-            endpoint = bind_invocation(endpoint, profiles[endpoint.ref], approvals, library, source_handlers)
+            endpoint = bind_invocation(endpoint, approvals.profile(endpoint.ref), approvals, library, source_handlers)
         if 'list_invocation_names' in permitted:
             if signal_lists is None or 'url' in route:
                 raise ValueError('Invocation name discovery requires a native account')

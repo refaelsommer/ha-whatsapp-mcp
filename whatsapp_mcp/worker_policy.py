@@ -164,6 +164,25 @@ def reaction_policy(profile):
     return json.dumps(manifest, separators=(',', ':'))
 
 
+def invocation_routes(profile):
+    """Use the configured responder for fresh invocations on already scoped recipients."""
+    routes = dict(profile.get('invocation_routes', {}))
+    responders = {rules.get('automation') for rules in routes.values()}
+    if len(responders) != 1 or None in responders:
+        return routes
+    approved = set(profile.get('send_recipients', []))
+    grants = json.loads(profile['policy'])['grants']
+    for operation, field in [('send_message','recipient'), ('message_context','chat_jid'), ('typing','chat_jid')]:
+        eligible = set()
+        for grant in grants:
+            if grant['tool'] == operation and grant.get('argument_scope') == 'constrained':
+                eligible.update(grant.get('arguments', {}).get(field, []))
+        approved.intersection_update(eligible)
+    for chat in approved:
+        routes.setdefault(chat, dict(automation=next(iter(responders)), editable=False, quote_required=True))
+    return routes
+
+
 def native_policy(profile):
     raw = reaction_policy(profile)
     if 'send_fixtures' in profile:
@@ -322,7 +341,7 @@ def native_policy(profile):
         raw = json.dumps(manifest, separators=(',', ':'))
     if 'invocation_routes' in profile:
         manifest = json.loads(raw)
-        routes = profile['invocation_routes']
+        routes = invocation_routes(profile)
         if not isinstance(routes, dict) or not routes or profile.get('cloud_write_preflight') is not True:
             raise ValueError('Invocation routes require native send preflight')
         grants = manifest['grants']

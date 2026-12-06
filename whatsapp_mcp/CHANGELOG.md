@@ -1,3 +1,7 @@
+## 0.0.78
+
+- Automatically route invocations in eligible private and group chats to the configured account responder.
+
 ## 0.0.77
 
 - Attach an opaque source reference to unambiguous Slack invocation signals and accept it in invocation_start. Report HA listener arrival separately from processing.

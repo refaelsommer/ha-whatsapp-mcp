@@ -106,6 +106,19 @@ class InvocationProviderTests(unittest.TestCase):
                 self.provider.verify_send_scope('chat','source')
         self.assertTrue(all(c.args[0] == 'check_text_send' for c in self.endpoint.call_tool.call_args_list))
 
+    def test_automatic_routes_require_all_existing_operations(self):
+        from worker_policy import invocation_routes
+        grants = [dict(tool=tool,argument_scope='constrained',arguments={field:chats})
+                  for tool,field,chats in [('send_message','recipient',['self','group','private','send-only']),
+                                          ('message_context','chat_jid',['group','private','read-only']),
+                                          ('typing','chat_jid',['group','private'])]]
+        profile = dict(invocation_routes={'self':dict(automation='handler',editable=True,quote_required=False)},
+                       send_recipients=['self','group','private','send-only'],policy=json.dumps({'grants':grants}))
+        routes = invocation_routes(profile)
+        self.assertEqual(set(routes),{'self','group','private'})
+        self.assertEqual(routes['private'],dict(automation='handler',editable=False,quote_required=True))
+        self.assertEqual(routes['self'],profile['invocation_routes']['self'])
+
     def test_worker_preflight_inherits_send_window_and_exact_route(self):
         import json
         from worker_policy import native_policy

@@ -225,3 +225,5 @@ Search Pending or Approved by chat, account or permission. On an approved row, s
 Dashboard lists filter as you type. Use the × inside the search field to show the full list again.
 
 Version 0.0.77 supports an optional opaque Slack event reference in invocation_start. The original marker and exact-source invocation flow remain supported. See the Dot operating guide for the request and timing fields.
+
+On an account with compound invocations enabled and one configured responder, new messages and supported edits that invoke the assistant use that responder across eligible private and group chats. Automatic routes require existing native recipient, scoped text, message-context and typing permissions; the final reply quotes the source. Source verification and current worker permissions still apply. Explicit routes retain their settings.

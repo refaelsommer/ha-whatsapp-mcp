@@ -1,5 +1,13 @@
 # Goal and implementation plan — Person A and Person B
 
+## Planned dashboard permissions for questions about another account
+
+Every account starts with an empty set of accounts it may query. In an account’s dashboard, **Add permissions** opens a dialog listing the other linked accounts. Show the direction explicitly (“This account may read information from…”), support both granting and revoking, and persist the selection against both account generations. Deleting or relinking either account invalidates the old grant. No reciprocal or transitive grants. Treat “full access” here as information access. Sending, editing, deleting, managing approvals, credentials and automation-library data are outside this grant.
+
+The shared cloud listener authenticates one connector identity. An account prefix selects a destination; it cannot attest which account received a person's question. Before enabling this control, bind each WhatsApp-originated agent run to an authenticated source event and a short-lived account-scoped execution credential. Its tool environment must exclude unrestricted shared credentials, including indirect automation dispatch. Check the current directional grant on every delegated read and preserve the destination's existing chat, operation and history restrictions. Keep independently owner-authorized scheduled cross-account workflows separately scoped. Durable grants belong to the HA owner dashboard, never to model-supplied request fields.
+
+Acceptance requires server-side denial by default, A-to-B success after an explicit grant, reverse and third-account denial, immediate revocation, slot reuse isolation, denied writes, and denial of direct target-tool bypass from the restricted execution environment. Exercise these cases with synthetic accounts before a Person A live test. The dashboard control and runtime enforcement are pending.
+ 
 ## December 6 deployment and self-chat observation
 
 Home Assistant installed 0.0.41 with backup enabled and reported the app started. The release rechecks interrupted Drive jobs for a confirmed delivery receipt before deleting staged files. The interrupted 5 MiB demonstration still lacks a verified receipt and cleanup remains pending.

@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urlencode
 import sqlite3
 
 HE = {
+    "Existing account policy":"מדיניות החשבון הקיימת",
     'Includes messages, reactions and other supported chat writes, including edits and deletions where allowed.':'כולל הודעות, תגובות ופעולות כתיבה נתמכות נוספות, לרבות עריכה ומחיקה כאשר הן מותרות.',
     'Grant Write permission':'הענקת הרשאת כתיבה',
     'Previous decisions':'החלטות קודמות','No requests are waiting for your approval.':'אין בקשות הממתינות לאישורך.',

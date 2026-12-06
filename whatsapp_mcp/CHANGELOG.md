@@ -1,3 +1,7 @@
+## 0.0.73
+
+- Show earlier chat-specific account policies and named reads in Approved, with scoped revocation.
+
 ## 0.0.72
 
 - Preserve dashboard navigation across ingress reloads and add a Refresh list control.

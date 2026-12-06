@@ -195,6 +195,12 @@ def configured_catalog(routes, profiles=None, approvals=None, library=None, sign
         addresses.add(address)
         tokens.add(client.token)
         endpoint = client.endpoint(route['ref'], permitted)
+        if approvals is not None and 'url' not in route:
+            from legacy_permissions import guard
+            def guarded(name,args,e=endpoint):
+                guard(approvals.accounts,e.ref,name,args)
+                return e.call_tool(name,args)
+            endpoint = AccountEndpoint(endpoint.ref,endpoint.allowed_tools,endpoint.list_tools,guarded)
         if 'approve_invoked_chat' in permitted:
             if approvals is None or 'url' in route:
                 raise ValueError('Invoked approvals require an account-local worker')

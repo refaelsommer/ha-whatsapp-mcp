@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 
+import legacy_permissions
 import read_requests
 import chat_permissions
 from accounts import SLOTS
@@ -60,6 +61,7 @@ def bind(endpoint, profile, approvals, workers=None):
     uid = 63000 + SLOTS.index(ref)
     with closing(accounts.connect()) as db, db:
         read_requests.tables(db)
+        legacy_permissions.initialize(db)
         db.execute('CREATE TABLE IF NOT EXISTS named_aliases '
                    '(account TEXT,generation TEXT,alias TEXT,jid TEXT,PRIMARY KEY(account,generation,alias))')
 
@@ -201,6 +203,9 @@ def bind(endpoint, profile, approvals, workers=None):
                           for k in ('starts_at', 'expires_at'))
             if not start <= time.time() < end:
                 return result(dict(error_code='READ_NOT_GRANTED'), True)
+            with closing(accounts.connect()) as db:
+                permitted_chats = [jid for jid in scope['chat_jid'] if not legacy_permissions.blocked(
+                    db,ref,generation,'list_messages','chat_jid',jid)]
             if name == 'search_contacts':
                 if set(args) != {'query'} or not query.strip():
                     return result(dict(error_code='INVALID_ARGUMENT'), True)
@@ -213,7 +218,7 @@ def bind(endpoint, profile, approvals, workers=None):
                     contacts = []
                 if not isinstance(contacts, list):
                     return result(dict(error_code='CONTACT_SEARCH_UNAVAILABLE'), True)
-                permitted = set(scope['chat_jid'])
+                permitted = set(permitted_chats)
                 visible = [{k: contact[k] for k in ('jid', 'name', 'push_name') if k in contact}
                            for contact in contacts if isinstance(contact, dict)
                            and isinstance(contact.get('jid'), str) and contact['jid'] in permitted
@@ -221,7 +226,7 @@ def bind(endpoint, profile, approvals, workers=None):
                 if not current() or time.time() >= end:
                     return result(dict(error_code='READ_NOT_GRANTED'), True)
                 return result(dict(contacts=visible))
-            chats = archive(dict(operation='list_approved', permitted_jids=scope['chat_jid'], query=query, limit=limit))
+            chats = archive(dict(operation='list_approved', permitted_jids=permitted_chats, query=query, limit=limit))
             if not current() or time.time() >= end:
                 return result(dict(error_code='READ_NOT_GRANTED'), True)
             return result(dict(chats=chats))
@@ -262,6 +267,8 @@ def bind(endpoint, profile, approvals, workers=None):
         with closing(accounts.connect()) as db:
             row = db.execute('SELECT jid FROM named_aliases WHERE account=? AND generation=? AND alias=?',
                              (ref,generation,alias)).fetchone()
+            if legacy_permissions.blocked(db,ref,generation,"named archive read","alias",alias):
+                grant = None
             dynamic = read_requests.active(db,ref,generation,alias)
             standing = shared and chat_permissions.state(db,(ref,generation,alias),'read') == 'approved'
         if standing:
@@ -280,6 +287,10 @@ def bind(endpoint, profile, approvals, workers=None):
         messages=archive(dict(operation='read',jid=row[0],since=grant['since'],until=grant['until'],limit=limit))
         if not current() or time.time()>=grant['expires_at']:
             return result(dict(error_code='READ_NOT_GRANTED'),True)
+        if not standing and not dynamic:
+            with closing(accounts.connect()) as db:
+                if legacy_permissions.blocked(db,ref,generation,"named archive read","alias",alias):
+                    return result(dict(error_code='READ_NOT_GRANTED'),True)
         if standing:
             with closing(accounts.connect()) as db:
                 if chat_permissions.state(db,(ref,generation,alias),'read') != 'approved':

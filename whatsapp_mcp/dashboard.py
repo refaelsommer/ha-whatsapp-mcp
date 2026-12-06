@@ -220,9 +220,8 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             navigation = ''.join(f'<a href="?tab={k}" aria-current="{str(k==tab).lower()}">{tr(v)}</a>'
                                  for k,v in tabs.items())
             if tab == 'reads':
-                import read_requests
                 from chat_permissions import panel as shared_panel
-                body = shared_panel(self.server,tr,self.params.get("view"),"?tab=reads&amp;") + read_requests.panel(self.server)
+                body = shared_panel(self.server,tr,self.params.get("view"),"?tab=reads&amp;")
             elif tab == 'invokers':
                 body = views.invocation_people(self.server,self.params,tr)
             elif tab == 'history':
@@ -333,7 +332,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         signals = self.path.startswith('/signals/')
         backup = self.path.startswith("/backup-delete/")
         permissions = self.path.startswith('/permissions/')
-        if not permissions and not backup and self.path not in ('/accounts','/revoke-invoker','/confirm-invoker','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade') and not deleting and not approving and not signals:
+        if not permissions and not backup and self.path not in ('/accounts','/revoke-invoker','/confirm-invoker','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
             return self.reply(404, 'Unknown operation')
         try:
             size = int(self.headers.get('Content-Length', '0'))
@@ -346,7 +345,11 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                         or not hmac.compare_digest(form['token'][0].encode(),self.server.form_token.encode())):
                     return self.reply(403,'Invalid permission request')
                 try:
-                    decide(self.server.accounts,form['grant'][0],self.path.removeprefix('/chat-access-'))
+                    if self.path == '/chat-access-revoke-policy':
+                        from legacy_permissions import revoke
+                        revoke(self.server,form['grant'][0])
+                    else:
+                        decide(self.server.accounts,form['grant'][0],self.path.removeprefix('/chat-access-'))
                 except ValueError:
                     return self.reply(409,'Request unavailable')
                 self.send_response(303)

@@ -2,6 +2,8 @@
 from contextlib import closing
 from html import escape
 import secrets
+import legacy_permissions
+import read_requests
 
 OPERATIONS = ('read', 'write', 'send_text')
 LABELS = {'read': 'Read recent messages', 'write': 'Write', 'send_text': 'Send text messages'}
@@ -9,6 +11,8 @@ LABELS = {'read': 'Read recent messages', 'write': 'Write', 'send_text': 'Send t
 
 def initialize(accounts):
     with closing(accounts.connect()) as db, db:
+        legacy_permissions.initialize(db)
+        read_requests.tables(db)
         db.execute('DROP TABLE IF EXISTS dot_tokens')
         db.execute('''CREATE TABLE IF NOT EXISTS shared_chat_permissions (
             id TEXT PRIMARY KEY, account TEXT, generation TEXT REFERENCES accounts(request_key) ON DELETE CASCADE, alias TEXT, label TEXT,
@@ -71,7 +75,9 @@ def panel(server, tr, selected='pending', base='?'):
             JOIN accounts a ON a.ref=p.account AND a.request_key=p.generation
             WHERE a.ref NOT IN (SELECT ref FROM deleting)
             ORDER BY CASE state WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END, updated DESC''').fetchall()
-    tabs = ''.join(f'<a href="{base}view={state}" aria-current="{str(selected==state).lower()}">{tr(state.capitalize())} ({sum(row[4]==state for row in rows)})</a>'
+    legacy = legacy_permissions.inventory(server)
+    named_cards, named_counts = read_requests.panel(server, selected)
+    tabs = ''.join(f'<a href="{base}view={state}" aria-current="{str(selected==state).lower()}">{tr(state.capitalize())} ({sum(row[4]==state for row in rows) + named_counts[state] + (len(legacy) if state=="approved" else 0)})</a>'
                    for state in ('pending','approved'))
     cards = []
     previous = []
@@ -89,6 +95,14 @@ def panel(server, tr, selected='pending', base='?'):
         section = previous if status in ('declined','revoked') else cards
         section.append(f'<article class="panel"><h2>{escape(label)}</h2><p>{escape(account)} · {tr("Shared connection · Dot and Codex")}</p>'
                      f'<strong>{tr(LABELS[operation])}</strong>{detail}<p>{tr(status.capitalize())}</p>{buttons}</article>')
+    if selected == 'approved':
+        for key,(scope,account,label) in sorted(legacy.items(),key=lambda item:(item[1][1],item[1][2],item[1][0])):
+            cards.append(f'<article class="panel"><h2>{escape(label)}</h2><p>{escape(account)} · {tr("Existing account policy")}</p>'
+                         f'<strong>{escape(scope[2])}</strong> · {escape(scope[3])}'
+                         f'<details><summary>{tr("Revoke")}</summary><form method="post" action="chat-access-revoke-policy">'
+                         f'<input type="hidden" name="grant" value="{key}"><input type="hidden" name="token" value="{escape(server.form_token)}">'
+                         f'<button>{tr("Confirm revocation")}</button></form></details></article>')
+    cards.extend(named_cards)
     empty = ('No requests are waiting for your approval.' if selected=='pending'
              else 'No shared chat permissions have been approved here yet.')
     content = ''.join(cards) or f'<p class="permission-empty">{tr(empty)}</p>'

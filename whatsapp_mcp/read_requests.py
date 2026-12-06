@@ -99,18 +99,22 @@ def active(db,ref,generation,alias):
     return row
 
 
-def panel(server):
+def panel(server, selected=None):
     with closing(server.accounts.connect()) as db:
         tables(db)
         rows=db.execute('SELECT r.id,a.name,r.label,r.alias,r.since,r.until,r.expires,r.quota,r.remaining,r.state,r.created '
             'FROM named_read_requests r JOIN accounts a ON a.ref=r.account AND a.request_key=r.generation '
-            "WHERE r.state IN ('pending','approved') AND r.expires>unixepoch() "
+            "WHERE r.state IN ('pending','approved') AND r.expires>unixepoch() AND r.remaining>0 "
             'AND a.ref NOT IN (SELECT ref FROM deleting) ORDER BY r.created DESC').fetchall()
-        standing=db.execute('SELECT s.source_id,a.name,s.label,s.lookback,s.quota FROM named_read_standing s JOIN accounts a ON a.ref=s.account AND a.request_key=s.generation').fetchall()
+        standing=db.execute('SELECT s.source_id,a.name,s.label,s.lookback,s.quota FROM named_read_standing s JOIN accounts a ON a.ref=s.account AND a.request_key=s.generation AND s.account NOT IN (SELECT ref FROM deleting)').fetchall()
     def utc(v):
         return datetime.fromtimestamp(v,timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')
+    counts = {state: sum(row[9] == state for row in rows) for state in ("pending","approved")}
+    counts["approved"] += len(standing)
     blocks=[]
     for key,account,label,alias,start,end,expiry,quota,remaining,state,created in rows:
+        if selected and state != selected:
+            continue
         def button(action,title):
             return (f'<form method="post" action="named-read-{action}"><input type="hidden" name="grant" value="{escape(key)}">'
                     f'<input type="hidden" name="token" value="{escape(server.form_token)}"><button>{title}</button></form>')
@@ -119,9 +123,11 @@ def panel(server):
             f'<p>{remaining} of {quota} messages available · {escape(state)}</p>'
             +(button('approve','Approve once')+button('standing',f'Allow future reads for this chat · look back up to {created-start} seconds · {quota} messages per 24 hours') if state=='pending' else '')
             +button('revoke','Decline' if state=='pending' else 'Revoke read access')+'</article>')
-    for key,account,label,lookback,quota in standing:
+    for key,account,label,lookback,quota in standing if selected != 'pending' else []:
         blocks.append(f'<article class="panel"><h2>{escape(label)}</h2><p>{escape(account)} · Standing read access for the shared connection. '
             f'Lookback {lookback} seconds · {quota} messages per rolling 24 hours</p>'
             f'<form method="post" action="named-read-stop"><input type="hidden" name="grant" value="{escape(key)}">'
             f'<input type="hidden" name="token" value="{escape(server.form_token)}"><button>Revoke standing access</button></form></article>')
+    if selected:
+        return blocks, counts
     return ''.join(blocks) or '<p>No pending or active named-chat read requests.</p>'

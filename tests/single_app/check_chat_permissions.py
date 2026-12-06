@@ -15,6 +15,30 @@ from named_chats import bind, RESOLVE, STATUS
 
 
 class SharedPermissions(unittest.TestCase):
+    def test_existing_policy_inventory_and_revocation(self):
+        import json
+        from legacy_permissions import inventory, revoke, guard
+        with TemporaryDirectory() as directory:
+            accounts = Accounts(Path(directory))
+            ref = accounts.add('Example','generation')
+            grants.initialize(accounts)
+            operation = dict(tool='send_message', argument_scope='constrained',
+                starts_at='2020-01-01T00:00:00Z',expires_at='2099-01-01T00:00:00Z',
+                arguments={'recipient':['1@g.us','2@g.us']})
+            profile = {'policy':json.dumps({'grants':[operation]})}
+            approvals = SimpleNamespace(profile=lambda r:profile)
+            server = SimpleNamespace(accounts=accounts,workers=SimpleNamespace(approvals=approvals),
+                catalog=SimpleNamespace(endpoints={ref:SimpleNamespace(allowed_tools={'send_message'})}))
+            entries = inventory(server)
+            self.assertEqual(len(entries),2)
+            key = next(k for k,v in entries.items() if v[0][-1]=='1@g.us')
+            revoke(server,key)
+            self.assertEqual(len(inventory(server)),1)
+            with self.assertRaises(ValueError):
+                guard(accounts,ref,'send_message',{'recipient':'1@g.us'})
+            guard(accounts,ref,'send_message',{'recipient':'2@g.us'})
+            guard(accounts,ref,'list_messages',{'chat_jid':'1@g.us'})
+
     def test_shared_grant_lifecycle(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)

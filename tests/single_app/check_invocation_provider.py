@@ -124,7 +124,11 @@ class InvocationProviderTests(unittest.TestCase):
                 self.assertEqual([call.args[0] for call in send.call_args_list],['message_context','check_text_send'])
                 library.call('automation_action',dict(action,operation='complete',evidence={
                     'original_acceptance':'unknown','later_cleanup':'confirmed in fixture'}))
+                library.call('automation_lease', dict(key='example', operation='release',
+                             executor_token=args['executor_token'], epoch=lease['epoch']))
+                args['epoch'] = 0
                 start = catalog.call_tool('person_a__invocation_start',dict(args,language='en'))['structuredContent']
+                self.assertGreater(start['epoch'], lease['epoch'])
                 self.assertIsNone(start['ack'])
                 self.assertEqual(set(start['timings']), {'server_received_utc_ms', 'scope_verified_utc_ms', 'typing_accepted_utc_ms'})
                 self.assertLessEqual(start['timings']['scope_verified_utc_ms'], start['timings']['typing_accepted_utc_ms'])

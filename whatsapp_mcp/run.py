@@ -113,7 +113,12 @@ def main():
             from grok_trial import GrokTrial, KEY
             from worker_policy import invocation_routes
             profile = workers.approvals.profile('person-a')
-            chat = profile.get('self_attachment_fixture',{}).get('chat_jid')
+            import subprocess
+            import sys
+            identity = subprocess.run([sys.executable,'-I',str(Path(__file__).with_name('worker_entry.py').resolve()),'--paired-self'],
+                                      cwd=storage/'person-a',user=63000,group=63000,extra_groups=[],
+                                      capture_output=True,text=True,timeout=8)
+            chat = identity.stdout.strip() if identity.returncode == 0 else None
             if chat and invocation_routes(profile).get(chat,{}).get('automation') == KEY:
                 discovery.extra_principal = (verifier.read_text().strip(), GrokTrial(catalog, chat, accounts.generation('person-a')))
         Thread(target=discovery.serve_forever, daemon=True).start()

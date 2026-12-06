@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 
-def verify_self_fixture(database, expected):
+def paired_self(database):
     # Run under the isolated worker UID. Only the paired device identity is needed.
     with sqlite3.connect(database.as_uri() + '?mode=ro', uri=True) as db:
         db.execute('PRAGMA trusted_schema=OFF')
@@ -17,11 +17,20 @@ def verify_self_fixture(database, expected):
     if len(devices) != 1 or not isinstance(devices[0][0], str):
         raise ValueError('Expected one paired device')
     jid = re.fullmatch(r'([0-9]+)(?::[0-9]+)?@s\.whatsapp\.net', devices[0][0])
-    if not jid or jid[1] + '@s.whatsapp.net' != expected:
+    if not jid:
+        raise ValueError('Invalid paired device identity')
+    return jid[1] + '@s.whatsapp.net'
+
+
+def verify_self_fixture(database, expected):
+    if paired_self(database) != expected:
         raise ValueError('Self fixture does not match paired device')
 
 
 def main():
+    if sys.argv[1:] == ['--paired-self']:
+        print(paired_self(Path('whatsapp.db').resolve()))
+        return
     if sys.argv[1:] == ['--check-unpaired']:
         import sqlite3
         if not Path('whatsapp.db').exists():

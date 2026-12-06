@@ -6,17 +6,23 @@ One Home Assistant app manages up to ten isolated WhatsApp accounts. The two mig
 
 ## Start here for Dot and other AI agents
 
-Use the shared private plugin from the agent’s cloud runtime. Select the account-qualified tool for the intended account, inspect its current schema, and check the applicable grant before acting. This route works with the Mac off. A new agent can follow the links below in order.
+### 1. Recover a new Dot or AI agent on an existing HA system
 
-| Task | Where to start |
-| --- | --- |
-| Install the HA app, open the dashboard, link accounts and configure the shared connection | [HA app documentation](whatsapp_mcp/DOCS.md) · [Multi-account architecture and migration](docs/multi-account.md) |
-| Connect a fresh agent, discover tools and select the correct account | [First connection](docs/dot-operating-guide.md#first-connection-from-a-new-dot) · [Complete operating guide](docs/dot-operating-guide.md) |
-| Set up Slack so a verified event wakes the agent | [End-to-end Slack setup](docs/dot-slack-trigger-setup.md) |
-| Resolve an invocation alias and obtain the appropriate chat approval | [Invocation routing and approval](docs/auto-chat-aliases.md) · [Account-specific operating rules](docs/dot-operating-guide.md) |
-| Send a file, follow the Drive job, verify delivery and check cleanup | [File transfer procedure and measured limits](docs/2gb-file-send.md) · [Operating guide](docs/dot-operating-guide.md) |
-| Save definitions and checkpoints, restore schedules and prevent duplicate sends | [Automation backup and restore](docs/dot-automation-library.md) · [Fresh Dot migration acceptance](docs/ha-cloud-implementation-plan.md#fresh-dot-migration-acceptance-after-the-active-goal) |
-| Look up upstream schemas, compare supported capabilities and check live acceptance | [Tool reference](docs/pinned-tool-reference.md) · [Capability inventory](docs/cloud-capability-parity.md) · [Current implementation plan](docs/ha-cloud-implementation-plan.md) |
+1. Connect the new agent’s cloud runtime to the existing shared private WhatsApp MCP plugin. Have the owner authorize the new agent or workspace where required. Discover the live tools and verify the account-qualified routes and automation library. Keep the existing HA app, paired accounts and tunnel in place. [First connection](docs/dot-operating-guide.md#first-connection-from-a-new-dot)
+2. Call `automation_list`. Read each saved definition, checkpoint and action record with the backup API. Verify revisions and digests, run restore validation, and identify missing dependencies or unknown cursors. Restore each automation into the new agent **disabled**. If its scheduler cannot create disabled entries, stage them offline. [Backup API and restore procedure](docs/dot-automation-library.md)
+3. Reauthorize the new agent’s Slack and other required connectors. Match the saved workspace, channel, verified publisher and event filters. Prepare subscriptions and verify transport with a harmless signal while restored WhatsApp actions are disabled. HA keeps its publisher credentials. [Slack trigger runbook](docs/dot-slack-trigger-setup.md)
+4. At the owner-approved handoff, stop the old executor, reconcile pending actions, copy the final checkpoints and transfer the leases. Verify the new executor owns each lease before enabling its schedules and subscriptions. An unknown outcome needs reconciliation before another send. [Executor handoff](docs/dot-automation-library.md#restore-rehearsal-and-handoff)
+5. Observe a normal scheduled run and a Slack-triggered run. Verify the intended account, action outcome and checkpoint advancement, then track each restored automation through normal execution. Save future definition changes and checkpoint every run. [Fresh-agent acceptance checklist](docs/ha-cloud-implementation-plan.md#fresh-dot-migration-acceptance-after-the-active-goal)
+
+### 2. Full starter installation on a new HA system
+
+1. In Home Assistant, open **Settings → Apps → App store → Repositories**, add this repository, install **WhatsApp MCP**, start the app and select **Open Web UI**. [HA app guide](whatsapp_mcp/DOCS.md)
+2. Add each account in the dashboard and scan its QR code from WhatsApp’s **Linked devices** screen. Verify the account identity, then configure its invocation names, approved chats and intended operations. [Account dashboard](docs/multi-account.md) · [Invocation aliases and approval](docs/auto-chat-aliases.md)
+3. Configure the shared secure tunnel and private plugin, authorize the agent, and discover the account-qualified tools from its cloud runtime. Verify the intended account’s connection. [Connection setup](docs/dot-operating-guide.md#first-connection-from-a-new-dot) · [HA configuration](whatsapp_mcp/DOCS.md)
+4. For event-driven automations, configure the HA Slack publisher and the agent’s receiving subscription, then verify a harmless wake. For large files, configure private Drive staging and validate a small transfer and cleanup first. [Slack setup](docs/dot-slack-trigger-setup.md) · [Drive file transfers](docs/2gb-file-send.md)
+5. Enable the automation library, create the intended automations and save their definitions and checkpoints. Verify backup readback and create an encrypted HA app backup. If importing an existing library, follow the recovery checklist above before enabling restored schedules. [Automation library](docs/dot-automation-library.md)
+
+For day-to-day use, consult the [operating guide](docs/dot-operating-guide.md), [tool schemas](docs/pinned-tool-reference.md), [capability inventory](docs/cloud-capability-parity.md) and [current implementation plan](docs/ha-cloud-implementation-plan.md).
 
 ### Deployment and acceptance
 

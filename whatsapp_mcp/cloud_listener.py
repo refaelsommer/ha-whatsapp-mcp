@@ -84,6 +84,14 @@ class Handler(BaseHTTPRequestHandler):
         except DefinitionError as exc:
             return error(-32602, str(exc))
         except ValueError as exc:
+            if (method == 'tools/call' and isinstance(params.get('name'), str)
+                    and params['name'].endswith(('__invocation_start', '__invocation_finish'))
+                    and str(exc) in {'Fresh invocation unavailable', 'Fresh invocation source unavailable',
+                                     'Invocation archive unavailable', 'Unverified invocation',
+                                     'Invocation send scope unverified', 'Expired or stale executor',
+                                     'Reconcile outstanding action first', 'Checkpoint changed',
+                                     'Invocation unavailable or requires reconciliation'}):
+                return error(-32602, str(exc))
             if params.get('name') == 'automation_save' and str(exc) in {
                 'Invalid account binding','Route outside declared accounts','Invalid automation definition',
                 'Invalid automation key','Invalid automation arguments','Record too large','Use a private HA credential binding',

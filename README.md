@@ -8,6 +8,8 @@ Open **WhatsApp MCP → Open Web UI → Dot** for connection details, automation
 
 ## Start here for Dot and other AI agents
 
+For Grok Bot, follow the [separate webhook and MCP installation guide](docs/grok-bot-install.md). It covers a Slack-free setup and identifies the required HA integration.
+
 ### 1. Recover a new Dot or AI agent on an existing HA system
 
 For a rehearsal, leave the original Dot running and stop after step 3. Keep the target’s operational schedules and handlers disabled. If the target cannot access the existing private plugin without replacing the production tunnel, stop and report the setup dependency. [Different-account and workspace setup](docs/cloud-account-migration.md#connect-a-target-workspace)

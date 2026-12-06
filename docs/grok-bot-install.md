@@ -1,0 +1,48 @@
+# Connect Grok Bot to WhatsApp MCP without Slack
+
+Use this guide for a hosted **Grok Bot routine** and the existing Home Assistant app. You can rehearse the webhook and MCP connection independently while Dot continues running. As of HA app 0.0.81, the app publishes invocation wakes to Slack. Direct Grok publishing and a Grok-reachable MCP connection have **not been deployed or live-tested by this project**. Steps 1 and 2 describe Grok setup. Step 3 describes the remaining HA integration.
+
+| Direction | Purpose | Credential held by |
+| --- | --- | --- |
+| HA → Grok routine webhook | Wake the responder with the next queued event reference | HA holds the routine URL and webhook bearer key |
+| Grok → HA MCP endpoint | Verify the source, answer in the right chat, checkpoint and release | Grok connector holds its separately authorized MCP credential |
+
+The webhook alone can wake Grok. Replying needs the return connection. Both legs can run with the Mac off.
+
+## 1. Verify a harmless Grok webhook
+
+Ask Grok Bot: **“Create a routine with a webhook trigger and no schedule. For a connectivity check, report the supplied test ID in this Bot chat and take no external action.”** Open the routine’s Webhook section and copy the POST URL and bearer key into your sender’s secret storage. Keep them out of prompts, logs and Git. Send one request from an authorized HTTPS client:
+
+```http
+POST <routine webhook URL>
+Authorization: Bearer <routine webhook key>
+Content-Type: application/json
+
+{"kind":"connectivity_check","test_id":"grok-ha-check-001"}
+```
+
+Verify the exact test ID in the target Bot’s run history. HTTP 200 indicates acceptance; a filter can still prevent execution. If no run appears, check the routine filter, paused status, current key and rate limits. [Grok Bot routine triggers](https://docs.grok.com/grok-bot/routine-triggers)
+
+## 2. Connect Grok to the existing MCP
+
+1. Have the operator supply a Grok-reachable HTTPS MCP endpoint backed by the HA listener and a credential authorized for the intended tools. The existing ChatGPT private plugin registration does not provide that URL to another provider. The listener binds to loopback in the HA app container. Provision an authenticated tunnel or gateway with an upstream that can actually reach that loopback listener. Keep the HA dashboard, Supervisor and worker ports private. Verify the expected credential scope before giving a hosted Bot access.
+2. In Grok Bot desktop, open **Connect apps → Add a custom connector**, choose **Remote HTTPS**, name it **WhatsApp MCP**, and enter the authorized URL ending in `/mcp`. In the connector’s private header settings, configure `Authorization: Bearer <MCP credential>`. Attach the connector to the Bot and check the tools available in the routine’s own execution context. [Grok Bot connector setup](https://docs.grok.com/grok-bot/computer-and-apps) · [Supported transports and authentication](https://docs.grok.com/grok-bot/mcp)
+3. Start with MCP initialization and tool discovery. For a shared catalog, call `list_accounts({})` and verify the account prefixes. Check for the exact account’s invocation start/finish and the library operations needed to read checkpoints and release leases. A restricted account credential can expose fewer tools. If a required tool is missing, record the gap; do not substitute a more privileged credential automatically. If discovery fails, check HTTPS reachability, the exact path and bearer authentication. Verify actual Grok/HA protocol compatibility before enabling writes.
+
+## 3. Connect the HA queue to the routine
+
+**Implementation prerequisite.** The shipped Slack publisher accepts a Slack bot configuration or a Slack webhook. Pasting a Grok URL into its Slack field will not work. A direct publisher must dispatch the same durable FIFO head to the configured Grok routine over HTTPS, using the routine's bearer header. Use one active operational destination per responder. An example proposed request body is:
+
+```json
+{"kind":"whatsapp_invocation","account_ref":"person-a","event_ref":"0123456789abcdef0123456789abcdef"}
+```
+
+Use a fresh HA-issued reference for real calls. Keep message contents, raw chat IDs and credentials out of the wake body. A successful POST must not complete or remove the queue entry. On a timeout or repeated wake, retain the same reference and rely on HA’s existing reservation and receipt checks. Test queue recovery and expiry before enabling production delivery. [Shared queue contract](dot-operating-guide.md#simultaneous-invocations-and-queued-slack-wakes)
+
+## 4. Rehearse restoration, then hand off
+
+Use the read-only backup and disabled-restore procedure to map account bindings and connector dependencies. Translate Slack-based WhatsApp wake subscriptions into the dedicated webhook routine. Preserve unrelated Slack-dependent tasks separately. Check each schedule’s timezone, cadence, enabled state and Grok routine limits. Report any behavior that cannot be reproduced. Keep the existing executor active during rehearsal. [Automation restore procedure](dot-automation-library.md#restore-rehearsal-and-handoff)
+
+At owner-approved cutover, drain and reconcile the old responder, save final checkpoints, verify its lease release and switch the operational wake destination. Enable one Grok responder. For each trusted fresh event, call the same account’s `invocation_start` using its exact reference and epoch zero. Use the returned private token and epoch for finish or cancellation and lease release. Verify `expires=0`. Follow the existing quote rules and record one AI-identified final reply. [Responder contract](dot-operating-guide.md#combined-invocation-handling)
+
+**Acceptance:** With the Mac off, verify one authorized invocation from wake to WhatsApp receipt, correct chat and required quote, saved checkpoint and released lease. Then send two distinct requests before the first finishes and verify one reply per source in FIFO order. To roll back, stop Grok dispatch, reconcile in-flight actions, and restore the previous wake destination and single executor. Record transport, discovery, restore and live delivery as separate results.

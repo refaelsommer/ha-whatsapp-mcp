@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urlencode
 import sqlite3
 
 HE = {
+    'Approve invocation access':'אישור הרשאת הפעלה',
     'Who can invoke Dot':'מי יכול להפעיל את Dot','Search people or groups':'חיפוש אנשים או קבוצות',
     'Revoke access':'ביטול הרשאה','Confirm revocation':'אישור ביטול ההרשאה',
     'No group invocation permissions.':'אין הרשאות להפעלת Dot בקבוצות.',
@@ -104,6 +105,17 @@ def history(server, params, tr):
 
 def invocation_people(server, params, tr):
     rows = []
+    with closing(server.accounts.connect()) as db:
+        pending = db.execute('SELECT r.id,a.name,r.group_name,r.participant_name,r.action,r.participant FROM '
+            'invocation_permission_requests r JOIN accounts a ON a.request_key=r.generation WHERE '
+            'r.expires>unixepoch() AND a.ref NOT IN (SELECT ref FROM deleting) ORDER BY r.expires').fetchall()
+    for request, account, group, person, action, identity in pending:
+        if matches(params.get('q',''),account,group,person,identity):
+            label = 'Approve invocation access' if action=='grant' else 'Confirm revocation'
+            rows.append(f'<article><h3>{escape(person)}</h3><p>{escape(identity)} · {escape(group)} · {escape(account)}</p>'
+                        f'<form method="post" action="confirm-invoker"><input type="hidden" name="grant" value="{escape(request)}">'
+                        f'<input type="hidden" name="token" value="{escape(server.form_token,quote=True)}">'
+                        f'<button>{tr(label)}</button></form></article>')
     for grant_id, account, group, person in server.accounts.invocation_participants():
         if not matches(params.get('q', ''), account, group, person):
             continue

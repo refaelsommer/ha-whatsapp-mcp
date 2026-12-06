@@ -45,17 +45,22 @@ class InvocationSourceSocket:
                        'source_time TEXT, observed INTEGER, PRIMARY KEY '
                        '(account,generation,chat,message_id,kind,source_time))')
 
+            db.execute('CREATE TABLE IF NOT EXISTS participant_sources (account TEXT,generation TEXT,chat TEXT,'
+                       'message_id TEXT,kind TEXT,source_time TEXT,grant_id TEXT,'
+                       'PRIMARY KEY(account,generation,chat,message_id,kind,source_time))')
+
     def recv(self, size):
         data = self.sock.recv(size + 1)
         if len(data) > size:
             return b''
-        if not data.startswith(b'SOURCE1 '):
+        if not data.startswith((b'SOURCE1 ', b'SOURCE2 ')):
             return data
-        match = re.fullmatch(rb'SOURCE1 (new|edit) ([0-9T:.Z-]{20,35}) ([A-Za-z0-9_-]{1,128}) '
-                             rb'([0-9]+(?:-[0-9]+)?@(?:s\.whatsapp\.net|g\.us))', data)
-        if not match:
+        delegated = data.startswith(b'SOURCE2 ')
+        match = re.fullmatch(rb'SOURCE[12] (new|edit) ([0-9T:.Z-]{20,35}) ([A-Za-z0-9_-]{1,128}) '
+                             rb'([0-9]+(?:-[0-9]+)?@(?:s\.whatsapp\.net|g\.us))(?: ([0-9]+@(?:lid|s\.whatsapp\.net)))?', data)
+        if not match or delegated != bool(match.group(5)):
             return b''
-        kind, stamp, message_id, chat = (part.decode('ascii') for part in match.groups())
+        kind, stamp, message_id, chat = (part.decode('ascii') for part in match.groups()[:4])
         now = int(datetime.now(timezone.utc).timestamp())
         try:
             source = datetime.fromisoformat(stamp.replace('Z', '+00:00'))
@@ -65,6 +70,18 @@ class InvocationSourceSocket:
             return b''
         try:
             with closing(self.accounts.connect()) as db, db:
+                db.execute('BEGIN IMMEDIATE')
+                if delegated:
+                    actor = match.group(5).decode('ascii')
+                    grant = db.execute('SELECT p.id FROM invocation_participants p JOIN accounts a '
+                        'ON a.request_key=p.generation WHERE p.generation=? AND a.ref=? AND p.chat=? '
+                        'AND p.participant=? AND a.ref NOT IN (SELECT ref FROM deleting)',
+                        (self.generation,self.ref,chat,actor)).fetchone()
+                    if not grant or not chat.endswith('@g.us'):
+                        return b''
+                    db.execute('DELETE FROM participant_sources WHERE unixepoch(source_time) < unixepoch()-600')
+                    db.execute('INSERT OR IGNORE INTO participant_sources VALUES (?,?,?,?,?,?,?)',
+                        (self.ref,self.generation,chat,message_id,kind,stamp,grant[0]))
                 db.execute('DELETE FROM invocation_sources WHERE observed < ?', (now - 600,))
                 db.execute('INSERT OR IGNORE INTO invocation_sources '
                            'SELECT ref, request_key, ?, ?, ?, ?, ? FROM accounts '
@@ -72,7 +89,8 @@ class InvocationSourceSocket:
                            (chat, message_id, kind, stamp, now, self.ref, self.generation))
         except sqlite3.Error:
             print('Invocation source recording unavailable', flush=True)
-        return b''
+            return b''
+        return ('INVOKE:' + chat).encode('ascii') if delegated else b''
 
     def settimeout(self, timeout):
         self.sock.settimeout(timeout)

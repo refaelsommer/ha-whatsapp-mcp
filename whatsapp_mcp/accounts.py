@@ -2,6 +2,7 @@
 from contextlib import closing
 from pathlib import Path
 import sqlite3
+import secrets
 
 SLOTS = tuple('person-' + key for key in 'abcdefghij')
 
@@ -28,6 +29,43 @@ class Accounts:
                 id TEXT PRIMARY KEY, generation TEXT NOT NULL REFERENCES accounts(request_key) ON DELETE CASCADE,
                 chat TEXT NOT NULL, participant TEXT NOT NULL, group_name TEXT NOT NULL,
                 participant_name TEXT NOT NULL, UNIQUE(generation,chat,participant))""")
+
+            db.execute("""CREATE TABLE IF NOT EXISTS invocation_permission_requests (
+                id TEXT PRIMARY KEY,generation TEXT NOT NULL REFERENCES accounts(request_key) ON DELETE CASCADE,
+                chat TEXT NOT NULL,participant TEXT NOT NULL,group_name TEXT NOT NULL,participant_name TEXT NOT NULL,
+                action TEXT NOT NULL,prior TEXT,expires INTEGER NOT NULL,
+                UNIQUE(generation,chat,participant,action))""")
+
+    def request_participant(self, ref, generation, chat, participant, group_name, participant_name, action):
+        with closing(self.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            if db.execute('SELECT request_key FROM accounts WHERE ref=? AND ref NOT IN (SELECT ref FROM deleting)',
+                          (ref,)).fetchone() != (generation,):
+                raise ValueError('Account unavailable')
+            existing = db.execute('SELECT id FROM invocation_participants WHERE generation=? AND chat=? AND participant=?',
+                                  (generation,chat,participant)).fetchone()
+            if (action == 'grant') == bool(existing):
+                return 'granted' if existing else 'revoked'
+            db.execute('DELETE FROM invocation_permission_requests WHERE expires<=unixepoch()')
+            db.execute('INSERT OR IGNORE INTO invocation_permission_requests VALUES (?,?,?,?,?,?,?,?,unixepoch()+600)',
+                       (secrets.token_hex(16),generation,chat,participant,group_name,participant_name,
+                        action,existing[0] if existing else None))
+            return 'awaiting_owner'
+
+    def confirm_participant(self, request):
+        with closing(self.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute("""SELECT r.generation,r.chat,r.participant,r.group_name,r.participant_name,r.action,r.prior
+                FROM invocation_permission_requests r JOIN accounts a ON a.request_key=r.generation WHERE r.id=?
+                AND r.expires>unixepoch() AND a.ref NOT IN (SELECT ref FROM deleting)""",(request,)).fetchone()
+            if not row:
+                raise ValueError('Request expired')
+            if row[5]=='grant':
+                db.execute('INSERT OR IGNORE INTO invocation_participants VALUES (?,?,?,?,?,?)',
+                           (secrets.token_hex(16),*row[:5]))
+            else:
+                db.execute('DELETE FROM invocation_participants WHERE id=?',(row[6],))
+            db.execute('DELETE FROM invocation_permission_requests WHERE generation=? AND chat=? AND participant=?',row[:3])
 
     def invocation_participants(self):
         with closing(self.connect()) as db:

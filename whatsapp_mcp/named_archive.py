@@ -18,9 +18,9 @@ def query(db, args):
             "WHERE later.chat_jid=m.chat_jid AND (later.timestamp>m.timestamp OR "
             "(later.timestamp=m.timestamp AND later.seq>m.seq)) AND later.deleted=0 "
             "AND (later.expires_at=0 OR later.expires_at>unixepoch())) "
-            "FROM messages AS m WHERE chat_jid=? AND message_id=? AND from_me=1 AND forwarded=0 "
+            "FROM messages AS m WHERE chat_jid=? AND message_id=? AND from_me=? AND (? IS NULL OR sender_jid=?) AND forwarded=0 "
             "AND deleted=0 AND (expires_at=0 OR expires_at>unixepoch())",
-            (args['jid'], args['message_id'])).fetchone()
+            (args['jid'], args['message_id'],int('participant' not in args),args.get('participant'),args.get('participant'))).fetchone()
         if not row:
             return {'verified': False}
         text, timestamp, edited_at, later = row

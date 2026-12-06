@@ -38,6 +38,14 @@ finish_schema['properties']['cancel'] = {'type':'boolean', 'enum':[True]}
 # call() enforces the exclusive choice before opening the archive or dispatching.
 
 
+PARTICIPANT_TOOL = dict(name='manage_invocation_permission',
+    description='Request owner confirmation in HA to grant or revoke invocation by one group participant.',
+    inputSchema=dict(type='object',required=['action','chat_jid','participant_jid'],additionalProperties=False,
+        properties=dict(action=dict(type='string',enum=['grant','revoke']),
+                        chat_jid=dict(type='string',pattern=r'^[0-9]+(-[0-9]+)?@g\.us$'),
+                        participant_jid=dict(type='string',pattern=r'^[0-9]+@(lid|s\.whatsapp\.net)$'))))
+
+
 def bind(endpoint, profile, approvals, library):
     required = {START, FINISH, 'send_message', 'typing', 'message_context'}
     if not required <= endpoint.allowed_tools or not profile.get('invocation_source_events') or profile.get('cloud_write_preflight') is not True:
@@ -60,6 +68,26 @@ def bind(endpoint, profile, approvals, library):
     names = profile['signal']['invocation_names'].split(',')
 
     def call(name,args):
+        if name == PARTICIPANT_TOOL['name'] and name in endpoint.allowed_tools:
+            validate(args,PARTICIPANT_TOOL['inputSchema'],'participant permission')
+            group_id, person = args['chat_jid'], args['participant_jid']
+            if group_id not in scope:
+                raise ValueError('Invocation group unavailable')
+            group_name, person_name = group_id, person
+            if args['action'] == 'grant':
+                if 'group_info' not in endpoint.allowed_tools:
+                    raise ValueError('Scoped group roster unavailable')
+                result = endpoint.call_tool('group_info', {'chat_jid':group_id})
+                group = result.get('structuredContent',{}).get('group',{})
+                members = [m for m in group.get('members',[]) if m.get('jid') == person]
+                if result.get('isError') or group.get('jid') != group_id or len(members) != 1:
+                    raise ValueError('Group participant unavailable')
+                group_name = group.get('name') or group_id
+                person_name = members[0].get('name') or person
+            status = approvals.accounts.request_participant(ref,generation,group_id,person,
+                                                            group_name,person_name,args['action'])
+            value = dict(status=status)
+            return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
         if name not in (START,FINISH,PERMISSIONS):
             return endpoint.call_tool(name,args)
         schema = (PERMISSION_TOOL if name == PERMISSIONS else TOOLS[0 if name == START else 1])['inputSchema']
@@ -81,7 +109,9 @@ def bind(endpoint, profile, approvals, library):
                     AND r.owner=? AND s.ref NOT IN (SELECT ref FROM deleting)
                 """, (ref,generation,action,rules['automation'],args['epoch'],
                       sha256(args['executor_token'].encode()).hexdigest())).fetchone()
-                if not active:
+                participant_source = db.execute('SELECT 1 FROM participant_sources WHERE '
+                    'account=? AND generation=? AND chat=? AND message_id=?',(ref,generation,chat,mid)).fetchone()
+                if not active or participant_source:
                     raise ValueError('Active requesting account required')
                 rows = db.execute("""
                     SELECT t.ref,t.name,coalesce(p.role,'none') FROM accounts t
@@ -111,18 +141,30 @@ def bind(endpoint, profile, approvals, library):
         if not event:
             raise ValueError('Fresh invocation unavailable')
         def verify():
+            with closing(approvals.accounts.connect()) as db:
+                delegated = db.execute('SELECT g.participant FROM participant_sources s '
+                    'LEFT JOIN invocation_participants g ON g.id=s.grant_id AND g.generation=s.generation AND g.chat=s.chat '
+                    'WHERE s.account=? AND s.generation=? AND s.chat=? AND s.message_id=? AND s.kind=? AND s.source_time=?',
+                    (ref,generation,chat,mid,*event[:2])).fetchone()
+                if delegated and not delegated[0]:
+                    return {'verified':False}
             response = endpoint.call_tool('message_context',dict(chat_jid=chat,message_id=mid,before=0,after=0))
             if response.get('isError'):
                 return {'verified': False}
             request = dict(operation='verify_invocation',kind=event[0],source_seconds=event[2],
                            jid=chat,message_id=mid,names=names)
+            if delegated:
+                request['participant'] = delegated[0]
             proc = subprocess.run([sys.executable,'-I',str(Path(__file__).with_name('named_archive.py').resolve())],
                                   cwd=approvals.root/'workers'/ref,user=uid,group=uid,extra_groups=[],
                                   input=json.dumps(request),capture_output=True,text=True,timeout=10,
                                   env={'PATH':'/usr/bin:/bin'})
             if proc.returncode:
                 raise ValueError('Invocation archive unavailable')
-            return json.loads(proc.stdout)
+            verified = json.loads(proc.stdout)
+            if delegated:
+                verified['later_message'] = True  # Always quote the group participant's source.
+            return verified
         if name == START:
             value = session.start(*target,event[:2],args['executor_token'],args['epoch'],args['language'],
                                   rules['editable'],rules['quote_required'],verify)
@@ -130,4 +172,4 @@ def bind(endpoint, profile, approvals, library):
             value = session.finish(*target,args['executor_token'],args['epoch'],args['text'],
                                    args['checkpoint_revision'],args['checkpoint'],verify)
         return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
-    return AccountEndpoint(ref,endpoint.allowed_tools,lambda:[*endpoint.list_tools(),*TOOLS,PERMISSION_TOOL],call)
+    return AccountEndpoint(ref,endpoint.allowed_tools,lambda:[*endpoint.list_tools(),*TOOLS,PERMISSION_TOOL,PARTICIPANT_TOOL],call)

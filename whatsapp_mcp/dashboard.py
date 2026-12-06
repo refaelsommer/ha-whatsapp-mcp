@@ -308,18 +308,24 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         signals = self.path.startswith('/signals/')
         backup = self.path.startswith("/backup-delete/")
         permissions = self.path.startswith('/permissions/')
-        if not permissions and not backup and self.path not in ('/accounts','/revoke-invoker') and not deleting and not approving and not signals:
+        if not permissions and not backup and self.path not in ('/accounts','/revoke-invoker','/confirm-invoker') and not deleting and not approving and not signals:
             return self.reply(404, 'Unknown operation')
         try:
             size = int(self.headers.get('Content-Length', '0'))
             if not 0 < size <= 2048 or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
                 return self.reply(400, 'Invalid account form')
             form = parse_qs(self.rfile.read(size).decode(), strict_parsing=True, max_num_fields=4)
-            if self.path == '/revoke-invoker':
+            if self.path in ('/revoke-invoker','/confirm-invoker'):
                 if (set(form) != {'token','grant'} or any(len(v) != 1 for v in form.values())
                         or not hmac.compare_digest(form['token'][0].encode(), self.server.form_token.encode())):
                     return self.reply(403, 'Invalid revocation request')
-                self.server.accounts.revoke_participant(form['grant'][0])
+                if self.path == '/confirm-invoker':
+                    try:
+                        self.server.accounts.confirm_participant(form['grant'][0])
+                    except ValueError:
+                        return self.reply(409, 'Request expired')
+                else:
+                    self.server.accounts.revoke_participant(form['grant'][0])
                 self.send_response(303)
                 self.send_header('Location', 'dot?tab=invokers')
                 self.end_headers()

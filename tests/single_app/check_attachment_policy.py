@@ -62,6 +62,20 @@ class AttachmentPolicy(unittest.TestCase):
             with self.assertRaises(ValueError):
                 compile_fixture(dict(fixture, **change))
 
+    def test_archive_queries_preserve_source_limits_and_require_chat(self):
+        search = dict(chat_jid=['one'], limit=[5], query=['meeting'])
+        recent = dict(chat_jid=['one','two'], limit=[5], since=['2026-12-05T12:00:00Z'],
+                      until=['2026-12-05T13:00:00Z'], include_from_me=[False])
+        def compile_queries(**queries):
+            return json.loads(native_policy(dict(self.profile, archive_queries=queries)))['grants']
+        grants = compile_queries(search_messages=search, recent_messages=recent)
+        self.assertEqual([g['arguments'] for g in grants[1:]], [search,recent])
+        for change in ({'chat_jid':['foreign']}, {'limit':[50]}, {'query':['']}):
+            with self.assertRaises(ValueError):
+                compile_queries(search_messages=dict(search, **change))
+        with self.assertRaises(ValueError):
+            compile_queries(recent_messages=dict(recent, since=recent['until']))
+
     def test_paired_fixtures_keep_one_chat_and_one_window(self):
         fixture = dict(chat_jid='one', message_ids=['photo','audio'], starts_at='2026-12-06T00:01:00Z',
                        expires_at='2026-12-06T00:30:00Z')

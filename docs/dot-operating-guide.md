@@ -1012,3 +1012,13 @@ destination in its send allowlist. The test window is at most one hour.
 After the account-qualified `forward_message` route is enabled and discovered,
 supply exactly the three approved identifiers. Reconcile an uncertain send
 before trying again. The fixture does not provide exactly-once delivery.
+
+### Native archive query scopes
+
+The optional worker profile field `archive_queries` maps `search_messages` and/or
+`recent_messages` to their allowed arguments. Each argument has a list of permitted
+values. Both require an explicit `chat_jid` and `limit` from the account's constrained
+archive grant. Search requires approved nonempty `query` values. Recent reads
+require one exact timezone-aware `since` and `until` and an explicitly permitted
+boolean `include_from_me`. Each native call addresses one chat. A client may query
+multiple separately approved sources within its task purpose and overall read budget.

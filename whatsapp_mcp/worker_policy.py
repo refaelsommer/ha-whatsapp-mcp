@@ -23,7 +23,7 @@ def parse_profiles(raw):
     for ref, profile in profiles.items():
         if (not isinstance(profile, dict) or not {'token', 'policy'} <= profile.keys()
                 or profile.keys() - {'token', 'policy', 'reaction_chats', 'send_recipients', 'signal', 'media',
-                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats', 'attachment_fixture', 'self_attachment_fixture', 'reaction_fixture', 'reaction_write_fixture', 'named_read_grants', 'notice_edit_key', 'notice_fixture', 'reaction_reads', 'poll_results_fixture', 'forward_fixture'}):
+                                     'cloud_read_identity', 'cloud_write_preflight', 'attachment_chats', 'attachment_fixture', 'self_attachment_fixture', 'reaction_fixture', 'reaction_write_fixture', 'named_read_grants', 'notice_edit_key', 'notice_fixture', 'reaction_reads', 'poll_results_fixture', 'forward_fixture', 'archive_queries'}):
             raise ValueError('Invalid worker policy fields')
         token, policy = profile['token'], profile['policy']
         if (not isinstance(token, str) or not re.fullmatch('[A-Za-z0-9_-]{32,512}', token)
@@ -166,6 +166,37 @@ def reaction_policy(profile):
 
 def native_policy(profile):
     raw = reaction_policy(profile)
+    if 'archive_queries' in profile:
+        manifest = json.loads(raw)
+        requests = profile['archive_queries']
+        if not isinstance(requests, dict) or not requests or requests.keys() - {'search_messages', 'recent_messages'}:
+            raise ValueError('Expected explicit archive query grants')
+        sources = [g for g in manifest['grants'] if g['tool'] == 'list_messages']
+        if len(sources) != 1 or sources[0].get('argument_scope') != 'constrained' or set(sources[0].get('arguments', {})) != {'chat_jid', 'limit'}:
+            raise ValueError('Archive queries require a bounded archive source')
+        scope = sources[0]['arguments']
+        for tool, arguments in requests.items():
+            fields = {'chat_jid', 'limit', 'query'} if tool == 'search_messages' else {'chat_jid', 'limit', 'since', 'until', 'include_from_me'}
+            if not isinstance(arguments, dict) or set(arguments) != fields or any(
+                    not isinstance(values, list) or not 1 <= len(values) <= 256 for values in arguments.values()):
+                raise ValueError('Expected exact archive query arguments')
+            if (not all(isinstance(jid, str) and jid in scope['chat_jid'] for jid in arguments['chat_jid'])
+                    or not all(type(n) is int and n > 0 and n in scope['limit'] for n in arguments['limit'])
+                    or any(g['tool'] == tool for g in manifest['grants'])):
+                raise ValueError('Archive query exceeds account scope')
+            if tool == 'search_messages':
+                if not all(isinstance(q, str) and q.strip() and len(q) <= 256 for q in arguments['query']):
+                    raise ValueError('Expected nonempty search terms')
+            else:
+                if any(type(value) is not bool for value in arguments['include_from_me']):
+                    raise ValueError('Expected explicit sender scope')
+                if len(arguments['since']) != 1 or len(arguments['until']) != 1:
+                    raise ValueError('Expected one exact archive window')
+                stamps = [datetime.fromisoformat(arguments[k][0].replace('Z', '+00:00')) for k in ('since', 'until')]
+                if any(t.utcoffset() is None for t in stamps) or stamps[0] >= stamps[1]:
+                    raise ValueError('Invalid archive time window')
+            manifest['grants'].append(dict(sources[0], tool=tool, arguments=arguments))
+        raw = json.dumps(manifest, separators=(',', ':'))
     if 'poll_results_fixture' in profile:
         fixture = profile['poll_results_fixture']
         if not isinstance(fixture, dict) or set(fixture) != {'chat_jid', 'message_id', 'starts_at', 'expires_at'}:

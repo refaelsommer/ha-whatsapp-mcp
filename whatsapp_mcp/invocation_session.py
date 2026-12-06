@@ -1,10 +1,57 @@
 """Durable invocation delivery state, owned by the shared app."""
 from contextlib import closing
 from hashlib import sha256
+from threading import Event, Lock, Thread
 import time
 
 from automation_library import invocation_action_key
 from invocation_provider import THINKING
+
+
+class InvocationTyping:
+    """Refresh only while the exact preparation remains owned and authorized."""
+    def __init__(self, provider, interval=4, lifetime=90):
+        self.provider = provider
+        self.interval = interval
+        self.lifetime = lifetime
+        self.lock = Lock()
+        self.active = {}
+
+    def start(self, chat, action, valid):
+        stop = Event()
+        deadline = time.monotonic() + self.lifetime
+        with self.lock:
+            previous = self.active.get(chat)
+            if previous:
+                previous[1].set()
+            self.active[chat] = (action, stop)
+            try:
+                self.provider.typing(chat, True)
+            except Exception:
+                self.active.pop(chat, None)
+                try:
+                    self.provider.typing(chat, False)
+                finally:
+                    raise
+        def refresh():
+            try:
+                while not stop.wait(min(self.interval, max(0, deadline - time.monotonic()))):
+                    with self.lock:
+                        if (self.active.get(chat) != (action, stop) or time.monotonic() >= deadline
+                                or not valid()):
+                            break
+                        self.provider.typing(chat, True)
+            finally:
+                self.finish(chat, action)
+        Thread(target=refresh, daemon=True).start()
+
+    def finish(self, chat, action):
+        with self.lock:
+            current = self.active.get(chat)
+            if current and current[0] == action:
+                current[1].set()
+                del self.active[chat]
+                self.provider.typing(chat, False)
 
 
 class InvocationSession:
@@ -12,6 +59,7 @@ class InvocationSession:
         self.library = library
         self.provider = provider
         self.ref = provider.endpoint.ref
+        self.indicator = InvocationTyping(provider)
         with closing(library.accounts.connect()) as db, db:
             db.execute("""CREATE TABLE IF NOT EXISTS invocation_delivery (
                 action TEXT PRIMARY KEY, automation TEXT, epoch INTEGER, state TEXT,
@@ -39,13 +87,22 @@ class InvocationSession:
                                  (action,key,epoch)).fetchone()
                 return dict(action=action,epoch=epoch,state=row[0] if row else 'reconcile',ack=row[1] if row else None)
         try:
-            self.provider.typing(chat, True)
+            def still_owned():
+                with closing(self.library.accounts.connect()) as db:
+                    active = db.execute(
+                        "SELECT 1 FROM automation_runtime r JOIN invocation_delivery d ON d.automation=r.key "
+                        "JOIN accounts a ON a.ref=? AND a.request_key=? WHERE r.key=? AND d.action=? "
+                        "AND d.state IN ('starting','preparing') AND r.epoch=? AND r.expires>unixepoch() "
+                        "AND r.owner=? AND NOT EXISTS(SELECT 1 FROM deleting WHERE ref=a.ref)",
+                        (self.ref,generation,key,action,epoch,sha256(token.encode()).hexdigest())).fetchone()
+                return bool(active) and verify()['verified']
+            self.indicator.start(chat, action, still_owned)
             ack = self.provider.acknowledge(chat, language, quote) if editable else None
             with closing(self.library.accounts.connect()) as db, db:
                 db.execute("UPDATE invocation_delivery SET state='preparing',ack=? WHERE action=?", (ack,action))
             return dict(action=action,epoch=epoch,state='preparing',ack=ack,accepted_at_ms=time.time_ns()//1000000)
         except Exception:
-            self.provider.typing(chat, False)
+            self.indicator.finish(chat, action)
             raise
 
     def finish(self, key, generation, chat, source_id, token, epoch, text, checkpoint_revision,
@@ -79,4 +136,4 @@ class InvocationSession:
                                                          {'receipt':receipt},checkpoint_revision,checkpoint)
             return dict(receipt=receipt,**saved)
         finally:
-            self.provider.typing(chat, False)
+            self.indicator.finish(chat, action)

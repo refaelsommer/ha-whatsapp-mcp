@@ -23,6 +23,21 @@ class InvocationProviderTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.provider.edit('chat', 'ack', '🤖 Answer')
 
+    def test_refresh_stops_on_lease_loss_and_deadline(self):
+        from threading import Event
+        from invocation_session import InvocationTyping
+        for lifetime, valid in [(1, False), (0.02, True)]:
+            stopped = Event()
+            provider = Mock()
+            provider.typing.side_effect = lambda chat,on: None if on else stopped.set()
+            indicator = InvocationTyping(provider,interval=0.005,lifetime=lifetime)
+            indicator.start('chat','action',lambda:valid)
+            self.assertTrue(stopped.wait(1))
+            self.assertEqual(provider.typing.call_args.args, ('chat',False))
+            calls = provider.typing.call_count
+            indicator.finish('chat','action')
+            self.assertEqual(provider.typing.call_count, calls)
+
     def test_denied_uncertain_and_foreign_receipts(self):
         self.endpoint.allowed_tools.remove('edit_message')
         with self.assertRaises(ValueError):

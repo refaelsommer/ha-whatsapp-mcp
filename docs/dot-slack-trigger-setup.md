@@ -4,7 +4,7 @@ The installation has two connections. **Slack wakes Dot** when the Raspberry Pi 
 
 ## 1. Connect the shared WhatsApp plugin
 
-In the target ChatGPT workspace, connect the private plugin backed by the HA app’s shared tunnel. Discover the account-qualified tools. Record which WhatsApp account each route represents and which operations the owner has authorized. The migrated installation uses the plugin named **Person A Connectivity Pilot** for both accounts. A fresh workspace needs its own authorized connection. [Workspace setup](cloud-account-migration.md) · [Account and tool guide](dot-operating-guide.md#first-connection-from-a-new-dot)
+In the target ChatGPT workspace, connect the private plugin backed by the HA app’s shared tunnel. Discover the account-qualified tools. Record which WhatsApp account each route represents and which operations the owner has authorized. The migrated installation uses the plugin named **WhatsApp MCP Connectivity** for both accounts. A fresh workspace needs its own authorized connection. [Workspace setup](cloud-account-migration.md) · [Account and tool guide](dot-operating-guide.md#first-connection-from-a-new-dot)
 
 ## 2. Configure the HA publisher
 

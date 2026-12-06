@@ -10,6 +10,8 @@ Open **WhatsApp MCP → Open Web UI → Dot** for connection details, automation
 
 ### 1. Recover a new Dot or AI agent on an existing HA system
 
+For a rehearsal, leave the original Dot running and stop after step 3. Keep the target’s operational schedules and handlers disabled. If the target cannot access the existing private plugin without replacing the production tunnel, stop and report the setup dependency. [Different-account and workspace setup](docs/cloud-account-migration.md#connect-a-target-workspace)
+
 For a new Dot or Codex account, follow [shared chat permissions](docs/dot-operating-guide.md#shared-chat-permissions) before restoring automations.
 
 1. In the authorized ChatGPT workspace, connect the new agent to the existing private plugin **WhatsApp MCP Connectivity**. The Home Assistant app hosts the server on the Pi. The plugin registration is private to the workspace; installing the GitHub repository in HA does not install a plugin in ChatGPT. Have the owner authorize the new agent or workspace where required. Discover the live tools, then call `list_accounts({})` to match saved account references with dashboard names and routing prefixes. Verify each required operation in the live catalog and check the automation library. Keep the existing HA app, paired accounts and tunnel in place. [First connection](docs/dot-operating-guide.md#first-connection-from-a-new-dot)

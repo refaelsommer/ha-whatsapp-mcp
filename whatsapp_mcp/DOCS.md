@@ -46,3 +46,5 @@ On an account with compound invocations enabled and one configured responder, ne
 [PDF delivery with a shared Write grant, admission errors and safe recovery](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/2gb-file-send.md#send-a-pdf-with-an-approved-chat-write-permission)
 
 [How agents handle simultaneous invocations across accounts](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/dot-operating-guide.md#simultaneous-invocations-and-queued-slack-wakes)
+
+Version 0.0.82 adds **GrokBot → Automation backups** and **Settings → Active responder**. Both responders use the same portable automation library. Dot via Slack is the default. Configure and rehearse Grok before switching live delivery. [GrokBot setup and handoff](../docs/grok-bot-install.md).

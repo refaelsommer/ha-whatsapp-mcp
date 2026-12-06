@@ -1,3 +1,7 @@
+## 0.0.82
+
+Add the GrokBot dashboard and a persistent choice of Slack or authenticated Grok routine webhook for HA wakes. Existing installations default to Dot.
+
 ## 0.0.81
 
 - Queue fresh invocations across account workers in the HA registry and wake the designated responder in acceptance order.

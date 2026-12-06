@@ -27,7 +27,7 @@ def validate_signal(config):
     if bot:
         if not bot.startswith('xoxb-') or not re.fullmatch(r'[CG][A-Z0-9]+', config.get('channel', '')):
             raise ValueError('Invalid Slack bot configuration')
-    elif not valid_webhook(config.get('webhook', '')):
+    elif config.get("webhook") and not valid_webhook(config.get('webhook', '')):
         raise ValueError('Invalid Slack webhook configuration')
     parse_watches('', json.dumps(config.get('watches', {})))
 
@@ -146,7 +146,7 @@ class InvocationSourceSocket:
 
 
 class SignalPublisher:
-    def __init__(self, config, slot, uid, source_binding=None):
+    def __init__(self, config, slot, uid, source_binding=None, routing=None):
         from slack_signal import run
         self.stop = Event()
         self.path = Path(slot) / 'dot-events.sock'
@@ -163,7 +163,7 @@ class SignalPublisher:
                 with sock:
                     run('', config.get('webhook', ''), '', self.stop, config.get('bot_token', ''),
                         config.get('channel', ''), json.dumps(config.get('watches', {})), receiver,
-                        config['label'], self.path.parent / 'slack-watch-chats.json', (uid, uid))
+                        config['label'], self.path.parent / 'slack-watch-chats.json', (uid, uid), routing=routing)
             self.thread = Thread(target=publish, daemon=True)
             self.thread.start()
         except BaseException:

@@ -14,6 +14,7 @@ from worker_http import WorkerConnection
 
 from concurrent.futures import ThreadPoolExecutor
 from accounts import SLOTS
+import responder
 import backup_dashboard
 import dashboard_views as views
 
@@ -73,7 +74,7 @@ class Handler(BaseHTTPRequestHandler):
             data = data[:main] + views.controls(self.path, self.params, lang) + data[main:]
             route = self.path.partition('?')[0].lstrip('/')
             if status == 200 and self.command == 'GET' and (
-                    route in ('', 'settings', 'dot') or route in {f'setup/{ref}' for ref in SLOTS}):
+                    route in ('', 'settings', 'dot', 'grok') or route in {f'setup/{ref}' for ref in SLOTS}):
                 script_nonce = script_nonce or secrets.token_urlsafe(16)
                 query = views.urlencode(self.params)
                 refresh_url = './' + route.rsplit('/', 1)[-1] + ('?' + query if query else ('' if route else '?home=1'))
@@ -216,10 +217,14 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             panel = shared_panel(self.server, tr, self.params.get("view"),query=self.params.get("q",""))
             return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                 f'<title>{tr("Chat permissions")} · WhatsApp MCP</title>{THEME}<main class="chat-permissions">'
-                f'<h1>{tr("Chat permissions")}</h1>{panel}</main></html>')
-        if path == '/dot':
-            tab = self.params.get('tab','history')
+                f'<h1>{tr("Settings")}</h1>{responder.panel(self.server,tr)}<h2>{tr("Chat permissions")}</h2>{panel}</main></html>')
+        if path in ('/dot','/grok'):
+            grok = path == '/grok'
+            name = 'GrokBot' if grok else 'Dot'
+            tab = self.params.get('tab','backups' if grok else 'history')
             tabs = {'history':'Action history','backups':'Automation backups','invokers':'Who can invoke Dot','reads':'Chat permissions'}
+            if grok:
+                tabs = {k:tabs[k] for k in ('backups','history')}
             if tab not in tabs:
                 tab = 'history'
             navigation = ''.join(f'<a href="?tab={k}" aria-current="{str(k==tab).lower()}">{tr(v)}</a>'
@@ -232,15 +237,18 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             elif tab == 'history':
                 body = views.history(self.server,self.params,tr)
             else:
-                body = backup_dashboard.panel(self.server,self.params,tr)
+                body = backup_dashboard.panel(self.server,self.params,tr, grok=grok)
             metrics = [('Shared tunnel', self.server.tunnel.status() if self.server.tunnel else 'Disabled'),
                        ('Shared plugin', 'Configured' if self.server.catalog else 'Disabled'),
                        ('Automation library','Configured' if getattr(self.server,'library',None) else 'Disabled')]
+            if grok:
+                mode,url,_ = responder.settings(self.server.accounts)
+                metrics = [('Active responder','GrokBot' if mode=='grok' else 'Dot'),('Webhook','Configured' if url else 'Not configured'),metrics[-1]]
             connection = '<dl class="metrics">'+''.join(f'<div><dt>{tr(label)}</dt><dd>{tr(value)}</dd></div>'
                                                    for label,value in metrics)+'</dl>'
-            connection += '<p class="note">'+tr('These indicators describe the server configuration. A successful call from Dot verifies cloud access.')+'</p>'
+            if not grok: connection += '<p class="note">'+tr('These indicators describe the server configuration. A successful call from Dot verifies cloud access.')+'</p>'
             return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-                              f'<title>Dot · WhatsApp MCP</title>{THEME}<main class="dot-dashboard"><h1>Dot</h1>'
+                              f'<title>{name} · WhatsApp MCP</title>{THEME}<main class="dot-dashboard"><h1>{name}</h1>'
                               f'{connection}<nav class="segments">{navigation}</nav>{body}</main></html>')
         if path == '/':
             accounts = self.server.accounts.list()
@@ -266,7 +274,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
 <input type="hidden" name="request" value="{secrets.token_hex(16)}"><button>＋ {tr("Add account")}</button></form></section>'''
             return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{tr("WhatsApp accounts")}</title>
-{THEME}<main><header><img src="icon.png" alt="" width="52" height="52"><h1>{tr("WhatsApp accounts")}</h1><a class="open dot-entry" href="dot">Dot</a><a class="open settings-entry" href="settings"><svg class="settings-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M19.43 12.98a7.8 7.8 0 0 0 0-1.96l2.11-1.65-2-3.46-2.49 1a7.5 7.5 0 0 0-1.7-.98L15 3.27h-4l-.38 2.66a7.5 7.5 0 0 0-1.69.98l-2.49-1-2 3.46 2.11 1.65a7.8 7.8 0 0 0 0 1.96l-2.11 1.65 2 3.46 2.49-1a7.5 7.5 0 0 0 1.69.98l.38 2.66h4l.35-2.66a7.5 7.5 0 0 0 1.7-.98l2.49 1 2-3.46zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg> {tr("Chat permissions")}</a></header>
+{THEME}<main><header><img src="icon.png" alt="" width="52" height="52"><h1>{tr("WhatsApp accounts")}</h1><a class="open dot-entry" href="dot">Dot</a><a class="open" href="grok">GrokBot</a><a class="open settings-entry" href="settings"><svg class="settings-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M19.43 12.98a7.8 7.8 0 0 0 0-1.96l2.11-1.65-2-3.46-2.49 1a7.5 7.5 0 0 0-1.7-.98L15 3.27h-4l-.38 2.66a7.5 7.5 0 0 0-1.69.98l-2.49-1-2 3.46 2.11 1.65a7.8 7.8 0 0 0 0 1.96l-2.11 1.65 2 3.46 2.49-1a7.5 7.5 0 0 0 1.69.98l.38 2.66h4l.35-2.66a7.5 7.5 0 0 0 1.7-.98l2.49 1 2-3.46zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg> {tr("Settings")}</a></header>
 <dl class="metrics"><div><dt>{tr("Dashboard")}</dt><dd>{tr("Running")}</dd></div><div><dt>{tr("Shared tunnel")}</dt><dd>{tr(self.server.tunnel.status() if self.server.tunnel else "Disabled")}</dd></div><div><dt>{tr("Account slots")}</dt><dd>{len(accounts)} / {len(SLOTS)}</dd></div></dl>
 <section class="panel"><h2>{tr("Accounts")}</h2>{views.search('Search accounts',self.params,tr)}{''.join(rows) or '<p>'+tr('No matches.' if accounts else 'No accounts added yet.')+'</p>'}</section>{form}</main></html>''')
         if path.startswith('/delete/'):
@@ -337,13 +345,25 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         signals = self.path.startswith('/signals/')
         backup = self.path.startswith("/backup-delete/")
         permissions = self.path.startswith('/permissions/')
-        if not permissions and not backup and self.path not in ('/accounts','/revoke-invoker','/confirm-invoker','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
+        if not permissions and not backup and self.path not in ('/responder','/accounts','/revoke-invoker','/confirm-invoker','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
             return self.reply(404, 'Unknown operation')
         try:
             size = int(self.headers.get('Content-Length', '0'))
             if not 0 < size <= 2048 or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
                 return self.reply(400, 'Invalid account form')
             form = parse_qs(self.rfile.read(size).decode(), strict_parsing=True, max_num_fields=4)
+            if self.path == '/responder':
+                if (form.keys() - {'mode','url','secret','token'} or any(len(v)!=1 for v in form.values())
+                        or not hmac.compare_digest(form.get('token',[''])[0].encode(),self.server.form_token.encode())):
+                    return self.reply(403,'Invalid settings form')
+                try:
+                    responder.save(self.server.accounts,form.get('mode',[''])[0],form.get('url',[''])[0],form.get('secret',[''])[0])
+                except ValueError:
+                    return self.reply(400,'Check the responder selection, routine HTTPS URL and bearer key.')
+                self.send_response(303)
+                self.send_header('Location','settings')
+                self.end_headers()
+                return
             if self.path.startswith('/chat-access-'):
                 from chat_permissions import decide
                 if (set(form) != {'token','grant'} or any(len(v)!=1 for v in form.values())

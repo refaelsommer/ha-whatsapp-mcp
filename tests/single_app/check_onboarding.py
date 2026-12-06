@@ -53,6 +53,41 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert ('../pair/person-c' in page) == (state == 'Awaiting QR scan')
                 assert ('http-equiv="refresh"' in page) == (state != 'Logged in')
         assert 'href="dot"' in request('GET','/')[2]
+        from responder import settings, publish
+        from unittest.mock import Mock
+        assert settings(registry) == ('dot','','')
+        assert 'href="grok"' in request('GET','/')[2]
+        assert 'Shared automation backups' in request('GET','/grok')[2]
+        def configure(**fields):
+            return request('POST','/responder',urlencode(dict(token=server.form_token,**fields)))[0]
+        assert configure(mode='grok') == 400
+        assert configure(mode='dot',url='https://example.com/routine',secret='fixture') == 400
+        assert configure(mode='dot',url='https://api.grok.com/routine',secret='fixture') == 303
+        slack = Mock()
+        publish(registry,'person-a','DOT-HA-TEST',None,slack)
+        slack.assert_called_once()
+        assert configure(mode='grok') == 303
+        assert settings(Accounts(Path(tmp)))[0] == 'grok'
+        with patch('responder.HTTPSConnection') as connect:
+            conn = connect.return_value
+            conn.getresponse.return_value.status = 200
+            publish(registry,'person-a','DOT-WA-INVOKE A SELF','a'*32,slack)
+            import json
+            sent = conn.request.call_args
+            assert json.loads(sent.kwargs['body'])['event_ref'] == 'a'*32
+            assert sent.kwargs['headers']['Authorization'] == 'Bearer fixture'
+            conn.getresponse.return_value.status = 403
+            try:
+                publish(registry,'person-a','DOT-HA-TEST',None,slack)
+            except OSError:
+                pass
+            else:
+                raise AssertionError('Rejected webhook accepted')
+        slack.assert_called_once()
+        import chat_permissions
+        chat_permissions.initialize(registry)
+        assert 'fixture' not in request('GET','/settings')[2]
+        assert configure(mode='dot') == 303
         assert 'Dot automation backups' not in request('GET','/')[2]
         assert 'Test &amp; phone' not in request('GET','/?q=nomatch')[2]
         _, headers, page = request('GET','/dot?lang=he')

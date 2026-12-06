@@ -88,7 +88,7 @@ class Workers:
             publisher = self.publishers.get(ref)
             if not publisher or not publisher.thread.is_alive():
                 slot = self.storage.parent / 'account-config' / ref
-                publisher = self.publishers[ref] = SignalPublisher(signal_config, slot, uid, source_binding)
+                publisher = self.publishers[ref] = SignalPublisher(signal_config, slot, uid, source_binding, routing=(self.accounts, ref))
             env['HA_DOT_EVENT_SOCKET'] = str(publisher.path)
             env['HA_DOT_INVOCATION_NAMES'] = signal_config['invocation_names']
         launcher = Path(__file__).resolve().with_name('worker_entry.py')

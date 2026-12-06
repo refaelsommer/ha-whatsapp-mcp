@@ -17,6 +17,7 @@ class Accounts:
             db.execute('CREATE TABLE IF NOT EXISTS accounts '
                        '(ref TEXT PRIMARY KEY, name TEXT NOT NULL, request_key TEXT UNIQUE NOT NULL)')
 
+            db.execute('CREATE TABLE IF NOT EXISTS responder(id INTEGER PRIMARY KEY CHECK(id=1), mode TEXT NOT NULL,url TEXT NOT NULL,secret TEXT NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS deleting (ref TEXT PRIMARY KEY)')
 
             db.execute("CREATE TABLE IF NOT EXISTS account_permissions ("

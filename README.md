@@ -361,3 +361,5 @@ For one-time or recurring read-only approvals, see [requesting bounded access to
 Use **Chat permissions → Pending / Approved** to manage standing shared Read and Write grants. If an agent can read a group but cannot request sending access, see [read versus send permissions and missing cloud tools](docs/dot-operating-guide.md#when-reading-works-but-sending-needs-approval).
 
 [How agents handle simultaneous invocations across accounts](docs/dot-operating-guide.md#simultaneous-invocations-and-queued-slack-wakes)
+
+Version 0.0.82 adds **GrokBot → Automation backups** and **Settings → Active responder**. Both responders use the same portable automation library. Dot via Slack is the default. Configure and rehearse Grok before switching live delivery. [GrokBot setup and handoff](docs/grok-bot-install.md).

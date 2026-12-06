@@ -6,6 +6,10 @@ from urllib.parse import parse_qs, urlencode
 import sqlite3
 
 HE = {
+    'Active responder':'הסוכן הפעיל','Webhook':'Webhook','Not configured':'לא הוגדר',
+    'Routine webhook URL':'כתובת ה־Webhook של השגרה','Webhook bearer key':'מפתח ה־Webhook',
+    'Leave both fields empty to keep the saved webhook.':'השאירו את שני השדות ריקים כדי לשמור את החיבור הקיים.',
+    'Shared automation backups':'גיבויי אוטומציות משותפים','Settings':'הגדרות','GrokBot':'GrokBot',
     "Search chat permissions":"חיפוש הרשאות צ׳אט", "Revoke this permission?":"לבטל את ההרשאה הזו?",
     "Existing account policy":"מדיניות החשבון הקיימת",
     'Includes messages, reactions and other supported chat writes, including edits and deletions where allowed.':'כולל הודעות, תגובות ופעולות כתיבה נתמכות נוספות, לרבות עריכה ומחיקה כאשר הן מותרות.',
@@ -153,11 +157,11 @@ def list_navigation(route, params, nonce):
         const current = {encoded};
         const saved = sessionStorage.getItem(key);
         if (!current && !location.search && saved &&
-            /^(?:dot|settings|setup\/person-[a-j])?(?:\?.*)?$/.test(saved)) {{
+            /^(?:dot|grok|settings|setup\/person-[a-j])?(?:\?.*)?$/.test(saved)) {{
           const target = new URL(saved, location.href);
           const root = new URL('./', location.href);
           if (target.origin === root.origin && target.pathname.startsWith(root.pathname) &&
-              /^(dot|settings|setup\/person-[a-j])?$/.test(target.pathname.slice(root.pathname.length))) {{
+              /^(dot|grok|settings|setup\/person-[a-j])?$/.test(target.pathname.slice(root.pathname.length))) {{
             sessionStorage.removeItem(key);
             location.replace(target.href);
             return;

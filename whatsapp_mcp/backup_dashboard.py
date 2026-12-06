@@ -41,15 +41,16 @@ QUERY = """SELECT d.key, json_extract(d.definition,'$.name'), json_extract(d.def
     FROM dot_automations d LEFT JOIN backup_changes c USING(key) LEFT JOIN automation_runtime r USING(key)"""
 
 
-def panel(server, params=None, tr=str):
+def panel(server, params=None, tr=str, grok=False):
+    title = "Shared automation backups" if grok else "Dot automation backups"
     params = params or {}
     if not getattr(server,'library',None):
-        return f'<section class="panel"><h2>{tr("Dot automation backups")}</h2><p>{tr("Library disabled.")}</p></section>'
+        return f'<section class="panel"><h2>{tr(title)}</h2><p>{tr("Library disabled.")}</p></section>'
     try:
         with closing(server.accounts.connect()) as db:
             rows = db.execute(QUERY + ' ORDER BY c.updated DESC,d.key').fetchall()
     except sqlite3.Error:
-        return f'<section class="panel"><h2>{tr("Dot automation backups")}</h2><p>{tr("Backup library unavailable.")}</p></section>'
+        return f'<section class="panel"><h2>{tr(title)}</h2><p>{tr("Backup library unavailable.")}</p></section>'
     items = []
     selected = 'other' if params.get('list') == 'other' else 'whatsapp'
     params = dict(params, tab='backups', list=selected)
@@ -73,7 +74,7 @@ def panel(server, params=None, tr=str):
                      f'<span class="ref">{escape(key)} · {tr("Definition")} v{revision} · {tr("Checkpoint")} v{checkpoint}</span>'
                      f'<span class="ref">{tr("Last change")}: {updated or tr("Date unavailable")}</span></div>'
                      f'<span class="state">{tr(health)}</span><a href="backup-delete/{key}">{tr("Review deletion")}</a></article>')
-    return (f'<section class="panel"><h2>{tr("Dot automation backups")}</h2>'
+    return (f'<section class="panel"><h2>{tr(title)}</h2>'
             '<nav class="segments" aria-label="'+tr('Automation categories')+'">'+''.join(tabs)+'</nav>' + views.search('Search automations',params,tr)
             + (''.join(items) or '<p>'+tr('No matches.' if counts[selected] else 'No backups in this category.')+'</p>') + '</section>')
 

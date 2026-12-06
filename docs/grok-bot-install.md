@@ -1,6 +1,6 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
-Use this guide for a hosted **Grok Bot routine** and the existing Home Assistant app. You can rehearse the webhook and MCP connection independently while Dot continues running. As of HA app 0.0.81, the app publishes invocation wakes to Slack. Direct Grok publishing and a Grok-reachable MCP connection have **not been deployed or live-tested by this project**. Steps 1 and 2 describe Grok setup. Step 3 describes the remaining HA integration.
+Use this guide for a hosted **Grok Bot routine** and the existing Home Assistant app. You can rehearse the webhook and MCP connection independently while Dot continues running. Version 0.0.82 includes both publishers. Dot is the upgrade default. A live Grok routine and its return MCP connection still need operator verification.
 
 | Direction | Purpose | Credential held by |
 | --- | --- | --- |
@@ -31,7 +31,10 @@ Verify the exact test ID in the target Bot’s run history. HTTP 200 indicates a
 
 ## 3. Connect the HA queue to the routine
 
-**Implementation prerequisite.** The shipped Slack publisher accepts a Slack bot configuration or a Slack webhook. Pasting a Grok URL into its Slack field will not work. A direct publisher must dispatch the same durable FIFO head to the configured Grok routine over HTTPS, using the routine's bearer header. Use one active operational destination per responder. An example proposed request body is:
+Open **Settings → Active responder**. Keep **Dot · Slack** selected while entering the routine URL and raw bearer key together. Save. HA stores them in the private registry and never returns them in the form. Supported HTTPS host families are grok.com, x.ai and cursor.com. HA does not follow redirects. Open **GrokBot → Automation backups** to review the shared library. From the Grok routine, use automation_save with the current definition revision, then automation_backup to verify the saved record. Use independent checkpoint revisions. Reuse the stable automation key during migration.
+
+When ready, select **GrokBot · Webhook** and save with both credential fields empty. Future HA wakes go exclusively to that destination. Selecting Dot restores Slack delivery. External schedules and already dispatched events must be drained separately. The routine should filter for kind=whatsapp_invocation and a fresh event_ref. Other signal types carry status or activity markers. Example queued wake (the payload also includes the account-qualified marker):
+
 
 ```json
 {"kind":"whatsapp_invocation","account_ref":"person-a","event_ref":"0123456789abcdef0123456789abcdef"}

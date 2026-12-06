@@ -170,13 +170,13 @@ def route_activity(data, lookup):
         return alias if alias in EDIT_LABELS else None
     return lookup.get(value)
 
-def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=None, account_label="", registry_path="/data/slack-watch-chats.json", registry_owner=None, invocation_factory=None):
-    if not (url or bot_token) or event_socket is None:
+def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=None, account_label="", registry_path="/data/slack-watch-chats.json", registry_owner=None, invocation_factory=None, routing=None):
+    if not (url or bot_token or routing) or event_socket is None:
         return
     try:
         watches = parse_watches(jid, extra)
         registry = WatchRegistry(watches, registry_path, registry_owner)
-        if not bot_token and not valid_webhook(url):
+        if (url or not routing) and not bot_token and not valid_webhook(url):
             return
     except (ValueError, TypeError, OSError):
         print("Slack signal disabled: invalid configuration", flush=True)
@@ -186,7 +186,16 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
         print("Invocation signals disabled: invalid account label", flush=True)
         account_label = None
     lookup = registry.lookup
-    publish = lambda text: post_signal(url, text, bot_token, channel)
+    from worker_signals import InvocationSourceSocket
+    def publish(text, event_ref=None):
+        def slack():
+            if event_ref is None:
+                return post_signal(url, text, bot_token, channel)
+            return post_signal(url, text, bot_token, channel, event_ref)
+        if routing:
+            import responder
+            return responder.publish(*routing,text,event_ref,slack)
+        return slack()
     dispatcher = None
     if invocation_factory is not None:
         try:
@@ -240,8 +249,7 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
                     item = next_wake(event_socket.accounts,responder,event_socket.ref,event_socket.generation)
                     if item:
                         chat, ref = item
-                        post_signal(url, "DOT-WA-INVOKE " + account_label + " " + registry.register(chat),
-                                    bot_token, channel, ref)
+                        publish("DOT-WA-INVOKE " + account_label + " " + registry.register(chat), ref)
                 except (ValueError, RuntimeError, OSError, SlackRejected, sqlite3.Error):
                     print("Queued invocation wake pending", flush=True)
         if dispatcher is not None and time.monotonic() - last_invocation >= 5:
@@ -257,7 +265,7 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
                 marker = "DOT-WA-INVOKE " + ((account_label + " ") if account_label else "") + ",".join(labels)
                 from worker_signals import InvocationSourceSocket
                 event_ref = event_socket.reference_for(batch) if isinstance(event_socket, InvocationSourceSocket) else None
-                post_signal(url, marker, bot_token, channel, event_ref)
+                publish(marker, event_ref)
                 if hasattr(event_socket, 'delivery_result'):
                     event_socket.delivery_result(batch, False)
                 uncertain.difference_update(batch)

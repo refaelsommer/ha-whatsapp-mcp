@@ -49,6 +49,22 @@ class SharedPermissions(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     call('send_approved_chat_text',alias=alias,text='example')
                 send.assert_called_once()
+                def react(**extra):
+                    return call('write_approved_chat',alias=alias,operation='react',
+                                arguments=dict(message_id='fixture',emoji='👍',**extra))
+                with self.assertRaises(ValueError):
+                    react()
+                call('request_chat_permissions',alias=alias,operations=['write'])
+                with closing(accounts.connect()) as db:
+                    write_id = db.execute("SELECT id FROM shared_chat_permissions WHERE operation='write'").fetchone()[0]
+                grants.decide(accounts,write_id,'approve')
+                react()
+                self.assertEqual(send.call_args.args[1]['arguments']['chat_jid'],'1@g.us')
+                with self.assertRaises(ValueError):
+                    react(chat_jid='other@g.us')
+                grants.decide(accounts,write_id,'revoke')
+                with self.assertRaises(ValueError):
+                    react()
             grants.decide(accounts,keys['read'],'revoke')
             self.assertEqual(call(STATUS,alias=alias)['structuredContent']['error_code'],'READ_NOT_GRANTED')
 

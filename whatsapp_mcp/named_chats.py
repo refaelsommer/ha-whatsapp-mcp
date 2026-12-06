@@ -81,16 +81,28 @@ def bind(endpoint, profile, approvals, workers=None):
     send_tool = 'send_approved_chat_text'
     shared_tools = []
     alias_field = dict(type='string', pattern='^'+ALIAS+'$')
+    write_tool = 'write_approved_chat'
+    # The destination always comes from the approved binding. Other operations
+    # (job IDs, account settings, or group administration) have different scopes.
+    targets = {op:'recipient' for op in ('send_message','send_poll','send_media','send_contact','send_location','forward_message','drive_begin')}
+    targets.update({op:'chat_jid' for op in ('react','typing','edit_message','delete_message','mark_read','set_chat_state','set_disappearing_timer')})
+    writes = set(targets).intersection(endpoint.allowed_tools)
+    if ref == 'person-a' and 'send_message' in writes:
+        writes.add('react')
     if shared:
         shared_tools.append(schema(permissions_tool, 'Request standing owner approval for one resolved chat. Existing approvals are reused.',
             ['alias','operations'], dict(alias=alias_field,operations=dict(type='array',minItems=1,maxItems=2,uniqueItems=True,
                 items=dict(type='string',enum=list(chat_permissions.OPERATIONS))))))
+        if writes:
+            shared_tools.append(schema(write_tool,'Use one standing Write grant for this chat. Supply operation-specific fields in arguments; HA supplies the destination.',
+                ['alias','operation','arguments'],dict(alias=alias_field,operation=dict(type='string',enum=sorted(writes)),
+                arguments=dict(type='object'))))
         if 'send_message' in endpoint.allowed_tools:
             shared_tools.append(schema(send_tool, 'Send text under a standing shared chat grant. Preserve account quote and signature rules.',
                 ['alias','text'], dict(alias=alias_field,text=dict(type='string',minLength=1,maxLength=4096),
                                      reply_to=dict(type='string',minLength=1,maxLength=128))))
 
-    def shared_call(name,args,generation):
+    def shared_call(name,args,generation, text_roles=('write','send_text')):
         alias = args.get('alias')
         if not isinstance(alias,str) or not re.fullmatch(ALIAS,alias):
             raise ValueError('Invalid chat alias')
@@ -105,10 +117,39 @@ def bind(endpoint, profile, approvals, workers=None):
             if set(args) != {'alias','operations'}:
                 raise ValueError('Invalid request')
             ops = args['operations']
-            if isinstance(ops,list) and 'send_text' in ops and ('send_message' not in endpoint.allowed_tools
+            if isinstance(ops,list) and any(op in ops for op in ('write','send_text')) and ('send_message' not in endpoint.allowed_tools
                     or jid not in profile.get('send_recipients',[])):
                 raise ValueError('Sending requires an approved worker recipient')
             return result(dict(alias=alias,operations=chat_permissions.request(accounts,binding,label,ops)))
+        if name == write_tool:
+            op, fields = args.get('operation'), args.get('arguments')
+            if (set(args)!={'alias','operation','arguments'} or not isinstance(op,str) or op not in writes
+                    or not isinstance(fields,dict) or set(fields).intersection({'alias','account','account_ref','chat_jid','recipient','path'})
+                    or jid not in profile.get('send_recipients',[])):
+                raise ValueError('Invalid shared write')
+            if op == 'send_message':
+                return shared_call(send_tool,dict(fields,alias=alias),generation,('write',))
+            with workers.lock, closing(accounts.connect()) as db, db:
+                db.execute('BEGIN IMMEDIATE')
+                if (accounts.generation(ref)!=generation or ref in accounts.deleting()
+                        or chat_permissions.state(db,binding,'write')!='approved'):
+                    raise ValueError('Shared Write permission required')
+                payload = {**fields,targets[op]:jid}
+                if op == 'forward_message' and fields.get('from_chat_jid') != jid:
+                    source = fields.get('from_chat_jid')
+                    if not isinstance(source,str) or chat_permissions.state(db,(ref,generation,chat_alias(generation,source)),'read') != 'approved':
+                        raise ValueError('Source chat requires independent read permission')
+                if op == 'react' and ref=='person-a':
+                    if (set(fields)!={'message_id','emoji'} or not isinstance(fields['message_id'],str)
+                            or not 1<=len(fields['message_id'])<=128 or not isinstance(fields['emoji'],str)
+                            or len(fields['emoji'])>32):
+                        raise ValueError('Invalid reaction')
+                    from codex_sends import WorkerTextClient
+                    worker = workers.running.get(ref)
+                    if worker is None or worker.process.poll() is not None:
+                        raise ValueError('Account unavailable')
+                    return WorkerTextClient(ref,worker.token).request('tools/call',dict(name=op,arguments=payload))
+                return endpoint.call_tool(op,payload)
         if (set(args)-{'alias','text','reply_to'} or not isinstance(args.get('text'),str)
                 or not args['text'].strip() or len(args['text'])>4096 or jid not in profile.get('send_recipients',[])
                 or ('reply_to' in args and (not isinstance(args['reply_to'],str) or not 1<=len(args['reply_to'])<=128))):
@@ -116,7 +157,7 @@ def bind(endpoint, profile, approvals, workers=None):
         with workers.lock, closing(accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
             if (accounts.generation(ref)!=generation or ref in accounts.deleting()
-                    or chat_permissions.state(db,binding,'send_text') != 'approved'):
+                    or not any(chat_permissions.state(db,binding,role)=='approved' for role in text_roles)):
                 raise ValueError('Shared text permission required')
             send = {k:v for k,v in args.items() if k!='alias'}
             send['recipient'] = jid

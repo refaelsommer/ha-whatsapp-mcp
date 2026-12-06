@@ -3,8 +3,8 @@ from contextlib import closing
 from html import escape
 import secrets
 
-OPERATIONS = ('read', 'send_text')
-LABELS = {'read': 'Read recent messages', 'send_text': 'Send text messages'}
+OPERATIONS = ('read', 'write', 'send_text')
+LABELS = {'read': 'Read recent messages', 'write': 'Write', 'send_text': 'Send text messages'}
 
 
 def initialize(accounts):
@@ -71,9 +71,10 @@ def panel(server, tr, selected='pending', base='?'):
         buttons = ''.join(f'<form method="post" action="chat-access-{action}"><input type="hidden" name="grant" value="{escape(key)}">'
                           f'<input type="hidden" name="token" value="{escape(server.form_token)}"><button>{tr(title)}</button></form>'
                           for action,title in actions)
+        detail = f'<p>{tr("Includes messages, reactions and other supported chat writes, including edits and deletions where allowed.")}</p>' if operation=='write' else ''
         section = previous if status in ('declined','revoked') else cards
         section.append(f'<article class="panel"><h2>{escape(label)}</h2><p>{escape(account)} · {tr("Shared connection · Dot and Codex")}</p>'
-                     f'<strong>{tr(LABELS[operation])}</strong><p>{tr(status.capitalize())}</p>{buttons}</article>')
+                     f'<strong>{tr(LABELS[operation])}</strong>{detail}<p>{tr(status.capitalize())}</p>{buttons}</article>')
     empty = ('No requests are waiting for your approval.' if selected=='pending'
              else 'No shared chat permissions have been approved here yet.')
     content = ''.join(cards) or f'<p class="permission-empty">{tr(empty)}</p>'

@@ -1,3 +1,7 @@
+## 0.0.67
+
+- One shared Write approval per chat covers supported write operations. Existing text-only approvals retain their scope.
+
 ## 0.0.66
 
 - Honor the selected permissions tab when opening its link.

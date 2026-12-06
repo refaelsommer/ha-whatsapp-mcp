@@ -209,3 +209,5 @@ Before retiring the rollback apps or redundant tunnel, save and reopen the updat
 Open **Dot** on the accounts screen, then select **Dot connection**, **Action history** or **Automation backups**. Connection shows the local tunnel process, shared catalog and automation library configuration. A cloud test verifies that a particular agent can reach the plugin. History keeps the latest 500 recorded action state changes starting with this release. Rows show UTC, automation name and state. Actual message content, credentials and action evidence are excluded. Deleting a backup also removes its history rows.
 
 Use Search on the account list, invocation names, verified chat IDs, backups or history. Clear restores the full list. Select English or עברית on any main view. The choice applies to this browser, including the right-to-left layout; clearing site preferences resets it.
+
+December 6: the shared permission workflow adds one standing Write role per linked account and verified chat. Existing text-only approvals retain their original scope. Runtime discovery and live reaction delivery require separate verification.

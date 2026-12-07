@@ -1,3 +1,7 @@
+## 0.0.136
+
+Resolve SELF from the paired account identity. Accepted invocations expose a verified destination alias for same-chat file and other approved operations.
+
 ## 0.0.135
 
 Configure invocation reactions separately for each linked account. A fresh matching reaction from that account starts a response about the original message. MCP initialization now reports the installed app version.

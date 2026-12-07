@@ -22,7 +22,7 @@ START, FINISH = 'invocation_start', 'invocation_finish'
 ID = {'type':'string','minLength':1,'maxLength':128}
 COMMON = {'chat_jid': ID, 'message_id': ID, **FENCE}
 TOOLS = [
-    tool(START, 'Verify a fresh owner invocation, reserve its action and begin preparing the reply.',
+    tool(START, 'Verify a fresh owner invocation, reserve its action and begin preparing the reply. Successful starts identify the origin in chat_jid and, when named routing is available, chat_alias. Use them for same-chat requests.',
          {**COMMON, 'epoch': {**FENCE['epoch'], 'description': 'Use 0 when starting without a current lease. HA atomically claims the lease and reserves the source action. An existing executor supplies its current epoch. Use the returned epoch for finish.'}, 'language': {'type':'string','enum':['en','he']}}),
     tool(FINISH, 'Finalize the exact reserved invocation and save its checkpoint. Supply exactly one of text (start with 🤖) or cancel=true.',
          {**COMMON, 'text': {'type':'string','minLength':2,'maxLength':4096},
@@ -320,14 +320,28 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
                 if not exact_event or args['epoch'] != 0:
                     raise ValueError('Existing executor token required')
                 token = secrets.token_urlsafe(32)
+            origin_alias = None
+            if 'resolve_chat_by_name' in endpoint.allowed_tools and profile.get('token'):
+                from named_chats import alias_for_chat
+                origin_alias = alias_for_chat(profile['token'], ref, generation, chat)
+                with closing(approvals.accounts.connect()) as db, db:
+                    db.execute('BEGIN IMMEDIATE')
+                    if not db.execute('SELECT 1 FROM accounts WHERE ref=? AND request_key=? AND ref NOT IN '
+                                      '(SELECT ref FROM deleting)', (ref,generation)).fetchone():
+                        raise ValueError('Account unavailable')
+                    db.execute('INSERT OR IGNORE INTO named_aliases VALUES(?,?,?,?)',
+                               (ref,generation,origin_alias,chat))
+                    db.execute('INSERT OR IGNORE INTO named_read_labels VALUES(?,?,?,?)',
+                               (ref,generation,origin_alias,origin_alias))
             value = session.start(*target,event[:2],token,args['epoch'],args['language'],
                                   rules['editable'],rules['quote_required'],verify)
             if 'timings' in value:
                 value['timings']['handler_entered_utc_ms'] = entered
                 if server_issued:
                     value['executor_token'] = token
-                if exact_event:
-                    value.update(chat_jid=chat,message_id=mid)
+                value.update(chat_jid=chat,message_id=mid)
+                if origin_alias:
+                    value['chat_alias'] = origin_alias
         else:
             value = session.finish(*target,args['executor_token'],args['epoch'],args['text'],
                                    args['checkpoint_revision'],args['checkpoint'],verify,event=event[:2])

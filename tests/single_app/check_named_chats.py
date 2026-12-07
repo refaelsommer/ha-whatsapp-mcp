@@ -128,8 +128,15 @@ class NamedChatTest(unittest.TestCase):
                 return catalog.call_tool(catalog.name(refs[index],name),args)['structuredContent']
             def run(argv,**kw):
                 self.assertIn(kw['user'],(63000,63001))
+                if argv[-1] == '--paired-self':
+                    return SimpleNamespace(returncode=0, stdout=f"{kw['user']}@s.whatsapp.net")
                 return SimpleNamespace(returncode=0,stdout=json.dumps(query(archive,json.loads(kw['input']))))
             with patch('named_chats.subprocess.run',side_effect=run):
+                own = dict(name='SELF', chat_type='contact')
+                first = call(0, RESOLVE, own)['alias']
+                second = call(1, RESOLVE, own)['alias']
+                self.assertNotEqual(first, second)
+                self.assertEqual(call(0, RESOLVE, own)['alias'], first)
                 args=dict(name='Cafe\u0301 👍🏻!')
                 self.assertEqual(call(0,RESOLVE,args),dict(error_code='AMBIGUOUS'))
                 self.assertEqual(call(0,RESOLVE,dict(name='Café 👍!')),dict(error_code='NOT_FOUND'))

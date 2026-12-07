@@ -31,7 +31,7 @@ def schema(name, description, required, properties):
                 additionalProperties=False, required=required, properties=properties))
 
 
-TOOLS = [schema(RESOLVE, 'Resolve an exact display name. Set match_mode=smart for typos, reordered names and partial names. A clear match returns alias; needs_confirmation returns up to three choices. Ask the user before using a choice.',
+TOOLS = [schema(RESOLVE, 'For this account’s own self-chat use name=SELF and chat_type=contact. Otherwise resolve an exact display name. Set match_mode=smart for typos, reordered names and partial names. A clear match returns alias; needs_confirmation returns up to three choices. Ask the user before using a choice.',
                 ['name'], dict(name=dict(type='string', minLength=1, maxLength=256),
                                chat_type=dict(type='string', enum=['group','contact']),match_mode=dict(type='string',enum=['exact','smart']))),
          schema(STATUS, 'Check the current owner-issued read window and limit for a named alias.',
@@ -114,6 +114,11 @@ def validate_native_fields(op, fields):
             raise ValueError('Expected JPEG or PNG')
 
 
+def alias_for_chat(token, ref, generation, jid):
+    binding = json.dumps([ref, generation, jid]).encode()
+    return 'CHAT_' + hmac.new(token.encode(), binding, hashlib.sha256).hexdigest()[:32]
+
+
 def bind(endpoint, profile, approvals, workers=None):
     accounts, ref = approvals.accounts, endpoint.ref
     bound_generation = accounts.generation(ref)
@@ -134,8 +139,7 @@ def bind(endpoint, profile, approvals, workers=None):
         return json.loads(proc.stdout)
 
     def chat_alias(generation, jid):
-        binding = json.dumps([ref, generation, jid]).encode()
-        return 'CHAT_' + hmac.new(profile['token'].encode(), binding, hashlib.sha256).hexdigest()[:32]
+        return alias_for_chat(profile['token'], ref, generation, jid)
 
     shared = workers is not None and RESOLVE in endpoint.allowed_tools
     permissions_tool = 'request_chat_permissions'
@@ -524,7 +528,17 @@ def bind(endpoint, profile, approvals, workers=None):
             if (set(args)-{'name','chat_type','match_mode'} or args.get('match_mode','exact') not in ('exact','smart') or not isinstance(display,str) or not display.strip()
                     or len(display)>256 or args.get('chat_type','group') not in ('group','contact')):
                 return result(dict(error_code='INVALID_ARGUMENT'),True)
-            matches = archive(dict(operation='resolve',**args))
+            if display.strip().casefold() == 'self' and args.get('chat_type') == 'contact':
+                paired = subprocess.run(
+                    [sys.executable, '-I', str(Path(__file__).with_name('worker_entry.py').resolve()), '--paired-self'],
+                    cwd=approvals.root/'workers'/ref, user=uid, group=uid, extra_groups=[],
+                    text=True, capture_output=True, timeout=8, env={'PATH':'/usr/bin:/bin'})
+                jid = paired.stdout.strip()
+                if paired.returncode or not re.fullmatch(r'[0-9]+@s\.whatsapp\.net', jid):
+                    return result(dict(error_code='SELF_IDENTITY_UNAVAILABLE'), True)
+                matches = [jid]
+            else:
+                matches = archive(dict(operation='resolve',**args))
             smart = args.get('match_mode') == 'smart'
             if len(matches) == 1:
                 candidates = [(1,display,args.get('chat_type'),matches[0])]

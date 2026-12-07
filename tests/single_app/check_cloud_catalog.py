@@ -80,6 +80,8 @@ class Routing(unittest.TestCase):
         routes = CloudCatalog([AccountEndpoint('person-a',{'account_permissions'},lambda:[],checks),
                               AccountEndpoint('person-b',ops,lambda:[],target)],registry,['person-a','person-b'])
         origin = dict(chat_jid='origin',message_id='source',executor_token='x'*40,epoch=1)
+        self.assertNotIn('person_a_on_person_b__request_named_chat_read', routes.cross_routes)
+        self.assertIn('person_b__request_named_chat_read', routes.routes)
         for role in ('none','read','write'):
             checks.return_value = {'structuredContent':dict(requesting_account='person-a',
                 accounts=[dict(account_ref='person-b',granted=role!='none',role=role)])}

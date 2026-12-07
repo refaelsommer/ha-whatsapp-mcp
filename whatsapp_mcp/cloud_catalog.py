@@ -111,7 +111,7 @@ def delegated_tool(original):
                 annotations={'readOnlyHint':True})
 
 
-CHAT_REQUESTS = frozenset({'request_chat_permissions', 'request_named_chat_read'})
+CHAT_REQUESTS = frozenset({'request_chat_permissions'})
 
 
 class CloudCatalog:
@@ -169,7 +169,7 @@ class CloudCatalog:
                 raise ValueError('Delegated operation unavailable')
             result = self.endpoints[source].call_tool('account_permissions',source_args)
             value = result.get('structuredContent',{})
-            read_request = op == 'request_named_chat_read' or (
+            read_request = (
                 op == 'request_chat_permissions' and payload.get('operations') == ['read'])
             roles = ('read','write') if op in CHAT_READS or read_request else ('write',)
             if (result.get('isError') or value.get('requesting_account') != source or not any(

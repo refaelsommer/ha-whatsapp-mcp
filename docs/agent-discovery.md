@@ -2,6 +2,12 @@
 
 Connect through the owner-authorized shared private plugin. Read its live tool catalog, call shared `list_accounts({})` when visible, then use the returned account prefix for all account operations. A restored automation uses its saved account reference and independently verified route. A display name can change or be shared. Keep the automation disabled if an account or chat binding cannot be verified.
 
+## Check permissions through the live API
+
+**Never assume a permission is missing.** For a user-authorized task, verify the account and target, follow the live tool’s required checks, then call the relevant API with the requested scope. If a required status check explicitly denies access, honor that result immediately. A missing entry in an old prompt, a remembered route list, or an untested assumption cannot establish a denial.
+
+Answer from the result. On success, use the returned data or receipt. On an explicit HA permission denial, name the operation and explain the supported approval step. If discovery cannot find the tool, report that it is unavailable on this connection. For authentication errors, invalid arguments, timeouts or ambiguous errors such as “unknown or unauthorized,” report what happened and whether execution is known. Never turn uncertainty into a permission claim. A requested write is a real action: execute it once under its normal contract and reconcile an uncertain outcome before any retry. Do not send a test write or switch accounts to probe access.
+
 ## Before taking over as responder
 
 Dot and Grok must learn the **whole catalog visible to their own hosted responder** before enabling its subscription or accepting the handoff. Repeat this review after a connector change, upgrade, restore or change to the saved responder instructions.

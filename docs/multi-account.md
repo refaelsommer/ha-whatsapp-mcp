@@ -298,3 +298,7 @@ Confirm an approximate destination before sending, editing or deleting. Default 
 ### December 7 Grok recovery audit
 
 The shared library returned 25 definitions. All 25 carried Dot metadata and none carried Grok wrapper metadata. Grok independently confirmed zero verified HA backups for its 11 native wrappers and one project relay. The separate connectivity rehearsal is outside this count. Earlier definition revisions referred to the portable HA sources. The wrappers prohibit backup calls during ordinary runs; use a separate maintenance task for native exports. See the [Grok installation and backup guide](grok-bot-install.md#backing-up-grok-native-routines).
+
+### 2026-12-07 Grok backup audit
+
+The shared library listed 37 records. Twelve Grok wrapper copies (the 11 migrated wrappers and the project relay) were present with empty local checkpoints and action lists. The separately keyed working records can hold their own saved checkpoints. At inspection the daily schedule had an uncertain action at checkpoint 2, and the schedule-change routine had an uncertain action at checkpoint 3. These were read-only observations; future restores must inspect the current records before using them.

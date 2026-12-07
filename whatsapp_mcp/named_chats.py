@@ -85,6 +85,7 @@ def bind(endpoint, profile, approvals, workers=None):
     send_tool = 'send_approved_chat_text'
     shared_tools = []
     alias_field = dict(type='string', pattern='^'+ALIAS+'$')
+    picture_tool = 'get_approved_chat_profile_picture'
     write_tool = 'write_approved_chat'
     # The destination always comes from the approved binding. Other operations
     # (job IDs, account settings, or group administration) have different scopes.
@@ -94,6 +95,9 @@ def bind(endpoint, profile, approvals, workers=None):
     if ref == 'person-a' and 'send_message' in writes:
         writes.add('react')
     if shared:
+        shared_tools.append(schema(picture_tool, 'Retrieve the visible WhatsApp profile picture for a resolved contact or group under current Read or Write permission. Returns image content when available.',
+            ['alias'], dict(alias=alias_field, preview=dict(type='boolean'))))
+        shared_tools[-1]['annotations'] = {'readOnlyHint': True}
         shared_tools.append(schema(permissions_tool, 'Request standing owner approval for one resolved chat. Existing approvals are reused.',
             ['alias','operations'], dict(alias=alias_field,operations=dict(type='array',minItems=1,maxItems=2,uniqueItems=True,
                 items=dict(type='string',enum=["read","write"])))))
@@ -128,6 +132,24 @@ def bind(endpoint, profile, approvals, workers=None):
         if not row or chat_alias(generation,row[0]) != alias:
             raise ValueError('Resolve the exact chat first')
         jid,label = row
+        if name == picture_tool:
+            if set(args)-{'alias','preview'} or type(args.get('preview',False)) is not bool:
+                raise ValueError('Invalid profile picture request')
+            with workers.lock, closing(accounts.connect()) as db, db:
+                db.execute('BEGIN IMMEDIATE')
+                if accounts.generation(ref)!=generation or ref in accounts.deleting():
+                    raise ValueError('Account unavailable')
+                if not all_access(db,generation) and not any(chat_permissions.state(db,binding,op)=='approved'
+                                                            for op in ('read','write')):
+                    return result(dict(error_code='READ_NOT_GRANTED'),True)
+                if legacy_permissions.blocked(db,ref,generation,'get_profile_picture','jid',jid):
+                    raise ValueError('Profile picture access revoked')
+                worker = workers.running.get(ref)
+                if worker is None or worker.process.poll() is not None:
+                    raise ValueError('Account unavailable')
+                from codex_sends import WorkerTextClient
+                return WorkerTextClient(ref,worker.token).request('tools/call',dict(
+                    name='get_profile_picture',arguments=dict(jid=jid,preview=args.get('preview',False))))
         if name == permissions_tool:
             if set(args) != {'alias','operations'}:
                 raise ValueError('Invalid request')
@@ -166,6 +188,23 @@ def bind(endpoint, profile, approvals, workers=None):
                     source = fields.get('from_chat_jid')
                     if not isinstance(source,str) or (not all_access(db,generation) and chat_permissions.state(db,(ref,generation,chat_alias(generation,source)),'read') != 'approved'):
                         raise ValueError('Source chat requires independent read permission')
+                if op == 'send_media' and fields.get('kind') == 'image' and 'data' in fields:
+                    import base64
+                    if (set(fields)-{'kind','data','mime_type','caption'} or not isinstance(fields['data'],str)
+                            or not 0 < len(fields['data']) <= 1024*1024
+                            or fields.get('mime_type') not in (None,'image/jpeg','image/png')
+                            or not isinstance(fields.get('caption',''),str)):
+                        raise ValueError('Invalid inline image')
+                    image = base64.b64decode(fields['data'],validate=True)
+                    if not image.startswith((b'\xff\xd8\xff',b'\x89PNG\r\n\x1a\n')):
+                        raise ValueError('Expected JPEG or PNG')
+                    if legacy_permissions.blocked(db,ref,generation,op,'recipient',jid):
+                        raise ValueError('Media access revoked')
+                    worker = workers.running.get(ref)
+                    if worker is None or worker.process.poll() is not None:
+                        raise ValueError('Account unavailable')
+                    from codex_sends import WorkerTextClient
+                    return WorkerTextClient(ref,worker.token).request('tools/call',dict(name=op,arguments=payload))
                 if all_access(db,generation,True) and op in ('react','edit_message','delete_message'):
                     worker = workers.running.get(ref)
                     if worker is None or worker.process.poll() is not None:

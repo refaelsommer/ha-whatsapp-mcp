@@ -1,5 +1,8 @@
 # Dot operating guide — Person A and Person B
 
+For a profile photo, resolve the named contact or group on the intended account and call `get_approved_chat_profile_picture` with its alias. Read or Write covers lookup. The contact’s WhatsApp visibility still applies. Sending the image requires Write in the destination. For an explicitly requested generated image, use an attached image generator first. Given real JPEG/PNG bytes, call `write_approved_chat` with the verified destination alias, operation `send_media`, and arguments `kind=image`, `data=<base64>`, and the matching MIME type. The whole JSON request must fit 1 MiB. Use the documented Drive document workflow for larger files. Preserve the media receipt, never repeat an uncertain send, and finish the invocation once with its status. Image generation is a separate hosted capability. Check discovery on the actual responder connection before reporting a missing tool.
+
+
 This is the entry point for any assistant using this MCP. Read this guide before
 acting; follow the linked contracts for aliases and large media. Account names
 are generic. Never infer the account from a contact's name or reuse another

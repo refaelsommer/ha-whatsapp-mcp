@@ -181,7 +181,7 @@ class SharedPermissions(unittest.TestCase):
             accounts = Accounts(root)
             ref = accounts.add('Example','generation')
             grants.initialize(accounts)
-            native = AccountEndpoint(ref,{RESOLVE,STATUS,'send_message','list_messages'},lambda:[],Mock())
+            native = AccountEndpoint(ref,{RESOLVE,STATUS,'send_message','send_media','list_messages'},lambda:[],Mock())
             worker = SimpleNamespace(token='fixture',process=SimpleNamespace(poll=lambda:None))
             workers = SimpleNamespace(lock=RLock(),running={ref:worker})
             profile = {'token':'fixture','send_recipients':['1@g.us'],'policy':'{"grants":[]}'}
@@ -225,6 +225,15 @@ class SharedPermissions(unittest.TestCase):
                 with closing(accounts.connect()) as db:
                     write_id = db.execute("SELECT id FROM shared_chat_permissions WHERE operation='write'").fetchone()[0]
                 grants.decide(accounts,write_id,'approve')
+                picture = 'get_approved_chat_profile_picture'
+                self.assertIn(picture, endpoint.allowed_tools)
+                call(picture,alias=alias,preview=True)
+                self.assertEqual(send.call_args.args[1],{'name':'get_profile_picture','arguments':{'jid':'1@g.us','preview':True}})
+                image = dict(kind='image',data='/9j/',mime_type='image/jpeg')
+                call('write_approved_chat',alias=alias,operation='send_media',arguments=image)
+                self.assertEqual(send.call_args.args[1]['arguments'],dict(image,recipient='1@g.us'))
+                with self.assertRaises(ValueError):
+                    call('write_approved_chat',alias=alias,operation='send_media',arguments=dict(image,path='/tmp/image'))
                 react()
                 self.assertNotIn('react_approved_chat', endpoint.allowed_tools)
                 self.assertEqual(send.call_args.args[1]['arguments']['chat_jid'],'1@g.us')
@@ -235,6 +244,7 @@ class SharedPermissions(unittest.TestCase):
                     react()
             grants.decide(accounts,keys['read'],'revoke')
             self.assertEqual(call(STATUS,alias=alias)['structuredContent']['error_code'],'READ_NOT_GRANTED')
+            self.assertEqual(call(picture,alias=alias)['structuredContent']['error_code'],'READ_NOT_GRANTED')
 
 if __name__=='__main__':
     unittest.main()

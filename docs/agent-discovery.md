@@ -1,5 +1,8 @@
 # Discover an existing WhatsApp MCP installation
 
+For a profile photo, resolve the named contact or group on the intended account and call `get_approved_chat_profile_picture` with its alias. Read or Write covers lookup. The contact’s WhatsApp visibility still applies. Sending the image requires Write in the destination. For an explicitly requested generated image, use an attached image generator first. Given real JPEG/PNG bytes, call `write_approved_chat` with the verified destination alias, operation `send_media`, and arguments `kind=image`, `data=<base64>`, and the matching MIME type. The whole JSON request must fit 1 MiB. Use the documented Drive document workflow for larger files. Preserve the media receipt, never repeat an uncertain send, and finish the invocation once with its status. Image generation is a separate hosted capability. Check discovery on the actual responder connection before reporting a missing tool.
+
+
 Connect through the owner-authorized shared private plugin. Read its live tool catalog, call shared `list_accounts({})` when visible, then use the returned account prefix for all account operations. A restored automation uses its saved account reference and independently verified route. A display name can change or be shared. Keep the automation disabled if an account or chat binding cannot be verified.
 
 ## Check permissions through the live API

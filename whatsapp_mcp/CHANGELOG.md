@@ -1,3 +1,7 @@
+## 0.0.124
+
+Expose permission-checked profile photos by resolved alias and support inline JPEG/PNG sends under an approved destination Write grant.
+
 ## 0.0.123
 
 Stop repeat invocation wakes for deleted or superseded sources and coalesce duplicate new-message envelopes with different timestamps.

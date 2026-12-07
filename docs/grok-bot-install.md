@@ -26,6 +26,7 @@ Apply these rules when creating the native responder or restoring an older wrapp
 
 | Incoming request or HA outcome | Required responder behavior |
 | --- | --- |
+| “Where did I write most?” from Person A | Call `person_a__rank_outgoing_chats` on the responder’s runtime connector with `since` and `until` at the top level. Use the current account’s read scope. Report the period, ranked counts, ties and any partial coverage in the originating chat. Verify discovery of this tool separately from its paired counterpart. |
 | “Which chats does Person B write in most?” from Person A | After an accepted start, use the [paired outgoing-chat ranking tool](#which-chat-did-this-account-send-the-most-messages-to) under the current directional read grant. A chat name is unnecessary. Use the requested interval and state the interval used. Return counts in descending order, identify ties, and flag partial coverage. Automated outgoing messages count. Finish in Person A’s originating chat. |
 | Fresh invocation from a newly approved group | Follow the [accepted start](#replying-after-dashboard-approval) for that exact source, even if the saved definition predates the group. |
 | Repeat of an approval-pending event | On `already_handled / approval_requested`, stop quietly. Only a fresh invocation after approval can start new work. |

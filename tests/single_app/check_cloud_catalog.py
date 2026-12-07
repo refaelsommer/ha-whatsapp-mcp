@@ -40,6 +40,35 @@ class Routing(unittest.TestCase):
             with self.assertRaises(ValueError):
                 catalog.call_tool(name,args)
 
+    def test_pair_routes_require_role_and_keep_target_arguments_separate(self):
+        registry = Mock()
+        registry.generation.side_effect = lambda ref: ref
+        registry.deleting.return_value = []
+        permissions = Mock()
+        target = Mock(return_value={'content':[]})
+        a,b = 'person-a','person-b'
+        operations = {'resolve_chat_by_name','send_message','approve_invoked_chat'}
+        catalog = CloudCatalog([AccountEndpoint(a,{'account_permissions'},lambda:[],permissions),
+                                AccountEndpoint(b,operations,lambda:[
+                                    dict(name=k,inputSchema={'type':'object'}) for k in operations],target)],registry,[a,b])
+        prefix = 'person_a_on_person_b__'
+        self.assertNotIn(prefix+'approve_invoked_chat',catalog.cross_routes)
+        args = dict(chat_jid='source',message_id='m',executor_token='a'*40,epoch=1,
+                    target_arguments={'name':'Exact contact','chat_type':'contact'})
+        for role in ('none','read','write'):
+            permissions.return_value = {'structuredContent':dict(requesting_account=a,
+                accounts=[dict(account_ref=b,granted=role!='none',role=role)])}
+            for op in ('resolve_chat_by_name','send_message'):
+                allowed = role=='write' or role=='read' and op=='resolve_chat_by_name'
+                target.reset_mock()
+                if allowed:
+                    catalog.call_tool(prefix+op,args)
+                    target.assert_called_once_with(op,args['target_arguments'])
+                else:
+                    with self.assertRaises(ValueError):
+                        catalog.call_tool(prefix+op,args)
+                    target.assert_not_called()
+
     def test_audio_document_through_shared_route(self):
         from scoped_endpoint import NativeScopedClient
         client = NativeScopedClient('person-a', 'fixture')

@@ -84,6 +84,19 @@ class DiscoveryCatalog:
 DELEGATED_READS = ('list_chats', 'search_messages', 'list_messages')
 
 
+# Only chat operations can be delegated. Management and invocation ownership stay local.
+CHAT_READS = frozenset("""
+resolve_chat_by_name named_chat_read_status list_chats list_messages search_messages recent_messages
+fetch_older_messages message_context search_contacts contact_info get_profile_picture check_number
+resolve_chat_reference get_media message_reactions poll_results
+""".split())
+CHAT_WRITES = frozenset("""
+write_approved_chat send_approved_chat_text send_message send_media send_poll send_contact send_location
+edit_message delete_message react forward_message typing drive_begin drive_begin_with_progress
+drive_report_upload drive_commit drive_status edit_transfer_notice
+""".split())
+
+
 def delegated_tool(original):
     from scoped_invocation import COMMON
     fields = {**COMMON, 'target_account': {'type':'string', 'enum':list(SLOTS)},
@@ -124,6 +137,46 @@ class CloudCatalog:
             for op in DELEGATED_READS:
                 if any(other != ref and op in self.endpoints[other].allowed_tools for other in self.local_generations):
                     self.delegated[self.name(ref, 'delegated_' + op)] = ref, op
+
+        self.cross_routes = {}
+        for source in self.local_generations:
+            if 'account_permissions' not in self.endpoints[source].allowed_tools:
+                continue
+            for target in self.local_generations:
+                if source == target:
+                    continue
+                for op in self.endpoints[target].allowed_tools & (CHAT_READS | CHAT_WRITES):
+                    prefix = source.replace('-', '_') + '_on_' + target.replace('-', '_')
+                    self.cross_routes[prefix + '__' + op] = source, target, op
+
+    def cross_call(self, source, target, op, args):
+        from automation_library import validate
+        from scoped_invocation import COMMON
+        fields = {**COMMON, 'target_arguments': {'type':'object'}}
+        validate(args, dict(type='object',properties=fields,required=list(fields),additionalProperties=False),
+                 'delegated operation')
+        source_args = {key:args[key] for key in COMMON}
+        payload = args['target_arguments']
+        if {'account','account_ref','target_account'} & payload.keys():
+            raise ValueError('Conflicting account selector')
+
+        def authorize():
+            if any(self.local_generations[ref] != self.accounts.generation(ref)
+                   or ref in self.accounts.deleting() for ref in (source,target)):
+                raise ValueError('Delegated operation unavailable')
+            result = self.endpoints[source].call_tool('account_permissions',source_args)
+            value = result.get('structuredContent',{})
+            roles = ('read','write') if op in CHAT_READS else ('write',)
+            if (result.get('isError') or value.get('requesting_account') != source or not any(
+                    row.get('account_ref') == target and row.get('granted') is True and row.get('role') in roles
+                    for row in value.get('accounts',[]))):
+                raise ValueError('Delegated operation unavailable')
+
+        authorize()
+        result = self.endpoints[target].call_tool(op,payload)
+        if op in CHAT_READS:
+            authorize()
+        return result
 
     def delegated_read(self, ref, op, args):
         from automation_library import validate
@@ -168,7 +221,9 @@ class CloudCatalog:
         return ref.replace('-', '_') + '__' + tool
 
     def list_tools(self):
+        from scoped_invocation import COMMON
         result = []
+        schemas = {}
         for ref, endpoint in self.endpoints.items():
             seen = set()
             for entry in endpoint.list_tools():
@@ -178,10 +233,20 @@ class CloudCatalog:
                 if original in seen:
                     raise ValueError('Ambiguous upstream catalog')
                 seen.add(original)
+                schemas[ref,original] = entry
                 exposed = deepcopy(entry)
                 exposed['name'] = self.name(ref, original)
                 exposed['description'] = f'Account {ref}. ' + entry.get('description', '')
                 result.append(exposed)
+        for name,(source,target,op) in self.cross_routes.items():
+            entry = schemas.get((target,op))
+            if entry is None:
+                continue
+            fields = {**deepcopy(COMMON), 'target_arguments':deepcopy(entry['inputSchema'])}
+            result.append(dict(name=name,description=f"During an owner invocation on {source}, use {op} on {target}. "
+                               "Outer fields identify the requesting invocation. Target arguments follow the target tool schema.",
+                               inputSchema=dict(type='object',properties=fields,required=list(fields),additionalProperties=False),
+                               annotations={'readOnlyHint':op in CHAT_READS}))
         if self.accounts is not None:
             result.append(deepcopy(ACCOUNT_LIST))
         for ref, op in self.delegated.values():
@@ -193,6 +258,8 @@ class CloudCatalog:
         return result
 
     def call_tool(self, name, arguments):
+        if isinstance(name,str) and name in self.cross_routes:
+            return self.cross_call(*self.cross_routes[name],arguments)
         if isinstance(name,str) and name in self.delegated:
             return self.delegated_read(*self.delegated[name], arguments)
         if self.accounts is not None and name == ACCOUNT_LIST['name']:
@@ -221,6 +288,7 @@ class RequestingAccountCatalog:
         prefix = catalog.name(ref, '')
         self.allowed = {prefix + tool for tool in ('account_permissions','invocation_start','invocation_finish')
                         if prefix + tool in catalog.routes}
+        self.allowed.update(name for name,(source,_,_) in catalog.cross_routes.items() if source == ref)
         self.allowed.update(name for name,(source,_) in catalog.delegated.items() if source == ref)
 
     def active(self):

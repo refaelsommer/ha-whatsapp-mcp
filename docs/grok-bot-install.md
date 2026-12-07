@@ -89,3 +89,15 @@ From 0.0.98, inspect WhatsApp MCP app logs for `mcp_request` at the reported UTC
 If Grok displays ‘requires authentication’ on finish, correlate the UTC time and MCP request ID with HA. An authenticated HTTP 200 containing JSON-RPC -32602 means HA rejected the operation. Check the lane checkpoint revision returned by start, the AI prefix, and that finish contains exactly one of text or cancellation. Reconcile delivery before any retry.
 
 Version 0.0.100: if HA observes that the invoking message was deleted before final dispatch, finish returns `state=cancelled`, `reason=source_deleted` and `expires=0`. The action is settled without sending a reply or reaction. Treat this as terminal. Local-only deletions invisible to HA and deletions after dispatch cannot retract a reply.
+
+### Cross-account chat operations (0.0.101)
+
+Discover the account pair's live tools, e.g. `person_a_on_person_b__resolve_chat_by_name`.
+Use the requesting owner invocation's chat_jid, message_id, executor_token and epoch as the outer fields.
+Pass the target operation's ordinary inputs inside target_arguments. For a named contact, resolve its
+exact display name with chat_type=contact, then pass its returned alias to the pair's list_messages
+with a bounded limit. An absent chat list in account_permissions is normal. Ambiguous names require
+clarification. Read and Write roles permit chat reads; only Write permits target-supported chat writes.
+Target chat grants and worker restrictions still apply. For discovery of already permitted chats,
+use the pair's list_chats query where available. Never substitute a direct target-account tool.
+Account setup, grants, automation state and executor lifecycle are outside chat delegation.

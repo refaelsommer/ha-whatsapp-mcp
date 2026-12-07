@@ -1203,3 +1203,15 @@ For a connector authentication error during finish, see the [listener diagnostic
 For compound finish, use the checkpoint revision supplied by that run’s start and prefix final text with 🤖. FINISH_INPUT_INVALID reports the rejected field condition.
 
 Version 0.0.100: if HA observes that the invoking message was deleted before final dispatch, finish returns `state=cancelled`, `reason=source_deleted` and `expires=0`. The action is settled without sending a reply or reaction. Treat this as terminal. Local-only deletions invisible to HA and deletions after dispatch cannot retract a reply.
+
+### Cross-account chat operations (0.0.101)
+
+Discover the account pair's live tools, e.g. `person_a_on_person_b__resolve_chat_by_name`.
+Use the requesting owner invocation's chat_jid, message_id, executor_token and epoch as the outer fields.
+Pass the target operation's ordinary inputs inside target_arguments. For a named contact, resolve its
+exact display name with chat_type=contact, then pass its returned alias to the pair's list_messages
+with a bounded limit. An absent chat list in account_permissions is normal. Ambiguous names require
+clarification. Read and Write roles permit chat reads; only Write permits target-supported chat writes.
+Target chat grants and worker restrictions still apply. For discovery of already permitted chats,
+use the pair's list_chats query where available. Never substitute a direct target-account tool.
+Account setup, grants, automation state and executor lifecycle are outside chat delegation.

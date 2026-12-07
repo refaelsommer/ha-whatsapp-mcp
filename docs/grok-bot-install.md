@@ -191,6 +191,12 @@ For a fresh owner-authored invocation, including an edit that adds an invocation
 
 On `INVOCATION_ROUTE_UNAVAILABLE`, inspect `operations.write` and `approval_notice`. Each notice phase reports `accepted` or `uncertain`. There is no execution lease to finish. Never resend a notice, replay the event, or report a delivery receipt for an uncertain phase. Use a fresh invocation after approval and worker reconnection.
 
+### Replying after dashboard approval
+
+Use the account-qualified start on a fresh authenticated event. When HA returns a newly accepted preparing action, use its exact account, chat, message, executor token and epoch to finish once. HA enforces the destination and quote rules. An owner can approve a new group after the responder definition was backed up, so absence from the saved route list is never a reason to cancel an accepted start. The saved list describes the routes at backup time.
+
+A permission lookup can explain access, but only a successful start supplies the execution fence. A denied, duplicate or uncertain start never permits a fallback send. Additional reads and cross-account operations retain their own permission checks.
+
 ### Choosing one chat or all chats
 
 Assistants always request the missing operation on the exact resolved chat. In the dashboard bell, **Approve this chat** grants only that chat. The owner can instead choose **Grant read access to all chats** for a Read request, or **Grant read and write access to all chats** for a Write request. Confirmation identifies the target account and includes future chats. Declining discards the request.

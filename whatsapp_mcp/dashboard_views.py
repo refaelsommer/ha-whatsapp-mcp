@@ -6,6 +6,16 @@ from urllib.parse import parse_qs, urlencode
 import sqlite3
 
 HE = {
+    'Grant read access to all chats':'מתן הרשאת קריאה לכל הצ׳אטים',
+    'Grant read and write access to all chats':'מתן הרשאת קריאה וכתיבה לכל הצ׳אטים',
+    'Revoke all-chat access':'ביטול הרשאת הגישה לכל הצ׳אטים',
+    'Individual chat approvals still apply.':'ההרשאות שניתנו בנפרד לצ׳אטים יישארו בתוקף.',
+    'Confirm approval':'אישור ההרשאה',
+    'Account-wide chat access':'גישה לכל הצ׳אטים בחשבון',
+    'Applies to current and future chats. Cross-account use also requires delegation.':'חל על צ׳אטים קיימים ועתידיים. גישה מחשבון אחר דורשת גם הרשאה בין החשבונות.',
+    'Individual chats':'הרשאות לפי צ׳אט','Read all chats':'קריאה בכל הצ׳אטים','Read and write all chats':'קריאה וכתיבה בכל הצ׳אטים',
+    'Approve this chat':'אישור לצ׳אט הזה','Approve read for all chats':'אישור קריאה לכל הצ׳אטים',
+    'Approve write for all chats':'אישור כתיבה לכל הצ׳אטים','Includes current and future chats in this account.':'כולל צ׳אטים קיימים ועתידיים בחשבון הזה.',
     'Read · All chats':'קריאה · כל הצ׳אטים', 'Write · Approved chats only':'כתיבה · צ׳אטים מאושרים בלבד',
     'Write · All chats':'כתיבה · כל הצ׳אטים', 'Read · Approved chats only':'קריאה · צ׳אטים מאושרים בלבד',
     "Access through":"גישה דרך", "Messages remaining":"הודעות שנותרו", "Manage in target account":"ניהול בחשבון היעד",

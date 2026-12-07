@@ -35,6 +35,32 @@ class SharedPermissions(unittest.TestCase):
             with closing(accounts.connect()) as db:
                 self.assertEqual(db.execute('SELECT id,state FROM shared_chat_permissions').fetchall(),[(key,'pending')])
 
+    def test_approve_all_uses_requested_role_only_until_revoked(self):
+        with TemporaryDirectory() as directory:
+            accounts = Accounts(Path(directory))
+            first, other = [accounts.add(label,gen) for label,gen in [('First','gen1'),('Other','gen2')]]
+            grants.initialize(accounts)
+            def request(ref, alias, ops):
+                return grants.request(accounts,(ref,accounts.generation(ref),alias),alias,ops)
+            self.assertEqual(request(first,'chat1',['read','write']),{'read':'pending','write':'pending'})
+            def approve(role):
+                with closing(accounts.connect()) as db:
+                    key, = db.execute('SELECT id FROM shared_chat_permissions WHERE operation=? AND account=?',
+                                      (role,first)).fetchone()
+                grants.approve_all_for_request(accounts,key)
+                with self.assertRaises(ValueError):
+                    grants.approve_all_for_request(accounts,key)
+            approve('read')
+            self.assertEqual(request(first,'chat2',['read']),{'read':'approved'})
+            self.assertEqual(request(other,'chat2',['read']),{'read':'pending'})
+            self.assertEqual(request(first,'chat1',['write']),{'write':'pending'})
+            approve('write')
+            self.assertEqual(request(first,'chat2',['write']),{'write':'approved'})
+            grants.set_account_role(accounts,first,'gen1','individual')
+            self.assertEqual(request(first,'chat2',['write']),{'write':'pending'})
+            with self.assertRaises(ValueError):
+                grants.set_account_role(accounts,first,'gen2','write')
+
     def test_existing_policy_inventory_and_revocation(self):
         import json
         from legacy_permissions import inventory, revoke, guard

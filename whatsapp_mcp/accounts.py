@@ -21,6 +21,7 @@ class Accounts:
             if 'accepted_id' not in {r[1] for r in db.execute('PRAGMA table_info(responder)')}:
                 db.execute("ALTER TABLE responder ADD COLUMN accepted_id TEXT NOT NULL DEFAULT ''")
 
+            db.execute('''CREATE TABLE IF NOT EXISTS account_chat_access (generation TEXT PRIMARY KEY REFERENCES accounts(request_key) ON DELETE CASCADE, role TEXT NOT NULL CHECK(role IN ('read','write')))''')
             db.execute('CREATE TABLE IF NOT EXISTS deleting (ref TEXT PRIMARY KEY)')
 
             db.execute("CREATE TABLE IF NOT EXISTS account_permissions ("

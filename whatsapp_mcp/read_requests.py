@@ -132,10 +132,14 @@ def panel(server, selected=None, query="", tr=str, account_ref=None):
                     f'<input type="hidden" name="token" value="{escape(server.form_token)}"><button>{title}</button></form>')
         heading = (views.permission_heading(label,account,tr('Read recent messages'),'named-read-revoke',key,server.form_token,tr)
                    if state=='approved' else f'<h2>{escape(label)}</h2>')
+        from chat_permissions import scope_button
+        wide_button = (scope_button(tr,'grant-wide-'+key,tr('Grant read access to all chats'),account,
+            'Includes current and future chats in this account.','chat-access-approve-all',dict(grant=key,token=server.form_token))
+            if state=='pending' else '')
         blocks.append(f'<article class="panel">{heading}<p>{escape(account)} · {escape(alias)}</p>'
             +(f'<p>History from {utc(start)} through {utc(end)}. Expires {utc(expiry)}.</p>' if state!='pending' else '')
             +(f'<p>{remaining} of {quota} messages available · {escape(state)}</p>' if state!='pending' else f'<p>{tr("Standing read access")}</p>')
-            +(button('approve-chat',tr('Approve')) if state=='pending' else '')
+            +(button('approve-chat',tr('Approve this chat')) + wide_button if state=='pending' else '')
             +(button('decline',tr('Decline')) if state=='pending' else '')+'</article>')
     for key,account,label,lookback,quota in standing if selected != 'pending' else []:
         if not views.matches(query, account,label,'standing read',tr('Read recent messages')):

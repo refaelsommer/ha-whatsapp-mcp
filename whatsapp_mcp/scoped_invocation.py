@@ -233,6 +233,17 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
                 states = chat_permissions.request_invocation_write(approvals.accounts,(ref,generation,alias),label,event[0])
                 value = dict(error_code='INVOCATION_ROUTE_UNAVAILABLE',operations=states,
                              instruction='If pending, ask the owner to approve Write in the HA bell. If already approved, verify worker route activation.')
+                if states.get('write') == 'approved':
+                    # A newly seen destination needs an exact native route. Preserve
+                    # this verified event through the account-local policy reload.
+                    responders = {rule['automation'] for rule in scope.values()}
+                    if len(responders)==1:
+                        from invocation_queue import enqueue
+                        action = invocation_action_key(ref,generation,chat,mid,exact_event[2:])
+                        with closing(approvals.accounts.connect()) as db, db:
+                            enqueue(db,responders.pop(),ref,generation,chat,action,args['event_ref'],event[0]+600)
+                            db.execute('UPDATE invocation_queue SET next_wake=unixepoch()+8 WHERE action=?',(action,))
+                        value['instruction'] = 'HA has queued the verified invocation for route activation. Await its fresh wake.'
                 if states.get('write') == 'pending':
                     event = (*exact_event[2:],event[0])
                     outcomes = {phase:notices.mark(ref,generation,chat,mid,event,phase,args['language'])

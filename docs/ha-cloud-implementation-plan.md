@@ -8943,3 +8943,5 @@ All 25 automation backups passed independent readback of both definition and che
 Version 0.0.52 moves 👀 to verified local signal intake and handles definitive Slack rejection before agent wake. Verify the new ordering on the next ordinary approved invocation.
 
 December 7, 2026 — Version 0.0.97 adds [account-qualified per-chat execution for Grok](grok-bot-install.md#concurrent-invocations-0097). The integration fixture covers overlapping accounts in one group, independent chats, FIFO, an edited invocation, repeated finishes and exact source quotes. Dot keeps its existing lease and checkpoint contract.
+
+December 7 — 0.0.115 packages the approval-notice worker verified on amd64 and arm64. Requests default to the exact chat. The dashboard owner can confirm all-chat Read or Write for a named account, and revoke it independently of individual grants. Live handset acceptance is tracked separately.

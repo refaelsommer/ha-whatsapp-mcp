@@ -1,5 +1,9 @@
 ## 0.0.112 · Standing chat access and live approvals
 
+## 0.0.115
+
+Verified owner invocations can receive a quoted approval notice in a revoked chat. Edited invocations have distinct action records. Add owner-controlled read and write access to all chats with explicit scope selection and revocation.
+
 ## 0.0.114
 
 Refresh the affected worker and its compound invocation route when dashboard Write approvals change.

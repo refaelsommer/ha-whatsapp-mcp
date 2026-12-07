@@ -323,6 +323,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             tabs = ''.join(f'<a aria-current="{str(k == selected).lower()}" href="?list={k}">{tr(v)}</a>' for k,v in choices.items())
             content += f'<nav class="segments" aria-label="{tr("Settings")}">{tabs}</nav>'
             if selected == 'permissions':
+                content += chat_permissions.account_controls(self.server,ref,tr)
                 content += chat_permissions.panel(self.server,tr,self.params.get('view'),'?list=permissions&amp;',self.params.get('q',''),account_ref=ref)
             else:
                 content += self.signal_panel(ref,name,selected)
@@ -357,7 +358,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
 
     def do_POST(self):
         from_inbox = self.path in {f'/{action}?inbox=1' for action in (
-            'chat-access-approve','chat-access-decline','named-read-decline','named-read-approve-chat','named-read-approve','named-read-standing','named-read-revoke')}
+            'chat-access-approve-all','chat-access-approve','chat-access-decline','named-read-decline','named-read-approve-chat','named-read-approve','named-read-standing','named-read-revoke')}
         path, _, query = self.path.partition('?')
         account_ref = parse_qs(query).get('account',[''])[0]
         view = parse_qs(query).get('view',['pending'])[0]
@@ -372,7 +373,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         signals = self.path.startswith('/signals/')
         backup = self.path.startswith("/backup-delete/")
         permissions = self.path.startswith('/permissions/')
-        if not permissions and not backup and self.path not in ('/responder-revoke','/responder','/accounts','/revoke-invoker','/confirm-invoker','/named-read-decline','/named-read-approve-chat','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
+        if not permissions and not backup and self.path not in ('/account-chat-access','/responder-revoke','/responder','/accounts','/revoke-invoker','/confirm-invoker','/named-read-decline','/named-read-approve-chat','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve-all','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
             return self.reply(404, 'Unknown operation')
         try:
             size = int(self.headers.get('Content-Length', '0'))
@@ -380,6 +381,16 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             if not 0 < size <= limit or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
                 return self.reply(400, 'Invalid account form')
             form = parse_qs(self.rfile.read(size).decode(), strict_parsing=True, max_num_fields=4)
+            if self.path == '/account-chat-access':
+                if (set(form) != {'token','ref','generation','role'} or any(len(v)!=1 for v in form.values())
+                        or not hmac.compare_digest(form['token'][0],self.server.form_token)):
+                    return self.reply(403,'Invalid permission change')
+                ref = form['ref'][0]
+                chat_permissions.set_account_role(self.server.accounts,ref,form['generation'][0],form['role'][0])
+                self.send_response(303)
+                self.send_header('Location',f'setup/{ref}?list=permissions')
+                self.end_headers()
+                return
             if self.path in ('/responder','/responder-revoke'):
                 if (form.keys() - ({'token','confirm'} if self.path=='/responder-revoke' else {'mode','url','secret','token'}) or any(len(v)!=1 for v in form.values())
                         or not hmac.compare_digest(form.get('token',[''])[0].encode(),self.server.form_token.encode())):
@@ -408,7 +419,9 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                         or not hmac.compare_digest(form['token'][0].encode(),self.server.form_token.encode())):
                     return self.reply(403,'Invalid permission request')
                 try:
-                    if self.path == '/chat-access-revoke-policy':
+                    if self.path == '/chat-access-approve-all':
+                        chat_permissions.approve_all_for_request(self.server.accounts,form['grant'][0])
+                    elif self.path == '/chat-access-revoke-policy':
                         from legacy_permissions import revoke
                         revoke(self.server,form['grant'][0])
                     else:

@@ -190,3 +190,9 @@ In 0.0.113 a fresh event-reference start outside configured routes verifies the 
 For a fresh owner-authored invocation, including an edit that adds an invocation name, use the account’s ordinary event-reference start. When the route lacks Write, HA verifies the source, creates a pending dashboard request (or reopens a revoked one for a newer source), and handles the 👀 and 🤔 reactions and one fixed approval notice quoting that message. The user approves Write in the dashboard bell. The request alone gives no ordinary reply or history access.
 
 On `INVOCATION_ROUTE_UNAVAILABLE`, inspect `operations.write` and `approval_notice`. Each notice phase reports `accepted` or `uncertain`. There is no execution lease to finish. Never resend a notice, replay the event, or report a delivery receipt for an uncertain phase. Use a fresh invocation after approval and worker reconnection.
+
+### Choosing one chat or all chats
+
+Assistants always request the missing operation on the exact resolved chat. In the dashboard bell, **Approve this chat** grants only that chat. The owner can instead choose **Grant read access to all chats** for a Read request, or **Grant read and write access to all chats** for a Write request. Confirmation identifies the target account and includes future chats. Declining discards the request.
+
+Manage this standing choice in **Accounts → selected account → Chat permissions → Account-wide chat access**. **Revoke all-chat access** asks for confirmation and restores individual chat rules. Account-wide grants cover supported shared chat operations. Separate account-to-account delegation is still required and its role limits cross-account calls. A Read delegate cannot write by using a target account’s broader grant.

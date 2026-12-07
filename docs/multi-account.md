@@ -314,3 +314,5 @@ New chat requests offer Read or Write. Either allows reading the approved chat�
 In 0.0.113 a fresh event-reference start outside configured routes verifies the owner source and creates a pending Write request for the exact chat. Report its actual state. Receipt reactions require an active route. After approval the app loads the route at startup; use a fresh invocation. AUTO labels alone do not mean synthetic traffic.
 
 December 7 — 0.0.114 adds automatic account-local route refresh after a dashboard Write decision. Live confirmation requires a fresh invocation after worker reconnection.
+
+December 7 — 0.0.115 packages the approval-notice worker verified on amd64 and arm64. Requests default to the exact chat. The dashboard owner can confirm all-chat Read or Write for a named account, and revoke it independently of individual grants. Live handset acceptance is tracked separately.

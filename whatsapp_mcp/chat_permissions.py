@@ -22,6 +22,87 @@ def initialize(accounts):
             UNIQUE(account,generation,alias,operation))''')
 
 
+def account_role(db, ref, generation):
+    row = db.execute("""SELECT g.role FROM account_chat_access g JOIN accounts a ON a.request_key=g.generation
+        WHERE a.ref=? AND a.request_key=? AND NOT EXISTS(SELECT 1 FROM deleting WHERE ref=a.ref)""",
+        (ref,generation)).fetchone()
+    return row[0] if row else 'individual'
+
+
+def set_account_role(accounts, ref, generation, role):
+    if role not in ('individual','read','write'):
+        raise ValueError('Invalid all-chat role')
+    with closing(accounts.connect()) as db, db:
+        db.execute('BEGIN IMMEDIATE')
+        if not db.execute("""SELECT 1 FROM accounts WHERE ref=? AND request_key=?
+                AND ref NOT IN (SELECT ref FROM deleting)""",(ref,generation)).fetchone():
+            raise ValueError('Account has changed')
+        store_account_role(db, generation, role)
+
+
+def store_account_role(db, generation, role):
+    if role == 'individual':
+        db.execute('DELETE FROM account_chat_access WHERE generation=?',(generation,))
+    else:
+        db.execute("""INSERT INTO account_chat_access VALUES(?,?) ON CONFLICT(generation)
+            DO UPDATE SET role=excluded.role""",(generation,role))
+    if role in ('read','write'):
+        db.execute("DELETE FROM named_read_requests WHERE generation=? AND state='pending'",(generation,))
+        db.execute("""DELETE FROM shared_chat_permissions WHERE generation=? AND state='pending'
+            AND (operation='read' OR ?='write')""",(generation,role))
+
+
+def approve_all_for_request(accounts, key):
+    with closing(accounts.connect()) as db, db:
+        db.execute('BEGIN IMMEDIATE')
+        row = db.execute("""SELECT a.ref,p.generation,p.operation FROM shared_chat_permissions p
+            JOIN accounts a ON a.ref=p.account AND a.request_key=p.generation
+            WHERE p.id=? AND p.state='pending' AND p.operation IN ('read','write')
+            AND a.ref NOT IN (SELECT ref FROM deleting)""",(key,)).fetchone()
+        if not row:
+            row = db.execute("""SELECT a.ref,r.generation,'read' FROM named_read_requests r JOIN accounts a
+                ON a.request_key=r.generation AND a.ref=r.account WHERE r.id=? AND r.state='pending'
+                AND r.expires>unixepoch() AND a.ref NOT IN (SELECT ref FROM deleting)""",(key,)).fetchone()
+        if not row:
+            raise ValueError('Request unavailable')
+        ref,generation,role = row
+        if account_role(db,ref,generation) == 'write':
+            role = 'write'
+        store_account_role(db, generation, role)
+
+
+def scope_button(tr, popup, label, account, text, action, fields, *, revoke=False):
+    hidden = ''.join(f'<input type="hidden" name="{name}" value="{escape(value,quote=True)}">' for name,value in fields.items())
+    style = 'remove' if revoke else 'open'
+    return (f'<button type="button" class="{style}" popovertarget="{popup}">{label}</button>'
+            f'<div popover id="{popup}" role="dialog" aria-labelledby="{popup}-title">'
+            f'<h2 id="{popup}-title">{label}</h2><p><bdi>{escape(account)}</bdi> · {tr(text)}</p>'
+            f'<form method="post" action="{action}">{hidden}<div class="actions">'
+            f'<button type="button" class="open" popovertarget="{popup}" popovertargetaction="hide">{tr("Cancel")}</button>'
+            f'<button class="{"remove" if revoke else ""}">{tr("Confirm revocation") if revoke else tr("Confirm approval")}</button>'
+            '</div></form></div>')
+
+
+def account_controls(server, ref, tr):
+    generation = server.accounts.generation(ref)
+    account = dict(server.accounts.list())[ref]
+    with closing(server.accounts.connect()) as db:
+        role = account_role(db,ref,generation)
+    fields = dict(token=server.form_token,ref=ref,generation=generation)
+    text = 'Includes current and future chats in this account.'
+    controls = []
+    for choice,title in [('read','Grant read access to all chats'),('write','Grant read and write access to all chats')]:
+        if role != choice and role != 'write':
+            controls.append(scope_button(tr,'account-wide-'+choice,tr(title),account,text,'../account-chat-access',dict(fields,role=choice)))
+    if role != 'individual':
+        controls.append(scope_button(tr,'account-wide-revoke',tr('Revoke all-chat access'),account,
+            'Individual chat approvals still apply.','../account-chat-access',dict(fields,role='individual'),revoke=True))
+    status = tr({'individual':'Individual chats','read':'Read all chats','write':'Read and write all chats'}[role])
+    return (f'<section class="panel"><h2>{tr("Account-wide chat access")}</h2><p><bdi>{escape(account)}</bdi> · {status}</p>'
+            f'<p>{tr("Applies to current and future chats. Cross-account use also requires delegation.")}</p>'
+            f'<div class="scope-actions">{"".join(controls)}</div></section>')
+
+
 def request(accounts, binding, label, operations):
     if (not isinstance(operations, list) or not 1 <= len(operations) <= 2
             or any(op not in OPERATIONS for op in operations) or len(set(operations)) != len(operations)):
@@ -29,7 +110,11 @@ def request(accounts, binding, label, operations):
     states = {}
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
+        role = account_role(db,*binding[:2])
         for op in operations:
+            if role == 'write' or (role == 'read' and op == 'read'):
+                states[op] = 'approved'
+                continue
             db.execute("""INSERT INTO shared_chat_permissions VALUES(?,?,?,?,?,?,'pending',unixepoch())
                 ON CONFLICT(account,generation,alias,operation) DO NOTHING""",
                        (secrets.token_hex(16), *binding, label, op))
@@ -41,6 +126,8 @@ def request_invocation_write(accounts, binding, label, source_seconds):
     """Only the verified owner invocation path may reopen a revoked request."""
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
+        if account_role(db,*binding[:2]) == 'write':
+            return {'write':'approved'}
         db.execute("""INSERT INTO shared_chat_permissions VALUES(?,?,?,?,?,'write','pending',unixepoch())
             ON CONFLICT(account,generation,alias,operation) DO UPDATE SET
             state='pending', label=excluded.label, updated=unixepoch()
@@ -111,9 +198,16 @@ def delegated_approvals(server, source, query, tr):
     count = 0
     with closing(server.accounts.connect()) as db:
         for target, label, _, generation, role in server.accounts.permission_targets(source):
+            pair_all = role.endswith('_all')
             role = role.split('_')[0]
             if role not in ('read','write'):
                 continue
+            target_role = account_role(db,target,generation)
+            if pair_all or target_role in ('read','write'):
+                scope = 'Read and write all chats' if role=='write' and (pair_all or target_role=='write') else 'Read all chats'
+                count += 1
+                if views.matches(query,label,tr(scope)):
+                    cards.append(f'<article class="panel"><h2>{tr(scope)}</h2><p>{tr("Access through")} <bdi>{escape(label)}</bdi></p></article>')
             rows = db.execute("""SELECT label,operation,NULL,NULL FROM shared_chat_permissions
                 WHERE account=? AND generation=? AND state='approved' AND (operation='read' OR ?='write')
                 UNION ALL SELECT label,'read',expires,remaining FROM named_read_requests
@@ -154,19 +248,23 @@ def panel(server, tr, selected='pending', base='?', query='', pending_only=False
             continue
         if status in ('pending','approved') and status != selected:
             continue
-        actions = {'pending': [('approve','Approve'),('decline','Decline')], 'approved':[],
+        actions = {'pending': [('approve','Approve this chat'),('decline','Decline')], 'approved':[],
                    'declined':[('reconsider','Review again')], 'revoked':[('reopen','Review again')]}[status]
         if operation=='send_text' and status=='approved':
             actions = [('upgrade','Grant Write permission'),*actions]
         buttons = ''.join(f'<form method="post" action="chat-access-{action}"><input type="hidden" name="grant" value="{escape(key)}">'
                           f'<input type="hidden" name="token" value="{escape(server.form_token)}"><button>{tr(title)}</button></form>'
                           for action,title in actions)
+        if status == 'pending' and operation in ('read','write'):
+            title = tr('Grant read access to all chats' if operation=='read' else 'Grant read and write access to all chats')
+            buttons += scope_button(tr,'grant-wide-'+key,title,account,'Includes current and future chats in this account.',
+                                    'chat-access-approve-all',dict(grant=key,token=server.form_token))
         detail = f'<p>{tr("Includes messages, reactions and other supported chat writes, including edits and deletions where allowed.")}</p>' if operation=='write' else ''
         section = previous if status in ('declined','revoked') else cards
         heading = (views.permission_heading(label,account,tr(LABELS[operation]),'chat-access-revoke',key,server.form_token,tr)
                    if status=='approved' else f'<h2>{escape(label)}</h2>')
         section.append(f'<article class="panel">{heading}<p>{escape(account)} · {tr("Shared connection · Dot and Codex")}</p>'
-                     f'<strong>{tr(LABELS[operation])}</strong>{detail}<p>{tr(status.capitalize())}</p>{buttons}</article>')
+                     f'<strong>{tr(LABELS[operation])}</strong>{detail}<p>{tr(status.capitalize())}</p><div class="scope-actions">{buttons}</div></article>')
     if selected == 'approved':
         for key,(scope,account,label) in sorted(legacy.items(),key=lambda item:(item[1][1],item[1][2],item[1][0])):
             if not views.matches(query, account, label, scope[2], scope[3], scope[-1]):
@@ -189,7 +287,7 @@ def panel(server, tr, selected='pending', base='?', query='', pending_only=False
     search = views.search('Search chat permissions',params,tr)
     content = ''.join(cards) or f'<p class="permission-empty">{tr(empty)}</p>'
     if popup:
-        for action in ('chat-access-approve','chat-access-decline','named-read-decline','named-read-approve-chat','named-read-approve','named-read-standing','named-read-revoke'):
+        for action in ('chat-access-approve-all','chat-access-approve','chat-access-decline','named-read-decline','named-read-approve-chat','named-read-approve','named-read-standing','named-read-revoke'):
             content = content.replace(f'action="{action}"', f'action="{action}?inbox=1"')
         return content
     if pending_only:
@@ -228,6 +326,10 @@ def invocation_write_bindings(accounts, ref, profile):
             JOIN accounts a ON a.ref=p.account AND a.request_key=p.generation
             WHERE p.account=? AND p.operation='write' AND p.state='approved'
               AND a.ref NOT IN (SELECT ref FROM deleting)""",(ref,)).fetchall()
+        generation = accounts.generation(ref)
+        if account_role(db,ref,generation) == 'write':
+            rows.extend(db.execute('SELECT generation,alias,jid FROM named_aliases WHERE account=? AND generation=?',
+                                   (ref,generation)))
     bindings = {}
     for generation, alias, jid in rows:
         if jid not in profile.get('invocation_routes',{}):

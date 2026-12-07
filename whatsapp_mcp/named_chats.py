@@ -107,6 +107,9 @@ def bind(endpoint, profile, approvals, workers=None):
                                      reply_to=dict(type='string',minLength=1,maxLength=128))))
 
     def all_access(db, generation, write=False):
+        local_role = chat_permissions.account_role(db,ref,generation) if shared else 'individual'
+        if local_role == 'write' or (local_role == 'read' and not write):
+            return True
         pair = all_chats_binding.get()
         if not pair or pair[1] != ref or pair[3] != generation:
             return False
@@ -133,7 +136,14 @@ def bind(endpoint, profile, approvals, workers=None):
                 return result(dict(error_code='INVALID_ARGUMENT',detail='Request Read or Write.'),True)
             if isinstance(ops,list) and any(op in ops for op in ('write','send_text')) and 'send_message' not in endpoint.allowed_tools:
                 return result(dict(error_code='WRITE_UNAVAILABLE'),True)
-            states = chat_permissions.request(accounts,binding,label,ops)
+            if (not isinstance(ops,list) or not 1 <= len(ops) <= 2 or
+                    any(op not in ('read','write') for op in ops) or len(set(ops))!=len(ops)):
+                return result(dict(error_code='INVALID_ARGUMENT'),True)
+            with closing(accounts.connect()) as db:
+                states = {op:'approved' for op in ops if all_access(db,generation,op=='write')}
+            missing = [op for op in ops if op not in states]
+            if missing:
+                states.update(chat_permissions.request(accounts,binding,label,missing))
             response = dict(alias=alias,operations=states)
             if any(op in states for op in ('write','send_text')) and jid not in profile.get('send_recipients',[]):
                 response['worker_recipient_status'] = 'NOT_CONFIGURED'
@@ -154,7 +164,7 @@ def bind(endpoint, profile, approvals, workers=None):
                 payload = {**fields,targets[op]:jid}
                 if op == 'forward_message' and fields.get('from_chat_jid') != jid:
                     source = fields.get('from_chat_jid')
-                    if not isinstance(source,str) or chat_permissions.state(db,(ref,generation,chat_alias(generation,source)),'read') != 'approved':
+                    if not isinstance(source,str) or (not all_access(db,generation) and chat_permissions.state(db,(ref,generation,chat_alias(generation,source)),'read') != 'approved'):
                         raise ValueError('Source chat requires independent read permission')
                 if all_access(db,generation,True) and op in ('react','edit_message','delete_message'):
                     worker = workers.running.get(ref)
@@ -239,14 +249,19 @@ def bind(endpoint, profile, approvals, workers=None):
                 with closing(accounts.connect()) as db:
                     permitted_chats = [jid for jid in scope['chat_jid'] if not legacy_permissions.blocked(
                         db,ref,generation,'list_messages','chat_jid',jid)]
+            def still_allowed():
+                if not current() or time.time() >= end:
+                    return False
+                with closing(accounts.connect()) as db:
+                    return not broad or all_access(db,generation)
             if name == RANK:
                 limits = [n for n in scope['limit'] if type(n) is int and 1 <= n <= 500]
                 if not limits:
                     return result(dict(error_code='READ_NOT_GRANTED'), True)
                 rows = archive(dict(operation=RANK, permitted_jids=permitted_chats, limit=max(limits), **args))
                 with closing(accounts.connect()) as db:
-                    if not current() or time.time() >= end or any(legacy_permissions.blocked(
-                            db,ref,generation,'list_messages','chat_jid',jid) for jid in permitted_chats):
+                    if not still_allowed() or (not broad and any(legacy_permissions.blocked(
+                            db,ref,generation,'list_messages','chat_jid',jid) for jid in permitted_chats)):
                         return result(dict(error_code='READ_NOT_GRANTED'),True)
                 return result(dict(chats=rows,coverage='observed_archive',**args))
             if name == 'search_contacts':
@@ -266,11 +281,11 @@ def bind(endpoint, profile, approvals, workers=None):
                            for contact in contacts if isinstance(contact, dict)
                            and isinstance(contact.get('jid'), str) and contact['jid'] in permitted
                            and re.fullmatch(r'[0-9]+@(?:lid|s\.whatsapp\.net)', contact['jid'])]
-                if not current() or time.time() >= end:
+                if not still_allowed():
                     return result(dict(error_code='READ_NOT_GRANTED'), True)
                 return result(dict(contacts=visible))
             chats = archive(dict(operation='list_approved', permitted_jids=permitted_chats, query=query, limit=limit))
-            if not current() or time.time() >= end:
+            if not still_allowed():
                 return result(dict(error_code='READ_NOT_GRANTED'), True)
             return result(dict(chats=chats))
         if name == RESOLVE:
@@ -367,6 +382,10 @@ def bind(endpoint, profile, approvals, workers=None):
         if not broad_read and not standing and not dynamic:
             with closing(accounts.connect()) as db:
                 if legacy_permissions.blocked(db,ref,generation,"named archive read","alias",alias):
+                    return result(dict(error_code='READ_NOT_GRANTED'),True)
+        if broad_read:
+            with closing(accounts.connect()) as db:
+                if not all_access(db,generation):
                     return result(dict(error_code='READ_NOT_GRANTED'),True)
         if standing:
             with closing(accounts.connect()) as db:

@@ -318,7 +318,7 @@ class CloudCatalog:
                          'Reuse the four outer fields from the original active invocation. ' if paired else '')+
                          'Wait for the returned state before telling the user a request exists.')
         elif op=='request_chat_permissions' and isinstance(data.get('operations'),dict) and 'pending' in data['operations'].values():
-            steps = dict(target_account=target,instruction='Tell the user: Open WhatsApp MCP in Home Assistant, tap the bell, and approve the pending chat request for this account. Check the grant again after approval.')
+            steps = dict(target_account=target,instruction='Tell the user: Open WhatsApp MCP in Home Assistant, tap the bell, and choose Approve this chat. The owner can instead grant the displayed operation for all current and future chats on the named account. Only the owner chooses that broader scope. Check the grant again after approval.')
         else:
             return reply
         value = dict(data,next_step=steps)

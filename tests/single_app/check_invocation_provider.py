@@ -153,6 +153,8 @@ class InvocationProviderTests(unittest.TestCase):
             library.call('automation_save',dict(key='example',revision=0,definition=dict(
                 schema_version=1,name='Example',instructions='Reply once',accounts=[ref],
                 triggers=[],dependencies=[],routes=[],extensions={},intended_enabled=True)))
+            from chat_permissions import initialize
+            initialize(accounts)
             chat = '111@g.us'
             permitted = {'react','account_permissions','invocation_start','invocation_finish','message_context','typing','send_message'}
             def dispatch(name,args):
@@ -215,6 +217,11 @@ class InvocationProviderTests(unittest.TestCase):
                     catalog.call_tool('person_a__invocation_start', dict(fast,event_ref='0'*32))
                 with self.assertRaises(ValueError):
                     catalog.call_tool('person_a__invocation_start', dict(fast,message_id='source'))
+                with accounts.connect() as db:
+                    db.execute("INSERT INTO invocation_approval_events VALUES(?,?,?,unixepoch()+600)",(ref,'generation','1'*32))
+                duplicate = catalog.call_tool('person_a__invocation_start',dict(fast,event_ref='1'*32))
+                self.assertEqual(duplicate['structuredContent']['reason'],'approval_requested')
+                self.assertNotIn('epoch',duplicate['structuredContent'])
                 del fast['executor_token']
                 with self.assertRaises(ValueError):
                     catalog.call_tool('person_a__invocation_start',dict(fast,epoch=lease['epoch']))

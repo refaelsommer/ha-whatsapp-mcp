@@ -20,6 +20,19 @@ The webhook alone can wake Grok. Replying needs the return connection. Both legs
 | 5. Accept one genuine request | Arm the designated responder only, send one authorized self-chat invocation and check the receipt, quote, action and released lease. The reference hosted trial accepted start about 10.7 seconds and the final reply about 33 seconds after webhook arrival. Those timings exclude upstream delivery and are examples, not targets. |
 | 6. Verify recoverability | Compare each native routine with its HA export using the checklist below. Record missing dependencies and recreate secrets through their private configuration panels. |
 
+### Instructions to include in the designated responder
+
+Apply these rules when creating the native responder or restoring an older wrapper. Check its saved instructions for conflicting trial-era restrictions, including “SELF only” and “one named chat only,” when promoting it to the approved runtime scope.
+
+| Incoming request or HA outcome | Required responder behavior |
+| --- | --- |
+| “Which chats does Person B write in most?” from Person A | After an accepted start, use the [paired outgoing-chat ranking tool](#which-chat-did-this-account-send-the-most-messages-to) under the current directional read grant. A chat name is unnecessary. Use the requested interval and state the interval used. Return counts in descending order, identify ties, and flag partial coverage. Automated outgoing messages count. Finish in Person A’s originating chat. |
+| Fresh invocation from a newly approved group | Follow the [accepted start](#replying-after-dashboard-approval) for that exact source, even if the saved definition predates the group. |
+| Repeat of an approval-pending event | On `already_handled / approval_requested`, stop quietly. Only a fresh invocation after approval can start new work. |
+| HA cancels at finish because the source was edited or deleted | Honor the terminal result. A newly eligible edit is processed through its own HA event. Never deliver the superseded answer separately. |
+
+Before enabling, walk these cases against the saved native instructions and the HA backup. Verify that the ranking tool is discoverable on the responder’s actual runtime connection. Record a successful live ranking separately when a genuine request exercises it. After future responder changes, update this guide and the matching routine backup together.
+
 ### Backing up Grok-native routines
 
 Both dashboard backup lists read the same HA library. A successful `automation_get`, a saved native routine, or a runtime checkpoint does not establish that HA can restore the Grok wrapper.

@@ -1,3 +1,7 @@
+## 0.0.134
+
+Expose Delete for everyone for an outgoing Person A message through an approved chat Write grant.
+
 ## 0.0.133
 
 Allow longer CPU recognition runs to complete and populate the four-hour transcript cache.

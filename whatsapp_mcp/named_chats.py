@@ -92,6 +92,9 @@ def validate_native_fields(op, fields):
                 or any(not isinstance(item, str) or not item.strip() for item in options)
                 or len(set(options)) != len(options) or type(fields.get('multiple', False)) is not bool):
             raise ValueError('Invalid poll')
+    if op == 'delete_message' and (not isinstance(fields.get('message_id'), str)
+            or not 1 <= len(fields['message_id'].strip()) <= 128):
+        raise ValueError('An exact outgoing message ID is required')
     if op == 'react' and (not isinstance(fields.get('message_id'), str)
             or not 1 <= len(fields['message_id']) <= 128 or not isinstance(fields.get('emoji'), str)
             or len(fields['emoji']) > 32):
@@ -148,7 +151,7 @@ def bind(endpoint, profile, approvals, workers=None):
     targets.update({op:'chat_jid' for op in ('react','typing','edit_message','delete_message','mark_read','set_chat_state','set_disappearing_timer')})
     writes = set(targets).intersection(endpoint.allowed_tools)
     if ref == 'person-a' and 'send_message' in writes:
-        writes.add('react')
+        writes.update(('react', 'delete_message'))
     if shared:
         if 'list_messages' in endpoint.allowed_tools:
             shared_tools.append(schema('transcribe_message',
@@ -172,7 +175,7 @@ def bind(endpoint, profile, approvals, workers=None):
             ['alias','operations'], dict(alias=alias_field,operations=dict(type='array',minItems=1,maxItems=2,uniqueItems=True,
                 items=dict(type='string',enum=["read","write"])))))
         if writes:
-            shared_tools.append(schema(write_tool,'Use one standing Write grant for this chat. Supply operation-specific fields in arguments; HA supplies the destination.',
+            shared_tools.append(schema(write_tool,'Use one standing Write grant for this chat. Supply operation-specific fields in arguments; HA supplies the destination. Where listed, delete_message takes the exact outgoing message_id and deletes it for everyone. There is no local-only deletion mode.',
                 ['alias','operation','arguments'],dict(alias=alias_field,operation=dict(type='string',enum=sorted(writes)),
                 arguments=dict(type='object', properties={'message_id':dict(type='string'), 'emoji':dict(type='string')}, additionalProperties=True))))
         if 'send_message' in endpoint.allowed_tools:

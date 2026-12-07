@@ -131,8 +131,10 @@ class HostedCatalog(unittest.TestCase):
                 return {'content':[{'type':'image','mimeType':'image/jpeg','data':'/9j/'}]}
             else:
                 self.assertEqual(args.get('recipient',args.get('chat_jid')),jid)
-                if op in ('send_poll','send_media','edit_message','react','typing','group_info','message_context'):
+                if op in ('send_poll','send_media','edit_message','delete_message','react','typing','group_info','message_context'):
                     self.assertIsInstance(client,WorkerTextClient, f'{op} fell back to pilot scope')
+                if op == 'delete_message':
+                    self.assertEqual(args,dict(chat_jid=jid,message_id='source'))
                 if op == 'send_poll':
                     self.assertEqual(args,dict(POLL,recipient=jid))
                 if op == 'send_media':
@@ -140,7 +142,7 @@ class HostedCatalog(unittest.TestCase):
                     self.assertNotIn('source_url',args)
                 if op == 'send_message' and ref=='person-b':
                     self.assertTrue(args.get('reply_to') and args['text'].startswith('🤖'))
-                self.assertIn(op, NATIVE | {'edit_message','react'})
+                self.assertIn(op, NATIVE | {'edit_message','delete_message','react'})
                 value = dict(chat_jid=jid,id='receipt',from_me=True)
             return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
         self.enterContext(patch.object(NativeScopedClient,'request',transport))
@@ -333,9 +335,9 @@ class HostedCatalog(unittest.TestCase):
         call('send_approved_chat_text',alias=alias,**signature)
         operations = {'send_message':signature,'send_poll':POLL,'send_media':IMAGE,'typing':{'on':True},'drive_begin':DRIVE}
         if ref=='person-a':
-            operations.update(edit_message=dict(message_id='receipt',text='edited'),react=dict(message_id='source',emoji='👍'))
+            operations.update(delete_message=dict(message_id='source'),edit_message=dict(message_id='receipt',text='edited'),react=dict(message_id='source',emoji='👍'))
         for op,args in operations.items():
-            if op!='react':
+            if op not in ('react','delete_message'):
                 dest = 'chat_jid' if op in ('typing','edit_message') else 'recipient'
                 call(op,**{dest:jid},**args)
             call('write_approved_chat',alias=alias,operation=op,arguments=args)

@@ -1,5 +1,13 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
+For an explicit “Delete for everyone” request on Person A, use
+`person_a__write_approved_chat` with the verified chat alias,
+`operation="delete_message"`, and `arguments={"message_id":"<outgoing message ID>"}`.
+Requires current Write access. The worker checks ownership and WhatsApp enforces
+its revocation window. Local-only deletion has no corresponding worker operation.
+For an uncertain result reconcile the target before another attempt.
+
+
 **Installing or replacing a hosted bot?** Start with the [Dot and Grok setup checklist and starter prompt](agent-discovery.md#new-responder-setup). It covers connections, restored knowledge, live capability discovery, verification and cutover.
 
 For a Hebrew or English voice note, use the account-qualified [transcription API](message-fidelity.md#transcribe-a-voice-note) with the source chat and message ID. Home Assistant runs Whisper locally. Starting in 0.0.132, repeating a call with the same account, chat, recording and language reuses its transcript for four hours. Use the same arguments on every call. HA checks current access and attachment availability before returning text.

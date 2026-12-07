@@ -1,5 +1,13 @@
 # Dot operating guide — Person A and Person B
 
+For an explicit “Delete for everyone” request on Person A, use
+`person_a__write_approved_chat` with the verified chat alias,
+`operation="delete_message"`, and `arguments={"message_id":"<outgoing message ID>"}`.
+Requires current Write access. The worker checks ownership and WhatsApp enforces
+its revocation window. Local-only deletion has no corresponding worker operation.
+For an uncertain result reconcile the target before another attempt.
+
+
 **Installing or replacing a hosted bot?** Start with the [Dot and Grok setup checklist and starter prompt](agent-discovery.md#new-responder-setup). It covers connections, restored knowledge, live capability discovery, verification and cutover.
 
 For a Hebrew or English voice note, use the account-qualified [transcription API](message-fidelity.md#transcribe-a-voice-note) with the source chat and message ID. Home Assistant runs Whisper locally. Starting in 0.0.132, repeating a call with the same account, chat, recording and language reuses its transcript for four hours. Use the same arguments on every call. HA checks current access and attachment availability before returning text.
@@ -1089,7 +1097,7 @@ those fields are unused. Dot calls the discovered account-qualified tool with th
 exact payload fields, omitting the operator's window fields. Reconcile an
 uncertain outcome before retrying either send.
 
-For message deletion, an operator can configure a Person A `delete_fixture` with the exact `chat_jid`, `message_id`, `starts_at` and `expires_at` for an explicitly approved outgoing message. The chat requires both archive and recipient access and the window is at most one hour. Dot must verify the owner request and exact target before calling `delete_message`. Reconcile an uncertain result before taking any further action.
+For the legacy exact-target pilot, an operator can configure a Person A `delete_fixture` with the exact `chat_jid`, `message_id`, `starts_at` and `expires_at` for an explicitly approved outgoing message. The chat requires both archive and recipient access and the window is at most one hour. Dot must verify the owner request and exact target before calling `delete_message`. Reconcile an uncertain result before taking any further action.
 
 On a Drive begin retry, resume the Google upload only if the same job returns an active upload URL and its media state permits receiving. If it returns `reconcile`, `interrupted` or another terminal state, inspect that job with `drive_status`. Preserve its request key and wait for reconciliation.
 

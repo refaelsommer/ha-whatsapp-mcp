@@ -465,3 +465,5 @@ For needs_confirmation, offer the numbered display names and chat types in the i
 for that requester and chat, and use the selected alias after the user answers. If identical labels cannot be
 distinguished, ask for identifying context. Continue checking the selected alias's permissions.
 Confirm an approximate destination before sending, editing or deleting. Default mode remains exact.
+
+In 0.0.113 a fresh event-reference start outside configured routes verifies the owner source and creates a pending Write request for the exact chat. Report its actual state. Receipt reactions require an active route. After approval the app loads the route at startup; use a fresh invocation. AUTO labels alone do not mean synthetic traffic.

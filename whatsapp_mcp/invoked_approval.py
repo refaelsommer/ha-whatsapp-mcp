@@ -144,7 +144,7 @@ class InvokedApprovals:
                 if jid not in profile['send_recipients']:
                     profile['send_recipients'].append(jid)
                 for grant in manifest['grants']:
-                    field = {'send_message':'recipient','typing':'chat_jid'}.get(grant['tool'])
+                    field = {'send_message':'recipient','typing':'chat_jid','message_context':'chat_jid'}.get(grant['tool'])
                     if field and jid not in grant['arguments'][field]:
                         grant['arguments'][field].append(jid)
             profile['policy'] = json.dumps(manifest,separators=(',',':'))

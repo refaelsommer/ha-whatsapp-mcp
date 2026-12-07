@@ -189,6 +189,28 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
             if 'chat_jid' not in args or 'message_id' not in args:
                 raise ValueError('Exact invocation source required')
             chat,mid = args['chat_jid'],args['message_id']
+        if exact_event and chat not in scope and profile.get('token'):
+            # Only the worker's fresh owner-authored invocation can nominate this chat.
+            stamp = exact_event[3]
+            with closing(approvals.accounts.connect()) as db:
+                event = db.execute("SELECT unixepoch(?),EXISTS(SELECT 1 FROM participant_sources WHERE "
+                    "account=? AND generation=? AND chat=? AND message_id=?)",
+                    (stamp,ref,generation,chat,mid)).fetchone()
+            if (not event[1] and event[0] is not None and 0 <= time.time()-event[0] <= 600 and
+                    archive_query(dict(operation='verify_invocation',kind=exact_event[2],source_seconds=event[0],
+                                       jid=chat,message_id=mid,names=names)).get('verified')):
+                import hmac
+                import chat_permissions
+                alias = 'CHAT_'+hmac.new(profile['token'].encode(),json.dumps([ref,generation,chat]).encode(),
+                                         sha256).hexdigest()[:32]
+                label = archive_query(dict(operation='chat_label',jid=chat)) or alias
+                with closing(approvals.accounts.connect()) as db, db:
+                    db.execute("INSERT OR IGNORE INTO named_aliases VALUES(?,?,?,?)",(ref,generation,alias,chat))
+                    db.execute("INSERT OR REPLACE INTO named_read_labels VALUES(?,?,?,?)",(ref,generation,alias,label))
+                states = chat_permissions.request(approvals.accounts,(ref,generation,alias),label,['write'])
+                value = dict(error_code='INVOCATION_ROUTE_UNAVAILABLE',operations=states,
+                             instruction='If pending, ask the owner to approve Write in the HA bell. If already approved, verify worker route activation.')
+                return dict(isError=True,structuredContent=value,content=[dict(type='text',text=json.dumps(value))])
         if chat not in scope or not re.fullmatch('[A-Za-z0-9_-]{1,128}',mid):
             raise ValueError('Invocation outside approved route')
         rules = scope[chat]

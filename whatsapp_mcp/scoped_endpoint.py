@@ -198,7 +198,7 @@ def configured_catalog(routes, profiles=None, approvals=None, library=None, sign
         if approvals is not None and 'url' not in route:
             from legacy_permissions import guard
             def guarded(name,args,e=endpoint):
-                if name in ('send_message','typing','check_text_send','set_invocation_reaction'):
+                if name in ('message_context','send_message','typing','check_text_send','set_invocation_reaction'):
                     field = {'send_message':'recipient','check_text_send':'canonical_jid'}.get(name,'chat_jid')
                     target = args.get(field)
                     bindings = getattr(approvals,'write_bindings',{}).get(e.ref,{})

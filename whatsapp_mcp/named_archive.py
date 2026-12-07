@@ -49,6 +49,9 @@ def ranked_names(db, args):
 
 
 def query(db, args):
+    if args['operation'] == 'chat_label':
+        row = db.execute('SELECT name FROM chats WHERE jid=?',(args['jid'],)).fetchone()
+        return row[0] if row else None
     if args['operation'] == 'source_deleted':
         return bool(db.execute('SELECT 1 FROM messages WHERE chat_jid=? AND message_id=? AND deleted=1',
                                (args['jid'],args['message_id'])).fetchone())

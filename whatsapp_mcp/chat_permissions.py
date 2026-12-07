@@ -199,7 +199,6 @@ def invocation_write_bindings(accounts, ref, profile):
     import json
     if not profile.get('invocation_routes') or not profile.get('invocation_source_events'):
         return {}
-    watched = set(profile.get('signal', {}).get('watches', {}).values())
     grants = json.loads(profile['policy'])['grants']
     for tool, field in [('message_context','chat_jid'),('send_message','recipient'),('typing','chat_jid')]:
         matches = [g for g in grants if g['tool']==tool]
@@ -208,8 +207,6 @@ def invocation_write_bindings(accounts, ref, profile):
         values = matches[0].get('arguments',{}).get(field)
         if not isinstance(values,list):
             return {}
-        if tool=='message_context':
-            watched.intersection_update(values)
     with closing(accounts.connect()) as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='named_aliases'").fetchone():
             return {}
@@ -220,7 +217,7 @@ def invocation_write_bindings(accounts, ref, profile):
               AND a.ref NOT IN (SELECT ref FROM deleting)""",(ref,)).fetchall()
     bindings = {}
     for generation, alias, jid in rows:
-        if jid in watched and jid not in profile.get('send_recipients',[]):
+        if jid not in profile.get('invocation_routes',{}):
             data = json.dumps([ref,generation,jid]).encode()
             expected = 'CHAT_'+hmac.new(profile['token'].encode(),data,hashlib.sha256).hexdigest()[:32]
             if hmac.compare_digest(alias,expected):

@@ -105,7 +105,14 @@ class InvocationSourceSocket:
                     if chat in self.queue_routes:
                         from automation_library import invocation_action_key
                         from invocation_queue import enqueue
-                        action = invocation_action_key(self.ref,self.generation,chat,message_id)
+                        action = invocation_action_key(self.ref,self.generation,chat,message_id,(kind,stamp))
+                        if kind == 'edit':
+                            # Supersede older queued versions only before any action reservation.
+                            db.execute("""DELETE FROM invocation_queue WHERE account=? AND generation=? AND chat=?
+                                AND event_ref IN (SELECT ref FROM invocation_event_refs WHERE account=? AND generation=?
+                                    AND chat=? AND message_id=? AND ref<>? AND julianday(source_time)<=julianday(?))
+                                AND NOT EXISTS(SELECT 1 FROM automation_actions WHERE action=invocation_queue.action)""",
+                                (self.ref,self.generation,chat,self.ref,self.generation,chat,message_id,event_ref,stamp))
                         enqueue(db,self.queue_routes[chat],self.ref,self.generation,chat,action,event_ref,int(source.timestamp())+600)
         except sqlite3.Error:
             print('Invocation source recording unavailable', flush=True)

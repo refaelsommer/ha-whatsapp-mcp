@@ -183,3 +183,10 @@ Named message reads report the actual archive window (Unix seconds since/until).
 New chat requests offer Read or Write. Either allows reading the approved chat’s available HA archive across all dates. Write additionally allows the linked account’s supported chat writes. A requested message count sizes the result; it does not consume an allowance. Use the paired tool for a delegated account. Pass the returned next_cursor as before_cursor to continue a standing named read (up to 500 per page) until next_cursor is null. Deleted, expired or unsynced messages may be unavailable. Older limited grants keep their original scope until the owner approves standing access. The dashboard refreshes the bell, open inbox and account permission lists every five seconds while visible.
 
 In 0.0.113 a fresh event-reference start outside configured routes verifies the owner source and creates a pending Write request for the exact chat. Report its actual state. Receipt reactions require an active route. After approval the app loads the route at startup; use a fresh invocation. AUTO labels alone do not mean synthetic traffic.
+
+
+### Invoking from a chat awaiting Write approval
+
+For a fresh owner-authored invocation, including an edit that adds an invocation name, use the account’s ordinary event-reference start. When the route lacks Write, HA verifies the source, creates a pending dashboard request (or reopens a revoked one for a newer source), and handles the 👀 and 🤔 reactions and one fixed approval notice quoting that message. The user approves Write in the dashboard bell. The request alone gives no ordinary reply or history access.
+
+On `INVOCATION_ROUTE_UNAVAILABLE`, inspect `operations.write` and `approval_notice`. Each notice phase reports `accepted` or `uncertain`. There is no execution lease to finish. Never resend a notice, replay the event, or report a delivery receipt for an uncertain phase. Use a fresh invocation after approval and worker reconnection.

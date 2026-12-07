@@ -37,6 +37,19 @@ def request(accounts, binding, label, operations):
     return states
 
 
+def request_invocation_write(accounts, binding, label, source_seconds):
+    """Only the verified owner invocation path may reopen a revoked request."""
+    with closing(accounts.connect()) as db, db:
+        db.execute('BEGIN IMMEDIATE')
+        db.execute("""INSERT INTO shared_chat_permissions VALUES(?,?,?,?,?,'write','pending',unixepoch())
+            ON CONFLICT(account,generation,alias,operation) DO UPDATE SET
+            state='pending', label=excluded.label, updated=unixepoch()
+            WHERE shared_chat_permissions.state='revoked'
+              AND shared_chat_permissions.updated < ?""",
+            (secrets.token_hex(16), *binding, label, source_seconds))
+        return {'write': state(db, binding, 'write')}
+
+
 def state(db, binding, op):
     row = db.execute('SELECT state FROM shared_chat_permissions WHERE account=? AND generation=? AND alias=? AND operation=?',
                      (*binding, op)).fetchone()

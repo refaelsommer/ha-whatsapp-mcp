@@ -15,6 +15,26 @@ from named_chats import bind, RESOLVE, STATUS
 
 
 class SharedPermissions(unittest.TestCase):
+    def test_only_newer_owner_invocation_reopens_revoked_write(self):
+        with TemporaryDirectory() as directory:
+            accounts = Accounts(Path(directory))
+            ref = accounts.add('Example','generation')
+            grants.initialize(accounts)
+            binding = (ref,accounts.generation(ref),'CHAT_example')
+            request = lambda stamp: grants.request_invocation_write(accounts,binding,'Example',stamp)['write']
+            self.assertEqual(request(0),'pending')
+            with closing(accounts.connect()) as db:
+                key, = db.execute('SELECT id FROM shared_chat_permissions').fetchone()
+            grants.decide(accounts,key,'approve')
+            grants.decide(accounts,key,'revoke')
+            with closing(accounts.connect()) as db:
+                revoked, = db.execute('SELECT updated FROM shared_chat_permissions').fetchone()
+            self.assertEqual(request(revoked),'revoked')
+            self.assertEqual(request(revoked+1),'pending')
+            self.assertEqual(request(revoked+1),'pending')
+            with closing(accounts.connect()) as db:
+                self.assertEqual(db.execute('SELECT id,state FROM shared_chat_permissions').fetchall(),[(key,'pending')])
+
     def test_existing_policy_inventory_and_revocation(self):
         import json
         from legacy_permissions import inventory, revoke, guard

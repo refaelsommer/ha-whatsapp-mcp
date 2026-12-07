@@ -4,7 +4,7 @@ from hashlib import sha256
 from threading import BoundedSemaphore, Event, Lock, Thread
 import time
 
-from automation_library import invocation_action_key
+from automation_library import fenced_action, invocation_action_key
 
 
 class InvocationTyping:
@@ -71,7 +71,7 @@ class InvocationSession:
                 action TEXT PRIMARY KEY, automation TEXT, epoch INTEGER, state TEXT,
                 ack TEXT, quote TEXT, final_hash TEXT, receipt TEXT)""")
 
-    def receive(self, generation, chat, source_id, verify, *, failed=False):
+    def receive(self, generation, chat, source_id, verify, *, failed=False, event=None):
         """Best-effort receipt indicator. Never hold up the Slack publisher."""
         if not self.receive_slots.acquire(blocking=False):
             return
@@ -80,7 +80,7 @@ class InvocationSession:
                 if not verify()['verified']:
                     return
                 self.provider.verify_send_scope(chat, source_id)
-                action = invocation_action_key(self.ref, generation, chat, source_id)
+                action = invocation_action_key(self.ref, generation, chat, source_id,event)
                 with self.reaction_order, closing(self.library.accounts.connect()) as db, db:
                     db.execute('CREATE TABLE IF NOT EXISTS invocation_seen (action TEXT PRIMARY KEY, failed INTEGER NOT NULL)')
                     if db.execute('SELECT 1 FROM invocation_delivery WHERE action=?', (action,)).fetchone():
@@ -155,7 +155,7 @@ class InvocationSession:
             self.indicator.finish(chat, action)
             raise
 
-    def cancel_deleted(self, db, runtime, chat, action, token, epoch):
+    def cancel_obsolete(self, db, runtime, chat, action, token, epoch, reason='source_deleted'):
         row = db.execute('SELECT state,final_hash,receipt FROM invocation_delivery '
                          'WHERE action=? AND automation=? AND epoch=?',(action,runtime,epoch)).fetchone()
         if row != ('preparing',None,None):
@@ -163,20 +163,20 @@ class InvocationSession:
         fence = dict(executor_token=token, epoch=epoch)
         db.execute("UPDATE invocation_delivery SET state='cancelled' WHERE action=?", (action,))
         self.library.state.call(db,'automation_action',runtime,dict(fence,operation='complete',
-            action_key=action,evidence={'outcome':'cancelled','reason':'source_deleted'}),None)
+            action_key=action,evidence={'outcome':'cancelled','reason':reason}),None)
         self.library.state.call(db,'automation_lease',runtime,dict(fence,operation='release'),None)
         self.indicator.finish(chat,action,silent=True)
-        return dict(state='cancelled',reason='source_deleted',action_state='complete',expires=0)
+        return dict(state='cancelled',reason=reason,action_state='complete',expires=0)
 
     def cancel(self, key, generation, chat, source_id, token, epoch, checkpoint_revision, checkpoint, *, deleted=False):
         """Stop preparation without dispatching a final message or replaying an uncertain send."""
-        action = invocation_action_key(self.ref,generation,chat,source_id)
         with closing(self.library.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
+            action = fenced_action(db,self.ref,generation,chat,source_id,token,epoch)
             runtime = self.library.delivery_key(db,key,action)
             self.library.state.call(db,'automation_lease',runtime,dict(operation='renew',executor_token=token,epoch=epoch),None)
             if deleted:
-                return self.cancel_deleted(db,runtime,chat,action,token,epoch)
+                return self.cancel_obsolete(db,runtime,chat,action,token,epoch)
             row = db.execute('SELECT state FROM invocation_delivery WHERE action=? AND automation=? AND epoch=?',
                              (action,runtime,epoch)).fetchone()
             if not row or row[0] not in ('preparing','cancelled'):
@@ -190,10 +190,9 @@ class InvocationSession:
         return dict(reactions=reactions, **saved)
 
     def finish(self, key, generation, chat, source_id, token, epoch, text, checkpoint_revision,
-               checkpoint, verify):
+               checkpoint, verify, *, event=None):
         if not isinstance(text,str) or not text.startswith('🤖') or not text[1:].strip():
             raise ValueError('Expected AI-identified final response')
-        action = invocation_action_key(self.ref,generation,chat,source_id)
         timings = {'finish_received_utc_ms': time.time_ns() // 1_000_000}
         fingerprint = sha256(text.encode()).hexdigest()
         # Revalidate the route and executor before reserving the final dispatch.
@@ -202,14 +201,18 @@ class InvocationSession:
             raise ValueError('Unverified invocation')
         with closing(self.library.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
+            action = fenced_action(db,self.ref,generation,chat,source_id,token,epoch)
             runtime = self.library.delivery_key(db,key,action)
             self.library.state.call(db,'automation_lease',runtime,dict(operation='renew',executor_token=token,epoch=epoch),None)
             row = db.execute('SELECT state,ack,quote,final_hash,receipt FROM invocation_delivery '
                              'WHERE action=? AND automation=? AND epoch=?',(action,runtime,epoch)).fetchone()
             if verified.get('deleted'):
-                return self.cancel_deleted(db,runtime,chat,action,token,epoch)
+                return self.cancel_obsolete(db,runtime,chat,action,token,epoch)
             if not row or row[0] not in ('preparing','confirmed') or row[3] not in (None,fingerprint):
                 raise ValueError('Invocation unavailable or requires reconciliation')
+            if (row[0]=='preparing' and event is not None and
+                    action != invocation_action_key(self.ref,generation,chat,source_id,event)):
+                return self.cancel_obsolete(db,runtime,chat,action,token,epoch,'source_edited')
             if runtime != key and row[0]=='preparing':
                 # Validate the checkpoint before any external send. The lane lease
                 # remains fenced through finish and other lanes have separate rows.

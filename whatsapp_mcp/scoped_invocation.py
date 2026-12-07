@@ -3,6 +3,7 @@ from contextlib import closing
 from hashlib import sha256
 import json
 from pathlib import Path
+from threading import BoundedSemaphore, Thread
 import re
 import secrets
 import subprocess
@@ -11,7 +12,7 @@ import time
 
 from accounts import SLOTS
 from worker_policy import invocation_routes
-from automation_library import FENCE, OBJECT, REVISION, invocation_action_key, tool, validate
+from automation_library import FENCE, OBJECT, REVISION, fenced_action, invocation_action_key, tool, validate
 from cloud_catalog import AccountEndpoint
 from invocation_provider import InvocationProvider
 from invocation_session import InvocationSession
@@ -141,10 +142,32 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
             return verified
         return event, verify
 
+    from approval_notices import ApprovalNotices
+    notices = ApprovalNotices(approvals.accounts, approvals.root/'workers'/ref, uid)
+
+    receipt_slots = BoundedSemaphore(4)
+
+    def mark_unapproved_receipt(chat, mid):
+        try:
+            event, _ = source_verifier(chat, mid)
+            valid = archive_query(dict(operation='verify_invocation',kind=event[0],source_seconds=event[2],
+                                       jid=chat,message_id=mid,names=names))
+            if valid.get('verified'):
+                notices.mark(ref,generation,chat,mid,event,'eyes')
+        except (ValueError, OSError, subprocess.TimeoutExpired):
+            print('Approval receipt unavailable', flush=True)
+        finally:
+            receipt_slots.release()
+
     if source_handlers is not None:
         def receive(chat, mid, failed=False):
+            if chat not in scope and not failed and profile.get('token'):
+                if receipt_slots.acquire(blocking=False):
+                    Thread(target=mark_unapproved_receipt,args=(chat,mid),daemon=True).start()
+                return
             if chat in scope and session.provider.reactions:
-                return session.receive(generation, chat, mid, lambda: source_verifier(chat, mid)[1](), failed=failed)
+                event, verify = source_verifier(chat, mid)
+                return session.receive(generation, chat, mid, verify, failed=failed,event=event[:2])
         source_handlers[ref] = receive
 
     def call(name,args):
@@ -207,18 +230,24 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
                 with closing(approvals.accounts.connect()) as db, db:
                     db.execute("INSERT OR IGNORE INTO named_aliases VALUES(?,?,?,?)",(ref,generation,alias,chat))
                     db.execute("INSERT OR REPLACE INTO named_read_labels VALUES(?,?,?,?)",(ref,generation,alias,label))
-                states = chat_permissions.request(approvals.accounts,(ref,generation,alias),label,['write'])
+                states = chat_permissions.request_invocation_write(approvals.accounts,(ref,generation,alias),label,event[0])
                 value = dict(error_code='INVOCATION_ROUTE_UNAVAILABLE',operations=states,
                              instruction='If pending, ask the owner to approve Write in the HA bell. If already approved, verify worker route activation.')
+                if states.get('write') == 'pending':
+                    event = (*exact_event[2:],event[0])
+                    outcomes = {phase:notices.mark(ref,generation,chat,mid,event,phase,args['language'])
+                                for phase in ('eyes','thinking','notice')}
+                    value['approval_notice'] = outcomes
+                    value['instruction'] = 'HA handles the quoted approval notice. Stop here without finish, a separate send or retry.'
                 return dict(isError=True,structuredContent=value,content=[dict(type='text',text=json.dumps(value))])
         if chat not in scope or not re.fullmatch('[A-Za-z0-9_-]{1,128}',mid):
             raise ValueError('Invocation outside approved route')
         rules = scope[chat]
         target = (rules['automation'],generation,chat,mid)
         if name == PERMISSIONS:
-            action = invocation_action_key(ref, generation, chat, mid)
             with closing(approvals.accounts.connect()) as db:
                 db.execute('BEGIN')
+                action = fenced_action(db,ref,generation,chat,mid,args['executor_token'],args['epoch'])
                 active = db.execute("""
                     SELECT 1 FROM invocation_delivery d JOIN automation_runtime r ON r.key=d.automation
                     JOIN accounts s ON s.ref=? AND s.request_key=?
@@ -268,6 +297,6 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
                     value.update(chat_jid=chat,message_id=mid)
         else:
             value = session.finish(*target,args['executor_token'],args['epoch'],args['text'],
-                                   args['checkpoint_revision'],args['checkpoint'],verify)
+                                   args['checkpoint_revision'],args['checkpoint'],verify,event=event[:2])
         return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
     return AccountEndpoint(ref,endpoint.allowed_tools,lambda:[*endpoint.list_tools(),*TOOLS,PERMISSION_TOOL,PARTICIPANT_TOOL],call)

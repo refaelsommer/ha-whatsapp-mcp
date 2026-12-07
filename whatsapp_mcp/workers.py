@@ -85,6 +85,7 @@ class Workers:
                 source_binding = (self.accounts, ref, self.accounts.generation(ref), self.source_handlers.get(ref),
                                   {chat:rules['automation'] for chat,rules in routes.items()})
                 env['HA_DOT_SOURCE_EVENTS'] = 'true'
+                env['HA_APPROVAL_NOTICES'] = '1'
             publisher = self.publishers.get(ref)
             if not publisher or not publisher.thread.is_alive():
                 slot = self.storage.parent / 'account-config' / ref

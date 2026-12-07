@@ -83,8 +83,18 @@ def validate(value, schema, path):
             raise DefinitionError(f'{path}: text too long')
 
 
-def invocation_action_key(ref, generation, chat, source_id):
-    return 'invoke.' + digest(json.dumps([ref, generation, chat, source_id], separators=(',', ':')))
+def invocation_action_key(ref, generation, chat, source_id, event=None):
+    identity = [ref,generation,chat,source_id]
+    if event and event[0] == 'edit':
+        identity.extend(event)
+    return 'invoke.' + digest(json.dumps(identity, separators=(',', ':')))
+
+
+def fenced_action(db, ref, generation, chat, source_id, token, epoch):
+    base = invocation_action_key(ref,generation,chat,source_id)
+    row = db.execute('SELECT action FROM invocation_edit_fences WHERE source=? AND owner=? AND epoch=?',
+                     (base,digest(token),epoch)).fetchone()
+    return row[0] if row else base
 
 
 class AutomationLibrary:
@@ -96,6 +106,8 @@ class AutomationLibrary:
             self.state.create_tables(db)
             from invocation_queue import install as install_queue
             install_queue(db)
+            db.execute("""CREATE TABLE IF NOT EXISTS invocation_edit_fences (
+                source TEXT, owner TEXT, epoch INTEGER, action TEXT UNIQUE, PRIMARY KEY(source,owner,epoch))""")
             db.execute('CREATE TABLE IF NOT EXISTS dot_automations '
                        '(key TEXT PRIMARY KEY, revision INTEGER, bindings TEXT, definition TEXT)')
 
@@ -155,7 +167,7 @@ class AutomationLibrary:
                     (ref, generation, chat, source_id, kind, stamp)).fetchone()
                 if found is None:
                     raise ValueError('Fresh invocation source unavailable')
-            action_key = invocation_action_key(ref, generation, chat, source_id)
+            action_key = invocation_action_key(ref, generation, chat, source_id, source_event)
             from invocation_queue import grok_enabled, head, lane_key
             parent = key
             if grok_enabled(db):
@@ -195,6 +207,9 @@ class AutomationLibrary:
             fence['epoch'] = lease['epoch']
             action = self.state.call(db, 'automation_action', key,
                                      dict(fence, operation='reserve', action_key=action_key, evidence={}), row)
+            if source_event and source_event[0]=='edit' and action['may_execute']:
+                db.execute('INSERT INTO invocation_edit_fences VALUES(?,?,?,?)',
+                           (invocation_action_key(ref,generation,chat,source_id),digest(executor_token),lease['epoch'],action_key))
             result = dict(lease=lease, action_key=action_key, runtime_key=key, **action)
             if key != parent:
                 rev, data = db.execute('SELECT revision,checkpoint FROM automation_runtime WHERE key=?',(key,)).fetchone()
@@ -229,7 +244,7 @@ class AutomationLibrary:
             bindings = json.loads(row[1])
             if ref not in bindings or bindings[ref] != generation or not self.visible(bindings, current):
                 raise ValueError('Unavailable invocation account')
-            action_key = invocation_action_key(ref, generation, chat, source_id)
+            action_key = fenced_action(db,ref,generation,chat,source_id,executor_token,epoch)
             key = self.delivery_key(db,key,action_key)
             fence = dict(executor_token=executor_token, epoch=epoch)
             action = self.state.call(db, 'automation_action', key,

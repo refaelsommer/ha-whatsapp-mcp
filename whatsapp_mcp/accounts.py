@@ -22,6 +22,12 @@ class Accounts:
                 db.execute("ALTER TABLE responder ADD COLUMN accepted_id TEXT NOT NULL DEFAULT ''")
 
             db.execute('''CREATE TABLE IF NOT EXISTS account_chat_access (generation TEXT PRIMARY KEY REFERENCES accounts(request_key) ON DELETE CASCADE, role TEXT NOT NULL CHECK(role IN ('read','write')))''')
+            db.execute("""CREATE TABLE IF NOT EXISTS voice_transcripts (
+                generation TEXT NOT NULL REFERENCES accounts(request_key) ON DELETE CASCADE,
+                chat TEXT NOT NULL, message TEXT NOT NULL, language TEXT NOT NULL,
+                expires INTEGER NOT NULL, result TEXT NOT NULL,
+                PRIMARY KEY(generation, chat, message, language))""")
+            db.execute('CREATE INDEX IF NOT EXISTS voice_transcript_expiry ON voice_transcripts(expires)')
             db.execute('CREATE TABLE IF NOT EXISTS deleting (ref TEXT PRIMARY KEY)')
 
             db.execute("CREATE TABLE IF NOT EXISTS account_permissions ("

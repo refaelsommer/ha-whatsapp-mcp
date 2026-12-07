@@ -362,19 +362,22 @@ def bind(endpoint, profile, approvals, workers=None):
             error = check_access()
             if error:
                 return result(dict(error_code=error),True)
-            worker = workers.running.get(ref)
-            if worker is None or worker.process.poll() is not None:
-                return result(dict(error_code='ACCOUNT_UNAVAILABLE'),True)
-            from codex_sends import WorkerTextClient
-            client = WorkerTextClient(ref,worker.token).endpoint(ref,{'get_media'})
+            def fetch_and_transcribe():
+                worker = workers.running.get(ref)
+                if worker is None or worker.process.poll() is not None:
+                    raise voice_transcription.TranscriptionError('ACCOUNT_UNAVAILABLE')
+                from codex_sends import WorkerTextClient
+                client = WorkerTextClient(ref,worker.token).endpoint(ref,{'get_media'})
+                try:
+                    media = client.call_tool('get_media',dict(chat_jid=jid,message_id=mid))
+                except (RuntimeError,OSError):
+                    raise voice_transcription.TranscriptionError('MEDIA_FETCH_FAILED')
+                if media.get('isError'):
+                    raise voice_transcription.TranscriptionError('MEDIA_FETCH_FAILED')
+                return voice_transcription.transcribe(media.get('content',[]),language)
+
             try:
-                media = client.call_tool('get_media',dict(chat_jid=jid,message_id=mid))
-            except (RuntimeError,OSError):
-                return result(dict(error_code='MEDIA_FETCH_FAILED'),True)
-            if media.get('isError'):
-                return result(dict(error_code='MEDIA_FETCH_FAILED'),True)
-            try:
-                value = voice_transcription.transcribe(media.get('content',[]),language)
+                value = voice_transcription.cached_transcript(accounts, (bound_generation,jid,mid,language), fetch_and_transcribe)
             except voice_transcription.TranscriptionError as exc:
                 return result(dict(error_code=str(exc)),True)
             error = check_access()

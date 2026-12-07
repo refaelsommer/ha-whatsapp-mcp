@@ -1,3 +1,7 @@
+## 0.0.132
+
+Reuse successful voice-note transcripts for four hours under the current chat permissions.
+
 ## 0.0.131
 
 Transcribe Hebrew and English WhatsApp voice notes by account, chat and message ID with local Whisper. Existing standing read permissions cover the same-account and delegated readers.

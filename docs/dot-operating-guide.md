@@ -2,7 +2,7 @@
 
 **Installing or replacing a hosted bot?** Start with the [Dot and Grok setup checklist and starter prompt](agent-discovery.md#new-responder-setup). It covers connections, restored knowledge, live capability discovery, verification and cutover.
 
-For a Hebrew or English voice note, use the account-qualified [transcription API](message-fidelity.md#transcribe-a-voice-note) with the source chat and message ID. Home Assistant runs Whisper locally.
+For a Hebrew or English voice note, use the account-qualified [transcription API](message-fidelity.md#transcribe-a-voice-note) with the source chat and message ID. Home Assistant runs Whisper locally. Starting in 0.0.132, repeating a call with the same account, chat, recording and language reuses its transcript for four hours. Use the same arguments on every call. HA checks current access and attachment availability before returning text.
 
 When the user invokes the responder by replying to a message, follow the [two exact message lookups](message-fidelity.md#when-an-invocation-quotes-another-message) to retrieve the quoted text or attachment.
 

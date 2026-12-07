@@ -4,7 +4,10 @@ import binascii
 import json
 import socket
 import subprocess
-from threading import BoundedSemaphore
+import time
+from contextlib import closing
+from weakref import WeakValueDictionary
+from threading import BoundedSemaphore, Lock
 
 
 class TranscriptionError(Exception):
@@ -15,6 +18,35 @@ class TranscriptionError(Exception):
 capacity = BoundedSemaphore(2)
 PCM = dict(rate=16000, width=2, channels=1)
 MAX_SECONDS = 300
+
+
+CACHE_SECONDS = 4 * 60 * 60
+_cache_locks = WeakValueDictionary()
+_cache_guard = Lock()
+
+
+def cached_transcript(accounts, key, compute):
+    # Serialize matching misses only. Other recordings can decode independently.
+    with _cache_guard:
+        lock = _cache_locks.get(key)
+        if lock is None:
+            lock = _cache_locks[key] = Lock()
+    with lock:
+        now = int(time.time())
+        with closing(accounts.connect()) as db, db:
+            db.execute('DELETE FROM voice_transcripts WHERE expires <= ?', (now,))
+            row = db.execute(
+                'SELECT result FROM voice_transcripts WHERE generation=? AND chat=? AND message=? AND language=?',
+                key).fetchone()
+        if row:
+            return json.loads(row[0])
+        value = compute()
+        with closing(accounts.connect()) as db, db:
+            db.execute(
+                'INSERT OR REPLACE INTO voice_transcripts(generation,chat,message,language,expires,result) '
+                'SELECT ?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM accounts WHERE request_key=?)',
+                (*key, int(time.time()) + CACHE_SECONDS, json.dumps(value), key[0]))
+        return value
 
 
 def transcribe(content, language):

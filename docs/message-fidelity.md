@@ -45,7 +45,7 @@ Read `structuredContent.messages[structuredContent.target_index].reply_to`. When
 
 ## Transcribe a voice note
 
-With the official HA Whisper app running, call the source account’s `transcribe_message` under its existing standing chat Read or Write permission. Grok and Dot receive text directly. Use the verified JID returned by start or the resolved chat alias. For a quoted recording, use the quoted message’s ID from the lookup above.
+With the official HA Whisper app running, call the source account’s `transcribe_message` under its existing standing chat Read or Write permission. Grok and Dot receive text directly. Use the verified JID returned by start or the resolved chat alias. For a quoted recording, use the quoted message’s ID from the lookup above. Starting in 0.0.132, repeating a call with the same account, chat, recording and language reuses its transcript for four hours. Use the same arguments on every call. HA checks current access and attachment availability before returning text.
 
 ```json
 {"chat_jid":"<verified source chat>","message_id":"<voice note ID>","language":"he"}

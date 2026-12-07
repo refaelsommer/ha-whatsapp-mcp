@@ -38,6 +38,20 @@ func reactionEvent(e *events.Message, canon func(types.JID) types.JID) (store.Re
 	return store.Reaction{ChatJID: chat.String(), MessageID: r.GetKey().GetID(), ReactorJID: sender.String(), Emoji: r.GetText(), EventAt: r.GetSenderTimestampMS(), EventID: e.Info.ID}, true
 }
 
+// Only live events enter here (history synchronization and local API writes use recordReaction).
+func (c *Client) signalOwnerReaction(e *events.Message, r store.Reaction) {
+    if !e.Info.IsFromMe || os.Getenv("HA_DOT_SOURCE_EVENTS") != "true" || r.Emoji == "" { return }
+    path := os.Getenv("HA_INVOCATION_REACTIONS_FILE")
+    if path == "" { return }
+    raw, err := os.ReadFile(path)
+    if err != nil { return }
+    var enabled map[string]int64
+    if json.Unmarshal(raw, &enabled) != nil { return }
+    since, ok := enabled[r.Emoji]
+    if !ok || r.EventAt < since || len(r.MessageID)>128 || strings.ContainsAny(r.MessageID," \t\r\n") { return }
+    signalChatActivity("SOURCE1 reaction " + time.UnixMilli(r.EventAt).UTC().Format(time.RFC3339Nano) + " " + r.MessageID + " " + r.ChatJID)
+}
+
 // An active fixture limits both live and history ingestion to the approved
 // message and window. Missing pieces of a configured fixture fail closed.
 func withinReactionFixture(r store.Reaction, now time.Time, id, start, end string) bool {

@@ -5,7 +5,7 @@
  	defer cancel()
  	canon := func(jid types.JID) types.JID { return c.Canonical(ctx, jid) }
 +	if e.Message.GetReactionMessage() != nil {
-+		if reaction, ok := reactionEvent(e, canon); ok { c.recordReaction(ctx, reaction) }
++		if reaction, ok := reactionEvent(e, canon); ok { c.recordReaction(ctx, reaction); c.signalOwnerReaction(e, reaction) }
 +		return
 +	}
  	if secs, ok := ephemeralSetting(e.Message); ok {

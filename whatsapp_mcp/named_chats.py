@@ -96,7 +96,7 @@ def bind(endpoint, profile, approvals, workers=None):
     if shared:
         shared_tools.append(schema(permissions_tool, 'Request standing owner approval for one resolved chat. Existing approvals are reused.',
             ['alias','operations'], dict(alias=alias_field,operations=dict(type='array',minItems=1,maxItems=2,uniqueItems=True,
-                items=dict(type='string',enum=list(chat_permissions.OPERATIONS))))))
+                items=dict(type='string',enum=["read","write"])))))
         if writes:
             shared_tools.append(schema(write_tool,'Use one standing Write grant for this chat. Supply operation-specific fields in arguments; HA supplies the destination.',
                 ['alias','operation','arguments'],dict(alias=alias_field,operation=dict(type='string',enum=sorted(writes)),
@@ -129,6 +129,8 @@ def bind(endpoint, profile, approvals, workers=None):
             if set(args) != {'alias','operations'}:
                 raise ValueError('Invalid request')
             ops = args['operations']
+            if isinstance(ops,list) and 'send_text' in ops:
+                return result(dict(error_code='INVALID_ARGUMENT',detail='Request Read or Write.'),True)
             if isinstance(ops,list) and any(op in ops for op in ('write','send_text')) and 'send_message' not in endpoint.allowed_tools:
                 return result(dict(error_code='WRITE_UNAVAILABLE'),True)
             states = chat_permissions.request(accounts,binding,label,ops)
@@ -305,6 +307,8 @@ def bind(endpoint, profile, approvals, workers=None):
             if smart and not matches:
                 return result(dict(status='matched',**choices[0]))
             return result(dict(alias=choices[0]['alias']))
+        if name == REQUEST and shared:
+            return result(dict(error_code='USE_STANDING_PERMISSION',tool='request_chat_permissions',operations=['read']),True)
         if name == REQUEST:
             alias = args.get('alias')
             if (set(args) != set(_read_fields) or not isinstance(alias,str) or not re.fullmatch(ALIAS,alias)
@@ -316,7 +320,7 @@ def bind(endpoint, profile, approvals, workers=None):
                 return result(dict(error_code='REQUEST_DENIED',detail=str(exc)),True)
         if name == STATUS:
             alias = args.get('alias')
-        if (set(args) != ({'alias'} if name==STATUS else {'chat_jid','limit'})
+        if (set(args) - ({'alias'} if name==STATUS else {'chat_jid','limit','before_cursor'})
                 or not isinstance(alias,str) or not re.fullmatch(ALIAS,alias)):
             return result(dict(error_code='INVALID_ARGUMENT'),True)
         grant = profile.get('named_read_grants',{}).get(alias)
@@ -326,7 +330,7 @@ def bind(endpoint, profile, approvals, workers=None):
             if legacy_permissions.blocked(db,ref,generation,"named archive read","alias",alias):
                 grant = None
             dynamic = read_requests.active(db,ref,generation,alias)
-            standing = shared and chat_permissions.state(db,(ref,generation,alias),'read') == 'approved'
+            standing = shared and any(chat_permissions.state(db,(ref,generation,alias),role) == 'approved' for role in ('read','write'))
             broad_read = all_access(db,generation)
         if broad_read:
             grant = dict(since=0,until=int(time.time()),expires_at=int(time.time())+60,max_messages=500)
@@ -334,18 +338,30 @@ def bind(endpoint, profile, approvals, workers=None):
             standing = False
         if standing:
             now = int(time.time())
-            grant = dict(since=now-86400,until=now,expires_at=now+60,max_messages=20)
+            grant = dict(since=0,until=now,expires_at=now+60,max_messages=500)
             dynamic = None
         if dynamic:
             grant = dict(zip(('since','until','expires_at','max_messages'),dynamic[1:]))
         if not row or not grant or alias != chat_alias(generation, row[0]) or time.time()>=grant['expires_at']:
             return result(dict(error_code='READ_NOT_GRANTED'),True)
         if name==STATUS:
+            if standing or broad_read:
+                return result(dict(alias=alias,access='standing',page_size_max=500,since=0,until=grant['until']))
             return result(dict(alias=alias,**grant))
-        limit=args['limit']
+        limit=args.get('limit')
         if type(limit) is not int or not 1<=limit<=grant['max_messages']:
             return result(dict(error_code='LIMIT_EXCEEDED'),True)
-        messages=archive(dict(operation='read',jid=row[0],since=grant['since'],until=grant['until'],limit=limit))
+        cursor = args.get('before_cursor')
+        if cursor is not None and (not (standing or broad_read) or not isinstance(cursor,str)
+                or not re.fullmatch(r'[0-9]{1,18}:[0-9]{1,18}',cursor)):
+            return result(dict(error_code='INVALID_ARGUMENT'),True)
+        paged = standing or broad_read
+        messages=archive(dict(operation='read',jid=row[0],since=grant['since'],until=grant['until'],
+                              limit=limit+int(paged),cursor=cursor,paged=paged))
+        next_cursor = messages[limit-1]['cursor'] if len(messages)>limit else None
+        messages = messages[:limit]
+        for message in messages:
+            message.pop('cursor',None)
         if not current() or time.time()>=grant['expires_at']:
             return result(dict(error_code='READ_NOT_GRANTED'),True)
         if not broad_read and not standing and not dynamic:
@@ -354,7 +370,7 @@ def bind(endpoint, profile, approvals, workers=None):
                     return result(dict(error_code='READ_NOT_GRANTED'),True)
         if standing:
             with closing(accounts.connect()) as db:
-                if chat_permissions.state(db,(ref,generation,alias),'read') != 'approved':
+                if not any(chat_permissions.state(db,(ref,generation,alias),role)=='approved' for role in ('read','write')):
                     return result(dict(error_code='READ_NOT_GRANTED'),True)
         if dynamic:
             with closing(accounts.connect()) as db, db:
@@ -364,20 +380,23 @@ def bind(endpoint, profile, approvals, workers=None):
                     return result(dict(error_code='READ_NOT_GRANTED'),True)
                 db.execute('UPDATE named_read_requests SET remaining=remaining-? WHERE id=?',(len(messages),live[0]))
                 read_requests.audit(db,live[0],'read',len(messages))
-        return result(dict(alias=alias,messages=messages,since=grant['since'],until=grant['until']))
+        return result(dict(alias=alias,messages=messages,since=grant['since'],until=grant['until'],next_cursor=next_cursor))
     def discover():
         tools = deepcopy(endpoint.list_tools())
         for tool in tools:
             if tool['name'] != 'list_messages':
                 continue
             tool['description'] = tool.get('description', '') + (
-                ' With a CHAT_ alias, supply only chat_jid and an explicit limit within the owner grant.'
+                ' For a CHAT_ alias use chat_jid and limit; continue a standing read with before_cursor=next_cursor.'
                 ' Named reads return the alias and messages containing Unix timestamp, text, from_me relative to this target account and sender_name when available. since/until bound the observed archive; missing names must not be guessed.')
+            properties = tool.get('inputSchema',{}).get('properties',{})
+            if 'chat_jid' in properties:
+                properties['before_cursor'] = dict(type='string',description='For a standing named-chat read, use the previous next_cursor to fetch older messages.')
             native = tool.get('outputSchema')
             if native:
                 named = {'type': 'object', 'additionalProperties': False, 'required': ['alias','messages'],
                          'properties': {'alias': {'type':'string','pattern':'^'+ALIAS+'$'},
-                                        'since':{'type':'integer'},'until':{'type':'integer'},
+                                        'since':{'type':'integer'},'until':{'type':'integer'},'next_cursor':{'type':['string','null']},
                                         'messages': {'type':'array','items': {
                                             'type':'object','additionalProperties':False,
                                             'required':['timestamp','text'], 'properties': {
@@ -393,5 +412,5 @@ def bind(endpoint, profile, approvals, workers=None):
                                          limit=dict(type='integer', minimum=1, maximum=50))))
         if can_rank:
             tools.append(schema(RANK,'Rank outgoing messages among chats in the active archive read scope. UTC Unix seconds [since,until). Counts include automated sends. Rows with limited coverage are lower bounds.',list(RANK_SCHEMA),RANK_SCHEMA))
-        return [*tools, *TOOLS, *shared_tools]
+        return [*tools, *(tool for tool in TOOLS if not shared or tool['name'] != REQUEST), *shared_tools]
     return AccountEndpoint(ref, endpoint.allowed_tools | ({RANK} if can_rank else set()) | {t["name"] for t in shared_tools}, discover, call)

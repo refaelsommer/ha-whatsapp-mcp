@@ -194,7 +194,7 @@ LIVE_SEARCH = """
   if (!form) return;
   const field = form.elements.q;
   let timer, active;
-  async function filter() {
+  async function filter(background = false) {
     const controller = new AbortController();
     active = controller;
     const url = new URL(location.href);
@@ -227,13 +227,23 @@ LIVE_SEARCH = """
         sessionStorage.setItem('whatsapp-mcp.dashboard.location', route + url.search);
       } catch { /* Embedded storage can be disabled. */ }
     } catch (error) {
-      if (!controller.signal.aborted) location.assign(url);
+      if (!background && !controller.signal.aborted) location.assign(url);
     }
   }
   function schedule() {
     active?.abort();
     clearTimeout(timer);
     timer = setTimeout(filter, 180);
+  }
+  if (form.closest('.permission-browser')) {
+    const refresh = () => {
+      if (!document.hidden && !document.querySelector(':popover-open') && !form.parentElement.contains(document.activeElement?.closest('button,summary'))) {
+        active?.abort();
+        filter(true);
+      }
+    };
+    setInterval(refresh, 5000);
+    document.addEventListener('visibilitychange', refresh);
   }
   field.addEventListener('input', event => { if (!event.isComposing) schedule(); });
   field.addEventListener('compositionend', schedule);
@@ -284,7 +294,7 @@ const bell = document.querySelector('.approval-bell');
 const inbox = document.querySelector('#approval-inbox');
 let refreshSequence = 0;
 async function refreshInbox(opening = false) {
-  if (document.hidden || (!opening && inbox.matches(':popover-open'))) return;
+  if (document.hidden) return;
   const seq = ++refreshSequence;
   try {
     const response = await fetch('approval-bell', {cache:'no-store'});
@@ -296,10 +306,10 @@ async function refreshInbox(opening = false) {
     bell.replaceChildren(...button.childNodes);
     bell.title = button.title;
     bell.setAttribute('aria-label', button.getAttribute('aria-label'));
-    inbox.replaceChildren(...panel.childNodes);
+    if (inbox.innerHTML !== panel.innerHTML) inbox.replaceChildren(...panel.childNodes);
   } catch { /* Keep the last received inbox when the connection is unavailable. */ }
 }
 inbox.addEventListener('toggle', e => { if (e.newState === 'open') refreshInbox(true); });
 document.addEventListener('visibilitychange', () => refreshInbox());
-setInterval(() => refreshInbox(), 30000);
+setInterval(() => refreshInbox(), 5000);
 """

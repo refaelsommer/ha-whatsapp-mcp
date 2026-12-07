@@ -123,11 +123,10 @@ class SharedPermissions(unittest.TestCase):
             with patch('named_chats.subprocess.run',return_value=SimpleNamespace(returncode=0,stdout='["1@g.us"]')):
                 alias = call(RESOLVE,name='Group')['structuredContent']['alias']
             def request():
-                return call('request_chat_permissions',alias=alias,operations=['read','send_text'])['structuredContent']['operations']
+                return grants.request(accounts,(ref,'generation',alias),'Group',['read','send_text'])
             profile['send_recipients'] = []
             pending = call('request_chat_permissions',alias=alias,operations=['send_text'])['structuredContent']
-            self.assertEqual(pending['worker_recipient_status'],'NOT_CONFIGURED')
-            self.assertEqual(pending['operations'],{'send_text':'pending'})
+            self.assertEqual(pending['error_code'],'INVALID_ARGUMENT')
             with self.assertRaises(ValueError):
                 call('send_approved_chat_text',alias=alias,text='example')
             profile['send_recipients'] = ['1@g.us']
@@ -137,7 +136,7 @@ class SharedPermissions(unittest.TestCase):
             grants.decide(accounts,keys['read'],'approve')
             grants.decide(accounts,keys['send_text'],'decline')
             self.assertEqual(request(),{'read':'approved','send_text':'pending'})
-            self.assertEqual(call(STATUS,alias=alias)['structuredContent']['max_messages'],20)
+            self.assertEqual(call(STATUS,alias=alias)['structuredContent']['access'],'standing')
             with patch('codex_sends.WorkerTextClient.request',return_value={'receipt':'fixture'}) as send:
                 with self.assertRaises(ValueError):
                     call('send_approved_chat_text',alias=alias,text='example')

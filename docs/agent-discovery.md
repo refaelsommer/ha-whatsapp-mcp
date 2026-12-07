@@ -16,7 +16,7 @@ Dot and Grok must learn the **whole catalog visible to their own hosted responde
 
 | User need | What the responder should discover and use |
 | --- | --- |
-| Identify accounts, people, chats or groups | Shared `list_accounts`; account-qualified chat listing, name resolution, contact search and group details where exposed. Use verified bindings and clarify ambiguous matches. |
+| Identify accounts, people, chats or groups | Shared `list_accounts`; account-qualified chat listing, name resolution, contact search and group details where exposed. For a group title or description, call the account-qualified `group_info` with its verified group JID. Return only the fields requested. A paired call also needs a current directional Read or Write grant and the target endpoint’s group scope. Track discovery, invocation and denial separately. Use verified bindings and clarify ambiguous matches. |
 | Read conversations or retrieve context | Message lists and search, older history, message context, media, reaction and poll results according to the live schema. Preserve sender attribution and report coverage limits. |
 | Rank activity | Use the requesting account’s `rank_outgoing_chats` for its own outgoing counts. For another account use the directional paired ranking tool with the current invocation fields. Report the interval, ties and partial counts. A chat name is unnecessary. |
 | Check or request access | Discover account permissions, named-chat status, chat permission requests and invocation approvals. Follow the server’s suggested request for the exact missing operation. Report pending only after HA confirms it. Dashboard approval and revocation govern access. |

@@ -91,7 +91,7 @@ DELEGATED_READS = ('list_chats', 'search_messages', 'list_messages')
 # Only chat operations can be delegated. Management and invocation ownership stay local.
 CHAT_READS = frozenset("""
 resolve_chat_by_name named_chat_read_status list_chats list_messages search_messages recent_messages
-fetch_older_messages message_context search_contacts contact_info get_profile_picture check_number
+fetch_older_messages message_context group_info search_contacts contact_info get_profile_picture check_number
 resolve_chat_reference get_media message_reactions poll_results rank_outgoing_chats
 """.split())
 CHAT_WRITES = frozenset("""
@@ -207,7 +207,7 @@ class CloudCatalog:
             result = self.endpoints[ref].call_tool('account_permissions',source_args)
             rows = result.get('structuredContent', {})
             if (result.get('isError') or rows.get('requesting_account') != ref
-                    or not any(row['account_ref']==target and row['role'] in ('read','write')
+                    or not any(row['account_ref']==target and row.get('granted') is True and row['role'] in ('read','write')
                                for row in rows.get('accounts',[]))
                     or generation != self.accounts.generation(target) or target in self.accounts.deleting()):
                 raise ValueError('Delegated read unavailable')

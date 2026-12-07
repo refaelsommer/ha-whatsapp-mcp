@@ -19,7 +19,7 @@ class Routing(unittest.TestCase):
             def permissions(op, args):
                 self.assertEqual(op,'account_permissions')
                 return {'structuredContent': {'requesting_account':a, 'accounts':[
-                    {'account_ref':ref,'role':role} for ref,_,_,_,role in registry.permission_targets(a)]}}
+                    {'account_ref':ref,'role':role,'granted':role!='none'} for ref,_,_,_,role in registry.permission_targets(a)]}}
             read = Mock(return_value={'structuredContent':{'messages':[]}})
             endpoints = [AccountEndpoint(a,{'account_permissions'},lambda:[],permissions),
                          AccountEndpoint(b,{'search_messages'},lambda:[],read)]
@@ -47,7 +47,7 @@ class Routing(unittest.TestCase):
         permissions = Mock()
         target = Mock(return_value={'content':[]})
         a,b = 'person-a','person-b'
-        operations = {'resolve_chat_by_name','rank_outgoing_chats','send_message','approve_invoked_chat'}
+        operations = {'resolve_chat_by_name','rank_outgoing_chats','group_info','send_message','approve_invoked_chat'}
         catalog = CloudCatalog([AccountEndpoint(a,{'account_permissions'},lambda:[],permissions),
                                 AccountEndpoint(b,operations,lambda:[
                                     dict(name=k,inputSchema={'type':'object'}) for k in operations],target)],registry,[a,b])
@@ -58,9 +58,11 @@ class Routing(unittest.TestCase):
         for role in ('none','read','write'):
             permissions.return_value = {'structuredContent':dict(requesting_account=a,
                 accounts=[dict(account_ref=b,granted=role!='none',role=role)])}
-            for op in ('resolve_chat_by_name','rank_outgoing_chats','send_message'):
+            for op in ('resolve_chat_by_name','rank_outgoing_chats','group_info','send_message'):
                 if op == 'rank_outgoing_chats':
                     args['target_arguments'] = {'since':100,'until':200}
+                if op == 'group_info':
+                    args['target_arguments'] = {'chat_jid':'group@g.us'}
                 allowed = role=='write' or role=='read' and op!='send_message'
                 target.reset_mock()
                 if allowed:

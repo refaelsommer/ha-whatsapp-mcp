@@ -1,3 +1,7 @@
+## 0.0.119
+
+Group metadata is available through paired read routes within the target endpoint’s scope. Legacy delegated reads also require an explicitly granted role.
+
 ## 0.0.118
 
 Account details fill the available dashboard width with 12–24 px side gutters.

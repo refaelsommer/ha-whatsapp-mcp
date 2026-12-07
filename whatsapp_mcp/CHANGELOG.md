@@ -1,3 +1,7 @@
+## 0.0.107
+
+Publish scoped rankings for accounts with exact message-read grants even when general chat listing is unavailable.
+
 ## 0.0.106
 
 Expose outgoing chat rankings through the existing directional cross-account read path.

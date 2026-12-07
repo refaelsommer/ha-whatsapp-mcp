@@ -177,7 +177,7 @@ def bind(endpoint, profile, approvals, workers=None):
                 raise ValueError('Account unavailable')
             return WorkerTextClient(ref,worker.token).request('tools/call',dict(name='send_message',arguments=send))
 
-    can_rank = {'list_messages','list_chats'} <= endpoint.allowed_tools
+    can_rank = 'list_messages' in endpoint.allowed_tools
 
     def call(name, args):
         if name in {t['name'] for t in shared_tools}:

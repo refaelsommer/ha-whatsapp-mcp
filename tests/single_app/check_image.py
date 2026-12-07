@@ -87,7 +87,7 @@ try:
         assert route.call_tool('list_messages',args)['structuredContent']=={'error_code':'READ_NOT_GRANTED'}
         now = int(time.time())
         grants[alias] = dict(since=now-60,until=now,expires_at=now+300,max_messages=1)
-        assert route.call_tool('list_messages',args)['structuredContent']=={'alias':alias,'messages':[]}
+        assert route.call_tool('list_messages',args)['structuredContent']=={'alias':alias,'messages':[],'since':now-60,'until':now,'next_cursor':None}
         aliases.append(alias)
         routes.append(route)
     assert aliases[0]!=aliases[1]

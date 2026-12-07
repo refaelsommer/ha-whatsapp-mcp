@@ -26,6 +26,20 @@ Dot and Grok must learn the **whole catalog visible to their own hosted responde
 | Handle invocation events | Learn account-qualified start, finish, cancellation, source verification, quote rules, queue ordering, duplicate outcomes and lease release. Follow the responder-specific transport instructions for Slack or the authenticated webhook. |
 | Manage automations | Learn library inventory, definition read/save, backup/restore, lease, action and checkpoint tools. Inspect before restoring, preserve execution history, and verify backups by readback. |
 
+## Account-local chat alias backups
+
+Use the private HA library key `chat-aliases.<account_ref>` for an owner's vocabulary. Read it with `automation_get` for the account whose chats are being resolved (including the target account during a delegated lookup). An absent dictionary simply leaves the ordinary name resolver in use. On install or restore, treat these keys as reference data and skip them when creating schedules or responder wrappers.
+
+The definition binds exactly one account and has `intended_enabled:false` and empty triggers, dependencies and routes. Under `extensions.chat_aliases`, store `schema_version:1` and an `entries` array. For example:
+
+```json
+{"kind":"group","aliases":["garden","garden club"],"display_name":"🌿 Garden Club"}
+```
+
+Use `kind:private` for contacts. For unresolved entries use `kind:unresolved` and an `identity_hint` instead of a display name. Match whole aliases case-insensitively, then resolve the supplied display name on the bound account and verify its exact Unicode spelling and chat kind. Ask for clarification on collisions, unresolved identities or ambiguous results. An alias supplies neither an account binding override nor permission to read or write.
+
+For owner-requested changes, read the latest definition, merge the affected entries, save with its revision (zero on creation), and compare the returned definition on readback. After a conflict, reread before merging. Keep real dictionaries in private deployment storage.
+
 ## What agents can discover today
 
 | Question | API and limits |

@@ -11,6 +11,8 @@ The webhook alone can wake Grok. Replying needs the return connection. Both legs
 
 **Before enabling Grok’s hosted webhook responder**, complete the [capability review and responder readiness check](agent-discovery.md#before-taking-over-as-responder). Match the live tools to the saved routine and verify its HA backup.
 
+Load the relevant [account-local alias dictionary](agent-discovery.md#account-local-chat-alias-backups) for user-language chat names. Exclude these reference records when restoring executable routines.
+
 ## Start here on a new Grok account
 
 | Order | What to verify |

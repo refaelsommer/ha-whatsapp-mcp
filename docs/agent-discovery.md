@@ -96,3 +96,9 @@ These proposed contracts are part of the current goal. Use them only after disco
 ### Invocation name discovery candidate
 
 An explicitly bound native route can expose `person_a__list_invocation_names({})` (use the discovered account prefix). The source implementation returns `account_ref`, `names`, `signal_configured` and `changes_pending`. Names reflect startup configuration. Pending dashboard edits take effect at restart. Signal configuration alone cannot confirm publisher health or the agent's Slack subscription. New and deleting slots require a valid current account binding. Deployment and independent cloud discovery are pending.
+
+## Keeping a hosted responder current
+
+When the owner asks for a result, map the intent to the live account-qualified tool descriptions, schemas and nested operation enums. Treat saved examples and old tool counts as historical. When a previously missing operation becomes available, refresh the hosted connection and replace the stale limitation in the native responder, its matching HA backup and shared agent memory. Read each back. Verify tool visibility, execution under a grant, and any downstream processing separately.
+
+For example, a WhatsApp voice-note summary needs an authorized message lookup, attachment bytes and a private audio interpreter. From 0.0.130 the hosted connection exposes the inline attachment reader for A, B and the approved A-on-B route. A successful catalog check establishes discovery. A synthetic speech test in the actual responder environment establishes whether it can transcribe. See the [transfer guide](2gb-file-send.md#hosted-media-capabilities-by-direction).

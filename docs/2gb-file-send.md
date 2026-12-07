@@ -8,6 +8,8 @@ The 2,000,000,000-byte Drive acceptance below covers sending a document to Whats
 
 From 0.0.130, discover the account-qualified `get_approved_chat_media` (or the authorized paired route). Resolve the chat, list its messages and select the requested attachment by `media_type` and exact `message_id`. Call with `alias` and `message_id`. Audio returns as an MCP audio block. For a recording up to 65,536 bytes a client can request `audio_output="base64"` and verify the returned SHA-256 before private processing. The inline worker response ceiling is 2 MiB including encoding. A successful download establishes byte access only. Verify hosted audio interpretation or a private transcription path with synthetic speech before promising a transcript.
 
+For voice notes in 0.0.131 use the [transcription API](message-fidelity.md#transcribe-a-voice-note) to receive text directly.
+
 The requested large reverse transfer through Drive remains open. Acceptance requires a Read-authorized WhatsApp source, a private downloadable Drive object, byte-count and integrity verification, cleanup and a large-file test independent of outbound delivery.
 
 

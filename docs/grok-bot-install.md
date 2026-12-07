@@ -2,6 +2,8 @@
 
 **Installing or replacing a hosted bot?** Start with the [Dot and Grok setup checklist and starter prompt](agent-discovery.md#new-responder-setup). It covers connections, restored knowledge, live capability discovery, verification and cutover.
 
+For a Hebrew or English voice note, use the account-qualified [transcription API](message-fidelity.md#transcribe-a-voice-note) with the source chat and message ID. Home Assistant runs Whisper locally.
+
 When the user invokes the responder by replying to a message, follow the [two exact message lookups](message-fidelity.md#when-an-invocation-quotes-another-message) to retrieve the quoted text or attachment.
 
 Give a new responder one standing discovery instruction. For each requested capability, inspect the live account-specific descriptions, argument and output schemas, and returned fields. Use tools with the current HA permission and the verified target. For emoji-marked shopping items, read the resolved alias with `list_messages` and use `message_reactions` for a particular item. Report the actual historical coverage before drawing conclusions. [Response contract](message-fidelity.md#dashboard-reaction-reads)

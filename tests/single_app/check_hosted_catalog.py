@@ -319,6 +319,10 @@ class HostedCatalog(unittest.TestCase):
         call('message_context',chat_jid=jid,message_id='source')
         self.assertEqual(items[0]['media_type'],'audio')
         call('get_approved_chat_media',alias=alias,message_id='source')
+        with patch('voice_transcription.transcribe',return_value={'language':'he','transcript':'בדיקה'}) as decoder:
+            self.assertEqual(call('transcribe_message',chat_jid=jid,message_id='source',language='he')['transcript'],'בדיקה')
+            decoder.assert_called_once()
+
         call('get_approved_chat_profile_picture',alias=alias)
         call('send_approved_chat_text',alias=alias,**signature)
         operations = {'send_message':signature,'send_poll':POLL,'send_media':IMAGE,'typing':{'on':True},'drive_begin':DRIVE}

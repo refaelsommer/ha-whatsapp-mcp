@@ -2,6 +2,8 @@
 
 **Installing or replacing a hosted bot?** Start with the [Dot and Grok setup checklist and starter prompt](docs/agent-discovery.md#new-responder-setup). It covers connections, restored knowledge, live capability discovery, verification and cutover.
 
+For a Hebrew or English voice note, use the account-qualified [transcription API](docs/message-fidelity.md#transcribe-a-voice-note) with the source chat and message ID. Home Assistant runs Whisper locally.
+
 WhatsApp reactions on existing messages are available on standing chat reads. Assistants should use the live tool schemas and returned fields when a request depends on a feature added after installation. [Reading shopping markers and other reactions](docs/message-fidelity.md#dashboard-reaction-reads)
 
 <img src="whatsapp_mcp/icon.png" width="96" height="96" alt="Codex connected to WhatsApp through MCP">

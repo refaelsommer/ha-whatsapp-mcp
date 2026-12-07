@@ -12,6 +12,7 @@ import subprocess
 import sys
 import time
 
+import voice_transcription
 import legacy_permissions
 import read_requests
 import chat_permissions
@@ -150,6 +151,13 @@ def bind(endpoint, profile, approvals, workers=None):
         writes.add('react')
     if shared:
         if 'list_messages' in endpoint.allowed_tools:
+            shared_tools.append(schema('transcribe_message',
+                'Transcribe one archived WhatsApp Ogg/Opus voice note privately on HA. Supply the verified chat JID '
+                'or CHAT_ alias plus its exact message ID. For a quoted recording use the reply_to ID from '
+                'message_context. Language he, en or auto. Returns transcript text under current chat Read or Write.',
+                ['chat_jid','message_id'],dict(chat_jid=dict(type='string',minLength=1,maxLength=256),
+                    message_id=dict(type='string',minLength=1,maxLength=128),language=dict(type='string',enum=['he','en','auto']))))
+            shared_tools[-1]['annotations'] = {'readOnlyHint': True}
             shared_tools.append(schema(attachment_tool,
                 'Retrieve one incoming attachment by its verified chat alias and exact message ID under standing Read or Write. '
                 'Returns inline audio for a voice note, image or embedded file. For small recordings up to 64 KiB, '
@@ -326,6 +334,51 @@ def bind(endpoint, profile, approvals, workers=None):
     can_rank = 'list_messages' in endpoint.allowed_tools
 
     def call(name, args):
+        if shared and can_rank and name == 'transcribe_message':
+            target, mid, language = args.get('chat_jid'), args.get('message_id'), args.get('language','auto')
+            if (set(args)-{'chat_jid','message_id','language'} or not isinstance(target,str)
+                    or not isinstance(mid,str) or not 1<=len(mid)<=128 or language not in ('he','en','auto')):
+                return result(dict(error_code='INVALID_ARGUMENT'),True)
+            with closing(accounts.connect()) as db:
+                if re.fullmatch(ALIAS,target):
+                    row = db.execute('SELECT jid FROM named_aliases WHERE account=? AND generation=? AND alias=?',
+                                     (ref,bound_generation,target)).fetchone()
+                    jid = row[0] if row else ''
+                    if chat_alias(bound_generation,jid)!=target:
+                        return result(dict(error_code='READ_NOT_GRANTED'),True)
+                else:
+                    jid = target
+            binding = (ref,bound_generation,chat_alias(bound_generation,jid))
+            def check_access():
+                with closing(accounts.connect()) as db:
+                    if (bound_generation!=accounts.generation(ref) or ref in accounts.deleting()
+                            or not legacy_permissions.CHAT.fullmatch(jid)
+                            or legacy_permissions.blocked(db,ref,bound_generation,'get_media','chat_jid',jid)
+                            or not (all_access(db,bound_generation) or any(
+                                chat_permissions.state(db,binding,op)=='approved' for op in ('read','write')))):
+                        return 'READ_NOT_GRANTED'
+                if not archive(dict(operation='attachment_visible',jid=jid,message_id=mid)):
+                    return 'ATTACHMENT_UNAVAILABLE'
+            error = check_access()
+            if error:
+                return result(dict(error_code=error),True)
+            worker = workers.running.get(ref)
+            if worker is None or worker.process.poll() is not None:
+                return result(dict(error_code='ACCOUNT_UNAVAILABLE'),True)
+            from codex_sends import WorkerTextClient
+            client = WorkerTextClient(ref,worker.token).endpoint(ref,{'get_media'})
+            try:
+                media = client.call_tool('get_media',dict(chat_jid=jid,message_id=mid))
+            except (RuntimeError,OSError):
+                return result(dict(error_code='MEDIA_FETCH_FAILED'),True)
+            if media.get('isError'):
+                return result(dict(error_code='MEDIA_FETCH_FAILED'),True)
+            try:
+                value = voice_transcription.transcribe(media.get('content',[]),language)
+            except voice_transcription.TranscriptionError as exc:
+                return result(dict(error_code=str(exc)),True)
+            error = check_access()
+            return result(dict(error_code=error),True) if error else result(dict(value,message_id=mid))
         if dashboard_reactions and name == reaction_tool:
             target, mid, limit = args.get('chat_jid'), args.get('message_id'), args.get('limit',100)
             if (set(args)-{'chat_jid','message_id','limit'} or not isinstance(target,str)

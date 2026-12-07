@@ -2,6 +2,8 @@
 
 **Installing or replacing a hosted bot?** Start with the [Dot and Grok setup checklist and starter prompt](../docs/agent-discovery.md#new-responder-setup). It covers connections, restored knowledge, live capability discovery, verification and cutover.
 
+For a Hebrew or English voice note, use the account-qualified [transcription API](../docs/message-fidelity.md#transcribe-a-voice-note) with the source chat and message ID. Home Assistant runs Whisper locally.
+
 An assistant with standing Read or Write can retrieve observed emoji on messages in that chat. Use the resolved chat alias with `list_messages` for a list or `message_reactions` for one message. An empty archive result can reflect missed history. Existing dashboard decisions govern the read.
 
 Install this app for a dashboard with up to ten isolated WhatsApp accounts. Before starting an existing two-account installation, enable **Reserve existing accounts** in Configuration. This keeps the first two account references available for their original sessions. A new installation can leave this option off.

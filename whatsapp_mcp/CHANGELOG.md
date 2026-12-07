@@ -1,3 +1,7 @@
+## 0.0.131
+
+Transcribe Hebrew and English WhatsApp voice notes by account, chat and message ID with local Whisper. Existing standing read permissions cover the same-account and delegated readers.
+
 ## 0.0.130
 
 Expose incoming inline attachment reads for standing Read or Write chat grants, including voice notes. Standing message lists identify media types.

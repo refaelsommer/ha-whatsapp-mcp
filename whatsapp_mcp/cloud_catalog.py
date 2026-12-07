@@ -92,7 +92,7 @@ DELEGATED_READS = ('list_chats', 'search_messages', 'list_messages')
 CHAT_READS = frozenset("""
 resolve_chat_by_name named_chat_read_status list_chats list_messages search_messages recent_messages
 fetch_older_messages message_context group_info search_contacts contact_info get_profile_picture get_approved_chat_profile_picture check_number
-resolve_chat_reference get_media get_approved_chat_media message_reactions poll_results rank_outgoing_chats
+resolve_chat_reference get_media get_approved_chat_media transcribe_message message_reactions poll_results rank_outgoing_chats
 """.split())
 CHAT_WRITES = frozenset("""
 write_approved_chat send_approved_chat_text send_message send_media send_poll send_contact send_location

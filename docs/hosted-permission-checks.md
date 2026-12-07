@@ -75,3 +75,5 @@ Save the returned receipt. A standing Write grant covers poll creation and the c
 | `automation_restore` | Validated those digests and returned a disabled restore. |
 
 Run `python3 tests/single_app/check_hosted_catalog.py` for individual qualified results. For comparison with an actual connection, set `WA_DISCOVERED_TOOL_NAMES` to a JSON file containing only the exact names returned by its authenticated `tools/list`. The check fails on any difference.
+
+The Person A fixture also retains a stale native reaction route declaration. The standing reaction reader must be present exactly once, including when native discovery omits it.

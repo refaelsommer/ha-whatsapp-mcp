@@ -68,7 +68,8 @@ class HostedCatalog(unittest.TestCase):
             ops = NATIVE | {'approve_invoked_chat', 'resolve_chat_by_name', 'named_chat_read_status',
                             'invocation_start', 'invocation_finish'}
             if ref == 'person-a':
-                ops |= {'account_permissions','edit_message','drive_report_upload'}
+                # This production route still names a pilot reader absent from native discovery.
+                ops |= {'account_permissions','edit_message','drive_report_upload','message_reactions'}
             routes.append(dict(ref=ref, tools=sorted(ops)))
             sessions[ref] = SimpleNamespace(process=SimpleNamespace(poll=lambda:None),token=ref*8)
             archive = sqlite3.connect(':memory:')
@@ -274,6 +275,8 @@ class HostedCatalog(unittest.TestCase):
         with closing(self.accounts.connect()) as db:
             key, = db.execute('select id from shared_chat_permissions where account=? and operation=?',(ref,'read')).fetchone()
         chat_permissions.decide(self.accounts,key,'approve')
+        canonical = self.runtime.call_tool('person_a__message_reactions',dict(chat_jid=CHAT[ref],message_id='source'))
+        self.assertEqual(canonical['structuredContent'],reactions())
         self.assertEqual(observation_scope(self.accounts,ref),(False,{CHAT[ref]:True}))
         self.assertEqual(observation_scope(self.accounts,'person-b'),(True,{}))
         self.accounts.set_permission('person-a','person-b','person-a','person-b','read')

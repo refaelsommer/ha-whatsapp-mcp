@@ -1,3 +1,7 @@
+## 0.0.129
+
+Publish the standing reaction reader even when an account route still lists an expired native pilot. Keep one discoverable reader per account and preserve active pilot calls for their original targets.
+
 ## 0.0.128
 
 Expose observed emoji counts on standing named-message reads and a dedicated reader for both accounts and approved delegated routes. Update native reaction observation as dashboard grants change. Older history can have gaps.

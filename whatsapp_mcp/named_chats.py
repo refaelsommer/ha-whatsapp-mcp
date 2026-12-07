@@ -165,7 +165,7 @@ def bind(endpoint, profile, approvals, workers=None):
 
     reaction_tool = 'message_reactions'
     dashboard_reactions = shared and 'list_messages' in endpoint.allowed_tools
-    if dashboard_reactions and reaction_tool not in endpoint.allowed_tools:
+    if dashboard_reactions:
         entry = schema(reaction_tool,
             'Read observed emoji and counts on one visible message under standing Read or Write. '
             'Use the exact account-local chat_jid or CHAT_ alias and message_id. Empty observed_only '
@@ -307,13 +307,20 @@ def bind(endpoint, profile, approvals, workers=None):
 
     def call(name, args):
         if dashboard_reactions and name == reaction_tool:
-            # Already published native reaction tools retain their original grant and schema.
-            if reaction_tool in endpoint.allowed_tools:
-                return endpoint.call_tool(name,args)
             target, mid, limit = args.get('chat_jid'), args.get('message_id'), args.get('limit',100)
             if (set(args)-{'chat_jid','message_id','limit'} or not isinstance(target,str)
                     or not isinstance(mid,str) or not 1<=len(mid)<=128 or type(limit) is not int or not 1<=limit<=500):
                 return result(dict(error_code='INVALID_ARGUMENT'),True)
+            if reaction_tool in endpoint.allowed_tools and not re.fullmatch(ALIAS,target):
+                # A route can still name an expired pilot that the worker no longer publishes.
+                # Keep canonical calls on a currently published pilot for its configured targets.
+                fixture = profile.get('reaction_fixture', {})
+                pilot_chat = (target in profile.get('reaction_reads', {}).get('chats', [])
+                              or (target == fixture.get('chat_jid') and mid == fixture.get('message_id'))
+                              or any(g.get('tool') == reaction_tool and target in g.get('arguments', {}).get('chat_jid', [])
+                                     for g in json.loads(profile['policy']).get('grants', [])))
+                if pilot_chat and any(t['name'] == reaction_tool for t in endpoint.list_tools()):
+                    return endpoint.call_tool(name,args)
             with closing(accounts.connect()) as db, db:
                 db.execute('BEGIN IMMEDIATE')
                 if accounts.generation(ref)!=bound_generation or ref in accounts.deleting():
@@ -553,6 +560,8 @@ def bind(endpoint, profile, approvals, workers=None):
         return result(dict(alias=alias,messages=messages,since=grant['since'],until=grant['until'],next_cursor=next_cursor))
     def discover():
         tools = deepcopy(endpoint.list_tools())
+        if dashboard_reactions:
+            tools = [t for t in tools if t['name'] != reaction_tool]
         for tool in tools:
             if tool['name'] != 'list_messages':
                 continue

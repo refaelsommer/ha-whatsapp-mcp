@@ -69,3 +69,5 @@ are retained internally for replay protection rather than shown as reactions.
   coverage, client rendering or independent Dot execution of complex replies,
   captions and reaction tools. Those remain bounded live acceptance items after
   owner approval. No new live scope follows from this document or a test pass.
+
+From 0.0.129 the named reader is also published when a past pilot is still on the account route. Use the verified `CHAT_` alias for consistent emoji counts across accounts. An active native pilot can return its original per-reactor result for its canonical target.

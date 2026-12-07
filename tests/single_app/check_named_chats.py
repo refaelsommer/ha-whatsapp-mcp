@@ -99,6 +99,16 @@ class NamedChatTest(unittest.TestCase):
                 found=call(0,RESOLVE,dict(**args,chat_type='group'))
                 self.assertEqual(set(found),{'alias'})
                 alias=found['alias']
+                archive.executemany('INSERT INTO chats VALUES(?,?)',[
+                    ('3@lid','לימור קקון'),('4@lid','לימור כהן'),('5@lid','Unrelated')])
+                smart = dict(match_mode='smart',chat_type='contact')
+                reordered = call(0,RESOLVE,dict(smart,name='קקון לימור'))
+                self.assertEqual(reordered['display_name'],'לימור קקון')
+                options = call(0,RESOLVE,dict(smart,name='לימור'))
+                self.assertEqual(options['status'],'needs_confirmation')
+                self.assertEqual({c['display_name'] for c in options['choices']},{'לימור כהן','לימור קקון'})
+                self.assertNotIn('@lid',json.dumps(options))
+                self.assertEqual(call(0,STATUS,dict(alias=reordered['alias']))['error_code'],'READ_NOT_GRANTED')
                 read=dict(chat_jid=alias,limit=1)
                 self.assertEqual(call(0,'list_messages',read)['error_code'],'READ_NOT_GRANTED')
                 profiles[0]['named_read_grants'][alias]=dict(since=10,until=30,expires_at=4102444800,max_messages=1)

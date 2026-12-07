@@ -27,9 +27,9 @@ def schema(name, description, required, properties):
                 additionalProperties=False, required=required, properties=properties))
 
 
-TOOLS = [schema(RESOLVE, 'Resolve one exact NFC-normalized account-local display name. Returns only an alias.',
+TOOLS = [schema(RESOLVE, 'Resolve an exact display name. Set match_mode=smart for typos, reordered names and partial names. A clear match returns alias; needs_confirmation returns up to three choices. Ask the user before using a choice.',
                 ['name'], dict(name=dict(type='string', minLength=1, maxLength=256),
-                               chat_type=dict(type='string', enum=['group','contact']))),
+                               chat_type=dict(type='string', enum=['group','contact']),match_mode=dict(type='string',enum=['exact','smart']))),
          schema(STATUS, 'Check the current owner-issued read window and limit for a named alias.',
                 ['alias'], dict(alias=dict(type='string', pattern='^'+ALIAS+'$')))]
 
@@ -235,23 +235,38 @@ def bind(endpoint, profile, approvals, workers=None):
             return result(dict(chats=chats))
         if name == RESOLVE:
             display = args.get('name')
-            if (set(args)-{'name','chat_type'} or not isinstance(display,str) or not display.strip()
+            if (set(args)-{'name','chat_type','match_mode'} or args.get('match_mode','exact') not in ('exact','smart') or not isinstance(display,str) or not display.strip()
                     or len(display)>256 or args.get('chat_type','group') not in ('group','contact')):
                 return result(dict(error_code='INVALID_ARGUMENT'),True)
             matches = archive(dict(operation='resolve',**args))
-            if len(matches)!=1:
+            smart = args.get('match_mode') == 'smart'
+            if len(matches) == 1:
+                candidates = [(1,display,args.get('chat_type'),matches[0])]
+                matched = True
+            elif smart:
+                candidates = archive(dict(operation='ranked_names',**args))
+                if not candidates:
+                    return result(dict(error_code='AMBIGUOUS' if matches else 'NOT_FOUND'),True)
+                top = candidates[0][0]
+                matched = (not matches and top >= 0.90 and
+                           (len(candidates)==1 or top-candidates[1][0]>=0.10))
+            else:
                 return result(dict(error_code='AMBIGUOUS' if matches else 'NOT_FOUND'),True)
-            jid, = matches
-            alias = chat_alias(generation, jid)
-            if not current():
-                return result(dict(error_code='ACCOUNT_UNAVAILABLE'),True)
+            choices = []
             with closing(accounts.connect()) as db, db:
                 db.execute('BEGIN IMMEDIATE')
                 if not current():
                     return result(dict(error_code='ACCOUNT_UNAVAILABLE'),True)
-                db.execute('INSERT OR IGNORE INTO named_aliases VALUES(?,?,?,?)',(ref,generation,alias,jid))
-                db.execute('INSERT OR REPLACE INTO named_read_labels VALUES(?,?,?,?)',(ref,generation,alias,display))
-            return result(dict(alias=alias))
+                for _,label,kind,jid in (candidates[:1] if matched else candidates):
+                    alias = chat_alias(generation,jid)
+                    db.execute('INSERT OR IGNORE INTO named_aliases VALUES(?,?,?,?)',(ref,generation,alias,jid))
+                    db.execute('INSERT OR REPLACE INTO named_read_labels VALUES(?,?,?,?)',(ref,generation,alias,label))
+                    choices.append(dict(alias=alias,display_name=label,chat_type=kind))
+            if not matched:
+                return result(dict(status='needs_confirmation',choices=choices))
+            if smart and not matches:
+                return result(dict(status='matched',**choices[0]))
+            return result(dict(alias=choices[0]['alias']))
         if name == REQUEST:
             alias = args.get('alias')
             if (set(args) != set(_read_fields) or not isinstance(alias,str) or not re.fullmatch(ALIAS,alias)

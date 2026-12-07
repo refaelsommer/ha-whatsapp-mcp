@@ -287,3 +287,10 @@ clarification. Read and Write roles permit chat reads; only Write permits target
 Target chat grants and worker restrictions still apply. For discovery of already permitted chats,
 use the pair's list_chats query where available. Never substitute a direct target-account tool.
 Account setup, grants, automation state and executor lifecycle are outside chat delegation.
+
+In 0.0.103, pass `match_mode="smart"` to resolve_chat_by_name (also available through the same cross-account resolver).
+Exact matches take precedence. A distinctive approximate match returns its actual display name and alias.
+For needs_confirmation, offer the numbered display names and chat types in the invoking chat, remember the candidates
+for that requester and chat, and use the selected alias after the user answers. If identical labels cannot be
+distinguished, ask for identifying context. Continue checking the selected alias's permissions.
+Confirm an approximate destination before sending, editing or deleting. Default mode remains exact.

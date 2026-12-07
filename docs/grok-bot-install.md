@@ -109,3 +109,10 @@ using the origin chat, source message, executor token and epoch returned by invo
 Keep target aliases and results separate from the origin context. Looking up a contact or reading another
 account's messages never requests an outbound message to that contact. A separately requested
 target-account write has its own destination; its confirmation still goes to the origin chat.
+
+In 0.0.103, pass `match_mode="smart"` to resolve_chat_by_name (also available through the same cross-account resolver).
+Exact matches take precedence. A distinctive approximate match returns its actual display name and alias.
+For needs_confirmation, offer the numbered display names and chat types in the invoking chat, remember the candidates
+for that requester and chat, and use the selected alias after the user answers. If identical labels cannot be
+distinguished, ask for identifying context. Continue checking the selected alias's permissions.
+Confirm an approximate destination before sending, editing or deleting. Default mode remains exact.

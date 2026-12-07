@@ -1,10 +1,51 @@
 """Read a single worker archive as its unprivileged account UID."""
+from difflib import SequenceMatcher
+import heapq
 import json
 import re
 import sqlite3
 import sys
 import unicodedata
 from contextlib import closing
+
+
+def name_words(value):
+    folded = unicodedata.normalize('NFKD', value.casefold())
+    return re.findall(r'[^\W_]+', ''.join(c for c in folded if not unicodedata.combining(c)))
+
+
+def ranked_names(db, args):
+    words = name_words(args['name'])
+    key = ' '.join(sorted(words))
+    if len(key) < 3:
+        return []
+    def candidates():
+        for jid, label in db.execute("SELECT jid,name FROM chats WHERE name IS NOT NULL"):
+            kind = ('group' if re.fullmatch(r'[0-9]+(?:-[0-9]+)?@g\.us',jid) else
+                    'contact' if re.fullmatch(r'[0-9]+@(?:lid|s\.whatsapp\.net)',jid) else None)
+            if not kind or args.get('chat_type',kind) != kind or not isinstance(label,str):
+                continue
+            # Only suggest display labels. Never surface a phone number or network address.
+            if len(label)>256 or '@' in label or re.search(r'(?:\d[ .()+-]*){7}',label):
+                continue
+            tokens = name_words(label)
+            other = ' '.join(sorted(tokens))
+            if not other:
+                continue
+            ratio = SequenceMatcher(None,key,other,autojunk=False).ratio()
+            if key == other:
+                score = 1.0
+            elif set(words) <= set(tokens):
+                score = max(0.83,ratio)
+            elif len(key)>=4 and any(t.startswith(key) for t in tokens):
+                score = max(0.78,ratio)
+            elif len(key)>=5 and len(other)>=5:
+                score = ratio
+            else:
+                continue
+            if score >= 0.76:
+                yield (score,label,kind,jid)
+    return heapq.nlargest(3,candidates())
 
 
 def query(db, args):
@@ -51,6 +92,8 @@ def query(db, args):
         return [dict(chat_jid=jid, name=name) for jid, name in db.execute(
             f"SELECT jid,name FROM chats WHERE jid IN ({placeholders}) AND instr(name_key(name),?)>0 "
             "ORDER BY name_key(name),jid LIMIT ?", (*allowed, needle, args['limit']))]
+    if args['operation'] == 'ranked_names':
+        return ranked_names(db,args)
     if args['operation'] == 'resolve':
         db.create_function('nfc', 1, lambda s: unicodedata.normalize('NFC', s))
         db.create_function('chat_type', 1, lambda s: 'group' if re.fullmatch(r'[0-9]+(?:-[0-9]+)?@g\.us', s)

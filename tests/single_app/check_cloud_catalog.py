@@ -71,6 +71,31 @@ class Routing(unittest.TestCase):
                         catalog.call_tool(prefix+op,args)
                     target.assert_not_called()
 
+    def test_delegated_permission_requests(self):
+        registry = Mock()
+        registry.generation.side_effect = lambda ref: ref
+        registry.deleting.return_value = []
+        checks, target = Mock(), Mock()
+        ops = {'request_chat_permissions','request_named_chat_read'}
+        routes = CloudCatalog([AccountEndpoint('person-a',{'account_permissions'},lambda:[],checks),
+                              AccountEndpoint('person-b',ops,lambda:[],target)],registry,['person-a','person-b'])
+        origin = dict(chat_jid='origin',message_id='source',executor_token='x'*40,epoch=1)
+        for role in ('none','read','write'):
+            checks.return_value = {'structuredContent':dict(requesting_account='person-a',
+                accounts=[dict(account_ref='person-b',granted=role!='none',role=role)])}
+            for operation in ('read','write','send_text'):
+                payload = dict(alias='fixture',operations=[operation])
+                target.reset_mock()
+                args = dict(origin,target_arguments=payload)
+                route = 'person_a_on_person_b__request_chat_permissions'
+                if role=='write' or role==operation=='read':
+                    routes.call_tool(route,args)
+                    target.assert_called_once_with('request_chat_permissions',payload)
+                else:
+                    with self.assertRaises(ValueError):
+                        routes.call_tool(route,args)
+                    target.assert_not_called()
+
     def test_audio_document_through_shared_route(self):
         from scoped_endpoint import NativeScopedClient
         client = NativeScopedClient('person-a', 'fixture')

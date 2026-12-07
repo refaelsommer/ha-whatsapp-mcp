@@ -111,6 +111,9 @@ def delegated_tool(original):
                 annotations={'readOnlyHint':True})
 
 
+CHAT_REQUESTS = frozenset({'request_chat_permissions', 'request_named_chat_read'})
+
+
 class CloudCatalog:
     def __init__(self, endpoints, accounts=None, local_refs=()):
         self.accounts = accounts
@@ -145,7 +148,7 @@ class CloudCatalog:
             for target in self.local_generations:
                 if source == target:
                     continue
-                for op in self.endpoints[target].allowed_tools & (CHAT_READS | CHAT_WRITES):
+                for op in self.endpoints[target].allowed_tools & (CHAT_READS | CHAT_WRITES | CHAT_REQUESTS):
                     prefix = source.replace('-', '_') + '_on_' + target.replace('-', '_')
                     self.cross_routes[prefix + '__' + op] = source, target, op
 
@@ -166,7 +169,9 @@ class CloudCatalog:
                 raise ValueError('Delegated operation unavailable')
             result = self.endpoints[source].call_tool('account_permissions',source_args)
             value = result.get('structuredContent',{})
-            roles = ('read','write') if op in CHAT_READS else ('write',)
+            read_request = op == 'request_named_chat_read' or (
+                op == 'request_chat_permissions' and payload.get('operations') == ['read'])
+            roles = ('read','write') if op in CHAT_READS or read_request else ('write',)
             if (result.get('isError') or value.get('requesting_account') != source or not any(
                     row.get('account_ref') == target and row.get('granted') is True and row.get('role') in roles
                     for row in value.get('accounts',[]))):

@@ -1,3 +1,7 @@
+## 0.0.108
+
+Expose standing and bounded chat permission requests across approved account pairs.
+
 ## 0.0.107
 
 Publish scoped rankings for accounts with exact message-read grants even when general chat listing is unavailable.

@@ -79,6 +79,7 @@ class HostedCatalog(unittest.TestCase):
             archive.execute('INSERT INTO chats VALUES(?,?)',(jid,'Fixture'))
             archive.execute('INSERT INTO messages VALUES(1,?,?,?, ?,0,0,0,1,?,0)',
                             (jid,'source','Assistant fixture',self.now,'123@lid'))
+            archive.execute("ALTER TABLE messages ADD COLUMN media_type TEXT DEFAULT 'audio'")
             archive.execute('CREATE TABLE reactions(chat_jid,message_id,reactor_jid,emoji,event_at,event_id,conflicted)')
             archive.executemany('INSERT INTO reactions VALUES(?,?,?,?,1,1,?)', [
                 (jid,'source','reactor-1','✅',0), (jid,'source','reactor-2','✅',0),
@@ -122,6 +123,9 @@ class HostedCatalog(unittest.TestCase):
             elif op == 'check_text_send':
                 self.assertEqual(args['canonical_jid'],jid)
                 value = dict(jid=jid,reply_chat_jid=jid,reply_id='source',allow_send=True,recipient_allowed=True)
+            elif op == 'get_media':
+                self.assertEqual(args,dict(chat_jid=jid,message_id='source'))
+                return {'content':[{'type':'audio','mimeType':'audio/ogg','data':'YQ=='}]}
             elif op == 'get_profile_picture':
                 self.assertEqual(args['jid'],jid)
                 return {'content':[{'type':'image','mimeType':'image/jpeg','data':'/9j/'}]}
@@ -313,6 +317,8 @@ class HostedCatalog(unittest.TestCase):
         self.assertEqual(items[0]['reactions'], observed['reactions'])
         call('group_info',chat_jid=jid)
         call('message_context',chat_jid=jid,message_id='source')
+        self.assertEqual(items[0]['media_type'],'audio')
+        call('get_approved_chat_media',alias=alias,message_id='source')
         call('get_approved_chat_profile_picture',alias=alias)
         call('send_approved_chat_text',alias=alias,**signature)
         operations = {'send_message':signature,'send_poll':POLL,'send_media':IMAGE,'typing':{'on':True},'drive_begin':DRIVE}

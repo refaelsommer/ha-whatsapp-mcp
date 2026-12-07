@@ -138,6 +138,7 @@ def bind(endpoint, profile, approvals, workers=None):
     send_tool = 'send_approved_chat_text'
     shared_tools = []
     alias_field = dict(type='string', pattern='^'+ALIAS+'$')
+    attachment_tool = 'get_approved_chat_media'
     picture_tool = 'get_approved_chat_profile_picture'
     write_tool = 'write_approved_chat'
     # The destination always comes from the approved binding. Other operations
@@ -148,6 +149,14 @@ def bind(endpoint, profile, approvals, workers=None):
     if ref == 'person-a' and 'send_message' in writes:
         writes.add('react')
     if shared:
+        if 'list_messages' in endpoint.allowed_tools:
+            shared_tools.append(schema(attachment_tool,
+                'Retrieve one incoming attachment by its verified chat alias and exact message ID under standing Read or Write. '
+                'Returns inline audio for a voice note, image or embedded file. For small recordings up to 64 KiB, '
+                'audio_output=base64 supports clients with a separate audio processor. Retrieval does not transcribe.',
+                ['alias','message_id'], dict(alias=alias_field,message_id=dict(type='string',minLength=1,maxLength=128),
+                                            audio_output=dict(type='string',enum=['native','base64']))))
+            shared_tools[-1]['annotations'] = {'readOnlyHint': True}
         shared_tools.append(schema(picture_tool, 'Retrieve the visible WhatsApp profile picture for a resolved contact or group under current Read or Write permission. Returns image content when available.',
             ['alias'], dict(alias=alias_field, preview=dict(type='boolean'))))
         shared_tools[-1]['annotations'] = {'readOnlyHint': True}
@@ -213,22 +222,33 @@ def bind(endpoint, profile, approvals, workers=None):
         if not row or chat_alias(generation,row[0]) != alias:
             raise ValueError('Resolve the exact chat first')
         jid,label = row
-        if name == picture_tool:
-            if set(args)-{'alias','preview'} or type(args.get('preview',False)) is not bool:
+        if name in (attachment_tool, picture_tool):
+            if name == attachment_tool:
+                mid = args.get('message_id')
+                if (set(args)-{'alias','message_id','audio_output'} or not isinstance(mid,str) or not 1 <= len(mid) <= 128
+                        or args.get('audio_output','native') not in ('native','base64')):
+                    raise ValueError('Invalid attachment request')
+            elif set(args)-{'alias','preview'} or type(args.get('preview',False)) is not bool:
                 raise ValueError('Invalid profile picture request')
             with workers.lock, closing(accounts.connect()) as db, db:
                 db.execute('BEGIN IMMEDIATE')
-                if accounts.generation(ref)!=generation or ref in accounts.deleting():
+                if bound_generation!=generation or accounts.generation(ref)!=generation or ref in accounts.deleting():
                     raise ValueError('Account unavailable')
                 if not all_access(db,generation) and not any(chat_permissions.state(db,binding,op)=='approved'
                                                             for op in ('read','write')):
                     return result(dict(error_code='READ_NOT_GRANTED'),True)
-                if legacy_permissions.blocked(db,ref,generation,'get_profile_picture','jid',jid):
-                    raise ValueError('Profile picture access revoked')
+                operation, field = ('get_media','chat_jid') if name == attachment_tool else ('get_profile_picture','jid')
+                if legacy_permissions.blocked(db,ref,generation,operation,field,jid):
+                    return result(dict(error_code='READ_NOT_GRANTED'),True)
                 worker = workers.running.get(ref)
                 if worker is None or worker.process.poll() is not None:
                     raise ValueError('Account unavailable')
                 from codex_sends import WorkerTextClient
+                if name == attachment_tool:
+                    if not archive(dict(operation='attachment_visible',jid=jid,message_id=mid)):
+                        return result(dict(error_code='ATTACHMENT_UNAVAILABLE'),True)
+                    client = WorkerTextClient(ref,worker.token).endpoint(ref,{'get_media'})
+                    return client.call_tool('get_media',dict(chat_jid=jid,message_id=mid,audio_output=args.get('audio_output','native')))
                 return WorkerTextClient(ref,worker.token).request('tools/call',dict(
                     name='get_profile_picture',arguments=dict(jid=jid,preview=args.get('preview',False))))
         if name == permissions_tool:
@@ -580,7 +600,7 @@ def bind(endpoint, profile, approvals, workers=None):
                                             'type':'object','additionalProperties':False,
                                             'required':['timestamp','text'], 'properties': {
                                                 'from_me':{'type':'boolean'},'sender_name':{'type':'string'},
-                                                'message_id':{'type':'string'}, 'reaction_coverage':{'type':'string','enum':['observed_only','unavailable']},
+                                                'message_id':{'type':'string'}, 'media_type':{'type':'string'}, 'reaction_coverage':{'type':'string','enum':['observed_only','unavailable']},
                                                 'reactions_truncated':{'type':'boolean'},'reactions':{'type':'array','items':{
                                                     'type':'object','required':['emoji','count'],'properties':{
                                                         'emoji':{'type':'string'},'count':{'type':'integer','minimum':1}}}},

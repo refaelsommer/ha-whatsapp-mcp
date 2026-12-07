@@ -1315,3 +1315,5 @@ A source used to request dashboard approval is terminal. Repeated delivery of it
 From 0.0.129 the dashboard reaction reader is discoverable on accounts with a prior native pilot. Prefer the verified chat alias to read observed emoji counts.
 
 For file and voice-note requests, check the [hosted media capabilities by direction](2gb-file-send.md#hosted-media-capabilities-by-direction) against current discovery.
+
+From 0.0.130, discover the account-qualified `get_approved_chat_media` (or the authorized paired route). Resolve the chat, list its messages and select the requested attachment by `media_type` and exact `message_id`. Call with `alias` and `message_id`. Audio returns as an MCP audio block. For a recording up to 65,536 bytes a client can request `audio_output="base64"` and verify the returned SHA-256 before private processing. The inline worker response ceiling is 2 MiB including encoding. A successful download establishes byte access only. Verify hosted audio interpretation or a private transcription path with synthetic speech before promising a transcript.

@@ -1,3 +1,7 @@
+## 0.0.130
+
+Expose incoming inline attachment reads for standing Read or Write chat grants, including voice notes. Standing message lists identify media types.
+
 ## 0.0.129
 
 Publish the standing reaction reader even when an account route still lists an expired native pilot. Keep one discoverable reader per account and preserve active pilot calls for their original targets.

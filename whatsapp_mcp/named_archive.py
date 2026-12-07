@@ -75,6 +75,10 @@ def reaction_summaries(db, jid, ids, limit=24):
 
 
 def query(db, args):
+    if args['operation'] == 'attachment_visible':
+        return bool(db.execute("SELECT 1 FROM messages WHERE chat_jid=? AND message_id=? AND deleted=0 "
+                               "AND media_type<>'' AND (expires_at=0 OR expires_at>unixepoch())",
+                               (args['jid'],args['message_id'])).fetchone())
     if args['operation'] == 'message_reactions':
         mid, jid = args['message_id'], args['jid']
         if not db.execute('SELECT 1 FROM messages WHERE chat_jid=? AND message_id=? AND deleted=0 '
@@ -168,8 +172,9 @@ def query(db, args):
         seek = ' AND (m.timestamp,m.seq)<(?,?)'
         params.extend(map(int,args['cursor'].split(':')))
     mid_field = 'm.message_id' if 'message_id' in columns else 'NULL'
+    kind_field = 'm.media_type' if 'media_type' in columns else 'NULL'
     rows = db.execute(f"""
-        SELECT m.seq,m.timestamp,substr(m.text,1,4096),{direction},c.name,{mid_field}
+        SELECT m.seq,m.timestamp,substr(m.text,1,4096),{direction},c.name,{mid_field},{kind_field}
         FROM messages m LEFT JOIN chats c ON c.jid=CASE
             WHEN {direction}=0 AND m.chat_jid LIKE '%@g.us' THEN {participant}
             WHEN {direction}=0 THEN m.chat_jid END
@@ -177,12 +182,14 @@ def query(db, args):
         AND (m.expires_at=0 OR m.expires_at>unixepoch())
         {seek} ORDER BY m.timestamp DESC,m.seq DESC LIMIT ?""", (*params,args['limit']))
     messages = []
-    for seq, ts, text, outgoing, label, mid in rows:
+    for seq, ts, text, outgoing, label, mid, media_type in rows:
         message = dict(timestamp=ts,text=text)
         if args.get('paged'):
             message['cursor'] = f'{ts}:{seq}'
             if mid:
                 message['message_id'] = mid
+                if media_type:
+                    message['media_type'] = media_type
         if outgoing in (0,1):
             message['from_me'] = bool(outgoing)
         if isinstance(label,str) and label.strip() and '@' not in label and not re.search(r'(?:\d[ .()+-]*){7}',label):

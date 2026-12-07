@@ -229,6 +229,14 @@ class SharedPermissions(unittest.TestCase):
                 self.assertIn(picture, endpoint.allowed_tools)
                 call(picture,alias=alias,preview=True)
                 self.assertEqual(send.call_args.args[1],{'name':'get_profile_picture','arguments':{'jid':'1@g.us','preview':True}})
+                attachment = 'get_approved_chat_media'
+                self.assertIn(attachment, endpoint.allowed_tools)
+                with patch('named_chats.subprocess.run',return_value=SimpleNamespace(returncode=0,stdout='true')), patch('codex_sends.WorkerTextClient.request', return_value={'content':[{'type':'audio','data':'YQ==','mimeType':'audio/ogg'}]}) as fetch:
+                    received = call(attachment,alias=alias,message_id='fixture')
+                    self.assertEqual(received['content'][0]['type'],'audio')
+                    fetch.assert_called_once_with('tools/call',{'name':'get_media','arguments':{'chat_jid':'1@g.us','message_id':'fixture'}})
+                    with self.assertRaises(ValueError):
+                        call(attachment,alias=alias,message_id='fixture',chat_jid='2@g.us')
                 image = dict(kind='image',data='/9j/',mime_type='image/jpeg')
                 call('write_approved_chat',alias=alias,operation='send_media',arguments=image)
                 self.assertEqual(send.call_args.args[1]['arguments'],dict(image,recipient='1@g.us'))
@@ -245,6 +253,7 @@ class SharedPermissions(unittest.TestCase):
             grants.decide(accounts,keys['read'],'revoke')
             self.assertEqual(call(STATUS,alias=alias)['structuredContent']['error_code'],'READ_NOT_GRANTED')
             self.assertEqual(call(picture,alias=alias)['structuredContent']['error_code'],'READ_NOT_GRANTED')
+            self.assertEqual(call(attachment,alias=alias,message_id='fixture')['structuredContent']['error_code'],'READ_NOT_GRANTED')
 
 if __name__=='__main__':
     unittest.main()

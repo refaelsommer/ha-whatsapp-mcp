@@ -4,9 +4,11 @@
 
 On HA 0.0.129 both accounts advertise inline `send_media`, the approved-chat write wrapper, `drive_begin`, `drive_commit`, `drive_status` and `get_approved_chat_profile_picture`. Person A also advertises `drive_report_upload` for eligible jobs. On the Person A to Person B route, use the paired tools and the originating invocation fence. Discover the exact tools, limits and schemas on each connection.
 
-The 2,000,000,000-byte Drive acceptance below covers sending a document to WhatsApp. The worker also implements attachment retrieval and older fixed-receipt download pilots. The hosted runtime currently exposes neither a general incoming attachment export to private Drive nor a voice transcription tool. A profile-picture read cannot retrieve an incoming attachment. Verify retrieval of bytes and successful audio interpretation separately before reporting that a hosted responder can answer a voice note.
+The 2,000,000,000-byte Drive acceptance below covers sending a document to WhatsApp. The worker also implements attachment retrieval and older fixed-receipt download pilots. At 0.0.129 the hosted runtime exposed neither a general incoming attachment export to private Drive nor a voice transcription tool. A profile-picture read cannot retrieve an incoming attachment. Verify retrieval of bytes and successful audio interpretation separately before reporting that a hosted responder can answer a voice note.
 
-The requested reverse transfer remains open. Acceptance requires a Read-authorized WhatsApp source, a private downloadable Drive object, byte-count and integrity verification, cleanup and a large-file test independent of outbound delivery.
+From 0.0.130, discover the account-qualified `get_approved_chat_media` (or the authorized paired route). Resolve the chat, list its messages and select the requested attachment by `media_type` and exact `message_id`. Call with `alias` and `message_id`. Audio returns as an MCP audio block. For a recording up to 65,536 bytes a client can request `audio_output="base64"` and verify the returned SHA-256 before private processing. The inline worker response ceiling is 2 MiB including encoding. A successful download establishes byte access only. Verify hosted audio interpretation or a private transcription path with synthetic speech before promising a transcript.
+
+The requested large reverse transfer through Drive remains open. Acceptance requires a Read-authorized WhatsApp source, a private downloadable Drive object, byte-count and integrity verification, cleanup and a large-file test independent of outbound delivery.
 
 
 ## Send a PDF with an approved chat Write permission

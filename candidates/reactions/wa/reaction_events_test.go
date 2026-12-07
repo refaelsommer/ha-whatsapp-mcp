@@ -4,8 +4,6 @@ package wa
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 	"github.com/StephanMeijer/whatsapp-mcp/internal/store"
 	"go.mau.fi/whatsmeow/proto/waCommon"
 	"go.mau.fi/whatsmeow/proto/waE2E"
@@ -13,6 +11,8 @@ import (
 	"go.mau.fi/whatsmeow/proto/waWeb"
 	"go.mau.fi/whatsmeow/types"
 	"google.golang.org/protobuf/proto"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -196,26 +196,33 @@ func TestReactionAcceptedSendArchivedWithoutEcho(t *testing.T) {
 }
 
 func TestReactionStandingScope(t *testing.T) {
-    path := filepath.Join(t.TempDir(), "scope.json")
-    t.Setenv("HA_DOT_SINGLE_APP_ACCOUNT", "person-a")
-    t.Setenv("HA_CHAT_REACTION_SCOPE", path)
-    t.Setenv("HA_DOT_REACTION_CHATS", "")
-    t.Setenv("HA_DOT_REACTION_FIXTURE_MESSAGE_ID", "other")
-    c, _, _, _ := newTestClient(t)
-    c.onMessage(liveMessage(alicePN, alicePN, "target", false, "", text("item")))
-    now := time.Now().Unix()
-    for i, tc := range []struct{cfg string; accept bool}{
-        {fmt.Sprintf(`{"expires":%d,"chats":{"other@g.us":true}}`, now+60), false},
-        {fmt.Sprintf(`{"expires":%d,"chats":{%q:true}}`, now+60, alicePN.String()), true},
-        {fmt.Sprintf(`{"expires":%d,"all":true}`, now-1), false},
-        {fmt.Sprintf(`{"expires":%d,"all":true}`, now+60), true},
-        {`{`, false},
-    } {
-        if err := os.WriteFile(path, []byte(tc.cfg), 0600); err != nil {t.Fatal(err)}
-        id := fmt.Sprintf("item%d",i)
-        c.onMessage(liveMessage(alicePN, alicePN, id, false, "", text("item")))
-        c.onMessage(liveMessage(alicePN, alicePN, fmt.Sprintf("r%d",i), false, "", reactionPayload(id, "✅", 100000)))
-        rows, err := c.store.MessageReactions(context.Background(),alicePN.String(),id)
-        if err != nil || (len(rows)==1)!=tc.accept { t.Fatalf("configuration %d: observed %d, err %v", i,len(rows),err) }
-    }
+	path := filepath.Join(t.TempDir(), "scope.json")
+	t.Setenv("HA_DOT_SINGLE_APP_ACCOUNT", "person-a")
+	t.Setenv("HA_CHAT_REACTION_SCOPE", path)
+	t.Setenv("HA_DOT_REACTION_CHATS", "")
+	t.Setenv("HA_DOT_REACTION_FIXTURE_MESSAGE_ID", "other")
+	c, _, _, _ := newTestClient(t)
+	c.onMessage(liveMessage(alicePN, alicePN, "target", false, "", text("item")))
+	now := time.Now().Unix()
+	for i, tc := range []struct {
+		cfg    string
+		accept bool
+	}{
+		{fmt.Sprintf(`{"expires":%d,"chats":{"other@g.us":true}}`, now+60), false},
+		{fmt.Sprintf(`{"expires":%d,"chats":{%q:true}}`, now+60, alicePN.String()), true},
+		{fmt.Sprintf(`{"expires":%d,"all":true}`, now-1), false},
+		{fmt.Sprintf(`{"expires":%d,"all":true}`, now+60), true},
+		{`{`, false},
+	} {
+		if err := os.WriteFile(path, []byte(tc.cfg), 0600); err != nil {
+			t.Fatal(err)
+		}
+		id := fmt.Sprintf("item%d", i)
+		c.onMessage(liveMessage(alicePN, alicePN, id, false, "", text("item")))
+		c.onMessage(liveMessage(alicePN, alicePN, fmt.Sprintf("r%d", i), false, "", reactionPayload(id, "✅", 100000)))
+		rows, err := c.store.MessageReactions(context.Background(), alicePN.String(), id)
+		if err != nil || (len(rows) == 1) != tc.accept {
+			t.Fatalf("configuration %d: observed %d, err %v", i, len(rows), err)
+		}
+	}
 }

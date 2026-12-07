@@ -46,3 +46,7 @@ permissions that Dot cannot supply. See the Dot operating guide.
 - **Horizontal spacing:** Give independent controls such as **Refresh list** and **All accounts** a visible gap. Use a shared flex or grid toolbar with an explicit gap, consistent control heights, aligned icons and labels, and enough inline padding for both English and Hebrew.
 - **Vertical spacing:** Use the dashboard’s spacing scale for row gaps and section margins. Keep labels close to their fields and headings close to their content. Check the space above and below toolbars, especially when buttons wrap; adjacent margins can create an unintended blank band.
 - Before marking UI work complete, visually check desktop and narrow phone widths in English (LTR) and Hebrew (RTL). Verify that independent controls stay separated, wrapped rows have breathing room, and long labels and focus outlines remain visible. Fix spacing defects and inspect the affected layout again. Report any viewport or language that could not be verified.
+
+## Hosted capability coverage
+
+When a responder reports a missing capability, compare the live account catalog and its output fields with the actual user task. Exercise a representative result on the worker and through the hosted route. A passing list of advertised tools cannot detect an omitted read or response field. Keep the shared agent handoff and both responder guides in sync, and distinguish observed archive data from historical completeness.

@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+WhatsApp reactions on existing messages are available on standing chat reads. Assistants should use the live tool schemas and returned fields when a request depends on a feature added after installation. [Reading shopping markers and other reactions](docs/message-fidelity.md#dashboard-reaction-reads)
+
 <img src="whatsapp_mcp/icon.png" width="96" height="96" alt="Codex connected to WhatsApp through MCP">
 
 One Home Assistant app manages up to ten isolated WhatsApp accounts. The two migrated accounts share one tunnel. Dot independently discovered both account catalogs through one plugin. The [dashboard migration plan](docs/multi-account.md) records cutover and remaining acceptance checks.

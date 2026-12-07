@@ -48,7 +48,39 @@ def ranked_names(db, args):
     return heapq.nlargest(3,candidates())
 
 
+def reaction_summaries(db, jid, ids, limit=24):
+    """Count exact observed emoji on the requested visible messages in one archive snapshot."""
+    if not ids:
+        return {}
+    columns = {r[1] for r in db.execute('PRAGMA table_info(reactions)')}
+    if not {'chat_jid', 'message_id', 'emoji', 'conflicted'} <= columns:
+        return {mid: dict(reaction_coverage='unavailable') for mid in ids}
+    results = {mid: dict(reaction_coverage='observed_only', reactions=[], reactions_truncated=False) for mid in ids}
+    marks = ','.join('?' for _ in ids)
+    rows = db.execute(f"""WITH counts AS (
+        SELECT r.message_id,r.emoji,count(*) AS n FROM reactions r
+        JOIN messages m ON m.chat_jid=r.chat_jid AND m.message_id=r.message_id
+        WHERE r.chat_jid=? AND r.message_id IN ({marks}) AND r.emoji<>'' AND NOT r.conflicted
+        AND m.deleted=0 AND (m.expires_at=0 OR m.expires_at>unixepoch())
+        GROUP BY r.message_id,r.emoji), ranked AS (
+        SELECT *,row_number() OVER (PARTITION BY message_id ORDER BY n DESC,emoji) AS pos FROM counts)
+        SELECT message_id,emoji,n,pos FROM ranked WHERE pos<=? ORDER BY message_id,pos""",
+        (jid,*ids,limit+1))
+    for mid,emoji,count,pos in rows:
+        if pos > limit:
+            results[mid]['reactions_truncated'] = True
+        else:
+            results[mid]['reactions'].append(dict(emoji=emoji,count=count))
+    return results
+
+
 def query(db, args):
+    if args['operation'] == 'message_reactions':
+        mid, jid = args['message_id'], args['jid']
+        if not db.execute('SELECT 1 FROM messages WHERE chat_jid=? AND message_id=? AND deleted=0 '
+                          'AND (expires_at=0 OR expires_at>unixepoch())',(jid,mid)).fetchone():
+            return dict(error_code='MESSAGE_UNAVAILABLE')
+        return dict(message_id=mid, **reaction_summaries(db,jid,[mid],args['limit'])[mid])
     if args['operation'] == 'chat_label':
         row = db.execute('SELECT name FROM chats WHERE jid=?',(args['jid'],)).fetchone()
         return row[0] if row else None
@@ -135,8 +167,9 @@ def query(db, args):
     if args.get('cursor'):
         seek = ' AND (m.timestamp,m.seq)<(?,?)'
         params.extend(map(int,args['cursor'].split(':')))
+    mid_field = 'm.message_id' if 'message_id' in columns else 'NULL'
     rows = db.execute(f"""
-        SELECT m.seq,m.timestamp,substr(m.text,1,4096),{direction},c.name
+        SELECT m.seq,m.timestamp,substr(m.text,1,4096),{direction},c.name,{mid_field}
         FROM messages m LEFT JOIN chats c ON c.jid=CASE
             WHEN {direction}=0 AND m.chat_jid LIKE '%@g.us' THEN {participant}
             WHEN {direction}=0 THEN m.chat_jid END
@@ -144,19 +177,26 @@ def query(db, args):
         AND (m.expires_at=0 OR m.expires_at>unixepoch())
         {seek} ORDER BY m.timestamp DESC,m.seq DESC LIMIT ?""", (*params,args['limit']))
     messages = []
-    for seq, ts, text, outgoing, label in rows:
+    for seq, ts, text, outgoing, label, mid in rows:
         message = dict(timestamp=ts,text=text)
         if args.get('paged'):
             message['cursor'] = f'{ts}:{seq}'
+            if mid:
+                message['message_id'] = mid
         if outgoing in (0,1):
             message['from_me'] = bool(outgoing)
         if isinstance(label,str) and label.strip() and '@' not in label and not re.search(r'(?:\d[ .()+-]*){7}',label):
             message['sender_name'] = label
         messages.append(message)
+    if args.get('include_reactions'):
+        summaries = reaction_summaries(db,args['jid'],[m['message_id'] for m in messages if 'message_id' in m])
+        for message in messages:
+            message.update(summaries.get(message.get('message_id'), dict(reaction_coverage='unavailable')))
     return messages
 
 
 if __name__ == '__main__':
     with closing(sqlite3.connect('file:whatsapp.db?mode=ro', uri=True)) as db:
         db.execute('PRAGMA trusted_schema=OFF')
+        db.execute('BEGIN')
         print(json.dumps(query(db, json.load(sys.stdin))))

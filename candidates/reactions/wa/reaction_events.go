@@ -53,24 +53,24 @@ func withinReactionFixture(r store.Reaction, now time.Time, id, start, end strin
 
 // The supervisor publishes current dashboard scope under a root-owned directory.
 func dashboardObservesReaction(chat string) bool {
-    path := os.Getenv("HA_CHAT_REACTION_SCOPE")
-    if path == "" {
-        return false
-    }
-    jid, err := types.ParseJID(chat)
-    if err != nil || jid.User == "" || (jid.Server != types.GroupServer && jid.Server != types.DefaultUserServer && jid.Server != types.HiddenUserServer) {
-        return false
-    }
-    raw, err := os.ReadFile(path)
-    var scope struct {
-        All bool `json:"all"`
-        Chats map[string]bool `json:"chats"`
-        Expires int64 `json:"expires"`
-    }
-    if err != nil || json.Unmarshal(raw, &scope) != nil || time.Now().Unix() >= scope.Expires {
-        return false
-    }
-    return scope.All || scope.Chats[chat]
+	path := os.Getenv("HA_CHAT_REACTION_SCOPE")
+	if path == "" {
+		return false
+	}
+	jid, err := types.ParseJID(chat)
+	if err != nil || jid.User == "" || (jid.Server != types.GroupServer && jid.Server != types.DefaultUserServer && jid.Server != types.HiddenUserServer) {
+		return false
+	}
+	raw, err := os.ReadFile(path)
+	var scope struct {
+		All     bool            `json:"all"`
+		Chats   map[string]bool `json:"chats"`
+		Expires int64           `json:"expires"`
+	}
+	if err != nil || json.Unmarshal(raw, &scope) != nil || time.Now().Unix() >= scope.Expires {
+		return false
+	}
+	return scope.All || scope.Chats[chat]
 }
 
 func (c *Client) recordReaction(ctx context.Context, r store.Reaction) {

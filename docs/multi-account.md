@@ -320,3 +320,5 @@ December 7 — 0.0.115 packages the approval-notice worker verified on amd64 and
 December 7, 2026 · The 0.0.126 hosted permission fixture matched all 71 tools discovered on Grok’s runtime, including individual checks for every nested Write operation. It reproduced the legacy poll-content rejection path and the missing required quote on Person B’s final reply. [Coverage and test boundaries](hosted-permission-checks.md)
 
 December 7, 2026 · HA Supervisor confirmed 0.0.127 running. A live poll on the preceding 0.0.126 release returned an outgoing WhatsApp receipt in the verified self-chat. Grok’s v20 instructions and revision 18 MCP backup passed readback through the hosted connector on 0.0.127. [Per-tool checks and live evidence](hosted-permission-checks.md)
+
+December 7, 2026 · 0.0.127 had reaction tables on both deployed workers and no reaction reader in Grok’s hosted catalog. 0.0.128 adds dashboard-scoped observation and reads for either account and supported delegated routes. [Reaction semantics](message-fidelity.md#dashboard-reaction-reads)

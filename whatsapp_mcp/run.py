@@ -89,6 +89,8 @@ def main():
             catalog = configured_catalog(routes, profiles, workers.approvals, library, lists, workers.source_handlers, workers)
             server.library = catalog.library = library
             workers.bound_routes = set(catalog.endpoints)
+            workers.reaction_observers = {route['ref'] for route in routes if 'url' not in route
+                and {'list_messages', 'resolve_chat_by_name'} <= set(route['tools'])}
             server.approval_routes = {ref for ref, endpoint in catalog.endpoints.items()
                                       if 'approve_invoked_chat' in endpoint.allowed_tools}
             if options.get('shared_tunnel_enabled') is True:
@@ -161,6 +163,8 @@ def main():
         while not stop.is_set():
             if cloud and time.monotonic() >= next_policy_check:
                 try:
+                    for ref in workers.reaction_observers:
+                        workers.refresh_reaction_scope(ref)
                     refresh_write_routes(accounts, workers, routes, profiles, catalog, library, lists)
                 except (OSError, sqlite3.Error, ValueError, subprocess.TimeoutExpired):
                     logging.warning("Account policy refresh deferred; retrying")

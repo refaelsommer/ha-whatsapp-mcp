@@ -8947,3 +8947,5 @@ December 7, 2026 — Version 0.0.97 adds [account-qualified per-chat execution f
 December 7 — 0.0.115 packages the approval-notice worker verified on amd64 and arm64. Requests default to the exact chat. The dashboard owner can confirm all-chat Read or Write for a named account, and revoke it independently of individual grants. Live handset acceptance is tracked separately.
 
 December 7, 2026 · The 0.0.126 hosted permission fixture matched all 71 tools discovered on Grok’s runtime, including individual checks for every nested Write operation. It reproduced the legacy poll-content rejection path and the missing required quote on Person B’s final reply. [Coverage and test boundaries](hosted-permission-checks.md)
+
+December 7, 2026 · Shared dashboard reaction reads and coverage are tracked in [message fidelity](message-fidelity.md#dashboard-reaction-reads) and [the hosted capability matrix](hosted-permission-checks.md). Earlier fixture acceptance applies to its bounded native manifest.

@@ -1,3 +1,7 @@
+## 0.0.128
+
+Expose observed emoji counts on standing named-message reads and a dedicated reader for both accounts and approved delegated routes. Update native reaction observation as dashboard grants change. Older history can have gaps.
+
 ## 0.0.127
 
 Accept older clients’ explicit empty path and URL fields when sending inline data under Write. Preserve the existing scoped transport for direct non-inline file sources.

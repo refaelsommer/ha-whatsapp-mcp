@@ -163,6 +163,18 @@ def bind(endpoint, profile, approvals, workers=None):
                 ['alias','text'], dict(alias=alias_field,text=dict(type='string',minLength=1,maxLength=4096),
                                      reply_to=dict(type='string',minLength=1,maxLength=128))))
 
+    reaction_tool = 'message_reactions'
+    dashboard_reactions = shared and 'list_messages' in endpoint.allowed_tools
+    if dashboard_reactions and reaction_tool not in endpoint.allowed_tools:
+        entry = schema(reaction_tool,
+            'Read observed emoji and counts on one visible message under standing Read or Write. '
+            'Use the exact account-local chat_jid or CHAT_ alias and message_id. Empty observed_only '
+            'results cannot establish historical absence. Named list_messages includes these counts in bulk.',
+            ['chat_jid','message_id'], dict(chat_jid=dict(type='string'),message_id=dict(type='string',minLength=1,maxLength=128),
+                                            limit=dict(type='integer',minimum=1,maximum=500)))
+        entry['annotations'] = {'readOnlyHint': True}
+        shared_tools.append(entry)
+
     def all_access(db, generation, write=False):
         local_role = chat_permissions.account_role(db,ref,generation) if shared else 'individual'
         if local_role == 'write' or (local_role == 'read' and not write):
@@ -294,6 +306,34 @@ def bind(endpoint, profile, approvals, workers=None):
     can_rank = 'list_messages' in endpoint.allowed_tools
 
     def call(name, args):
+        if dashboard_reactions and name == reaction_tool:
+            # Already published native reaction tools retain their original grant and schema.
+            if reaction_tool in endpoint.allowed_tools:
+                return endpoint.call_tool(name,args)
+            target, mid, limit = args.get('chat_jid'), args.get('message_id'), args.get('limit',100)
+            if (set(args)-{'chat_jid','message_id','limit'} or not isinstance(target,str)
+                    or not isinstance(mid,str) or not 1<=len(mid)<=128 or type(limit) is not int or not 1<=limit<=500):
+                return result(dict(error_code='INVALID_ARGUMENT'),True)
+            with closing(accounts.connect()) as db, db:
+                db.execute('BEGIN IMMEDIATE')
+                if accounts.generation(ref)!=bound_generation or ref in accounts.deleting():
+                    return result(dict(error_code='ACCOUNT_UNAVAILABLE'),True)
+                if re.fullmatch(ALIAS,target):
+                    alias = target
+                    row = db.execute('SELECT jid FROM named_aliases WHERE account=? AND generation=? AND alias=?',
+                                     (ref,bound_generation,alias)).fetchone()
+                    jid = row[0] if row else ''
+                else:
+                    jid = target
+                    alias = chat_alias(bound_generation,jid)
+                binding = (ref,bound_generation,alias)
+                if (not legacy_permissions.CHAT.fullmatch(jid) or alias != chat_alias(bound_generation,jid)
+                        or legacy_permissions.blocked(db,ref,bound_generation,reaction_tool,'chat_jid',jid)
+                        or not (all_access(db,bound_generation) or any(
+                            chat_permissions.state(db,binding,op)=='approved' for op in ('read','write')))):
+                    return result(dict(error_code='READ_NOT_GRANTED'),True)
+                value = archive(dict(operation=reaction_tool,jid=jid,message_id=mid,limit=limit))
+                return result(value,'error_code' in value)
         if name in {t['name'] for t in shared_tools}:
             generation = accounts.generation(ref)
             if not generation or ref in accounts.deleting():
@@ -452,6 +492,8 @@ def bind(endpoint, profile, approvals, workers=None):
             dynamic = read_requests.active(db,ref,generation,alias)
             standing = shared and any(chat_permissions.state(db,(ref,generation,alias),role) == 'approved' for role in ('read','write'))
             broad_read = all_access(db,generation)
+            reaction_allowed = bool(dashboard_reactions and row and (standing or broad_read) and not
+                legacy_permissions.blocked(db,ref,generation,reaction_tool,'chat_jid',row[0]))
         if broad_read:
             grant = dict(since=0,until=int(time.time()),expires_at=int(time.time())+60,max_messages=500)
             dynamic = None
@@ -477,7 +519,7 @@ def bind(endpoint, profile, approvals, workers=None):
             return result(dict(error_code='INVALID_ARGUMENT'),True)
         paged = standing or broad_read
         messages=archive(dict(operation='read',jid=row[0],since=grant['since'],until=grant['until'],
-                              limit=limit+int(paged),cursor=cursor,paged=paged))
+                              limit=limit+int(paged),cursor=cursor,paged=paged,include_reactions=reaction_allowed))
         next_cursor = messages[limit-1]['cursor'] if len(messages)>limit else None
         messages = messages[:limit]
         for message in messages:
@@ -496,6 +538,10 @@ def bind(endpoint, profile, approvals, workers=None):
             with closing(accounts.connect()) as db:
                 if not any(chat_permissions.state(db,(ref,generation,alias),role)=='approved' for role in ('read','write')):
                     return result(dict(error_code='READ_NOT_GRANTED'),True)
+        if reaction_allowed:
+            with closing(accounts.connect()) as db:
+                if legacy_permissions.blocked(db,ref,generation,reaction_tool,'chat_jid',row[0]):
+                    return result(dict(error_code='READ_NOT_GRANTED'),True)
         if dynamic:
             with closing(accounts.connect()) as db, db:
                 db.execute('BEGIN IMMEDIATE')
@@ -512,7 +558,7 @@ def bind(endpoint, profile, approvals, workers=None):
                 continue
             tool['description'] = tool.get('description', '') + (
                 ' For a CHAT_ alias use chat_jid and limit; continue a standing read with before_cursor=next_cursor.'
-                ' Named reads return the alias and messages containing Unix timestamp, text, from_me relative to this target account and sender_name when available. since/until bound the observed archive; missing names must not be guessed.')
+                ' With standing Read or Write, a CHAT_ alias returns per-message message_id, reactions (emoji and count), reactions_truncated and reaction_coverage. Use the alias path for emoji-marked lists. Empty observed_only is incomplete historical evidence. Named reads return the alias and messages containing Unix timestamp, text, from_me relative to this target account and sender_name when available. since/until bound the observed archive; missing names must not be guessed.')
             properties = tool.get('inputSchema',{}).get('properties',{})
             if 'chat_jid' in properties:
                 properties['before_cursor'] = dict(type='string',description='For a standing named-chat read, use the previous next_cursor to fetch older messages.')
@@ -525,6 +571,10 @@ def bind(endpoint, profile, approvals, workers=None):
                                             'type':'object','additionalProperties':False,
                                             'required':['timestamp','text'], 'properties': {
                                                 'from_me':{'type':'boolean'},'sender_name':{'type':'string'},
+                                                'message_id':{'type':'string'}, 'reaction_coverage':{'type':'string','enum':['observed_only','unavailable']},
+                                                'reactions_truncated':{'type':'boolean'},'reactions':{'type':'array','items':{
+                                                    'type':'object','required':['emoji','count'],'properties':{
+                                                        'emoji':{'type':'string'},'count':{'type':'integer','minimum':1}}}},
                                                 'timestamp':{'type':'integer'},'text':{'type':'string'}}}}}}
                 # Keep root-relative native references valid when nesting the original schema.
                 root = {key:native.pop(key) for key in ('$schema','$defs','definitions') if key in native}

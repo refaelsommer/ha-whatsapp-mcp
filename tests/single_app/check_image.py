@@ -16,6 +16,21 @@ from workers import Workers
 from worker_policy import parse_profiles, provision
 
 
+def verify_reaction_scope_file(accounts, root):
+    from chat_permissions import initialize, set_account_role
+    from reaction_scope import publish
+    initialize(accounts)
+    path = root / 'account-config/person-a/reaction-observation.json'
+    set_account_role(accounts,'person-a','package-0','read')
+    snapshot = publish(accounts,'person-a',path,63000,None)
+    assert json.loads(path.read_text())['all'] and snapshot[2] > time.time()
+    assert (path.stat().st_uid, path.stat().st_gid, path.stat().st_mode & 0o777) == (0,63000,0o440)
+    set_account_role(accounts,'person-a','package-0','individual')
+    with closing(accounts.connect()) as db, db:
+        db.execute('CREATE TABLE IF NOT EXISTS named_aliases(account,generation,alias,jid,PRIMARY KEY(account,generation,alias))')
+    publish(accounts,'person-a',path,63000,snapshot)
+    assert not json.loads(path.read_text())['all']
+
 def wait_for_database(path):
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
@@ -46,6 +61,7 @@ for bad in [{'person-a': dict(profile, send_recipients=['*'])}, {'person-b': pro
         raise AssertionError('Invalid worker binding accepted')
 env = {'WHATSAPP_MCP_TOKEN': 'legacy-fixture'}
 provision(profiles, root / 'account-config', 'person-a', 63000, env)
+verify_reaction_scope_file(accounts,root)
 assert env['WHATSAPP_MCP_ALLOW_RECIPIENTS'] == '123456789@g.us'
 assert env['WHATSAPP_MCP_READ_ONLY'] == 'false'
 assert env['HA_DOT_CLOUD_READ_IDENTITY'] == env['HA_DOT_CLOUD_WRITE_PREFLIGHT'] == 'true'

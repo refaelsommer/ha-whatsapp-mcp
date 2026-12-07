@@ -403,10 +403,12 @@ def packaged_policy(profile, ref, revision_pair):
     if not revision_pair:
         return raw
     previous, separator, replacement = revision_pair.partition(':')
-    if not separator or not all(re.fullmatch('[a-f0-9]{40}', item) for item in (previous, replacement)):
+    predecessors = previous.split(',')
+    if not separator or not all(re.fullmatch('[a-f0-9]{40}', item) for item in (*predecessors, replacement)):
         raise ValueError('Invalid packaged revision pair')
     manifest = json.loads(raw)
-    if manifest.get('backend_revision') != previous:
+    previous = manifest.get('backend_revision')
+    if previous not in predecessors:
         return raw  # An unrelated revision still fails the native worker's own check.
     import hashlib
     from policy_restore import rebind_policy

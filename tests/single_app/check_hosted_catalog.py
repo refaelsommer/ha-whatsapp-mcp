@@ -78,6 +78,11 @@ class HostedCatalog(unittest.TestCase):
             archive.execute('INSERT INTO chats VALUES(?,?)',(jid,'Fixture'))
             archive.execute('INSERT INTO messages VALUES(1,?,?,?, ?,0,0,0,1,?,0)',
                             (jid,'source','Assistant fixture',self.now,'123@lid'))
+            archive.execute('CREATE TABLE reactions(chat_jid,message_id,reactor_jid,emoji,event_at,event_id,conflicted)')
+            archive.executemany('INSERT INTO reactions VALUES(?,?,?,?,1,1,?)', [
+                (jid,'source','reactor-1','✅',0), (jid,'source','reactor-2','✅',0),
+                (jid,'source','reactor-3','',0), (jid,'source','reactor-4','❌',1),
+                ('other','source','reactor-1','❌',0)])
             self.archives[ref] = archive
             sock = Mock()
             stamp = datetime.fromtimestamp(self.now, timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -256,6 +261,37 @@ class HostedCatalog(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'revoked'):
             submit(args)
 
+    def test_reaction_read_grants_and_visibility(self):
+        from reaction_scope import observation_scope
+        ref = 'person-a'
+        alias = self.invoke('person_a__resolve_chat_by_name', name='Fixture')['alias']
+        def reactions(mid='source',limit=100):
+            return self.runtime.call_tool('person_a__message_reactions',
+                dict(chat_jid=alias,message_id=mid,limit=limit))['structuredContent']
+        self.assertEqual(reactions()['error_code'],'READ_NOT_GRANTED')
+        self.invoke('person_a__request_chat_permissions',alias=alias,operations=['read'])
+        self.assertEqual(reactions()['error_code'],'READ_NOT_GRANTED')
+        with closing(self.accounts.connect()) as db:
+            key, = db.execute('select id from shared_chat_permissions where account=? and operation=?',(ref,'read')).fetchone()
+        chat_permissions.decide(self.accounts,key,'approve')
+        self.assertEqual(observation_scope(self.accounts,ref),(False,{CHAT[ref]:True}))
+        self.assertEqual(observation_scope(self.accounts,'person-b'),(True,{}))
+        self.accounts.set_permission('person-a','person-b','person-a','person-b','read')
+        self.assertEqual(observation_scope(self.accounts,'person-b'),(False,{}))
+        archive = self.archives[ref]
+        archive.execute('insert into reactions values(?,?,?,?,1,1,0)',(CHAT[ref],'source','other','👍🏽'))
+        self.assertTrue(reactions(limit=1)['reactions_truncated'])
+        self.assertEqual(reactions('missing')['error_code'],'MESSAGE_UNAVAILABLE')
+        for col in ('deleted','expires_at'):
+            archive.execute(f'update messages set {col}=1')
+            self.assertEqual(reactions()['error_code'],'MESSAGE_UNAVAILABLE')
+            archive.execute(f'update messages set {col}=0')
+        archive.execute('drop table reactions')
+        self.assertEqual(reactions()['reaction_coverage'],'unavailable')
+        chat_permissions.decide(self.accounts,key,'revoke')
+        self.assertEqual(reactions()['error_code'],'READ_NOT_GRANTED')
+        self.assertEqual(observation_scope(self.accounts,ref),(False,{}))
+
     def paired(self,prefix,op,args):
         return self.invoke(prefix+op,**self.origin,target_arguments=args)
 
@@ -266,7 +302,12 @@ class HostedCatalog(unittest.TestCase):
             return self.invoke(prefix+op,**args)
         jid = CHAT[ref]
         signature = dict(text='🤖 fixture',reply_to='source')
-        call('list_messages',chat_jid=alias,limit=1)
+        items = call('list_messages',chat_jid=alias,limit=1)['messages']
+        self.assertEqual(items[0]['message_id'], 'source')
+        observed = call('message_reactions',chat_jid=alias,message_id=items[0]['message_id'])
+        self.assertEqual(observed['reaction_coverage'], 'observed_only')
+        self.assertEqual(observed['reactions'], [{'emoji':'✅','count':2}])
+        self.assertEqual(items[0]['reactions'], observed['reactions'])
         call('group_info',chat_jid=jid)
         call('message_context',chat_jid=jid,message_id='source')
         call('get_approved_chat_profile_picture',alias=alias)

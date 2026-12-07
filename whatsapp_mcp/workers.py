@@ -41,6 +41,8 @@ class Workers:
         self.publishers = {}
         self.source_handlers = {}
         self.running = {}
+        self.reaction_observers = set()
+        self.reaction_snapshots = {}
         self.retry_at = {}
         self.failures = {}
 
@@ -76,6 +78,10 @@ class Workers:
         if self.approvals and ref in profiles:
             profiles = {ref: self.approvals.profile(ref)}
         provision(profiles, self.storage.parent / 'account-config', ref, uid, env)
+        if ref in self.reaction_observers:
+            scope_path = self.storage.parent / 'account-config' / ref / 'reaction-observation.json'
+            self.refresh_reaction_scope(ref, scope_path)
+            env['HA_CHAT_REACTION_SCOPE'] = str(scope_path)
         signal_config = self.profiles.get(ref, {}).get('signal')
         if signal_config:
             source_binding = None
@@ -109,6 +115,13 @@ class Workers:
             self._stop_media(media)
             raise
         return Worker(process, token, port, time.monotonic(), media)
+
+    def refresh_reaction_scope(self, ref, path=None):
+        from reaction_scope import publish
+        path = path or self.storage.parent / 'account-config' / ref / 'reaction-observation.json'
+        if path.parent.is_dir():
+            self.reaction_snapshots[ref] = publish(self.accounts, ref, path,
+                63000 + SLOTS.index(ref), self.reaction_snapshots.get(ref) if path.exists() else None)
 
     @staticmethod
     def _stop_media(child):

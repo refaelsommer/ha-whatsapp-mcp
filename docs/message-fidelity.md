@@ -33,7 +33,15 @@ scope may be needed for a quote older than the permitted recent-message window.
 Missing, deleted or unarchived quoted content must remain unavailable; do not
 invent it from a reply or a stale local excerpt.
 
-## Reactions
+## Dashboard reaction reads
+
+On the shared dashboard runtime from 0.0.128, resolve the chat on the correct account, then call `list_messages` with its `CHAT_` alias and page through the requested period. Each standing-read message can include `message_id`, `reactions` (exact Unicode emoji and active reactor count), `reaction_coverage`, and `reactions_truncated`. For one message use the same account’s `message_reactions` with its alias or verified canonical chat JID, `message_id`, and optional `limit` (1–500 distinct emoji). The paired reader uses the same target arguments and the original invocation fence. Local and paired Read or Write grants apply at call time. A bounded historical text grant retains its original scope.
+
+A positive marker is evidence of an observed reaction. Removed and conflicting reactions are omitted. `observed_only` can omit reactions from before observation began, while the worker was offline, or absent from history sync. An empty array therefore establishes only that no active emoji was observed. `unavailable` means the archive could not supply reaction data. For shopping requests, separate items with the specified purchase marker from those with no observed marker. If a filtered poll depends on complete history, report which items remain unverified. A user can explicitly choose to use the observed subset.
+
+HA follows standing dashboard scope for newly received live or synchronized reaction events. A change of grant does not reconstruct past WhatsApp state. Native pilot routes with an explicitly configured reaction schema retain their original grant and response shape.
+
+## Legacy reaction fixture
 
 In a reviewed reaction-enabled candidate, `message_reactions` is a separate
 read tool. It requires both runtime registration and an explicit grant for the

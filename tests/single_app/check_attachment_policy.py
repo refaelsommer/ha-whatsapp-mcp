@@ -234,6 +234,7 @@ class AttachmentPolicy(unittest.TestCase):
         raw = json.dumps(dict(account='person-b',backend_revision=old,catalog_sha256='c'*64,grants=[self.source]))
         profile = dict(policy=raw)
         self.assertEqual(packaged_policy(profile,'person-b',old+':'+new),raw.replace(old,new))
+        self.assertEqual(packaged_policy(profile,'person-b','d'*40+','+old+':'+new),raw.replace(old,new))
         self.assertEqual(profile['policy'],raw)
         self.assertEqual(packaged_policy(profile,'person-b','d'*40+':'+new),raw)
         self.assertEqual(packaged_policy(profile,'person-b',None),raw)

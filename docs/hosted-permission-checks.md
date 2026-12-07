@@ -8,6 +8,8 @@ On December 7, 2026 HA Supervisor reported 0.0.126 started. Using Grok’s hoste
 
 HA Supervisor subsequently reported 0.0.127 started. The same 71-tool fixture also covers older clients that include empty path and URL fields with inline media. The hosted responder’s saved v20 definition and its MCP backup at revision 18 matched on readback. The shared agent guide at revision 8 points future responders to this capability list.
 
+The 0.0.128 fixture adds three qualified reaction reads to the 71-tool inventory and verifies emoji/count fields in standing named-chat reads. It checks read denial, revocation, expired/deleted targets, conflicting and removed reactions, truncation and cross-chat isolation.
+
 ## Account operations
 
 Use the prefix from `list_accounts`. A paired call runs on the target account. Supply the four fields from the active owner invocation on the source account and put the target tool’s fields inside `target_arguments`. Finish the original invocation on its source account.
@@ -18,6 +20,7 @@ Use the prefix from `list_accounts`. A paired call runs on the target account. S
 | `named_chat_read_status` | ✓ | ✓ | ✓ | Check effective read access for the resolved alias. |
 | `request_chat_permissions` | ✓ | ✓ | ✓ | Request Read or Write on the exact chat. Pending means the owner still needs to decide. |
 | `list_messages` | ✓ | ✓ | ✓ | Read the authorized chat, preserving sender, limits and pagination. |
+| `message_reactions` | ✓ | ✓ | ✓ | Read active observed emoji counts for one visible message in its chat. |
 | `message_context` | ✓ | ✓ | ✓ | Read context around a verified message in its own chat. |
 | `group_info` | ✓ | ✓ | ✓ | Read the actual group name, description and available roster. |
 | `get_approved_chat_profile_picture` | ✓ | ✓ | ✓ | Fetch the visible photo under Read or Write. Contact privacy can limit results. |

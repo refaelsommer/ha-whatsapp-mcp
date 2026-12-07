@@ -13,6 +13,8 @@ The webhook alone can wake Grok. Replying needs the return connection. Both legs
 
 Load the relevant [account-local alias dictionary](agent-discovery.md#account-local-chat-alias-backups) for user-language chat names. Exclude these reference records when restoring executable routines.
 
+During setup, load the private [shared AGENTS.md memory](agent-discovery.md#shared-agentsmd-memory) with `automation_get({"key":"agents-md"})`. Use it and the target account’s alias dictionary for owner-confirmed chat names.
+
 ## Start here on a new Grok account
 
 | Order | What to verify |

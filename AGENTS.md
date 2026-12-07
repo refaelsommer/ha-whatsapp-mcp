@@ -19,6 +19,8 @@ unblocked work remains; this does not renew expired live-access grants.
 
 Public documentation uses Person A and Person B and fictional chat references. Keep actual display names, task-specific approval records and AUTO aliases in private deployment state.
 
+During setup, load the private [shared AGENTS.md memory](docs/agent-discovery.md#shared-agentsmd-memory) with `automation_get({"key":"agents-md"})`. Use it and the target account’s alias dictionary for owner-confirmed chat names.
+
 ## Keeping the Dot guide current
 
 Treat `docs/dot-operating-guide.md` as the entry point for a fresh Dot. In the same change as any user-visible MCP tool, schema, route, approval, retry, file cleanup or setup change, update the affected instructions and examples there and in the linked procedure. Update README and the HA app Documentation tab when onboarding changes. Before release, check links and examples against the current schema and distinguish shipped code, runtime discovery and successful execution. Record dated cutover evidence in `docs/multi-account.md`. Label legacy procedures and keep examples generic.

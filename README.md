@@ -10,6 +10,8 @@ Fresh Grok install or migration: [setup sequence, live findings and backup verif
 
 **Before Dot or Grok takes over WhatsApp replies**, complete the [capability review and responder readiness check](docs/agent-discovery.md#before-taking-over-as-responder). Match the live tools to the saved routine and verify its HA backup.
 
+During setup, load the private [shared AGENTS.md memory](docs/agent-discovery.md#shared-agentsmd-memory) with `automation_get({"key":"agents-md"})`. Use it and the target account’s alias dictionary for owner-confirmed chat names.
+
 ## Start here for Dot and other AI agents
 
 For Grok Bot, follow the [separate webhook and MCP installation guide](docs/grok-bot-install.md). It covers a Slack-free setup and identifies the required HA integration.

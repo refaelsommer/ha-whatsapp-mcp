@@ -11,6 +11,8 @@ For an inventory of available account and chat discovery operations and the plan
 
 Load the relevant [account-local alias dictionary](agent-discovery.md#account-local-chat-alias-backups) for user-language chat names. Exclude these reference records when restoring executable routines.
 
+During setup, load the private [shared AGENTS.md memory](agent-discovery.md#shared-agentsmd-memory) with `automation_get({"key":"agents-md"})`. Use it and the target account’s alias dictionary for owner-confirmed chat names.
+
 ## First connection from a new Dot
 
 For event-driven automations, [Set up and verify Slack wakes](dot-slack-trigger-setup.md). The runbook covers the HA publisher, the receiving subscription, a transport-only test and moving control to a new agent.

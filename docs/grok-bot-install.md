@@ -19,6 +19,8 @@ During setup, load the private [shared AGENTS.md memory](agent-discovery.md#shar
 
 For a normal invocation answer, HA checks the same chat at finish. If the invocation is still the latest visible archived message, HA sends a plain message. If another message intervened or ordering is unknown, HA quotes the invocation. For a name or opinion, use the verified start’s optional `source_group_name` when present (account-wide Read/Write, archived title for the exact group). Otherwise use a same-account `group_info` lookup on the verified invoking group. Use its returned name before giving the opinion.
 
+For the current group description, call same-account `group_info` with the verified group JID. HA 0.0.122 includes dynamically Write-approved invocation groups in the existing constrained metadata policy. Report an absent or empty description separately from a denied call.
+
 ## First instruction to give a new hosted Grok
 
 > Attach the owner-provisioned remote HTTPS MCP runtime connector to this hosted routine. Discover its live tools. Call `automation_get({"key":"agents-md"})` and read `definition.instructions` before restoring or enabling any responder. Follow its fresh-bot load order. Report the account prefixes, discovered API families, verified backup keys and missing dependencies. Keep the current responder active until handoff is authorized.

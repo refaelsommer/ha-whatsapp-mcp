@@ -119,7 +119,7 @@ class SharedPermissions(unittest.TestCase):
                 signal={'watches':{'FAMILY':'2@g.us'}},
                 policy=json.dumps({'grants':[dict(tool=tool,argument_scope='constrained',arguments={field:values})
                     for tool,field,values in [('send_message','recipient',['1@g.us']),
-                        ('typing','chat_jid',['1@g.us']),('message_context','chat_jid',['2@g.us'])]]}))
+                        ('typing','chat_jid',['1@g.us']),('group_info','chat_jid',['1@g.us']),('message_context','chat_jid',['2@g.us'])]]}))
             approvals = InvokedApprovals(accounts,root,{ref:profile},{})
             endpoint = bind(AccountEndpoint(ref,{RESOLVE,STATUS,'send_message'},lambda:[],Mock()),profile,approvals,Mock())
             with patch('named_chats.subprocess.run',return_value=SimpleNamespace(returncode=0,stdout='["2@g.us"]')):
@@ -131,6 +131,8 @@ class SharedPermissions(unittest.TestCase):
             grants.decide(accounts,key,'approve')
             approvals.write_bindings[ref] = grants.invocation_write_bindings(accounts,ref,profile)
             configured = approvals.profile(ref)
+            metadata = next(g for g in json.loads(configured['policy'])['grants'] if g['tool']=='group_info')
+            self.assertEqual(metadata['arguments']['chat_jid'], ['1@g.us','2@g.us'])
             self.assertEqual(invocation_routes(configured)['2@g.us'],profile['invocation_routes']['1@g.us'])
             self.assertEqual(profile['send_recipients'],['1@g.us'])
             grants.decide(accounts,key,'revoke')

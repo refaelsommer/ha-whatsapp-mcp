@@ -199,7 +199,7 @@ def configured_catalog(routes, profiles=None, approvals=None, library=None, sign
             from legacy_permissions import guard
             bindings = getattr(approvals,'write_bindings',{}).get(endpoint.ref,{})
             def guarded(name,args,e=endpoint,bindings=bindings):
-                if name in ('message_context','send_message','typing','check_text_send','set_invocation_reaction'):
+                if name in ('message_context','group_info','send_message','typing','check_text_send','set_invocation_reaction'):
                     field = {'send_message':'recipient','check_text_send':'canonical_jid'}.get(name,'chat_jid')
                     target = args.get(field)
                     if isinstance(target,str) and target in bindings:

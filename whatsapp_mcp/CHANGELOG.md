@@ -1,3 +1,7 @@
+## 0.0.122
+
+Dynamic Write-approved invocation groups now enter the worker’s existing constrained group metadata grant.
+
 ## 0.0.121
 
 Grok start can return the invoking group’s archived name when its account grants all-chat reads.

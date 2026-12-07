@@ -1,3 +1,7 @@
+## 0.0.125
+
+Route media journal operations to the active invocation lease. Isolate each send reservation from the parent final-reply action and from other invocations.
+
 ## 0.0.124
 
 Expose permission-checked profile photos by resolved alias and support inline JPEG/PNG sends under an approved destination Write grant.

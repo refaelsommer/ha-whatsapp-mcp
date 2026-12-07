@@ -29,7 +29,7 @@ class StateStore:
         db.execute('CREATE TABLE IF NOT EXISTS automation_actions '
                    '(key TEXT, action TEXT, state TEXT, evidence TEXT, PRIMARY KEY(key,action))')
 
-    def call(self, db, name, key, args, definition_row):
+    def call(self, db, name, key, args, definition_row, *, invocation_parent=None):
         read = name in ('automation_backup','automation_restore','checkpoint_get')
         if not read:
             db.execute('INSERT OR IGNORE INTO automation_runtime(key) VALUES (?)', (key,))
@@ -109,7 +109,7 @@ class StateStore:
         if operation == 'reserve':
             if existing:
                 return dict(may_execute=False,state=existing[0])
-            if db.execute("SELECT 1 FROM automation_actions WHERE key=? AND state!='complete' LIMIT 1",(key,)).fetchone():
+            if db.execute("SELECT 1 FROM automation_actions WHERE key=? AND state!='complete' AND action IS NOT ? LIMIT 1",(key,invocation_parent)).fetchone():
                 raise ValueError('Reconcile outstanding action first')
             db.execute('INSERT INTO automation_actions VALUES (?,?,?,?)',(key,action,'reserved',evidence))
             return dict(may_execute=True,state='reserved')

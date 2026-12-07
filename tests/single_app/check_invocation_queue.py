@@ -107,6 +107,17 @@ class ConcurrentRequests(unittest.TestCase):
                 starts[i]=start(i)
             with self.assertRaises(ValueError):
                 start(1)
+            import json
+            def journal(action, operation):
+                result = lib.call('automation_action', dict(key=key,executor_token='0'*32,epoch=starts[0]['epoch'],
+                    action_key=action,operation=operation,evidence={'outcome':'fixture'}))
+                return json.loads(result['content'][0]['text'])
+            self.assertTrue(journal('photo','reserve')['may_execute'])
+            self.assertFalse(journal('photo','reserve')['may_execute'])
+            with self.assertRaises(ValueError):
+                journal('second','reserve')
+            journal('photo','complete')
+            self.assertEqual(journal('photo','reserve')['state'],'complete')
             def finish(i,token):
                 return sessions[events[i][0]].finish(*target(i),token,starts[i]['epoch'],'🤖 '+events[i][2],
                     starts[i]['checkpoint_revision'],dict(answered=events[i][2]),lambda:dict(verified=True,later_message=i==0))

@@ -280,7 +280,8 @@ class AutomationLibrary:
                     if not row:
                         raise ValueError('Unavailable automation')
                     runtime = key
-                    if name=='automation_lease' and args['operation'] in ('renew','release'):
+                    invocation_parent = None
+                    if name=='automation_action' or (name=='automation_lease' and args['operation'] in ('renew','release')):
                         matches = db.execute("""SELECT r.key FROM invocation_lanes l JOIN automation_runtime r ON r.key=l.lane
                             WHERE l.responder=? AND r.owner=? AND r.epoch=?""",
                             (key,digest(args['executor_token']),args['epoch'])).fetchall()
@@ -288,9 +289,21 @@ class AutomationLibrary:
                             raise ValueError('Ambiguous executor')
                         if matches:
                             runtime = matches[0][0]
+                            if name=='automation_action':
+                                parent = db.execute("SELECT action FROM invocation_delivery WHERE automation=? "
+                                    "AND epoch=? AND state='preparing'",(runtime,args['epoch'])).fetchall()
+                                if len(parent)!=1:
+                                    raise ValueError('Active invocation required')
+                                invocation_parent = parent[0][0]
+                                validate(args['action_key'],KEY,'action_key')
+                                if args['action_key']==invocation_parent:
+                                    raise ValueError('Invocation action managed by finish')
+                                # Distinct namespace per verified source, so a later
+                                # executor cannot change a previous media receipt.
+                                args = dict(args, action_key='sub.'+digest(invocation_parent+'|'+args['action_key']))
                     if name=='automation_lease' and args['operation']=='claim' and self.lane_work_pending(db,key):
                         raise ValueError('Invocation lease active')
-                    result = self.state.call(db, name, runtime, args, row)
+                    result = self.state.call(db, name, runtime, args, row, invocation_parent=invocation_parent)
                 else:
                     result = self.save(db, key, args, row, current)
         return {'content': [{'type': 'text', 'text': json.dumps(result, ensure_ascii=False)}]}

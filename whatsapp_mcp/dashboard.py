@@ -321,7 +321,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             if selected not in choices:
                 selected = next(iter(choices))
             tabs = ''.join(f'<a aria-current="{str(k == selected).lower()}" href="?list={k}">{tr(v)}</a>' for k,v in choices.items())
-            content += f'<nav class="segments" aria-label="{tr("Settings")}">{tabs}</nav>'
+            content += f'<nav class="segments account-tabs" aria-label="{tr("Settings")}">{tabs}</nav>'
             if selected == 'permissions':
                 content += chat_permissions.account_controls(self.server,ref,tr)
                 content += chat_permissions.panel(self.server,tr,self.params.get('view'),'?list=permissions&amp;',self.params.get('q',''),account_ref=ref)
@@ -332,7 +332,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                             f'<p>{tr("Permanently remove this account and its local data from this app.")}</p></section>')
             return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">{refresh}
-<title>{escape(name)} · WhatsApp accounts</title>{THEME}<main class="detail">
+<title>{escape(name)} · WhatsApp accounts</title>{THEME}<main class="account-detail">
 <h1>{escape(name)}</h1><p class="ref">{ref} · {tr(state)}</p>{content}</main></html>''')
         prefix = '/pair/'
         ref = path[len(prefix):] if path.startswith(prefix) else None

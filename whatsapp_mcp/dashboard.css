@@ -17,6 +17,7 @@ body {margin:0;font:16px/1.5 system-ui,sans-serif}
 }
 main {max-width:980px;margin:auto;padding:clamp(20px,5vw,58px) clamp(16px,4vw,42px)}
 main.detail {max-width:700px}
+main.account-detail {max-width:1100px}
 header {display:flex;align-items:center;gap:16px;margin-bottom:24px}
 header img {border-radius:14px}
 h1,h2,p,dl,dd {margin:0}
@@ -109,6 +110,8 @@ input[type="radio"] {width:1.1rem;height:1.1rem;min-height:0;margin:0;padding:0;
 .access-panel > p {margin:0 0 18px}
 
 .dot-dashboard > h1 {margin-block-end:clamp(18px,3vw,28px)}
+.account-tabs {overflow-x:auto}
+.account-tabs a {flex:1 0 max-content;white-space:nowrap;padding-inline:12px}
 .dot-dashboard > .segments {margin-block:clamp(20px,3vw,30px)}
 .dot-dashboard .filter {margin-block-end:24px}
 

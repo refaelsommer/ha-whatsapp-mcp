@@ -1,3 +1,7 @@
+## 0.0.117
+
+Widened account details and kept account tabs on one line with horizontal scrolling on phones.
+
 ## 0.0.112 · Standing chat access and live approvals
 
 ## 0.0.116

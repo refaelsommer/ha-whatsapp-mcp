@@ -151,3 +151,17 @@ During an authorized A → B invocation, resolve the chat with B’s paired reso
 A directional Read role allows read requests. Write also allows text-only and full Write requests. A pending decision appears in the global bell and under **the target account → Chat permissions → Pending**. Approval creates a shared target-account chat grant usable by its authorized clients; it is not exclusive to the requester. Only the HA dashboard owner approves, declines or revokes. Report the returned state in the original chat. After approval check the exact alias and live scope again. Never interpret a pending request as authorization.
 
 On a missing exact-chat grant, follow the returned `next_step.tool` and argument fields. For a paired tool reuse the original execution fields. Tell the user to open the HA bell and approve only after the request returns `pending`. If it returns declined or revoked, report that decision. Do not submit again to undo it.
+
+#### What the responder should tell the owner
+
+For an exact cross-account match, keep the reply in the original invocation chat. Explain the status of the **requested operation** (read, write, or text only) using the server result:
+
+| Result | Reply and next action |
+| --- | --- |
+| `READ_NOT_GRANTED` | No messages were read. For an owner-requested read, follow the paired request step above during the active invocation. The denial alone does not create a dashboard item. |
+| Requested operation returned `pending` | Name the target account and chat. Hebrew example for read: “בקשת הקריאה לצ׳אט הזה ממתינה לאישור. פתח את WhatsApp MCP ב־Home Assistant, לחץ על הפעמון ואשר את הבקשה תחת החשבון המבוקש.” The same row is visible under the target account’s Chat permissions → Pending. |
+| `approved` | Recheck the exact alias and current grant bounds before answering from the authorized data. |
+| `declined` or `revoked` | Report the recorded decision. Only an owner can reopen it. |
+| Paired request tool missing, rejected, or unavailable | Identify the tool and report that a pending request could not be confirmed. Never direct the owner to look for a confirmed bell item in this case. |
+
+Verify changes to the native responder by reading back its instructions, then update and read back its separate Grok backup copy. Report cloud tool discovery separately from a successful permission request.

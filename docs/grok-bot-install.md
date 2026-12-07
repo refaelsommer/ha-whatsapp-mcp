@@ -252,3 +252,5 @@ A source used to request dashboard approval is terminal. Repeated delivery of it
 From 0.0.129 even a route retaining an expired reaction pilot advertises the reader. Verify each account-qualified name and the fields in its own named-message schema on the hosted connection.
 
 If HA and the hosted routine see different tool lists, compare the names on the exact runtime connection. In the December 7 rollout Grok initially cached 71 entries. After an in-place connector refresh it reported all 74 entries, including the three reaction readers. Grok reported its refresh reconnects all installed connectors. Wait for active invocations to settle first and preserve the credential and routine binding. Use the descriptions and actual response fields when the inspector omits formal output schemas.
+
+For file and voice-note requests, check the [hosted media capabilities by direction](2gb-file-send.md#hosted-media-capabilities-by-direction) against current discovery.

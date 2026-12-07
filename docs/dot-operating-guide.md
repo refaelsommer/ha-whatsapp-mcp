@@ -1313,3 +1313,5 @@ Manage this standing choice in **Accounts → selected account → Chat permissi
 A source used to request dashboard approval is terminal. Repeated delivery of its event reference may return `state=already_handled`, `reason=approval_requested`. Stop without calling finish, cancel or release. A new invocation after approval receives its own reference.
 
 From 0.0.129 the dashboard reaction reader is discoverable on accounts with a prior native pilot. Prefer the verified chat alias to read observed emoji counts.
+
+For file and voice-note requests, check the [hosted media capabilities by direction](2gb-file-send.md#hosted-media-capabilities-by-direction) against current discovery.

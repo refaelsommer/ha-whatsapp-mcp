@@ -1,5 +1,14 @@
 # Focused 2 GB file sending
 
+## Hosted media capabilities by direction
+
+On HA 0.0.129 both accounts advertise inline `send_media`, the approved-chat write wrapper, `drive_begin`, `drive_commit`, `drive_status` and `get_approved_chat_profile_picture`. Person A also advertises `drive_report_upload` for eligible jobs. On the Person A to Person B route, use the paired tools and the originating invocation fence. Discover the exact tools, limits and schemas on each connection.
+
+The 2,000,000,000-byte Drive acceptance below covers sending a document to WhatsApp. The worker also implements attachment retrieval and older fixed-receipt download pilots. The hosted runtime currently exposes neither a general incoming attachment export to private Drive nor a voice transcription tool. A profile-picture read cannot retrieve an incoming attachment. Verify retrieval of bytes and successful audio interpretation separately before reporting that a hosted responder can answer a voice note.
+
+The requested reverse transfer remains open. Acceptance requires a Read-authorized WhatsApp source, a private downloadable Drive object, byte-count and integrity verification, cleanup and a large-file test independent of outbound delivery.
+
+
 ## Send a PDF with an approved chat Write permission
 
 A small PDF can use the same private Drive workflow as a large document. Keep one agent responsible for delivery through receipt and cleanup.

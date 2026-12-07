@@ -92,3 +92,7 @@ A directional Read role allows read requests. Write also allows text-only and fu
 On a missing exact-chat grant, follow the returned `next_step.tool` and argument fields. For a paired tool reuse the original execution fields. Tell the user to open the HA bell and approve only after the request returns `pending`. If it returns declined or revoked, report that decision. Do not submit again to undo it.
 
 Account → Chat permissions → Approved also shows active shared and named-chat approvals available through current directional account grants. Each delegated row identifies its target account and links to its approval controls. Expired or exhausted one-time reads drop out. This view includes eligible existing approvals regardless of which client requested them.
+
+### Reading another account with its existing chat access
+
+Use the paired equivalent of the target account’s ordinary read operation first, with the requested message count and the current invocation’s four outer fields. A named-read status describes only the named grant. Its absence or one-message quota does not establish that the ordinary route is limited to one. Use a chat reference accepted by the ordinary route and verify its identity before reading. If the ordinary route denies the read, follow its permission guidance. For a bounded request, ask for enough messages for the stated task within server limits. Never split requests to evade a quota. Finish in the originating chat.

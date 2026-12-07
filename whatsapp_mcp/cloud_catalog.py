@@ -249,7 +249,8 @@ class CloudCatalog:
                 continue
             fields = {**deepcopy(COMMON), 'target_arguments':deepcopy(entry['inputSchema'])}
             result.append(dict(name=name,description=f"During an owner invocation on {source}, use {op} on {target}. "
-                               "Outer fields identify the requesting invocation. Target arguments follow the target tool schema.",
+                               "Outer fields identify the requesting invocation. Target arguments follow the target tool schema. " +
+                               entry.get('description', ''),
                                inputSchema=dict(type='object',properties=fields,required=list(fields),additionalProperties=False),
                                annotations={'readOnlyHint':op in CHAT_READS}))
         if self.accounts is not None:

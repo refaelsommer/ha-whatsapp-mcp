@@ -107,6 +107,9 @@ func newApprovedCloudEndpointJobs(version string, whatsapp WhatsApp, st *store.S
 		return nil, err
 	}
 	RegisterDownloadJobTools(server, downloads)
+	if err := startApprovalNotices(whatsapp, st, opts); err != nil {
+		return nil, err
+	}
 	if err := registerNoticeEdit(server, whatsapp, st, opts, account); err != nil {
 		return nil, err
 	}

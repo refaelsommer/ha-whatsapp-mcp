@@ -4,6 +4,8 @@ The 0.0.126 acceptance fixture exercises 71 qualified tools on the hosted Grok c
 
 Each checked cell below corresponds to an individual call through the hosted runtime, using isolated account generations, dashboard decisions, source events, leases, checkpoints and an account-local archive. The fixture simulates WhatsApp and Drive transport. It verifies HA dispatch and state transitions. Provider delivery, WhatsApp visibility, Drive connectivity and a hosted agent’s own instructions require separate live evidence.
 
+On December 7, 2026 HA Supervisor reported 0.0.126 started. Using Grok’s hosted connector credential, the operator sent a single two-option poll through Person A’s approved Write dispatcher to the verified self-chat. WhatsApp returned an outgoing poll receipt. An exact message-context lookup matched the receipt, outgoing direction and poll type. The reported group poll was left untouched. Grok independently rediscovered 24 Person A tools, 20 Person B tools, 17 A-on-B tools and 10 global tools, and matched the nested Write enums.
+
 ## Account operations
 
 Use the prefix from `list_accounts`. A paired call runs on the target account. Supply the four fields from the active owner invocation on the source account and put the target tool’s fields inside `target_arguments`. Finish the original invocation on its source account.

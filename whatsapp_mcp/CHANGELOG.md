@@ -1,3 +1,7 @@
+## 0.0.104
+
+Move chat permission lists into each account and refresh the combined approval bell across accounts.
+
 ## 0.0.98
 
 Add credential-safe listener diagnostics for rejected and authenticated invocation requests.

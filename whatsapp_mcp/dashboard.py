@@ -77,6 +77,8 @@ class Handler(BaseHTTPRequestHandler):
             if status == 200 and self.command == 'GET' and (
                     route in ('', 'settings', 'dot', 'grok', 'approvals') or route in {f'setup/{ref}' for ref in SLOTS}):
                 script_nonce = script_nonce or secrets.token_urlsafe(16)
+                if route == '':
+                    data = data.replace('</main>', f'<script nonce="{script_nonce}">{views.APPROVAL_REFRESH}</script></main>',1)
                 if route == 'settings':
                     data = data.replace('</main>', f'<script nonce="{script_nonce}">{views.RESPONDER_FORM}</script></main>',1)
                 query = views.urlencode(self.params)
@@ -142,10 +144,7 @@ class Handler(BaseHTTPRequestHandler):
         generation = self.server.accounts.generation(ref)
         key = escape(generation, quote=True)
         token = self.server.form_token
-        titles = {'names': 'Invocation Names', 'chats': 'Verified WhatsApp chat IDs'}
         label = 'Invocation name' if kind == 'names' else 'WhatsApp chat ID'
-        tabs = ''.join(f'<a aria-current="{str(k == kind).lower()}" href="?list={k}">{tr(v)}</a>'
-                       for k, v in titles.items())
         hidden = (f'<input type="hidden" name="token" value="{token}">'
                   f'<input type="hidden" name="generation" value="{key}">')
         with closing(self.server.accounts.connect()) as db:
@@ -166,7 +165,6 @@ class Handler(BaseHTTPRequestHandler):
                          f'<button class="remove">{tr("Confirm delete")}</button></div></form></div></li>')
         return (f'<section class="panel"><div class="listhead"><h2>{tr("Invocation settings")}</h2>'
                 f'<button popovertarget="add" aria-label="{tr("Add")} · {tr(label)}">＋</button></div>'
-                f'<nav class="segments" aria-label="{tr("Invocation settings")}">{tabs}</nav>'
                 + views.search('Search invocation names' if kind=='names' else 'Search chat IDs or aliases', self.params, tr)
                 + f'<ul class="settings-list">{"".join(items)}</ul>'
                 + ('' if items else '<p>'+tr('No matches.' if rows else 'No entries yet.')+'</p>')
@@ -215,16 +213,16 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             return backup_dashboard.deletion(self,path.removeprefix('/backup-delete/'),None,THEME)
         if path == '/icon.png':
             return self.reply(200, Path(__file__).with_name('icon.png').read_bytes(), 'image/png')
+        if path == '/approval-bell':
+            return self.reply(200,chat_permissions.bell(self.server,tr))
         if path == '/approvals':
             body = chat_permissions.panel(self.server,tr,query=self.params.get('q',''),pending_only=True)
             return self.reply(200,f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                               f'<title>{tr("Pending chat approvals")}</title>{THEME}<main class="chat-permissions"><h1>{tr("Pending chat approvals")}</h1>{body}</main></html>')
         if path == '/settings':
-            from chat_permissions import panel as shared_panel
-            panel = shared_panel(self.server, tr, self.params.get("view"),query=self.params.get("q",""))
             return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-                f'<title>{tr("Chat permissions")} · WhatsApp MCP</title>{THEME}<main class="chat-permissions">'
-                f'<h1>{tr("Settings")}</h1><h2>{tr("Chat permissions")}</h2>{panel}{responder.panel(self.server,tr).replace("<details ", "<details open ",1) if "responder=open" in self.path else responder.panel(self.server,tr)}</main></html>')
+                f'<title>{tr("Settings")} · WhatsApp MCP</title>{THEME}<main class="chat-permissions">'
+                f'<h1>{tr("Settings")}</h1>{responder.panel(self.server,tr).replace("<details ", "<details open ",1) if "responder=open" in self.path else responder.panel(self.server,tr)}</main></html>')
         if path in ('/dot','/grok'):
             grok = path == '/grok'
             name = 'GrokBot' if grok else 'Dot'
@@ -314,9 +312,17 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             if state == 'Logged in':
                 content += self.permissions_panel(ref, name)
             lists = getattr(self.server, 'signal_lists', None)
-            if lists and ref in lists.base:
-                selected = parse_qs(self.path.partition('?')[2]).get('list', ['names'])[0]
-                content += self.signal_panel(ref, name, 'chats' if selected == 'chats' else 'names')
+            choices = {'names':'Invocation Names','chats':'Verified WhatsApp chat IDs'} if lists and ref in lists.base else {}
+            choices['permissions'] = 'Chat permissions'
+            selected = self.params.get('list')
+            if selected not in choices:
+                selected = next(iter(choices))
+            tabs = ''.join(f'<a aria-current="{str(k == selected).lower()}" href="?list={k}">{tr(v)}</a>' for k,v in choices.items())
+            content += f'<nav class="segments" aria-label="{tr("Settings")}">{tabs}</nav>'
+            if selected == 'permissions':
+                content += chat_permissions.panel(self.server,tr,self.params.get('view'),'?list=permissions&amp;',self.params.get('q',''),account_ref=ref)
+            else:
+                content += self.signal_panel(ref,name,selected)
             if self.server.workers.removable(ref):
                 content += (f'<section class="panel danger"><h2>{tr("Danger zone")}</h2><a href="../delete/{ref}">{tr("Delete account")}</a>'
                             f'<p>{tr("Permanently remove this account and its local data from this app.")}</p></section>')
@@ -349,6 +355,13 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
     def do_POST(self):
         from_inbox = self.path in {f'/{action}?inbox=1' for action in (
             'chat-access-approve','chat-access-decline','named-read-approve','named-read-standing','named-read-revoke')}
+        path, _, query = self.path.partition('?')
+        account_ref = parse_qs(query).get('account',[''])[0]
+        view = parse_qs(query).get('view',['pending'])[0]
+        account_return = None
+        if account_ref in SLOTS and view in ('pending','approved') and path.startswith(('/chat-access-','/named-read-')):
+            account_return = f'setup/{account_ref}?list=permissions&view={view}'
+            self.path = path
         if from_inbox:
             self.path = self.path.partition('?')[0]
         deleting = self.path.startswith('/delete/')
@@ -400,7 +413,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 except ValueError:
                     return self.reply(409,'Request unavailable')
                 self.send_response(303)
-                self.send_header('Location','./?home=1' if from_inbox else 'settings')
+                self.send_header('Location','./?home=1' if from_inbox else account_return or 'dot?tab=reads')
                 self.end_headers()
                 return
             if self.path in ('/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop'):
@@ -414,7 +427,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 except ValueError:
                     return self.reply(409,'Request unavailable')
                 self.send_response(303)
-                self.send_header('Location','./?home=1' if from_inbox else 'dot?tab=reads')
+                self.send_header('Location','./?home=1' if from_inbox else account_return or 'dot?tab=reads')
                 self.end_headers()
                 return
             if self.path in ('/revoke-invoker','/confirm-invoker'):

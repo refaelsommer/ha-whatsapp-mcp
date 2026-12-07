@@ -274,3 +274,29 @@ document.addEventListener('submit', async event => {
   }
 });
 """
+
+# Refresh the global badge while the dashboard is visible and the list on open.
+APPROVAL_REFRESH = """
+const bell = document.querySelector('.approval-bell');
+const inbox = document.querySelector('#approval-inbox');
+let refreshSequence = 0;
+async function refreshInbox(opening = false) {
+  if (document.hidden || (!opening && inbox.matches(':popover-open'))) return;
+  const seq = ++refreshSequence;
+  try {
+    const response = await fetch('approval-bell', {cache:'no-store'});
+    if (!response.ok) return;
+    const fragment = new DOMParser().parseFromString(await response.text(), 'text/html');
+    const button = fragment.querySelector('.approval-bell');
+    const panel = fragment.querySelector('#approval-inbox');
+    if (!button || !panel || seq !== refreshSequence) return;
+    bell.replaceChildren(...button.childNodes);
+    bell.title = button.title;
+    bell.setAttribute('aria-label', button.getAttribute('aria-label'));
+    inbox.replaceChildren(...panel.childNodes);
+  } catch { /* Keep the last received inbox when the connection is unavailable. */ }
+}
+inbox.addEventListener('toggle', e => { if (e.newState === 'open') refreshInbox(true); });
+document.addEventListener('visibilitychange', () => refreshInbox());
+setInterval(() => refreshInbox(), 30000);
+"""

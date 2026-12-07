@@ -88,16 +88,16 @@ def bell(server, tr):
             f'<button type="button" popovertarget="approval-inbox" popovertargetaction="hide" aria-label="{tr("Close")}">×</button></div>{content}</section>')
 
 
-def panel(server, tr, selected='pending', base='?', query='', pending_only=False, popup=False):
+def panel(server, tr, selected='pending', base='?', query='', pending_only=False, popup=False, account_ref=None):
     if selected not in ('pending','approved'):
         selected = 'pending'
     with closing(server.accounts.connect()) as db:
         rows = db.execute('''SELECT p.id,a.name,p.label,p.operation,p.state FROM shared_chat_permissions p
             JOIN accounts a ON a.ref=p.account AND a.request_key=p.generation
             WHERE a.ref NOT IN (SELECT ref FROM deleting)
-            ORDER BY CASE state WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END, updated DESC''').fetchall()
-    legacy = {} if pending_only else legacy_permissions.inventory(server)
-    named_cards, named_counts = read_requests.panel(server, selected, query, tr)
+            AND (? IS NULL OR a.ref=?) ORDER BY CASE state WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END, updated DESC''',(account_ref,account_ref)).fetchall()
+    legacy = {} if pending_only else legacy_permissions.inventory(server, account_ref)
+    named_cards, named_counts = read_requests.panel(server, selected, query, tr, account_ref)
     suffix = "&amp;" + escape(urlencode({"q":query})) if query else ""
     tabs = ''.join(f'<a href="{base}view={state}{suffix}" aria-current="{str(selected==state).lower()}">{tr(state.capitalize())} ({sum(row[4]==state for row in rows) + named_counts[state] + (len(legacy) if state=="approved" else 0)})</a>'
                    for state in ('pending','approved'))
@@ -134,6 +134,8 @@ def panel(server, tr, selected='pending', base='?', query='', pending_only=False
     if query:
         empty = 'No matches.'
     params = dict(view=selected,q=query)
+    if account_ref:
+        params['list'] = 'permissions'
     if base.startswith('?tab=reads'):
         params['tab'] = 'reads'
     search = views.search('Search chat permissions',params,tr)
@@ -146,8 +148,13 @@ def panel(server, tr, selected='pending', base='?', query='', pending_only=False
         return search + content
     history = (f'<details class="previous-decisions"><summary>{tr("Previous decisions")}</summary>{"".join(previous)}</details>'
                if previous else '')
-    return (f'<section class="permission-browser"><nav class="segments" aria-label="{tr("Chat permissions")}">{tabs}</nav>'
+    html = (f'<section class="permission-browser"><nav class="segments" aria-label="{tr("Chat permissions")}">{tabs}</nav>'
             f'{search}{content}{history}</section>')
+    if account_ref:
+        import re
+        html = re.sub(r'action="((?:chat-access|named-read)-[a-z-]+)"',
+                      rf'action="../\1?account={account_ref}&amp;view={selected}"',html)
+    return html
 
 
 def invocation_write_bindings(accounts, ref, profile):

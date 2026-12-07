@@ -33,7 +33,7 @@ def guard(accounts, ref, operation, args):
                 raise ValueError('This account operation was revoked for this chat')
 
 
-def inventory(server):
+def inventory(server, account_ref=None):
     entries = {}
     workers = server.workers
     approvals = getattr(workers,'approvals',None)
@@ -42,6 +42,8 @@ def inventory(server):
     now = time.time()
     with closing(server.accounts.connect()) as db:
         for ref, account in server.accounts.list():
+            if account_ref and ref != account_ref:
+                continue
             endpoint = server.catalog.endpoints.get(ref)
             if not endpoint or ref in server.accounts.deleting():
                 continue

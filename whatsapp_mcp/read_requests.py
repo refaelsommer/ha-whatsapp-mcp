@@ -100,14 +100,14 @@ def active(db,ref,generation,alias):
     return row
 
 
-def panel(server, selected=None, query="", tr=str):
+def panel(server, selected=None, query="", tr=str, account_ref=None):
     with closing(server.accounts.connect()) as db:
         tables(db)
         rows=db.execute('SELECT r.id,a.name,r.label,r.alias,r.since,r.until,r.expires,r.quota,r.remaining,r.state,r.created '
             'FROM named_read_requests r JOIN accounts a ON a.ref=r.account AND a.request_key=r.generation '
             "WHERE r.state IN ('pending','approved') AND r.expires>unixepoch() AND r.remaining>0 "
-            'AND a.ref NOT IN (SELECT ref FROM deleting) ORDER BY r.created DESC').fetchall()
-        standing=db.execute('SELECT s.source_id,a.name,s.label,s.lookback,s.quota FROM named_read_standing s JOIN accounts a ON a.ref=s.account AND a.request_key=s.generation AND s.account NOT IN (SELECT ref FROM deleting)').fetchall()
+            'AND a.ref NOT IN (SELECT ref FROM deleting) AND (? IS NULL OR a.ref=?) ORDER BY r.created DESC',(account_ref,account_ref)).fetchall()
+        standing=db.execute('SELECT s.source_id,a.name,s.label,s.lookback,s.quota FROM named_read_standing s JOIN accounts a ON a.ref=s.account AND a.request_key=s.generation AND s.account NOT IN (SELECT ref FROM deleting) AND (? IS NULL OR a.ref=?)',(account_ref,account_ref)).fetchall()
     def utc(v):
         return datetime.fromtimestamp(v,timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')
     counts = {state: sum(row[9] == state for row in rows) for state in ("pending","approved")}

@@ -58,11 +58,21 @@ with tempfile.TemporaryDirectory() as tmp:
         binding = ('person-c',registry.generation('person-c'),'CHAT_TEST')
         chat_permissions.request(registry,binding,'Fixture chat',['write'])
         assert 'class="approval-count">1' in request('GET','/')[2]
+        other = registry.add('Second account','second-fixture')
+        chat_permissions.request(registry,(other,registry.generation(other),'CHAT_OTHER'),'Other account chat',['write'])
+        scoped = request('GET','/setup/person-c?list=permissions')[2]
+        assert 'Pending (1)' in scoped and 'Fixture chat' in scoped and 'Other account chat' not in scoped
+        global_bell = request('GET','/approval-bell')[2]
+        assert 'approval-count">2' in global_bell and 'Other account chat' in global_bell and 'Fixture chat' in global_bell
         inbox = request('GET','/approvals')[2]
         assert 'Fixture chat' in inbox and 'action="chat-access-approve"' in inbox
         grant = re.search(r'name="grant" value="([^"]+)"',inbox)[1]
         assert request('POST','/chat-access-approve',urlencode(dict(token=server.form_token,grant=grant)))[0]==303
-        assert 'class="approval-count"' not in request('GET','/')[2]
+        assert 'class="approval-count">1' in request('GET','/')[2]
+        approved = request('GET','/setup/person-c?list=permissions&view=approved')[2]
+        assert 'Approved (1)' in approved and 'Fixture chat' in approved and 'Other account chat' not in approved
+        registry.begin_delete(other,registry.generation(other))
+        registry.finish_delete(other)
         assert 'href="dot"' in request('GET','/')[2]
         from responder import settings, publish
         from unittest.mock import Mock

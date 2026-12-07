@@ -72,3 +72,7 @@ The optional self-chat trial uses a separate bearer on the discovery endpoint. P
 ### Grok runtime access
 
 An operator can promote the separate Grok trial bearer by moving its verifier from `/data/grok-self-trial.sha256` to `/data/grok-runtime.sha256` and restarting the app. The runtime uses Dot’s live catalog, account bindings and permission checks. The discovery credential stays read-only. Moving the verifier back and restarting restores trial scope. Credential changes do not enable routines. Grok receives the verified source text on a newly accepted start.
+
+### Reviewing chat permissions
+
+Open an account and select **Chat permissions**. Pending, Approved, their counts, and search use the selected account. The bell on **All accounts** combines pending requests from every current account. It refreshes when opened and checks its badge every 30 seconds while the dashboard is visible and the popup is closed.

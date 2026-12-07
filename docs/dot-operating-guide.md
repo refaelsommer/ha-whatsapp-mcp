@@ -1230,3 +1230,7 @@ For needs_confirmation, offer the numbered display names and chat types in the i
 for that requester and chat, and use the selected alias after the user answers. If identical labels cannot be
 distinguished, ask for identifying context. Continue checking the selected alias's permissions.
 Confirm an approximate destination before sending, editing or deleting. Default mode remains exact.
+
+### Reviewing chat permissions
+
+Open an account and select **Chat permissions**. Pending, Approved, their counts, and search use the selected account. The bell on **All accounts** combines pending requests from every current account. It refreshes when opened and checks its badge every 30 seconds while the dashboard is visible and the popup is closed.

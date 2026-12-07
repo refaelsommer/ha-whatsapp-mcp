@@ -103,3 +103,9 @@ use the pair's list_chats query where available. Never substitute a direct targe
 Account setup, grants, automation state and executor lifecycle are outside chat delegation.
 
 In 0.0.102, delegated chat operations use the ordinary account-qualified MCP dispatcher after checking the directional grant. Target validation, account selection and worker execution follow the same path as direct calls.
+
+Always deliver the invocation answer with the **origin account's invocation_finish**,
+using the origin chat, source message, executor token and epoch returned by invocation_start.
+Keep target aliases and results separate from the origin context. Looking up a contact or reading another
+account's messages never requests an outbound message to that contact. A separately requested
+target-account write has its own destination; its confirmation still goes to the origin chat.

@@ -117,10 +117,27 @@ def query(db, args):
             "SELECT jid FROM chats WHERE nfc(name)=? AND chat_type(jid) IN (?,?) LIMIT 2",
             (unicodedata.normalize('NFC', args['name']), args.get('chat_type', 'group'),
              args.get('chat_type', 'contact')))]
-    return [dict(timestamp=ts, text=text) for ts, text in db.execute(
-        "SELECT timestamp,substr(text,1,4096) FROM messages WHERE chat_jid=? AND deleted=0 "
-        "AND timestamp BETWEEN ? AND ? AND (expires_at=0 OR expires_at>unixepoch()) "
-        "ORDER BY timestamp DESC,seq DESC LIMIT ?", (args['jid'],args['since'],args['until'],args['limit']))]
+    columns = {r[1] for r in db.execute('PRAGMA table_info(messages)')}
+    direction = 'm.from_me' if 'from_me' in columns else 'NULL'
+    participant = 'm.sender_jid' if 'sender_jid' in columns else 'NULL'
+    rows = db.execute(f"""
+        SELECT m.timestamp,substr(m.text,1,4096),{direction},c.name
+        FROM messages m LEFT JOIN chats c ON c.jid=CASE
+            WHEN {direction}=0 AND m.chat_jid LIKE '%@g.us' THEN {participant}
+            WHEN {direction}=0 THEN m.chat_jid END
+        WHERE m.chat_jid=? AND m.deleted=0 AND m.timestamp BETWEEN ? AND ?
+        AND (m.expires_at=0 OR m.expires_at>unixepoch())
+        ORDER BY m.timestamp DESC,m.seq DESC LIMIT ?""",
+        (args['jid'],args['since'],args['until'],args['limit']))
+    messages = []
+    for ts, text, outgoing, label in rows:
+        message = dict(timestamp=ts,text=text)
+        if outgoing in (0,1):
+            message['from_me'] = bool(outgoing)
+        if isinstance(label,str) and label.strip() and '@' not in label and not re.search(r'(?:\d[ .()+-]*){7}',label):
+            message['sender_name'] = label
+        messages.append(message)
+    return messages
 
 
 if __name__ == '__main__':

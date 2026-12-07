@@ -124,6 +124,11 @@ class NamedChatTest(unittest.TestCase):
                 self.assertEqual(call(0,'list_messages',read)['error_code'],'READ_NOT_GRANTED')
                 profiles[0]['named_read_grants'][alias]=dict(since=10,until=30,expires_at=4102444800,max_messages=1)
                 self.assertEqual(call(0,'list_messages',read)['messages'],[dict(timestamp=20,text='address')])
+                archive.execute('ALTER TABLE messages ADD COLUMN from_me')
+                archive.execute('ALTER TABLE messages ADD COLUMN sender_jid')
+                archive.execute("UPDATE messages SET from_me=0,sender_jid='5@lid'")
+                self.assertEqual(call(0,'list_messages',read)['messages'],[
+                    dict(timestamp=20,text='address',from_me=False,sender_name='Unrelated')])
                 self.assertEqual(call(0,'list_messages',dict(read,limit=2))['error_code'],'LIMIT_EXCEEDED')
                 self.assertNotEqual(call(1,RESOLVE,dict(**args,chat_type='group'))['alias'],alias)
                 profiles[1]['named_read_grants'][alias]=profiles[0]['named_read_grants'][alias]

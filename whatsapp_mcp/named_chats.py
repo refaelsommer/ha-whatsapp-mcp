@@ -364,7 +364,7 @@ def bind(endpoint, profile, approvals, workers=None):
                     return result(dict(error_code='READ_NOT_GRANTED'),True)
                 db.execute('UPDATE named_read_requests SET remaining=remaining-? WHERE id=?',(len(messages),live[0]))
                 read_requests.audit(db,live[0],'read',len(messages))
-        return result(dict(alias=alias,messages=messages))
+        return result(dict(alias=alias,messages=messages,since=grant['since'],until=grant['until']))
     def discover():
         tools = deepcopy(endpoint.list_tools())
         for tool in tools:
@@ -372,14 +372,16 @@ def bind(endpoint, profile, approvals, workers=None):
                 continue
             tool['description'] = tool.get('description', '') + (
                 ' With a CHAT_ alias, supply only chat_jid and an explicit limit within the owner grant.'
-                ' Named reads return the alias and messages containing Unix timestamp and text.')
+                ' Named reads return the alias and messages containing Unix timestamp, text, from_me relative to this target account and sender_name when available. since/until bound the observed archive; missing names must not be guessed.')
             native = tool.get('outputSchema')
             if native:
                 named = {'type': 'object', 'additionalProperties': False, 'required': ['alias','messages'],
                          'properties': {'alias': {'type':'string','pattern':'^'+ALIAS+'$'},
+                                        'since':{'type':'integer'},'until':{'type':'integer'},
                                         'messages': {'type':'array','items': {
                                             'type':'object','additionalProperties':False,
                                             'required':['timestamp','text'], 'properties': {
+                                                'from_me':{'type':'boolean'},'sender_name':{'type':'string'},
                                                 'timestamp':{'type':'integer'},'text':{'type':'string'}}}}}}
                 # Keep root-relative native references valid when nesting the original schema.
                 root = {key:native.pop(key) for key in ('$schema','$defs','definitions') if key in native}

@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+**Installing or replacing a hosted bot?** Start with the [Dot and Grok setup checklist and starter prompt](docs/agent-discovery.md#new-responder-setup). It covers connections, restored knowledge, live capability discovery, verification and cutover.
+
 WhatsApp reactions on existing messages are available on standing chat reads. Assistants should use the live tool schemas and returned fields when a request depends on a feature added after installation. [Reading shopping markers and other reactions](docs/message-fidelity.md#dashboard-reaction-reads)
 
 <img src="whatsapp_mcp/icon.png" width="96" height="96" alt="Codex connected to WhatsApp through MCP">

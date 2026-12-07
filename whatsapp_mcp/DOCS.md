@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+**Installing or replacing a hosted bot?** Start with the [Dot and Grok setup checklist and starter prompt](../docs/agent-discovery.md#new-responder-setup). It covers connections, restored knowledge, live capability discovery, verification and cutover.
+
 An assistant with standing Read or Write can retrieve observed emoji on messages in that chat. Use the resolved chat alias with `list_messages` for a list or `message_reactions` for one message. An empty archive result can reflect missed history. Existing dashboard decisions govern the read.
 
 Install this app for a dashboard with up to ten isolated WhatsApp accounts. Before starting an existing two-account installation, enable **Reserve existing accounts** in Configuration. This keeps the first two account references available for their original sessions. A new installation can leave this option off.
@@ -9,7 +11,7 @@ Choose **Open Web UI**, enter a display name and select **＋ Add account**. Ope
 Fresh accounts start read-only. Cloud access requires an account-specific policy and an explicit route through the shared tunnel. The migrated two-account installation serves both accounts through one plugin. Account tools use the prefix reported by `list_accounts`. Use `write_approved_chat` with operation `send_poll` for a poll in a Write-approved chat. Enter the question and options under `arguments`.
 
 
-#Fresh Grok install or migration: [setup sequence, live findings and backup verification](../docs/grok-bot-install.md#start-here-on-a-new-grok-account).
+Fresh Grok install or migration: [setup sequence, live findings and backup verification](../docs/grok-bot-install.md#start-here-on-a-new-grok-account).
 
 **Before switching the active responder**, complete the [capability review and responder readiness check](../docs/agent-discovery.md#before-taking-over-as-responder). Match the live tools to the saved routine and verify its HA backup.
 

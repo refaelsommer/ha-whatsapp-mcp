@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+**Installing or replacing a hosted bot?** Start with the [Dot and Grok setup checklist and starter prompt](agent-discovery.md#new-responder-setup). It covers connections, restored knowledge, live capability discovery, verification and cutover.
+
 For a list marked by emoji reactions, read the resolved chat alias with `list_messages` under the current standing Read or Write grant. Inspect the returned emoji counts. For one source message use the qualified `message_reactions`. Discover both tools and their fields on the actual connection. [Dashboard reaction reads](message-fidelity.md#dashboard-reaction-reads)
 
 For a standing dashboard Write grant, use the resolved chat alias with `write_approved_chat`. For a poll, set `operation=send_poll` and supply the question, 2–12 distinct options and optional boolean `multiple` inside `arguments`. HA supplies the destination. Each new question is covered by that Write grant. Record the poll receipt. For Person B’s reply-only route, preserve the source quote even when the answer is adjacent. [All hosted tools, nested operations and permission checks](hosted-permission-checks.md)

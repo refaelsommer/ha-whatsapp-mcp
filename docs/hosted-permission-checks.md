@@ -10,6 +10,8 @@ HA Supervisor subsequently reported 0.0.127 started. The same 71-tool fixture al
 
 The 0.0.128 fixture adds three qualified reaction reads to the 71-tool inventory and verifies emoji/count fields in standing named-chat reads. It checks read denial, revocation, expired/deleted targets, conflicting and removed reactions, truncation and cross-chat isolation.
 
+Release 0.0.130 exposed 77 tools on the reference Grok credential. The synthetic hosted test exercises `get_approved_chat_media` for each account and the approved A-on-B route, including the source message identifier and audio result. A hosted Hebrew transcription requires an independent runtime check.
+
 ## Account operations
 
 Use the prefix from `list_accounts`. A paired call runs on the target account. Supply the four fields from the active owner invocation on the source account and put the target tool’s fields inside `target_arguments`. Finish the original invocation on its source account.

@@ -85,7 +85,8 @@ def recognize(pcm, language):
 
     try:
         with socket.create_connection(('core-whisper',10300),timeout=5) as sock:
-            sock.settimeout(120)
+            # A multilingual model on HA CPU may take longer than the recording.
+            sock.settimeout(600)
             send(sock,'transcribe',{'language':language} if language != 'auto' else {})
             send(sock,'audio-start',PCM)
             for offset in range(0,len(pcm),32000):

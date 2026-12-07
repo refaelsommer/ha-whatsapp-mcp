@@ -1,3 +1,7 @@
+## 0.0.133
+
+Allow longer CPU recognition runs to complete and populate the four-hour transcript cache.
+
 ## 0.0.132
 
 Reuse successful voice-note transcripts for four hours under the current chat permissions.

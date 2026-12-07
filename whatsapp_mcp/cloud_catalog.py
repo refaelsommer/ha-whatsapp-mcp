@@ -181,7 +181,7 @@ class CloudCatalog:
         result = self.call_tool(self.name(target,op),payload)
         if op in CHAT_READS:
             authorize()
-        return result
+        return self.permission_guidance(result,self.name(source+'_on_'+target,''),op,payload,target,True)
 
     def delegated_read(self, ref, op, args):
         from automation_library import validate
@@ -280,7 +280,38 @@ class CloudCatalog:
         # transport. A body-supplied account selector cannot change the binding.
         if 'account' in arguments or 'account_ref' in arguments:
             raise ValueError('Conflicting account selector')
-        return endpoint.call_tool(original, arguments)
+        try:
+            reply = endpoint.call_tool(original, arguments)
+        except ValueError as exc:
+            codes = {'Shared Write permission required':'WRITE_NOT_GRANTED','Shared text permission required':'TEXT_NOT_GRANTED'}
+            if str(exc) not in codes:
+                raise
+            reply = {'isError':True,'structuredContent':{'error_code':codes[str(exc)]}}
+        return self.permission_guidance(reply,self.name(endpoint.ref,''),original,arguments,endpoint.ref,False)
+
+    def permission_guidance(self,reply,prefix,op,args,target,paired):
+        if not isinstance(reply,dict):
+            return reply
+        data = reply.get('structuredContent',{})
+        if not isinstance(data,dict):
+            return reply
+        roles = {'READ_NOT_GRANTED':'read','WRITE_NOT_GRANTED':'write','TEXT_NOT_GRANTED':'send_text'}
+        role = roles.get(data.get('error_code'))
+        alias = args.get('alias',args.get('chat_jid'))
+        request_tool = prefix+'request_chat_permissions'
+        if role and isinstance(alias,str) and re.fullmatch(r'CHAT_[0-9a-f]{32}',alias) and (
+                request_tool in self.cross_routes if paired else request_tool in self.routes):
+            fields = {'alias':alias,'operations':[role]}
+            steps = dict(tool=request_tool, arguments={'target_arguments':fields} if paired else fields,
+                         instruction='Submit this request for the requested task. '+(
+                         'Reuse the four outer fields from the original active invocation. ' if paired else '')+
+                         'Wait for the returned state before telling the user a request exists.')
+        elif op=='request_chat_permissions' and isinstance(data.get('operations'),dict) and 'pending' in data['operations'].values():
+            steps = dict(target_account=target,instruction='Tell the user: Open WhatsApp MCP in Home Assistant, tap the bell, and approve the pending chat request for this account. Check the grant again after approval.')
+        else:
+            return reply
+        value = dict(data,next_step=steps)
+        return dict(reply,structuredContent=value,content=[{'type':'text','text':json.dumps(value,ensure_ascii=False)}])
 
 class RequestingAccountCatalog:
     """A credential-bound invocation interface with no privileged account routes."""

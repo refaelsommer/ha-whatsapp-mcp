@@ -1,3 +1,7 @@
+## 0.0.109
+
+Return next-step instructions for missing exact-chat grants and pending approval requests.
+
 ## 0.0.108
 
 Expose standing and bounded chat permission requests across approved account pairs.

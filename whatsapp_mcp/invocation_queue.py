@@ -35,6 +35,14 @@ def enqueue(db, responder, account, generation, chat, action, ref, deadline):
         (responder, account, generation, chat, action, ref, deadline))
 
 
+def retire_unreserved_ref(accounts, account, generation, event_ref):
+    with closing(accounts.connect()) as db, db:
+        db.execute("""DELETE FROM invocation_queue AS q
+            WHERE q.account=? AND q.generation=? AND q.event_ref=?
+            AND NOT EXISTS(SELECT 1 FROM automation_actions a WHERE a.action=q.action)""",
+            (account, generation, event_ref))
+
+
 def head(db, responder):
     # The durable action journal owns reserved/uncertain sends. Never dispatch
     # them again. Its reservation checks also prevent passing an uncertain send.

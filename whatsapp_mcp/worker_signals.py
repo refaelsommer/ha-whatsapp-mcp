@@ -81,6 +81,13 @@ class InvocationSourceSocket:
         try:
             with closing(self.accounts.connect()) as db, db:
                 db.execute('BEGIN IMMEDIATE')
+                # A second delivery of the original message may carry a different
+                # envelope timestamp. Only an explicit edit is a new version.
+                if kind == 'new' and db.execute(
+                        'SELECT 1 FROM invocation_sources WHERE account=? AND generation=? '
+                        'AND chat=? AND message_id=? AND observed>=?',
+                        (self.ref, self.generation, chat, message_id, now-600)).fetchone():
+                    return b''
                 if delegated:
                     actor = match.group(5).decode('ascii')
                     grant = db.execute('SELECT p.id FROM invocation_participants p JOIN accounts a '

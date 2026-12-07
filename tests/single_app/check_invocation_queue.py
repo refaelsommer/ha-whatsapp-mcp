@@ -1,7 +1,7 @@
 """Two account workers receive before either reply; reopen the same durable registry."""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -19,6 +19,30 @@ from worker_signals import InvocationSourceSocket
 
 
 class ConcurrentRequests(unittest.TestCase):
+    def test_duplicate_new_and_terminal_rejection_preserve_next_edit(self):
+        from invocation_queue import retire_unreserved_ref
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            account = accounts.add('A', 'genA')
+            AutomationLibrary(accounts, [account])
+            chat = '100@g.us'
+            sock = Mock()
+            receiver = InvocationSourceSocket(sock, accounts, account, 'genA', queue_routes={chat:'responder'})
+            def publish(kind, age):
+                stamp = (datetime.now(timezone.utc)-timedelta(seconds=age)).strftime('%Y-%m-%dT%H:%M:%SZ')
+                sock.recv.return_value = f'SOURCE1 {kind} {stamp} msg {chat}'.encode()
+                receiver.recv(256)
+            publish('new', 5)
+            first = next_wake(accounts, 'responder', account, 'genA')[1]
+            publish('new', 2)
+            with closing(accounts.connect()) as db:
+                self.assertEqual(db.execute('SELECT event_ref FROM invocation_queue').fetchall(), [(first,)])
+            retire_unreserved_ref(accounts, account, 'genA', first)
+            self.assertIsNone(next_wake(accounts, 'responder', account, 'genA'))
+            publish('edit', 1)
+            retire_unreserved_ref(accounts, account, 'genA', first)
+            self.assertNotEqual(next_wake(accounts, 'responder', account, 'genA')[1], first)
+
     def test_chat_heads_are_account_qualified_and_preserve_local_fifo(self):
         from invocation_queue import enqueue, chat_heads, lane_key
         with TemporaryDirectory() as root:

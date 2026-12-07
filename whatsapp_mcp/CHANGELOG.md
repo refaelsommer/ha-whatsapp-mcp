@@ -1,3 +1,7 @@
+## 0.0.123
+
+Stop repeat invocation wakes for deleted or superseded sources and coalesce duplicate new-message envelopes with different timestamps.
+
 ## 0.0.122
 
 Dynamic Write-approved invocation groups now enter the worker’s existing constrained group metadata grant.

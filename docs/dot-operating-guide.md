@@ -17,6 +17,8 @@ During setup, load the private [shared AGENTS.md memory](agent-discovery.md#shar
 
 For a normal invocation answer, HA checks the same chat at finish. If the invocation is still the latest visible archived message, HA sends a plain message. If another message intervened or ordering is unknown, HA quotes the invocation. For a name or opinion, use the verified start’s optional `source_group_name` when present (account-wide Read/Write, archived title for the exact group). Otherwise use a same-account `group_info` lookup on the verified invoking group. Use its returned name before giving the opinion.
 
+HA 0.0.123 coalesces duplicate new-message events and retires unreserved webhook or Slack queue entries for confirmed deleted or superseded sources. Stop on a rejected start. A genuine edit receives its own verification.
+
 For the current group description, call same-account `group_info` with the verified group JID. HA 0.0.122 includes dynamically Write-approved invocation groups in the existing constrained metadata policy. Report an absent or empty description separately from a denied call.
 
 ## First connection from a new Dot

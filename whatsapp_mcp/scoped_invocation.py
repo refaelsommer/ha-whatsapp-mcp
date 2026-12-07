@@ -16,6 +16,7 @@ from automation_library import FENCE, OBJECT, REVISION, fenced_action, invocatio
 from cloud_catalog import AccountEndpoint
 from invocation_provider import InvocationProvider
 from invocation_session import InvocationSession
+from invocation_queue import retire_unreserved_ref
 
 START, FINISH = 'invocation_start', 'invocation_finish'
 ID = {'type':'string','minLength':1,'maxLength':128}
@@ -106,7 +107,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
             raise ValueError('Invocation archive unavailable')
         return json.loads(proc.stdout)
 
-    def source_verifier(chat, mid):
+    def source_verifier(chat, mid, event_ref=None):
         with closing(approvals.accounts.connect()) as db:
             event = db.execute("SELECT kind,source_time,unixepoch(source_time) FROM invocation_sources "
                                "JOIN accounts ON accounts.ref=account AND accounts.request_key=generation "
@@ -139,6 +140,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
             if delegated:
                 request['participant'] = delegated[0]
             verified = archive_query(request)
+            if event_ref and (verified.get('deleted') or verified.get('superseded')):
+                retire_unreserved_ref(approvals.accounts, ref, generation, event_ref)
             if response.get('isError') and not verified.get('deleted'):
                 return {'verified': False}
             return verified
@@ -306,8 +309,9 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
                                        args['checkpoint_revision'],args['checkpoint'],
                                        deleted=archive_query(dict(operation='source_deleted',jid=chat,message_id=mid)))
                 return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
-        event, verify = source_verifier(chat, mid)
+        event, verify = source_verifier(chat, mid, args.get('event_ref') if name == START else None)
         if exact_event and exact_event[2:] != event[:2]:
+            retire_unreserved_ref(approvals.accounts, ref, generation, args['event_ref'])
             raise ValueError('Fresh invocation unavailable')
         if name == START:
             token = args.get('executor_token')

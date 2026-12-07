@@ -74,6 +74,9 @@ def query(db, args):
             return {'verified': False, 'deleted': True} if deleted else {'verified': False}
         text, timestamp, edited_at, later = row
         source_time = edited_at if kind == 'edit' else timestamp
+        if (kind == 'new' and (edited_at or timestamp != args['source_seconds'])
+                or kind == 'edit' and edited_at and edited_at > args['source_seconds']):
+            return {'verified': False, 'superseded': True}
         if (source_time != args['source_seconds'] or (kind == 'new' and edited_at)
                 or (kind == 'edit' and not edited_at) or not isinstance(text, str)):
             return {'verified': False}

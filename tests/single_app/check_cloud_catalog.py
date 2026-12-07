@@ -96,6 +96,27 @@ class Routing(unittest.TestCase):
                         routes.call_tool(route,args)
                     target.assert_not_called()
 
+    def test_pair_denial_points_to_paired_request_then_dashboard(self):
+        registry = Mock()
+        registry.generation.side_effect = lambda ref:ref
+        registry.deleting.return_value = []
+        permissions = Mock(return_value={'structuredContent':dict(requesting_account='person-a',
+            accounts=[dict(account_ref='person-b',granted=True,role='read')])})
+        target = Mock(side_effect=[{'isError':True,'structuredContent':{'error_code':'READ_NOT_GRANTED'}},
+                                   {'structuredContent':{'operations':{'read':'pending'}}}])
+        catalog = CloudCatalog([AccountEndpoint('person-a',{'account_permissions'},lambda:[],permissions),
+            AccountEndpoint('person-b',{'named_chat_read_status','request_chat_permissions'},lambda:[],target)],
+            registry,['person-a','person-b'])
+        origin = dict(chat_jid='origin',message_id='m',executor_token='x'*40,epoch=1)
+        alias = 'CHAT_'+'a'*32
+        prefix = 'person_a_on_person_b__'
+        denial = catalog.call_tool(prefix+'named_chat_read_status',dict(origin,target_arguments={'alias':alias}))
+        step = denial['structuredContent']['next_step']
+        self.assertEqual(step['tool'],prefix+'request_chat_permissions')
+        pending = catalog.call_tool(step['tool'],dict(origin,**step['arguments']))
+        self.assertEqual(pending['structuredContent']['next_step']['target_account'],'person-b')
+        self.assertIn('bell',pending['structuredContent']['next_step']['instruction'])
+
     def test_audio_document_through_shared_route(self):
         from scoped_endpoint import NativeScopedClient
         client = NativeScopedClient('person-a', 'fixture')

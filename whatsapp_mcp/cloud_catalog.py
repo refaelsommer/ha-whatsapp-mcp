@@ -210,7 +210,7 @@ class CloudCatalog:
             query['query'] = args['query']
         result = self.call_tool(self.name(target,op),query)
         authorize()
-        return result
+        return self.permission_guidance(result,self.name(ref+'_on_'+target,''),op,query,target,True)
 
     def list_accounts(self):
         with closing(self.accounts.connect()) as db:

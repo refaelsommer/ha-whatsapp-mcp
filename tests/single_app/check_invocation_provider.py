@@ -51,6 +51,38 @@ class InvocationProviderTests(unittest.TestCase):
             accounts.revoke_participant(accounts.invocation_participants()[0][0])
             self.assertEqual(wake(), b'')
 
+    def test_owner_reaction_is_account_local_fresh_and_deduplicated(self):
+        from accounts import Accounts
+        from datetime import datetime, timedelta, timezone
+        from tempfile import TemporaryDirectory
+        from signal_lists import SignalLists
+        from worker_signals import InvocationSourceSocket
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            a = accounts.add('First', 'a')
+            b = accounts.add('Second', 'b')
+            lists = SignalLists(accounts, {ref: {'signal': {}} for ref in (a, b)})
+            lists.edit(a, 'a', 'reactions', '🔔, 🧑‍💻,🔔', True)
+            with self.assertRaises(ValueError):
+                lists.edit(a, 'a', 'reactions', '🚀,🤔', True)
+            with accounts.connect() as db:
+                self.assertEqual(set(lists.values(a, 'reactions', db)), {'🔔', '🧑‍💻'})
+                self.assertFalse(lists.values(b, 'reactions', db))
+            sock = Mock()
+            gate = InvocationSourceSocket(sock, accounts, a, 'a')
+            stamp = datetime.now(timezone.utc)
+            def receive(prefix, when, actor=''):
+                iso = when.isoformat().replace('+00:00','Z')
+                sock.recv.return_value = f'{prefix} reaction {iso} msg 123@g.us{actor}'.encode()
+                return gate.recv(256)
+            self.assertEqual(receive('SOURCE2', stamp, ' 456@lid'), b'')
+            self.assertEqual(receive('SOURCE1', stamp-timedelta(minutes=15)), b'')
+            self.assertEqual(receive('SOURCE1', stamp), b'INVOKE:123@g.us')
+            self.assertEqual(receive('SOURCE1', stamp), b'')
+            lists.edit(a, 'a', 'reactions', '🔔', False)
+            with accounts.connect() as db:
+                self.assertEqual(set(lists.values(a, 'reactions', db)), {'🧑‍💻'})
+
     def setUp(self):
         self.endpoint = Mock(allowed_tools={'send_message', 'typing', 'edit_message'})
         self.endpoint.call_tool.return_value = {'structuredContent': {'chat_jid': 'chat', 'id': 'ack', 'from_me': True}}

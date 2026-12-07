@@ -43,6 +43,8 @@ class Workers:
         self.running = {}
         self.reaction_observers = set()
         self.reaction_snapshots = {}
+        self.signal_lists = None
+        self.trigger_snapshots = {}
         self.retry_at = {}
         self.failures = {}
 
@@ -96,6 +98,8 @@ class Workers:
             if not publisher or not publisher.thread.is_alive():
                 slot = self.storage.parent / 'account-config' / ref
                 publisher = self.publishers[ref] = SignalPublisher(signal_config, slot, uid, source_binding, routing=(self.accounts, ref))
+            if self.signal_lists:
+                env['HA_INVOCATION_REACTIONS_FILE'] = str(self.refresh_invocation_reactions(ref))
             env['HA_DOT_EVENT_SOCKET'] = str(publisher.path)
             env['HA_DOT_INVOCATION_NAMES'] = signal_config['invocation_names']
         launcher = Path(__file__).resolve().with_name('worker_entry.py')
@@ -184,6 +188,12 @@ class Workers:
             publisher.close()
         self.retry_at.pop(ref, None)
 
+    def refresh_invocation_reactions(self, ref):
+        path = self.storage.parent / 'account-config' / ref / 'invocation-reactions.json'
+        self.trigger_snapshots[ref] = self.signal_lists.publish_reactions(
+            ref, path, 63000 + SLOTS.index(ref), self.trigger_snapshots.get(ref))
+        return path
+
     def reconcile(self):
         with self.lock:
             self._reconcile()
@@ -213,6 +223,8 @@ class Workers:
             if worker and worker.media and worker.media.poll() is not None and worker.process.poll() is None:
                 worker.process.terminate()
             if worker and worker.process.poll() is None:
+                if self.signal_lists and ref in self.signal_lists.base:
+                    self.refresh_invocation_reactions(ref)
                 if now - worker.started > 60:
                     self.failures.pop(ref, None)
                 continue

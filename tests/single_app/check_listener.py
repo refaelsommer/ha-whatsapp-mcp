@@ -55,6 +55,7 @@ class CloudListener(unittest.TestCase):
             self.assertNotIn(token,logs.getvalue())
             import base64
             info = post('initialize',{'protocolVersion':'2025-11-25'})[1]['result']['serverInfo']
+            assert f'version: "{info["version"]}"' in Path(__file__).resolve().parents[2].joinpath('whatsapp_mcp/config.yaml').read_text()
             self.assertEqual(info['title'], 'WhatsApp MCP Connectivity')
             self.assertEqual(base64.b64decode(info['icons'][0]['src'].split(',',1)[1]), (Path(__file__).resolve().parents[2]/'whatsapp_mcp/icon.png').read_bytes())
             self.assertNotIn('icons', post('initialize',{'protocolVersion':'2025-03-26'})[1]['result']['serverInfo'])

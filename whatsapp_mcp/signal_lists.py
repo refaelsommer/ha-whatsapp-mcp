@@ -3,6 +3,15 @@ from contextlib import closing
 import hashlib
 import json
 import re
+import os
+import tempfile
+import time
+
+
+# One emoji sequence, including skin tones, joined emoji, flags and keycaps.
+_atom = r'[🀀-🫿⌀-➿⬀-⯿©®™‼⁉]️?[🏻-🏿]?'
+_emoji = re.compile(r'(?:[🇦-🇿]{2}|[0-9#*]️?⃣|' + _atom + '(?:‍' + _atom + ')*)')
+_lifecycle = {'👀','🤔','✅','❌'}
 
 
 class SignalLists:
@@ -18,6 +27,8 @@ class SignalLists:
         signal = self.base[ref]
         if kind == 'names':
             values = {v.strip(): '' for v in signal['invocation_names'].split(',') if v.strip()}
+        elif kind == 'reactions':
+            values = {}
         elif kind == 'chats':
             values = {jid: alias for alias, jid in signal['watches'].items()}
         else:
@@ -71,6 +82,24 @@ class SignalLists:
                                lambda: [*endpoint.list_tools(), schema], call)
 
     def edit(self, ref, generation, kind, value, add):
+        if kind == 'reactions':
+            values = list(dict.fromkeys(item.strip() for item in value.split(',')))
+            if (not values or len(values)>32 or (not add and len(values)!=1) or any(
+                    not _emoji.fullmatch(item) or len(item)>32 or item.replace('️','') in _lifecycle for item in values)):
+                raise ValueError('Enter individual emoji separated by commas. Lifecycle reactions are reserved.')
+            with closing(self.accounts.connect()) as db, db:
+                db.execute('BEGIN IMMEDIATE')
+                if ref not in self.base or db.execute('SELECT request_key FROM accounts WHERE ref=?',(ref,)).fetchone()!=(generation,):
+                    raise ValueError('Account changed. Reload this page.')
+                current = self.values(ref,kind,db)
+                if add and len(set(current).union(values))>200:
+                    raise ValueError('List is full.')
+                for item in values:
+                    if add and item in current:
+                        continue
+                    db.execute('INSERT OR REPLACE INTO signal_edits VALUES (?,?,?,?,?)',
+                               (ref,generation,kind,item,time.time_ns()//1000000 if add else 0))
+            return
         value = value.strip()
         if (ref not in self.base or not value or len(value) > 128 or not value.isprintable()
                 or (kind == 'names' and ',' in value)
@@ -89,3 +118,20 @@ class SignalLists:
                     raise ValueError('Watch tag is already in use.')
             db.execute('INSERT OR REPLACE INTO signal_edits VALUES (?,?,?,?,?)',
                        (ref, generation, kind, value, int(add)))
+
+    def publish_reactions(self, ref, path, uid, previous):
+        with closing(self.accounts.connect()) as db:
+            rows = dict(db.execute("""SELECT value,present FROM signal_edits JOIN accounts USING(ref)
+                WHERE ref=? AND generation=request_key AND kind='reactions' AND present>0""",(ref,)))
+        if rows != previous or not path.exists():
+            with tempfile.NamedTemporaryFile(mode='w', dir=path.parent,delete=False) as out:
+                try:
+                    json.dump(rows,out)
+                    out.flush()
+                    os.fchown(out.fileno(),0,uid)
+                    os.fchmod(out.fileno(),0o440)
+                    os.replace(out.name,path)
+                finally:
+                    from pathlib import Path
+                    Path(out.name).unlink(missing_ok=True)
+        return rows

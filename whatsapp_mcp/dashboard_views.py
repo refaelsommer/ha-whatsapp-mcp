@@ -79,6 +79,8 @@ HE = {
     'Health check unavailable':'בדיקת תקינות אינה זמינה','Unknown session state':'מצב החיבור אינו ידוע',
     'This account is linked.':'החשבון מקושר.','On your phone, open WhatsApp → Linked devices → Link a device.':'בטלפון, פתחו את WhatsApp ← מכשירים מקושרים ← קישור מכשיר.',
     'WhatsApp has ended the pairing session.':'WhatsApp סיים את תהליך הקישור.','Waiting for WhatsApp. This page checks again automatically.':'ממתין ל־WhatsApp. העמוד יבדוק שוב אוטומטית.',
+    'Invocation reactions':'תגובות הפעלה','Invocation emoji':'אימוג׳י להפעלה','Search reactions':'חיפוש תגובות',
+    'Separate emoji with commas. Changes apply automatically.':'הפרידו בין האימוג׳ים בפסיקים. השינויים נכנסים לתוקף אוטומטית.',
     'Invocation settings':'הגדרות הפעלה','Invocation Names':'שמות הפעלה','Verified WhatsApp chat IDs':'מזהי צ׳אט מאומתים',
     'Invocation name':'שם הפעלה','WhatsApp chat ID':'מזהה צ׳אט','Delete':'מחיקה','Cancel':'ביטול','Add':'הוספה',
     'Confirm delete':'אישור מחיקה','Confirm deletion':'אישור מחיקה','No entries yet.':'עדיין אין רשומות.',

@@ -64,6 +64,7 @@ def main():
     for ref in lists.base:
         profiles[ref]['signal'] = lists.signal(ref)
     workers = Workers(accounts, storage, profiles=profiles)
+    workers.signal_lists = lists
     workers.approvals = InvokedApprovals(accounts, root, profiles,
         json.loads(options.get('invocation_approval_records', '{}')))
     stop = Event()

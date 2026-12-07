@@ -330,3 +330,5 @@ From 0.0.130, discover the account-qualified `get_approved_chat_media` (or the a
 December 7, 2026: Supervisor reported 0.0.130 installed. Discovery on the hosted Grok credential returned 77 tools including all three approved-chat media routes. The hosted catalog fixture exercised both accounts and the delegated route. No private attachment was retrieved for this check.
 
 December 7, 2026 · Supervisor installed 0.0.133. A deployed Person A reader transcribed an authorized 191,467-byte Hebrew WhatsApp recording in 69.66 seconds. Repeating the identical call returned identical text in 0.73 seconds. Cold recognition can exceed a hosted client’s request timeout. An identical authorized read can use HA’s completed transcript within the four-hour window.
+
+December 7, 0.0.135. The account dashboard accepts comma-separated invocation reactions and updates the worker automatically. Native checks passed on AMD64 and ARM64 (47828260544), and the verified image build passed (47829425417). The owner-reaction source, account isolation, replay handling and message deletion were checked with fixtures. Live reaction delivery awaits a configured emoji and a fresh reaction.

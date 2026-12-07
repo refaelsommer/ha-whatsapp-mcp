@@ -147,7 +147,7 @@ class Handler(BaseHTTPRequestHandler):
         generation = self.server.accounts.generation(ref)
         key = escape(generation, quote=True)
         token = self.server.form_token
-        label = 'Invocation name' if kind == 'names' else 'WhatsApp chat ID'
+        label = {'names':'Invocation name','reactions':'Invocation emoji','chats':'WhatsApp chat ID'}[kind]
         hidden = (f'<input type="hidden" name="token" value="{token}">'
                   f'<input type="hidden" name="generation" value="{key}">')
         with closing(self.server.accounts.connect()) as db:
@@ -168,10 +168,10 @@ class Handler(BaseHTTPRequestHandler):
                          f'<button class="remove">{tr("Confirm delete")}</button></div></form></div></li>')
         return (f'<section class="panel"><div class="listhead"><h2>{tr("Invocation settings")}</h2>'
                 f'<button popovertarget="add" aria-label="{tr("Add")} · {tr(label)}">＋</button></div>'
-                + views.search('Search invocation names' if kind=='names' else 'Search chat IDs or aliases', self.params, tr)
+                + views.search({'names':'Search invocation names','reactions':'Search reactions','chats':'Search chat IDs or aliases'}[kind], self.params, tr)
                 + f'<ul class="settings-list">{"".join(items)}</ul>'
                 + ('' if items else '<p>'+tr('No matches.' if rows else 'No entries yet.')+'</p>')
-                + f'<p>{tr("Changes take effect at the next app restart. Chat IDs here configure signal routing.")}</p>'
+                + f'<p>{tr("Separate emoji with commas. Changes apply automatically." if kind=="reactions" else "Changes take effect at the next app restart. Chat IDs here configure signal routing.")}</p>'
                 f'<div popover id="add" role="dialog" aria-label="{tr("Add")} · {tr(label)}"><h2>{tr("Add")} · {tr(label)}</h2>'
                 f'<form method="post" action="../signals/{ref}/{kind}/add">{hidden}'
                 f'<label>{tr(label)}<input name="value" required maxlength="128" autocomplete="off"></label>'
@@ -315,7 +315,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             if state == 'Logged in':
                 content += self.permissions_panel(ref, name)
             lists = getattr(self.server, 'signal_lists', None)
-            choices = {'names':'Invocation Names','chats':'Verified WhatsApp chat IDs'} if lists and ref in lists.base else {}
+            choices = {'names':'Invocation Names','reactions':'Invocation reactions','chats':'Verified WhatsApp chat IDs'} if lists and ref in lists.base else {}
             choices['permissions'] = 'Chat permissions'
             selected = self.params.get('list')
             if selected not in choices:
@@ -480,7 +480,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 return backup_dashboard.deletion(self,self.path.removeprefix('/backup-delete/'),form,THEME)
             if signals:
                 parts = self.path.strip('/').split('/')
-                if (len(parts) != 4 or parts[2] not in ('names', 'chats') or parts[3] not in ('add', 'delete')
+                if (len(parts) != 4 or parts[2] not in ('names', 'reactions', 'chats') or parts[3] not in ('add', 'delete')
                         or set(form) != {'value', 'generation', 'token'} or any(len(v) != 1 for v in form.values())
                         or not hmac.compare_digest(form['token'][0].encode(), self.server.form_token.encode())):
                     return self.reply(403, 'Invalid list request.')

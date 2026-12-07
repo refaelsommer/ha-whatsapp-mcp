@@ -1,3 +1,7 @@
+## 0.0.135
+
+Configure invocation reactions separately for each linked account. A fresh matching reaction from that account starts a response about the original message. MCP initialization now reports the installed app version.
+
 ## 0.0.134
 
 Expose Delete for everyone for an outgoing Person A message through an approved chat Write grant.

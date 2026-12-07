@@ -7,6 +7,7 @@ import hashlib
 import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import re
 import time
 
 
@@ -26,6 +27,8 @@ class CloudServer(ThreadingHTTPServer):
             raise ValueError('A private tunnel credential is required')
         self.authorization = ('Bearer ' + token).encode()
         self.extra_principal = None
+        manifest = Path(__file__).with_name("config.yaml").read_text()
+        self.release = re.search(r'^version: "(\d+\.\d+\.\d+)"$', manifest, re.MULTILINE).group(1)
         self.catalog = catalog
         from cloud_catalog import RequestingAccountCatalog
         self.principals = {self.authorization:catalog}
@@ -145,7 +148,7 @@ class Handler(BaseHTTPRequestHandler):
                 versions = ('2025-03-26', '2025-06-18', '2025-11-25')
                 requested = params.get('protocolVersion')
                 result = {'protocolVersion':requested if requested in versions else versions[-1],
-                          'capabilities':{'tools':{}}, 'serverInfo':{'name':'whatsapp-mcp','version':'0.0.1'}}
+                          'capabilities':{'tools':{}}, 'serverInfo':{'name':'whatsapp-mcp','version':self.server.release}}
                 if result['protocolVersion'] == '2025-11-25':
                     result['serverInfo'].update(title='WhatsApp MCP Connectivity', icons=[self.server.icon])
             elif method == 'ping':

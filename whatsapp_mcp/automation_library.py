@@ -85,7 +85,7 @@ def validate(value, schema, path):
 
 def invocation_action_key(ref, generation, chat, source_id, event=None):
     identity = [ref,generation,chat,source_id]
-    if event and event[0] == 'edit':
+    if event and event[0] in ('edit','reaction'):
         identity.extend(event)
     return 'invoke.' + digest(json.dumps(identity, separators=(',', ':')))
 
@@ -207,7 +207,7 @@ class AutomationLibrary:
             fence['epoch'] = lease['epoch']
             action = self.state.call(db, 'automation_action', key,
                                      dict(fence, operation='reserve', action_key=action_key, evidence={}), row)
-            if source_event and source_event[0]=='edit' and action['may_execute']:
+            if source_event and source_event[0] in ('edit','reaction') and action['may_execute']:
                 db.execute('INSERT INTO invocation_edit_fences VALUES(?,?,?,?)',
                            (invocation_action_key(ref,generation,chat,source_id),digest(executor_token),lease['epoch'],action_key))
             result = dict(lease=lease, action_key=action_key, runtime_key=key, **action)

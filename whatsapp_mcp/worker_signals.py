@@ -66,11 +66,13 @@ class InvocationSourceSocket:
                 return b''  # The paired SOURCE envelope owns this wake.
             return data
         delegated = data.startswith(b'SOURCE2 ')
-        match = re.fullmatch(rb'SOURCE[12] (new|edit) ([0-9T:.Z-]{20,35}) ([A-Za-z0-9_-]{1,128}) '
+        match = re.fullmatch(rb'SOURCE[12] (new|edit|reaction) ([0-9T:.Z-]{20,35}) ([A-Za-z0-9_-]{1,128}) '
                              rb'([0-9]+(?:-[0-9]+)?@(?:s\.whatsapp\.net|g\.us))(?: ([0-9]+@(?:lid|s\.whatsapp\.net)))?', data)
         if not match or delegated != bool(match.group(5)):
             return b''
         kind, stamp, message_id, chat = (part.decode('ascii') for part in match.groups()[:4])
+        if delegated and kind == 'reaction':
+            return b''
         now = int(datetime.now(timezone.utc).timestamp())
         try:
             source = datetime.fromisoformat(stamp.replace('Z', '+00:00'))
@@ -132,7 +134,7 @@ class InvocationSourceSocket:
             self.pending_sources = {key: ts for key, ts in self.pending_sources.items() if ts >= now-600}
             self.pending_sources[(chat,message_id)] = now
             self.on_source(chat, message_id)
-        return ('INVOKE:' + chat).encode('ascii') if delegated and chat not in self.queue_routes else b''
+        return ('INVOKE:' + chat).encode('ascii') if inserted and (delegated or kind == 'reaction') and chat not in self.queue_routes else b''
 
     def reference_for(self, batch):
         if len(batch) == 1:

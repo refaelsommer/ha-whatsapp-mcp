@@ -39,6 +39,8 @@ On the shared dashboard runtime from 0.0.128, resolve the chat on the correct ac
 
 A positive marker is evidence of an observed reaction. Removed and conflicting reactions are omitted. `observed_only` can omit reactions from before observation began, while the worker was offline, or absent from history sync. An empty array therefore establishes only that no active emoji was observed. `unavailable` means the archive could not supply reaction data. For shopping requests, separate items with the specified purchase marker from those with no observed marker. If a filtered poll depends on complete history, report which items remain unverified. A user can explicitly choose to use the observed subset.
 
+Before sending a purchased-item poll, check the group's agreed purchase marker, the archive's coverage and the requested item set. When missing reactions make the filtered list indeterminate, explain the gap and wait for the user to choose an alternative. For an explicitly requested full list, use a neutral title and preserve one option per distinct item. Split 14 items into two numbered multi-select polls of 12 and 2 when multiple polls are authorized. If the user requires one poll, ask which items to include. Track receipts per part and report partial delivery accurately.
+
 HA follows standing dashboard scope for newly received live or synchronized reaction events. A change of grant does not reconstruct past WhatsApp state. Native pilot routes with an explicitly configured reaction schema retain their original grant and response shape.
 
 ## Legacy reaction fixture

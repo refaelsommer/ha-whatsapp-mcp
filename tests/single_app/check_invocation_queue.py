@@ -61,6 +61,10 @@ class ConcurrentRequests(unittest.TestCase):
                 self.assertEqual(heads(),['b1','a3'])
                 db.execute("UPDATE automation_actions SET state='complete' WHERE action='a1'")
                 self.assertEqual(heads(),['a2','b1','a3'])
+                db.execute("INSERT INTO automation_actions VALUES(?,'sub.file','reserved','{}')",(lane,))
+                self.assertEqual(heads(),['b1','a3'])
+                db.execute("UPDATE automation_actions SET state='complete' WHERE key=? AND action='sub.file'",(lane,))
+                self.assertEqual(heads(),['a2','b1','a3'])
 
     def test_overlapping_finishes_and_recovery(self):
         with TemporaryDirectory() as root:

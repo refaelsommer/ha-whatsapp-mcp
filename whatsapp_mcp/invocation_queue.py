@@ -116,5 +116,5 @@ def chat_heads(db, responder, now):
             AND (journal.state IS NULL OR journal.state!='complete')
         )
         SELECT account,generation,chat,action,event_ref FROM pending
-        WHERE position=1 AND next_wake<=? AND action_state IS NULL AND NOT EXISTS (SELECT 1 FROM automation_runtime r WHERE r.key IN (responder,lane) AND r.expires>?) AND NOT EXISTS (SELECT 1 FROM automation_actions a WHERE a.key=responder AND a.state!='complete') ORDER BY seq
+        WHERE position=1 AND next_wake<=? AND action_state IS NULL AND NOT EXISTS (SELECT 1 FROM automation_runtime r WHERE r.key IN (responder,lane) AND r.expires>?) AND NOT EXISTS (SELECT 1 FROM automation_actions a WHERE a.key IN (pending.responder,pending.lane) AND a.state!='complete') ORDER BY seq
     """,(responder,now,now,now)).fetchall()

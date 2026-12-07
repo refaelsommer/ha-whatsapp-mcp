@@ -1,3 +1,7 @@
+## 0.0.106
+
+Expose outgoing chat rankings through the existing directional cross-account read path.
+
 ## 0.0.105
 
 Add account-scoped outgoing chat rankings with observed coverage.

@@ -130,7 +130,7 @@ class ConcurrentRequests(unittest.TestCase):
                 for _ in range(2):
                     self.assertEqual(finish(i,str(i)*32)['receipt'],'receipt-🤖 '+events[i][2])
                 lib.call('automation_lease',dict(key=key,operation='release',epoch=starts[i]['epoch'],executor_token=str(i)*32))
-            self.assertEqual(sends,[(events[i][0],events[i][1],events[i][2] if i==0 else None) for i in (3,2,0,1)])
+            self.assertEqual(sends,[(events[i][0],events[i][1],events[i][2] if i==0 or events[i][0]==b else None) for i in (3,2,0,1)])
 
     def test_expired_preparation_recovery_excludes_inflight_and_current(self):
         with TemporaryDirectory() as root:

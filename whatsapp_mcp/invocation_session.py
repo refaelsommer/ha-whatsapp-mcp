@@ -227,8 +227,10 @@ class InvocationSession:
         reactions = {}
         try:
             if state == 'preparing':
+                # Person B's worker requires an explicit quote even for adjacent replies.
+                quote = source_id if self.ref == 'person-b' or verified.get('later_message') is not False else None
                 receipt = (self.provider.edit(chat,ack,text) if ack else
-                           self.provider.send(chat,text,None if verified.get('later_message') is False else source_id))
+                           self.provider.send(chat,text,quote))
                 timings['final_accepted_utc_ms'] = time.time_ns() // 1_000_000
                 with closing(self.library.accounts.connect()) as db, db:
                     db.execute("UPDATE invocation_delivery SET state='confirmed',receipt=? WHERE action=?", (receipt,action))

@@ -1,0 +1,70 @@
+# Hosted WhatsApp MCP tool and permission checks
+
+The 0.0.126 acceptance fixture exercises 71 qualified tools on the hosted Grok connection. Dot and Grok share HA’s underlying account dispatcher. Discover the catalog on the connection that will actually run the responder. Add coverage when a tool or dispatcher operation appears.
+
+Each checked cell below corresponds to an individual call through the hosted runtime, using isolated account generations, dashboard decisions, source events, leases, checkpoints and an account-local archive. The fixture simulates WhatsApp and Drive transport. It verifies HA dispatch and state transitions. Provider delivery, WhatsApp visibility, Drive connectivity and a hosted agent’s own instructions require separate live evidence.
+
+## Account operations
+
+Use the prefix from `list_accounts`. A paired call runs on the target account. Supply the four fields from the active owner invocation on the source account and put the target tool’s fields inside `target_arguments`. Finish the original invocation on its source account.
+
+| Operation | Person A | Person B | A on B | When to use it |
+| --- | --- | --- | --- | --- |
+| `resolve_chat_by_name` | ✓ | ✓ | ✓ | Resolve the account-local name. Confirm an ambiguous match. |
+| `named_chat_read_status` | ✓ | ✓ | ✓ | Check effective read access for the resolved alias. |
+| `request_chat_permissions` | ✓ | ✓ | ✓ | Request Read or Write on the exact chat. Pending means the owner still needs to decide. |
+| `list_messages` | ✓ | ✓ | ✓ | Read the authorized chat, preserving sender, limits and pagination. |
+| `message_context` | ✓ | ✓ | ✓ | Read context around a verified message in its own chat. |
+| `group_info` | ✓ | ✓ | ✓ | Read the actual group name, description and available roster. |
+| `get_approved_chat_profile_picture` | ✓ | ✓ | ✓ | Fetch the visible photo under Read or Write. Contact privacy can limit results. |
+| `rank_outgoing_chats` | ✓ | ✓ | ✓ | Rank outgoing messages over a common UTC interval and report coverage. |
+| `write_approved_chat` | ✓ | ✓ | ✓ | Dispatch a supported Write operation to the verified alias. See the table below. |
+| `send_approved_chat_text` | ✓ | ✓ | ✓ | Use the standing chat grant for text, with applicable signature and quote requirements. |
+| `send_message` | ✓ | ✓ | ✓ | Send text as the selected account to the verified recipient. |
+| `send_poll` | ✓ | ✓ | ✓ | Send one poll under Write. Supply the question, 2–12 different options and optional boolean `multiple`. |
+| `send_media` | ✓ | ✓ | ✓ | Send supported inline content. The HTTP body limit is 1 MiB. URL, local-file and staged transfer modes have separate admission rules. |
+| `typing` | ✓ | ✓ | ✓ | Set typing in the authorized chat. |
+| `edit_message` | ✓ | — | — | Edit an eligible outgoing message by its exact chat and ID. |
+| `drive_begin` | ✓ | ✓ | ✓ | Begin an admitted staged transfer with the verified recipient, filename, size, digest and stable request key. |
+| `drive_report_upload` | ✓ | — | — | Report acknowledged bytes against the owned job. |
+| `drive_status` | ✓ | ✓ | ✓ | Inspect the transfer and cleanup. |
+| `drive_commit` | ✓ | ✓ | ✓ | Commit the uploaded job once. Reconcile an uncertain result with status. |
+| `approve_invoked_chat` | ✓ | ✓ | — | Activate the exact AUTO alias using an independently issued owner approval receipt. |
+| `invocation_start` | ✓ | ✓ | — | Start from a fresh verified event on its account, usually with epoch zero. |
+| `invocation_finish` | ✓ | ✓ | — | Finish or cancel the owned invocation once. The Person B reply-only worker requires an explicit quote even for adjacent replies. |
+| `account_permissions` | ✓ | — | — | Read current directional grants while holding the source invocation. |
+| `delegated_list_messages` | ✓ | — | — | Read the authorized target through an owned source invocation. |
+
+A dash means the hosted catalog did not advertise that qualified name. For example, Person A exposes reaction through the Write dispatcher.
+
+## Operations inside Write
+
+| Nested operation | Person A | Person B | A on B |
+| --- | --- | --- | --- |
+| `send_message`, `send_poll`, `send_media`, `typing`, `drive_begin` | All five checked | All five checked | All five checked |
+| `edit_message`, `react` | Both checked | — | — |
+
+For an ordinary poll, resolve the destination first. Call the account’s `write_approved_chat` with its alias and the following fields. HA supplies the recipient.
+
+```json
+{"alias":"<resolved CHAT_ alias>","operation":"send_poll","arguments":{"question":"Which day works?","options":["Monday","Tuesday"],"multiple":false}}
+```
+
+Save the returned receipt. A standing Write grant covers poll creation and the current question and options. Only an actual permission denial calls for a permission request. Report malformed input, a worker refusal, a transfer admission failure or an uncertain send according to the result. Avoid resending a previously rejected or uncertain poll during diagnostics.
+
+## Global operations
+
+| Tool | Check |
+| --- | --- |
+| `list_accounts` | Returned the two expected account bindings. |
+| `automation_list` | Listed the saved fixture. |
+| `automation_get` | Loaded its definition. |
+| `automation_save` | Created the revisioned definition. |
+| `checkpoint_get` | Read the execution checkpoint. |
+| `checkpoint_save` | Saved with the correct executor, epoch and revision. |
+| `automation_lease` | Claimed, renewed and released with expiry zero. |
+| `automation_action` | Reserved, marked uncertain and completed a fixture action with evidence. |
+| `automation_backup` | Exported the saved snapshot with both digests. |
+| `automation_restore` | Validated those digests and returned a disabled restore. |
+
+Run `python3 tests/single_app/check_hosted_catalog.py` for individual qualified results. For comparison with an actual connection, set `WA_DISCOVERED_TOOL_NAMES` to a JSON file containing only the exact names returned by its authenticated `tools/list`. The check fails on any difference.

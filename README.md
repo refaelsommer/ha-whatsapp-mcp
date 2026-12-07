@@ -8,7 +8,7 @@ Open **WhatsApp MCP → Open Web UI → Dot** for connection details, automation
 
 Fresh Grok install or migration: [setup sequence, live findings and backup verification](docs/grok-bot-install.md#start-here-on-a-new-grok-account).
 
-**Before Dot or Grok takes over WhatsApp replies**, complete the [capability review and responder readiness check](docs/agent-discovery.md#before-taking-over-as-responder). Match the live tools to the saved routine and verify its HA backup.
+**Before Dot or Grok takes over WhatsApp replies**, complete the [capability review and responder readiness check](docs/agent-discovery.md#before-taking-over-as-responder). Match the live tools to the saved routine and verify its HA backup. [Individual hosted API and permission checks](docs/hosted-permission-checks.md)
 
 During setup, load the private [shared AGENTS.md memory](docs/agent-discovery.md#shared-agentsmd-memory) with `automation_get({"key":"agents-md"})`. Use it and the target account’s alias dictionary for owner-confirmed chat names.
 

@@ -8945,3 +8945,5 @@ Version 0.0.52 moves 👀 to verified local signal intake and handles definitive
 December 7, 2026 — Version 0.0.97 adds [account-qualified per-chat execution for Grok](grok-bot-install.md#concurrent-invocations-0097). The integration fixture covers overlapping accounts in one group, independent chats, FIFO, an edited invocation, repeated finishes and exact source quotes. Dot keeps its existing lease and checkpoint contract.
 
 December 7 — 0.0.115 packages the approval-notice worker verified on amd64 and arm64. Requests default to the exact chat. The dashboard owner can confirm all-chat Read or Write for a named account, and revoke it independently of individual grants. Live handset acceptance is tracked separately.
+
+December 7, 2026 · The 0.0.126 hosted permission fixture matched all 71 tools discovered on Grok’s runtime, including individual checks for every nested Write operation. It reproduced the legacy poll-content rejection path and the missing required quote on Person B’s final reply. [Coverage and test boundaries](hosted-permission-checks.md)

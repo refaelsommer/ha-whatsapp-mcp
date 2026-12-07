@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+For a standing dashboard Write grant, use the resolved chat alias with `write_approved_chat`. For a poll, set `operation=send_poll` and supply the question, 2–12 distinct options and optional boolean `multiple` inside `arguments`. HA supplies the destination. Each new question is covered by that Write grant. Record the poll receipt. For Person B’s reply-only route, preserve the source quote even when the answer is adjacent. [All hosted tools, nested operations and permission checks](hosted-permission-checks.md)
+
 From 0.0.125, journal a requested media send during preparation using the public responder key and the exact token and epoch returned by start. Reuse one stable action key per send. Proceed only on a new reservation, record the receipt, then finish and release. A failed connector authentication alone does not establish whether the journal request reached HA.
 
 
@@ -53,7 +55,7 @@ For event-driven automations, [Set up and verify Slack wakes](dot-slack-trigger-
 | Identify a group | Call `group_info` for the approved group using its discovered address field. Keep results within the task. |
 | Reply | Use `typing` with `chat_jid` and boolean `on` when available. Call `send_message` with the approved recipient and text. For Person B include exactly those two fields and a nonempty `reply_to` from that chat, and start the text with 🤖. Clear typing when finished or abandoned. Record the send receipt. |
 | Correct a reply | Use `edit_message` only where the existing edit permission covers that specific message and chat. Preserve the original message ID. Person B has no historical edit grant. |
-| Create a poll | Call `send_poll` with approved `recipient`, `question`, 2–12 distinct `options` and optional boolean `multiple`. Record the receipt. |
+| Create a poll | Use the resolved alias and `write_approved_chat` with operation `send_poll`, the question, 2–12 distinct options and optional boolean `multiple`. Record the receipt. |
 | Send an image or document | Use `send_media` within its runtime limits. On a definite size rejection, retain the original bytes and follow the [Drive upload procedure](#private-drive-fallback-for-a-size-rejection). For an ambiguous send, reconcile the original job first. |
 | Receive a file | Discover the account's authorized download tools and receipt scope. Follow the [download procedure](dot-media-download-acceptance.md) for mechanics. The dated pilot grants have expired. |
 

@@ -1,4 +1,5 @@
 """Exact-name discovery and separate operator-issued, time-bounded archive reads."""
+import base64
 from contextlib import closing
 from copy import deepcopy
 from datetime import datetime
@@ -58,8 +59,60 @@ def validate_grants(grants):
             raise ValueError('Invalid named read grant')
 
 
+# Fields accepted by the account worker for dashboard-authorized calls. Drive
+# jobs and URL/path media have separate admission and lifetime rules.
+NATIVE_FIELDS = {
+    'send_message': {'text', 'reply_to'},
+    'send_poll': {'question', 'options', 'multiple'},
+    'typing': {'on'},
+    'edit_message': {'message_id', 'text'},
+    'delete_message': {'message_id'},
+    'react': {'message_id', 'emoji'},
+    'send_media': {'kind', 'data', 'mime_type', 'file_name', 'caption'},
+    'group_info': set(),
+    'message_context': {'message_id', 'before', 'after'},
+    'list_messages': {'limit', 'before', 'before_id'},
+}
+NATIVE_READS = {'group_info', 'message_context', 'list_messages'}
+
+
+def validate_native_fields(op, fields):
+    if fields.keys() - NATIVE_FIELDS[op]:
+        raise ValueError('Unexpected chat operation fields')
+    if op == 'send_message' and (not isinstance(fields.get('text'), str)
+            or not fields['text'].strip() or len(fields['text']) > 4096
+            or ('reply_to' in fields and (not isinstance(fields['reply_to'], str)
+                                          or not 1 <= len(fields['reply_to']) <= 128))):
+        raise ValueError('Invalid shared text send')
+    if op == 'send_poll':
+        options = fields.get('options')
+        if (not isinstance(fields.get('question'), str) or not fields['question'].strip()
+                or not isinstance(options, list) or not 2 <= len(options) <= 12
+                or any(not isinstance(item, str) or not item.strip() for item in options)
+                or len(set(options)) != len(options) or type(fields.get('multiple', False)) is not bool):
+            raise ValueError('Invalid poll')
+    if op == 'react' and (not isinstance(fields.get('message_id'), str)
+            or not 1 <= len(fields['message_id']) <= 128 or not isinstance(fields.get('emoji'), str)
+            or len(fields['emoji']) > 32):
+        raise ValueError('Invalid reaction')
+    if op == 'send_media':
+        data = fields.get('data')
+        if (fields.get('kind') not in ('image', 'audio', 'video', 'document')
+                or not isinstance(data, str) or not 0 < len(data) <= 1024 * 1024
+                or any(not isinstance(value, str) for value in fields.values())):
+            raise ValueError('Invalid inline media')
+        if 'file_name' in fields and (fields['file_name'] in ('', '.', '..')
+                or re.search(r'[/\\\x00-\x1f]', fields['file_name'])):
+            raise ValueError('Invalid inline filename')
+        decoded = base64.b64decode(data, validate=True)
+        if fields['kind'] == 'image' and (fields.get('mime_type') not in (None, 'image/jpeg', 'image/png')
+                or not decoded.startswith((b'\xff\xd8\xff', b'\x89PNG\r\n\x1a\n'))):
+            raise ValueError('Expected JPEG or PNG')
+
+
 def bind(endpoint, profile, approvals, workers=None):
     accounts, ref = approvals.accounts, endpoint.ref
+    bound_generation = accounts.generation(ref)
     uid = 63000 + SLOTS.index(ref)
     with closing(accounts.connect()) as db, db:
         read_requests.tables(db)
@@ -120,13 +173,26 @@ def bind(endpoint, profile, approvals, workers=None):
         row = db.execute("SELECT role FROM account_permissions WHERE source=? AND target=? AND chat_scope='all'",pair[2:]).fetchone()
         return bool(row and (not write or row[0]=='write'))
 
+    def standing_worker_call(db, op, jid, generation, fields):
+        field = targets.get(op, 'chat_jid')
+        if bound_generation != generation or accounts.generation(ref) != generation or ref in accounts.deleting():
+            raise ValueError('Account unavailable')
+        if legacy_permissions.blocked(db, ref, generation, op, field, jid):
+            raise ValueError('This account operation was revoked for this chat')
+        validate_native_fields(op, fields)
+        worker = workers.running.get(ref)
+        if worker is None or worker.process.poll() is not None:
+            raise ValueError('Account unavailable')
+        from codex_sends import WorkerTextClient
+        return WorkerTextClient(ref, worker.token).request('tools/call', dict(
+            name=op, arguments={**fields, field: jid}))
+
     def shared_call(name,args,generation, text_roles=('write','send_text')):
         alias = args.get('alias')
         if not isinstance(alias,str) or not re.fullmatch(ALIAS,alias):
             raise ValueError('Invalid chat alias')
         binding = (ref,generation,alias)
         with closing(accounts.connect()) as db:
-            broad_write = all_access(db,generation,True)
             row = db.execute('SELECT n.jid,l.label FROM named_aliases n JOIN named_read_labels l USING(account,generation,alias) '
                              'WHERE n.account=? AND n.generation=? AND n.alias=?',binding).fetchone()
         if not row or chat_alias(generation,row[0]) != alias:
@@ -173,8 +239,8 @@ def bind(endpoint, profile, approvals, workers=None):
         if name == write_tool:
             op, fields = args.get('operation'), args.get('arguments')
             if (set(args)!={'alias','operation','arguments'} or not isinstance(op,str) or op not in writes
-                    or not isinstance(fields,dict) or set(fields).intersection({'alias','account','account_ref','chat_jid','recipient','path'})
-                    or (not broad_write and jid not in profile.get('send_recipients',[]))):
+                    or not isinstance(fields,dict) or any(key != key.lower() for key in fields)
+                    or set(fields).intersection({'alias','account','account_ref','chat_jid','recipient','path'})):
                 raise ValueError('Invalid shared write')
             if op == 'send_message':
                 return shared_call(send_tool,dict(fields,alias=alias),generation,('write',))
@@ -188,42 +254,11 @@ def bind(endpoint, profile, approvals, workers=None):
                     source = fields.get('from_chat_jid')
                     if not isinstance(source,str) or (not all_access(db,generation) and chat_permissions.state(db,(ref,generation,chat_alias(generation,source)),'read') != 'approved'):
                         raise ValueError('Source chat requires independent read permission')
-                if op == 'send_media' and fields.get('kind') == 'image' and 'data' in fields:
-                    import base64
-                    if (set(fields)-{'kind','data','mime_type','caption'} or not isinstance(fields['data'],str)
-                            or not 0 < len(fields['data']) <= 1024*1024
-                            or fields.get('mime_type') not in (None,'image/jpeg','image/png')
-                            or not isinstance(fields.get('caption',''),str)):
-                        raise ValueError('Invalid inline image')
-                    image = base64.b64decode(fields['data'],validate=True)
-                    if not image.startswith((b'\xff\xd8\xff',b'\x89PNG\r\n\x1a\n')):
-                        raise ValueError('Expected JPEG or PNG')
-                    if legacy_permissions.blocked(db,ref,generation,op,'recipient',jid):
-                        raise ValueError('Media access revoked')
-                    worker = workers.running.get(ref)
-                    if worker is None or worker.process.poll() is not None:
-                        raise ValueError('Account unavailable')
-                    from codex_sends import WorkerTextClient
-                    return WorkerTextClient(ref,worker.token).request('tools/call',dict(name=op,arguments=payload))
-                if all_access(db,generation,True) and op in ('react','edit_message','delete_message'):
-                    worker = workers.running.get(ref)
-                    if worker is None or worker.process.poll() is not None:
-                        raise ValueError('Account unavailable')
-                    from codex_sends import WorkerTextClient
-                    return WorkerTextClient(ref,worker.token).request('tools/call',dict(name=op,arguments=payload))
-                if op == 'react' and ref=='person-a':
-                    if (set(fields)!={'message_id','emoji'} or not isinstance(fields['message_id'],str)
-                            or not 1<=len(fields['message_id'])<=128 or not isinstance(fields['emoji'],str)
-                            or len(fields['emoji'])>32):
-                        raise ValueError('Invalid reaction')
-                    from codex_sends import WorkerTextClient
-                    worker = workers.running.get(ref)
-                    if worker is None or worker.process.poll() is not None:
-                        raise ValueError('Account unavailable')
-                    return WorkerTextClient(ref,worker.token).request('tools/call',dict(name=op,arguments=payload))
+                if op in NATIVE_FIELDS and (op != 'send_media' or 'data' in fields):
+                    return standing_worker_call(db, op, jid, generation, fields)
                 return endpoint.call_tool(op,payload)
         if (set(args)-{'alias','text','reply_to'} or not isinstance(args.get('text'),str)
-                or not args['text'].strip() or len(args['text'])>4096 or (not broad_write and jid not in profile.get('send_recipients',[]))
+                or not args['text'].strip() or len(args['text'])>4096
                 or ('reply_to' in args and (not isinstance(args['reply_to'],str) or not 1<=len(args['reply_to'])<=128))):
             raise ValueError('Invalid shared text send')
         with workers.lock, closing(accounts.connect()) as db, db:
@@ -231,10 +266,20 @@ def bind(endpoint, profile, approvals, workers=None):
             if (accounts.generation(ref)!=generation or ref in accounts.deleting()
                     or (not all_access(db,generation,True) and not any(chat_permissions.state(db,binding,role)=='approved' for role in text_roles))):
                 raise ValueError('Shared text permission required')
+            fields = {k:v for k,v in args.items() if k!='alias'}
+            wide = all_access(db,generation,True)
+            if wide or chat_permissions.state(db,binding,'write')=='approved':
+                if ref == 'person-b' and not wide and not (fields.get('reply_to') and fields['text'].startswith('🤖')):
+                    raise ValueError('This route requires an AI-identified quoted reply')
+                return standing_worker_call(db, 'send_message', jid, generation, fields)
             send = {k:v for k,v in args.items() if k!='alias'}
             send['recipient'] = jid
+            if legacy_permissions.blocked(db, ref, generation, 'send_message', 'recipient', jid):
+                raise ValueError('This account operation was revoked for this chat')
+            if jid not in profile.get('send_recipients', []):
+                raise ValueError('Worker recipient unavailable')
             base_sends = [g for g in json.loads(profile['policy'])['grants'] if g['tool']=='send_message']
-            if not all_access(db,generation,True) and (ref != 'person-a' or any(jid in g.get('arguments',{}).get('recipient',[]) for g in base_sends)):
+            if ref != 'person-a' or any(jid in g.get('arguments',{}).get('recipient',[]) for g in base_sends):
                 return endpoint.call_tool('send_message',send)
             from codex_sends import WorkerTextClient
             worker = workers.running.get(ref)
@@ -250,6 +295,23 @@ def bind(endpoint, profile, approvals, workers=None):
             if not generation or ref in accounts.deleting():
                 raise ValueError('Account unavailable')
             return shared_call(name,args,generation)
+        if shared and name in endpoint.allowed_tools and name in NATIVE_FIELDS:
+            field = targets.get(name, 'chat_jid')
+            target = args.get(field)
+            if (isinstance(target, str) and legacy_permissions.CHAT.fullmatch(target)
+                    and (name != 'send_media' or 'data' in args)):
+                with workers.lock, closing(accounts.connect()) as db, db:
+                    db.execute('BEGIN IMMEDIATE')
+                    generation = accounts.generation(ref)
+                    binding = (ref, generation, chat_alias(generation, target))
+                    roles = ('read', 'write') if name in NATIVE_READS else ('write',)
+                    if all_access(db, generation, name not in NATIVE_READS) or any(
+                            chat_permissions.state(db, binding, role) == 'approved' for role in roles):
+                        if name == 'send_message' and ref == 'person-b' and not (
+                                args.get('reply_to') and isinstance(args.get('text'), str) and args['text'].startswith('🤖')):
+                            raise ValueError('This route requires an AI-identified quoted reply')
+                        return standing_worker_call(db, name, target, generation,
+                                                   {k: v for k, v in args.items() if k != field})
         alias = args.get('chat_jid')
         named_read = name == 'list_messages' and isinstance(alias,str) and alias.startswith('CHAT_')
         if name not in (RANK,RESOLVE,STATUS,REQUEST,'list_chats','search_contacts') and not named_read:

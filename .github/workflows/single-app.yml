@@ -41,6 +41,7 @@ jobs:
       - run: python3 tests/single_app/check_codex_sends.py
       - run: python3 tests/single_app/check_slack_rejection.py
       - run: python3 tests/single_app/check_chat_permissions.py
+      - run: python3 tests/single_app/check_hosted_catalog.py
       - run: python3 tests/single_app/check_listener.py
       - run: python3 tests/single_app/check_onboarding.py
   packaged:

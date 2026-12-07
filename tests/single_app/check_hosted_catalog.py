@@ -1,0 +1,283 @@
+"""Exercise each published hosted tool through HA with isolated accounts and simulated providers."""
+from contextlib import closing
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import sqlite3
+import sys
+from tempfile import TemporaryDirectory
+from threading import RLock
+import time
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock, patch
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'whatsapp_mcp'))
+from accounts import Accounts
+from automation_library import AutomationLibrary
+import chat_permissions
+from codex_sends import WorkerTextClient
+from grok_trial import GrokRuntime
+from invoked_approval import InvokedApprovals
+from named_archive import query
+from scoped_endpoint import NativeScopedClient, configured_catalog
+from worker_signals import InvocationSourceSocket
+
+
+CHAT = {'person-a': '101@g.us', 'person-b': '202@g.us'}
+AUTO = 'AUTO_' + 'A' * 24
+JOB = 'media_' + 'a' * 32
+POLL = dict(question='בדיקה?', options=['ראשון', 'שני'], multiple=True)
+IMAGE = dict(kind='image', mime_type='image/jpeg', data='/9j/')
+DRIVE = dict(request_key='fixture-document', filename='fixture.pdf', mime_type='application/pdf',
+             caption='Fixture', size=12, sha256='a'*64)
+NATIVE = set('drive_begin drive_commit drive_status group_info list_messages message_context '
+             'send_media send_message send_poll typing'.split())
+
+
+class HostedCatalog(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        self.accounts = Accounts(root)
+        chat_permissions.initialize(self.accounts)
+        self.jobs = {}
+        self.events = {}
+        self.approvals = {}
+        self.archives = {}
+        profiles = {}
+        routes = []
+        sessions = {}
+        self.exercised = set()
+        self.nested = set()
+        self.now = int(time.time())
+        for index, (ref, jid) in enumerate(CHAT.items()):
+            self.assertEqual(self.accounts.add(ref, ref), ref)
+            rules = [dict(tool=op, argument_scope='constrained', arguments={field:[jid]})
+                     for op,field in [('list_messages','chat_jid'), ('message_context','chat_jid'),
+                                      ('typing','chat_jid'), ('send_message','recipient')]]
+            profiles[ref] = dict(token=str(index+1)*48, policy=json.dumps(dict(account=ref,grants=rules)),
+                                 signal={'invocation_names':'Assistant'}, send_recipients=[jid],
+                                 cloud_write_preflight=True, invocation_source_events=True,
+                                 invocation_routes={jid:dict(automation='fixture',editable=False,quote_required=True)})
+            (root/'account-config'/ref).mkdir(parents=True)
+            (root/'account-config'/ref/'slack-watch-chats.json').write_text(json.dumps({AUTO:jid}))
+            ops = NATIVE | {'approve_invoked_chat', 'resolve_chat_by_name', 'named_chat_read_status',
+                            'invocation_start', 'invocation_finish'}
+            if ref == 'person-a':
+                ops |= {'account_permissions','edit_message','drive_report_upload'}
+            routes.append(dict(ref=ref, tools=sorted(ops)))
+            sessions[ref] = SimpleNamespace(process=SimpleNamespace(poll=lambda:None),token=ref*8)
+            archive = sqlite3.connect(':memory:')
+            self.addCleanup(archive.close)
+            archive.executescript('CREATE TABLE chats(jid,name); CREATE TABLE messages(seq INTEGER,chat_jid,'
+                'message_id,text,timestamp,edited_at,deleted,expires_at,from_me,sender_jid,forwarded);')
+            archive.execute('INSERT INTO chats VALUES(?,?)',(jid,'Fixture'))
+            archive.execute('INSERT INTO messages VALUES(1,?,?,?, ?,0,0,0,1,?,0)',
+                            (jid,'source','Assistant fixture',self.now,'123@lid'))
+            self.archives[ref] = archive
+            sock = Mock()
+            stamp = datetime.fromtimestamp(self.now, timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+            sock.recv.return_value = f'SOURCE1 new {stamp} source {jid}'.encode()
+            receiver = InvocationSourceSocket(sock,self.accounts,ref,ref)
+            receiver.recv(256)
+            self.events[ref] = receiver.reference_for([('INVOKE:'+jid).encode()])
+
+        approvals = InvokedApprovals(self.accounts,root,profiles,{})
+        for ref,jid in CHAT.items():
+            self.approvals[ref] = approvals.issue(ref,ref,AUTO,jid)
+        self.accounts.set_permission('person-a','person-b','person-a','person-b','write_all')
+        library = AutomationLibrary(self.accounts, CHAT)
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("INSERT INTO responder(id,mode,url,secret) VALUES(1,'grok','','')")
+        workers = SimpleNamespace(lock=RLock(), running=sessions)
+        def archive_call(argv, **kw):
+            ref = list(CHAT)[kw['user']-63000]
+            return SimpleNamespace(returncode=0,stdout=json.dumps(query(self.archives[ref], json.loads(kw['input']))))
+        self.enterContext(patch('named_chats.subprocess.run',side_effect=archive_call))
+        schemas = {entry['name']:entry for entry in json.loads((ROOT/'docs/pinned-tool-catalog.json').read_text())}
+        def transport(client, method, params):
+            ref = client.ref
+            jid = CHAT[ref]
+            if method == 'tools/list':
+                ops = NATIVE | ({'edit_message'} if ref=='person-a' else set())
+                return {'tools':[schemas.get(op,dict(name=op,inputSchema={'type':'object','properties':{}})) for op in sorted(ops)]}
+            op, args = params['name'], params['arguments']
+            if op.startswith('drive_'):
+                if op == 'drive_begin':
+                    self.assertEqual(args,dict(DRIVE,recipient=jid))
+                    self.jobs[ref] = JOB
+                else:
+                    self.assertEqual(args,dict(job=self.jobs[ref]))
+                value = dict(job=JOB,declared_bytes=12,media_state='receiving')
+            elif op == 'check_text_send':
+                self.assertEqual(args['canonical_jid'],jid)
+                value = dict(jid=jid,reply_chat_jid=jid,reply_id='source',allow_send=True,recipient_allowed=True)
+            elif op == 'get_profile_picture':
+                self.assertEqual(args['jid'],jid)
+                return {'content':[{'type':'image','mimeType':'image/jpeg','data':'/9j/'}]}
+            else:
+                self.assertEqual(args.get('recipient',args.get('chat_jid')),jid)
+                if op in ('send_poll','send_media','edit_message','react','typing','group_info','message_context'):
+                    self.assertIsInstance(client,WorkerTextClient, f'{op} fell back to pilot scope')
+                if op == 'send_poll':
+                    self.assertEqual(args,dict(POLL,recipient=jid))
+                if op == 'send_message' and ref=='person-b':
+                    self.assertTrue(args.get('reply_to') and args['text'].startswith('🤖'))
+                self.assertIn(op, NATIVE | {'edit_message','react'})
+                value = dict(chat_jid=jid,id='receipt',from_me=True)
+            return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
+        self.enterContext(patch.object(NativeScopedClient,'request',transport))
+        catalog = configured_catalog(routes,profiles,approvals,library,workers=workers)
+        catalog.library = library
+        self.runtime = GrokRuntime(catalog)
+        self.schema = {t['name']:t for t in self.runtime.list_tools()}
+
+    def invoke(self, name, /, **args):
+        with self.subTest(tool=name,operation=args.get('operation')):
+            self.assertIn(name, self.schema)
+            res = self.runtime.call_tool(name,args)
+            self.assertFalse(res.get('isError'), (name,res))
+            self.exercised.add(name)
+            nested = args.get('target_arguments',args).get('operation')
+            if nested:
+                self.nested.add((name,nested))
+            if 'structuredContent' in res:
+                return res['structuredContent']
+            item = res['content'][0]
+            if item['type']=='text' and item['text'].startswith('{'):
+                return json.loads(item['text'])
+            return item
+        raise AssertionError(f'Unable to continue without successful {name}')
+
+    def test_every_qualified_operation(self):
+        call = self.invoke
+        doc = dict(schema_version=1,name='Fixture',instructions='Respond to fixture.',intended_enabled=True,
+                   accounts=list(CHAT),dependencies=[],routes=[],extensions={},triggers=[])
+        call('automation_save',key='fixture',revision=0,definition=doc)
+        call('automation_list')
+        call('automation_get',key='fixture')
+        call('checkpoint_get',key='fixture')
+        token = 'a'*40
+        key = dict(key='fixture',executor_token=token)
+        epoch = call('automation_lease',**key,operation='claim',epoch=0)['epoch']
+        fence = dict(key,epoch=epoch)
+        call('automation_lease',**fence,operation='renew')
+        for op in ('reserve','uncertain','complete'):
+            call('automation_action',**fence,action_key='test',operation=op,evidence={'test':True})
+        call('checkpoint_save',**fence,revision=0,checkpoint={'fixture':1})
+        call('automation_lease',**fence,operation='release')
+        snapshot = call('automation_backup',key='fixture')
+        self.assertFalse(call('automation_restore',key='fixture',definition_sha256=snapshot['definition_sha256'],
+            checkpoint_sha256=snapshot['checkpoint_sha256'],available_capabilities=[])['restore_enabled'])
+        self.assertEqual(len(call('list_accounts')['accounts']),2)
+        starts = {}
+        for ref,jid in CHAT.items():
+            prefix = ref.replace('-','_')+'__'
+            call(prefix+'approve_invoked_chat',alias=AUTO,approval_ref=self.approvals[ref])
+            alias = call(prefix+'resolve_chat_by_name',name='Fixture')['alias']
+            requested = call(prefix+'request_chat_permissions',alias=alias,operations=['write'])
+            self.assertEqual(requested['operations']['write'],'pending')
+            with closing(self.accounts.connect()) as db:
+                perm, = db.execute('SELECT id FROM shared_chat_permissions WHERE account=?',(ref,)).fetchone()
+            chat_permissions.decide(self.accounts,perm,'approve')
+            # Confirm the specific chat grant, and separately exercise account-wide ranking.
+            self.assertEqual(call(prefix+'named_chat_read_status',alias=alias)['access'],'standing')
+            self.check_chat(prefix,ref,alias)
+            chat_permissions.set_account_role(self.accounts,ref,ref,'write')
+            ranking = call(prefix+'rank_outgoing_chats',since=self.now-60,until=self.now+1)
+            self.assertEqual(ranking['chats'][0]['count'],1)
+            starts[ref] = call(prefix+'invocation_start',event_ref=self.events[ref],epoch=0,language='en')
+            self.assertEqual(starts[ref]['source_text'],'Assistant fixture')
+        start = starts['person-a']
+        self.origin = {k:start[k] for k in ('epoch','chat_jid','message_id','executor_token')}
+        self.assertTrue(call('person_a__account_permissions',**self.origin)['accounts'][0]['granted'])
+        target_ref = 'person-b'
+        prefix = 'person_a_on_person_b__'
+        alias = self.paired(prefix,'resolve_chat_by_name',dict(name='Fixture'))['alias']
+        self.assertEqual(self.paired(prefix,'request_chat_permissions',dict(alias=alias,operations=['write']))['operations']['write'],'approved')
+        self.paired(prefix,'named_chat_read_status',dict(alias=alias))
+        self.paired(prefix,'rank_outgoing_chats',dict(since=self.now-60,until=self.now+1))
+        self.check_chat(prefix,target_ref,alias)
+        rows = call('person_a__delegated_list_messages',**self.origin,target_account=target_ref,target_chat=alias,limit=1)
+        self.assertEqual(len(rows['messages']),1)
+        for ref,start in starts.items():
+            fields = {k:start[k] for k in ('epoch','chat_jid','message_id','executor_token','checkpoint_revision','checkpoint')}
+            end = call(ref.replace('-','_')+'__invocation_finish',**fields,text='🤖 fixture')
+            self.assertEqual(end['receipt'],'receipt')
+            released = call('automation_lease',key='fixture',executor_token=start['executor_token'],epoch=start['epoch'],operation='release')
+            self.assertEqual(released['expires'],0)
+        self.assertEqual(self.exercised,set(self.schema))
+        for name,tool in self.schema.items():
+            props = tool['inputSchema']['properties']
+            for op in props.get('target_arguments',{'properties':props})['properties'].get('operation',{}).get('enum',[]):
+                self.assertIn((name,op),self.nested)
+        if manifest := os.environ.get('WA_DISCOVERED_TOOL_NAMES'):
+            self.assertEqual(self.exercised,set(json.loads(Path(manifest).read_text())))
+        for name in sorted(self.exercised):
+            ops = sorted(op for tool,op in self.nested if tool==name)
+            print('PASS',name,', '.join(ops))
+
+    def test_poll_decisions_and_revocation(self):
+        ref = 'person-a'
+        alias = self.invoke('person_a__resolve_chat_by_name',name='Fixture')['alias']
+        args = dict(alias=alias,operation='send_poll',arguments=POLL)
+        def submit(payload):
+            return self.runtime.call_tool('person_a__write_approved_chat',payload)
+        self.assertEqual(submit(args)['structuredContent']['error_code'],'WRITE_NOT_GRANTED')
+        self.invoke('person_a__request_chat_permissions',alias=alias,operations=['read','write'])
+        with closing(self.accounts.connect()) as db:
+            keys = dict(db.execute('SELECT operation,id FROM shared_chat_permissions WHERE account=?',(ref,)))
+        chat_permissions.decide(self.accounts,keys['read'],'approve')
+        self.assertEqual(submit(args)['structuredContent']['error_code'],'WRITE_NOT_GRANTED')
+        chat_permissions.decide(self.accounts,keys['write'],'approve')
+        self.assertEqual(submit(args)['structuredContent']['id'],'receipt')
+        for options in (['only one'], ['duplicate','duplicate'], [None, 'option']):
+            bad = submit(dict(args,arguments=dict(POLL,options=options)))
+            self.assertEqual(bad['structuredContent']['error_code'],'INVALID_ARGUMENT')
+        with self.assertRaises(ValueError):
+            submit(dict(args,arguments=dict(POLL,recipient=CHAT['person-b'])))
+        chat_permissions.decide(self.accounts,keys['write'],'revoke')
+        self.assertEqual(submit(args)['structuredContent']['error_code'],'WRITE_NOT_GRANTED')
+        chat_permissions.set_account_role(self.accounts,ref,ref,'write')
+        self.assertEqual(submit(args)['structuredContent']['id'],'receipt')
+        with closing(self.accounts.connect()) as db, db:
+            db.execute('INSERT INTO revoked_legacy_scopes VALUES(?,?,?,?,?)',
+                       (ref,ref,'send_poll','recipient',CHAT[ref]))
+        with self.assertRaisesRegex(ValueError,'revoked'):
+            submit(args)
+
+    def paired(self,prefix,op,args):
+        return self.invoke(prefix+op,**self.origin,target_arguments=args)
+
+    def check_chat(self,prefix,ref,alias):
+        def call(op, **args):
+            if '_on_' in prefix:
+                return self.paired(prefix,op,args)
+            return self.invoke(prefix+op,**args)
+        jid = CHAT[ref]
+        signature = dict(text='🤖 fixture',reply_to='source')
+        call('list_messages',chat_jid=alias,limit=1)
+        call('group_info',chat_jid=jid)
+        call('message_context',chat_jid=jid,message_id='source')
+        call('get_approved_chat_profile_picture',alias=alias)
+        call('send_approved_chat_text',alias=alias,**signature)
+        operations = {'send_message':signature,'send_poll':POLL,'send_media':IMAGE,'typing':{'on':True},'drive_begin':DRIVE}
+        if ref=='person-a':
+            operations.update(edit_message=dict(message_id='receipt',text='edited'),react=dict(message_id='source',emoji='👍'))
+        for op,args in operations.items():
+            if op!='react':
+                dest = 'chat_jid' if op in ('typing','edit_message') else 'recipient'
+                call(op,**{dest:jid},**args)
+            call('write_approved_chat',alias=alias,operation=op,arguments=args)
+        call('drive_status',job=JOB)
+        if ref=='person-a':
+            call('drive_report_upload',job=JOB,acknowledged_bytes=12)
+        call('drive_commit',job=JOB)
+
+
+if __name__ == '__main__':
+    unittest.main()

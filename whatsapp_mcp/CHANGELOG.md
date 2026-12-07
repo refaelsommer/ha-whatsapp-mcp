@@ -1,3 +1,7 @@
+## 0.0.126
+
+Apply dashboard approval to poll content, typing, eligible edits, inline media and chat metadata on the resolved account. Always quote the invocation source on Person B’s reply-only connection. Add individual hosted-catalog checks for both accounts, delegated routes and automation controls.
+
 ## 0.0.125
 
 Route media journal operations to the active invocation lease. Isolate each send reservation from the parent final-reply action and from other invocations.

@@ -4,7 +4,7 @@ Install this app for a dashboard with up to ten isolated WhatsApp accounts. Befo
 
 Choose **Open Web UI**, enter a display name and select **＋ Add account**. Open WhatsApp on the test phone, choose **Linked devices → Link a device**, and scan that worker’s QR code. The account page refreshes while the worker starts, displays the current QR and confirms when the account is linked. Select **All accounts** to return to the dashboard. Each account keeps a separate database in the app’s persistent data volume.
 
-Fresh accounts start read-only. Cloud access requires an account-specific policy and an explicit route through the shared tunnel. The migrated two-account installation serves both accounts through one plugin. Each cloud tool starts with its account reference, such as `person_b__send_poll`.
+Fresh accounts start read-only. Cloud access requires an account-specific policy and an explicit route through the shared tunnel. The migrated two-account installation serves both accounts through one plugin. Account tools use the prefix reported by `list_accounts`. Use `write_approved_chat` with operation `send_poll` for a poll in a Write-approved chat. Enter the question and options under `arguments`.
 
 
 #Fresh Grok install or migration: [setup sequence, live findings and backup verification](../docs/grok-bot-install.md#start-here-on-a-new-grok-account).

@@ -1,5 +1,7 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
+For a standing dashboard Write grant, use the resolved chat alias with `write_approved_chat`. For a poll, set `operation=send_poll` and supply the question, 2–12 distinct options and optional boolean `multiple` inside `arguments`. HA supplies the destination. Each new question is covered by that Write grant. Record the poll receipt. For Person B’s reply-only route, preserve the source quote even when the answer is adjacent. [All hosted tools, nested operations and permission checks](hosted-permission-checks.md)
+
 From 0.0.125, journal a requested media send during preparation using the public responder key and the exact token and epoch returned by start. Reuse one stable action key per send. Proceed only on a new reservation, record the receipt, then finish and release. A failed connector authentication alone does not establish whether the journal request reached HA.
 
 

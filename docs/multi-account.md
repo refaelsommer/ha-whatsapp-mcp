@@ -316,3 +316,5 @@ In 0.0.113 a fresh event-reference start outside configured routes verifies the 
 December 7 — 0.0.114 adds automatic account-local route refresh after a dashboard Write decision. Live confirmation requires a fresh invocation after worker reconnection.
 
 December 7 — 0.0.115 packages the approval-notice worker verified on amd64 and arm64. Requests default to the exact chat. The dashboard owner can confirm all-chat Read or Write for a named account, and revoke it independently of individual grants. Live handset acceptance is tracked separately.
+
+December 7, 2026 · The 0.0.126 hosted permission fixture matched all 71 tools discovered on Grok’s runtime, including individual checks for every nested Write operation. It reproduced the legacy poll-content rejection path and the missing required quote on Person B’s final reply. [Coverage and test boundaries](hosted-permission-checks.md)

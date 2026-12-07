@@ -295,6 +295,15 @@ class CloudCatalog:
             reply = endpoint.call_tool(original, arguments)
         except ValueError as exc:
             codes = {'Shared Write permission required':'WRITE_NOT_GRANTED','Shared text permission required':'TEXT_NOT_GRANTED'}
+            diagnostics = {
+                'Invalid poll': 'Supply a question, 2–12 distinct nonblank options and an optional boolean multiple.',
+                'Invalid inline media': 'Supply inline base64 data, a supported kind and the matching file metadata.',
+                'Unexpected chat operation fields': 'Use the exact field names in the account operation schema.',
+                'This route requires an AI-identified quoted reply': 'Supply reply_to and begin the reply text with 🤖.',
+            }
+            if str(exc) in diagnostics:
+                value = {'error_code':'INVALID_ARGUMENT','detail':diagnostics[str(exc)]}
+                return {'isError':True,'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
             if str(exc) not in codes:
                 raise
             reply = {'isError':True,'structuredContent':{'error_code':codes[str(exc)]}}
@@ -306,7 +315,7 @@ class CloudCatalog:
         data = reply.get('structuredContent',{})
         if not isinstance(data,dict):
             return reply
-        roles = {'READ_NOT_GRANTED':'read','WRITE_NOT_GRANTED':'write','TEXT_NOT_GRANTED':'send_text'}
+        roles = {'READ_NOT_GRANTED':'read','WRITE_NOT_GRANTED':'write','TEXT_NOT_GRANTED':'write'}
         role = roles.get(data.get('error_code'))
         alias = args.get('alias',args.get('chat_jid'))
         request_tool = prefix+'request_chat_permissions'

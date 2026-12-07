@@ -88,6 +88,32 @@ def bell(server, tr):
             f'<button type="button" popovertarget="approval-inbox" popovertargetaction="hide" aria-label="{tr("Close")}">×</button></div>{content}</section>')
 
 
+def delegated_approvals(server, source, query, tr):
+    cards = []
+    count = 0
+    with closing(server.accounts.connect()) as db:
+        for target, label, _, generation, role in server.accounts.permission_targets(source):
+            if role not in ('read','write'):
+                continue
+            rows = db.execute("""SELECT label,operation,NULL,NULL FROM shared_chat_permissions
+                WHERE account=? AND generation=? AND state='approved' AND (operation='read' OR ?='write')
+                UNION ALL SELECT label,'read',expires,remaining FROM named_read_requests
+                WHERE account=? AND generation=? AND state='approved' AND expires>unixepoch() AND remaining>0
+                UNION ALL SELECT label,'read',NULL,NULL FROM named_read_standing
+                WHERE account=? AND generation=? ORDER BY 1""",
+                (target,generation,role,target,generation,target,generation))
+            for chat,operation,expiry,remaining in rows:
+                count += 1
+                title = tr(LABELS[operation])
+                if not views.matches(query,chat,label,title,operation):
+                    continue
+                detail = (f'<p>{tr("Messages remaining")}: {remaining}</p>' if expiry else '')
+                cards.append(f'<article class="panel"><h2 dir="auto">{escape(chat)}</h2>'
+                    f'<p>{tr("Access through")} <bdi>{escape(label)}</bdi> · {title}</p>{detail}'
+                    f'<a href="../setup/{target}?list=permissions&amp;view=approved">{tr("Manage in target account")}</a></article>')
+    return cards,count
+
+
 def panel(server, tr, selected='pending', base='?', query='', pending_only=False, popup=False, account_ref=None):
     if selected not in ('pending','approved'):
         selected = 'pending'
@@ -98,8 +124,9 @@ def panel(server, tr, selected='pending', base='?', query='', pending_only=False
             AND (? IS NULL OR a.ref=?) ORDER BY CASE state WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END, updated DESC''',(account_ref,account_ref)).fetchall()
     legacy = {} if pending_only else legacy_permissions.inventory(server, account_ref)
     named_cards, named_counts = read_requests.panel(server, selected, query, tr, account_ref)
+    delegated, delegated_count = delegated_approvals(server,account_ref,query,tr) if account_ref else ([],0)
     suffix = "&amp;" + escape(urlencode({"q":query})) if query else ""
-    tabs = ''.join(f'<a href="{base}view={state}{suffix}" aria-current="{str(selected==state).lower()}">{tr(state.capitalize())} ({sum(row[4]==state for row in rows) + named_counts[state] + (len(legacy) if state=="approved" else 0)})</a>'
+    tabs = ''.join(f'<a href="{base}view={state}{suffix}" aria-current="{str(selected==state).lower()}">{tr(state.capitalize())} ({sum(row[4]==state for row in rows) + named_counts[state] + (len(legacy)+delegated_count if state=="approved" else 0)})</a>'
                    for state in ('pending','approved'))
     cards = []
     previous = []
@@ -129,6 +156,8 @@ def panel(server, tr, selected='pending', base='?', query='', pending_only=False
             cards.append(f'<article class="panel">{heading}<p>{escape(account)} · {tr("Existing account policy")}</p>'
                          f'<strong>{escape(scope[2])}</strong> · {escape(scope[3])}</article>')
     cards.extend(named_cards)
+    if selected == "approved":
+        cards.extend(delegated)
     empty = ('No requests are waiting for your approval.' if selected=='pending'
              else 'No shared chat permissions have been approved here yet.')
     if query:

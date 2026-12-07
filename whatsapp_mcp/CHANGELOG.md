@@ -1,3 +1,7 @@
+## 0.0.110
+
+Show eligible target-account chat approvals in the requesting account’s Approved tab.
+
 ## 0.0.109
 
 Return next-step instructions for missing exact-chat grants and pending approval requests.

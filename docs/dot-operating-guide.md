@@ -1234,3 +1234,7 @@ Confirm an approximate destination before sending, editing or deleting. Default 
 ### Reviewing chat permissions
 
 Open an account and select **Chat permissions**. Pending, Approved, their counts, and search use the selected account. The bell on **All accounts** combines pending requests from every current account. It refreshes when opened and checks its badge every 30 seconds while the dashboard is visible and the popup is closed.
+
+### Which chat did this account send the most messages to?
+
+Discover the account-qualified `rank_outgoing_chats` tool. It requires both account-local chat listing and message reading. Pass UTC Unix seconds `since` (inclusive) and `until` (exclusive). The result ranks the active archive grant’s chats by outgoing message count and includes ties. Counts include assistant sends and exclude deleted or expired records. Each chat is bounded by the grant’s latest-message limit. If any row has `limited: true`, describe the result as partial. Even complete interval coverage describes the observed archive only. Named-only read grants are outside this inventory.

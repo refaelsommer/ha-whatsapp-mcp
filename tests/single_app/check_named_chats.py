@@ -15,6 +15,17 @@ from named_chats import bind, RESOLVE, STATUS
 
 
 class NamedChatTest(unittest.TestCase):
+    def test_rank_outgoing_is_scoped_and_marks_truncated_history(self):
+        with sqlite3.connect(':memory:') as db:
+            db.executescript("CREATE TABLE chats(jid,name); CREATE TABLE messages(seq,chat_jid,from_me,timestamp,deleted,expires_at);")
+            db.executemany('INSERT INTO messages VALUES(?,?,?,?,?,?)', [
+                (1,'a',1,10,0,0),(2,'a',1,11,0,0),(3,'a',0,12,0,0),
+                (4,'b',1,12,1,0),(5,'b',1,12,0,1),(6,'hidden',1,12,0,0)])
+            rows=query(db,dict(operation='rank_outgoing_chats',permitted_jids=['a','b'],
+                               since=10,until=13,limit=2))
+            self.assertEqual([(r['chat_jid'],r['count'],r['limited']) for r in rows],
+                             [('a',1,True),('b',0,False)])
+
     def test_invocation_archive_requires_current_owner_source_and_hides_text(self):
         with sqlite3.connect(':memory:') as db:
             db.execute('CREATE TABLE messages(seq,chat_jid,message_id,from_me,forwarded,deleted,expires_at,text,timestamp,edited_at,sender_jid)')

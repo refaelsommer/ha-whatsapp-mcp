@@ -82,6 +82,18 @@ def query(db, args):
         if args.get('include_source_text') is True:
             result['source_text'] = text
         return result
+    if args['operation'] == 'rank_outgoing_chats':
+        rows = []
+        for jid in sorted(set(args['permitted_jids'])):
+            count, oldest, scanned = db.execute(
+                'SELECT coalesce(sum(from_me=1 AND timestamp>=? AND timestamp<?),0),min(timestamp),count(*) '
+                'FROM (SELECT timestamp,from_me FROM messages WHERE chat_jid=? AND deleted=0 '
+                'AND (expires_at=0 OR expires_at>unixepoch()) ORDER BY timestamp DESC,seq DESC LIMIT ?)',
+                (args['since'],args['until'],jid,args['limit'])).fetchone()
+            label = db.execute('SELECT name FROM chats WHERE jid=?',(jid,)).fetchone()
+            rows.append(dict(chat_jid=jid,name=label[0] if label else None,count=count,
+                             limited=scanned==args['limit'] and oldest>=args['since']))
+        return sorted(rows,key=lambda row:-row['count'])
     if args['operation'] == 'list_approved':
         allowed = args['permitted_jids']
         if not allowed:

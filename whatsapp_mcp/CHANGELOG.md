@@ -1,3 +1,7 @@
+## 0.0.105
+
+Add account-scoped outgoing chat rankings with observed coverage.
+
 ## 0.0.104
 
 Move chat permission lists into each account and refresh the combined approval bell across accounts.

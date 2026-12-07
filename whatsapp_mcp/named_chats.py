@@ -17,6 +17,8 @@ import chat_permissions
 from accounts import SLOTS
 from cloud_catalog import AccountEndpoint
 
+RANK = 'rank_outgoing_chats'
+RANK_SCHEMA = dict(since=dict(type='integer',minimum=0),until=dict(type='integer',minimum=1))
 RESOLVE = 'resolve_chat_by_name'
 STATUS = 'named_chat_read_status'
 ALIAS = r'CHAT_[0-9a-f]{32}'
@@ -175,6 +177,8 @@ def bind(endpoint, profile, approvals, workers=None):
                 raise ValueError('Account unavailable')
             return WorkerTextClient(ref,worker.token).request('tools/call',dict(name='send_message',arguments=send))
 
+    can_rank = {'list_messages','list_chats'} <= endpoint.allowed_tools
+
     def call(name, args):
         if name in {t['name'] for t in shared_tools}:
             generation = accounts.generation(ref)
@@ -183,16 +187,19 @@ def bind(endpoint, profile, approvals, workers=None):
             return shared_call(name,args,generation)
         alias = args.get('chat_jid')
         named_read = name == 'list_messages' and isinstance(alias,str) and alias.startswith('CHAT_')
-        if name not in (RESOLVE,STATUS,REQUEST,'list_chats','search_contacts') and not named_read:
+        if name not in (RANK,RESOLVE,STATUS,REQUEST,'list_chats','search_contacts') and not named_read:
             return endpoint.call_tool(name,args)
         generation = accounts.generation(ref)
         if not generation or ref in accounts.deleting():
             return result(dict(error_code='ACCOUNT_UNAVAILABLE'),True)
         def current():
             return generation == accounts.generation(ref) and ref not in accounts.deleting()
-        if name in ('list_chats', 'search_contacts'):
+        if name in (RANK,'list_chats', 'search_contacts'):
             query, limit = args.get('query', ''), args.get('limit', 20)
-            if (set(args) - {'query', 'limit'} or not isinstance(query, str) or len(query) > 256
+            if name == RANK:
+                if not can_rank or set(args)!=set(RANK_SCHEMA) or any(type(v) is not int for v in args.values()) or not 0 <= args['since'] < args['until'] <= int(time.time())+1:
+                    return result(dict(error_code='INVALID_ARGUMENT'),True)
+            elif (set(args) - {'query', 'limit'} or not isinstance(query, str) or len(query) > 256
                     or type(limit) is not int or not 1 <= limit <= 50):
                 return result(dict(error_code='INVALID_ARGUMENT'), True)
             sources = [g for g in json.loads(profile['policy'])['grants'] if g['tool'] == 'list_messages']
@@ -209,6 +216,16 @@ def bind(endpoint, profile, approvals, workers=None):
             with closing(accounts.connect()) as db:
                 permitted_chats = [jid for jid in scope['chat_jid'] if not legacy_permissions.blocked(
                     db,ref,generation,'list_messages','chat_jid',jid)]
+            if name == RANK:
+                limits = [n for n in scope['limit'] if type(n) is int and 1 <= n <= 500]
+                if not limits:
+                    return result(dict(error_code='READ_NOT_GRANTED'), True)
+                rows = archive(dict(operation=RANK, permitted_jids=permitted_chats, limit=max(limits), **args))
+                with closing(accounts.connect()) as db:
+                    if not current() or time.time() >= end or any(legacy_permissions.blocked(
+                            db,ref,generation,'list_messages','chat_jid',jid) for jid in permitted_chats):
+                        return result(dict(error_code='READ_NOT_GRANTED'),True)
+                return result(dict(chats=rows,coverage='observed_archive',**args))
             if name == 'search_contacts':
                 if set(args) != {'query'} or not query.strip():
                     return result(dict(error_code='INVALID_ARGUMENT'), True)
@@ -346,5 +363,7 @@ def bind(endpoint, profile, approvals, workers=None):
             tools.append(schema('list_chats', 'List names and IDs of account-local chats within the active archive read grant.',
                                 [], dict(query=dict(type='string', maxLength=256),
                                          limit=dict(type='integer', minimum=1, maximum=50))))
+        if can_rank:
+            tools.append(schema(RANK,'Rank outgoing messages among chats in the active archive read scope. UTC Unix seconds [since,until). Counts include automated sends. Rows with limited coverage are lower bounds.',list(RANK_SCHEMA),RANK_SCHEMA))
         return [*tools, *TOOLS, *shared_tools]
-    return AccountEndpoint(ref, endpoint.allowed_tools | {t["name"] for t in shared_tools}, discover, call)
+    return AccountEndpoint(ref, endpoint.allowed_tools | ({RANK} if can_rank else set()) | {t["name"] for t in shared_tools}, discover, call)

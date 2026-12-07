@@ -137,3 +137,7 @@ For needs_confirmation, offer the numbered display names and chat types in the i
 for that requester and chat, and use the selected alias after the user answers. If identical labels cannot be
 distinguished, ask for identifying context. Continue checking the selected alias's permissions.
 Confirm an approximate destination before sending, editing or deleting. Default mode remains exact.
+
+### Which chat did this account send the most messages to?
+
+Discover the account-qualified `rank_outgoing_chats` tool. It requires both account-local chat listing and message reading. Pass UTC Unix seconds `since` (inclusive) and `until` (exclusive). The result ranks the active archive grant’s chats by outgoing message count and includes ties. Counts include assistant sends and exclude deleted or expired records. Each chat is bounded by the grant’s latest-message limit. If any row has `limited: true`, describe the result as partial. Even complete interval coverage describes the observed archive only. Named-only read grants are outside this inventory.

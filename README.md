@@ -6,6 +6,8 @@ One Home Assistant app manages up to ten isolated WhatsApp accounts. The two mig
 
 Open **WhatsApp MCP → Open Web UI → Dot** for connection details, automation action history and searchable backups. The dashboard remembers English or Hebrew in the current browser. [Dashboard guide](docs/multi-account.md#dot-screen)
 
+Fresh Grok install or migration: [setup sequence, live findings and backup verification](docs/grok-bot-install.md#start-here-on-a-new-grok-account).
+
 ## Start here for Dot and other AI agents
 
 For Grok Bot, follow the [separate webhook and MCP installation guide](docs/grok-bot-install.md). It covers a Slack-free setup and identifies the required HA integration.
@@ -368,7 +370,7 @@ The home dashboard bell opens a **Pending chat approvals** popup. Its badge coun
 
 **Settings → Active responder → GrokBot → Save** verifies the webhook and activates Grok after acceptance. Confirm **Revoke** to forget the webhook and return delivery to Dot.
 
-A separate Grok discovery credential on internal port 18122 supports only list_accounts and automation_list. See the [hosted Grok connector guide](docs/grok-bot-install.md).
+A separate Grok discovery credential on internal port 18122 supports list_accounts, automation_list and bounded automation_get for selected restore records. See the [hosted Grok connector guide](docs/grok-bot-install.md).
 
 For a hosted Grok inventory rehearsal, call `automation_list({"scope":"whatsapp"})` through the discovery connector. An empty argument object still lists all backup summaries. The filtered view selects current account bindings or declared `whatsapp` / `whatsapp.*` capabilities. It returns account prefixes, required and optional dependencies, saved enabled state, structured trigger metadata and checkpoint revision. Null means unrecorded. The responder flag is reported only for an explicit boolean in `extensions.designated_invocation_responder`. The inventory grants no execution or restore access.
 

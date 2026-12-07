@@ -1,6 +1,6 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
-Use this guide for a hosted **Grok Bot routine** and the existing Home Assistant app. You can rehearse the webhook and MCP connection independently while Dot continues running. Version 0.0.82 includes both publishers. Dot is the upgrade default. A live Grok routine and its return MCP connection still need operator verification.
+Use this guide for a hosted **Grok Bot routine** and the existing Home Assistant app. You can rehearse the webhook and MCP connection independently while Dot continues running. Version 0.0.82 includes both publishers. Dot is the upgrade default. Hosted webhook delivery, MCP discovery and a live Hebrew self-chat reply were verified on the reference installation. Verify both directions on each new installation.
 
 | Direction | Purpose | Credential held by |
 | --- | --- | --- |
@@ -8,6 +8,27 @@ Use this guide for a hosted **Grok Bot routine** and the existing Home Assistant
 | Grok → HA MCP endpoint | Verify the source, answer in the right chat, checkpoint and release | Grok connector holds its separately authorized MCP credential |
 
 The webhook alone can wake Grok. Replying needs the return connection. Both legs can run with the Mac off.
+
+## Start here on a new Grok account
+
+| Order | What to verify |
+| --- | --- |
+| 1. Identify the installation | For an existing HA app, reuse its account bindings, dashboard permissions and library. For a first install, complete the [HA installation](../README.md) and link the intended WhatsApp accounts first. |
+| 2. Prove the return connection | From a **hosted routine**, discover tools and call `list_accounts({})` and `automation_list({})`. The setup credential can inventory and read selected definitions. Execution requires the runtime credential. Use the live catalog to identify the binding. The historical connector label “SELF Trial” persisted even after runtime promotion. Renaming a binding can require rewiring routines. |
+| 3. Prove the webhook | Match HA's connectivity test ID to the run history of the **actual responder**. A successful rehearsal routine or a POST from Grok's computer proves a different path. Saving Grok as active switches HA delivery; coordinate the handoff first. |
+| 4. Restore paused | Inventory with scope=whatsapp. In the reference migration, 14 records matched, 12 were intended-enabled, 11 became paused wrappers, and the flagged project relay needed a separate native integration. Discover the current inventory afresh. Read each native wrapper back. Verify routes, time zones, sunrise rules, external dependencies and event filters individually before enabling. |
+| 5. Accept one genuine request | Arm the designated responder only, send one authorized self-chat invocation and check the receipt, quote, action and released lease. The reference hosted trial accepted start about 10.7 seconds and the final reply about 33 seconds after webhook arrival. Those timings exclude upstream delivery and are examples, not targets. |
+| 6. Verify recoverability | Compare each native routine with its HA export using the checklist below. Record missing dependencies and recreate secrets through their private configuration panels. |
+
+### Backing up Grok-native routines
+
+Both dashboard backup lists read the same HA library. A successful `automation_get`, a saved native routine, or a runtime checkpoint does not establish that HA can restore the Grok wrapper.
+
+1. Read back the native wrapper's instructions, trigger/filter, time zone and schedule, intended enabled state, connector references, account bindings and dependencies. Record its upstream portable key and revision. Save only logical references to secrets and webhook bindings.
+2. For a separate native variant use a stable key such as `grok-example-responder`. Keep the portable source definition intact. Record the native routine ID, upstream key and restore constraints in `extensions.grok`. Avoid copying per-run tokens, conversations and temporary execution state into definition metadata.
+3. Compare against the current definition. For a new record call `automation_save` with revision zero; for an update supply the actual expected revision. On a conflict reread and compare before writing. Skip identical records. Saving a backup must not establish a second executor.
+4. Read back with `automation_backup`. Compare the exported definition to the native source and verify the definition and checkpoint digests independently using the [library procedure](dot-automation-library.md). A wrapper backup under a separate key does not inherit the active responder's checkpoint. Restore using its recorded execution key and reconcile the latest runtime snapshot before activation.
+5. Report native count, verified backup count, keys/revisions and outstanding gaps. Recheck after every native routine edit. Keep restored schedules and webhook subscriptions paused until cutover.
 
 ## 1. Verify a harmless Grok webhook
 
@@ -31,7 +52,7 @@ Verify the exact test ID in the target Bot’s run history. HTTP 200 indicates a
 
 ## 3. Connect the HA queue to the routine
 
-Open **Settings → Active responder**. Chat permissions appear first. Expand **Active responder** below the list. Select **GrokBot · Webhook** to reveal the routine POST URL and either the raw key, Bearer value, or complete Authorization: Bearer header. Press **Save** when ready to activate Grok. HA sends one connectivity check and commits the selected responder and credentials after HTTP 200. Settings shows **Accepted and active** and the test ID in place of the input fields. Compare the ID with Grok history. A routine filtered to connectivity checks must be updated to handle authorized invocation events before production use. Credentials already saved by a rehearsal can be reused by selecting Grok and pressing Save. **Revoke** asks for confirmation, removes the local webhook credentials, and switches delivery to Dot. To invalidate the bearer at its issuer, rotate it in Grok. Supported HTTPS host families are grok.com, x.ai and cursor.com, plus the exact host api2.cursor.sh. HA does not follow redirects. Open **GrokBot → Automation backups** to review the shared library. From the Grok routine, use automation_save with the current definition revision, then automation_backup to verify the saved record. Use independent checkpoint revisions. Reuse the stable automation key during migration.
+Open **Settings → Active responder**. Chat permissions appear first. Expand **Active responder** below the list. Select **GrokBot · Webhook** to reveal the routine POST URL and either the raw key, Bearer value, or complete Authorization: Bearer header. Press **Save** when ready to activate Grok. HA sends one connectivity check and commits the selected responder and credentials after HTTP 200. Settings shows **Accepted and active** and the test ID in place of the input fields. Compare the ID with Grok history. A routine filtered to connectivity checks must be updated to handle authorized invocation events before production use. Credentials already saved by a rehearsal can be reused by selecting Grok and pressing Save. **Revoke** asks for confirmation, removes the local webhook credentials, and switches delivery to Dot. To invalidate the bearer at its issuer, rotate it in Grok. Supported HTTPS host families are grok.com, x.ai and cursor.com, plus the exact host api2.cursor.sh. HA does not follow redirects. Open **GrokBot → Automation backups** to review the shared library. From the Grok routine, use automation_save with the current definition revision, then automation_backup to verify the saved record. Use independent checkpoint revisions. A portable definition keeps its stable key. Give a distinct Grok-native wrapper a separate stable key to preserve both versions.
 
 When ready, select **GrokBot · Webhook** and save with both credential fields empty. Future HA wakes go exclusively to that destination. Selecting Dot restores Slack delivery. External schedules and already dispatched events must be drained separately. The routine should filter for kind=whatsapp_invocation and a fresh event_ref. Other signal types carry status or activity markers. Example queued wake (the payload also includes the account-qualified marker):
 
@@ -58,7 +79,7 @@ The optional self-chat trial uses a separate bearer on the discovery endpoint. P
 
 ### Grok SELF trial source text (0.0.95)
 
-A newly accepted start on the dedicated trial connection returns `structuredContent.source_text` from the exact verified message version. Treat it as the user’s question. The trial has no general history reader. If the text is unavailable after an accepted start, cancel and release the owned lease. The first live trial verified start, cancellation and release. A final reply using this field still needs live verification.
+A newly accepted start on the dedicated trial connection returns `structuredContent.source_text` from the exact verified message version. Treat it as the user’s question. The trial has no general history reader. If the text is unavailable after an accepted start, cancel and release the owned lease. The first live trial verified start, cancellation and release. A later Hebrew SELF trial returned one accepted reply and released its lease. The handset quote was not independently verified for that trial.
 
 ### Grok runtime access
 

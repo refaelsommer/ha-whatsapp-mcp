@@ -7,7 +7,9 @@ Choose **Open Web UI**, enter a display name and select **＋ Add account**. Ope
 Fresh accounts start read-only. Cloud access requires an account-specific policy and an explicit route through the shared tunnel. The migrated two-account installation serves both accounts through one plugin. Each cloud tool starts with its account reference, such as `person_b__send_poll`.
 
 
-### Remove a dashboard account
+#Fresh Grok install or migration: [setup sequence, live findings and backup verification](../docs/grok-bot-install.md#start-here-on-a-new-grok-account).
+
+## Remove a dashboard account
 
 Open **View account → Danger zone → Delete account**, review what will be erased, select **Continue to final confirmation**, then **Permanently delete account**. Cancel on either screen to keep the account. This works during pairing, after login, and after logout even when a local archive remains. If you opened the confirmation screen before an app update, reopen it from the account page. Deletion stops the worker, removes its local session, archive and scratch files, and frees the slot. The next account gets the first available letter. Recovery through the dashboard is impossible. WhatsApp on the phone, delivered messages and existing backups remain. Check Linked devices on the phone to revoke any remaining device entry. Reserved migration accounts and accounts with an operator-configured policy or shared route are protected while those bindings exist.
 
@@ -59,7 +61,7 @@ At app startup, HA provisions a quoted compound reply route for an exact current
 
 The Grok webhook key field accepts the raw key or the copied Authorization: Bearer header. An invalid URL or key opens the settings form with a specific correction; paste both values again.
 
-A separate Grok discovery credential on internal port 18122 supports only list_accounts and automation_list. See the [hosted Grok connector guide](../docs/grok-bot-install.md).
+A separate Grok discovery credential on internal port 18122 supports list_accounts, automation_list and bounded automation_get for selected restore records. See the [hosted Grok connector guide](../docs/grok-bot-install.md).
 
 For a hosted Grok inventory rehearsal, call `automation_list({"scope":"whatsapp"})` through the discovery connector. An empty argument object still lists all backup summaries. The filtered view selects current account bindings or declared `whatsapp` / `whatsapp.*` capabilities. It returns account prefixes, required and optional dependencies, saved enabled state, structured trigger metadata and checkpoint revision. Null means unrecorded. The responder flag is reported only for an explicit boolean in `extensions.designated_invocation_responder`. The inventory grants no execution or restore access.
 

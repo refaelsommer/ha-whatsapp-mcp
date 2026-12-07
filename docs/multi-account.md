@@ -294,3 +294,7 @@ For needs_confirmation, offer the numbered display names and chat types in the i
 for that requester and chat, and use the selected alias after the user answers. If identical labels cannot be
 distinguished, ask for identifying context. Continue checking the selected alias's permissions.
 Confirm an approximate destination before sending, editing or deleting. Default mode remains exact.
+
+### December 7 Grok recovery audit
+
+The shared library returned 25 definitions. All 25 carried Dot metadata and none carried Grok wrapper metadata. Grok independently confirmed zero verified HA backups for its 11 native wrappers and one project relay. The separate connectivity rehearsal is outside this count. Earlier definition revisions referred to the portable HA sources. The wrappers prohibit backup calls during ordinary runs; use a separate maintenance task for native exports. See the [Grok installation and backup guide](grok-bot-install.md#backing-up-grok-native-routines).

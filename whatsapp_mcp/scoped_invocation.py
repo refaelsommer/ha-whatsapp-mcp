@@ -170,6 +170,10 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
                 return session.receive(generation, chat, mid, verify, failed=failed,event=event[:2])
         source_handlers[ref] = receive
 
+    def approval_already_handled():
+        value = dict(state='already_handled',reason='approval_requested',instruction='This source was handled by the approval flow. Stop without finish, cancellation or replay.')
+        return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value))])
+
     def call(name,args):
         if name == PARTICIPANT_TOOL['name'] and name in endpoint.allowed_tools:
             validate(args,PARTICIPANT_TOOL['inputSchema'],'participant permission')
@@ -202,12 +206,22 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
             if 'chat_jid' in args or 'message_id' in args:
                 raise ValueError('Choose one invocation source')
             with closing(approvals.accounts.connect()) as db:
+                if db.execute('SELECT 1 FROM invocation_approval_events WHERE account=? AND generation=? AND event_ref=? AND expires>=unixepoch()',
+                              (ref,generation,args['event_ref'])).fetchone():
+                    return approval_already_handled()
                 exact_event = db.execute('SELECT chat,message_id,kind,source_time FROM invocation_event_refs '
                     'WHERE ref=? AND account=? AND generation=? AND observed BETWEEN unixepoch()-600 AND unixepoch()',
                     (args['event_ref'],ref,generation)).fetchone()
             if not exact_event:
                 raise ValueError('Fresh invocation unavailable')
             chat,mid = exact_event[:2]
+            # Recognize notices issued before terminal event records were introduced.
+            action = invocation_action_key(ref,generation,chat,mid,exact_event[2:])
+            with closing(approvals.accounts.connect()) as db, db:
+                if db.execute("SELECT 1 FROM invocation_approval_notices WHERE action=? AND phase='notice'",(action,)).fetchone():
+                    db.execute('DELETE FROM invocation_queue WHERE account=? AND generation=? AND event_ref=?',
+                               (ref,generation,args['event_ref']))
+                    return approval_already_handled()
         else:
             if 'chat_jid' not in args or 'message_id' not in args:
                 raise ValueError('Exact invocation source required')
@@ -230,7 +244,9 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
                 with closing(approvals.accounts.connect()) as db, db:
                     db.execute("INSERT OR IGNORE INTO named_aliases VALUES(?,?,?,?)",(ref,generation,alias,chat))
                     db.execute("INSERT OR REPLACE INTO named_read_labels VALUES(?,?,?,?)",(ref,generation,alias,label))
-                states = chat_permissions.request_invocation_write(approvals.accounts,(ref,generation,alias),label,event[0])
+                states = chat_permissions.request_invocation_write(approvals.accounts,(ref,generation,alias),label,event[0],args['event_ref'])
+                if states.get('write') == 'already_handled':
+                    return approval_already_handled()
                 value = dict(error_code='INVOCATION_ROUTE_UNAVAILABLE',operations=states,
                              instruction='If pending, ask the owner to approve Write in the HA bell. If already approved, verify worker route activation.')
                 if states.get('write') == 'approved':

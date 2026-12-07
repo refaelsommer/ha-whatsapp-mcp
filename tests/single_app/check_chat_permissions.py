@@ -61,6 +61,26 @@ class SharedPermissions(unittest.TestCase):
             with self.assertRaises(ValueError):
                 grants.set_account_role(accounts,first,'gen2','write')
 
+    def test_pending_source_is_consumed_even_if_write_is_later_approved(self):
+        from invocation_queue import install
+        import time
+        with TemporaryDirectory() as directory:
+            accounts = Accounts(Path(directory))
+            ref = accounts.add('Example','generation')
+            grants.initialize(accounts)
+            binding = (ref,'generation','CHAT_example')
+            now = int(time.time())
+            with closing(accounts.connect()) as db, db:
+                install(db)
+                db.execute("INSERT INTO invocation_queue(responder,account,generation,chat,action,event_ref,deadline) VALUES('r',?,'generation','chat','action','first',?)",(ref,now+600))
+            self.assertEqual(grants.request_invocation_write(accounts,binding,'Example',now,'first'),{'write':'pending'})
+            with closing(accounts.connect()) as db:
+                self.assertEqual(db.execute('SELECT count(*) FROM invocation_queue').fetchone()[0],0)
+                key, = db.execute('SELECT id FROM shared_chat_permissions').fetchone()
+            grants.decide(accounts,key,'approve')
+            self.assertEqual(grants.request_invocation_write(accounts,binding,'Example',now,'first'),{'write':'already_handled'})
+            self.assertEqual(grants.request_invocation_write(accounts,binding,'Example',now,'second'),{'write':'approved'})
+
     def test_existing_policy_inventory_and_revocation(self):
         import json
         from legacy_permissions import inventory, revoke, guard

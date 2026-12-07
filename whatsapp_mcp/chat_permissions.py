@@ -15,6 +15,9 @@ def initialize(accounts):
     with closing(accounts.connect()) as db, db:
         legacy_permissions.initialize(db)
         read_requests.tables(db)
+        db.execute("""CREATE TABLE IF NOT EXISTS invocation_approval_events (
+            account TEXT, generation TEXT REFERENCES accounts(request_key) ON DELETE CASCADE,
+            event_ref TEXT, expires INTEGER NOT NULL, PRIMARY KEY(account,generation,event_ref))""")
         db.execute('DROP TABLE IF EXISTS dot_tokens')
         db.execute('''CREATE TABLE IF NOT EXISTS shared_chat_permissions (
             id TEXT PRIMARY KEY, account TEXT, generation TEXT REFERENCES accounts(request_key) ON DELETE CASCADE, alias TEXT, label TEXT,
@@ -122,10 +125,15 @@ def request(accounts, binding, label, operations):
     return states
 
 
-def request_invocation_write(accounts, binding, label, source_seconds):
+def request_invocation_write(accounts, binding, label, source_seconds, event_ref=None):
     """Only the verified owner invocation path may reopen a revoked request."""
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
+        if event_ref:
+            db.execute('DELETE FROM invocation_approval_events WHERE expires<unixepoch()')
+            if db.execute('SELECT 1 FROM invocation_approval_events WHERE account=? AND generation=? AND event_ref=?',
+                          (*binding[:2],event_ref)).fetchone():
+                return {'write':'already_handled'}
         if account_role(db,*binding[:2]) == 'write':
             return {'write':'approved'}
         db.execute("""INSERT INTO shared_chat_permissions VALUES(?,?,?,?,?,'write','pending',unixepoch())
@@ -134,7 +142,13 @@ def request_invocation_write(accounts, binding, label, source_seconds):
             WHERE shared_chat_permissions.state='revoked'
               AND shared_chat_permissions.updated < ?""",
             (secrets.token_hex(16), *binding, label, source_seconds))
-        return {'write': state(db, binding, 'write')}
+        decision = state(db, binding, 'write')
+        if event_ref and decision=='pending':
+            db.execute('INSERT INTO invocation_approval_events VALUES(?,?,?,?)',
+                       (*binding[:2],event_ref,source_seconds+1200))
+            db.execute('DELETE FROM invocation_queue WHERE account=? AND generation=? AND event_ref=?',
+                       (*binding[:2],event_ref))
+        return {'write':decision}
 
 
 def state(db, binding, op):

@@ -179,6 +179,9 @@ def bind(endpoint, profile, approvals, workers=None):
             raise ValueError('Account unavailable')
         if legacy_permissions.blocked(db, ref, generation, op, field, jid):
             raise ValueError('This account operation was revoked for this chat')
+        if op == 'send_media':
+            # Older SDK clients serialize the two unused source selectors as empty strings.
+            fields = {k:v for k,v in fields.items() if not (k in ('path','source_url') and v == '')}
         validate_native_fields(op, fields)
         worker = workers.running.get(ref)
         if worker is None or worker.process.poll() is not None:
@@ -240,7 +243,8 @@ def bind(endpoint, profile, approvals, workers=None):
             op, fields = args.get('operation'), args.get('arguments')
             if (set(args)!={'alias','operation','arguments'} or not isinstance(op,str) or op not in writes
                     or not isinstance(fields,dict) or any(key != key.lower() for key in fields)
-                    or set(fields).intersection({'alias','account','account_ref','chat_jid','recipient','path'})):
+                    or set(fields).intersection({'alias','account','account_ref','chat_jid','recipient'})
+                    or ('path' in fields and not (op == 'send_media' and 'data' in fields and fields['path'] == ''))):
                 raise ValueError('Invalid shared write')
             if op == 'send_message':
                 return shared_call(send_tool,dict(fields,alias=alias),generation,('write',))
@@ -299,7 +303,7 @@ def bind(endpoint, profile, approvals, workers=None):
             field = targets.get(name, 'chat_jid')
             target = args.get(field)
             if (isinstance(target, str) and legacy_permissions.CHAT.fullmatch(target)
-                    and (name != 'send_media' or 'data' in args)):
+                    and (name != 'send_media' or ('data' in args and not args.get('path') and not args.get('source_url')))):
                 with workers.lock, closing(accounts.connect()) as db, db:
                     db.execute('BEGIN IMMEDIATE')
                     generation = accounts.generation(ref)

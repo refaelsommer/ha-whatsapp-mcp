@@ -125,6 +125,9 @@ class HostedCatalog(unittest.TestCase):
                     self.assertIsInstance(client,WorkerTextClient, f'{op} fell back to pilot scope')
                 if op == 'send_poll':
                     self.assertEqual(args,dict(POLL,recipient=jid))
+                if op == 'send_media':
+                    self.assertNotIn('path',args)
+                    self.assertNotIn('source_url',args)
                 if op == 'send_message' and ref=='person-b':
                     self.assertTrue(args.get('reply_to') and args['text'].startswith('🤖'))
                 self.assertIn(op, NATIVE | {'edit_message','react'})
@@ -235,6 +238,9 @@ class HostedCatalog(unittest.TestCase):
         self.assertEqual(submit(args)['structuredContent']['error_code'],'WRITE_NOT_GRANTED')
         chat_permissions.decide(self.accounts,keys['write'],'approve')
         self.assertEqual(submit(args)['structuredContent']['id'],'receipt')
+        old_sdk = dict(IMAGE,path='',source_url='')
+        self.assertEqual(self.invoke('person_a__send_media',recipient=CHAT[ref],**old_sdk)['id'],'receipt')
+        self.assertEqual(submit(dict(args,operation='send_media',arguments=old_sdk))['structuredContent']['id'],'receipt')
         for options in (['only one'], ['duplicate','duplicate'], [None, 'option']):
             bad = submit(dict(args,arguments=dict(POLL,options=options)))
             self.assertEqual(bad['structuredContent']['error_code'],'INVALID_ARGUMENT')

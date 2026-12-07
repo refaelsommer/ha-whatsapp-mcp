@@ -1,3 +1,7 @@
+## 0.0.127
+
+Accept older clients’ explicit empty path and URL fields when sending inline data under Write. Preserve the existing scoped transport for direct non-inline file sources.
+
 ## 0.0.126
 
 Apply dashboard approval to poll content, typing, eligible edits, inline media and chat metadata on the resolved account. Always quote the invocation source on Person B’s reply-only connection. Add individual hosted-catalog checks for both accounts, delegated routes and automation controls.

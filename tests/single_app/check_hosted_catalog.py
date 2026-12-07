@@ -207,6 +207,7 @@ class HostedCatalog(unittest.TestCase):
             self.assertEqual(ranking['chats'][0]['count'],1)
             starts[ref] = call(prefix+'invocation_start',event_ref=self.events[ref],epoch=0,language='en')
             self.assertEqual(starts[ref]['source_text'],'Assistant fixture')
+            self.assertEqual((starts[ref]['chat_jid'], starts[ref]['chat_alias']), (jid, alias))
         start = starts['person-a']
         self.origin = {k:start[k] for k in ('epoch','chat_jid','message_id','executor_token')}
         self.assertTrue(call('person_a__account_permissions',**self.origin)['accounts'][0]['granted'])

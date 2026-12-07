@@ -8,6 +8,8 @@ Open **WhatsApp MCP → Open Web UI → Dot** for connection details, automation
 
 Fresh Grok install or migration: [setup sequence, live findings and backup verification](docs/grok-bot-install.md#start-here-on-a-new-grok-account).
 
+**Before Dot or Grok takes over WhatsApp replies**, complete the [capability review and responder readiness check](docs/agent-discovery.md#before-taking-over-as-responder). Match the live tools to the saved routine and verify its HA backup.
+
 ## Start here for Dot and other AI agents
 
 For Grok Bot, follow the [separate webhook and MCP installation guide](docs/grok-bot-install.md). It covers a Slack-free setup and identifies the required HA integration.

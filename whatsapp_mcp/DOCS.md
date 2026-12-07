@@ -9,6 +9,8 @@ Fresh accounts start read-only. Cloud access requires an account-specific policy
 
 #Fresh Grok install or migration: [setup sequence, live findings and backup verification](../docs/grok-bot-install.md#start-here-on-a-new-grok-account).
 
+**Before switching the active responder**, complete the [capability review and responder readiness check](../docs/agent-discovery.md#before-taking-over-as-responder). Match the live tools to the saved routine and verify its HA backup.
+
 ## Remove a dashboard account
 
 Open **View account → Danger zone → Delete account**, review what will be erased, select **Continue to final confirmation**, then **Permanently delete account**. Cancel on either screen to keep the account. This works during pairing, after login, and after logout even when a local archive remains. If you opened the confirmation screen before an app update, reopen it from the account page. Deletion stops the worker, removes its local session, archive and scratch files, and frees the slot. The next account gets the first available letter. Recovery through the dashboard is impossible. WhatsApp on the phone, delivered messages and existing backups remain. Check Linked devices on the phone to revoke any remaining device entry. Reserved migration accounts and accounts with an operator-configured policy or shared route are protected while those bindings exist.

@@ -9,6 +9,8 @@ Use this guide for a hosted **Grok Bot routine** and the existing Home Assistant
 
 The webhook alone can wake Grok. Replying needs the return connection. Both legs can run with the Mac off.
 
+**Before enabling Grok’s hosted webhook responder**, complete the [capability review and responder readiness check](agent-discovery.md#before-taking-over-as-responder). Match the live tools to the saved routine and verify its HA backup.
+
 ## Start here on a new Grok account
 
 | Order | What to verify |

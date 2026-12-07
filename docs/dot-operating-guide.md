@@ -7,6 +7,8 @@ account's token, aliases or approvals.
 
 For an inventory of available account and chat discovery operations and the planned permission queries, see [Agent discovery](agent-discovery.md).
 
+**Before enabling Dot’s Slack responder**, complete the [capability review and responder readiness check](agent-discovery.md#before-taking-over-as-responder). Match the live tools to the saved routine and verify its HA backup.
+
 ## First connection from a new Dot
 
 For event-driven automations, [Set up and verify Slack wakes](dot-slack-trigger-setup.md). The runbook covers the HA publisher, the receiving subscription, a transport-only test and moving control to a new agent.

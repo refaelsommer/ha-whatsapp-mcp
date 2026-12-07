@@ -2,6 +2,30 @@
 
 Connect through the owner-authorized shared private plugin. Read its live tool catalog, call shared `list_accounts({})` when visible, then use the returned account prefix for all account operations. A restored automation uses its saved account reference and independently verified route. A display name can change or be shared. Keep the automation disabled if an account or chat binding cannot be verified.
 
+## Before taking over as responder
+
+Dot and Grok must learn the **whole catalog visible to their own hosted responder** before enabling its subscription or accepting the handoff. Repeat this review after a connector change, upgrade, restore or change to the saved responder instructions.
+
+1. Discover every page of the runtime tool catalog on the execution connection. Inspect each tool’s description, input schema, required fields, operation enums and result contract. On a client exposing tool search, inspect each capability family below and compare with the server inventory where available. Record gaps in client discovery. A setup credential or a different chat can see a different catalog.
+2. Map every discovered name to its purpose, account direction, required permission, inputs and outcome. Include operations nested inside dispatchers such as `write_approved_chat`. Use the [pinned SDK reference](pinned-tool-reference.md) for upstream capabilities and the [Dot operating guide](dot-operating-guide.md) for HA-specific contracts. The runtime schema is authoritative for this connection. Review newly discovered tools even when they are absent from the examples below.
+3. Teach the saved responder to select the relevant available operation for each authorized request. During setup, walk through representative questions using the schema. Discovery requires no message reads, test sends, lease claims or restores. Record separately which capabilities were discovered, allowed by the native routine, and successfully exercised.
+4. Compare that map with the saved native instructions. Remove obsolete trial restrictions within the approved scope. Verify the dispatch choice for **“Where did I write most?”** and **“Where did the other account write most?”** separately. A missing tool, an HA permission denial, incomplete archive coverage and a routine restriction require different explanations. If a required tool is absent, refresh discovery on the actual responder and report the exact missing name.
+5. Read back the native routine and its [HA backup](dot-automation-library.md). Verify account bindings, triggers, scopes, checkpoint handling and tool choices before cutover. Keep one designated invocation responder. Perform this inventory at setup so ordinary invocations can start promptly using their authenticated event reference.
+
+### Capability map
+
+| User need | What the responder should discover and use |
+| --- | --- |
+| Identify accounts, people, chats or groups | Shared `list_accounts`; account-qualified chat listing, name resolution, contact search and group details where exposed. Use verified bindings and clarify ambiguous matches. |
+| Read conversations or retrieve context | Message lists and search, older history, message context, media, reaction and poll results according to the live schema. Preserve sender attribution and report coverage limits. |
+| Rank activity | Use the requesting account’s `rank_outgoing_chats` for its own outgoing counts. For another account use the directional paired ranking tool with the current invocation fields. Report the interval, ties and partial counts. A chat name is unnecessary. |
+| Check or request access | Discover account permissions, named-chat status, chat permission requests and invocation approvals. Follow the server’s suggested request for the exact missing operation. Report pending only after HA confirms it. Dashboard approval and revocation govern access. |
+| Act across accounts | Discover the exact paired operations or delegated reads exposed for that direction. HA enforces the role and chat scope. Finish the answer in the original account and chat. |
+| Write in a chat | Inspect direct tools and the approved-write dispatcher’s operation enum for text, replies, media, polls, reactions, edits, deletions and other supported writes. Check the specific account, destination and operation. |
+| Deliver documents or track transfers | Discover upload admission, progress, commit, status, receipt and cleanup. Follow the [large-media procedure](large-media-send.md) for an existing job or uncertain delivery. |
+| Handle invocation events | Learn account-qualified start, finish, cancellation, source verification, quote rules, queue ordering, duplicate outcomes and lease release. Follow the responder-specific transport instructions for Slack or the authenticated webhook. |
+| Manage automations | Learn library inventory, definition read/save, backup/restore, lease, action and checkpoint tools. Inspect before restoring, preserve execution history, and verify backups by readback. |
+
 ## What agents can discover today
 
 | Question | API and limits |

@@ -59,6 +59,11 @@ def decide(accounts, key, action):
             db.execute("DELETE FROM shared_chat_permissions WHERE account=? AND generation=? AND alias=? AND operation='write'",row)
             db.execute("UPDATE shared_chat_permissions SET operation='write',updated=unixepoch() WHERE id=?",(key,))
         return
+    if action == 'decline':
+        with closing(accounts.connect()) as db, db:
+            if db.execute("DELETE FROM shared_chat_permissions WHERE id=? AND state='pending'", (key,)).rowcount != 1:
+                raise ValueError('Request unavailable')
+        return
     before, after = transitions[action]
     with closing(accounts.connect()) as db, db:
         changed = db.execute('''UPDATE shared_chat_permissions SET state=?,updated=unixepoch()
@@ -93,6 +98,7 @@ def delegated_approvals(server, source, query, tr):
     count = 0
     with closing(server.accounts.connect()) as db:
         for target, label, _, generation, role in server.accounts.permission_targets(source):
+            role = role.split('_')[0]
             if role not in ('read','write'):
                 continue
             rows = db.execute("""SELECT label,operation,NULL,NULL FROM shared_chat_permissions
@@ -170,7 +176,7 @@ def panel(server, tr, selected='pending', base='?', query='', pending_only=False
     search = views.search('Search chat permissions',params,tr)
     content = ''.join(cards) or f'<p class="permission-empty">{tr(empty)}</p>'
     if popup:
-        for action in ('chat-access-approve','chat-access-decline','named-read-approve','named-read-standing','named-read-revoke'):
+        for action in ('chat-access-approve','chat-access-decline','named-read-decline','named-read-approve-chat','named-read-approve','named-read-standing','named-read-revoke'):
             content = content.replace(f'action="{action}"', f'action="{action}?inbox=1"')
         return content
     if pending_only:

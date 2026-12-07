@@ -1,4 +1,5 @@
 """Expose explicitly bound account tools through a single MCP catalog."""
+from contextvars import ContextVar
 from contextlib import closing
 from copy import deepcopy
 import json
@@ -80,6 +81,9 @@ class DiscoveryCatalog:
             raise ValueError('Discovery operation unavailable')
         return self.catalog.call_tool(name, {})
 
+
+# Server-only context scoped to a single verified paired dispatch.
+all_chats_binding = ContextVar('all_chats_binding', default=None)
 
 DELEGATED_READS = ('list_chats', 'search_messages', 'list_messages')
 
@@ -177,10 +181,16 @@ class CloudCatalog:
                     for row in value.get('accounts',[]))):
                 raise ValueError('Delegated operation unavailable')
 
-        authorize()
-        result = self.call_tool(self.name(target,op),payload)
-        if op in CHAT_READS:
-            authorize()
+            return next(row.get('chat_scope','approved') for row in value['accounts'] if row['account_ref']==target)
+
+        scope = authorize()
+        token = all_chats_binding.set((source,target,self.local_generations[source],self.local_generations[target]) if scope=='all' else None)
+        try:
+            result = self.call_tool(self.name(target,op),payload)
+        finally:
+            all_chats_binding.reset(token)
+        if op in CHAT_READS and authorize() != scope:
+            raise ValueError('Account permission changed')
         return self.permission_guidance(result,self.name(source+'_on_'+target,''),op,payload,target,True)
 
     def delegated_read(self, ref, op, args):

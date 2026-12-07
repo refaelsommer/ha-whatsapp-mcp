@@ -58,7 +58,7 @@ def request(accounts, ref, generation, alias, bounds):
 
 
 def decide(accounts,key,decision):
-    if decision not in ('approved','revoked','standing','stop'):
+    if decision not in ('approved','revoked','standing','stop','approve_chat','decline'):
         raise ValueError('Invalid decision')
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
@@ -73,8 +73,19 @@ def decide(accounts,key,decision):
         row = db.execute('SELECT r.state FROM named_read_requests r JOIN accounts a ON a.ref=r.account '
             'AND a.request_key=r.generation WHERE r.id=? AND r.expires>unixepoch() '
             'AND a.ref NOT IN (SELECT ref FROM deleting)',(key,)).fetchone()
-        if not row or row[0] not in (('pending',) if decision in ('approved','standing') else ('pending','approved')):
+        if not row or row[0] not in (('pending',) if decision in ('approved','standing','approve_chat','decline') else ('pending','approved')):
             raise ValueError('Request unavailable')
+        if decision == 'approve_chat':
+            db.execute("""INSERT INTO shared_chat_permissions(id,account,generation,alias,label,operation,state,updated)
+                SELECT id,account,generation,alias,label,'read','approved',unixepoch() FROM named_read_requests WHERE id=?
+                ON CONFLICT(account,generation,alias,operation) DO UPDATE SET state='approved',updated=unixepoch()""",(key,))
+            db.execute('DELETE FROM named_read_requests WHERE id=?',(key,))
+            audit(db,key,'approved_chat_read')
+            return
+        if decision == 'decline':
+            db.execute('DELETE FROM named_read_requests WHERE id=?',(key,))
+            audit(db,key,'declined')
+            return
         if decision=='standing':
             db.execute('INSERT OR REPLACE INTO named_read_standing SELECT account,generation,alias,label,'
                        'created-since,quota,id FROM named_read_requests WHERE id=?',(key,))
@@ -122,10 +133,10 @@ def panel(server, selected=None, query="", tr=str, account_ref=None):
         heading = (views.permission_heading(label,account,tr('Read recent messages'),'named-read-revoke',key,server.form_token,tr)
                    if state=='approved' else f'<h2>{escape(label)}</h2>')
         blocks.append(f'<article class="panel">{heading}<p>{escape(account)} · {escape(alias)}</p>'
-            f'<p>History from {utc(start)} through {utc(end)}. Expires {utc(expiry)}.</p>'
-            f'<p>{remaining} of {quota} messages available · {escape(state)}</p>'
-            +(button('approve','Approve once')+button('standing',f'Allow future reads for this chat · look back up to {created-start} seconds · {quota} messages per 24 hours') if state=='pending' else '')
-            +(button('revoke','Decline') if state=='pending' else '')+'</article>')
+            +(f'<p>History from {utc(start)} through {utc(end)}. Expires {utc(expiry)}.</p>' if state!='pending' else '')
+            +(f'<p>{remaining} of {quota} messages available · {escape(state)}</p>' if state!='pending' else f'<p>{tr("Standing read access")}</p>')
+            +(button('approve-chat',tr('Approve')) if state=='pending' else '')
+            +(button('decline',tr('Decline')) if state=='pending' else '')+'</article>')
     for key,account,label,lookback,quota in standing if selected != 'pending' else []:
         if not views.matches(query, account,label,'standing read',tr('Read recent messages')):
             continue

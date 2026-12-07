@@ -302,3 +302,7 @@ The shared library returned 25 definitions. All 25 carried Dot metadata and none
 ### 2026-12-07 Grok backup audit
 
 The shared library listed 37 records. Twelve Grok wrapper copies (the 11 migrated wrappers and the project relay) were present with empty local checkpoints and action lists. The separately keyed working records can hold their own saved checkpoints. At inspection the daily schedule had an uncertain action at checkpoint 2, and the schedule-change routine had an uncertain action at checkpoint 3. These were read-only observations; future restores must inspect the current records before using them.
+
+### Directional account permissions in 0.0.111
+
+Choose a directional grant under the requesting account’s **Access to other accounts**. **Read · All chats** covers named archive reads across the target account. **Write · Approved chats only** uses existing target permissions. **Write · All chats** includes account-wide reads and supported writes as the target account. For a named chat resolve its target alias, then use paired list_messages or write_approved_chat. Use the originating invocation to finish the reply. All-chat access has no consumable message quota. Per-call limits and native worker capability checks still apply. Existing grants retain approved-chat scope until the owner changes them. Declining a pending chat request removes it; approving adds it to Approved.

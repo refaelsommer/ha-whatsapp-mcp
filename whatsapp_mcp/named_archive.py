@@ -94,6 +94,9 @@ def query(db, args):
             rows.append(dict(chat_jid=jid,name=label[0] if label else None,count=count,
                              limited=scanned==args['limit'] and oldest>=args['since']))
         return sorted(rows,key=lambda row:-row['count'])
+    if args['operation'] == 'all_chat_ids':
+        return [jid for (jid,) in db.execute('SELECT jid FROM chats') if
+                re.fullmatch(r'[0-9]+(?:-[0-9]+)?@g\.us|[0-9]+@(?:lid|s\.whatsapp\.net)',jid)]
     if args['operation'] == 'list_approved':
         allowed = args['permitted_jids']
         if not allowed:

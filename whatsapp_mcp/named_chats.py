@@ -15,7 +15,7 @@ import legacy_permissions
 import read_requests
 import chat_permissions
 from accounts import SLOTS
-from cloud_catalog import AccountEndpoint
+from cloud_catalog import AccountEndpoint, all_chats_binding
 
 RANK = 'rank_outgoing_chats'
 RANK_SCHEMA = dict(since=dict(type='integer',minimum=0),until=dict(type='integer',minimum=1))
@@ -106,12 +106,20 @@ def bind(endpoint, profile, approvals, workers=None):
                 ['alias','text'], dict(alias=alias_field,text=dict(type='string',minLength=1,maxLength=4096),
                                      reply_to=dict(type='string',minLength=1,maxLength=128))))
 
+    def all_access(db, generation, write=False):
+        pair = all_chats_binding.get()
+        if not pair or pair[1] != ref or pair[3] != generation:
+            return False
+        row = db.execute("SELECT role FROM account_permissions WHERE source=? AND target=? AND chat_scope='all'",pair[2:]).fetchone()
+        return bool(row and (not write or row[0]=='write'))
+
     def shared_call(name,args,generation, text_roles=('write','send_text')):
         alias = args.get('alias')
         if not isinstance(alias,str) or not re.fullmatch(ALIAS,alias):
             raise ValueError('Invalid chat alias')
         binding = (ref,generation,alias)
         with closing(accounts.connect()) as db:
+            broad_write = all_access(db,generation,True)
             row = db.execute('SELECT n.jid,l.label FROM named_aliases n JOIN named_read_labels l USING(account,generation,alias) '
                              'WHERE n.account=? AND n.generation=? AND n.alias=?',binding).fetchone()
         if not row or chat_alias(generation,row[0]) != alias:
@@ -132,20 +140,26 @@ def bind(endpoint, profile, approvals, workers=None):
             op, fields = args.get('operation'), args.get('arguments')
             if (set(args)!={'alias','operation','arguments'} or not isinstance(op,str) or op not in writes
                     or not isinstance(fields,dict) or set(fields).intersection({'alias','account','account_ref','chat_jid','recipient','path'})
-                    or jid not in profile.get('send_recipients',[])):
+                    or (not broad_write and jid not in profile.get('send_recipients',[]))):
                 raise ValueError('Invalid shared write')
             if op == 'send_message':
                 return shared_call(send_tool,dict(fields,alias=alias),generation,('write',))
             with workers.lock, closing(accounts.connect()) as db, db:
                 db.execute('BEGIN IMMEDIATE')
                 if (accounts.generation(ref)!=generation or ref in accounts.deleting()
-                        or chat_permissions.state(db,binding,'write')!='approved'):
+                        or (not all_access(db,generation,True) and chat_permissions.state(db,binding,'write')!='approved')):
                     raise ValueError('Shared Write permission required')
                 payload = {**fields,targets[op]:jid}
                 if op == 'forward_message' and fields.get('from_chat_jid') != jid:
                     source = fields.get('from_chat_jid')
                     if not isinstance(source,str) or chat_permissions.state(db,(ref,generation,chat_alias(generation,source)),'read') != 'approved':
                         raise ValueError('Source chat requires independent read permission')
+                if all_access(db,generation,True) and op in ('react','edit_message','delete_message'):
+                    worker = workers.running.get(ref)
+                    if worker is None or worker.process.poll() is not None:
+                        raise ValueError('Account unavailable')
+                    from codex_sends import WorkerTextClient
+                    return WorkerTextClient(ref,worker.token).request('tools/call',dict(name=op,arguments=payload))
                 if op == 'react' and ref=='person-a':
                     if (set(fields)!={'message_id','emoji'} or not isinstance(fields['message_id'],str)
                             or not 1<=len(fields['message_id'])<=128 or not isinstance(fields['emoji'],str)
@@ -158,18 +172,18 @@ def bind(endpoint, profile, approvals, workers=None):
                     return WorkerTextClient(ref,worker.token).request('tools/call',dict(name=op,arguments=payload))
                 return endpoint.call_tool(op,payload)
         if (set(args)-{'alias','text','reply_to'} or not isinstance(args.get('text'),str)
-                or not args['text'].strip() or len(args['text'])>4096 or jid not in profile.get('send_recipients',[])
+                or not args['text'].strip() or len(args['text'])>4096 or (not broad_write and jid not in profile.get('send_recipients',[]))
                 or ('reply_to' in args and (not isinstance(args['reply_to'],str) or not 1<=len(args['reply_to'])<=128))):
             raise ValueError('Invalid shared text send')
         with workers.lock, closing(accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
             if (accounts.generation(ref)!=generation or ref in accounts.deleting()
-                    or not any(chat_permissions.state(db,binding,role)=='approved' for role in text_roles)):
+                    or (not all_access(db,generation,True) and not any(chat_permissions.state(db,binding,role)=='approved' for role in text_roles))):
                 raise ValueError('Shared text permission required')
             send = {k:v for k,v in args.items() if k!='alias'}
             send['recipient'] = jid
             base_sends = [g for g in json.loads(profile['policy'])['grants'] if g['tool']=='send_message']
-            if ref != 'person-a' or any(jid in g.get('arguments',{}).get('recipient',[]) for g in base_sends):
+            if not all_access(db,generation,True) and (ref != 'person-a' or any(jid in g.get('arguments',{}).get('recipient',[]) for g in base_sends)):
                 return endpoint.call_tool('send_message',send)
             from codex_sends import WorkerTextClient
             worker = workers.running.get(ref)
@@ -202,20 +216,27 @@ def bind(endpoint, profile, approvals, workers=None):
             elif (set(args) - {'query', 'limit'} or not isinstance(query, str) or len(query) > 256
                     or type(limit) is not int or not 1 <= limit <= 50):
                 return result(dict(error_code='INVALID_ARGUMENT'), True)
-            sources = [g for g in json.loads(profile['policy'])['grants'] if g['tool'] == 'list_messages']
-            if len(sources) != 1:
-                return result(dict(error_code='READ_NOT_GRANTED'), True)
-            source = sources[0]
-            scope = source.get('arguments', {})
-            if source.get('argument_scope') != 'constrained' or set(scope) != {'chat_jid', 'limit'}:
-                return result(dict(error_code='READ_NOT_GRANTED'), True)
-            start, end = (datetime.fromisoformat(source[k].replace('Z', '+00:00')).timestamp()
-                          for k in ('starts_at', 'expires_at'))
-            if not start <= time.time() < end:
-                return result(dict(error_code='READ_NOT_GRANTED'), True)
             with closing(accounts.connect()) as db:
-                permitted_chats = [jid for jid in scope['chat_jid'] if not legacy_permissions.blocked(
-                    db,ref,generation,'list_messages','chat_jid',jid)]
+                broad = all_access(db,generation)
+            if broad:
+                permitted_chats = archive(dict(operation='all_chat_ids'))
+                end = float('inf')
+                scope = {'limit':[500]}
+            else:
+                sources = [g for g in json.loads(profile['policy'])['grants'] if g['tool'] == 'list_messages']
+                if len(sources) != 1:
+                    return result(dict(error_code='READ_NOT_GRANTED'), True)
+                source = sources[0]
+                scope = source.get('arguments', {})
+                if source.get('argument_scope') != 'constrained' or set(scope) != {'chat_jid', 'limit'}:
+                    return result(dict(error_code='READ_NOT_GRANTED'), True)
+                start, end = (datetime.fromisoformat(source[k].replace('Z', '+00:00')).timestamp()
+                              for k in ('starts_at', 'expires_at'))
+                if not start <= time.time() < end:
+                    return result(dict(error_code='READ_NOT_GRANTED'), True)
+                with closing(accounts.connect()) as db:
+                    permitted_chats = [jid for jid in scope['chat_jid'] if not legacy_permissions.blocked(
+                        db,ref,generation,'list_messages','chat_jid',jid)]
             if name == RANK:
                 limits = [n for n in scope['limit'] if type(n) is int and 1 <= n <= 500]
                 if not limits:
@@ -306,6 +327,11 @@ def bind(endpoint, profile, approvals, workers=None):
                 grant = None
             dynamic = read_requests.active(db,ref,generation,alias)
             standing = shared and chat_permissions.state(db,(ref,generation,alias),'read') == 'approved'
+            broad_read = all_access(db,generation)
+        if broad_read:
+            grant = dict(since=0,until=int(time.time()),expires_at=int(time.time())+60,max_messages=500)
+            dynamic = None
+            standing = False
         if standing:
             now = int(time.time())
             grant = dict(since=now-86400,until=now,expires_at=now+60,max_messages=20)
@@ -322,7 +348,7 @@ def bind(endpoint, profile, approvals, workers=None):
         messages=archive(dict(operation='read',jid=row[0],since=grant['since'],until=grant['until'],limit=limit))
         if not current() or time.time()>=grant['expires_at']:
             return result(dict(error_code='READ_NOT_GRANTED'),True)
-        if not standing and not dynamic:
+        if not broad_read and not standing and not dynamic:
             with closing(accounts.connect()) as db:
                 if legacy_permissions.blocked(db,ref,generation,"named archive read","alias",alias):
                     return result(dict(error_code='READ_NOT_GRANTED'),True)

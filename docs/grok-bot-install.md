@@ -171,3 +171,7 @@ An explicit question identifies the requested read. If ordinary paired access is
 ### Reading another account with its existing chat access
 
 Use the paired equivalent of the target account’s ordinary read operation first, with the requested message count and the current invocation’s four outer fields. A named-read status describes only the named grant. Its absence or one-message quota does not establish that the ordinary route is limited to one. Use a chat reference accepted by the ordinary route and verify its identity before reading. If the ordinary route denies the read, follow its permission guidance. For a missing cross-account permission, request the standing operation matching the task. Never split requests to evade a quota. Finish in the originating chat.
+
+### Directional account permissions in 0.0.111
+
+Choose a directional grant under the requesting account’s **Access to other accounts**. **Read · All chats** covers named archive reads across the target account. **Write · Approved chats only** uses existing target permissions. **Write · All chats** includes account-wide reads and supported writes as the target account. For a named chat resolve its target alias, then use paired list_messages or write_approved_chat. Use the originating invocation to finish the reply. All-chat access has no consumable message quota. Per-call limits and native worker capability checks still apply. Existing grants retain approved-chat scope until the owner changes them. Declining a pending chat request removes it; approving adds it to Approved.

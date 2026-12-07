@@ -6,6 +6,8 @@ from urllib.parse import parse_qs, urlencode
 import sqlite3
 
 HE = {
+    'Read · All chats':'קריאה · כל הצ׳אטים', 'Write · Approved chats only':'כתיבה · צ׳אטים מאושרים בלבד',
+    'Write · All chats':'כתיבה · כל הצ׳אטים', 'Read · Approved chats only':'קריאה · צ׳אטים מאושרים בלבד',
     "Access through":"גישה דרך", "Messages remaining":"הודעות שנותרו", "Manage in target account":"ניהול בחשבון היעד",
     'Revoke the saved webhook before replacing it.':'כדי להחליף את החיבור יש לבטל אותו תחילה.',
     'Accepted and active':'התקבל ופעיל','Webhook configured':'החיבור הוגדר','Webhook saved · inactive':'החיבור נשמר ואינו פעיל',

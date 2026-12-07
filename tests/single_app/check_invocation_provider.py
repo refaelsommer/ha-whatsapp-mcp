@@ -238,7 +238,7 @@ class InvocationProviderTests(unittest.TestCase):
                     return catalog.call_tool('person_a__account_permissions',read)['structuredContent']['accounts']
                 for role in ('none','read','write','none'):
                     accounts.set_permission(ref,other,'generation','second-generation',role)
-                    self.assertEqual(read_roles(),[dict(account_ref=other,display_name='Second',granted=role!='none',role=role)])
+                    self.assertEqual(read_roles(),[dict(account_ref=other,display_name='Second',granted=role!='none',role=role,chat_scope='approved')])
                 with self.assertRaises(ValueError):
                     catalog.call_tool('person_a__account_permissions',dict(read,executor_token='z'*40))
                 final = dict(args,epoch=start['epoch'],text='🤖 Final',checkpoint_revision=0,checkpoint={'source':'source'})

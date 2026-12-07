@@ -1,3 +1,7 @@
+## 0.0.111
+
+Choose a directional grant under the requesting account’s **Access to other accounts**. **Read · All chats** covers named archive reads across the target account. **Write · Approved chats only** uses existing target permissions. **Write · All chats** includes account-wide reads and supported writes as the target account. For a named chat resolve its target alias, then use paired list_messages or write_approved_chat. Use the originating invocation to finish the reply. All-chat access has no consumable message quota. Per-call limits and native worker capability checks still apply. Existing grants retain approved-chat scope until the owner changes them. Declining a pending chat request removes it; approving adds it to Approved.
+
 ## 0.0.110
 
 Show eligible target-account chat approvals in the requesting account’s Approved tab.

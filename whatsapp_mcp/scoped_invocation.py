@@ -210,13 +210,13 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
                 if not active or participant_source:
                     raise ValueError('Active requesting account required')
                 rows = db.execute("""
-                    SELECT t.ref,t.name,coalesce(p.role,'none') FROM accounts t
+                    SELECT t.ref,t.name,coalesce(p.role,'none'),coalesce(p.chat_scope,'approved') FROM accounts t
                     LEFT JOIN account_permissions p ON p.source=? AND p.target=t.request_key
                     WHERE t.ref<>? AND t.ref NOT IN (SELECT ref FROM deleting) ORDER BY t.ref
                 """, (generation,ref))
                 value = dict(requesting_account=ref, accounts=[
-                    dict(account_ref=other, display_name=label, granted=role!='none', role=role)
-                    for other,label,role in rows])
+                    dict(account_ref=other, display_name=label, granted=role!='none', role=role,chat_scope=scope)
+                    for other,label,role,scope in rows])
             return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
         if name == FINISH:
             if ('cancel' in args) == ('text' in args):

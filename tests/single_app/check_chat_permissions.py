@@ -70,6 +70,43 @@ class SharedPermissions(unittest.TestCase):
             grants.decide(accounts,key,'revoke')
             self.assertEqual(grants.invocation_write_bindings(accounts,ref,profile),{})
 
+    def test_all_chats_is_directional_and_revocable(self):
+        from cloud_catalog import CloudCatalog
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            accounts = Accounts(root)
+            a,b = accounts.add('A','a'),accounts.add('B','b')
+            grants.initialize(accounts)
+            def permissions(op,args):
+                choice = accounts.permission_targets(a)[0][-1]
+                return {'structuredContent':{'requesting_account':a,'accounts':[{
+                    'account_ref':b,'granted':choice!='none','role':choice.split('_')[0],
+                    'chat_scope':'all' if choice.endswith('_all') else 'approved'}]}}
+            worker = SimpleNamespace(token='fixture',process=SimpleNamespace(poll=lambda:None))
+            profile = dict(token='fixture',send_recipients=[],policy='{"grants":[]}')
+            endpoint = bind(AccountEndpoint(b,{RESOLVE,STATUS,'list_messages','send_message'},lambda:[],Mock()),
+                profile,SimpleNamespace(root=root,accounts=accounts),SimpleNamespace(lock=RLock(),running={b:worker}))
+            catalog = CloudCatalog([AccountEndpoint(a,{'account_permissions'},lambda:[],permissions),endpoint],accounts,[a,b])
+            def paired(op,**args):
+                return catalog.call_tool('person_a_on_person_b__'+op,dict(chat_jid='origin',message_id='src',
+                    executor_token='x'*40,epoch=1,target_arguments=args))
+            accounts.set_permission(a,b,'a','b','read_all')
+            with patch('named_chats.subprocess.run',return_value=SimpleNamespace(returncode=0,stdout='["1@g.us"]')):
+                alias = paired(RESOLVE,name='Example')['structuredContent']['alias']
+            self.assertFalse(paired(STATUS,alias=alias)['isError'])
+            self.assertTrue(endpoint.call_tool(STATUS,{'alias':alias})['isError'])
+            with self.assertRaises(ValueError):
+                paired('send_approved_chat_text',alias=alias,text='example')
+            accounts.set_permission(a,b,'a','b','write_all')
+            with patch('codex_sends.WorkerTextClient.request',return_value={'receipt':'fixture'}) as send:
+                self.assertEqual(paired('send_approved_chat_text',alias=alias,text='example'),{'receipt':'fixture'})
+                send.assert_called_once()
+            accounts.set_permission(a,b,'a','b','write')
+            self.assertTrue(paired(STATUS,alias=alias)['isError'])
+            accounts.set_permission(a,b,'a','b','none')
+            with self.assertRaises(ValueError):
+                paired(STATUS,alias=alias)
+
     def test_shared_grant_lifecycle(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
@@ -99,12 +136,13 @@ class SharedPermissions(unittest.TestCase):
                 keys = dict(db.execute('SELECT operation,id FROM shared_chat_permissions'))
             grants.decide(accounts,keys['read'],'approve')
             grants.decide(accounts,keys['send_text'],'decline')
-            self.assertEqual(request(),{'read':'approved','send_text':'declined'})
+            self.assertEqual(request(),{'read':'approved','send_text':'pending'})
             self.assertEqual(call(STATUS,alias=alias)['structuredContent']['max_messages'],20)
             with patch('codex_sends.WorkerTextClient.request',return_value={'receipt':'fixture'}) as send:
                 with self.assertRaises(ValueError):
                     call('send_approved_chat_text',alias=alias,text='example')
-                grants.decide(accounts,keys['send_text'],'reconsider')
+                with closing(accounts.connect()) as db:
+                    keys['send_text'] = db.execute("SELECT id FROM shared_chat_permissions WHERE operation='send_text'").fetchone()[0]
                 grants.decide(accounts,keys['send_text'],'approve')
                 self.assertEqual(call('send_approved_chat_text',alias=alias,text='example'),{'receipt':'fixture'})
                 grants.decide(accounts,keys['send_text'],'revoke')

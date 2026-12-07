@@ -29,6 +29,9 @@ class Accounts:
                        "role TEXT NOT NULL CHECK(role IN ('read','write')), "
                        "PRIMARY KEY(source,target), CHECK(source<>target))")
 
+            if 'chat_scope' not in {r[1] for r in db.execute('PRAGMA table_info(account_permissions)')}:
+                db.execute("ALTER TABLE account_permissions ADD COLUMN chat_scope TEXT NOT NULL DEFAULT 'approved' CHECK(chat_scope IN ('all','approved'))")
+
             db.execute("""CREATE TABLE IF NOT EXISTS invocation_participants (
                 id TEXT PRIMARY KEY, generation TEXT NOT NULL REFERENCES accounts(request_key) ON DELETE CASCADE,
                 chat TEXT NOT NULL, participant TEXT NOT NULL, group_name TEXT NOT NULL,
@@ -88,7 +91,7 @@ class Accounts:
     def permission_targets(self, ref):
         with closing(self.connect()) as db:
             return db.execute("""
-                SELECT t.ref,t.name,s.request_key,t.request_key,coalesce(p.role,'none')
+                SELECT t.ref,t.name,s.request_key,t.request_key,CASE WHEN p.chat_scope='all' THEN p.role || '_all' ELSE coalesce(p.role,'none') END
                 FROM accounts s JOIN accounts t ON t.ref<>s.ref
                 LEFT JOIN account_permissions p ON p.source=s.request_key AND p.target=t.request_key
                 WHERE s.ref=? AND s.ref NOT IN (SELECT ref FROM deleting)
@@ -96,7 +99,7 @@ class Accounts:
             """, (ref,)).fetchall()
 
     def set_permission(self, ref, target, generation, target_generation, role):
-        if ref == target or role not in ('none','read','write'):
+        if ref == target or role not in ('none','read','write','read_all','write_all'):
             raise ValueError('Invalid permission')
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
@@ -108,9 +111,9 @@ class Accounts:
                 db.execute('DELETE FROM account_permissions WHERE source=? AND target=?',
                            (generation,target_generation))
             else:
-                db.execute('INSERT INTO account_permissions VALUES (?,?,?) '
-                           'ON CONFLICT(source,target) DO UPDATE SET role=excluded.role',
-                           (generation,target_generation,role))
+                db.execute('INSERT INTO account_permissions(source,target,role,chat_scope) VALUES (?,?,?,?) '
+                           'ON CONFLICT(source,target) DO UPDATE SET role=excluded.role,chat_scope=excluded.chat_scope',
+                           (generation,target_generation,role.split('_')[0],'all' if role.endswith('_all') else 'approved'))
 
     def generation(self, ref):
         with closing(self.connect()) as db:

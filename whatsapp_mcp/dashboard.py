@@ -114,12 +114,15 @@ class Handler(BaseHTTPRequestHandler):
         rows = []
         grants = []
         for target, label, source_key, target_key, role in self.server.accounts.permission_targets(ref):
-            if role in ('read','write'):
-                grants.append(f'<li><bdi>{escape(label)}</bdi><span class="state">{tr(role.title())}</span></li>')
+            choices = {'none':'No access','read_all':'Read · All chats','write':'Write · Approved chats only','write_all':'Write · All chats'}
+            if role == 'read':
+                choices['read'] = 'Read · Approved chats only'
+            if role != 'none':
+                grants.append(f'<li><bdi>{escape(label)}</bdi><span class="state">{tr(choices[role])}</span></li>')
             options = ''.join(
                 f'<label><input type="radio" name="role" value="{value}"'
                 f'{" checked" if role == value else ""}> {tr(title)}</label>'
-                for value, title in [('none','No access'),('read','Read'),('write','Write')])
+                for value, title in choices.items())
             rows.append(f'<form method="post" action="../permissions/{ref}/{target}"><fieldset>'
                         f'<legend>{escape(label)}</legend>{options}'
                         f'<input type="hidden" name="source" value="{escape(source_key, quote=True)}">'
@@ -134,7 +137,7 @@ class Handler(BaseHTTPRequestHandler):
                 f'<div popover id="permissions" role="dialog" aria-labelledby="permission-title">'
                 f'<h2 id="permission-title">{escape(name)} · {tr("Account permissions")}</h2>'
                 f'<p>{tr("Read allows lookup. Write also allows sending and deleting as the selected account.")}</p>'
-                f'<p>{tr("Saved for future delegated access. Agent access is not active yet.")}</p>'
+
                 + (''.join(rows) or tr("No other accounts.")) +
                 f'<button popovertarget="permissions" popovertargetaction="hide">{tr("Close")}</button></div></section>')
 
@@ -354,7 +357,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
 
     def do_POST(self):
         from_inbox = self.path in {f'/{action}?inbox=1' for action in (
-            'chat-access-approve','chat-access-decline','named-read-approve','named-read-standing','named-read-revoke')}
+            'chat-access-approve','chat-access-decline','named-read-decline','named-read-approve-chat','named-read-approve','named-read-standing','named-read-revoke')}
         path, _, query = self.path.partition('?')
         account_ref = parse_qs(query).get('account',[''])[0]
         view = parse_qs(query).get('view',['pending'])[0]
@@ -369,7 +372,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         signals = self.path.startswith('/signals/')
         backup = self.path.startswith("/backup-delete/")
         permissions = self.path.startswith('/permissions/')
-        if not permissions and not backup and self.path not in ('/responder-revoke','/responder','/accounts','/revoke-invoker','/confirm-invoker','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
+        if not permissions and not backup and self.path not in ('/responder-revoke','/responder','/accounts','/revoke-invoker','/confirm-invoker','/named-read-decline','/named-read-approve-chat','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
             return self.reply(404, 'Unknown operation')
         try:
             size = int(self.headers.get('Content-Length', '0'))
@@ -416,14 +419,14 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 self.send_header('Location','./?home=1' if from_inbox else account_return or 'dot?tab=reads')
                 self.end_headers()
                 return
-            if self.path in ('/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop'):
+            if self.path in ('/named-read-decline','/named-read-approve-chat','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop'):
                 import read_requests
                 if (set(form) != {'token','grant'} or any(len(v)!=1 for v in form.values())
                         or not hmac.compare_digest(form['token'][0].encode(),self.server.form_token.encode())):
                     return self.reply(403,'Invalid approval request')
                 try:
                     read_requests.decide(self.server.accounts,form['grant'][0],
-                        {'approve':'approved','revoke':'revoked','standing':'standing','stop':'stop'}[self.path.split('-')[-1]])
+                        {'decline':'decline','chat':'approve_chat','approve':'approved','revoke':'revoked','standing':'standing','stop':'stop'}[self.path.split('-')[-1]])
                 except ValueError:
                     return self.reply(409,'Request unavailable')
                 self.send_response(303)

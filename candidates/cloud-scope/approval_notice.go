@@ -61,28 +61,40 @@ func startApprovalNotices(backend WhatsApp, st *store.Store, opts Options) error
 				defer cancel()
 				m, err := st.MessageByID(ctx, in.Chat, in.Source)
 				now := time.Now().Unix()
-				if err != nil || !m.FromMe || m.Deleted || m.Forwarded || m.ChatJID != in.Chat || m.MessageID != in.Source || m.ExpiresAt > 0 && m.ExpiresAt <= now {
+				if err != nil || m.Deleted || m.ChatJID != in.Chat || m.MessageID != in.Source || m.ExpiresAt > 0 && m.ExpiresAt <= now {
 					return
 				}
-				ts := m.Timestamp
-				if in.Kind == "edit" {
-					ts = m.EditedAt
-				} else if in.Kind != "new" || m.EditedAt != 0 {
-					return
-				}
-				if ts != in.Stamp || ts > now || now-ts > 600 || strings.HasPrefix(strings.TrimSpace(m.Text), "🤖") || strings.Contains(strings.ToLower(m.Text), "codex-dot-test") {
-					return
-				}
-				matched := false
-				for _, n := range strings.Split(os.Getenv("HA_DOT_INVOCATION_NAMES"), ",") {
-					n = strings.TrimSpace(n)
-					if n != "" && strings.Contains(strings.ToLower(m.Text), strings.ToLower(n)) {
-						matched = true
-						break
+				if in.Kind == "reaction" {
+					witness, ok := backend.(interface {
+						HasOwnerInvocationReaction(string, string, int64) bool
+					})
+					if !ok || !witness.HasOwnerInvocationReaction(in.Chat, in.Source, in.Stamp) {
+						return
 					}
-				}
-				if !matched {
-					return
+				} else {
+					if !m.FromMe || m.Forwarded {
+						return
+					}
+					ts := m.Timestamp
+					if in.Kind == "edit" {
+						ts = m.EditedAt
+					} else if in.Kind != "new" || m.EditedAt != 0 {
+						return
+					}
+					if ts != in.Stamp || ts > now || now-ts > 600 || strings.HasPrefix(strings.TrimSpace(m.Text), "🤖") || strings.Contains(strings.ToLower(m.Text), "codex-dot-test") {
+						return
+					}
+					matched := false
+					for _, n := range strings.Split(os.Getenv("HA_DOT_INVOCATION_NAMES"), ",") {
+						n = strings.TrimSpace(n)
+						if n != "" && strings.Contains(strings.ToLower(m.Text), strings.ToLower(n)) {
+							matched = true
+							break
+						}
+					}
+					if !matched {
+						return
+					}
 				}
 				optsForSource := opts
 				optsForSource.AllowRecipients = []string{in.Chat}

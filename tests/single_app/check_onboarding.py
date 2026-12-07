@@ -71,6 +71,14 @@ with tempfile.TemporaryDirectory() as tmp:
         assert 'class="approval-count">1' in request('GET','/')[2]
         approved = request('GET','/setup/person-c?list=permissions&view=approved')[2]
         assert 'Approved (1)' in approved and 'Fixture chat' in approved and 'Other account chat' not in approved
+        with registry.connect() as db:
+            target_key = db.execute("SELECT id FROM shared_chat_permissions WHERE account=?",(other,)).fetchone()[0]
+        chat_permissions.decide(registry,target_key,'approve')
+        for role,visible in [('read',False),('write',True),('none',False)]:
+            registry.set_permission('person-c',other,registry.generation('person-c'),registry.generation(other),role)
+            page = request('GET','/setup/person-c?list=permissions&view=approved')[2]
+            assert ('Other account chat' in page) == visible
+            assert ('Manage in target account' in page) == visible
         registry.begin_delete(other,registry.generation(other))
         registry.finish_delete(other)
         assert 'href="dot"' in request('GET','/')[2]

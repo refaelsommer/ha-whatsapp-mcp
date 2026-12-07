@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert 'approval-count">2' in global_bell and 'Other account chat' in global_bell and 'Fixture chat' in global_bell
         inbox = request('GET','/approvals')[2]
         assert 'Fixture chat' in inbox and 'action="chat-access-approve"' in inbox
-        grant = re.search(r'name="grant" value="([^"]+)"',inbox)[1]
+        grant = re.search(r'name="grant" value="([^"]+)"',scoped)[1]
         assert request('POST','/chat-access-approve',urlencode(dict(token=server.form_token,grant=grant)))[0]==303
         assert 'class="approval-count">1' in request('GET','/')[2]
         approved = request('GET','/setup/person-c?list=permissions&view=approved')[2]
@@ -79,6 +79,17 @@ with tempfile.TemporaryDirectory() as tmp:
             page = request('GET','/setup/person-c?list=permissions&view=approved')[2]
             assert ('Other account chat' in page) == visible
             assert ('Manage in target account' in page) == visible
+        chat_permissions.request(registry,(*binding[:2],'CHAT_WIDE'),'Wide fixture',['read'])
+        scoped = request('GET','/setup/person-c?list=permissions')[2]
+        assert 'Grant read access to all chats' in scoped and '../chat-access-approve-all?' in scoped
+        with registry.connect() as db:
+            key = db.execute("SELECT id FROM shared_chat_permissions WHERE alias='CHAT_WIDE'").fetchone()[0]
+        assert request('POST','/chat-access-approve-all?inbox=1',urlencode(dict(token=server.form_token,grant=key)))[0]==303
+        scoped = request('GET','/setup/person-c?list=permissions')[2]
+        assert 'Revoke all-chat access' in scoped and 'Confirm revocation' in scoped
+        assert request('POST','/account-chat-access',urlencode(dict(token=server.form_token,
+            ref='person-c',generation=binding[1],role='individual')))[0]==303
+        assert 'Revoke all-chat access' not in request('GET','/setup/person-c?list=permissions')[2]
         registry.begin_delete(other,registry.generation(other))
         registry.finish_delete(other)
         assert 'href="dot"' in request('GET','/')[2]

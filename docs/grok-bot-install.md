@@ -165,3 +165,5 @@ For an exact cross-account match, keep the reply in the original invocation chat
 | Paired request tool missing, rejected, or unavailable | Identify the tool and report that a pending request could not be confirmed. Never direct the owner to look for a confirmed bell item in this case. |
 
 Verify changes to the native responder by reading back its instructions, then update and read back its separate Grok backup copy. Report cloud tool discovery separately from a successful permission request.
+
+An explicit question about the latest message in an identified chat is already a request to read it. After verifying the account and chat, use the paired bounded request tool for that one-off task when available. Set the quota to one, compute the UTC bounds within HA limits, and explain the selected window if relevant. Reserve standing access for an explicit standing-access request. Ask for the name again only if the identity is ambiguous. The owner approves in HA after a confirmed pending result.

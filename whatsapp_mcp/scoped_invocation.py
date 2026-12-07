@@ -137,8 +137,6 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
             verified = archive_query(request)
             if response.get('isError') and not verified.get('deleted'):
                 return {'verified': False}
-            if delegated:
-                verified['later_message'] = True  # Always quote the group participant's source.
             return verified
         return event, verify
 

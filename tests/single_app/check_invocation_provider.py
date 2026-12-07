@@ -262,7 +262,7 @@ class InvocationProviderTests(unittest.TestCase):
             self.assertEqual([{k:v for k,v in r.items() if k not in ('proof','expires')} for r in reactions], [dict(chat_jid=chat, message_id='source', emoji=emoji)
                                          for emoji in ('🤔', '✅')])
             sends = [c.args[1] for c in send.call_args_list if c.args[0]=='send_message']
-            self.assertEqual(sends,[dict(recipient=chat,text='🤖 Final',reply_to='source')])
+            self.assertEqual(sends,[dict(recipient=chat,text='🤖 Final')])
 
     def test_denied_uncertain_and_foreign_receipts(self):
         self.endpoint.allowed_tools.remove('edit_message')

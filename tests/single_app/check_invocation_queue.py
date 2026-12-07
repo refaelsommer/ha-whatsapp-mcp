@@ -54,7 +54,7 @@ class ConcurrentRequests(unittest.TestCase):
                 p.endpoint.ref=ref
                 def send(chat,text,quote):
                     sends.append((ref,chat,quote))
-                    return 'receipt-'+quote
+                    return 'receipt-'+text
                 p.send.side_effect=send
                 return p
             sessions={ref:InvocationSession(lib,provider(ref)) for ref in (a,b)}
@@ -84,8 +84,8 @@ class ConcurrentRequests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 start(1)
             def finish(i,token):
-                return sessions[events[i][0]].finish(*target(i),token,starts[i]['epoch'],'🤖 Answer',
-                    starts[i]['checkpoint_revision'],dict(answered=events[i][2]),verify)
+                return sessions[events[i][0]].finish(*target(i),token,starts[i]['epoch'],'🤖 '+events[i][2],
+                    starts[i]['checkpoint_revision'],dict(answered=events[i][2]),lambda:dict(verified=True,later_message=i==0))
             with self.assertRaises(ValueError):
                 finish(2,'0'*32)
             for i in (3,2,0,1):
@@ -93,9 +93,9 @@ class ConcurrentRequests(unittest.TestCase):
                     starts[i]=start(i)
                     self.assertEqual(starts[i]['checkpoint'],dict(answered='first'))
                 for _ in range(2):
-                    self.assertEqual(finish(i,str(i)*32)['receipt'],'receipt-'+events[i][2])
+                    self.assertEqual(finish(i,str(i)*32)['receipt'],'receipt-🤖 '+events[i][2])
                 lib.call('automation_lease',dict(key=key,operation='release',epoch=starts[i]['epoch'],executor_token=str(i)*32))
-            self.assertEqual(sends,[events[i] for i in (3,2,0,1)])
+            self.assertEqual(sends,[(events[i][0],events[i][1],events[i][2] if i==0 else None) for i in (3,2,0,1)])
 
     def test_expired_preparation_recovery_excludes_inflight_and_current(self):
         with TemporaryDirectory() as root:
@@ -164,7 +164,7 @@ class ConcurrentRequests(unittest.TestCase):
                 session=InvocationSession(library,InvocationProvider(endpoint))
                 source='msg'+str(i)
                 target=(key,generation,chat,source)
-                verify=lambda: dict(verified=True,later_message=False)
+                verify=lambda: dict(verified=True,later_message=True)
                 start=session.start(*target,('new',stamp),token,0,'en',False,True,verify)
                 for _ in range(2):
                     result=session.finish(*target,token,start['epoch'],'🤖 Hello',n,{'i':n},verify)

@@ -1,3 +1,7 @@
+## 0.0.120
+
+Final invocation answers quote their source when another visible message intervenes or ordering is unknown.
+
 ## 0.0.119
 
 Group metadata is available through paired read routes within the target endpoint’s scope. Legacy delegated reads also require an explicitly granted role.

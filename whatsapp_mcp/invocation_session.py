@@ -120,10 +120,9 @@ class InvocationSession:
         parallel = runtime != key
         epoch = result['lease']['epoch']
         with closing(self.library.accounts.connect()) as db, db:
-            quote = source_id if parallel or quote_required or verified['later_message'] else None
             inserted = result['may_execute'] and db.execute(
-                "INSERT OR IGNORE INTO invocation_delivery(action,automation,epoch,state,quote) VALUES(?,?,?,'starting',?)",
-                (action,runtime,epoch,quote)).rowcount
+                "INSERT OR IGNORE INTO invocation_delivery(action,automation,epoch,state) VALUES(?,?,?,'starting')",
+                (action,runtime,epoch)).rowcount
             if not inserted:
                 row = db.execute('SELECT state,ack FROM invocation_delivery WHERE action=? AND automation=? AND epoch=?',
                                  (action,runtime,epoch)).fetchone()
@@ -204,11 +203,11 @@ class InvocationSession:
             action = fenced_action(db,self.ref,generation,chat,source_id,token,epoch)
             runtime = self.library.delivery_key(db,key,action)
             self.library.state.call(db,'automation_lease',runtime,dict(operation='renew',executor_token=token,epoch=epoch),None)
-            row = db.execute('SELECT state,ack,quote,final_hash,receipt FROM invocation_delivery '
+            row = db.execute('SELECT state,ack,final_hash,receipt FROM invocation_delivery '
                              'WHERE action=? AND automation=? AND epoch=?',(action,runtime,epoch)).fetchone()
             if verified.get('deleted'):
                 return self.cancel_obsolete(db,runtime,chat,action,token,epoch)
-            if not row or row[0] not in ('preparing','confirmed') or row[3] not in (None,fingerprint):
+            if not row or row[0] not in ('preparing','confirmed') or row[2] not in (None,fingerprint):
                 raise ValueError('Invocation unavailable or requires reconciliation')
             if (row[0]=='preparing' and event is not None and
                     action != invocation_action_key(self.ref,generation,chat,source_id,event)):
@@ -221,7 +220,7 @@ class InvocationSession:
                 current, = db.execute('SELECT revision FROM automation_runtime WHERE key=?',(runtime,)).fetchone()
                 if checkpoint_revision != current:
                     raise ValueError('Use checkpoint_revision returned by invocation_start')
-            state, ack, quote, _, receipt = row
+            state, ack, _, receipt = row
             if state == 'preparing':
                 db.execute("UPDATE invocation_delivery SET state='finishing',final_hash=? WHERE action=?",
                            (fingerprint,action))
@@ -229,7 +228,7 @@ class InvocationSession:
         try:
             if state == 'preparing':
                 receipt = (self.provider.edit(chat,ack,text) if ack else
-                           self.provider.send(chat,text,source_id if verified['later_message'] else quote))
+                           self.provider.send(chat,text,None if verified.get('later_message') is False else source_id))
                 timings['final_accepted_utc_ms'] = time.time_ns() // 1_000_000
                 with closing(self.library.accounts.connect()) as db, db:
                     db.execute("UPDATE invocation_delivery SET state='confirmed',receipt=? WHERE action=?", (receipt,action))

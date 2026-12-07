@@ -19,6 +19,12 @@ During setup, load the private [shared AGENTS.md memory](agent-discovery.md#shar
 
 For a normal invocation answer, HA checks the same chat at finish. If the invocation is still the latest visible archived message, HA sends a plain message. If another message intervened or ordering is unknown, HA quotes the invocation. For a name or opinion, use the verified start’s optional `source_group_name` when present (account-wide Read/Write, archived title for the exact group). Otherwise use a same-account `group_info` lookup on the verified invoking group. Use its returned name before giving the opinion.
 
+## First instruction to give a new hosted Grok
+
+> Attach the owner-provisioned remote HTTPS MCP runtime connector to this hosted routine. Discover its live tools. Call `automation_get({"key":"agents-md"})` and read `definition.instructions` before restoring or enabling any responder. Follow its fresh-bot load order. Report the account prefixes, discovered API families, verified backup keys and missing dependencies. Keep the current responder active until handoff is authorized.
+
+If the bot has no connector yet, start with [connecting Grok to the existing MCP](#2-connect-grok-to-the-existing-mcp). Reading private memory requires an authenticated connection. An empty HA installation also requires provisioning the [shared memory record](agent-discovery.md#shared-agentsmd-memory) and importing the owner's backups.
+
 ## Start here on a new Grok account
 
 | Order | What to verify |

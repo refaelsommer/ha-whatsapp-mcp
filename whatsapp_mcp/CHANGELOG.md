@@ -1,3 +1,7 @@
+## 0.0.118
+
+Account details fill the available dashboard width with 12–24 px side gutters.
+
 ## 0.0.117
 
 Widened account details and kept account tabs on one line with horizontal scrolling on phones.

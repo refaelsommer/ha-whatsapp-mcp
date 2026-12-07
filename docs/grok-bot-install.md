@@ -41,6 +41,12 @@ For the current group description, call same-account `group_info` with the verif
 
 If the bot has no connector yet, start with [connecting Grok to the existing MCP](#2-connect-grok-to-the-existing-mcp). Reading private memory requires an authenticated connection. An empty HA installation also requires provisioning the [shared memory record](agent-discovery.md#shared-agentsmd-memory) and importing the owner's backups.
 
+## If a refresh shows zero tools
+
+A reconnect can briefly report `needsAuth` and `authentication_required`. Check the existing connection again before replacing credentials. An administrator can independently test the configured endpoint with its runtime credential. Successful discovery there establishes server health; next verify discovery and one `list_accounts({})` from Grok itself. If Grok still requires sign-in, use the existing connector’s private credential flow and retain its routine binding.
+
+On December 7 the existing Grok connector recovered with its stored credential after temporarily showing zero tools. Grok itself then listed all 77 tools, including the three incoming media readers, and verified both accounts. The native v25 responder, HA backup revision 25 and private agent memory revision 15 contained the 0.0.130 instructions. Grok’s private computer transcribed a short synthetic Hebrew clip accurately and a longer sentence poorly. Hosted WhatsApp transcription remains a separate acceptance check.
+
 ## Start here on a new Grok account
 
 | Order | What to verify |

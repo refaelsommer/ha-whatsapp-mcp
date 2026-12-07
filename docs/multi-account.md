@@ -318,3 +318,5 @@ December 7 — 0.0.114 adds automatic account-local route refresh after a dashbo
 December 7 — 0.0.115 packages the approval-notice worker verified on amd64 and arm64. Requests default to the exact chat. The dashboard owner can confirm all-chat Read or Write for a named account, and revoke it independently of individual grants. Live handset acceptance is tracked separately.
 
 December 7, 2026 · The 0.0.126 hosted permission fixture matched all 71 tools discovered on Grok’s runtime, including individual checks for every nested Write operation. It reproduced the legacy poll-content rejection path and the missing required quote on Person B’s final reply. [Coverage and test boundaries](hosted-permission-checks.md)
+
+December 7, 2026 · HA Supervisor confirmed 0.0.127 running. A live poll on the preceding 0.0.126 release returned an outgoing WhatsApp receipt in the verified self-chat. Grok’s v20 instructions and revision 18 MCP backup passed readback through the hosted connector on 0.0.127. [Per-tool checks and live evidence](hosted-permission-checks.md)

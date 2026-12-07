@@ -6,6 +6,8 @@ Each checked cell below corresponds to an individual call through the hosted run
 
 On December 7, 2026 HA Supervisor reported 0.0.126 started. Using Grok’s hosted connector credential, the operator sent a single two-option poll through Person A’s approved Write dispatcher to the verified self-chat. WhatsApp returned an outgoing poll receipt. An exact message-context lookup matched the receipt, outgoing direction and poll type. The reported group poll was left untouched. Grok independently rediscovered 24 Person A tools, 20 Person B tools, 17 A-on-B tools and 10 global tools, and matched the nested Write enums.
 
+HA Supervisor subsequently reported 0.0.127 started. The same 71-tool fixture also covers older clients that include empty path and URL fields with inline media. The hosted responder’s saved v20 definition and its MCP backup at revision 18 matched on readback. The shared agent guide at revision 8 points future responders to this capability list.
+
 ## Account operations
 
 Use the prefix from `list_accounts`. A paired call runs on the target account. Supply the four fields from the active owner invocation on the source account and put the target tool’s fields inside `target_arguments`. Finish the original invocation on its source account.

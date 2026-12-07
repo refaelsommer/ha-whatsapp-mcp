@@ -17,7 +17,7 @@ During setup, load the private [shared AGENTS.md memory](agent-discovery.md#shar
 
 **Never assume a permission is missing.** For an authorized request, follow the required checks and try the relevant API. Report a permission denial only when HA explicitly returns one. See [how to interpret the live result](agent-discovery.md#check-permissions-through-the-live-api).
 
-For a normal invocation answer, HA checks the same chat at finish. If the invocation is still the latest visible archived message, HA sends a plain message. If another message intervened or ordering is unknown, HA quotes the invocation. An opinion about this group’s name also calls for a same-account `group_info` lookup on the verified invoking group. Use its returned name before giving the opinion.
+For a normal invocation answer, HA checks the same chat at finish. If the invocation is still the latest visible archived message, HA sends a plain message. If another message intervened or ordering is unknown, HA quotes the invocation. For a name or opinion, use the verified start’s optional `source_group_name` when present (account-wide Read/Write, archived title for the exact group). Otherwise use a same-account `group_info` lookup on the verified invoking group. Use its returned name before giving the opinion.
 
 ## Start here on a new Grok account
 

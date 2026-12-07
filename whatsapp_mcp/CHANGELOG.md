@@ -1,3 +1,7 @@
+## 0.0.121
+
+Grok start can return the invoking group’s archived name when its account grants all-chat reads.
+
 ## 0.0.120
 
 Final invocation answers quote their source when another visible message intervenes or ordering is unknown.

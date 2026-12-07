@@ -146,7 +146,7 @@ class InvocationSession:
                 reactions["🤔"] = self.provider.reaction(chat, source_id, "🤔")
             with closing(self.library.accounts.connect()) as db, db:
                 db.execute("UPDATE invocation_delivery SET state='preparing' WHERE action=?", (action,))
-            source = {'source_text': verified['source_text']} if 'source_text' in verified else {}
+            source = {field:verified[field] for field in ('source_text','source_group_name') if field in verified}
             if parallel:
                 source.update(checkpoint=result['checkpoint'], checkpoint_revision=result['checkpoint_revision'])
             return dict(**source,action=action,epoch=epoch,state='preparing',ack=None,reactions=reactions,timings=timings,accepted_at_ms=time.time_ns()//1000000)

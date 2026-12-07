@@ -132,6 +132,10 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
             from grok_trial import include_trial_source
             if include_trial_source.get():
                 request['include_source_text'] = True
+                if chat.endswith('@g.us'):
+                    from chat_permissions import account_role
+                    with closing(approvals.accounts.connect()) as db:
+                        request['include_group_name'] = account_role(db,ref,generation) in ('read','write')
             if delegated:
                 request['participant'] = delegated[0]
             verified = archive_query(request)

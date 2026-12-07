@@ -84,6 +84,10 @@ def query(db, args):
         result = {'verified': True, 'later_message': bool(later)}
         if args.get('include_source_text') is True:
             result['source_text'] = text
+            if args.get('include_group_name') is True and args['jid'].endswith('@g.us'):
+                label = query(db, dict(operation='chat_label', jid=args['jid']))
+                if isinstance(label,str) and label.strip():
+                    result['source_group_name'] = label
         return result
     if args['operation'] == 'rank_outgoing_chats':
         rows = []

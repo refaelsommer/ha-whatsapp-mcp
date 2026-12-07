@@ -50,6 +50,18 @@ class NamedChatTest(unittest.TestCase):
             self.assertTrue(query(db,dict(args,kind='edit',source_seconds=105))['verified'])
             self.assertFalse(query(db,dict(args,kind='edit',source_seconds=104))['verified'])
 
+    def test_group_name_only_for_verified_source_and_requested_scope(self):
+        with sqlite3.connect(':memory:') as db:
+            db.execute('CREATE TABLE chats(jid,name)')
+            db.execute("INSERT INTO chats VALUES ('123@g.us','Garden Club')")
+            db.execute('CREATE TABLE messages(seq,chat_jid,message_id,from_me,forwarded,deleted,expires_at,text,timestamp,edited_at,sender_jid)')
+            db.execute("INSERT INTO messages VALUES (1,'123@g.us','m',1,0,0,0,'Assistant hello',100,0,'owner')")
+            args = dict(operation='verify_invocation', jid='123@g.us', message_id='m', kind='new',
+                        source_seconds=100, names=['Assistant'], include_source_text=True)
+            self.assertNotIn('source_group_name', query(db,args))
+            self.assertEqual(query(db,dict(args,include_group_name=True))['source_group_name'],'Garden Club')
+            self.assertNotIn('source_group_name',query(db,dict(args,include_group_name=True,message_id='other')))
+
     def test_listing_filters_before_matching_and_limiting(self):
         with sqlite3.connect(':memory:') as db:
             db.execute('CREATE TABLE chats(jid,name)')

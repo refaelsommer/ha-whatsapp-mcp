@@ -157,7 +157,7 @@ class CloudCatalog:
                  'delegated operation')
         source_args = {key:args[key] for key in COMMON}
         payload = args['target_arguments']
-        if {'account','account_ref','target_account'} & payload.keys():
+        if 'target_account' in payload:
             raise ValueError('Conflicting account selector')
 
         def authorize():
@@ -173,7 +173,7 @@ class CloudCatalog:
                 raise ValueError('Delegated operation unavailable')
 
         authorize()
-        result = self.endpoints[target].call_tool(op,payload)
+        result = self.call_tool(self.name(target,op),payload)
         if op in CHAT_READS:
             authorize()
         return result
@@ -203,7 +203,7 @@ class CloudCatalog:
             query['chat_jid'] = args['target_chat']
         if 'query' in args:
             query['query'] = args['query']
-        result = dest.call_tool(op, query)
+        result = self.call_tool(self.name(target,op),query)
         authorize()
         return result
 

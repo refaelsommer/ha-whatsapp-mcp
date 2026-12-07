@@ -101,3 +101,5 @@ clarification. Read and Write roles permit chat reads; only Write permits target
 Target chat grants and worker restrictions still apply. For discovery of already permitted chats,
 use the pair's list_chats query where available. Never substitute a direct target-account tool.
 Account setup, grants, automation state and executor lifecycle are outside chat delegation.
+
+In 0.0.102, delegated chat operations use the ordinary account-qualified MCP dispatcher after checking the directional grant. Target validation, account selection and worker execution follow the same path as direct calls.

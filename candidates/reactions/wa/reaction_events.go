@@ -3,6 +3,7 @@ package wa
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"strings"
 	"time"
@@ -50,8 +51,30 @@ func withinReactionFixture(r store.Reaction, now time.Time, id, start, end strin
 		!now.Before(begin) && now.Before(finish) && !event.Before(begin) && event.Before(finish)
 }
 
+// The supervisor publishes current dashboard scope under a root-owned directory.
+func dashboardObservesReaction(chat string) bool {
+    path := os.Getenv("HA_CHAT_REACTION_SCOPE")
+    if path == "" {
+        return false
+    }
+    jid, err := types.ParseJID(chat)
+    if err != nil || jid.User == "" || (jid.Server != types.GroupServer && jid.Server != types.DefaultUserServer && jid.Server != types.HiddenUserServer) {
+        return false
+    }
+    raw, err := os.ReadFile(path)
+    var scope struct {
+        All bool `json:"all"`
+        Chats map[string]bool `json:"chats"`
+        Expires int64 `json:"expires"`
+    }
+    if err != nil || json.Unmarshal(raw, &scope) != nil || time.Now().Unix() >= scope.Expires {
+        return false
+    }
+    return scope.All || scope.Chats[chat]
+}
+
 func (c *Client) recordReaction(ctx context.Context, r store.Reaction) {
-	if os.Getenv("HA_DOT_SINGLE_APP_ACCOUNT") != "" {
+	if os.Getenv("HA_DOT_SINGLE_APP_ACCOUNT") != "" && !dashboardObservesReaction(r.ChatJID) {
 		allowed := false
 		for _, chat := range strings.Split(os.Getenv("HA_DOT_REACTION_CHATS"), ",") {
 			if chat != "" && chat == r.ChatJID {

@@ -1,5 +1,9 @@
 ## 0.0.112 · Standing chat access and live approvals
 
+## 0.0.114
+
+Refresh the affected worker and its compound invocation route when dashboard Write approvals change.
+
 New chat requests offer Read or Write. Either allows reading the approved chat’s available HA archive across all dates. Write additionally allows the linked account’s supported chat writes. A requested message count sizes the result; it does not consume an allowance. Use the paired tool for a delegated account. Pass the returned next_cursor as before_cursor to continue a standing named read (up to 500 per page) until next_cursor is null. Deleted, expired or unsynced messages may be unavailable. Older limited grants keep their original scope until the owner approves standing access. The dashboard refreshes the bell, open inbox and account permission lists every five seconds while visible.
 
 ## 0.0.111

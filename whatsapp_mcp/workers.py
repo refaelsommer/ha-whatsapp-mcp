@@ -156,6 +156,20 @@ class Workers:
         self.failures.pop(ref, None)
         self.accounts.finish_delete(ref)
 
+    def stop_for_policy_reload(self, ref):
+        """Stop this account before replacing its immutable native manifest."""
+        worker = self.running.get(ref)
+        if worker:
+            if worker.process.poll() is None:
+                worker.process.terminate()
+                worker.process.wait(timeout=15)
+            self._stop_media(worker.media)
+            del self.running[ref]
+        publisher = self.publishers.pop(ref, None)
+        if publisher:
+            publisher.close()
+        self.retry_at.pop(ref, None)
+
     def reconcile(self):
         with self.lock:
             self._reconcile()

@@ -2,7 +2,11 @@
 import json
 import os
 from pathlib import Path
+import sqlite3
+import subprocess
+import logging
 import signal
+import time
 from threading import Event, Thread
 
 from invoked_approval import InvokedApprovals
@@ -15,6 +19,29 @@ from signal_lists import SignalLists
 from workers import Workers
 from worker_policy import parse_profiles
 from tunnel import Tunnel
+
+
+def refresh_write_routes(accounts, workers, routes, profiles, catalog, library, lists):
+    from chat_permissions import invocation_write_bindings
+    for route in routes:
+        ref = route['ref']
+        if 'url' in route or ref not in profiles:
+            continue
+        bindings = invocation_write_bindings(accounts, ref, profiles[ref])
+        with workers.lock:
+            previous = workers.approvals.write_bindings.get(ref, {})
+            if bindings == previous:
+                continue
+            workers.stop_for_policy_reload(ref)
+            workers.approvals.write_bindings[ref] = bindings
+            try:
+                rebuilt = configured_catalog([route], profiles, workers.approvals, library,
+                                             lists, workers.source_handlers, workers)
+            except Exception:
+                workers.approvals.write_bindings[ref] = previous
+                raise
+            catalog.endpoints[ref] = rebuilt.endpoints[ref]
+            catalog.routes.update(rebuilt.routes)
 
 
 def main():
@@ -130,7 +157,14 @@ def main():
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
+        next_policy_check = time.monotonic() + 5
         while not stop.is_set():
+            if cloud and time.monotonic() >= next_policy_check:
+                try:
+                    refresh_write_routes(accounts, workers, routes, profiles, catalog, library, lists)
+                except (OSError, sqlite3.Error, ValueError, subprocess.TimeoutExpired):
+                    logging.warning("Account policy refresh deferred; retrying")
+                next_policy_check = time.monotonic() + 5
             if tunnel:
                 tunnel.reconcile()
             if codex_tunnel:

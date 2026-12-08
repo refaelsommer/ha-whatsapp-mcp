@@ -212,7 +212,8 @@ class InvocationProviderTests(unittest.TestCase):
                     catalog.call_tool('person_a__invocation_finish', dict(chat_jid=chat,message_id='source',
                         executor_token='a'*40,epoch=1,checkpoint={},checkpoint_revision=0,**choice))
             sock = Mock()
-            now = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+            from datetime import timedelta
+            now = (datetime.now(timezone.utc) - timedelta(minutes=21)).strftime('%Y-%m-%dT%H:%M:%SZ')
             sock.recv.return_value = f'SOURCE1 new {now} source {chat}'.encode()
             receiver = InvocationSourceSocket(sock,accounts,ref,'generation')
             receiver.recv(256)

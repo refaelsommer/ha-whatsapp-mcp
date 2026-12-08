@@ -1,3 +1,7 @@
+## 0.0.138
+
+Invocation events and their replies stay eligible for 30 minutes from the source timestamp. Queue deadlines, executor leases and native worker freshness checks use the shared invocation timing policy.
+
 ## 0.0.137
 
 Fix document-action reservations inside Dot invocations and report actionable journal errors.

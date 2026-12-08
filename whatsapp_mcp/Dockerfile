@@ -1,6 +1,6 @@
 FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-gateway:0.0.8@sha256:184b2357d483d41b2c0bf721aea62d2db86f20565e946b200bd95697b06ca999 AS tunnel
-FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-refael:0.1.52@sha256:ab5fa602dfd7ae6467dcda6c85af3228ff7a156982a8640ae4d1ce3123504086
-ENV WA_PACKAGED_REVISION_PAIR=93fa5a8db66bf8c6cb633d014a2c65d92d48a1d3,7ef3ebc015826c6fef59d6601c38133f4e329761,8eea2107ef158d3da27aacabc0b23c9813720d57:5f0eb3b722d856157077dbebb1d77296878be0f2
+FROM ghcr.io/refaelsommer/ha-whatsapp-mcp-refael:0.1.53@sha256:98374ad7b9b6befedfa0325de1a76fb610443b4004c85f356793cbd28627621c
+ENV WA_PACKAGED_REVISION_PAIR=93fa5a8db66bf8c6cb633d014a2c65d92d48a1d3,7ef3ebc015826c6fef59d6601c38133f4e329761,8eea2107ef158d3da27aacabc0b23c9813720d57,5f0eb3b722d856157077dbebb1d77296878be0f2:d6e0054c3271d23349014d39888eaa096cd8d2f8
 COPY --from=tunnel /usr/local/bin/tunnel-client /usr/local/bin/tunnel-client
 RUN /usr/local/bin/tunnel-client run --help >/dev/null
 RUN apk add --no-cache ffmpeg

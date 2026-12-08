@@ -1,4 +1,5 @@
 """Expose compound operations only on explicitly configured native invocation routes."""
+from invocation_timing import INVOCATION_WINDOW_SECONDS
 from contextlib import closing
 from hashlib import sha256
 import json
@@ -112,8 +113,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
             event = db.execute("SELECT kind,source_time,unixepoch(source_time) FROM invocation_sources "
                                "JOIN accounts ON accounts.ref=account AND accounts.request_key=generation "
                                "WHERE account=? AND generation=? AND chat=? AND message_id=? "
-                               "AND observed BETWEEN unixepoch()-600 AND unixepoch() "
-                               "AND unixepoch(source_time) BETWEEN unixepoch()-600 AND unixepoch() "
+                               f"AND observed BETWEEN unixepoch()-{INVOCATION_WINDOW_SECONDS} AND unixepoch() "
+                               f"AND unixepoch(source_time) BETWEEN unixepoch()-{INVOCATION_WINDOW_SECONDS} AND unixepoch() "
                                "AND NOT EXISTS(SELECT 1 FROM deleting WHERE ref=account) "
                                "ORDER BY julianday(source_time) DESC,kind ASC,invocation_sources.rowid DESC LIMIT 1",
                                (ref,generation,chat,mid)).fetchone()
@@ -215,7 +216,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
                               (ref,generation,args['event_ref'])).fetchone():
                     return approval_already_handled()
                 exact_event = db.execute('SELECT chat,message_id,kind,source_time FROM invocation_event_refs '
-                    'WHERE ref=? AND account=? AND generation=? AND observed BETWEEN unixepoch()-600 AND unixepoch()',
+                    f'WHERE ref=? AND account=? AND generation=? AND observed BETWEEN unixepoch()-{INVOCATION_WINDOW_SECONDS} AND unixepoch()',
                     (args['event_ref'],ref,generation)).fetchone()
             if not exact_event:
                 raise ValueError('Fresh invocation unavailable')
@@ -238,7 +239,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
                 event = db.execute("SELECT unixepoch(?),EXISTS(SELECT 1 FROM participant_sources WHERE "
                     "account=? AND generation=? AND chat=? AND message_id=?)",
                     (stamp,ref,generation,chat,mid)).fetchone()
-            if (not event[1] and event[0] is not None and 0 <= time.time()-event[0] <= 600 and
+            if (not event[1] and event[0] is not None and 0 <= time.time()-event[0] <= INVOCATION_WINDOW_SECONDS and
                     archive_query(dict(operation='verify_invocation',kind=exact_event[2],source_seconds=event[0],
                                        jid=chat,message_id=mid,names=names)).get('verified')):
                 import hmac
@@ -262,7 +263,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
                         from invocation_queue import enqueue
                         action = invocation_action_key(ref,generation,chat,mid,exact_event[2:])
                         with closing(approvals.accounts.connect()) as db, db:
-                            enqueue(db,responders.pop(),ref,generation,chat,action,args['event_ref'],event[0]+600)
+                            enqueue(db,responders.pop(),ref,generation,chat,action,args['event_ref'],event[0]+INVOCATION_WINDOW_SECONDS)
                             db.execute('UPDATE invocation_queue SET next_wake=unixepoch()+8 WHERE action=?',(action,))
                         value['instruction'] = 'HA has queued the verified invocation for route activation. Await its fresh wake.'
                 if states.get('write') == 'pending':

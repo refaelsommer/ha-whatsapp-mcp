@@ -45,6 +45,9 @@ def main():
                     raise RuntimeError('Unsafe source archive member')
             source.extractall(root)
         tree=next(path for path in root.iterdir() if path.is_dir())
+        import runpy
+        timing = runpy.run_path(str(repo/'scripts/prepare_cloud_account_candidate.py'))
+        timing['write_invocation_timing'](repo, tree/'internal/store/invocation_timing.go')
         for name in patches:
             a=repo/'whatsapp_mcp_refael'/(name+'.patch')
             b=repo/'whatsapp_mcp_ortal'/(name+'.patch')

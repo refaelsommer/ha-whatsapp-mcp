@@ -298,3 +298,5 @@ If HA definitively rejects a file before creating a job, complete the original r
 A Grok queue wake can repeat after 45 seconds while its source is fresh. An unresolved file or other child action blocks new starts for that account and chat until its outcome is reconciled. The queue fix suppresses periodic wakes for that blocked chat and continues servicing other eligible chats. Verify the installed release before relying on this behavior.
 
 During a preparing invocation, reserve a file action with the shared `automation_action` tool, the responder definition key, the current executor token and epoch, and a stable child action key. Only a newly granted reservation permits upload. HA tracks the invocation parent separately for both Dot and Grok. Reconcile any outstanding sibling before starting another file.
+
+The invocation freshness window is 30 minutes from the source event, including time spent queued and preparing the reply. Lease renewal does not extend source freshness.

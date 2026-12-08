@@ -76,9 +76,9 @@ class InvocationProviderTests(unittest.TestCase):
                 sock.recv.return_value = f'{prefix} reaction {iso} msg 123@g.us{actor}'.encode()
                 return gate.recv(256)
             self.assertEqual(receive('SOURCE2', stamp, ' 456@lid'), b'')
-            self.assertEqual(receive('SOURCE1', stamp-timedelta(minutes=15)), b'')
-            self.assertEqual(receive('SOURCE1', stamp), b'INVOKE:123@g.us')
-            self.assertEqual(receive('SOURCE1', stamp), b'')
+            self.assertEqual(receive('SOURCE1', stamp-timedelta(minutes=31)), b'')
+            self.assertEqual(receive('SOURCE1', stamp-timedelta(minutes=21)), b'INVOKE:123@g.us')
+            self.assertEqual(receive('SOURCE1', stamp-timedelta(minutes=21)), b'')
             lists.edit(a, 'a', 'reactions', '🔔', False)
             with accounts.connect() as db:
                 self.assertEqual(set(lists.values(a, 'reactions', db)), {'🧑‍💻'})

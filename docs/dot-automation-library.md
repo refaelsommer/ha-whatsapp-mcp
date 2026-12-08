@@ -22,7 +22,7 @@ Discover the executing agent’s live API before deployment. Apply only the inte
 | `checkpoint_get`, `checkpoint_save` | Read progress or save it with its own revision and executor lease. Record unknown cursors explicitly. |
 | `automation_backup` | Read one consistent SQLite snapshot containing the definition, checkpoint, actions, revisions and SHA-256 digests. |
 | `automation_restore` | Supply the key, both snapshot digests and independently discovered capabilities. Returns a disabled-restore validation report including missing dependencies, connector setup and unresolved actions. The agent creates and verifies its own disabled scheduler entries. |
-| `automation_lease` | Claim with epoch 0 and a private, randomly generated executor token (32–128 URL-safe characters). Renew or release with the returned epoch. A live lease lasts 600 seconds. Store the token privately outside the backup. A fresh claimant after expiry receives a higher epoch. |
+| `automation_lease` | Claim with epoch 0 and a private, randomly generated executor token (32–128 URL-safe characters). Renew or release with the returned epoch. A live lease lasts 30 minutes. Store the token privately outside the backup. A fresh claimant after expiry receives a higher epoch. |
 | `automation_action` | Under the current lease, reserve a deterministic action key before dispatch. Only a new reservation returns `may_execute:true`. Repeated keys remain suppressed after restart. Record completion evidence or uncertainty. A pending reservation blocks another reservation for that automation until reconciled. |
 
 ### Definition and checkpoint

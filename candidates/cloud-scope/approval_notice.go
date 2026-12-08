@@ -81,7 +81,7 @@ func startApprovalNotices(backend WhatsApp, st *store.Store, opts Options) error
 					} else if in.Kind != "new" || m.EditedAt != 0 {
 						return
 					}
-					if ts != in.Stamp || ts > now || now-ts > 600 || strings.HasPrefix(strings.TrimSpace(m.Text), "🤖") || strings.Contains(strings.ToLower(m.Text), "codex-dot-test") {
+					if ts != in.Stamp || ts > now || now-ts > store.InvocationWindowSeconds || strings.HasPrefix(strings.TrimSpace(m.Text), "🤖") || strings.Contains(strings.ToLower(m.Text), "codex-dot-test") {
 						return
 					}
 					matched := false

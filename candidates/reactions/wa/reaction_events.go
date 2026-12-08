@@ -80,7 +80,7 @@ func (c *Client) signalOwnerReaction(e *events.Message, r store.Reaction) {
 	}
 	now := time.Now().Unix()
 	stamp := time.UnixMilli(r.EventAt).Unix()
-	if stamp > now || now-stamp >= 600 {
+	if stamp > now || now-stamp >= store.InvocationWindowSeconds {
 		return
 	}
 	ownerTriggers.Lock()
@@ -89,7 +89,7 @@ func (c *Client) signalOwnerReaction(e *events.Message, r store.Reaction) {
 			delete(ownerTriggers.times, key)
 		}
 	}
-	ownerTriggers.times[triggerIdentity{r.ChatJID, r.MessageID, stamp}] = stamp + 600
+	ownerTriggers.times[triggerIdentity{r.ChatJID, r.MessageID, stamp}] = stamp + store.InvocationWindowSeconds
 	ownerTriggers.Unlock()
 	signalChatActivity("SOURCE1 reaction " + time.UnixMilli(r.EventAt).UTC().Format(time.RFC3339Nano) + " " + r.MessageID + " " + r.ChatJID)
 }

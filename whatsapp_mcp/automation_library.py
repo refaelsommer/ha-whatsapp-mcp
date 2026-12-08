@@ -1,4 +1,5 @@
 """Portable Dot definitions, scoped to the current shared routes and account generations."""
+from invocation_timing import INVOCATION_WINDOW_SECONDS
 from contextlib import closing
 import json
 from automation_state import StateStore, digest, encode
@@ -162,8 +163,8 @@ class AutomationLibrary:
                 kind, stamp = source_event
                 found = db.execute(
                     "SELECT 1 FROM invocation_sources WHERE account=? AND generation=? AND chat=? AND message_id=? "
-                    "AND kind=? AND source_time=? AND observed BETWEEN unixepoch()-600 AND unixepoch() "
-                    "AND unixepoch(source_time) BETWEEN unixepoch()-600 AND unixepoch()",
+                    f"AND kind=? AND source_time=? AND observed BETWEEN unixepoch()-{INVOCATION_WINDOW_SECONDS} AND unixepoch() "
+                    f"AND unixepoch(source_time) BETWEEN unixepoch()-{INVOCATION_WINDOW_SECONDS} AND unixepoch()",
                     (ref, generation, chat, source_id, kind, stamp)).fetchone()
                 if found is None:
                     raise ValueError('Fresh invocation source unavailable')

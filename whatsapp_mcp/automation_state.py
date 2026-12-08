@@ -1,4 +1,5 @@
 """Private registry transactions for agent-neutral backup and fenced checkpoints."""
+from invocation_timing import INVOCATION_WINDOW_SECONDS
 import hashlib
 import hmac
 import json
@@ -78,7 +79,7 @@ class StateStore:
                 if expires > now or args['epoch'] != 0:
                     raise ValueError('Lease unavailable')
                 epoch += 1
-            expires = now + 600
+            expires = now + INVOCATION_WINDOW_SECONDS
             db.execute('UPDATE automation_runtime SET epoch=?,owner=?,expires=? WHERE key=?',
                        (epoch,fingerprint,expires,key))
             return dict(epoch=epoch,expires=expires)
@@ -87,7 +88,7 @@ class StateStore:
         if name == 'automation_lease':
             if operation not in ('renew','release'):
                 raise ValueError('Unknown lease operation')
-            expires = now + 600 if operation == 'renew' else 0
+            expires = now + INVOCATION_WINDOW_SECONDS if operation == 'renew' else 0
             db.execute('UPDATE automation_runtime SET expires=? WHERE key=?',(expires,key))
             return dict(epoch=epoch,expires=expires)
         if name == 'checkpoint_save':

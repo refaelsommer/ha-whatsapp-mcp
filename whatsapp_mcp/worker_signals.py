@@ -1,4 +1,5 @@
 """Keep each account's invocation socket, alias registry and Slack credentials together."""
+from invocation_timing import INVOCATION_WINDOW_SECONDS
 from contextlib import closing
 from datetime import datetime, timezone
 import json
@@ -76,7 +77,7 @@ class InvocationSourceSocket:
         now = int(datetime.now(timezone.utc).timestamp())
         try:
             source = datetime.fromisoformat(stamp.replace('Z', '+00:00'))
-            if not stamp.endswith('Z') or not 0 <= now - int(source.timestamp()) <= 600:
+            if not stamp.endswith('Z') or not 0 <= now - int(source.timestamp()) <= INVOCATION_WINDOW_SECONDS:
                 return b''
         except (ValueError, OverflowError):
             return b''
@@ -88,7 +89,7 @@ class InvocationSourceSocket:
                 if kind == 'new' and db.execute(
                         'SELECT 1 FROM invocation_sources WHERE account=? AND generation=? '
                         'AND chat=? AND message_id=? AND observed>=?',
-                        (self.ref, self.generation, chat, message_id, now-600)).fetchone():
+                        (self.ref, self.generation, chat, message_id, now-INVOCATION_WINDOW_SECONDS)).fetchone():
                     return b''
                 if delegated:
                     actor = match.group(5).decode('ascii')
@@ -98,17 +99,17 @@ class InvocationSourceSocket:
                         (self.generation,self.ref,chat,actor,int(source.timestamp()))).fetchone()
                     if not grant or not chat.endswith('@g.us'):
                         return b''
-                    db.execute('DELETE FROM participant_sources WHERE unixepoch(source_time) < unixepoch()-600')
+                    db.execute(f'DELETE FROM participant_sources WHERE unixepoch(source_time) < unixepoch()-{INVOCATION_WINDOW_SECONDS}')
                     db.execute('INSERT OR IGNORE INTO participant_sources VALUES (?,?,?,?,?,?,?)',
                         (self.ref,self.generation,chat,message_id,kind,stamp,grant[0]))
-                db.execute('DELETE FROM invocation_sources WHERE observed < ?', (now - 600,))
+                db.execute('DELETE FROM invocation_sources WHERE observed < ?', (now - INVOCATION_WINDOW_SECONDS,))
                 inserted = db.execute('INSERT OR IGNORE INTO invocation_sources '
                            'SELECT ref, request_key, ?, ?, ?, ?, ? FROM accounts '
                            'WHERE ref=? AND request_key=? AND ref NOT IN (SELECT ref FROM deleting)',
                            (chat, message_id, kind, stamp, now, self.ref, self.generation)).rowcount
                 if inserted:
                     event_ref = secrets.token_hex(16)
-                    db.execute('DELETE FROM invocation_event_refs WHERE observed < ?', (now-600,))
+                    db.execute('DELETE FROM invocation_event_refs WHERE observed < ?', (now-INVOCATION_WINDOW_SECONDS,))
                     db.execute('INSERT INTO invocation_event_refs VALUES(?,?,?,?,?,?,?,?)',
                                (event_ref,self.ref,self.generation,chat,message_id,kind,stamp,now))
                     if chat in self.queue_routes:
@@ -122,16 +123,16 @@ class InvocationSourceSocket:
                                     AND chat=? AND message_id=? AND ref<>? AND julianday(source_time)<=julianday(?))
                                 AND NOT EXISTS(SELECT 1 FROM automation_actions WHERE action=invocation_queue.action)""",
                                 (self.ref,self.generation,chat,self.ref,self.generation,chat,message_id,event_ref,stamp))
-                        enqueue(db,self.queue_routes[chat],self.ref,self.generation,chat,action,event_ref,int(source.timestamp())+600)
+                        enqueue(db,self.queue_routes[chat],self.ref,self.generation,chat,action,event_ref,int(source.timestamp())+INVOCATION_WINDOW_SECONDS)
         except sqlite3.Error:
             print('Invocation source recording unavailable', flush=True)
             return b''
         if inserted:
-            self.pending_refs = {k:v for k,v in self.pending_refs.items() if v[1]>=now-600}
+            self.pending_refs = {k:v for k,v in self.pending_refs.items() if v[1]>=now-INVOCATION_WINDOW_SECONDS}
             self.pending_refs[event_ref] = (chat, now)
         if inserted and self.on_source:
             # Match a batched Slack rejection only to fresh sources from this publisher.
-            self.pending_sources = {key: ts for key, ts in self.pending_sources.items() if ts >= now-600}
+            self.pending_sources = {key: ts for key, ts in self.pending_sources.items() if ts >= now-INVOCATION_WINDOW_SECONDS}
             self.pending_sources[(chat,message_id)] = now
             self.on_source(chat, message_id)
         return ('INVOKE:' + chat).encode('ascii') if inserted and (delegated or kind == 'reaction') and chat not in self.queue_routes else b''
@@ -140,7 +141,7 @@ class InvocationSourceSocket:
         if len(batch) == 1:
             chat = batch[0].decode('ascii')[7:]
             refs = [key for key,(target,stamp) in self.pending_refs.items()
-                    if target == chat and stamp >= datetime.now(timezone.utc).timestamp()-600]
+                    if target == chat and stamp >= datetime.now(timezone.utc).timestamp()-INVOCATION_WINDOW_SECONDS]
             if len(refs) == 1:
                 return refs[0]
         return None

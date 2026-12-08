@@ -137,6 +137,12 @@ def wire_recovery_owner(source, role):
     return source
 
 
+def write_invocation_timing(repo, destination):
+    from runpy import run_path
+    seconds = run_path(str(repo / 'whatsapp_mcp/invocation_timing.py'))['INVOCATION_WINDOW_SECONDS']
+    destination.write_text(f'package store\n\nconst InvocationWindowSeconds = {seconds}\n')
+
+
 def prepare(repo, output, account, revision, *, reactions=False):
     if account not in ('a', 'b') or not re.fullmatch(r'[a-f0-9]{40}', revision):
         raise ValueError('Invalid candidate build identity')
@@ -147,6 +153,7 @@ def prepare(repo, output, account, revision, *, reactions=False):
     candidate = repo / 'candidates' / 'cloud-scope'
     go_dir = output / 'cloud_scope'
     go_dir.mkdir()
+    write_invocation_timing(repo, output / "invocation_timing.go")
     for path in candidate.glob('*.go'):
         if not path.name.endswith('_test.go'):
             shutil.copy(path, go_dir / path.name)
@@ -177,7 +184,7 @@ def prepare(repo, output, account, revision, *, reactions=False):
     dockerfile = (output / 'Dockerfile').read_text()
     dockerfile = replace_once(dockerfile, 'WORKDIR /src', 'ARG CLOUD_BUILD_REVISION=' + revision + '\nWORKDIR /src')
     dockerfile = replace_once(dockerfile, 'RUN patch -p1 < /tmp/media-stream.patch',
-        'COPY cloud_scope/ /src/internal/mcpserver/\nCOPY cloud-main.patch /tmp/cloud-main.patch\nCOPY media-download-cleanup.patch /tmp/media-download-cleanup.patch\nRUN patch -p1 < /tmp/media-stream.patch')
+        'COPY invocation_timing.go /src/internal/store/\nCOPY cloud_scope/ /src/internal/mcpserver/\nCOPY cloud-main.patch /tmp/cloud-main.patch\nCOPY media-download-cleanup.patch /tmp/media-download-cleanup.patch\nRUN patch -p1 < /tmp/media-stream.patch')
     dockerfile = replace_once(dockerfile, ' && rm /tmp/cloud-write-preflight.patch',
         ' && patch -p1 < /tmp/media-download-cleanup.patch \\\n && patch -p1 < /tmp/cloud-main.patch \\\n && rm /tmp/media-download-cleanup.patch /tmp/cloud-main.patch /tmp/cloud-write-preflight.patch')
     dockerfile = replace_once(dockerfile, '-X main.version=0.6.1-ha-${APP_VERSION}',

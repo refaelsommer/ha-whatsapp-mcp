@@ -85,3 +85,11 @@ On 0.0.129 the authenticated HA listing and the hosted Grok connector each repor
 On 0.0.131 the deployed hosted catalog exposed all three qualified transcription readers. Inside the running WhatsApp app a 134,905-byte English Ogg/Opus reference clip produced the expected English sentence through the official local Whisper app. This checks decoding and recognition separately from WhatsApp lookup and authorization.
 
 On 0.0.133 Grok independently confirmed that the quoted target was the latest voice note in its authorized source chat. Its hosted connector returned a Hebrew transcript for the 191,467-byte Ogg/Opus recording. Grok summarized it privately and flagged unclear words. The verified flow used the existing standing chat permission. A repeated authorized read returned identical text in 0.73 seconds.
+
+## Dot responder checks on 2026-12-08
+
+Dot reported two failed attachment requests. On Person A it rendered the PDF but never called a WhatsApp document-transfer tool. On Person B it returned a link. Neither run produced a WhatsApp document receipt.
+
+Dot updated its native responder (revision `493898eb4422159a5a916075894932b1e705b830bcdd2913ad76d4431096f047`) and reported an identical HA backup at revision 20. Its shared `agents-md` readback was revision 25. The responder now performs authorized document and poll operations before the text finish, checks the receipt, and uses the quoted message ID for transcription. Its live catalog contained 80 tools (27 Person A, 23 Person B, 20 delegated A-to-B and 10 shared).
+
+Fresh end-to-end checks are pending on each account. For a document, verify a WhatsApp document receipt in the requested chat. For a poll, verify the poll receipt and requested options. For a quoted voice note, verify the exact quoted source and a summary grounded in its transcript. Record each result separately for the running host and account. No previous request was replayed.

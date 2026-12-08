@@ -93,3 +93,7 @@ Dot reported two failed attachment requests. On Person A it rendered the PDF but
 Dot updated its native responder (revision `493898eb4422159a5a916075894932b1e705b830bcdd2913ad76d4431096f047`) and reported an identical HA backup at revision 20. Its shared `agents-md` readback was revision 25. The responder now performs authorized document and poll operations before the text finish, checks the receipt, and uses the quoted message ID for transcription. Its live catalog contained 80 tools (27 Person A, 23 Person B, 20 delegated A-to-B and 10 shared).
 
 Fresh end-to-end checks are pending on each account. For a document, verify a WhatsApp document receipt in the requested chat. For a poll, verify the poll receipt and requested options. For a quoted voice note, verify the exact quoted source and a summary grounded in its transcript. Record each result separately for the running host and account. No previous request was replayed.
+
+## Grok PDF upload on 2026-12-08
+
+The owner confirmed that Grok successfully uploaded a PDF after receiving the document-delivery prompt. The report establishes an upload for that run. The account, WhatsApp document receipt, and behavior on a fresh request without the extra prompt remain unverified.

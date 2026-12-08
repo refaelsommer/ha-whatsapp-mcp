@@ -205,6 +205,15 @@ class ConcurrentRequests(unittest.TestCase):
                 target=(key,generation,chat,source)
                 verify=lambda: dict(verified=True,later_message=True)
                 start=session.start(*target,('new',stamp),token,0,'en',False,True,verify)
+                child=dict(key=key,epoch=start['epoch'],executor_token=token,
+                           action_key='upload.zip',evidence={'kind':'document'})
+                from json import loads
+                def child_action(operation):
+                    reply=library.call('automation_action',dict(child,operation=operation))
+                    return loads(reply['content'][0]['text'])
+                self.assertTrue(child_action('reserve')['may_execute'])
+                self.assertFalse(child_action('reserve')['may_execute'])
+                self.assertEqual(child_action('complete')['state'],'complete')
                 for _ in range(2):
                     result=session.finish(*target,token,start['epoch'],'🤖 Hello',n,{'i':n},verify)
                     self.assertEqual(result['receipt'],'receipt'+str(n+1))

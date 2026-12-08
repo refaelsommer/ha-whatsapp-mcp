@@ -180,6 +180,11 @@ class Handler(BaseHTTPRequestHandler):
                                      'Invocation outside approved route', 'Shared Write permission required', 'Earlier invocation queued', 'Lease unavailable', 'Reconcile outstanding action first', 'Checkpoint changed',
                                      'Invocation unavailable or requires reconciliation'}):
                 return error(-32602, str(exc))
+            if params.get('name') == 'automation_action' and str(exc) in {
+                'Reconcile outstanding action first','Active invocation required','Expired or stale executor',
+                'Invalid action key','Invalid automation arguments','Invocation action managed by finish'
+            }:
+                return error(-32602, str(exc))
             if params.get('name') == 'automation_save' and str(exc) in {
                 'Invalid account binding','Route outside declared accounts','Invalid automation definition',
                 'Invalid automation key','Invalid automation arguments','Record too large','Use a private HA credential binding',

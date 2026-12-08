@@ -1,3 +1,7 @@
+## 0.0.137
+
+Fix document-action reservations inside Dot invocations and report actionable journal errors.
+
 ## 0.0.136
 
 Resolve SELF from the paired account identity. Accepted invocations expose a verified destination alias for same-chat file and other approved operations.

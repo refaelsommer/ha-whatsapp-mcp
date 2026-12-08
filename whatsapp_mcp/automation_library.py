@@ -289,17 +289,17 @@ class AutomationLibrary:
                             raise ValueError('Ambiguous executor')
                         if matches:
                             runtime = matches[0][0]
-                            if name=='automation_action':
-                                parent = db.execute("SELECT action FROM invocation_delivery WHERE automation=? "
-                                    "AND epoch=? AND state='preparing'",(runtime,args['epoch'])).fetchall()
-                                if len(parent)!=1:
-                                    raise ValueError('Active invocation required')
-                                invocation_parent = parent[0][0]
+                        if name=='automation_action' and db.execute(
+                                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='invocation_delivery'").fetchone():
+                            parents = db.execute("SELECT action FROM invocation_delivery WHERE automation=? "
+                                "AND epoch=? AND state='preparing'",(runtime,args['epoch'])).fetchall()
+                            if len(parents)>1 or (matches and not parents):
+                                raise ValueError('Active invocation required')
+                            if parents:
+                                invocation_parent = parents[0][0]
                                 validate(args['action_key'],KEY,'action_key')
                                 if args['action_key']==invocation_parent:
                                     raise ValueError('Invocation action managed by finish')
-                                # Distinct namespace per verified source, so a later
-                                # executor cannot change a previous media receipt.
                                 args = dict(args, action_key='sub.'+digest(invocation_parent+'|'+args['action_key']))
                     if name=='automation_lease' and args['operation']=='claim' and self.lane_work_pending(db,key):
                         raise ValueError('Invocation lease active')

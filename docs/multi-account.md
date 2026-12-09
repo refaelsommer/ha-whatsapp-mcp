@@ -340,3 +340,5 @@ December 7, release 0.0.136. Supervisor reported the app started after a backed-
 Open **Queues** on the WhatsApp accounts dashboard to see waiting and started invocation counts by responder, account and chat. **Empty queue** asks for confirmation and discards the waiting entries shown for that queue. New arrivals and started or uncertain actions are preserved. A delayed start for a cleared entry is rejected.
 
 December 9 — Release 0.0.147 introduces managed automation ownership and change notices. Synthetic lease tests verified shared-job handoff, pin persistence, standby and drain behavior. Isolated browser tests exercised Settings saves in English and Hebrew at 320 and 1280 pixels. These tests do not establish that a hosted bot has consumed a real handoff notice.
+
+Deployment readback: HA reported 0.0.147 started. The live Settings page rendered 13 assignments, with 11 following the default and two single-host relays pinned. Both native hosts were asked to verify discovery and status-only handling. A production switch and native wake acknowledgements remain unverified.

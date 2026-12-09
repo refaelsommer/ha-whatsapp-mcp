@@ -304,3 +304,5 @@ The invocation freshness window is 30 minutes from the source event, including t
 During a Grok-to-Dot handoff, existing per-chat queues and checkpoints retain their account and chat boundaries. Dot can answer other eligible chats. Use the checkpoint and revision returned by invocation_start when present. An unresolved action continues to fence its own chat.
 
 Open **Queues** on the WhatsApp accounts dashboard to see waiting and started invocation counts by responder, account and chat. **Empty queue** asks for confirmation and discards the waiting entries shown for that queue. New arrivals and started or uncertain actions are preserved. A delayed start for a cleared entry is rejected.
+
+A fresh invocation in a per-chat queue can start and finish a text reply after an older invocation has settled, even when its file action remains uncertain. That action keeps its journal evidence and continues to block new child writes in the chat until reconciled. Do not retry the original file. Active leases and unresolved parent replies still block the next start.

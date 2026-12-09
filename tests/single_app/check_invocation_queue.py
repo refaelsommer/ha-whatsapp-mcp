@@ -167,6 +167,8 @@ class ConcurrentRequests(unittest.TestCase):
                 journal('second','reserve')
             journal('photo','complete')
             self.assertEqual(journal('photo','reserve')['state'],'complete')
+            journal('file','reserve')
+            journal('file','uncertain')
             def finish(i,token):
                 return sessions[events[i][0]].finish(*target(i),token,starts[i]['epoch'],'🤖 '+events[i][2],
                     starts[i]['checkpoint_revision'],dict(answered=events[i][2]),lambda:dict(verified=True,later_message=i==0))
@@ -174,7 +176,10 @@ class ConcurrentRequests(unittest.TestCase):
                 finish(2,'0'*32)
             for i in (3,2,0,1):
                 if i==1:
+                    self.assertIsNotNone(next_wake(accounts,key,a,accounts.generation(a)))
                     starts[i]=start(i)
+                    with self.assertRaisesRegex(ValueError,"outstanding"):
+                        lib.call("automation_action",dict(key=key,executor_token="1"*32,epoch=starts[i]["epoch"],operation="reserve",action_key="retry-file",evidence={}))
                     self.assertEqual(starts[i]['checkpoint'],dict(answered='first'))
                 for _ in range(2):
                     self.assertEqual(finish(i,str(i)*32)['receipt'],'receipt-🤖 '+events[i][2])

@@ -157,9 +157,15 @@ def next_wake(accounts, responder, account, generation):
         db.execute('UPDATE invocation_queue SET next_wake=? WHERE action=?', (now+45,row[3]))
         return row[2], row[4]
 
+# Only HA creates hashed sub-action keys inside private per-chat lanes.
+# A fresh parent reply can proceed; child reservations still use the full journal barrier.
+UNCERTAIN_LANE_CHILD = """a.state='uncertain' AND length(a.action)=68
+    AND substr(a.action,1,4)='sub.' AND substr(a.action,5) NOT GLOB '*[^0-9a-f]*'"""
+
+
 def chat_heads(db, responder, now):
     """Return the oldest fresh, unfinished source for each account-bound destination."""
-    return db.execute("""
+    return db.execute(f"""
         WITH pending AS (
             SELECT q.*,l.lane, journal.state AS action_state, row_number() OVER (
                 PARTITION BY q.account,q.generation,q.chat ORDER BY q.seq
@@ -171,5 +177,5 @@ def chat_heads(db, responder, now):
             AND (journal.state IS NULL OR journal.state!='complete')
         )
         SELECT account,generation,chat,action,event_ref FROM pending
-        WHERE position=1 AND next_wake<=? AND action_state IS NULL AND NOT EXISTS (SELECT 1 FROM automation_runtime r WHERE r.key IN (responder,lane) AND r.expires>?) AND NOT EXISTS (SELECT 1 FROM automation_actions a WHERE a.key IN (pending.responder,pending.lane) AND a.state!='complete') ORDER BY seq
+        WHERE position=1 AND next_wake<=? AND action_state IS NULL AND NOT EXISTS (SELECT 1 FROM automation_runtime r WHERE r.key IN (responder,lane) AND r.expires>?) AND NOT EXISTS (SELECT 1 FROM automation_actions a WHERE a.key IN (pending.responder,pending.lane) AND a.state!='complete' AND NOT (a.key IS pending.lane AND {UNCERTAIN_LANE_CHILD})) ORDER BY seq
     """,(responder,now,now,now)).fetchall()

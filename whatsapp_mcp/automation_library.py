@@ -183,7 +183,7 @@ class AutomationLibrary:
                 if found is None:
                     raise ValueError('Fresh invocation source unavailable')
             action_key = invocation_action_key(ref, generation, chat, source_id, source_event)
-            from invocation_queue import use_chat_lanes, head, lane_key
+            from invocation_queue import UNCERTAIN_LANE_CHILD, use_chat_lanes, head, lane_key
             if was_emptied(db, action_key):
                 raise ValueError('Invocation cleared from queue')
             parent = key
@@ -220,8 +220,13 @@ class AutomationLibrary:
             lease = self.state.call(db, 'automation_lease', key,
                                     dict(fence, operation='renew' if epoch else 'claim'), row)
             fence['epoch'] = lease['epoch']
+            independent = ()
+            if key != parent:
+                independent = {item[0] for item in db.execute(
+                    f"SELECT a.action FROM automation_actions a WHERE a.key=? AND {UNCERTAIN_LANE_CHILD}", (key,))}
             action = self.state.call(db, 'automation_action', key,
-                                     dict(fence, operation='reserve', action_key=action_key, evidence={}), row)
+                                     dict(fence, operation='reserve', action_key=action_key, evidence={}), row,
+                                     independent_uncertain=independent)
             if source_event and source_event[0] in ('edit','reaction') and action['may_execute']:
                 db.execute('INSERT INTO invocation_edit_fences VALUES(?,?,?,?)',
                            (invocation_action_key(ref,generation,chat,source_id),digest(executor_token),lease['epoch'],action_key))

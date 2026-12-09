@@ -1,3 +1,7 @@
+## 0.0.143
+
+A fresh invocation in a per-chat queue can start and finish a text reply after an older invocation has settled, even when its file action remains uncertain. That action keeps its journal evidence and continues to block new child writes in the chat until reconciled. Do not retry the original file. Active leases and unresolved parent replies still block the next start.
+
 ## 0.0.142
 
 Support operator-bound independent calendar reminder reservations under the existing scheduled automation lease. Historical uncertainties retain their evidence.

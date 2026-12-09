@@ -1363,3 +1363,5 @@ Open **Queues** on the WhatsApp accounts dashboard to see waiting and started in
 For an independent calendar reminder blocked by a historical uncertain edit, see the [scheduled calendar journal policy](dot-automation-library.md#independent-scheduled-calendar-reminders).
 
 A fresh invocation in a per-chat queue can start and finish a text reply after an older invocation has settled, even when its file action remains uncertain. That action keeps its journal evidence and continues to block new child writes in the chat until reconciled. Do not retry the original file. Active leases and unresolved parent replies still block the next start.
+
+For daily schedule edits and replacements with a reviewed occurrence binding, use [scoped scheduled-post dispatch](dot-automation-library.md#configuring-the-scoped-dispatch-00144).

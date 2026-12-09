@@ -100,7 +100,7 @@ def fenced_action(db, ref, generation, chat, source_id, token, epoch):
 
 
 class AutomationLibrary:
-    def __init__(self, accounts, routes, *, calendar_policy=None):
+    def __init__(self, accounts, routes, *, calendar_policy=None, post_policy=None):
         self.accounts = accounts
         self.routes = frozenset(routes)
         self.calendar_policy = {}
@@ -116,9 +116,12 @@ class AutomationLibrary:
             if set(policy['reminders']).intersection(policy['independent_uncertain_edits']):
                 raise ValueError('Overlapping scheduled calendar actions')
             self.calendar_policy[key] = policy
+        import schedule_dispatch
+        self.post_policy = schedule_dispatch.check_policy({} if post_policy is None else post_policy)
         self.state = StateStore()
         with closing(accounts.connect()) as db, db:
             self.state.create_tables(db)
+            schedule_dispatch.install(db)
             from invocation_queue import install as install_queue
             install_queue(db)
             db.execute("""CREATE TABLE IF NOT EXISTS invocation_edit_fences (
@@ -316,6 +319,10 @@ class AutomationLibrary:
                                 args = dict(args, action_key='sub.'+digest(invocation_parent+'|'+args['action_key']))
                     if name=='automation_lease' and args['operation']=='claim' and lane_work_pending(db,key):
                         raise ValueError('Invocation lease active')
+                    if name == 'automation_action' and (args['action_key'] in self.post_policy.get(key,{}) or
+                            db.execute('SELECT 1 FROM scheduled_post_changes WHERE automation=? AND action=?',
+                                       (key,args['action_key'])).fetchone()):
+                        raise ValueError('Use scheduled_post_update')
                     independent = ()
                     policy = self.calendar_policy.get(key)
                     if (policy and name == 'automation_action' and args['operation'] == 'reserve'

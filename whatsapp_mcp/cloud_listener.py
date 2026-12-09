@@ -193,6 +193,13 @@ class Handler(BaseHTTPRequestHandler):
                                      'Invocation outside approved route', 'Shared Write permission required', 'Earlier invocation queued', 'Lease unavailable', 'Reconcile outstanding action first', 'Checkpoint changed',
                                      'Invocation unavailable or requires reconciliation'}):
                 return error(-32602, str(exc))
+            if params.get('name') == 'scheduled_post_update' and str(exc) in {
+                'Scheduled post binding unavailable', 'Scheduled post route unavailable',
+                'Scheduled post binding changed', 'Expired or stale executor', 'Scheduled occurrence expired',
+                'Scheduled source unverified', 'Scheduled source date mismatch', 'Scheduled change already bound',
+                'Reconcile outstanding action first'
+            }:
+                return error(-32602, str(exc))
             if params.get('name') == 'automation_action' and str(exc) in {
                 'Reconcile outstanding action first','Active invocation required','Expired or stale executor',
                 'Invalid action key','Invalid automation arguments','Invocation action managed by finish'

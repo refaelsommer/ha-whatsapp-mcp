@@ -78,7 +78,7 @@ Use the normal authenticated automation lease and automation_action API. Only a 
 
 As of 0.0.143, an uncertain scheduled WhatsApp edit blocks a new schedule post under the same automation key. The calendar reminder policy above covers its reviewed calendar operations only. A date embedded in an action key, an executor-supplied checkpoint, and an expired WhatsApp edit window do not establish independent journal ownership. Preserve the pending change and the original uncertain record.
 
-A future occurrence-aware reservation needs this server contract before enabling it:
+The occurrence-aware reservation and dispatch contract is:
 
 1. Under the existing authenticated automation binding and current lease, verify the account generation, authorized destination, and outgoing morning post against worker-side evidence. Bind the schedule date in the configured schedule timezone to that post's receipt and its trusted schedule origin. Preserve that occurrence identity for later edits and replacement posts.
 2. Bind the original stable action key to an occurrence and a specific schedule change. Editing and posting a replacement for the same change must share a deduplication decision. Issue at most one executable reservation under concurrent calls. Check the binding again at dispatch. Later edits in the same occurrence must wait for an uncertain predecessor to be reconciled.
@@ -86,3 +86,17 @@ A future occurrence-aware reservation needs this server contract before enabling
 4. Confirm the actual edit or replacement receipt before completing the reservation. Preserve uncertainty after an interrupted dispatch. Never send a replacement solely because an earlier edit timed out.
 
 Release tests must exercise the public reservation and dispatch paths with synthetic fixtures: two independently verified dates; same-date competing edit and replacement; duplicate calls, restart and lost receipt; wrong chat, account, date or receipt; a stale lease; changed bindings; expired edit window; and a legacy action with no provable occurrence. Require one confirmed dispatch for the new occurrence and preservation of the old uncertain action.
+
+#### Configuring the scoped dispatch (0.0.144)
+
+An HA administrator reviews each concrete schedule change. Set the private add-on option `scheduled_post_changes` to a JSON object keyed first by the original automation key, then by the original action key. Each entry binds the following fields:
+
+| Fields | Source |
+| --- | --- |
+| `account`, `generation`, `chat`, `alias` | Verified native account generation, exact destination JID and its existing authorized chat alias. |
+| `post`, `source_sha256`, `day`, `timezone` | Administrator-verified morning schedule receipt and SHA-256 of its current exact UTF-8 text, local occurrence date (YYYY-MM-DD) and IANA timezone. The worker independently checks the outgoing message, destination, timestamp and contents. |
+| `definition_sha256` | Digest of the approved automation backup. |
+| `change_id`, `text_sha256`, `method` | Stable identity of the schedule change, hash of the exact updated UTF-8 schedule, and either `edit_message` or `send_message`. A replacement quotes the morning receipt. For an already expired edit window, choose replacement before dispatch. An edit and its proposed replacement use the same change identity. |
+| `legacy_posts` | Map each specifically reviewed, independent historical action key to an object with `day` and `post` for its earlier occurrence. Use an empty object when none are verified. |
+
+After applying the option, confirm that the hosted shared catalog exposes `scheduled_post_update`. Claim the existing automation lease. Call that tool with `key`, `action_key`, `executor_token`, `epoch` and `text`. HA reserves and dispatches internally. A completed operation returns the original receipt on repeat. A lost result, worker rejection or expired lease after dispatch can leave an uncertain record. Check provider evidence before any further action. Never call a separate WhatsApp send for the same change. Save the checkpoint and release the owned lease. Binding this tool does not change WhatsApp permissions, grant calendar access or publish an update.

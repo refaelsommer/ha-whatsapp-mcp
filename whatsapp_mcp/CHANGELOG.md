@@ -1,3 +1,7 @@
+## 0.0.144
+
+Add opt-in scheduled WhatsApp updates bound to verified daily posts, existing write permissions and the current scheduler lease. Edits and replacements share a deduplication record.
+
 ## 0.0.143
 
 A fresh invocation in a per-chat queue can start and finish a text reply after an older invocation has settled, even when its file action remains uncertain. That action keeps its journal evidence and continues to block new child writes in the chat until reconciled. Do not retry the original file. Active leases and unresolved parent replies still block the next start.

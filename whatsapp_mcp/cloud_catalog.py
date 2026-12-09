@@ -271,6 +271,9 @@ class CloudCatalog:
             result.append(schema)
         if self.library:
             result.extend(deepcopy(AUTOMATION_TOOLS))
+            if self.library.post_policy:
+                from schedule_dispatch import SCHEMA
+                result.append(deepcopy(SCHEMA))
         return result
 
     def call_tool(self, name, arguments):
@@ -282,6 +285,9 @@ class CloudCatalog:
             if arguments != {}:
                 raise ValueError('list_accounts takes no arguments')
             return self.list_accounts()
+        if self.library and self.library.post_policy and name == 'scheduled_post_update':
+            from schedule_dispatch import dispatch
+            return dispatch(self,arguments)
         if self.library and any(t['name'] == name for t in AUTOMATION_TOOLS):
             return self.library.call(name, arguments)
         if not isinstance(name, str) or name not in self.routes or not isinstance(arguments, dict):

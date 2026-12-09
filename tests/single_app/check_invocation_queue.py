@@ -66,7 +66,7 @@ class ConcurrentRequests(unittest.TestCase):
                 self.assertEqual({r[0] for r in db.execute('SELECT action FROM invocation_queue')},
                                  {'started','other','later'})
 
-    def test_dot_wake_waits_for_previous_grok_action_to_settle(self):
+    def test_dot_handoff_isolates_outstanding_grok_chat(self):
         from invocation_queue import enqueue, lane_key
         with TemporaryDirectory() as root:
             accounts = Accounts(root)
@@ -79,10 +79,11 @@ class ConcurrentRequests(unittest.TestCase):
                            (lane, 'responder', account, 'genA', 'old-chat'))
                 db.execute("INSERT INTO automation_actions VALUES(?,'old','uncertain','{}')", (lane,))
                 enqueue(db, 'responder', account, 'genA', 'new-chat', 'new', 'event', now + 120)
-            self.assertIsNone(next_wake(accounts, 'responder', account, 'genA'))
-            with closing(accounts.connect()) as db, db:
-                db.execute("UPDATE automation_actions SET state='complete' WHERE key=?", (lane,))
+                enqueue(db, 'responder', account, 'genA', 'old-chat', 'later', 'held', now + 120)
             self.assertEqual(next_wake(accounts, 'responder', account, 'genA'), ('new-chat', 'event'))
+            self.assertIsNone(next_wake(accounts, 'responder', account, 'genA'))
+            with closing(accounts.connect()) as db:
+                self.assertEqual(db.execute('SELECT state FROM automation_actions WHERE key=?', (lane,)).fetchone(), ('uncertain',))
 
     def test_chat_heads_are_account_qualified_and_preserve_local_fifo(self):
         from invocation_queue import enqueue, chat_heads, lane_key
@@ -149,6 +150,9 @@ class ConcurrentRequests(unittest.TestCase):
                 return sessions[events[i][0]].start(*target(i),('edit' if i==1 else 'new',stamp),str(i)*32,0,'en',False,False,verify)
             starts={}
             for i in (0,2,3):
+                if i == 2:
+                    with closing(accounts.connect()) as db, db:
+                        db.execute("UPDATE responder SET mode='dot' WHERE id=1")
                 starts[i]=start(i)
             with self.assertRaises(ValueError):
                 start(1)

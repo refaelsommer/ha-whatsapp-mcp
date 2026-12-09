@@ -121,6 +121,12 @@ def lane_work_pending(db, key):
         SELECT 1 FROM invocation_lanes l JOIN automation_actions a ON a.key=l.lane
         WHERE l.responder=? AND a.state!='complete' LIMIT 1""",(key,key)).fetchone()
 
+def use_chat_lanes(db, responder):
+    # Retain per-chat checkpoints across responder changes, even after leases drain.
+    return grok_enabled(db) or bool(db.execute(
+        "SELECT 1 FROM invocation_lanes WHERE responder=? LIMIT 1", (responder,)).fetchone())
+
+
 def next_wake(accounts, responder, account, generation):
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
@@ -133,7 +139,7 @@ def next_wake(accounts, responder, account, generation):
                 WHERE l.responder=q.responder AND a.action=q.action AND a.state='complete')
             OR (deadline<? AND NOT EXISTS(SELECT 1 FROM automation_actions a
                 WHERE a.action=q.action AND a.state!='complete')))""",(responder,now))
-        if grok_enabled(db):
+        if use_chat_lanes(db, responder):
             for ref,gen,chat,action,event_ref in chat_heads(db,responder,now):
                 if (ref,gen) == (account,generation):
                     db.execute('UPDATE invocation_queue SET next_wake=? WHERE action=?',(now+45,action))
@@ -143,7 +149,7 @@ def next_wake(accounts, responder, account, generation):
         if not row or row[:2] != (account, generation):
             return None
         now, = db.execute('SELECT unixepoch()').fetchone()
-        if row[5] > now or lane_work_pending(db, responder) or db.execute("""SELECT 1 FROM automation_runtime WHERE key=? AND expires>?
+        if row[5] > now or db.execute("""SELECT 1 FROM automation_runtime WHERE key=? AND expires>?
             UNION ALL SELECT 1 FROM automation_actions WHERE key=? AND state!='complete' LIMIT 1""",
             (responder,now,responder)).fetchone():
             return None

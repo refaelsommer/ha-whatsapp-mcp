@@ -301,6 +301,6 @@ During a preparing invocation, reserve a file action with the shared `automation
 
 The invocation freshness window is 30 minutes from the source event, including time spent queued and preparing the reply. Lease renewal does not extend source freshness.
 
-After switching from Grok to Dot, HA holds queued Slack wakes while a previous Grok invocation lane has a live lease or an unresolved action. An outstanding action requires receipt reconciliation. Repeated triggers must never cause a second send.
+During a Grok-to-Dot handoff, existing per-chat queues and checkpoints retain their account and chat boundaries. Dot can answer other eligible chats. Use the checkpoint and revision returned by invocation_start when present. An unresolved action continues to fence its own chat.
 
 Open **Queues** on the WhatsApp accounts dashboard to see waiting and started invocation counts by responder, account and chat. **Empty queue** asks for confirmation and discards the waiting entries shown for that queue. New arrivals and started or uncertain actions are preserved. A delayed start for a cleared entry is rejected.

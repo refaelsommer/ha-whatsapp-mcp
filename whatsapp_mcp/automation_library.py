@@ -170,11 +170,11 @@ class AutomationLibrary:
                 if found is None:
                     raise ValueError('Fresh invocation source unavailable')
             action_key = invocation_action_key(ref, generation, chat, source_id, source_event)
-            from invocation_queue import grok_enabled, head, lane_key
+            from invocation_queue import use_chat_lanes, head, lane_key
             if was_emptied(db, action_key):
                 raise ValueError('Invocation cleared from queue')
             parent = key
-            if grok_enabled(db):
+            if use_chat_lanes(db, parent):
                 key = lane_key(parent,ref,generation,chat)
                 db.execute('INSERT OR IGNORE INTO invocation_lanes VALUES(?,?,?,?,?)',(key,parent,ref,generation,chat))
                 # Drain pre-upgrade global work before entering independent leases.
@@ -197,8 +197,6 @@ class AutomationLibrary:
                 if db.execute("""SELECT 1 FROM invocation_lanes l JOIN automation_actions a ON a.key=l.lane
                     WHERE l.responder=? AND a.action=?""",(key,action_key)).fetchone():
                     raise ValueError('Invocation already journaled')
-                if lane_work_pending(db,key):
-                    raise ValueError('Previous responder execution outstanding')
                 first = head(db, key)
             if first and first[3] != action_key:
                 raise ValueError('Earlier invocation queued')

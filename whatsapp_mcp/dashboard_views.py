@@ -25,7 +25,7 @@ HE = {
     'Home Assistant will remove the saved credentials and route future triggers to Dot.':'פרטי החיבור יימחקו מ־Home Assistant וההפעלות הבאות יועברו ל־Dot.',
     'What changes when I switch?':'מה משתנה בהחלפה?','Moves to the selected responder':'עוברות לעוזר הנבחר','Stays pinned':'נשארות בשיוך הקבוע',
     'Change assignment':'שינוי שיוך','Default responder':'עוזר ברירת המחדל','Automation':'אוטומציה','No assigned automations.':'אין אוטומציות משויכות.',
-    'Automation assignments':'שיוך אוטומציות','Assignment':'שיוך','Follow default':'לפי ברירת המחדל','Follows default':'לפי ברירת המחדל','Pinned':'שיוך קבוע','Backup unavailable':'הגיבוי אינו זמין','Pinned jobs keep their owner when the default changes.':'שיוך קבוע נשמר גם לאחר החלפת עוזר ברירת המחדל.',
+    'Automation assignments':'שיוך אוטומציות','Assignment':'שיוך','Follow default':'לפי ברירת המחדל','Follows Default':'לפי ברירת המחדל','Pinned':'שיוך קבוע','Backup unavailable':'הגיבוי אינו זמין','Pinned jobs keep their owner when the default changes.':'שיוך קבוע נשמר גם לאחר החלפת עוזר ברירת המחדל.',
     'Dashboard navigation':'ניווט בלוח הבקרה','WhatsApp responder':'העוזר שעונה בוואטסאפ','Select Dot or GrokBot.':'בחרו Dot או GrokBot.',
     'Paste the routine POST URL.':'הדביקו את כתובת ה־POST של השגרה.',
     'Paste the complete HTTPS POST URL from the routine panel.':'הדביקו את כתובת ה־HTTPS POST המלאה מלוח השגרה.',

@@ -90,7 +90,8 @@ def panel(server,tr):
     groups = {'dot':[], 'grok':[]}
     for row in state['automations']:
         name = escape(row['name'])
-        reason = tr('Follows default') if row['selection']=='default' else tr('Pinned')
+        reason = (f'{tr("Follows Default")} - <bdi>{labels[row["owner"]]}</bdi>'
+                  if row['selection']=='default' else tr('Pinned'))
         status = '' if row['ready'] else ' · '+tr('Backup unavailable')
         cell = reason + status
         if len(row['available'])==2:

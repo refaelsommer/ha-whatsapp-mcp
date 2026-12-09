@@ -1,3 +1,7 @@
+## 0.0.151
+
+Show the current bot after Follows Default in each assignment row.
+
 ## 0.0.150
 
 Show an accessible refresh icon opposite Back on list and status screens, and omit Refresh from Settings.

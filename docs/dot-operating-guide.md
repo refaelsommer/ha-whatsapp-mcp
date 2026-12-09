@@ -1359,3 +1359,5 @@ During a preparing invocation, reserve a file action with the shared `automation
 During a Grok-to-Dot handoff, existing per-chat queues and checkpoints retain their account and chat boundaries. Dot can answer other eligible chats. Use the checkpoint and revision returned by invocation_start when present. An unresolved action continues to fence its own chat.
 
 Open **Queues** on the WhatsApp accounts dashboard to see waiting and started invocation counts by responder, account and chat. **Empty queue** asks for confirmation and discards the waiting entries shown for that queue. New arrivals and started or uncertain actions are preserved. A delayed start for a cleared entry is rejected.
+
+For an independent calendar reminder blocked by a historical uncertain edit, see the [scheduled calendar journal policy](dot-automation-library.md#independent-scheduled-calendar-reminders).

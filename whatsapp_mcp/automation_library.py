@@ -100,9 +100,22 @@ def fenced_action(db, ref, generation, chat, source_id, token, epoch):
 
 
 class AutomationLibrary:
-    def __init__(self, accounts, routes):
+    def __init__(self, accounts, routes, *, calendar_policy=None):
         self.accounts = accounts
         self.routes = frozenset(routes)
+        self.calendar_policy = {}
+        for key, policy in (calendar_policy or {}).items():
+            if (not re.fullmatch(KEY['pattern'], key) or not isinstance(policy, dict)
+                    or set(policy) != {'definition_sha256','reminders','independent_uncertain_edits'}
+                    or not re.fullmatch('[0-9a-f]{64}', str(policy['definition_sha256']))):
+                raise ValueError('Invalid scheduled calendar policy')
+            for field in ('reminders','independent_uncertain_edits'):
+                if (not isinstance(policy[field], list) or not 1 <= len(policy[field]) <= 100
+                        or not all(isinstance(k,str) and re.fullmatch(KEY['pattern'],k) for k in policy[field])):
+                    raise ValueError('Invalid scheduled calendar action keys')
+            if set(policy['reminders']).intersection(policy['independent_uncertain_edits']):
+                raise ValueError('Overlapping scheduled calendar actions')
+            self.calendar_policy[key] = policy
         self.state = StateStore()
         with closing(accounts.connect()) as db, db:
             self.state.create_tables(db)
@@ -298,7 +311,15 @@ class AutomationLibrary:
                                 args = dict(args, action_key='sub.'+digest(invocation_parent+'|'+args['action_key']))
                     if name=='automation_lease' and args['operation']=='claim' and lane_work_pending(db,key):
                         raise ValueError('Invocation lease active')
-                    result = self.state.call(db, name, runtime, args, row, invocation_parent=invocation_parent)
+                    independent = ()
+                    policy = self.calendar_policy.get(key)
+                    if (policy and name == 'automation_action' and args['operation'] == 'reserve'
+                            and runtime == key and invocation_parent is None
+                            and args['action_key'] in policy['reminders']
+                            and digest(row[2]) == policy['definition_sha256']):
+                        independent = policy['independent_uncertain_edits']
+                    result = self.state.call(db, name, runtime, args, row, invocation_parent=invocation_parent,
+                                             independent_uncertain=independent)
                 else:
                     result = self.save(db, key, args, row, current)
         return {'content': [{'type': 'text', 'text': json.dumps(result, ensure_ascii=False)}]}

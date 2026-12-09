@@ -1,3 +1,7 @@
+## 0.0.142
+
+Support operator-bound independent calendar reminder reservations under the existing scheduled automation lease. Historical uncertainties retain their evidence.
+
 ## 0.0.141
 
 During a Grok-to-Dot handoff, existing per-chat queues and checkpoints retain their account and chat boundaries. Dot can answer other eligible chats. Use the checkpoint and revision returned by invocation_start when present. An unresolved action continues to fence its own chat.

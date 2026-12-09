@@ -157,6 +157,41 @@ class Handoff(unittest.TestCase):
         saved = self.client(self.ref)('automation_get', key='reminder')
         self.assertEqual((saved['revision'], saved['definition']['name']), (2, winners[0]))
 
+    def test_scoped_scheduled_calendar_reservation(self):
+        key = 'example-schedule'
+        call = self.client(self.ref)
+        call('automation_save',key=key, revision=0, definition=self.document)
+        fence = dict(key=key,executor_token='k'*40)
+        fence['epoch'] = call('automation_lease',**fence,epoch=0,operation='claim')['epoch']
+        def action(target, operation):
+            return call('automation_action', **fence, action_key=target, operation=operation,
+                        evidence={'result':'fixture'})
+        action('old-edit','reserve')
+        action('old-edit','uncertain')
+        snapshot = call('automation_backup',key=key)
+        with self.assertRaisesRegex(ValueError,'outstanding'):
+            action('reminder-one','reserve')
+        policy = {key:dict(definition_sha256=snapshot['definition_sha256'],
+                           reminders=['reminder-one','reminder-two'],independent_uncertain_edits=['old-edit'])}
+        catalog = CloudCatalog([])
+        catalog.library = AutomationLibrary(self.accounts,[self.ref],calendar_policy=policy)
+        def call(name, **args):
+            return json.loads(catalog.call_tool(name,args)['content'][0]['text'])
+        fence['epoch'] += 1
+        with self.assertRaisesRegex(ValueError,'stale executor'):
+            action('reminder-one','reserve')
+        fence['epoch'] -= 1
+        self.assertTrue(action('reminder-one','reserve')['may_execute'])
+        self.assertFalse(action('reminder-one','reserve')['may_execute'])
+        for target in ('dependent-edit','reminder-two','calendar.fake'):
+            with self.assertRaisesRegex(ValueError,'outstanding'):
+                action(target,'reserve')
+        action('reminder-one','complete')
+        self.assertFalse(action('reminder-one','reserve')['may_execute'])
+        self.assertTrue(action('reminder-two','reserve')['may_execute'])
+        self.assertEqual(action('old-edit','reserve')['state'],'uncertain')
+        self.assertEqual(call('checkpoint_get',key=key)['actions'][0],snapshot['actions'][0])
+
     def test_internal_invocation_claim_and_reservation(self):
         key = 'example.invocation'
         call = self.client(self.ref)

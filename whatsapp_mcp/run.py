@@ -86,7 +86,8 @@ def main():
             routes = json.loads(options['shared_cloud_routes'])
             library = None
             if options.get('automation_library_enabled') is True:
-                library = AutomationLibrary(accounts, [route['ref'] for route in routes])
+                library = AutomationLibrary(accounts, [route['ref'] for route in routes],
+                    calendar_policy=json.loads(options.get('scheduled_calendar_actions', '{}')))
             catalog = configured_catalog(routes, profiles, workers.approvals, library, lists, workers.source_handlers, workers)
             server.library = catalog.library = library
             workers.bound_routes = set(catalog.endpoints)

@@ -182,3 +182,8 @@ header {flex-wrap:wrap}
   .dashboard-toolbar {gap:8px}
   .dashboard-toolbar > a {padding-inline:10px}
 }
+@media(max-width:360px){
+  .dashboard-toolbar {column-gap:6px}
+  .dashboard-toolbar > a {padding-inline:8px;font-size:.9375rem}
+  .dashboard-toolbar .approval-bell {padding-inline:8px}
+}

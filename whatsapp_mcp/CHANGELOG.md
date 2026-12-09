@@ -1,3 +1,7 @@
+## 0.0.139
+
+After switching from Grok to Dot, HA holds queued Slack wakes while a previous Grok invocation lane has a live lease or an unresolved action. An outstanding action requires receipt reconciliation. Repeated triggers must never cause a second send. Invocation start reports specific coordination errors.
+
 ## 0.0.138
 
 Invocation events and their replies stay eligible for 30 minutes from the source timestamp. Queue deadlines, executor leases and native worker freshness checks use the shared invocation timing policy.

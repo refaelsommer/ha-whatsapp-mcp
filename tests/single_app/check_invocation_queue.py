@@ -43,6 +43,24 @@ class ConcurrentRequests(unittest.TestCase):
             retire_unreserved_ref(accounts, account, 'genA', first)
             self.assertNotEqual(next_wake(accounts, 'responder', account, 'genA')[1], first)
 
+    def test_dot_wake_waits_for_previous_grok_action_to_settle(self):
+        from invocation_queue import enqueue, lane_key
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            account = accounts.add('A', 'genA')
+            AutomationLibrary(accounts, [account])
+            lane = lane_key('responder', account, 'genA', 'old-chat')
+            with closing(accounts.connect()) as db, db:
+                now, = db.execute('SELECT unixepoch()').fetchone()
+                db.execute('INSERT INTO invocation_lanes VALUES(?,?,?,?,?)',
+                           (lane, 'responder', account, 'genA', 'old-chat'))
+                db.execute("INSERT INTO automation_actions VALUES(?,'old','uncertain','{}')", (lane,))
+                enqueue(db, 'responder', account, 'genA', 'new-chat', 'new', 'event', now + 120)
+            self.assertIsNone(next_wake(accounts, 'responder', account, 'genA'))
+            with closing(accounts.connect()) as db, db:
+                db.execute("UPDATE automation_actions SET state='complete' WHERE key=?", (lane,))
+            self.assertEqual(next_wake(accounts, 'responder', account, 'genA'), ('new-chat', 'event'))
+
     def test_chat_heads_are_account_qualified_and_preserve_local_fifo(self):
         from invocation_queue import enqueue, chat_heads, lane_key
         with TemporaryDirectory() as root:

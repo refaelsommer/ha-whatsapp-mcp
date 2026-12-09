@@ -1,4 +1,5 @@
 """Portable Dot definitions, scoped to the current shared routes and account generations."""
+from invocation_queue import lane_work_pending
 from invocation_timing import INVOCATION_WINDOW_SECONDS
 from contextlib import closing
 import json
@@ -194,7 +195,7 @@ class AutomationLibrary:
                 if db.execute("""SELECT 1 FROM invocation_lanes l JOIN automation_actions a ON a.key=l.lane
                     WHERE l.responder=? AND a.action=?""",(key,action_key)).fetchone():
                     raise ValueError('Invocation already journaled')
-                if self.lane_work_pending(db,key):
+                if lane_work_pending(db,key):
                     raise ValueError('Previous responder execution outstanding')
                 first = head(db, key)
             if first and first[3] != action_key:
@@ -216,13 +217,6 @@ class AutomationLibrary:
                 rev, data = db.execute('SELECT revision,checkpoint FROM automation_runtime WHERE key=?',(key,)).fetchone()
                 result.update(checkpoint_revision=rev, checkpoint=json.loads(data))
             return result
-
-    @staticmethod
-    def lane_work_pending(db, key):
-        return db.execute("""SELECT 1 FROM invocation_lanes l JOIN automation_runtime r ON r.key=l.lane
-            WHERE l.responder=? AND r.expires>unixepoch() UNION ALL
-            SELECT 1 FROM invocation_lanes l JOIN automation_actions a ON a.key=l.lane
-            WHERE l.responder=? AND a.state!='complete' LIMIT 1""",(key,key)).fetchone()
 
     @staticmethod
     def delivery_key(db, key, action):
@@ -302,7 +296,7 @@ class AutomationLibrary:
                                 if args['action_key']==invocation_parent:
                                     raise ValueError('Invocation action managed by finish')
                                 args = dict(args, action_key='sub.'+digest(invocation_parent+'|'+args['action_key']))
-                    if name=='automation_lease' and args['operation']=='claim' and self.lane_work_pending(db,key):
+                    if name=='automation_lease' and args['operation']=='claim' and lane_work_pending(db,key):
                         raise ValueError('Invocation lease active')
                     result = self.state.call(db, name, runtime, args, row, invocation_parent=invocation_parent)
                 else:

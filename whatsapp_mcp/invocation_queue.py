@@ -72,6 +72,12 @@ def cancel_expired_preparations(db, responder):
             WHERE key=? AND action=?""", (runtime, action))
 
 
+def lane_work_pending(db, key):
+    return db.execute("""SELECT 1 FROM invocation_lanes l JOIN automation_runtime r ON r.key=l.lane
+        WHERE l.responder=? AND r.expires>unixepoch() UNION ALL
+        SELECT 1 FROM invocation_lanes l JOIN automation_actions a ON a.key=l.lane
+        WHERE l.responder=? AND a.state!='complete' LIMIT 1""",(key,key)).fetchone()
+
 def next_wake(accounts, responder, account, generation):
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
@@ -94,7 +100,7 @@ def next_wake(accounts, responder, account, generation):
         if not row or row[:2] != (account, generation):
             return None
         now, = db.execute('SELECT unixepoch()').fetchone()
-        if row[5] > now or db.execute("""SELECT 1 FROM automation_runtime WHERE key=? AND expires>?
+        if row[5] > now or lane_work_pending(db, responder) or db.execute("""SELECT 1 FROM automation_runtime WHERE key=? AND expires>?
             UNION ALL SELECT 1 FROM automation_actions WHERE key=? AND state!='complete' LIMIT 1""",
             (responder,now,responder)).fetchone():
             return None

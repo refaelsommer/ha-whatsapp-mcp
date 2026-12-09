@@ -21,6 +21,16 @@ FINISH_VALIDATION_ERRORS = frozenset({
     'Choose one final response or cancellation',
 })
 
+START_ERRORS = frozenset({
+    'Previous responder execution outstanding', 'Invocation already journaled',
+    'Unavailable invocation account', 'Unavailable automation', 'Choose one invocation source',
+    'Exact invocation source required', 'Existing executor token required',
+    'Use a unique invocation executor', 'Invalid executor', 'Invocation operation unavailable',
+    'Owner request unavailable in this group', 'Account unavailable', 'Invalid invocation source',
+    'Earlier invocation queued', 'Lease unavailable', 'Reconcile outstanding action first',
+})
+
+
 class CloudServer(ThreadingHTTPServer):
     def __init__(self, port, token, catalog, requester_credentials=None, *, host="127.0.0.1"):
         if not isinstance(token, str) or not token.isascii() or len(token) < 32 or any(c.isspace() for c in token):
@@ -72,7 +82,7 @@ class Handler(BaseHTTPRequestHandler):
         if isinstance(body,dict) and 'error' in body:
             details['rpc_code'] = body['error']['code']
             reason = body['error']['message']
-            if reason in FINISH_VALIDATION_ERRORS or reason in {'Expired or stale executor','Checkpoint changed','Unverified invocation',
+            if reason in START_ERRORS or reason in FINISH_VALIDATION_ERRORS or reason in {'Expired or stale executor','Checkpoint changed','Unverified invocation',
                           'Invocation outside approved route','Unknown or unauthorized account operation',
                           'Invocation unavailable or requires reconciliation','Shared Write permission required',
                           'Invocation send scope unverified','Fresh invocation unavailable'}:
@@ -167,6 +177,8 @@ class Handler(BaseHTTPRequestHandler):
         except DefinitionError as exc:
             return error(-32602, str(exc))
         except ValueError as exc:
+            if self.trace_operation.endswith('__invocation_start') and str(exc) in START_ERRORS:
+                return error(-32602, str(exc))
             if method == 'tools/call' and self.trace_operation.endswith('__invocation_finish') and str(exc) in FINISH_VALIDATION_ERRORS:
                 reason = str(exc)
                 result = {'isError': True, 'content': [{'type': 'text', 'text': reason}],

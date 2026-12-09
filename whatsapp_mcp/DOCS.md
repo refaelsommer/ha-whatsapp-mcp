@@ -165,3 +165,5 @@ In Settings, expand **Automation assignments** to review the owner of each manag
 Assignments are grouped under **Dot** and **GrokBot**. Each heading shows its count, and the current default is labeled. Expand a row’s assignment to change it and save.
 
 The direct WhatsApp reply automation can follow the default or be pinned to Dot or GrokBot. The assignments table displays it as מענה לפניות ישירות בוואטסאפ.
+
+List and status screens provide an icon-only Refresh control opposite Back. The accounts list places Refresh above search. Settings has Back only.

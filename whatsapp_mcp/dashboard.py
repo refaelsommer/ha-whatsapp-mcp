@@ -87,14 +87,20 @@ class Handler(BaseHTTPRequestHandler):
                     data = data.replace('</main>', f'<script nonce="{script_nonce}">{views.APPROVAL_REFRESH}</script></main>',1)
                 if route == 'settings':
                     data = data.replace('</main>', f'<script nonce="{script_nonce}">{views.RESPONDER_FORM}</script></main>',1)
-                query = views.urlencode(self.params)
-                refresh_url = './' + route.rsplit('/', 1)[-1] + ('?' + query if query else ('' if route else '?home=1'))
-                refresh = f'<a class="refresh-list" href="{escape(refresh_url, quote=True)}">↻ {self.tr("Refresh list")}</a>'
+                refresh = ''
+                if route in ('', 'dot', 'grok', 'queues', 'approvals') or route.startswith('setup/'):
+                    query = views.urlencode(self.params)
+                    refresh_url = './' + route.rsplit('/', 1)[-1] + ('?' + query if query else ('' if route else '?home=1'))
+                    label = self.tr("Refresh list")
+                    refresh = (f'<a class="refresh-list" href="{escape(refresh_url, quote=True)}" aria-label="{label}" title="{label}">'
+                               '<svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" '
+                               'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+                               '<path d="M20 7v5h-5M20 12a8 8 0 1 0-2.35 5.65"/></svg></a>')
                 back = ''
                 if route:
                     home = '../' if route.startswith('setup/') else './'
                     back = f'<a class="back-button" href="{home}?home=1">{self.tr("All accounts")}</a>'
-                toolbar = f'<div class="page-actions">{refresh}{back}</div>'
+                toolbar = f'<div class="page-actions">{back}{refresh}</div>'
                 if route == '':
                     data = data.replace('<!--accounts-refresh-->', toolbar, 1)
                 else:

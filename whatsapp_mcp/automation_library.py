@@ -1,5 +1,5 @@
 """Portable Dot definitions, scoped to the current shared routes and account generations."""
-from invocation_queue import lane_work_pending
+from invocation_queue import lane_work_pending, was_emptied
 from invocation_timing import INVOCATION_WINDOW_SECONDS
 from contextlib import closing
 import json
@@ -171,6 +171,8 @@ class AutomationLibrary:
                     raise ValueError('Fresh invocation source unavailable')
             action_key = invocation_action_key(ref, generation, chat, source_id, source_event)
             from invocation_queue import grok_enabled, head, lane_key
+            if was_emptied(db, action_key):
+                raise ValueError('Invocation cleared from queue')
             parent = key
             if grok_enabled(db):
                 key = lane_key(parent,ref,generation,chat)

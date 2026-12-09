@@ -1355,3 +1355,5 @@ A Grok queue wake can repeat after 45 seconds while its source is fresh. An unre
 During a preparing invocation, reserve a file action with the shared `automation_action` tool, the responder definition key, the current executor token and epoch, and a stable child action key. Only a newly granted reservation permits upload. HA tracks the invocation parent separately for both Dot and Grok. Reconcile any outstanding sibling before starting another file.
 
 After switching from Grok to Dot, HA holds queued Slack wakes while a previous Grok invocation lane has a live lease or an unresolved action. An outstanding action requires receipt reconciliation. Repeated triggers must never cause a second send.
+
+Open **Queues** on the WhatsApp accounts dashboard to see waiting and started invocation counts by responder, account and chat. **Empty queue** asks for confirmation and discards the waiting entries shown for that queue. New arrivals and started or uncertain actions are preserved. A delayed start for a cleared entry is rejected.

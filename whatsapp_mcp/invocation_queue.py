@@ -13,6 +13,7 @@ def install(db):
     db.execute("""CREATE TABLE IF NOT EXISTS invocation_lanes (
         lane TEXT PRIMARY KEY, responder TEXT NOT NULL, account TEXT NOT NULL,
         generation TEXT NOT NULL, chat TEXT NOT NULL, UNIQUE(responder,account,generation,chat))""")
+    db.execute("CREATE TABLE IF NOT EXISTS emptied_invocations (action TEXT PRIMARY KEY, deadline INTEGER NOT NULL)")
     db.execute('CREATE INDEX IF NOT EXISTS invocation_chat_fifo ON invocation_queue(responder,account,generation,chat,seq)')
     db.execute('CREATE INDEX IF NOT EXISTS invocation_fifo ON invocation_queue(responder,seq)')
 
@@ -28,11 +29,53 @@ def grok_enabled(db):
 
 
 def enqueue(db, responder, account, generation, chat, action, ref, deadline):
+    db.execute('DELETE FROM emptied_invocations WHERE deadline < unixepoch()')
+    if was_emptied(db, action):
+        return
     db.execute("""INSERT INTO invocation_queue(responder,account,generation,chat,action,event_ref,deadline)
         VALUES(?,?,?,?,?,?,?) ON CONFLICT(action) DO UPDATE SET
         event_ref=excluded.event_ref, deadline=excluded.deadline, next_wake=0
         WHERE NOT EXISTS(SELECT 1 FROM automation_actions WHERE key=excluded.responder AND action=excluded.action)""",
         (responder, account, generation, chat, action, ref, deadline))
+
+
+def was_emptied(db, action):
+    return db.execute("SELECT 1 FROM emptied_invocations WHERE action=? AND deadline>=unixepoch()", (action,)).fetchone()
+
+
+def active_queues(accounts):
+    with closing(accounts.connect()) as db:
+        tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if 'invocation_queue' not in tables:
+            return []
+        label = "q.chat"
+        if {'named_aliases', 'named_read_labels'} <= tables:
+            label = """coalesce((SELECT min(n.label) FROM named_aliases a JOIN named_read_labels n
+                USING(account,generation,alias) WHERE a.account=q.account AND a.generation=q.generation
+                AND a.jid=q.chat AND n.label<>a.alias),q.chat)"""
+        return db.execute(f"""
+            SELECT q.responder,s.name,{label},count(*) FILTER (WHERE NOT EXISTS
+                (SELECT 1 FROM automation_actions a WHERE a.action=q.action)),
+                count(*),max(q.seq)
+            FROM invocation_queue q JOIN accounts s ON s.ref=q.account AND s.request_key=q.generation
+            WHERE (q.deadline>=unixepoch() OR EXISTS (SELECT 1 FROM automation_actions a
+                WHERE a.action=q.action AND a.state!='complete'))
+            AND NOT EXISTS (SELECT 1 FROM automation_actions a WHERE a.action=q.action AND a.state='complete')
+            GROUP BY q.responder,q.account,q.generation,q.chat ORDER BY min(q.seq)
+        """).fetchall()
+
+
+def empty_queue(accounts, through):
+    with closing(accounts.connect()) as db, db:
+        db.execute('BEGIN IMMEDIATE')
+        # The sequence identifies the displayed queue and bounds the confirmed snapshot.
+        db.execute("""INSERT OR IGNORE INTO emptied_invocations
+            SELECT q.action,q.deadline FROM invocation_queue q JOIN invocation_queue anchor
+            USING(responder,account,generation,chat)
+            WHERE anchor.seq=? AND q.seq<=anchor.seq AND q.deadline>=unixepoch()
+            AND NOT EXISTS (SELECT 1 FROM automation_actions a WHERE a.action=q.action)""", (through,))
+        db.execute("""DELETE FROM invocation_queue WHERE action IN
+            (SELECT action FROM emptied_invocations)""")
 
 
 def retire_unreserved_ref(accounts, account, generation, event_ref):

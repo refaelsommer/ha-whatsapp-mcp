@@ -43,6 +43,29 @@ class ConcurrentRequests(unittest.TestCase):
             retire_unreserved_ref(accounts, account, 'genA', first)
             self.assertNotEqual(next_wake(accounts, 'responder', account, 'genA')[1], first)
 
+    def test_empty_queue_only_discards_displayed_waiting_entries(self):
+        from invocation_queue import active_queues, empty_queue, enqueue, was_emptied
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            account = accounts.add('Alice','generation')
+            AutomationLibrary(accounts,[account])
+            with closing(accounts.connect()) as db, db:
+                deadline, = db.execute('SELECT unixepoch()+300').fetchone()
+                for chat, action in [('one','started'),('one','waiting'),('two','other')]:
+                    enqueue(db,'handler',account,'generation',chat,action,'ref-'+action,deadline)
+                db.execute("INSERT INTO automation_actions VALUES('handler','started','reserved','{}')")
+            queues = active_queues(accounts)
+            self.assertEqual(queues[0][1:5], ('Alice','one',1,2))
+            with closing(accounts.connect()) as db, db:
+                enqueue(db,'handler',account,'generation','one','later','ref-later',deadline)
+            empty_queue(accounts, queues[0][-1])
+            empty_queue(accounts, queues[0][-1])
+            with closing(accounts.connect()) as db, db:
+                enqueue(db,'handler',account,'generation','one','waiting','ref-waiting',deadline)
+                self.assertTrue(was_emptied(db,'waiting'))
+                self.assertEqual({r[0] for r in db.execute('SELECT action FROM invocation_queue')},
+                                 {'started','other','later'})
+
     def test_dot_wake_waits_for_previous_grok_action_to_settle(self):
         from invocation_queue import enqueue, lane_key
         with TemporaryDirectory() as root:

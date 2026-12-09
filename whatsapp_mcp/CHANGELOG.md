@@ -1,3 +1,7 @@
+## 0.0.140
+
+Open **Queues** on the WhatsApp accounts dashboard to see waiting and started invocation counts by responder, account and chat. **Empty queue** asks for confirmation and discards the waiting entries shown for that queue. New arrivals and started or uncertain actions are preserved. A delayed start for a cleared entry is rejected.
+
 ## 0.0.139
 
 After switching from Grok to Dot, HA holds queued Slack wakes while a previous Grok invocation lane has a live lease or an unresolved action. An outstanding action requires receipt reconciliation. Repeated triggers must never cause a second send. Invocation start reports specific coordination errors.

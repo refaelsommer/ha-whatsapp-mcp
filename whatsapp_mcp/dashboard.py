@@ -14,6 +14,7 @@ from worker_http import WorkerConnection
 
 from concurrent.futures import ThreadPoolExecutor
 from accounts import SLOTS
+import invocation_queue
 import chat_permissions
 import responder
 import backup_dashboard
@@ -75,7 +76,7 @@ class Handler(BaseHTTPRequestHandler):
             data = data[:main] + views.controls(self.path, self.params, lang) + data[main:]
             route = self.path.partition('?')[0].lstrip('/')
             if status == 200 and self.command == 'GET' and (
-                    route in ('', 'settings', 'dot', 'grok', 'approvals') or route in {f'setup/{ref}' for ref in SLOTS}):
+                    route in ('', 'settings', 'dot', 'grok', 'queues', 'approvals') or route in {f'setup/{ref}' for ref in SLOTS}):
                 script_nonce = script_nonce or secrets.token_urlsafe(16)
                 if route == '':
                     data = data.replace('</main>', f'<script nonce="{script_nonce}">{views.APPROVAL_REFRESH}</script></main>',1)
@@ -222,6 +223,25 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             body = chat_permissions.panel(self.server,tr,query=self.params.get('q',''),pending_only=True)
             return self.reply(200,f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                               f'<title>{tr("Pending chat approvals")}</title>{THEME}<main class="chat-permissions"><h1>{tr("Pending chat approvals")}</h1>{body}</main></html>')
+        if path == '/queues':
+            rows = []
+            for responder_key, account, chat, waiting, total, seq in invocation_queue.active_queues(self.server.accounts):
+                button = ''
+                if waiting:
+                    button = f"""<button popovertarget="queue-{seq}">{tr("Empty queue")}</button>
+                    <div popover id="queue-{seq}" role="dialog" aria-labelledby="confirm-{seq}">
+                    <h2 id="confirm-{seq}">{tr("Empty queue")} · <bdi>{escape(chat)}</bdi>?</h2>
+                    <p>{escape(account)} · {tr("Waiting")}: {waiting}</p>
+                    <form class="actions" action="empty-queue" method="post">
+                    <input type="hidden" name="token" value="{self.server.form_token}">
+                    <input type="hidden" name="through" value="{seq}">
+                    <button class="open" type="button" popovertarget="queue-{seq}" popovertargetaction="hide">{tr("Cancel")}</button>
+                    <button>{tr("Empty queue")}</button></form></div>"""
+                rows.append(f'<li><div><strong><bdi>{escape(chat)}</bdi></strong><p>{escape(account)} · {escape(responder_key)}</p>'
+                            f'<p>{tr("Waiting")}: {waiting} · {tr("Started or awaiting reconciliation")}: {total-waiting}</p></div>{button}</li>')
+            body = '<ul class="settings-list">' + ''.join(rows) + '</ul>' if rows else f'<p>{tr("No active queues.")}</p>'
+            return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+                              f'<title>{tr("Queues")}</title>{THEME}<main class="account-detail queue-page"><h1>{tr("Queues")}</h1><section class="panel">{body}</section></main></html>')
         if path == '/settings':
             return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                 f'<title>{tr("Settings")} · WhatsApp MCP</title>{THEME}<main class="chat-permissions">'
@@ -282,7 +302,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
 <input type="hidden" name="request" value="{secrets.token_hex(16)}"><button>＋ {tr("Add account")}</button></form></section>'''
             return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{tr("WhatsApp accounts")}</title>
-{THEME}<main><header><img src="icon.png" alt="" width="52" height="52"><h1>{tr("WhatsApp accounts")}</h1><a class="open dot-entry" href="dot">Dot</a><a class="open" href="grok">GrokBot</a><a class="open settings-entry" href="settings"><svg class="settings-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M19.43 12.98a7.8 7.8 0 0 0 0-1.96l2.11-1.65-2-3.46-2.49 1a7.5 7.5 0 0 0-1.7-.98L15 3.27h-4l-.38 2.66a7.5 7.5 0 0 0-1.69.98l-2.49-1-2 3.46 2.11 1.65a7.8 7.8 0 0 0 0 1.96l-2.11 1.65 2 3.46 2.49-1a7.5 7.5 0 0 0 1.69.98l.38 2.66h4l.35-2.66a7.5 7.5 0 0 0 1.7-.98l2.49 1 2-3.46zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg> {tr("Settings")}</a>{chat_permissions.bell(self.server,tr)}</header>
+{THEME}<main><header><img src="icon.png" alt="" width="52" height="52"><h1>{tr("WhatsApp accounts")}</h1><a class="open dot-entry" href="dot">Dot</a><a class="open" href="grok">GrokBot</a><a class="open" href="queues">{tr("Queues")}</a><a class="open settings-entry" href="settings"><svg class="settings-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M19.43 12.98a7.8 7.8 0 0 0 0-1.96l2.11-1.65-2-3.46-2.49 1a7.5 7.5 0 0 0-1.7-.98L15 3.27h-4l-.38 2.66a7.5 7.5 0 0 0-1.69.98l-2.49-1-2 3.46 2.11 1.65a7.8 7.8 0 0 0 0 1.96l-2.11 1.65 2 3.46 2.49-1a7.5 7.5 0 0 0 1.69.98l.38 2.66h4l.35-2.66a7.5 7.5 0 0 0 1.7-.98l2.49 1 2-3.46zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg> {tr("Settings")}</a>{chat_permissions.bell(self.server,tr)}</header>
 <dl class="metrics"><div><dt>{tr("Dashboard")}</dt><dd>{tr("Running")}</dd></div><div><dt>{tr("Shared tunnel")}</dt><dd>{tr(self.server.tunnel.status() if self.server.tunnel else "Disabled")}</dd></div><div><dt>{tr("Account slots")}</dt><dd>{len(accounts)} / {len(SLOTS)}</dd></div></dl>
 <section class="panel"><h2>{tr("Accounts")}</h2>{views.search('Search accounts',self.params,tr)}{''.join(rows) or '<p>'+tr('No matches.' if accounts else 'No accounts added yet.')+'</p>'}</section>{form}</main></html>''')
         if path.startswith('/delete/'):
@@ -373,7 +393,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         signals = self.path.startswith('/signals/')
         backup = self.path.startswith("/backup-delete/")
         permissions = self.path.startswith('/permissions/')
-        if not permissions and not backup and self.path not in ('/account-chat-access','/responder-revoke','/responder','/accounts','/revoke-invoker','/confirm-invoker','/named-read-decline','/named-read-approve-chat','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve-all','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
+        if not permissions and not backup and self.path not in ('/empty-queue','/account-chat-access','/responder-revoke','/responder','/accounts','/revoke-invoker','/confirm-invoker','/named-read-decline','/named-read-approve-chat','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve-all','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
             return self.reply(404, 'Unknown operation')
         try:
             size = int(self.headers.get('Content-Length', '0'))
@@ -381,6 +401,17 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             if not 0 < size <= limit or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
                 return self.reply(400, 'Invalid account form')
             form = parse_qs(self.rfile.read(size).decode(), strict_parsing=True, max_num_fields=4)
+            if self.path == '/empty-queue':
+                if (set(form) != {'token','through'} or any(len(v)!=1 for v in form.values())
+                        or not hmac.compare_digest(form['token'][0].encode(),self.server.form_token.encode())
+                        or not form['through'][0].isascii() or not form['through'][0].isdigit()
+                        or len(form['through'][0])>18):
+                    return self.reply(403,'Invalid queue form')
+                invocation_queue.empty_queue(self.server.accounts, int(form['through'][0]))
+                self.send_response(303)
+                self.send_header('Location','queues')
+                self.end_headers()
+                return
             if self.path == '/account-chat-access':
                 if (set(form) != {'token','ref','generation','role'} or any(len(v)!=1 for v in form.values())
                         or not hmac.compare_digest(form['token'][0],self.server.form_token)):

@@ -22,6 +22,7 @@ FINISH_VALIDATION_ERRORS = frozenset({
 })
 
 START_ERRORS = frozenset({
+    'Invocation cleared from queue',
     'Previous responder execution outstanding', 'Invocation already journaled',
     'Unavailable invocation account', 'Unavailable automation', 'Choose one invocation source',
     'Exact invocation source required', 'Existing executor token required',

@@ -2,6 +2,7 @@
 from base64 import b64encode
 from datetime import datetime, timezone
 from uuid import uuid4
+from assignments import Standby
 from pathlib import Path
 import hashlib
 import hmac
@@ -175,6 +176,10 @@ class Handler(BaseHTTPRequestHandler):
                         result['content'] = [{'type':'text','text':json.dumps(value)}]
             else:
                 return error(-32601, 'Method not found')
+        except Standby as exc:
+            value = dict(error_code='AUTOMATION_STANDBY',owner=exc.row['owner'],execution_key=exc.row['execution_key'])
+            return self.respond(200,{'jsonrpc':'2.0','id':identifier,'result':{'isError':True,'structuredContent':value,
+                'content':[{'type':'text','text':json.dumps(value)}]}})
         except DefinitionError as exc:
             return error(-32602, str(exc))
         except ValueError as exc:

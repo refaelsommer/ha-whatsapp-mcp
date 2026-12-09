@@ -1,0 +1,85 @@
+"""Exercise shared assignments and fencing using the public bot catalogs."""
+from contextlib import closing
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import json
+import sys
+import unittest
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'whatsapp_mcp'))
+from accounts import Accounts
+from assignments import Standby, select
+from automation_library import AutomationLibrary
+from cloud_catalog import CloudCatalog
+from grok_trial import GrokRuntime
+from responder import save
+
+
+class Ownership(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.accounts = Accounts(tmp.name)
+        self.ref = self.accounts.add('Example','example-generation')
+        self.dot = CloudCatalog([],self.accounts,[self.ref])
+        self.dot.library = AutomationLibrary(self.accounts,[self.ref])
+        self.grok = GrokRuntime(self.dot)
+        self.shared = 'family-schedule-changes'
+        self.solo = 'grok-routine-simplyinfra-whatsapp-answer-relay'
+        for key in [self.shared,'grok-routine-'+self.shared,self.solo,'codex-whatsapp-answer-relay']:
+            self.dot.call_tool('automation_save',dict(key=key,revision=0,definition=dict(
+                schema_version=1,name=key,instructions='Example',accounts=[self.ref],dependencies=[],
+                routes=[],triggers=[],extensions={},intended_enabled=False)))
+        self.lease=dict(key=self.shared,executor_token='a'*32,epoch=0,operation='claim')
+
+    def result(self,bot,name,args):
+        return json.loads(bot.call_tool(name,args)['content'][0]['text'])
+
+    def test_pin_and_drain(self):
+        lease=self.result(self.dot,'automation_lease',self.lease)
+        select(self.accounts,self.shared,'grok','0')
+        with self.assertRaises(Standby): self.dot.call_tool('automation_lease',self.lease)
+        with self.assertRaisesRegex(ValueError,'Lease unavailable'):
+            self.grok.call_tool('automation_lease',dict(self.lease,executor_token='b'*32))
+        self.dot.call_tool('automation_lease',dict(self.lease,operation='release',epoch=lease['epoch']))
+        self.assertGreater(self.result(self.grok,'automation_lease',self.lease)['epoch'],lease['epoch'])
+        with self.assertRaises(Standby):
+            self.grok.call_tool('automation_lease',dict(self.lease,key='grok-routine-'+self.shared))
+        with self.assertRaisesRegex(ValueError,'changed'): select(self.accounts,self.shared,'dot','0')
+
+    def test_switch_and_single_host_jobs(self):
+        from unittest.mock import patch
+        with patch('responder.post_webhook'):
+            save(self.accounts,'grok','https://grok.com/example','example')
+        result=self.result(self.grok,'automation_assignments',{})
+        rows={r['execution_key']:r for r in result['automations']}
+        self.assertEqual(rows[self.shared]['owner'],'grok')
+        self.assertEqual(rows[self.solo]['owner'],'grok')
+        self.assertEqual(rows['codex-whatsapp-answer-relay']['owner'],'dot')
+        with self.assertRaises(Standby): self.dot.call_tool('automation_lease',self.lease)
+        save(self.accounts,'dot','','')
+        self.grok.call_tool('automation_lease',dict(self.lease,key=self.solo))
+        with closing(self.accounts.connect()) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM assignment_wakes WHERE revision=2 AND delivered=0').fetchone(),(2,))
+
+    def test_notice_delivery_retains_failed_destination(self):
+        from unittest.mock import Mock, patch
+        from assignments import notify
+        stop = Mock()
+        stop.is_set.side_effect = [False,True]
+        with patch('responder.post_webhook'):
+            save(self.accounts,'grok','https://grok.com/example','example')
+        with patch('slack_signal.post_signal') as slack, patch('responder.post_webhook',side_effect=OSError()):
+            notify(self.accounts,{'example':{'signal':{'webhook':'fixture'}}},stop)
+            self.assertEqual(slack.call_args.args[1],'DOT-HA-ASSIGNMENTS')
+        with closing(self.accounts.connect()) as db:
+            self.assertEqual(dict(db.execute('SELECT bot,delivered FROM assignment_wakes')),{'dot':1,'grok':0})
+        stop.is_set.side_effect = [False,True]
+        with patch('slack_signal.post_signal') as slack, patch('responder.post_webhook') as webhook:
+            notify(self.accounts,{},stop)
+            slack.assert_not_called()
+            self.assertEqual(webhook.call_args.args[2],dict(kind='automation_assignments_changed',revision=1))
+
+
+if __name__=='__main__':
+    unittest.main()

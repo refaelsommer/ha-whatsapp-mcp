@@ -1,0 +1,148 @@
+"""Owner selection for managed WhatsApp jobs. Backup keys do not create a second lease."""
+from contextlib import closing
+from contextvars import ContextVar
+from html import escape
+import json
+
+caller = ContextVar('whatsapp_responder', default='dot')
+PREFIX = 'grok-routine-'
+RESPONDER = 'personal-whatsapp-assistant'
+# Existing shared execution keys. Additional Grok wrappers are paired by exact key.
+DOT_JOBS = frozenset(('bizu-project-assistant','codex-whatsapp-answer-relay','couple-moment',
+    'daily-family-whatsapp-schedule','family-schedule-changes','kim-queen-daily-update',
+    'morning-message-to-mummy','ortal-whatsapp-suggestions',RESPONDER,'whatsapp-event-pilot',
+    'whatsapp-live-events','whatsapp-response-assistant'))
+
+
+def install(db):
+    db.execute('CREATE TABLE IF NOT EXISTS automation_assignments (key TEXT PRIMARY KEY, selection TEXT NOT NULL)')
+    db.execute('CREATE TABLE IF NOT EXISTS assignment_wakes (bot TEXT PRIMARY KEY, revision INTEGER NOT NULL, delivered INTEGER NOT NULL)')
+    for bot in ('dot','grok'):
+        db.execute('INSERT OR IGNORE INTO assignment_wakes VALUES (?,0,0)', (bot,))
+
+
+def changed(db):
+    db.execute('UPDATE assignment_wakes SET revision=revision+1')
+
+
+def inventory(db,visible_routes=None):
+    default = (db.execute('SELECT mode FROM responder WHERE id=1').fetchone() or ('dot',))[0]
+    current = dict(db.execute('SELECT ref,request_key FROM accounts WHERE ref NOT IN (SELECT ref FROM deleting)'))
+    saved = {key:name for key,name,bindings in db.execute("SELECT key,json_extract(definition,'$.name'),bindings FROM dot_automations")
+             if all(current.get(ref)==gen and (visible_routes is None or ref in visible_routes)
+                    for ref,gen in json.loads(bindings).items())}
+    pins = dict(db.execute('SELECT key,selection FROM automation_assignments'))
+    items = []
+    for key in sorted(DOT_JOBS | {k[len(PREFIX):] for k in saved if k.startswith(PREFIX)}):
+        bots = [bot for bot, record in [('dot',key),('grok',PREFIX+key)] if record in saved]
+        if not bots:
+            continue
+        selection = pins.get(key,'default' if len(bots)==2 or key==RESPONDER else bots[0])
+        owner = default if selection=='default' else selection
+        items.append(dict(key=key,execution_key=key if key in saved else PREFIX+key,
+                          name=saved.get(key) or saved[PREFIX+key],available=bots,selection=selection,
+                          owner=owner,ready=owner in bots or key==RESPONDER))
+    return dict(default=default,revision=db.execute('SELECT max(revision) FROM assignment_wakes').fetchone()[0],automations=items)
+
+
+def require_owner(db,key):
+    canonical = key.removeprefix(PREFIX)
+    row = next((r for r in inventory(db)['automations'] if r['key']==canonical), None)
+    if row and (row['execution_key']!=key or row['owner']!=caller.get() or not row['ready']):
+        raise Standby(row)
+
+
+class Standby(ValueError):
+    def __init__(self,row):
+        self.row = row
+        super().__init__('Automation assigned to another responder or execution key')
+
+
+def select(accounts,key,value,revision):
+    with closing(accounts.connect()) as db, db:
+        db.execute('BEGIN IMMEDIATE')
+        state = inventory(db)
+        row = next((r for r in state['automations'] if r['key']==key),None)
+        if not row or revision!=str(state['revision']):
+            raise ValueError('Assignments changed. Refresh and try again.')
+        if key==RESPONDER or value not in row['available']+(['default'] if len(row['available'])==2 else []):
+            raise ValueError('Assignment unavailable')
+        if value!=row['selection']:
+            db.execute('INSERT OR REPLACE INTO automation_assignments VALUES (?,?)',(key,value))
+            changed(db)
+
+
+def panel(server,tr):
+    if not getattr(server,'library',None):
+        return ''
+    with closing(server.accounts.connect()) as db:
+        state = inventory(db)
+    labels = dict(dot='Dot',grok='GrokBot',default=tr('Follow default'))
+    rows = []
+    for row in state['automations']:
+        choices = (['default'] if len(row['available'])==2 else []) + row['available']
+        name = escape(row['name'])
+        control = ''
+        if len(choices)>1 and row['key']!=RESPONDER:
+            opts = ''.join(f'<option value="{v}" {"selected" if v==row["selection"] else ""}>{labels[v]}</option>' for v in choices)
+            control = (f'<form class="assignment-form" action="automation-assignment" method="post">'
+                       f'<input type="hidden" name="token" value="{server.form_token}">'
+                       f'<input type="hidden" name="key" value="{escape(row["key"],quote=True)}">'
+                       f'<input type="hidden" name="revision" value="{state["revision"]}">'
+                       f'<select name="selection" aria-label="{tr("Assignment")} · {name}">{opts}</select><button>{tr("Save")}</button></form>')
+        reason = tr('Follows default') if row['selection']=='default' else tr('Pinned')
+        status = '' if row['ready'] else ' · '+tr('Backup unavailable')
+        rows.append(f'<li><div><strong dir="auto">{name}</strong><p>{labels[row["owner"]]} · {reason}{status}</p></div>{control}</li>')
+    return (f'<details id="assignments" class="panel assignments"><summary>{tr("Automation assignments")} ({len(rows)})</summary>'
+            f'<p>{tr("Pinned jobs keep their owner when the default changes.")}</p>'
+            f'<ul class="settings-list">{"".join(rows)}</ul></details>')
+
+
+def notify(accounts,profiles,stop):
+    """Coalesce revisions and retry wake delivery. The API remains authoritative."""
+    from http.client import HTTPException
+    from responder import settings, post_webhook
+    from slack_signal import SlackRejected, post_signal
+    import sqlite3
+    while not stop.is_set():
+        try:
+            with closing(accounts.connect()) as db:
+                pending = db.execute('SELECT bot,revision FROM assignment_wakes WHERE delivered<revision').fetchall()
+            for bot,revision in pending:
+                try:
+                    if bot=='grok':
+                        _,url,secret = settings(accounts)
+                        if not url:
+                            continue
+                        post_webhook(url,secret,dict(kind='automation_assignments_changed',revision=revision))
+                    else:
+                        signal = next((p['signal'] for p in profiles.values() if p.get('signal',{}).get('webhook')
+                                       or p.get('signal',{}).get('bot_token')),None)
+                        if not signal:
+                            continue
+                        post_signal(signal.get('webhook',''),'DOT-HA-ASSIGNMENTS',signal.get('bot_token',''),signal.get('channel',''))
+                    with closing(accounts.connect()) as db, db:
+                        db.execute('UPDATE assignment_wakes SET delivered=? WHERE bot=? AND delivered<?',(revision,bot,revision))
+                except (OSError,HTTPException,ValueError,RuntimeError,SlackRejected):
+                    continue
+        except sqlite3.Error:
+            pass
+        stop.wait(15)
+
+
+def preview(server,tr):
+    if not getattr(server,'library',None):
+        return ''
+    with closing(server.accounts.connect()) as db:
+        state = inventory(db)
+    moving, pinned = [], []
+    for row in state['automations']:
+        name = escape(row['name'])
+        if row['selection']=='default':
+            moving.append(name)
+        else:
+            pinned.append(name+' ('+('Dot' if row['owner']=='dot' else 'GrokBot')+')')
+    def group(label,names):
+        return f'<p><strong>{tr(label)}</strong> · '+', '.join(names)+'</p>' if names else ''
+    return ('<details class="switch-preview"><summary>'+tr('What changes when I switch?')+'</summary>'
+            +group('Moves to the selected responder',moving)+group('Stays pinned',pinned)+'</details>')

@@ -338,3 +338,5 @@ Supervisor installed 0.0.135 with backup enabled and reported the app started. R
 December 7, release 0.0.136. Supervisor reported the app started after a backed-up update. A live Person A SELF contact resolution returned a valid account-local alias. Both fixture accounts returned their exact invocation destination and matching named alias. The live acceptance check performed no file creation or send. Release CI passed on both architectures (47833594340).
 
 Open **Queues** on the WhatsApp accounts dashboard to see waiting and started invocation counts by responder, account and chat. **Empty queue** asks for confirmation and discards the waiting entries shown for that queue. New arrivals and started or uncertain actions are preserved. A delayed start for a cleared entry is rejected.
+
+December 9 — Release 0.0.147 introduces managed automation ownership and change notices. Synthetic lease tests verified shared-job handoff, pin persistence, standby and drain behavior. Isolated browser tests exercised Settings saves in English and Hebrew at 320 and 1280 pixels. These tests do not establish that a hosted bot has consumed a real handoff notice.

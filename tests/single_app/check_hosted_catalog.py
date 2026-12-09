@@ -172,6 +172,7 @@ class HostedCatalog(unittest.TestCase):
         call = self.invoke
         doc = dict(schema_version=1,name='Fixture',instructions='Respond to fixture.',intended_enabled=True,
                    accounts=list(CHAT),dependencies=[],routes=[],extensions={},triggers=[])
+        self.assertIn('automations',call('automation_assignments'))
         call('automation_save',key='fixture',revision=0,definition=doc)
         call('automation_list')
         call('automation_get',key='fixture')

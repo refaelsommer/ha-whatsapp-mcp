@@ -56,10 +56,13 @@ class GrokTrial:
                         (args['event_ref'],self.generation,self.chat)).fetchone()
                 if not match:
                     raise ValueError('Trial source unavailable')
+                from assignments import caller
+                identity = caller.set('grok')
                 context = include_trial_source.set(True)
                 try:
                     result = self.catalog.call_tool(name,args)
                 finally:
+                    caller.reset(identity)
                     include_trial_source.reset(context)
                 value = result.get('structuredContent',{})
                 if value.get('executor_token') and value.get('chat_jid')==self.chat:
@@ -90,8 +93,11 @@ class GrokRuntime:
         return entries
 
     def call_tool(self, name, args):
+        from assignments import caller
+        identity = caller.set('grok')
         context = include_trial_source.set(isinstance(name, str) and name.endswith('__invocation_start'))
         try:
             return self.catalog.call_tool(name, args)
         finally:
+            caller.reset(identity)
             include_trial_source.reset(context)

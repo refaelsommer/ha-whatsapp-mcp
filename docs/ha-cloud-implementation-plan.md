@@ -8951,3 +8951,5 @@ December 7, 2026 · The 0.0.126 hosted permission fixture matched all 71 tools d
 December 7, 2026 · Shared dashboard reaction reads and coverage are tracked in [message fidelity](message-fidelity.md#dashboard-reaction-reads) and [the hosted capability matrix](hosted-permission-checks.md). Earlier fixture acceptance applies to its bounded native manifest.
 
 December 7, 2026 · Supervisor installed 0.0.131. The deployed hosted connector lists 80 tools, including both account transcription readers and the delegated reader. Commissioning results are in [the hosted capability matrix](hosted-permission-checks.md).
+
+Automation ownership: release 0.0.147 adds owner-enforced managed claims, assignment discovery, and Slack/webhook change notices. Verify real bot receipt on the next owner-initiated switch. See the assignment section in docs/dot-automation-library.md.

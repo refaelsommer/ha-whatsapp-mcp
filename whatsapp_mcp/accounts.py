@@ -18,6 +18,8 @@ class Accounts:
                        '(ref TEXT PRIMARY KEY, name TEXT NOT NULL, request_key TEXT UNIQUE NOT NULL)')
 
             db.execute('CREATE TABLE IF NOT EXISTS responder(id INTEGER PRIMARY KEY CHECK(id=1), mode TEXT NOT NULL,url TEXT NOT NULL,secret TEXT NOT NULL)')
+            from assignments import install as install_assignments
+            install_assignments(db)
             if 'accepted_id' not in {r[1] for r in db.execute('PRAGMA table_info(responder)')}:
                 db.execute("ALTER TABLE responder ADD COLUMN accepted_id TEXT NOT NULL DEFAULT ''")
 

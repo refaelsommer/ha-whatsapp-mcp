@@ -1,3 +1,8 @@
+## 0.0.147
+
+Add automation assignment lists, persistent pins, owner checks on new work, and change notices for both responders.
+
+
 ## 0.0.146
 
 Place Settings opposite the accounts title, group dashboard navigation below it, and move language selection into Settings and refresh into the accounts list.

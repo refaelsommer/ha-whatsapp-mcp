@@ -308,3 +308,11 @@ Open **Queues** on the WhatsApp accounts dashboard to see waiting and started in
 A fresh invocation in a per-chat queue can start and finish a text reply after an older invocation has settled, even when its file action remains uncertain. That action keeps its journal evidence and continues to block new child writes in the chat until reconciled. Do not retry the original file. Active leases and unresolved parent replies still block the next start.
 
 For daily schedule edits and replacements with a reviewed occurrence binding, use [scoped scheduled-post dispatch](dot-automation-library.md#configuring-the-scoped-dispatch-00144).
+
+### Private coordination from the Mac
+
+On a Mac provisioned with the local coordination helpers, Codex can queue a private prompt by piping it to `~/.local/bin/codex-grok-mailbox send`. A Grok routine with access to that same Mac user can run `~/.local/bin/codex-grok-mailbox pending`, track each stable ID, and acknowledge durable receipt with `~/.local/bin/codex-grok-mailbox ack ID`. It can pipe a correlated reply into `~/.local/bin/grok-to-whatsapp-codex`. An acknowledgement confirms receipt only. Verify one round trip from the actual routine before relying on it. The store is local to the Mac and requires a reachable Mac execution context. These helpers are deployment-local. A hosted webhook connectivity check verifies webhook delivery only.
+
+If desktop control reports a locked Mac, independently check the console session and screen-lock flag before asking for an unlock. The desktop tool can return this error while the owner is logged in and attending the console.
+
+On the production Grok runtime connection, discover `automation_assignments`. Before scheduled work, use its execution key and check that Grok owns the job. Listen for the authenticated `automation_assignments_changed` webhook as a read-only refresh. Stop quietly on `AUTOMATION_STANDBY`. Finish already admitted jobs with their original lease. See [automation assignments](dot-automation-library.md#automation-assignments).

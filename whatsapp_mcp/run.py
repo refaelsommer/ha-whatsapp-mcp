@@ -90,6 +90,11 @@ def main():
                     calendar_policy=json.loads(options.get('scheduled_calendar_actions', '{}')),
                     post_policy=json.loads(options.get('scheduled_post_changes', '{}')))
             catalog = configured_catalog(routes, profiles, workers.approvals, library, lists, workers.source_handlers, workers)
+            if library:
+                from assignments import notify
+                monitor = Thread(target=notify,args=(accounts,profiles,stop),daemon=True)
+                monitor.start()
+                progress_threads.append(monitor)
             server.library = catalog.library = library
             workers.bound_routes = set(catalog.endpoints)
             workers.reaction_observers = {route['ref'] for route in routes if 'url' not in route

@@ -1367,3 +1367,5 @@ A fresh invocation in a per-chat queue can start and finish a text reply after a
 For daily schedule edits and replacements with a reviewed occurrence binding, use [scoped scheduled-post dispatch](dot-automation-library.md#configuring-the-scoped-dispatch-00144).
 
 For a lost historical schedule-edit receipt, see the administrator-reviewed prior-day replacement option in [the automation library](dot-automation-library.md).
+
+Read [automation assignments](dot-automation-library.md#automation-assignments) at installation. Recognize the Slack assignment-change marker as a read-only refresh. Before scheduled work check ownership and claim the returned execution key. Stop quietly on standby. Explicit invocations continue to use authenticated start first.

@@ -421,3 +421,5 @@ New chat requests offer Read or Write. Either allows reading the approved chatâ€
 For one-chat and account-wide approvals and revocation, see [Choosing one chat or all chats](docs/dot-operating-guide.md#choosing-one-chat-or-all-chats).
 
 Account dashboards also support [invocation reactions](docs/dot-operating-guide.md#invoking-with-a-reaction). Choose the emoji separately for each linked account.
+
+Settings â†’ **Automation assignments** shows which WhatsApp jobs follow the default responder and which stay pinned to Dot or GrokBot. See [ownership and handoff](docs/dot-automation-library.md#automation-assignments).

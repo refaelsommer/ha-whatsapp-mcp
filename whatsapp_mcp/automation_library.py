@@ -38,6 +38,7 @@ def tool(name, description, properties):
 
 
 TOOLS = [
+    tool('automation_assignments', 'Read the active responder, pins, available backups and canonical execution keys. Check ownership before scheduled work.', {}),
     tool('automation_list', 'Discover saved Dot automations for this shared connection.', {}),
     tool('automation_get', 'Download one saved automation for review or disabled restore.', {'key': KEY}),
     tool('automation_save', 'Create with revision zero or update with last read revision. Store portable non-secret metadata only.', {'key':KEY,'revision':REVISION,'definition':DEFINITION}),
@@ -176,6 +177,8 @@ class AutomationLibrary:
             bindings = json.loads(row[1])
             if ref not in bindings or bindings[ref] != generation or not self.visible(bindings, current):
                 raise ValueError('Unavailable invocation account')
+            from assignments import require_owner
+            require_owner(db,key)
             if source_event is not None:
                 kind, stamp = source_event
                 found = db.execute(
@@ -279,7 +282,10 @@ class AutomationLibrary:
         with closing(self.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE' if name in ('automation_save','checkpoint_save','automation_lease','automation_action') else 'BEGIN')
             current = dict(db.execute('SELECT ref,request_key FROM accounts WHERE ref NOT IN (SELECT ref FROM deleting)'))
-            if name == 'automation_list':
+            if name == 'automation_assignments':
+                from assignments import inventory
+                result = inventory(db,self.routes)
+            elif name == 'automation_list':
                 result = {'automations': [{'key': k, 'revision': rev, 'name': title, **({'description': summary} if summary else {})}
                           for k, rev, bindings, title, summary in db.execute(
                               "SELECT key,revision,bindings,json_extract(definition,'$.name'),json_extract(definition,'$.description') FROM dot_automations ORDER BY key")
@@ -317,6 +323,9 @@ class AutomationLibrary:
                                 if args['action_key']==invocation_parent:
                                     raise ValueError('Invocation action managed by finish')
                                 args = dict(args, action_key='sub.'+digest(invocation_parent+'|'+args['action_key']))
+                    if name=='automation_lease' and args['operation']=='claim':
+                        from assignments import require_owner
+                        require_owner(db,key)
                     if name=='automation_lease' and args['operation']=='claim' and lane_work_pending(db,key):
                         raise ValueError('Invocation lease active')
                     if name == 'automation_action' and (args['action_key'] in self.post_policy.get(key,{}) or

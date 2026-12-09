@@ -66,17 +66,29 @@ def save(accounts, mode, url, secret):
                     post_webhook(url,secret,dict(kind='connectivity_check',test_id=accepted))
                 except (OSError,HTTPException):
                     raise FormError('Webhook acceptance unconfirmed') from None
+        if current!=mode:
+            from assignments import changed
+            changed(db)
         db.execute('INSERT OR REPLACE INTO responder(id,mode,url,secret,accepted_id) VALUES(1,?,?,?,?)',
                    (mode,url,secret,accepted))
 
 
 def revoke(accounts):
     with _settings_lock, closing(accounts.connect()) as db, db:
+        if db.execute("SELECT 1 FROM responder WHERE id=1 AND mode='grok'").fetchone():
+            from assignments import changed
+            changed(db)
         db.execute('DELETE FROM responder WHERE id=1')
 
 
 def publish(accounts, ref, marker, event_ref, slack):
     mode,url,secret = settings(accounts)
+    if marker.startswith('DOT-WA-ACTIVITY'):
+        # One activity consumer can be pinned independently of invocation routing.
+        with closing(accounts.connect()) as db:
+            pin = db.execute("SELECT selection FROM automation_assignments WHERE key='whatsapp-live-events'").fetchone()
+        if pin and pin[0] in ('dot','grok'):
+            mode = pin[0]
     if mode == 'dot':
         return slack()
     payload = {'account_ref':ref,'marker':marker,'kind':'whatsapp_signal'}
@@ -104,6 +116,8 @@ def panel(server,tr,error=None,selected=None):
                       for value,name in [('dot','Dot · Slack'),('grok','GrokBot · Webhook')])
     active = 'GrokBot' if mode == 'grok' else 'Dot'
     alert = f'<p role="alert">{tr(str(error))}</p>' if error else ''
+    from assignments import preview
+    impact = preview(server,tr)
     opened = " open" if error else ""
     token = f'<input type="hidden" name="token" value="{server.form_token}">'
     if configured:
@@ -125,5 +139,5 @@ def panel(server,tr,error=None,selected=None):
                   f'<label>{tr("Webhook bearer key")}<input type="password" name="secret" autocomplete="new-password"></label>')
         revoke_control = ''
     return (f'<details id="responder-settings" class="panel responder-settings"{opened}><summary>{tr("WhatsApp responder")} · {active}</summary>'
-            f'<form action="responder" method="post" class="responder-form">{token}{alert}<div class="page-actions">{choices}</div>'
+            f'<form action="responder" method="post" class="responder-form">{token}{alert}<div class="page-actions">{choices}</div>{impact}'
             f'<div class="grok-credentials">{fields}</div><button>{tr("Save")}</button></form>{revoke_control}</details>')

@@ -187,3 +187,9 @@ header {flex-wrap:wrap}
   .dashboard-toolbar > a {padding-inline:8px;font-size:.9375rem}
   .dashboard-toolbar .approval-bell {padding-inline:8px}
 }
+.assignments {margin-block-start:24px}
+.assignments summary {cursor:pointer;font-weight:700;padding:4px 14px}
+.assignments .settings-list li {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.assignment-form {display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0}
+select {font:inherit;color:var(--ink);background-color:var(--surface);border:1px solid var(--line);border-radius:8px;min-height:44px;appearance:none;padding:6px 40px 6px 12px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-size:6px 6px;background-repeat:no-repeat;background-position:right 20px center,right 14px center}
+[dir=rtl] select {padding:6px 12px 6px 40px;background-position:left 14px center,left 20px center}

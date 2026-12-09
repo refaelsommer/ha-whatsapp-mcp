@@ -16,6 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from accounts import SLOTS
 import invocation_queue
 import chat_permissions
+import assignments
 import responder
 import backup_dashboard
 import dashboard_views as views
@@ -252,7 +253,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         if path == '/settings':
             return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                 f'<title>{tr("Settings")} · WhatsApp MCP</title>{THEME}<main class="chat-permissions">'
-                f'<h1>{tr("Settings")}</h1>{responder.panel(self.server,tr).replace("<details ", "<details open ",1) if "responder=open" in self.path else responder.panel(self.server,tr)}</main></html>')
+                f'<h1>{tr("Settings")}</h1>{responder.panel(self.server,tr).replace("<details ", "<details open ",1) if "responder=open" in self.path else responder.panel(self.server,tr)}{assignments.panel(self.server,tr).replace("<details ", "<details open ",1) if "assignments=open" in self.path else assignments.panel(self.server,tr)}</main></html>')
         if path in ('/dot','/grok'):
             grok = path == '/grok'
             name = 'GrokBot' if grok else 'Dot'
@@ -400,7 +401,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         signals = self.path.startswith('/signals/')
         backup = self.path.startswith("/backup-delete/")
         permissions = self.path.startswith('/permissions/')
-        if not permissions and not backup and self.path not in ('/empty-queue','/account-chat-access','/responder-revoke','/responder','/accounts','/revoke-invoker','/confirm-invoker','/named-read-decline','/named-read-approve-chat','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve-all','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
+        if not permissions and not backup and self.path not in ('/automation-assignment','/empty-queue','/account-chat-access','/responder-revoke','/responder','/accounts','/revoke-invoker','/confirm-invoker','/named-read-decline','/named-read-approve-chat','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve-all','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
             return self.reply(404, 'Unknown operation')
         try:
             size = int(self.headers.get('Content-Length', '0'))
@@ -427,6 +428,18 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 chat_permissions.set_account_role(self.server.accounts,ref,form['generation'][0],form['role'][0])
                 self.send_response(303)
                 self.send_header('Location',f'setup/{ref}?list=permissions')
+                self.end_headers()
+                return
+            if self.path == '/automation-assignment':
+                if (set(form)!={'key','selection','revision','token'} or any(len(v)!=1 for v in form.values())
+                        or not hmac.compare_digest(form['token'][0].encode(),self.server.form_token.encode())):
+                    return self.reply(403,'Invalid assignment form')
+                try:
+                    assignments.select(self.server.accounts,form['key'][0],form['selection'][0],form['revision'][0])
+                except ValueError as error:
+                    return self.reply(409,escape(str(error)))
+                self.send_response(303)
+                self.send_header('Location','settings?assignments=open#assignments')
                 self.end_headers()
                 return
             if self.path in ('/responder','/responder-revoke'):

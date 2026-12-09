@@ -153,3 +153,9 @@ For an independent calendar reminder blocked by a historical uncertain edit, see
 A fresh invocation in a per-chat queue can start and finish a text reply after an older invocation has settled, even when its file action remains uncertain. That action keeps its journal evidence and continues to block new child writes in the chat until reconciled. Do not retry the original file. Active leases and unresolved parent replies still block the next start.
 
 For daily schedule edits and replacements with a reviewed occurrence binding, use [scoped scheduled-post dispatch](../docs/dot-automation-library.md#configuring-the-scoped-dispatch-00144).
+
+On the accounts page the navigation toolbar sits below the title. Open **Settings → WhatsApp responder** to select Dot or GrokBot for incoming invocations.
+
+Use the top Settings button to change the dashboard language between English and Hebrew.
+
+The accounts heading places Settings opposite the title in either language. The toolbar below groups Dot, GrokBot, Queues and pending approvals. Refresh list is inside the Accounts section above search.

@@ -1,3 +1,7 @@
+## 0.0.146
+
+Place Settings opposite the accounts title, group dashboard navigation below it, and move language selection into Settings and refresh into the accounts list.
+
 ## 0.0.145
 
 Allow a privately reviewed prior-day uncertain edit to coexist with a verified later replacement schedule when its receipt is unavailable.

@@ -23,7 +23,7 @@ HE = {
     'Accepted and active':'התקבל ופעיל','Webhook configured':'החיבור הוגדר','Webhook saved · inactive':'החיבור נשמר ואינו פעיל',
     'Revoke Grok webhook?':'לבטל את חיבור Grok?',
     'Home Assistant will remove the saved credentials and route future triggers to Dot.':'פרטי החיבור יימחקו מ־Home Assistant וההפעלות הבאות יועברו ל־Dot.',
-    'Select Dot or GrokBot.':'בחרו Dot או GrokBot.',
+    'Dashboard navigation':'ניווט בלוח הבקרה','WhatsApp responder':'העוזר שעונה בוואטסאפ','Select Dot or GrokBot.':'בחרו Dot או GrokBot.',
     'Paste the routine POST URL.':'הדביקו את כתובת ה־POST של השגרה.',
     'Paste the complete HTTPS POST URL from the routine panel.':'הדביקו את כתובת ה־HTTPS POST המלאה מלוח השגרה.',
     'Unsupported webhook host. Check the routine POST URL.':'שרת ה־Webhook אינו נתמך. בדקו את כתובת ה־POST של השגרה.',
@@ -112,6 +112,10 @@ def language(handler):
 
 def controls(path, params, language):
     tr = lambda s: HE.get(s, s) if language == 'he' else s
+    route = path.partition('?')[0].strip('/')
+    if route != 'settings':
+        prefix = '../' * route.count('/')
+        return f'<nav class="dashboard-settings"><a class="open settings-entry" href="{prefix}settings"><svg class="settings-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M19.43 12.98a7.8 7.8 0 0 0 0-1.96l2.11-1.65-2-3.46-2.49 1a7.5 7.5 0 0 0-1.7-.98L15 3.27h-4l-.38 2.66a7.5 7.5 0 0 0-1.69.98l-2.49-1-2 3.46 2.11 1.65a7.8 7.8 0 0 0 0 1.96l-2.11 1.65 2 3.46 2.49-1a7.5 7.5 0 0 0 1.69.98l.38 2.66h4l.35-2.66a7.5 7.5 0 0 0 1.7-.98l2.49 1 2-3.46zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg> {tr("Settings")}</a></nav>'
     def links(entries):
         return ''.join(f'<a href="{escape(url, quote=True)}" aria-current="{str(active).lower()}">{text}</a>'
                        for url, text, active in entries)

@@ -73,8 +73,12 @@ class Handler(BaseHTTPRequestHandler):
             lang = views.language(self)
             data = data.replace('<html lang="en">', f'<html lang="{lang}" dir="{"rtl" if lang == "he" else "ltr"}">', 1)
             main = data.index('>', data.index('<main')) + 1
-            data = data[:main] + views.controls(self.path, self.params, lang) + data[main:]
             route = self.path.partition('?')[0].lstrip('/')
+            controls = views.controls(self.path, self.params, lang)
+            if route == '':
+                data = data.replace('</header>', controls + '</header>', 1)
+            else:
+                data = data[:main] + controls + data[main:]
             if status == 200 and self.command == 'GET' and (
                     route in ('', 'settings', 'dot', 'grok', 'queues', 'approvals') or route in {f'setup/{ref}' for ref in SLOTS}):
                 script_nonce = script_nonce or secrets.token_urlsafe(16)
@@ -90,7 +94,10 @@ class Handler(BaseHTTPRequestHandler):
                     home = '../' if route.startswith('setup/') else './'
                     back = f'<a class="back-button" href="{home}?home=1">{self.tr("All accounts")}</a>'
                 toolbar = f'<div class="page-actions">{refresh}{back}</div>'
-                data = data.replace('</nav>', '</nav>' + toolbar, 1)
+                if route == '':
+                    data = data.replace('<!--accounts-refresh-->', toolbar, 1)
+                else:
+                    data = data.replace('</nav>', '</nav>' + toolbar, 1)
                 data = data.replace('</main>', views.list_navigation(route, self.params, script_nonce) + '</main>', 1)
         if isinstance(data, str):
             data = data.encode()
@@ -302,9 +309,9 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
 <input type="hidden" name="request" value="{secrets.token_hex(16)}"><button>＋ {tr("Add account")}</button></form></section>'''
             return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{tr("WhatsApp accounts")}</title>
-{THEME}<main><header><img src="icon.png" alt="" width="52" height="52"><h1>{tr("WhatsApp accounts")}</h1><a class="open dot-entry" href="dot">Dot</a><a class="open" href="grok">GrokBot</a><a class="open" href="queues">{tr("Queues")}</a><a class="open settings-entry" href="settings"><svg class="settings-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M19.43 12.98a7.8 7.8 0 0 0 0-1.96l2.11-1.65-2-3.46-2.49 1a7.5 7.5 0 0 0-1.7-.98L15 3.27h-4l-.38 2.66a7.5 7.5 0 0 0-1.69.98l-2.49-1-2 3.46 2.11 1.65a7.8 7.8 0 0 0 0 1.96l-2.11 1.65 2 3.46 2.49-1a7.5 7.5 0 0 0 1.69.98l.38 2.66h4l.35-2.66a7.5 7.5 0 0 0 1.7-.98l2.49 1 2-3.46zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg> {tr("Settings")}</a>{chat_permissions.bell(self.server,tr)}</header>
+{THEME}<main><header class="accounts-heading"><img src="icon.png" alt="" width="52" height="52"><h1>{tr("WhatsApp accounts")}</h1></header><nav class="dashboard-toolbar" aria-label="{tr("Dashboard navigation")}"><a class="open" href="dot">Dot</a><a class="open" href="grok">GrokBot</a><a class="open" href="queues">{tr("Queues")}</a>{chat_permissions.bell(self.server,tr)}</nav>
 <dl class="metrics"><div><dt>{tr("Dashboard")}</dt><dd>{tr("Running")}</dd></div><div><dt>{tr("Shared tunnel")}</dt><dd>{tr(self.server.tunnel.status() if self.server.tunnel else "Disabled")}</dd></div><div><dt>{tr("Account slots")}</dt><dd>{len(accounts)} / {len(SLOTS)}</dd></div></dl>
-<section class="panel"><h2>{tr("Accounts")}</h2>{views.search('Search accounts',self.params,tr)}{''.join(rows) or '<p>'+tr('No matches.' if accounts else 'No accounts added yet.')+'</p>'}</section>{form}</main></html>''')
+<section class="panel"><h2>{tr("Accounts")}</h2><!--accounts-refresh-->{views.search('Search accounts',self.params,tr)}{''.join(rows) or '<p>'+tr('No matches.' if accounts else 'No accounts added yet.')+'</p>'}</section>{form}</main></html>''')
         if path.startswith('/delete/'):
             ref = path.removeprefix('/delete/')
             generation = self.server.accounts.generation(ref)

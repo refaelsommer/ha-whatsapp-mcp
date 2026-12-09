@@ -163,3 +163,22 @@ input[type="radio"] {width:1.1rem;height:1.1rem;min-height:0;margin:0;padding:0;
 .queue-page li {flex-wrap:wrap;overflow-wrap:anywhere}
 .queue-page [popover] p {margin-block:1rem}
 header {flex-wrap:wrap}
+
+.dashboard-toolbar {display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-block:12px 20px}
+.dashboard-toolbar > a {min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;white-space:nowrap}
+
+.dashboard-settings {display:flex;justify-content:flex-end;margin-block-end:16px}
+.languages {margin-inline: auto 0}
+
+.accounts-heading {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px}
+.accounts-heading h1 {margin:0;overflow-wrap:anywhere}
+.accounts-heading .dashboard-settings {margin:0}
+@media(max-width:480px){
+  .accounts-heading {grid-template-columns:minmax(0,1fr) auto}
+  .accounts-heading img {display:none}
+  .accounts-heading h1 {font-size:clamp(1.4rem,6vw,1.8rem)}
+}
+@media(max-width:480px){
+  .dashboard-toolbar {gap:8px}
+  .dashboard-toolbar > a {padding-inline:10px}
+}

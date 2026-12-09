@@ -124,6 +124,6 @@ def panel(server,tr,error=None,selected=None):
         fields = (f'<label>{tr("Routine webhook URL")}<input type="url" name="url" autocomplete="off"></label>'
                   f'<label>{tr("Webhook bearer key")}<input type="password" name="secret" autocomplete="new-password"></label>')
         revoke_control = ''
-    return (f'<details id="responder-settings" class="panel responder-settings"{opened}><summary>{tr("Active responder")} · {active}</summary>'
+    return (f'<details id="responder-settings" class="panel responder-settings"{opened}><summary>{tr("WhatsApp responder")} · {active}</summary>'
             f'<form action="responder" method="post" class="responder-form">{token}{alert}<div class="page-actions">{choices}</div>'
             f'<div class="grok-credentials">{fields}</div><button>{tr("Save")}</button></form>{revoke_control}</details>')

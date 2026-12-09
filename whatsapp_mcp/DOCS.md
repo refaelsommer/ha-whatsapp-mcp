@@ -161,3 +161,5 @@ Use the top Settings button to change the dashboard language between English and
 The accounts heading places Settings opposite the title in either language. The toolbar below groups Dot, GrokBot, Queues and pending approvals. Refresh list is inside the Accounts section above search.
 
 In Settings, expand **Automation assignments** to review the owner of each managed WhatsApp job. Select **Follow default**, **Dot**, or **GrokBot** on a shared job, then save. The responder selector includes a preview of jobs that move when the default changes. Single-host jobs stay pinned and in-flight work can finish.
+
+Assignments are grouped under **Dot** and **GrokBot**. Each heading shows its count, and the current default is labeled. Expand a row’s assignment to change it and save.

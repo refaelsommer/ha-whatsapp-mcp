@@ -78,24 +78,33 @@ def panel(server,tr):
     with closing(server.accounts.connect()) as db:
         state = inventory(db)
     labels = dict(dot='Dot',grok='GrokBot',default=tr('Follow default'))
-    rows = []
+    groups = {'dot':[], 'grok':[]}
     for row in state['automations']:
-        choices = (['default'] if len(row['available'])==2 else []) + row['available']
         name = escape(row['name'])
-        control = ''
-        if len(choices)>1 and row['key']!=RESPONDER:
-            opts = ''.join(f'<option value="{v}" {"selected" if v==row["selection"] else ""}>{labels[v]}</option>' for v in choices)
-            control = (f'<form class="assignment-form" action="automation-assignment" method="post">'
-                       f'<input type="hidden" name="token" value="{server.form_token}">'
-                       f'<input type="hidden" name="key" value="{escape(row["key"],quote=True)}">'
-                       f'<input type="hidden" name="revision" value="{state["revision"]}">'
-                       f'<select name="selection" aria-label="{tr("Assignment")} · {name}">{opts}</select><button>{tr("Save")}</button></form>')
         reason = tr('Follows default') if row['selection']=='default' else tr('Pinned')
         status = '' if row['ready'] else ' · '+tr('Backup unavailable')
-        rows.append(f'<li><div><strong dir="auto">{name}</strong><p>{labels[row["owner"]]} · {reason}{status}</p></div>{control}</li>')
-    return (f'<details id="assignments" class="panel assignments"><summary>{tr("Automation assignments")} ({len(rows)})</summary>'
-            f'<p>{tr("Pinned jobs keep their owner when the default changes.")}</p>'
-            f'<ul class="settings-list">{"".join(rows)}</ul></details>')
+        cell = reason + status
+        if len(row['available'])==2 and row['key']!=RESPONDER:
+            choices = ['default', *row['available']]
+            opts = ''.join(f'<option value="{v}" {"selected" if v==row["selection"] else ""}>{labels[v]}</option>' for v in choices)
+            cell = (f'<details class="assignment-editor"><summary aria-label="{tr("Change assignment")} · {name}">{cell}</summary>'
+                    f'<form class="assignment-form" action="automation-assignment" method="post">'
+                    f'<input type="hidden" name="token" value="{server.form_token}">'
+                    f'<input type="hidden" name="key" value="{escape(row["key"],quote=True)}">'
+                    f'<input type="hidden" name="revision" value="{state["revision"]}">'
+                    f'<select name="selection" aria-label="{tr("Assignment")} · {name}">{opts}</select>'
+                    f'<button>{tr("Save")}</button></form></details>')
+        groups[row['owner']].append(f'<tr><th scope="row"><bdi>{name}</bdi></th><td>{cell}</td></tr>')
+    sections = []
+    for owner,rows in groups.items():
+        default = f'<small>{tr("Default responder")}</small>' if owner==state['default'] else ''
+        title = (f'<h2 id="owner-{owner}">{labels[owner]} <span>({len(rows)})</span></h2>')
+        table = (f'<table aria-labelledby="owner-{owner}"><thead><tr><th scope="col">{tr("Automation")}</th>'
+                 f'<th scope="col">{tr("Assignment")}</th></tr></thead><tbody>{"".join(rows)}</tbody></table>'
+                 if rows else f'<p>{tr("No assigned automations.")}</p>')
+        sections.append(f'<section class="assignment-group"><div class="owner-heading">{title}{default}</div>{table}</section>')
+    return (f'<details id="assignments" class="panel assignments"><summary>{tr("Automation assignments")} ({len(state["automations"])})</summary>'
+            + ''.join(sections) + '</details>')
 
 
 def notify(accounts,profiles,stop):

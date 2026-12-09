@@ -1,3 +1,7 @@
+## 0.0.148
+
+Group automation assignments in responsive Dot and GrokBot tables. Expand an editable assignment to change and save it.
+
 ## 0.0.147
 
 Add automation assignment lists, persistent pins, owner checks on new work, and change notices for both responders.

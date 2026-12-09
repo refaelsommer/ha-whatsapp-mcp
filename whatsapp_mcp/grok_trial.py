@@ -50,8 +50,9 @@ class GrokTrial:
                 return self.catalog.call_tool(name,args)
             if name == START and set(args)=={'event_ref','epoch','language'} and type(args['epoch']) is int and args['epoch']==0:
                 with closing(self.catalog.accounts.connect()) as db:
-                    match = db.execute(f"""SELECT 1 FROM invocation_event_refs e JOIN responder r ON r.id=1
-                        WHERE r.mode='grok' AND e.ref=? AND e.account='person-a' AND e.generation=?
+                    from invocation_queue import grok_enabled
+                    match = grok_enabled(db) and db.execute(f"""SELECT 1 FROM invocation_event_refs e
+                        WHERE e.ref=? AND e.account='person-a' AND e.generation=?
                         AND e.chat=? AND e.observed BETWEEN unixepoch()-{INVOCATION_WINDOW_SECONDS} AND unixepoch()""",
                         (args['event_ref'],self.generation,self.chat)).fetchone()
                 if not match:

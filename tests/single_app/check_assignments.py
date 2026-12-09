@@ -26,7 +26,7 @@ class Ownership(unittest.TestCase):
         self.grok = GrokRuntime(self.dot)
         self.shared = 'family-schedule-changes'
         self.solo = 'grok-routine-simplyinfra-whatsapp-answer-relay'
-        for key in [self.shared,'grok-routine-'+self.shared,self.solo,'codex-whatsapp-answer-relay']:
+        for key in [self.shared,'grok-routine-'+self.shared,self.solo,'personal-whatsapp-assistant','grok-routine-personal-whatsapp-assistant','codex-whatsapp-answer-relay']:
             self.dot.call_tool('automation_save',dict(key=key,revision=0,definition=dict(
                 schema_version=1,name=key,instructions='Example',accounts=[self.ref],dependencies=[],
                 routes=[],triggers=[],extensions={},intended_enabled=False)))
@@ -61,6 +61,23 @@ class Ownership(unittest.TestCase):
         self.grok.call_tool('automation_lease',dict(self.lease,key=self.solo))
         with closing(self.accounts.connect()) as db:
             self.assertEqual(db.execute('SELECT count(*) FROM assignment_wakes WHERE revision=2 AND delivered=0').fetchone(),(2,))
+
+    def test_direct_responder_name_and_pinned_wake(self):
+        from unittest.mock import Mock, patch
+        from assignments import RESPONDER, RESPONDER_TITLE
+        from responder import publish
+        state = self.result(self.dot,'automation_assignments',{})
+        self.assertEqual(next(r for r in state['automations'] if r['key']==RESPONDER)['name'], RESPONDER_TITLE)
+        with patch('responder.post_webhook') as hook:
+            save(self.accounts,'grok','https://grok.com/example','example')
+            select(self.accounts,RESPONDER,'dot','1')
+            slack = Mock()
+            publish(self.accounts,self.ref,'DOT-WA-INVOKE PERSONAL_A SELF','example',slack)
+            slack.assert_called_once()
+            self.assertEqual(hook.call_count,1)
+            select(self.accounts,RESPONDER,'default','2')
+            publish(self.accounts,self.ref,'DOT-WA-INVOKE PERSONAL_A SELF','example',slack)
+            self.assertEqual(hook.call_args.args[2]['kind'],'whatsapp_invocation')
 
     def test_notice_delivery_retains_failed_destination(self):
         from unittest.mock import Mock, patch

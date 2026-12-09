@@ -1,3 +1,7 @@
+## 0.0.149
+
+Allow the direct WhatsApp responder to be pinned and route new invocation triggers to its effective owner.
+
 ## 0.0.148
 
 Group automation assignments in responsive Dot and GrokBot tables. Expand an editable assignment to change and save it.

@@ -75,20 +75,23 @@ def save(accounts, mode, url, secret):
 
 def revoke(accounts):
     with _settings_lock, closing(accounts.connect()) as db, db:
-        if db.execute("SELECT 1 FROM responder WHERE id=1 AND mode='grok'").fetchone():
+        from assignments import RESPONDER
+        removed = db.execute("DELETE FROM automation_assignments WHERE key=? AND selection='grok'",(RESPONDER,)).rowcount
+        if removed or db.execute("SELECT 1 FROM responder WHERE id=1 AND mode='grok'").fetchone():
             from assignments import changed
             changed(db)
         db.execute('DELETE FROM responder WHERE id=1')
 
 
 def publish(accounts, ref, marker, event_ref, slack):
-    mode,url,secret = settings(accounts)
-    if marker.startswith('DOT-WA-ACTIVITY'):
-        # One activity consumer can be pinned independently of invocation routing.
-        with closing(accounts.connect()) as db:
-            pin = db.execute("SELECT selection FROM automation_assignments WHERE key='whatsapp-live-events'").fetchone()
-        if pin and pin[0] in ('dot','grok'):
-            mode = pin[0]
+    from assignments import effective_owner, RESPONDER
+    with closing(accounts.connect()) as db:
+        db.execute('BEGIN')
+        mode,url,secret = db.execute('SELECT mode,url,secret FROM responder WHERE id=1').fetchone() or ('dot','','')
+        if marker.startswith('DOT-WA-INVOKE '):
+            mode = effective_owner(db,RESPONDER,mode)
+        elif marker.startswith('DOT-WA-ACTIVITY'):
+            mode = effective_owner(db,'whatsapp-live-events',mode)
     if mode == 'dot':
         return slack()
     payload = {'account_ref':ref,'marker':marker,'kind':'whatsapp_signal'}

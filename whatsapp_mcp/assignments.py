@@ -7,6 +7,7 @@ import json
 caller = ContextVar('whatsapp_responder', default='dot')
 PREFIX = 'grok-routine-'
 RESPONDER = 'personal-whatsapp-assistant'
+RESPONDER_TITLE = 'מענה לפניות ישירות בוואטסאפ'
 # Existing shared execution keys. Additional Grok wrappers are paired by exact key.
 DOT_JOBS = frozenset(('bizu-project-assistant','codex-whatsapp-answer-relay','couple-moment',
     'daily-family-whatsapp-schedule','family-schedule-changes','kim-queen-daily-update',
@@ -25,6 +26,11 @@ def changed(db):
     db.execute('UPDATE assignment_wakes SET revision=revision+1')
 
 
+def effective_owner(db,key,default):
+    pin = db.execute('SELECT selection FROM automation_assignments WHERE key=?',(key,)).fetchone()
+    return pin[0] if pin and pin[0] in ('dot','grok') else default
+
+
 def inventory(db,visible_routes=None):
     default = (db.execute('SELECT mode FROM responder WHERE id=1').fetchone() or ('dot',))[0]
     current = dict(db.execute('SELECT ref,request_key FROM accounts WHERE ref NOT IN (SELECT ref FROM deleting)'))
@@ -40,7 +46,7 @@ def inventory(db,visible_routes=None):
         selection = pins.get(key,'default' if len(bots)==2 or key==RESPONDER else bots[0])
         owner = default if selection=='default' else selection
         items.append(dict(key=key,execution_key=key if key in saved else PREFIX+key,
-                          name=saved.get(key) or saved[PREFIX+key],available=bots,selection=selection,
+                          name=RESPONDER_TITLE if key==RESPONDER else saved.get(key) or saved[PREFIX+key],available=bots,selection=selection,
                           owner=owner,ready=owner in bots or key==RESPONDER))
     return dict(default=default,revision=db.execute('SELECT max(revision) FROM assignment_wakes').fetchone()[0],automations=items)
 
@@ -65,8 +71,11 @@ def select(accounts,key,value,revision):
         row = next((r for r in state['automations'] if r['key']==key),None)
         if not row or revision!=str(state['revision']):
             raise ValueError('Assignments changed. Refresh and try again.')
-        if key==RESPONDER or value not in row['available']+(['default'] if len(row['available'])==2 else []):
+        if value not in row['available']+(['default'] if len(row['available'])==2 else []):
             raise ValueError('Assignment unavailable')
+        if key==RESPONDER and value=='grok' and not db.execute(
+                "SELECT 1 FROM responder WHERE id=1 AND url!='' AND secret!='' AND accepted_id!=''").fetchone():
+            raise ValueError('Configure the GrokBot webhook before assigning direct replies.')
         if value!=row['selection']:
             db.execute('INSERT OR REPLACE INTO automation_assignments VALUES (?,?)',(key,value))
             changed(db)
@@ -84,7 +93,7 @@ def panel(server,tr):
         reason = tr('Follows default') if row['selection']=='default' else tr('Pinned')
         status = '' if row['ready'] else ' · '+tr('Backup unavailable')
         cell = reason + status
-        if len(row['available'])==2 and row['key']!=RESPONDER:
+        if len(row['available'])==2:
             choices = ['default', *row['available']]
             opts = ''.join(f'<option value="{v}" {"selected" if v==row["selection"] else ""}>{labels[v]}</option>' for v in choices)
             cell = (f'<details class="assignment-editor"><summary aria-label="{tr("Change assignment")} · {name}">{cell}</summary>'

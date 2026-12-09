@@ -25,7 +25,9 @@ def lane_key(responder, account, generation, chat):
 
 
 def grok_enabled(db):
-    return bool(db.execute("SELECT 1 FROM responder WHERE id=1 AND mode='grok'").fetchone())
+    from assignments import effective_owner, RESPONDER
+    mode = (db.execute('SELECT mode FROM responder WHERE id=1').fetchone() or ('dot',))[0]
+    return effective_owner(db,RESPONDER,mode)=='grok'
 
 
 def enqueue(db, responder, account, generation, chat, action, ref, deadline):

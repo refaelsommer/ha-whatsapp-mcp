@@ -39,9 +39,15 @@ def check_policy(policy):
             ZoneInfo(rule['timezone'])
             day = date.fromisoformat(rule['day'])
             for legacy, prior in rule['legacy_posts'].items():
-                if (not re.fullmatch(KEY['pattern'],legacy) or not isinstance(prior,dict) or set(prior)!={'day','post'}
-                        or not MESSAGE_ID.fullmatch(prior['post']) or prior['post']==rule['post']
-                        or date.fromisoformat(prior['day'])>=day):
+                if not re.fullmatch(KEY['pattern'],legacy) or not isinstance(prior,dict):
+                    raise ValueError('Invalid legacy occurrence binding')
+                # An owner may explicitly classify one historical edit by occurrence day
+                # when its provider receipt was lost. Only the private HA policy can do this.
+                reviewed_day = (set(prior)=={'day','owner_reviewed_edit'} and
+                                prior['owner_reviewed_edit'] is True and rule['method']=='send_message')
+                verified_post = (set(prior)=={'day','post'} and isinstance(prior['post'],str)
+                                 and MESSAGE_ID.fullmatch(prior['post']) and prior['post']!=rule['post'])
+                if not (reviewed_day or verified_post) or date.fromisoformat(prior['day'])>=day:
                     raise ValueError('Invalid legacy occurrence binding')
     return policy
 

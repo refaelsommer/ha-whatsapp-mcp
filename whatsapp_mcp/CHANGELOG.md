@@ -1,3 +1,7 @@
+## 0.0.145
+
+Allow a privately reviewed prior-day uncertain edit to coexist with a verified later replacement schedule when its receipt is unavailable.
+
 ## 0.0.144
 
 Add opt-in scheduled WhatsApp updates bound to verified daily posts, existing write permissions and the current scheduler lease. Edits and replacements share a deduplication record.

@@ -130,6 +130,21 @@ class ScheduledChanges(unittest.TestCase):
         with self.assertRaises(ValueError): self.call()
         self.assertFalse(self.calls)
 
+    def test_owner_reviewed_prior_day_edit_without_receipt(self):
+        prior = self.rule['legacy_posts']['old.edit']
+        del self.policy[self.key]['alternate']
+        del prior['post']
+        prior['owner_reviewed_edit'] = True
+        self.reopen()
+        self.assertEqual(self.call()['state'], 'complete')
+        self.assertEqual(self.call()['state'], 'complete')
+        self.assertEqual(len(self.calls), 1)
+        with closing(self.accounts.connect()) as db:
+            self.assertEqual(db.execute("SELECT state,evidence FROM automation_actions WHERE action='old.edit'").fetchone(),
+                             ('uncertain','{}'))
+        prior['day'] = self.rule['day']
+        with self.assertRaises(ValueError): self.reopen()
+
     def test_unclassified_legacy_action_blocks(self):
         with closing(self.accounts.connect()) as db, db:
             db.execute("INSERT INTO automation_actions VALUES(?,'unknown','uncertain','{}')",(self.key,))

@@ -7,6 +7,9 @@ import re
 import time
 
 
+AUTOMATION_RECORD_BYTES = 256 * 1024
+
+
 def digest(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -93,7 +96,7 @@ class StateStore:
             return dict(epoch=epoch,expires=expires)
         if name == 'checkpoint_save':
             requested = args['revision']
-            encoded = encode(args['checkpoint'],131072)
+            encoded = encode(args['checkpoint'], AUTOMATION_RECORD_BYTES)
             if type(requested) is not int or requested < 0:
                 raise ValueError('Invalid revision')
             if encoded == checkpoint and requested in (rev,rev-1):

@@ -1,3 +1,7 @@
+## 0.0.152
+
+Raise the automation definition and checkpoint limits to 256 KiB each, including invocation finish checkpoints.
+
 ## 0.0.151
 
 Show the current bot after Follows Default in each assignment row.

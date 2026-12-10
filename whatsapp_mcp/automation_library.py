@@ -3,7 +3,7 @@ from invocation_queue import lane_work_pending, was_emptied
 from invocation_timing import INVOCATION_WINDOW_SECONDS
 from contextlib import closing
 import json
-from automation_state import StateStore, digest, encode
+from automation_state import AUTOMATION_RECORD_BYTES, StateStore, digest, encode
 import re
 
 
@@ -358,7 +358,7 @@ class AutomationLibrary:
             if route['account_ref'] not in refs:
                 raise DefinitionError(f'definition.routes[{index}].account_ref: outside declared accounts')
         bindings = json.dumps({r: current[r] for r in refs}, sort_keys=True)
-        encoded = encode(doc, 128 * 1024)
+        encoded = encode(doc, AUTOMATION_RECORD_BYTES)
         expected = row[0] if row else 0
         if row and row[1:] == (bindings, encoded) and revision in (expected, expected - 1):
             return {'key': key, 'revision': expected}

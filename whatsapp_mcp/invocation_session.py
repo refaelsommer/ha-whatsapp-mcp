@@ -215,8 +215,8 @@ class InvocationSession:
             if runtime != key and row[0]=='preparing':
                 # Validate the checkpoint before any external send. The lane lease
                 # remains fenced through finish and other lanes have separate rows.
-                from automation_state import encode
-                encode(checkpoint,131072)
+                from automation_state import AUTOMATION_RECORD_BYTES, encode
+                encode(checkpoint, AUTOMATION_RECORD_BYTES)
                 current, = db.execute('SELECT revision FROM automation_runtime WHERE key=?',(runtime,)).fetchone()
                 if checkpoint_revision != current:
                     raise ValueError('Use checkpoint_revision returned by invocation_start')

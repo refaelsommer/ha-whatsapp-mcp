@@ -134,13 +134,23 @@ class Handoff(unittest.TestCase):
         key = 'example.invocation'
         doc = dict(self.document, instructions='שלום 🤖')
         size = len(json.dumps(doc, sort_keys=True, ensure_ascii=False).encode())
-        doc['instructions'] += 'x' * (128 * 1024 - size)
+        doc['instructions'] += 'x' * (256 * 1024 - size)
         call('automation_save', key=key, revision=0, definition=doc)
         with self.assertRaises(ValueError):
             call('automation_save', key=key, revision=1,
                  definition=dict(doc, instructions=doc['instructions'] + 'x'))
         saved = call('automation_get', key=key)
         self.assertEqual((saved['revision'], saved['definition']), (1, doc))
+
+        fence = dict(key=key, executor_token='k'*40)
+        fence['epoch'] = call('automation_lease', **fence, epoch=0, operation='claim')['epoch']
+        checkpoint = {'text': ''}
+        checkpoint['text'] = 'x' * (256 * 1024 - len(json.dumps(checkpoint).encode()))
+        call('checkpoint_save', **fence, revision=0, checkpoint=checkpoint)
+        with self.assertRaisesRegex(ValueError, 'Record too large'):
+            call('checkpoint_save', **fence, revision=1, checkpoint={'text': checkpoint['text'] + 'x'})
+        backup = call('automation_backup', key=key)
+        self.assertEqual((backup['definition'], backup['checkpoint']), (doc, checkpoint))
 
     def test_concurrent_definitions(self):
         self.client(self.ref)('automation_save', key='reminder', revision=0, definition=self.document)

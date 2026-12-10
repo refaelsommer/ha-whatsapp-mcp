@@ -37,7 +37,19 @@ def tool(name, description, properties):
                             'properties': properties, 'required': list(properties)}}
 
 
+REVISION_TOOL = tool('automation_revision', 'Check the current saved rules revision and SHA-256 digests without downloading instructions.', {'key': KEY})
+REVISION_TOOL['annotations'] = {'readOnlyHint': True}
+REVISION_TOOL['outputSchema'] = {
+    'type': 'object', 'additionalProperties': False,
+    'required': ['key','revision','instructions_sha256','definition_sha256','updated_at'],
+    'properties': {'key': KEY, 'revision': REVISION,
+                   'instructions_sha256': {'type':'string','pattern':'^[0-9a-f]{64}$'},
+                   'definition_sha256': {'type':'string','pattern':'^[0-9a-f]{64}$'},
+                   'updated_at': {'type':['string','null'], 'description':'UTC definition save time, null for legacy definitions until their next change.'}}}
+
+
 TOOLS = [
+    REVISION_TOOL,
     tool('automation_assignments', 'Read the active responder, pins, available backups and canonical execution keys. Check ownership before scheduled work.', {}),
     tool('automation_list', 'Discover saved Dot automations for this shared connection.', {}),
     tool('automation_get', 'Download one saved automation for review or disabled restore.', {'key': KEY}),
@@ -130,6 +142,16 @@ class AutomationLibrary:
             db.execute('CREATE TABLE IF NOT EXISTS dot_automations '
                        '(key TEXT PRIMARY KEY, revision INTEGER, bindings TEXT, definition TEXT)')
 
+            db.execute("""CREATE TABLE IF NOT EXISTS automation_digests (
+                key TEXT PRIMARY KEY, revision INTEGER NOT NULL, instructions TEXT NOT NULL,
+                definition TEXT NOT NULL, updated_at TEXT)""")
+            for key, revision, definition in db.execute("""SELECT d.key,d.revision,d.definition
+                    FROM dot_automations d LEFT JOIN automation_digests h USING(key)
+                    WHERE h.revision IS NULL OR h.revision!=d.revision"""):
+                db.execute('INSERT OR REPLACE INTO automation_digests VALUES(?,?,?,?,NULL)',
+                           (key,revision,digest(json.loads(definition)['instructions']),digest(definition)))
+            db.execute("""CREATE TRIGGER IF NOT EXISTS remove_automation_digests AFTER DELETE ON dot_automations
+                          BEGIN DELETE FROM automation_digests WHERE key=OLD.key; END""")
             from backup_dashboard import install
             install(db)
 
@@ -285,6 +307,14 @@ class AutomationLibrary:
             if name == 'automation_assignments':
                 from assignments import inventory
                 result = inventory(db,self.routes)
+            elif name == 'automation_revision':
+                row = db.execute("""SELECT d.bindings,d.revision,h.instructions,h.definition,h.updated_at
+                    FROM dot_automations d JOIN automation_digests h USING(key,revision)
+                    WHERE d.key=?""", (key,)).fetchone()
+                if not row or not self.visible(json.loads(row[0]),current):
+                    raise ValueError('Unavailable automation')
+                result = dict(key=key,revision=row[1],instructions_sha256=row[2],definition_sha256=row[3],updated_at=row[4])
+                return {'structuredContent':result,'content':[{'type':'text','text':json.dumps(result)}]}
             elif name == 'automation_list':
                 result = {'automations': [{'key': k, 'revision': rev, 'name': title, **({'description': summary} if summary else {})}
                           for k, rev, bindings, title, summary in db.execute(
@@ -367,4 +397,6 @@ class AutomationLibrary:
         if revision != expected or (not row and db.execute('SELECT count(*) FROM dot_automations').fetchone()[0] >= 512):
             raise ValueError('Revision conflict or library full')
         db.execute('INSERT OR REPLACE INTO dot_automations VALUES (?,?,?,?)', (key, expected + 1, bindings, encoded))
+        db.execute("""INSERT OR REPLACE INTO automation_digests VALUES(?,?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))""",
+                   (key,expected+1,digest(doc['instructions']),digest(encoded)))
         return {'key': key, 'revision': expected + 1}

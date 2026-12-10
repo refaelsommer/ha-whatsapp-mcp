@@ -5,6 +5,8 @@ from contextvars import ContextVar
 from copy import deepcopy
 from hashlib import sha256
 from threading import Lock
+import json
+import sqlite3
 
 include_trial_source = ContextVar('include_trial_source', default=False)
 
@@ -25,7 +27,7 @@ class GrokTrial:
         entries = []
         for entry in self.catalog.list_tools():
             name = entry['name']
-            if name not in (START, FINISH, 'checkpoint_get', 'automation_lease', 'automation_get'):
+            if name not in (START, FINISH, 'checkpoint_get', 'automation_lease', 'automation_get', 'automation_revision'):
                 continue
             entry = deepcopy(entry)
             props = entry['inputSchema']['properties']
@@ -46,7 +48,7 @@ class GrokTrial:
         if not isinstance(args,dict) or self.catalog.accounts.generation('person-a') != self.generation:
             raise ValueError('Trial unavailable')
         with self.lock:
-            if name in ('checkpoint_get','automation_get') and args == {'key':KEY}:
+            if name in ('checkpoint_get','automation_get','automation_revision') and args == {'key':KEY}:
                 return self.catalog.call_tool(name,args)
             if name == START and set(args)=={'event_ref','epoch','language'} and type(args['epoch']) is int and args['epoch']==0:
                 with closing(self.catalog.accounts.connect()) as db:
@@ -101,7 +103,16 @@ class GrokRuntime:
         identity = caller.set('grok')
         context = include_trial_source.set(isinstance(name, str) and name.endswith('__invocation_start'))
         try:
-            return self.catalog.call_tool(name, args)
+            reply = self.catalog.call_tool(name, args)
+            value = reply.get('structuredContent', {})
+            if name.endswith('__invocation_start') and 'accepted_at_ms' in value and self.catalog.library:
+                try:
+                    metadata = self.catalog.library.call('automation_revision', {'key':'grok-routine-personal-whatsapp-assistant'})
+                except (ValueError,sqlite3.Error):
+                    return reply
+                value = dict(value, responder_rules=metadata['structuredContent'])
+                return dict(reply,structuredContent=value,content=[{'type':'text','text':json.dumps(value)}])
+            return reply
         finally:
             caller.reset(identity)
             include_trial_source.reset(context)

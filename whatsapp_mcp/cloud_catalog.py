@@ -54,18 +54,26 @@ class DiscoveryCatalog:
         restore = deepcopy(next(t for t in AUTOMATION_TOOLS if t['name']=='automation_get'))
         restore.update(description='Read the saved instructions, scopes, triggers and HA responder assignment for an enabled trial record. Restore paused.', annotations={'readOnlyHint':True})
         tools.append(restore)
+        tools.append(deepcopy(next(t for t in AUTOMATION_TOOLS if t['name']=='automation_revision')))
         return tools
 
     def call_tool(self, name, arguments):
-        if name == 'automation_get':
+        if name in ('automation_get','automation_revision'):
             if (not isinstance(arguments,dict) or set(arguments) != {'key'}
                     or not isinstance(arguments['key'],str) or arguments['key'] not in GROK_RESTORE_KEYS):
                 raise ValueError('Trial record unavailable')
-            saved = json.loads(self.catalog.library.call(name,arguments)['content'][0]['text'])
+            saved = json.loads(self.catalog.library.call('automation_get',arguments)['content'][0]['text'])
             doc = saved['definition']
             if not doc['intended_enabled'] or not (doc['accounts'] or any(
                     d['capability'].strip().lower().split('.')[0]=='whatsapp' for d in doc['dependencies'])):
                 raise ValueError('Trial record unavailable')
+            if name == 'automation_revision':
+                metadata = self.catalog.library.call(name,arguments)
+                from automation_state import AUTOMATION_RECORD_BYTES, digest, encode
+                if (metadata['structuredContent']['revision'] != saved['revision'] or
+                        metadata['structuredContent']['definition_sha256'] != digest(encode(doc,AUTOMATION_RECORD_BYTES))):
+                    raise ValueError('Trial record unavailable')
+                return metadata
             native = doc['extensions'].get('dot',{})
             native = native if isinstance(native,dict) else {}
             saved['definition'] = {field:doc[field] for field in (

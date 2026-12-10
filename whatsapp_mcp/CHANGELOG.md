@@ -1,3 +1,7 @@
+## 0.0.173
+
+Adds read-only automation_revision and returns the Grok responder rules metadata on accepted hosted owner starts for both accounts.
+
 ## 0.0.172
 
 Queues now offers a confirmed Reset queue action for waiting and outstanding invocations in each chat. It preserves delivery evidence and rejects a reset while final dispatch is in progress.

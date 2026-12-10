@@ -181,6 +181,9 @@ class HostedCatalog(unittest.TestCase):
         call('automation_save',key='fixture',revision=0,definition=doc)
         call('automation_list')
         call('automation_get',key='fixture')
+        rules_key = 'grok-routine-personal-whatsapp-assistant'
+        call('automation_save',key=rules_key,revision=0,definition=doc)
+        metadata = call('automation_revision',key=rules_key)
         call('checkpoint_get',key='fixture')
         token = 'a'*40
         key = dict(key='fixture',executor_token=token)
@@ -216,6 +219,7 @@ class HostedCatalog(unittest.TestCase):
             self.assertEqual(call(tool,action='grant',**proposal)['status'],'awaiting_owner')
             self.assertEqual(call(tool,action='revoke',**proposal)['status'],'revoked')
             starts[ref] = call(prefix+'invocation_start',event_ref=self.events[ref],epoch=0,language='en')
+            self.assertEqual(starts[ref]['responder_rules'],metadata)
             self.assertEqual(starts[ref]['source_text'],'Assistant fixture')
             self.assertEqual((starts[ref]['chat_jid'], starts[ref]['chat_alias']), (jid, alias))
         start = starts['person-a']

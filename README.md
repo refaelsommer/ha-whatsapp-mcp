@@ -429,3 +429,5 @@ Settings → **Automation assignments** shows which WhatsApp jobs follow the def
 Authorized Users → Default Rules manages the selected account’s member defaults. View rules shows defaults and the full individual list. Edit rules changes only that grant. Existing group topics and individual restrictions appear together in the editor. Saving new defaults expires pending and preparing member invocations on that account. Authorization, source verification and origin-only reply checks remain server-enforced.
 
 Hosted Grok now selects fresh invocations for every current dashboard member grant. The former single-grant and one-event options only preserve existing work during migration; they are no longer runtime allowlists. Account, chat, sender, roster, policy revision, expiry and responder assignment still apply. A new grant requires no webhook edits or restarts. The bot should evaluate each verified event using its attached rules, without a saved list of pilot groups.
+
+Owner responders can check saved rules with the lightweight `automation_revision` tool. See the [automation library](docs/dot-automation-library.md) for cache validation.

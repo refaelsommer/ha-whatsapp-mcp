@@ -32,6 +32,31 @@ class Handoff(unittest.TestCase):
             return json.loads(response['content'][0]['text'])
         return call
 
+    def test_revision_cache_and_migration(self):
+        from hashlib import sha256
+        call = self.client(self.ref)
+        key = 'reminder'
+        doc = dict(self.document,instructions='בדיקה 📝\n')
+        call('automation_save',key=key,revision=0,definition=doc)
+        first = call('automation_revision',key=key)
+        self.assertEqual(first['instructions_sha256'],sha256(doc['instructions'].encode()).hexdigest())
+        self.assertEqual(first['definition_sha256'],call('automation_backup',key=key)['definition_sha256'])
+        self.assertTrue(first['updated_at'].endswith('Z'))
+        self.assertEqual(set(first),{'key','revision','instructions_sha256','definition_sha256','updated_at'})
+        call('automation_save',key=key,revision=0,definition=doc)
+        self.assertEqual(first,call('automation_revision',key=key))
+        call('automation_save',key=key,revision=1,definition=dict(doc,name='New title'))
+        second = call('automation_revision',key=key)
+        self.assertEqual(second['revision'],2)
+        self.assertEqual(first['instructions_sha256'],second['instructions_sha256'])
+        self.assertNotEqual(first['definition_sha256'],second['definition_sha256'])
+        with self.accounts.connect() as db:
+            db.execute('DELETE FROM automation_digests')
+        migrated = self.client(self.ref)('automation_revision',key=key)
+        self.assertEqual(migrated,dict(second,updated_at=None))
+        with self.assertRaises(ValueError):
+            self.client()('automation_revision',key=key)
+
     def test_discovery_inventory(self):
         from cloud_catalog import DiscoveryCatalog
         catalog = CloudCatalog([])

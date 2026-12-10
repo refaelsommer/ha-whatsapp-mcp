@@ -181,3 +181,37 @@ def chat_heads(db, responder, now):
         SELECT account,generation,chat,action,event_ref FROM pending
         WHERE position=1 AND next_wake<=? AND action_state IS NULL AND NOT EXISTS (SELECT 1 FROM automation_runtime r WHERE r.key IN (responder,lane) AND r.expires>?) AND NOT EXISTS (SELECT 1 FROM automation_actions a WHERE a.key IN (pending.responder,pending.lane) AND a.state!='complete' AND NOT (a.key IS pending.lane AND {UNCERTAIN_LANE_CHILD})) ORDER BY seq
     """,(responder,now,now,now)).fetchall()
+
+
+def close_uncertain(accounts, account, event_ref, message):
+    """Ingress admin abandonment after a failed final dispatch. No provider call."""
+    from automation_library import invocation_action_key
+    with closing(accounts.connect()) as db, db:
+        db.execute('BEGIN IMMEDIATE')
+        row = db.execute("""SELECT e.generation,e.chat,e.kind,e.source_time FROM invocation_event_refs e
+            JOIN accounts a ON e.account=a.ref AND e.generation=a.request_key
+            WHERE e.account=? AND e.ref=? AND e.message_id=?""",(account,event_ref,message)).fetchone()
+        if not row:
+            raise ValueError('Exact source unavailable')
+        generation,chat,kind,stamp=row
+        action=invocation_action_key(account,generation,chat,message,(kind,stamp))
+        record=db.execute("""SELECT d.automation,d.epoch,d.state,d.receipt,d.final_hash,a.state,a.evidence,
+            r.epoch,r.expires FROM invocation_delivery d JOIN automation_actions a
+            ON a.key=d.automation AND a.action=d.action JOIN automation_runtime r ON r.key=d.automation
+            WHERE d.action=?""",(action,)).fetchone()
+        if not record:
+            raise ValueError('Missing reservation')
+        key,epoch,state,receipt,fingerprint,journal,evidence,current,expires=record
+        result=dict(action=action,epoch=epoch,delivery='unknown',state='cancelled',journal='complete')
+        prior=json.loads(evidence or '{}')
+        if state=='cancelled' and journal=='complete' and prior.get('outcome')=='admin_cancelled_delivery_unknown':
+            return dict(result,lease_expires=expires if current==epoch else 0)
+        if state!='finishing' or receipt or not fingerprint or journal not in ('reserved','uncertain') or prior.get('receipt'):
+            raise ValueError('Action is not an uncertain final dispatch')
+        # The administrator's request closes future execution, never certifies non-delivery.
+        prior['outcome']='admin_cancelled_delivery_unknown'
+        db.execute("UPDATE invocation_delivery SET state='cancelled' WHERE action=?",(action,))
+        db.execute("UPDATE automation_actions SET state='complete',evidence=? WHERE key=? AND action=?",
+                   (json.dumps(prior),key,action))
+        db.execute("UPDATE automation_runtime SET owner='',expires=0 WHERE key=? AND epoch=?",(key,epoch))
+        return dict(result,lease_expires=0)

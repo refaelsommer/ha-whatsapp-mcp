@@ -1,3 +1,7 @@
+## 0.0.171
+
+Ingress-only administrative closure of an exact uncertain final dispatch requires the account, event reference, source message and dashboard form token. Use after the finish call has terminated. It retires the action without another provider call, records delivery as unknown and releases only the matching epoch.
+
 ## 0.0.170
 
 Hosted Grok now selects fresh invocations for every current dashboard member grant. The former single-grant and one-event options only preserve existing work during migration; they are no longer runtime allowlists. Account, chat, sender, roster, policy revision, expiry and responder assignment still apply. A new grant requires no webhook edits or restarts. The bot should evaluate each verified event using its attached rules, without a saved list of pilot groups.

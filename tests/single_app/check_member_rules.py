@@ -34,6 +34,23 @@ class RulesTests(unittest.TestCase):
                 source_time='2026-01-01T12:00:00Z',state='pending',expired=True,wake_selected=False,has_receipt=False))
             self.assertEqual(status('person-b')[0],404)
 
+    def test_tool_free_member_policy_request(self):
+        from member_grok import GrokMember
+        from unittest.mock import patch
+        import json
+        policy = dict(allowed_topics='Greetings',member_rules=['Greetings only'],policy_token='never-forward')
+        model = GrokMember('fixture','fixture-model')
+        with patch('member_grok.HTTPSConnection') as transport:
+            conn = transport.return_value
+            response = conn.getresponse.return_value
+            response.status = 200
+            response.read.return_value = json.dumps(dict(choices=[dict(finish_reason='stop',message=dict(content='{"allow":false}'))])).encode()
+            self.assertFalse(model.review(policy,'Private question','Private answer'))
+            body = json.loads(conn.request.call_args.args[2])
+            self.assertEqual(set(body),{'model','messages','response_format'})
+            self.assertNotIn('never-forward',str(body))
+            self.assertEqual(len(body['messages']),2)
+
     def test_member_picker_excludes_both_owner_addresses(self):
         import sqlite3
         from types import SimpleNamespace

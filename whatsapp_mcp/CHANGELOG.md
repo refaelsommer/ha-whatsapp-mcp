@@ -1,3 +1,7 @@
+## 0.0.160
+
+Optional stateless Grok execution for authorized members with an independently evaluated answer.
+
 ## 0.0.159
 
 Authorized member wakes use the selected owner delivery endpoint when a restricted member credential is configured.

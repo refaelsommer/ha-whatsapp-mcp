@@ -58,3 +58,5 @@ means no matching retained entry. Expired pending entries can be pruned on later
 The lookup returns no chat text, sender identifiers or execution tokens and never replays a message.
 
 In 0.0.159 a configured member credential enables delivery through the selected responder’s existing webhook. Grok receives `whatsapp_invocation` with `caller_kind=member` and a rules reference. Dot receives the member marker on the account signal route. Before processing member content use only the isolated member execution context and read `member_invocation_rules(event_ref)`. Owner credentials are ineligible for this read.
+
+For stateless Grok member execution (0.0.160), set the masked HA app option `member_xai_key` and a text model available to that xAI account in `member_xai_model`. HA sends the current question, chat topics and member rules to xAI without tools or conversation history. A second fresh request checks a proposed answer. HA rechecks the grant before origin-bound dispatch. Owner invocations still use the hosted webhook. Dot uses its Slack member marker and requires an isolated receiver and reviewer. Hosted acceptance is pending.

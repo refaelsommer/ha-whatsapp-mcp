@@ -128,10 +128,17 @@ def main():
                                               member_credentials,personal_hooks)
         shared_members = {bot: {ref: profile.get('signal',{}).get('webhook')
                                 for ref,profile in profiles.items()} for bot in member_credentials}
-        server.member_wake_bots = frozenset(shared_members)
-        server.member_review_configured = review_answer is not None
-        if shared_members:
-            monitor = Thread(target=publish_member_wakes,args=(accounts,member_wakes,stop,shared_members),daemon=True)
+        local_grok = None
+        if options.get('member_xai_key') and options.get('member_xai_model'):
+            from member_grok import GrokMember
+            from member_responder import MemberResponder
+            model = GrokMember(options['member_xai_key'],options['member_xai_model'])
+            executor = MemberResponder(accounts,'grok',catalog,partial(archive,server),model.review)
+            local_grok = partial(model.run,executor)
+        server.member_wake_bots = frozenset(shared_members) | ({'grok'} if local_grok else set())
+        server.member_review_configured = review_answer is not None or local_grok is not None
+        if shared_members or local_grok:
+            monitor = Thread(target=publish_member_wakes,args=(accounts,member_wakes,stop,shared_members,local_grok),daemon=True)
             monitor.start()
             progress_threads.append(monitor)
         Thread(target=cloud.serve_forever, daemon=True).start()

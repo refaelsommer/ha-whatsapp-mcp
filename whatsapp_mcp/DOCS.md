@@ -178,3 +178,5 @@ then enter chat topics and optional member-specific rules. Review MCP requests i
 Only dedicated member responder environments may process these invitations.
 Native worker, deployment and hosted acceptance status is tracked in the
 [Authorized Users guide](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/authorized-users.md).
+
+For stateless Grok member execution (0.0.160), set the masked HA app option `member_xai_key` and a text model available to that xAI account in `member_xai_model`. HA sends the current question, chat topics and member rules to xAI without tools or conversation history. A second fresh request checks a proposed answer. HA rechecks the grant before origin-bound dispatch. Owner invocations still use the hosted webhook. Dot uses its Slack member marker and requires an isolated receiver and reviewer. Hosted acceptance is pending.

@@ -8,17 +8,21 @@ from responder import post_webhook, validate
 from slack_signal import post_signal, valid_webhook
 
 
-def configure(routes, credentials):
+def configure(routes, credentials, personal_webhooks=()):
     if not isinstance(routes,dict) or routes.keys()-credentials.keys():
         raise ValueError('Member wake requires a matching restricted connection')
     result = {}
     for bot,route in routes.items():
         if not isinstance(route,dict) or not isinstance(route.get('url'),str):
             raise ValueError('Invalid member wake route')
+        if route['url'].strip() in personal_webhooks:
+            raise ValueError('Member routine requires a separate webhook')
         if bot=='dot' and set(route)=={'url'} and valid_webhook(route['url']):
             result[bot] = (route['url'],'')
         elif bot=='grok' and set(route)=={'url','secret'} and isinstance(route['secret'],str):
             url,key = validate('grok',route['url'],route['secret'])
+            if key in credentials.values():
+                raise ValueError('Member webhook and connector credentials must differ')
             if not url or not key:
                 raise ValueError('Missing member webhook')
             result[bot] = (url,key)

@@ -123,7 +123,9 @@ def main():
         bind_member_credentials(cloud,accounts,member_credentials,partial(archive,server),review_answer,
                                 forbidden=forbidden,verifier_hashes=verifier_hashes)
         from member_wakes import configure as configure_member_wakes, publish as publish_member_wakes
-        member_wakes = configure_member_wakes(json.loads(options.get('member_wake_routes','{}')),member_credentials)
+        personal_hooks = [p.get('signal',{}).get('webhook') for p in profiles.values()]
+        member_wakes = configure_member_wakes(json.loads(options.get('member_wake_routes','{}')),
+                                              member_credentials,personal_hooks)
         if member_wakes:
             monitor = Thread(target=publish_member_wakes,args=(accounts,member_wakes,stop),daemon=True)
             monitor.start()

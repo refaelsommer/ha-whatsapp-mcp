@@ -10,6 +10,18 @@ from member_responder import MemberResponder
 
 
 class RulesTests(unittest.TestCase):
+    def test_requires_separate_member_wake_and_connector(self):
+        from member_wakes import configure
+        hook = 'https://hooks.slack.com/services/AA/BB/test'
+        with self.assertRaisesRegex(ValueError,'separate webhook'):
+            configure({'dot':{'url':hook}},{'dot':'fixture'},[hook])
+        with self.assertRaisesRegex(ValueError,'matching restricted'):
+            configure({'dot':{'url':hook}},{})
+        grok = dict(url='https://grok.com/routines/example',secret='member-credential')
+        with self.assertRaisesRegex(ValueError,'credentials must differ'):
+            configure({'grok':grok},{'grok':'member-credential'})
+        self.assertEqual(configure({'dot':{'url':hook}},{'dot':'fixture'}),{'dot':(hook,'')})
+
     def test_member_listener_rejects_owner_or_worker_secrets(self):
         from hashlib import sha256
         from types import SimpleNamespace

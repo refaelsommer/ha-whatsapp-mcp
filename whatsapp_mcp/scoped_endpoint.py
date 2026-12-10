@@ -170,6 +170,7 @@ def configured_catalog(routes, profiles=None, approvals=None, library=None, sign
     if not isinstance(routes, list) or not 1 <= len(routes) <= 10:
         raise ValueError('Expected one to ten scoped routes')
     endpoints = []
+    providers = {}
     addresses = set()
     tokens = set()
     for route in routes:
@@ -249,7 +250,7 @@ def configured_catalog(routes, profiles=None, approvals=None, library=None, sign
             if library is None or approvals is None or 'url' in route:
                 raise ValueError('Invocation tools require native worker and automation library')
             from scoped_invocation import bind as bind_invocation
-            endpoint = bind_invocation(endpoint, approvals.profile(endpoint.ref), approvals, library, source_handlers)
+            endpoint = bind_invocation(endpoint, approvals.profile(endpoint.ref), approvals, library, source_handlers, providers)
         if 'list_invocation_names' in permitted:
             if signal_lists is None or 'url' in route:
                 raise ValueError('Invocation name discovery requires a native account')
@@ -259,5 +260,7 @@ def configured_catalog(routes, profiles=None, approvals=None, library=None, sign
             if drive_admin.REQUIRED <= endpoint.allowed_tools:
                 endpoint = drive_admin.bind(endpoint, approvals.accounts)
         endpoints.append(endpoint)
-    return CloudCatalog(endpoints, approvals.accounts if approvals else None,
+    catalog = CloudCatalog(endpoints, approvals.accounts if approvals else None,
                         [r['ref'] for r in routes if 'url' not in r])
+    catalog.invocation_providers = providers
+    return catalog

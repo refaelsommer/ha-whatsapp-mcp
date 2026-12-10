@@ -168,6 +168,9 @@ class MemberResponder:
         with closing(self.accounts.connect()) as db, db:
             db.execute("UPDATE member_invocations SET state='sent',receipt=? WHERE ref=? AND state='dispatching'",
                        (receipt,event))
+        status_provider = getattr(self.catalog,'invocation_providers',{}).get(account)
+        if status_provider:
+            status_provider.reaction(chat,message,'✅')
         value = dict(state='sent',receipt=receipt)
         return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
 
@@ -191,8 +194,12 @@ class MemberResponder:
             db.execute("""INSERT OR REPLACE INTO member_policy_reads
                 SELECT ref,?,grant_id,topic_revision,rule_revision,? FROM member_invocations WHERE ref=?""",
                        (self.bot,self.proof_hash(token,value['source_text']),event_ref))
-            db.execute("UPDATE member_invocations SET state='preparing' WHERE ref=?",(event_ref,))
-            value['policy_token'] = token
+            started = db.execute("UPDATE member_invocations SET state='preparing' WHERE ref=? AND state='pending'",(event_ref,)).rowcount
+            account,chat,message = db.execute('SELECT a.ref,i.chat,i.message FROM member_invocations i JOIN accounts a ON a.request_key=i.generation WHERE i.ref=?',(event_ref,)).fetchone()
+        status_provider = getattr(self.catalog,'invocation_providers',{}).get(account)
+        value['policy_token'] = token
+        if started and status_provider:
+            status_provider.reaction(chat,message,'🤔')
         return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value,ensure_ascii=False)}]}
 
 

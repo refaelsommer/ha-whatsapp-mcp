@@ -1,3 +1,7 @@
+## 0.0.163
+
+Authorized member invocations use the account’s existing signed status reactions: 👀 on admission, 🤔 on preparation, and ✅ after a confirmed reply (including a policy refusal).
+
 ## 0.0.162
 
 Single-grant hosted Grok webhook pilot with origin-bound completion.

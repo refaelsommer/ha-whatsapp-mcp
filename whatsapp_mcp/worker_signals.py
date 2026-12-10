@@ -36,7 +36,8 @@ def validate_signal(config):
 class InvocationSourceSocket:
     """Consume private source envelopes locally; pass existing Slack signals through."""
 
-    def __init__(self, sock, accounts, ref, generation, on_source=None, queue_routes=None):
+    def __init__(self, sock, accounts, ref, generation, on_source=None, queue_routes=None, member_provider=None):
+        self.member_provider = member_provider
         self.queue_routes = queue_routes or {}
         self.sock = sock
         self.on_source = on_source
@@ -100,11 +101,13 @@ class InvocationSourceSocket:
                         (self.generation,self.ref,chat,actor,int(source.timestamp()))).fetchone()
                     if grant:
                         db.execute("DELETE FROM member_invocations WHERE expires<=unixepoch() AND state='pending'")
-                        db.execute('INSERT OR IGNORE INTO member_invocations '
+                        admitted = db.execute('INSERT OR IGNORE INTO member_invocations '
                                    '(ref,generation,chat,participant,grant_id,topic_revision,rule_revision,message,kind,source_time,expires) '
                                    'VALUES(?,?,?,?,?,?,?,?,?,?,?)',
                                    (secrets.token_hex(16),self.generation,chat,actor,*grant,message_id,kind,stamp,
-                                    int(source.timestamp())+INVOCATION_WINDOW_SECONDS))
+                                    int(source.timestamp())+INVOCATION_WINDOW_SECONDS)).rowcount
+                        if admitted and self.member_provider:
+                            self.member_provider.reaction(chat,message_id,"👀")
                     # The general responder holds owner credentials. Only an isolated
                     # member executor may consume these events, even after a restart.
                     return b''

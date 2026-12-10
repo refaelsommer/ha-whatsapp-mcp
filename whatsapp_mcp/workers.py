@@ -40,6 +40,7 @@ class Workers:
         self.bound_routes = set()
         self.publishers = {}
         self.source_handlers = {}
+        self.member_providers = {}
         self.running = {}
         self.reaction_observers = set()
         self.reaction_snapshots = {}
@@ -91,7 +92,8 @@ class Workers:
                 from worker_policy import invocation_routes
                 routes = invocation_routes(profiles[ref]) if ref in self.source_handlers else {}
                 source_binding = (self.accounts, ref, self.accounts.generation(ref), self.source_handlers.get(ref),
-                                  {chat:rules['automation'] for chat,rules in routes.items()})
+                                  {chat:rules['automation'] for chat,rules in routes.items()},
+                                  self.member_providers.get(ref))
                 env['HA_DOT_SOURCE_EVENTS'] = 'true'
                 env['HA_APPROVAL_NOTICES'] = '1'
             publisher = self.publishers.get(ref)

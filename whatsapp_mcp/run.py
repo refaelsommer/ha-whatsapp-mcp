@@ -42,6 +42,7 @@ def refresh_write_routes(accounts, workers, routes, profiles, catalog, library, 
                 raise
             catalog.endpoints[ref] = rebuilt.endpoints[ref]
             catalog.routes.update(rebuilt.routes)
+            catalog.invocation_providers.update(rebuilt.invocation_providers)
 
 
 def main():
@@ -90,6 +91,7 @@ def main():
                     calendar_policy=json.loads(options.get('scheduled_calendar_actions', '{}')),
                     post_policy=json.loads(options.get('scheduled_post_changes', '{}')))
             catalog = configured_catalog(routes, profiles, workers.approvals, library, lists, workers.source_handlers, workers)
+            workers.member_providers = catalog.invocation_providers
             if library:
                 from assignments import notify
                 monitor = Thread(target=notify,args=(accounts,profiles,stop),daemon=True)

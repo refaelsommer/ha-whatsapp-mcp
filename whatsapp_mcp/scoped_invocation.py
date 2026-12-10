@@ -77,7 +77,7 @@ def verify_owner_request(endpoint, group_id, message_id):
         raise ValueError('Owner request unavailable in this group')
 
 
-def bind(endpoint, profile, approvals, library, source_handlers=None):
+def bind(endpoint, profile, approvals, library, source_handlers=None, providers=None):
     required = {START, FINISH, 'send_message', 'typing', 'message_context'}
     if not required <= endpoint.allowed_tools or not profile.get('invocation_source_events') or profile.get('cloud_write_preflight') is not True:
         raise ValueError('Missing invocation prerequisites')
@@ -96,6 +96,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
     generation = approvals.accounts.generation(ref)
     session = InvocationSession(library, InvocationProvider(endpoint, reactions=profile.get('invocation_reactions') is True,
                                                             reaction_key=profile.get('notice_edit_key')))
+    if providers is not None:
+        providers[ref] = session.provider
     uid = 63000 + SLOTS.index(ref)
     names = profile['signal']['invocation_names'].split(',')
 

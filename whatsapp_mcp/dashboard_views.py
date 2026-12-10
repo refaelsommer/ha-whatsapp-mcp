@@ -368,10 +368,16 @@ async function refreshInbox(opening = false) {
     bell.replaceChildren(...button.childNodes);
     bell.title = button.title;
     bell.setAttribute('aria-label', button.getAttribute('aria-label'));
+    // Preserve in-progress owner policy edits if another account adds a request.
+    if (inbox.matches(':popover-open') && inbox.querySelector('form[data-editing]')) return;
     if (inbox.innerHTML !== panel.innerHTML) inbox.replaceChildren(...panel.childNodes);
   } catch { /* Keep the last received inbox when the connection is unavailable. */ }
 }
-inbox.addEventListener('toggle', e => { if (e.newState === 'open') refreshInbox(true); });
+inbox.addEventListener('input', e => { if (e.target.form) e.target.form.dataset.editing = 'true'; });
+inbox.addEventListener('toggle', e => {
+  if (e.newState === 'open') refreshInbox(true);
+  else inbox.querySelectorAll('form[data-editing]').forEach(form => delete form.dataset.editing);
+});
 document.addEventListener('visibilitychange', () => refreshInbox());
 setInterval(() => refreshInbox(), 5000);
 """

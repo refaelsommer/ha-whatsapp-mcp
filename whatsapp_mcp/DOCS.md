@@ -169,3 +169,12 @@ The direct WhatsApp reply automation can follow the default or be pinned to Dot 
 List and status screens provide an icon-only Refresh control opposite Back. The accounts list places Refresh above search. Settings has Back only.
 
 An assistant with the account's full Drive transfer tools can call `person_a__drive_cancel({"job":"<job ID from drive_begin>"})` (or the Person B equivalent) when the user cancels an uncommitted transfer. It deletes that job's private staged object. Success is `drive_state=cancelled_deleted` with an empty receipt. On an uncertain result, check `drive_status` for the same job. An already committed transfer is ineligible.
+
+### Authorized Users candidate
+
+In the account’s **Authorized Users** tab, choose **Add**, select a chat and member,
+then enter chat topics and optional member-specific rules. Review MCP requests in
+**Pending** or the bell. Use **Approved** to edit rules or revoke a grant.
+Only dedicated member responder environments may process these invitations.
+Native worker, deployment and hosted acceptance status is tracked in the
+[Authorized Users guide](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/authorized-users.md).

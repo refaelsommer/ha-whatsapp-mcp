@@ -54,6 +54,33 @@ func CloudCatalogDigest(tools []*mcp.Tool) (string, error) {
 	return hex.EncodeToString(hash[:]), nil
 }
 
+// Compare an existing manifest against the exact predecessor of the display-name
+// schema. Every other property and every other tool still contributes to the pin.
+func matchesPreviousDriveFilenameCatalog(tools []*mcp.Tool, expected string) bool {
+    previous := append([]*mcp.Tool(nil), tools...)
+    for i, tool := range tools {
+        if tool.Name != "drive_begin" {
+            continue
+        }
+        raw, err := json.Marshal(tool.InputSchema)
+        if err != nil { return false }
+        var schema map[string]any
+        if json.Unmarshal(raw, &schema) != nil { return false }
+        props, ok := schema["properties"].(map[string]any)
+        if !ok { return false }
+        actual, err := json.Marshal(props["filename"])
+        current, _ := json.Marshal(driveDocumentFilenameSchema())
+        if err != nil || !bytes.Equal(actual, current) { return false }
+        props["filename"] = map[string]any{"type":"string", "pattern":"^[A-Za-z0-9_.-]{1,128}$"}
+        clone := *tool
+        clone.InputSchema = schema
+        previous[i] = &clone
+        hash, err := CloudCatalogDigest(previous)
+        return err == nil && hash == expected
+    }
+    return false
+}
+
 // Reject duplicate keys before decoding so approval files have one unambiguous
 // meaning across parsers. Limit nesting as well as bytes to bound startup work.
 func checkCloudJSON(decoder *json.Decoder, depth int) error {
@@ -127,7 +154,7 @@ func ParseCloudManifest(data []byte, account, revision string, catalog []*mcp.To
 		return nil, invalid
 	}
 	digest, err := CloudCatalogDigest(catalog)
-	if err != nil || manifest.CatalogSHA256 != digest {
+	if err != nil || (manifest.CatalogSHA256 != digest && !matchesPreviousDriveFilenameCatalog(catalog, manifest.CatalogSHA256)) {
 		return nil, invalid
 	}
 	names := map[string]bool{}

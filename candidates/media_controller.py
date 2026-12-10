@@ -16,6 +16,19 @@ from media_ledger import TransferError, identifier
 from media_payload import PayloadLost
 
 
+DOCUMENT_MIME = {'pdf': 'application/pdf', 'txt': 'text/plain', 'csv': 'text/csv', 'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation'}
+
+
+def valid_display_filename(name, mime):
+    if not isinstance(name, str) or name in ('.', '..'):
+        return False
+    if re.fullmatch(r'[A-Za-z0-9_.-]{1,128}', name):
+        return True
+    extension = name.rpartition('.')[2].lower()
+    return (extension in DOCUMENT_MIME and mime == DOCUMENT_MIME[extension]
+            and re.fullmatch(r'[A-Za-z0-9_.() -]{1,128}', name) is not None)
+
+
 @dataclass(frozen=True, repr=False)
 class MediaGrant:
     MAX_SECONDS: ClassVar[int] = 3600
@@ -33,8 +46,7 @@ class MediaGrant:
     def __post_init__(self):
         identifier(self.account); identifier(self.approval)
         if (not isinstance(self.recipient, str) or not re.fullmatch(r'[0-9]+(?:-[0-9]+)?@(s\.whatsapp\.net|g\.us)', self.recipient)
-                or not isinstance(self.filename, str) or not re.fullmatch(r'[A-Za-z0-9_.-]{1,128}', self.filename)
-                or self.filename in ('.', '..')
+                or not valid_display_filename(self.filename, self.mime_type)
                 or not isinstance(self.mime_type, str) or not re.fullmatch(r'[a-z0-9.+-]+/[a-z0-9.+-]+', self.mime_type)
                 or not isinstance(self.caption, str) or len(self.caption.encode()) > 2048
                 or type(self.size) is not int or not 0 <= self.size <= 2_000_000_000

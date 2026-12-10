@@ -1,5 +1,7 @@
 # Focused 2 GB file sending
 
+The direct and approved-chat Drive begin routes preserve ordinary document display names such as `Meeting notes (final).pdf`. Drive staging and payload storage use generated IDs. Supply the matching MIME type. Archive filename validation and request-key rules are unchanged.
+
 ## Hosted media capabilities by direction
 
 On HA 0.0.129 both accounts advertise inline `send_media`, the approved-chat write wrapper, `drive_begin`, `drive_commit`, `drive_status` and `get_approved_chat_profile_picture`. Person A also advertises `drive_report_upload` for eligible jobs. On the Person A to Person B route, use the paired tools and the originating invocation fence. Discover the exact tools, limits and schemas on each connection.

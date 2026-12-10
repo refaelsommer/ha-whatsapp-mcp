@@ -41,6 +41,16 @@ class MediaAdmissionTests(unittest.TestCase):
             with self.subTest(changes=changes), self.assertRaises(TransferError):
                 self.policy().admit(dict(self.declaration(), **changes), accepted_at=1100, now=1100)
 
+    def test_document_display_name(self):
+        declaration = dict(self.declaration(), filename='Meeting notes (final).pdf')
+        grant = self.policy().admit(declaration, accepted_at=1100, now=1100)
+        self.assertEqual(grant.filename, declaration['filename'])
+        for fields in ({'filename': '../Meeting notes (final).pdf'},
+                       {'mime_type': 'application/zip'},
+                       {'filename': 'Sample (final).zip', 'mime_type': 'application/zip'}):
+            with self.subTest(fields=fields), self.assertRaises(TransferError):
+                self.policy().admit(dict(declaration, **fields), accepted_at=1100, now=1100)
+
     def test_policy_changes_bind_new_fingerprint_and_cap_at_policy_expiry(self):
         policy = self.policy()
         original = policy.admit(self.declaration(), accepted_at=1100, now=1100)

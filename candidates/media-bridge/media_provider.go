@@ -23,6 +23,25 @@ import (
 	"github.com/StephanMeijer/whatsapp-mcp/internal/wa"
 )
 
+var legacyFilename = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,128}$`)
+var documentFilename = regexp.MustCompile(`^[A-Za-z0-9_.() -]{1,128}$`)
+var documentMIME = map[string]string{
+".pdf": "application/pdf",
+".txt": "text/plain",
+".csv": "text/csv",
+".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+}
+
+func validDisplayFilename(name, mime string) bool {
+    if legacyFilename.MatchString(name) {
+        return name != "." && name != ".."
+    }
+    expected, ok := documentMIME[strings.ToLower(path.Ext(name))]
+    return ok && expected == mime && documentFilename.MatchString(name)
+}
+
 // MediaProviderGrant is supervisor-provisioned exact-file acceptance scope.
 // Fingerprint must come from the same validated immutable grant as coordinator.
 // This handler is ONLY for an owner-only Unix listener, never the public mux.
@@ -50,7 +69,7 @@ func newMediaProviderHandler(backend WhatsApp, opts Options, grant MediaProvider
 	computed, fingerprintErr := mediaGrantFingerprint(grant)
 	if (maxDuration != time.Hour && maxDuration != 24*time.Hour) || err != nil || fingerprintErr != nil || computed != grant.Fingerprint || opts.ReadOnly || !validHash.MatchString(grant.Fingerprint) || !validHash.MatchString(grant.SHA256) ||
 		!regexp.MustCompile(`^[0-9]+(?:-[0-9]+)?@(s\.whatsapp\.net|g\.us)$`).MatchString(grant.Recipient) ||
-		!regexp.MustCompile(`^[A-Za-z0-9_.-]{1,128}$`).MatchString(grant.Filename) || grant.Filename == "." || grant.Filename == ".." ||
+		!validDisplayFilename(grant.Filename, grant.MIMEType) ||
 		grant.Size <= 0 || grant.Size > wa.MaxDocumentBytes || grant.Filename == "" || path.Base(grant.Filename) != grant.Filename ||
 		len(grant.Filename) > 128 || strings.ContainsAny(grant.Filename, "\\\r\n") || len(grant.Caption) > 2048 ||
 		!regexp.MustCompile(`^[a-z0-9.+-]+/[a-z0-9.+-]+$`).MatchString(grant.MIMEType) ||

@@ -17,6 +17,10 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
+func driveDocumentFilenameSchema() map[string]any {
+    return map[string]any{"type":"string", "maxLength":128, "pattern":`^([A-Za-z0-9_.-]+|[A-Za-z0-9_.() -]+\.([pP][dD][fF]|[tT][xX][tT]|[cC][sS][vV]|[dD][oO][cC][xX]|[xX][lL][sS][xX]|[pP][pP][tT][xX]))$`}
+}
+
 // RegisterMediaJobTools is opt-in. Call only on the cloud server, before catalog
 // binding; never on the legacy server. Empty path leaves its catalog unchanged.
 // Socket selection is supervisor configuration, never a tool argument.
@@ -96,7 +100,10 @@ func registerMediaJobTools(s *mcp.Server, socket string, policy *MediaAdmissionP
 			if policy != nil {
 				properties["recipient"] = map[string]any{"type": "string", "enum": append([]string(nil), policy.Recipients...)}
 				properties["filename"] = map[string]any{"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,128}$"}
-				properties["mime_type"] = map[string]any{"type": "string", "pattern": "^[a-z0-9.+-]+/[a-z0-9.+-]+$"}
+				if name == "drive_begin" {
+                    properties["filename"] = driveDocumentFilenameSchema()
+                }
+                properties["mime_type"] = map[string]any{"type": "string", "pattern": "^[a-z0-9.+-]+/[a-z0-9.+-]+$"}
 				properties["caption"] = map[string]any{"type": "string", "maxLength": 2048}
 				properties["size"] = map[string]any{"type": "integer", "minimum": 1, "maximum": policy.MaxFileBytes}
 				properties["sha256"] = map[string]any{"type": "string", "pattern": "^[a-f0-9]{64}$"}

@@ -23,6 +23,7 @@ import (
 )
 
 type streamProviderFake struct {
+	filename string
 	fakeWA
 	deadline     time.Time
 	uploaded     []byte
@@ -38,6 +39,7 @@ func (f *streamProviderFake) SendMedia(ctx context.Context, recipient string, me
 	if err != nil {
 		return store.Message{}, err
 	}
+	f.filename = media.FileName
 	f.uploaded = data
 	f.delivered++
 	if f.loseResponse {
@@ -59,7 +61,7 @@ func (f *streamProviderFake) SendMedia(ctx context.Context, recipient string, me
 func TestMediaProviderPolicyIntegrityAndReceipt(t *testing.T) {
 	data := "harmless provider fixture"
 	now := time.Now().Truncate(time.Second)
-	grant := MediaProviderGrant{Account: "person-a", Approval: "fixture", Recipient: alice, Filename: "fixture.bin", MIMEType: "application/octet-stream", Size: int64(len(data)), SHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(data))), StartsAt: now.Add(-time.Minute), ExpiresAt: now.Add(time.Minute)}
+	grant := MediaProviderGrant{Account: "person-a", Approval: "fixture", Recipient: alice, Filename: "Meeting notes (final).pdf", MIMEType: "application/pdf", Size: int64(len(data)), SHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(data))), StartsAt: now.Add(-time.Minute), ExpiresAt: now.Add(time.Minute)}
 	grant.Fingerprint, _ = mediaGrantFingerprint(grant)
 	fake := &streamProviderFake{}
 	handler, err := NewMediaProviderHandler(fake, Options{AllowRecipients: []string{alice}}, grant, func() time.Time { return now })
@@ -90,7 +92,7 @@ func TestMediaProviderPolicyIntegrityAndReceipt(t *testing.T) {
 	if request("/send", strings.Repeat("x", len(data)), grant.Fingerprint) != 502 || fake.delivered != 0 {
 		t.Fatal("corrupt source delivered")
 	}
-	if request("/send", data, grant.Fingerprint) != 200 || string(fake.uploaded) != data || fake.delivered != 1 {
+	if request("/send", data, grant.Fingerprint) != 200 || string(fake.uploaded) != data || fake.filename != grant.Filename || fake.delivered != 1 {
 		t.Fatal("send")
 	}
 	fake.wrongReceipt = true

@@ -9,7 +9,7 @@ import json
 HE = {
     'Member replies are awaiting a dedicated responder connection.':'מענה למשתמשים מורשים ממתין לחיבור ייעודי של העוזר.',
     'Free-text member replies are awaiting policy review setup.':'מענה חופשי למשתמשים מורשים ממתין להגדרת בדיקת הכללים.',
-    'Allowed rules/topics':'כללים ונושאים מותרים','Default Rules':'כללי ברירת מחדל','Add rule':'הוספת כלל','Rule':'כלל','Delete this rule?':'למחוק את הכלל?','View rules':'הצגת כללים',
+    'Allowed rules/topics':'כללים ונושאים מותרים','Default Rules':'כללי ברירת מחדל','Edit':'עריכה','Add rule':'הוספת כלל','Rule':'כלל','Delete this rule?':'למחוק את הכלל?','View rules':'הצגת כללים',
     'Member rules':'כללים למשתמש','One rule per line':'כלל אחד בכל שורה','Edit rules':'עריכת כללים','Save rules':'שמירת כללים','Authorize a user':'אישור משתמש','Allowed topics':'נושאים מותרים','Member':'חבר בקבוצה','Search chats':'חיפוש צ׳אטים','Chat or roster unavailable.':'הצ׳אט או רשימת החברים אינם זמינים.','Set allowed topics':'הגדרת נושאים מותרים','Authorized Users':'משתמשים מורשים','Private chat':'צ׳אט פרטי','Group':'קבוצה',
     'Grant read access to all chats':'מתן הרשאת קריאה לכל הצ׳אטים',
     'Grant read and write access to all chats':'מתן הרשאת קריאה וכתיבה לכל הצ׳אטים',

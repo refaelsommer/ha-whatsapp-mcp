@@ -1103,6 +1103,12 @@ For the legacy exact-target pilot, an operator can configure a Person A `delete_
 
 On a Drive begin retry, resume the Google upload only if the same job returns an active upload URL and its media state permits receiving. If it returns `reconcile`, `interrupted` or another terminal state, inspect that job with `drive_status`. Preserve its request key and wait for reconciliation.
 
+### Follow up when a WhatsApp request is blocked
+
+Tell the invoker in the originating chat what is blocked, who is handling it, and that they will receive an update when the issue clears or recovery fails. If messaging itself fails, keep the notice pending. Keep a minimal durable record of the source account, chat, request identity, issue, owner and delivery state. Record the status notice separately from the original operation and the final update.
+
+The assigned responder must check pending issues on a later wake. On resolution or terminal failure, send one update in the original authorized chat and record its receipt. Reconcile uncertain delivery before another attempt. Recheck the current assignment and chat permission before dispatch, including after a handoff. A pending follow-up never authorizes replay of the original operation. During setup, verify that an enabled executor can discover outstanding follow-ups after restart or reassignment.
+
 ### Combined invocation handling
 
 Before deploying a new or updated automation, discover the live shared connector from the executing agent. Verify the account-qualified names, required fields and authorized route. Assign one designated responder across Person A, Person B and their authorized chats. Other automations delegate explicit invocations to it. Ordinary scheduled posts keep their own schedules and permissions.

@@ -63,9 +63,19 @@ class MemberResponder:
         return dict(allowed_topics=row[0], topic_revision=row[1], member_rules=json.loads(row[2]), rule_revision=row[3])
 
     def verify_chat_read(self, db, event, before=0):
-        account,chat,mid = db.execute("""SELECT a.ref,i.chat,i.message FROM member_invocations i
+        account,chat,mid,actor = db.execute("""SELECT a.ref,i.chat,i.message,i.participant FROM member_invocations i
             JOIN accounts a ON a.request_key=i.generation WHERE i.ref=?""",(event,)).fetchone()
         endpoint = self.catalog.endpoints[account]
+        if chat.endswith('@g.us'):
+            if 'group_info' not in endpoint.allowed_tools:
+                raise ValueError('Member roster unavailable')
+            roster = endpoint.call_tool('group_info',dict(chat_jid=chat))
+            group = (roster.get('structuredContent') or {}).get('group') or {}
+            if (roster.get('isError') or group.get('jid')!=chat or
+                    not any(isinstance(person,dict) and person.get('jid')==actor for person in group.get('members',[]))):
+                raise ValueError('Member no longer verified in this group')
+        elif actor!=chat:
+            raise ValueError('Private chat contact changed')
         if 'message_context' not in endpoint.allowed_tools:
             raise ValueError('Member source read unavailable')
         result = endpoint.call_tool('message_context',dict(chat_jid=chat,message_id=mid,before=before,after=0))

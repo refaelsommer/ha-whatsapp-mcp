@@ -151,8 +151,12 @@ class RulesTests(unittest.TestCase):
                 return question[0]
             from unittest.mock import Mock
             from types import SimpleNamespace
-            endpoint = Mock(allowed_tools={'send_message','message_context'})
+            endpoint = Mock(allowed_tools={'send_message','message_context','group_info'})
+            roster = [dict(jid=person)]
             def transport(op,args):
+                if op=='group_info':
+                    self.assertEqual(args,dict(chat_jid=chat))
+                    return dict(structuredContent=dict(group=dict(jid=chat,members=roster)))
                 if op=='message_context':
                     if args.get('before')==5:
                         self.assertEqual(args,dict(chat_jid=chat,message_id='m',before=5,after=0))
@@ -187,6 +191,12 @@ class RulesTests(unittest.TestCase):
                     bot.require_current_read(db,event,snapshot['policy_token'])
             current = read()
             context_args = dict(args,policy_token=current['policy_token'])
+            roster.clear()
+            with self.assertRaisesRegex(ValueError,'no longer verified'):
+                read()
+            with self.assertRaisesRegex(ValueError,'no longer verified'):
+                bot.call_tool('member_invocation_context',context_args)
+            roster.append(dict(jid=person))
             bounded = bot.call_tool('member_invocation_context',context_args)['structuredContent']
             self.assertEqual(bounded,dict(preceding_messages=['Public date']))
             for invalid in (dict(chat_jid='unrelated'),dict(before=50),dict(policy_token='0'*64)):

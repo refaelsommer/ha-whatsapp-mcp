@@ -83,17 +83,20 @@ class GrokTrial:
 class GrokRuntime:
     """Use Dot's live catalog and dispatcher under Grok's own bearer."""
 
-    def __init__(self, catalog):
+    def __init__(self, catalog, member=None):
         self.catalog = catalog
+        self.member = member
 
     def list_tools(self):
         entries = deepcopy(self.catalog.list_tools())
         for entry in entries:
             if entry['name'].endswith('__invocation_start'):
                 entry['description'] += ' A newly accepted start returns verified source_text and, when available under account-wide read access, source_group_name for the invoking group. When checkpoint and checkpoint_revision are returned, use this account-and-chat snapshot for finish or cancel. Release with the same executor and the responder definition key.'
-        return entries
+        return entries + (self.member.list_tools() if self.member else [])
 
     def call_tool(self, name, args):
+        if self.member and name in {t["name"] for t in self.member.list_tools()}:
+            return self.member.call_tool(name,args)
         from assignments import caller
         identity = caller.set('grok')
         context = include_trial_source.set(isinstance(name, str) and name.endswith('__invocation_start'))

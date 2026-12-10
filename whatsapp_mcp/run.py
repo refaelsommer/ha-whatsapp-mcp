@@ -128,17 +128,23 @@ def main():
                                               member_credentials,personal_hooks)
         shared_members = {bot: {ref: profile.get('signal',{})
                                 for ref,profile in profiles.items()} for bot in member_credentials}
+        hosted = None
+        if options.get('member_grok_webhook_grant') and (root/'grok-runtime.sha256').exists():
+            from member_responder import MemberResponder
+            # In hosted mode the bot judges answer scope; HA still fences source and destination.
+            hosted = MemberResponder(accounts,'grok',catalog,partial(archive,server),lambda policy,source,text: True,grant=options['member_grok_webhook_grant'])
+            shared_members['grok'] = {}
         local_grok = None
-        if options.get('member_xai_key') and options.get('member_xai_model'):
+        if not hosted and options.get('member_xai_key') and options.get('member_xai_model'):
             from member_grok import GrokMember
             from member_responder import MemberResponder
             model = GrokMember(options['member_xai_key'],options['member_xai_model'])
             executor = MemberResponder(accounts,'grok',catalog,partial(archive,server),model.review)
             local_grok = partial(model.run,executor)
         server.member_wake_bots = frozenset(shared_members) | ({'grok'} if local_grok else set())
-        server.member_review_configured = review_answer is not None or local_grok is not None
+        server.member_review_configured = review_answer is not None or local_grok is not None or hosted is not None
         if shared_members or local_grok:
-            monitor = Thread(target=publish_member_wakes,args=(accounts,member_wakes,stop,shared_members,local_grok),daemon=True)
+            monitor = Thread(target=publish_member_wakes,args=(accounts,member_wakes,stop,shared_members,local_grok,hosted),daemon=True)
             monitor.start()
             progress_threads.append(monitor)
         Thread(target=cloud.serve_forever, daemon=True).start()
@@ -181,7 +187,7 @@ def main():
         runtime_verifier = root / 'grok-runtime.sha256'
         if runtime_verifier.exists():
             from grok_trial import GrokRuntime
-            discovery.extra_principal = (runtime_verifier.read_text().strip(), GrokRuntime(catalog))
+            discovery.extra_principal = (runtime_verifier.read_text().strip(), GrokRuntime(catalog,hosted))
         elif verifier.exists():
             from grok_trial import GrokTrial, KEY
             from worker_policy import invocation_routes

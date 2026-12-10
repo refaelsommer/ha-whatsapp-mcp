@@ -1,3 +1,7 @@
+## 0.0.162
+
+Single-grant hosted Grok webhook pilot with origin-bound completion.
+
 ## 0.0.161
 
 Dot member references support the account’s existing Slack bot and channel in addition to incoming webhooks.

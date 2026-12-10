@@ -35,12 +35,13 @@ CONTEXT = {
 
 
 class MemberResponder:
-    def __init__(self, accounts, bot, catalog=None, source_reader=None, review_answer=None):
+    def __init__(self, accounts, bot, catalog=None, source_reader=None, review_answer=None,grant=None):
         if bot not in ('dot','grok'):
             raise ValueError('Unknown responder')
         self.accounts, self.bot, self.catalog = accounts, bot, catalog
         self.source_reader = source_reader
         self.review_answer = review_answer
+        self.grant = grant
 
     def list_tools(self):
         return [RULES, CONTEXT, FINISH]
@@ -49,18 +50,18 @@ class MemberResponder:
         default = (db.execute('SELECT mode FROM responder WHERE id=1').fetchone() or ('dot',))[0]
         if effective_owner(db,RESPONDER,default) != self.bot:
             raise ValueError('Member invocation unavailable')
-        row = db.execute("""SELECT t.topics,t.revision,coalesce(r.rules,'[]'),coalesce(r.revision,0)
+        row = db.execute("""SELECT t.topics,t.revision,coalesce(r.rules,'[]'),coalesce(r.revision,0),i.chat,p.participant_name,p.group_name
             FROM member_invocations i JOIN accounts a ON a.request_key=i.generation
             JOIN invocation_participants p ON p.id=i.grant_id AND p.generation=i.generation
                 AND p.chat=i.chat AND p.participant=i.participant
             JOIN invocation_topics t ON t.generation=i.generation AND t.chat=i.chat AND t.revision=i.topic_revision
             LEFT JOIN invocation_member_rules r ON r.grant_id=p.id
-            WHERE i.ref=? AND i.expires>unixepoch() AND i.state IN ('pending','preparing')
+            WHERE i.ref=? AND (? IS NULL OR i.grant_id=?) AND i.expires>unixepoch() AND i.state IN ('pending','preparing')
                 AND coalesce(r.revision,0)=i.rule_revision AND a.ref NOT IN (SELECT ref FROM deleting)""",
-                         (event_ref,)).fetchone()
+                         (event_ref,self.grant,self.grant)).fetchone()
         if not row:
             raise ValueError('Member invocation unavailable')
-        return dict(allowed_topics=row[0], topic_revision=row[1], member_rules=json.loads(row[2]), rule_revision=row[3])
+        return dict(allowed_topics=row[0], topic_revision=row[1], member_rules=json.loads(row[2]), rule_revision=row[3],group_ref=row[4],member_name=row[5],group_name=row[6])
 
     def verify_chat_read(self, db, event, before=0):
         account,chat,mid,actor = db.execute("""SELECT a.ref,i.chat,i.message,i.participant FROM member_invocations i

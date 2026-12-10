@@ -12,6 +12,8 @@ class GrokMember:
 
     def ask(self, instruction, policy, source, answer=None):
         data = {'question':source}
+        if policy.get('reply_to'):
+            data['reply_to'] = policy['reply_to']
         if answer is not None:
             data['proposed_reply'] = answer
         rules = {k:policy[k] for k in ('allowed_topics','member_rules')}

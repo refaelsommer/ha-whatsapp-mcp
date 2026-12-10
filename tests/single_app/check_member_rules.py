@@ -10,6 +10,19 @@ from member_responder import MemberResponder
 
 
 class RulesTests(unittest.TestCase):
+    def test_exact_quoted_context(self):
+        from unittest.mock import Mock
+        endpoint = Mock()
+        chat = '123@g.us'
+        row = dict(chat_jid=chat,id='quoted',text='Example caption',media_type='image',reply_to='nested')
+        endpoint.call_tool.return_value = dict(structuredContent=dict(chat_jid=chat,target_index=0,messages=[row]))
+        self.assertEqual(MemberResponder.quoted_message(endpoint,chat,'quoted'),
+                         dict(message_id='quoted',status='available',text='Example caption',media_type='image'))
+        endpoint.call_tool.assert_called_once_with('message_context',dict(chat_jid=chat,message_id='quoted',before=0,after=0))
+        row['chat_jid']='other'
+        self.assertEqual(MemberResponder.quoted_message(endpoint,chat,'quoted')['status'],'unavailable')
+        self.assertIsNone(MemberResponder.quoted_message(endpoint,chat,None))
+
     def test_status_reports_only_exact_account_and_grant(self):
         import json
         from types import SimpleNamespace

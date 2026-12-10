@@ -1,3 +1,7 @@
+## 0.0.167
+
+A member invocation with a WhatsApp reply includes reply_to in the rules response and enriched webhook: HA resolves the exact quoted ID in the same account and chat. Available text (including captions) and media type are untrusted context. No media bytes or nested quotes are copied. An unresolved target is marked unavailable. Finish on the original invocation.
+
 ## 0.0.166
 
 Compact authorized member rows, full policy dialogs, per-account default rules and a single editable list per member.

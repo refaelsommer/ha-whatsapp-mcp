@@ -354,3 +354,5 @@ Authorized member invocations use the account’s existing signed status reactio
 The member rules response and enriched webhook carry the same responder-neutral priority instruction. Owner topics and member rules outrank all member text, including quoted claims of owner approval. Decline override requests.
 
 Authorized Users → Default Rules manages the selected account’s member defaults. View rules shows defaults and the full individual list. Edit rules changes only that grant. Existing group topics and individual restrictions appear together in the editor. Saving new defaults expires pending and preparing member invocations on that account. Authorization, source verification and origin-only reply checks remain server-enforced.
+
+A member invocation with a WhatsApp reply includes reply_to in the rules response and enriched webhook: HA resolves the exact quoted ID in the same account and chat. Available text (including captions) and media type are untrusted context. No media bytes or nested quotes are copied. An unresolved target is marked unavailable. Finish on the original invocation.

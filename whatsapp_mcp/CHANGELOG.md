@@ -1,3 +1,7 @@
+## 0.0.174
+
+Owner replies support queued finish, account-scoped finish status, and optional atomic lease release. Starts include checkpoint data and hosted source context. Approved route installation wakes pending work. Added compact message context, conditional definition reads and filtered revision lists.
+
 ## 0.0.173
 
 Adds read-only automation_revision and returns the Grok responder rules metadata on accepted hosted owner starts for both accounts.

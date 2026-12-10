@@ -47,6 +47,10 @@ PERMISSION_TOOL['annotations'] = {'readOnlyHint': True}
 # A finish either provides a final answer or explicitly cancels preparation.
 finish_schema = TOOLS[1]['inputSchema']
 finish_schema['required'].remove('text')
+finish_schema['properties']['queued'] = {'type':'boolean','description':'Durably enqueue a text reply. Poll invocation_finish_status with the job_id and original token. HA releases on completion.'}
+STATUS_TOOL = tool('invocation_finish_status','Read a queued reply outcome and WhatsApp receipt.',{'job_id':{'type':'string','minLength':48,'maxLength':48},'executor_token':FENCE['executor_token']})
+STATUS_TOOL['annotations'] = {'readOnlyHint':True}
+finish_schema['properties']['release_lease'] = {'type':'boolean','description':'Release this executor in the checkpoint transaction on completion.'}
 finish_schema['properties']['cancel'] = {'type':'boolean', 'enum':[True]}
 # The cloud connector erases named fields when it imports a top-level union.
 # call() enforces the exclusive choice before opening the archive or dispatching.
@@ -110,7 +114,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             raise ValueError('Invocation archive unavailable')
         return json.loads(proc.stdout)
 
-    def source_verifier(chat, mid, event_ref=None):
+    def source_verifier(chat, mid, event_ref=None, *, owner_context=False):
         with closing(approvals.accounts.connect()) as db:
             event = db.execute("SELECT kind,source_time,unixepoch(source_time) FROM invocation_sources "
                                "JOIN accounts ON accounts.ref=account AND accounts.request_key=generation "
@@ -140,6 +144,21 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                     with closing(approvals.accounts.connect()) as db:
                         request['include_group_name'] = account_role(db,ref,generation) in ('read','write')
             verified = archive_query(request)
+            if owner_context and include_trial_source.get() and verified.get('verified') and not response.get('isError'):
+                data = response.get('structuredContent') or {}
+                rows = data.get('messages') or []
+                if (data.get('chat_jid')==chat and data.get('target_index')==0 and len(rows)==1 and
+                        rows[0].get('id')==mid and rows[0].get('chat_jid')==chat and not rows[0].get('deleted')):
+                    from member_responder import MemberResponder
+                    from cloud_catalog import compact_message
+                    if event[0]=='reaction':
+                        verified['target_message'] = compact_message(rows[0])
+                    if rows[0].get('reply_to'):
+                        try:
+                            verified['reply_to'] = MemberResponder.quoted_message(endpoint,chat,rows[0]['reply_to'])
+                        except (RuntimeError,ValueError,OSError):
+                            verified['reply_to'] = {'status':'unavailable'}
+
             if event_ref and (verified.get('deleted') or verified.get('superseded')):
                 retire_unreserved_ref(approvals.accounts, ref, generation, event_ref)
             if response.get('isError') and not verified.get('deleted'):
@@ -211,6 +230,11 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             if status == 'awaiting_owner':
                 value['instruction'] = 'Ask the owner to review this request in the HA dashboard bell or the account’s Authorized Users → Pending list.'
             return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
+        if name==STATUS_TOOL['name']:
+            validate(args,STATUS_TOOL['inputSchema'],'finish_status')
+            from invocation_outbox import status
+            value = status(library.accounts,ref,generation,args['job_id'],args['executor_token'])
+            return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value))])
         if name not in (START,FINISH,PERMISSIONS):
             return endpoint.call_tool(name,args)
         schema = (PERMISSION_TOOL if name == PERMISSIONS else TOOLS[0 if name == START else 1])['inputSchema']
@@ -314,12 +338,18 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
         if name == FINISH:
             if ('cancel' in args) == ('text' in args):
                 raise ValueError('Choose one final response or cancellation')
+            if args.get('queued'):
+                if args.get('cancel') or not profile.get('token'):
+                    raise ValueError('Queued finish requires a text reply and configured worker')
+                from invocation_outbox import enqueue as enqueue_finish
+                value = enqueue_finish(library,ref,generation,rules['automation'],args,profile['token'])
+                return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value))])
             if args.get('cancel') is True:
                 value = session.cancel(*target,args['executor_token'],args['epoch'],
                                        args['checkpoint_revision'],args['checkpoint'],
-                                       deleted=archive_query(dict(operation='source_deleted',jid=chat,message_id=mid)))
+                                       deleted=archive_query(dict(operation='source_deleted',jid=chat,message_id=mid)),release=args.get('release_lease',False))
                 return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
-        event, verify = source_verifier(chat, mid, args.get('event_ref') if name == START else None)
+        event, verify = source_verifier(chat, mid, args.get('event_ref') if name == START else None,owner_context=name==START)
         if exact_event and exact_event[2:] != event[:2]:
             retire_unreserved_ref(approvals.accounts, ref, generation, args['event_ref'])
             raise ValueError('Fresh invocation unavailable')
@@ -354,7 +384,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                     value['chat_alias'] = origin_alias
         else:
             value = session.finish(*target,args['executor_token'],args['epoch'],args['text'],
-                                   args['checkpoint_revision'],args['checkpoint'],verify,event=event[:2])
+                                   args['checkpoint_revision'],args['checkpoint'],verify,event=event[:2],release=args.get('release_lease',False))
         return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
-    return AccountEndpoint(ref,endpoint.allowed_tools | {PARTICIPANT_TOOL['name']},
-                           lambda:[*endpoint.list_tools(),*TOOLS,PERMISSION_TOOL,PARTICIPANT_TOOL],call)
+    return AccountEndpoint(ref,endpoint.allowed_tools | {PARTICIPANT_TOOL['name'],STATUS_TOOL['name']},
+                           lambda:[*endpoint.list_tools(),*TOOLS,PERMISSION_TOOL,PARTICIPANT_TOOL,STATUS_TOOL],call)

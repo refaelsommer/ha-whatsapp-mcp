@@ -49,10 +49,12 @@ class DiscoveryCatalog:
     def list_tools(self):
         summary = next(tool for tool in AUTOMATION_TOOLS if tool['name']=='automation_list')
         tools = deepcopy([ACCOUNT_LIST, summary])
+        tools[1]['inputSchema']['properties'] = {}
         tools[1]['description'] += ' Pass scope=whatsapp for read-only binding, trigger and dependency inventory.'
         tools[1]['inputSchema']['properties']['scope'] = {'type':'string','enum':['whatsapp']}
         restore = deepcopy(next(t for t in AUTOMATION_TOOLS if t['name']=='automation_get'))
         restore.update(description='Read the saved instructions, scopes, triggers and HA responder assignment for an enabled trial record. Restore paused.', annotations={'readOnlyHint':True})
+        restore['inputSchema']['properties'].pop('if_revision_matches',None)
         tools.append(restore)
         tools.append(deepcopy(next(t for t in AUTOMATION_TOOLS if t['name']=='automation_revision')))
         return tools
@@ -91,6 +93,7 @@ class DiscoveryCatalog:
 
 
 # Server-only context scoped to a single verified paired dispatch.
+requesting_only = ContextVar('requesting_only', default=False)
 all_chats_binding = ContextVar('all_chats_binding', default=None)
 
 DELEGATED_READS = ('list_chats', 'search_messages', 'list_messages')
@@ -124,6 +127,11 @@ def delegated_tool(original):
 
 
 CHAT_REQUESTS = frozenset({'request_chat_permissions'})
+
+
+def compact_message(row):
+    return {field:row[field] for field in ('chat_jid','id','sender','sender_name','timestamp','from_me','media_type','text','reply_to')
+            if field in row}
 
 
 class CloudCatalog:
@@ -260,6 +268,8 @@ class CloudCatalog:
                 exposed = deepcopy(entry)
                 exposed['name'] = self.name(ref, original)
                 exposed['description'] = f'Account {ref}. ' + entry.get('description', '')
+                if original == 'message_context':
+                    exposed['inputSchema']['properties']['compact'] = {'type':'boolean','description':'Return minimal message fields.'}
                 result.append(exposed)
         for name,(source,target,op) in self.cross_routes.items():
             entry = schemas.get((target,op))
@@ -306,7 +316,19 @@ class CloudCatalog:
         if 'account' in arguments or 'account_ref' in arguments:
             raise ValueError('Conflicting account selector')
         try:
+            compact = original=='message_context' and 'compact' in arguments
+            if compact:
+                arguments = arguments.copy()
+                compact = arguments.pop('compact')
+                if type(compact) != bool:
+                    raise ValueError('Invalid compact option')
             reply = endpoint.call_tool(original, arguments)
+            if compact and not reply.get('isError'):
+                data = reply.get('structuredContent') or {}
+                if 'messages' in data:
+                    value = {field:data[field] for field in ('chat_jid','target_index') if field in data}
+                    value['messages'] = [compact_message(row) for row in data['messages']]
+                    reply = dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value))])
         except ValueError as exc:
             codes = {'Shared Write permission required':'WRITE_NOT_GRANTED','Shared text permission required':'TEXT_NOT_GRANTED'}
             diagnostics = {
@@ -356,7 +378,7 @@ class RequestingAccountCatalog:
         self.ref = ref
         self.generation = generation
         prefix = catalog.name(ref, '')
-        self.allowed = {prefix + tool for tool in ('account_permissions','invocation_start','invocation_finish')
+        self.allowed = {prefix + tool for tool in ('account_permissions','invocation_start','invocation_finish','invocation_finish_status')
                         if prefix + tool in catalog.routes}
         self.allowed.update(name for name,(source,_,_) in catalog.cross_routes.items() if source == ref)
         self.allowed.update(name for name,(source,_) in catalog.delegated.items() if source == ref)
@@ -373,4 +395,8 @@ class RequestingAccountCatalog:
     def call_tool(self, name, args):
         if not isinstance(name,str) or name not in self.allowed or not self.active():
             raise ValueError('Unknown or unauthorized account operation')
-        return self.catalog.call_tool(name,args)
+        token = requesting_only.set(True)
+        try:
+            return self.catalog.call_tool(name,args)
+        finally:
+            requesting_only.reset(token)

@@ -117,7 +117,6 @@ class InvocationSession:
         timings['action_reserved_utc_ms'] = time.time_ns() // 1_000_000
         action = result['action_key']
         runtime = result['runtime_key']
-        parallel = runtime != key
         epoch = result['lease']['epoch']
         with closing(self.library.accounts.connect()) as db, db:
             inserted = result['may_execute'] and db.execute(
@@ -147,8 +146,9 @@ class InvocationSession:
             with closing(self.library.accounts.connect()) as db, db:
                 if not db.execute("UPDATE invocation_delivery SET state='preparing' WHERE action=? AND state='starting'", (action,)).rowcount:
                     raise ValueError("Invocation was closed during start")
-            source = {field:verified[field] for field in ('source_text','source_group_name','trigger_kind') if field in verified}
-            if parallel:
+            source = {field:verified[field] for field in ('source_text','source_group_name','trigger_kind','target_message','reply_to') if field in verified}
+            from cloud_catalog import requesting_only
+            if runtime != key or not requesting_only.get():
                 source.update(checkpoint=result['checkpoint'], checkpoint_revision=result['checkpoint_revision'])
             return dict(**source,action=action,epoch=epoch,state='preparing',ack=None,reactions=reactions,timings=timings,accepted_at_ms=time.time_ns()//1000000)
         except Exception:
@@ -166,9 +166,9 @@ class InvocationSession:
             action_key=action,evidence={'outcome':'cancelled','reason':reason}),None)
         self.library.state.call(db,'automation_lease',runtime,dict(fence,operation='release'),None)
         self.indicator.finish(chat,action,silent=True)
-        return dict(state='cancelled',reason=reason,action_state='complete',expires=0)
+        return dict(state='cancelled',reason=reason,action_state='complete',expires=0,lease_released=True)
 
-    def cancel(self, key, generation, chat, source_id, token, epoch, checkpoint_revision, checkpoint, *, deleted=False):
+    def cancel(self, key, generation, chat, source_id, token, epoch, checkpoint_revision, checkpoint, *, deleted=False, release=False):
         """Stop preparation without dispatching a final message or replaying an uncertain send."""
         with closing(self.library.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
@@ -185,12 +185,12 @@ class InvocationSession:
         self.indicator.finish(chat,action)
         reactions = {"❌": self.provider.reaction(chat, source_id, "❌")} if row[0] == "preparing" else {}
         saved = self.library.finish_invocation_action(key,self.ref,generation,chat,source_id,token,epoch,
-                                                     {'outcome':'cancelled'},checkpoint_revision,checkpoint)
+                                                     {'outcome':'cancelled'},checkpoint_revision,checkpoint,release)
 
         return dict(reactions=reactions, **saved)
 
     def finish(self, key, generation, chat, source_id, token, epoch, text, checkpoint_revision,
-               checkpoint, verify, *, event=None):
+               checkpoint, verify, *, event=None, release=False):
         if not isinstance(text,str) or not text.startswith('🤖') or not text[1:].strip():
             raise ValueError('Expected AI-identified final response')
         timings = {'finish_received_utc_ms': time.time_ns() // 1_000_000}
@@ -237,7 +237,7 @@ class InvocationSession:
                     db.execute("UPDATE invocation_delivery SET state='confirmed',receipt=? WHERE action=?", (receipt,action))
                 reactions["✅"] = self.provider.reaction(chat, source_id, "✅")
             saved = self.library.finish_invocation_action(key,self.ref,generation,chat,source_id,token,epoch,
-                                                         {'receipt':receipt},checkpoint_revision,checkpoint)
+                                                         {'receipt':receipt},checkpoint_revision,checkpoint,release)
         except Exception:
             # A provider error can arrive after acceptance. Preserve the fingerprint for
             # reconciliation; it is now safe for an administrator to abandon this action.

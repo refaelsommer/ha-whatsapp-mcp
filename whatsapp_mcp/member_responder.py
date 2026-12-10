@@ -115,6 +115,8 @@ class MemberResponder:
         if row.get('id')!=ref or row.get('chat_jid')!=chat or row.get('deleted') or row.get('revoked'):
             return missing
         quote = dict(message_id=ref,status='available')
+        if isinstance(row.get('sender_name'),str):
+            quote['sender_name'] = row['sender_name'][:160]
         if isinstance(row.get('media_type'),str) and row['media_type']:
             quote['media_type'] = row['media_type'][:80]
         if isinstance(row.get('text'),str) and row['text']:

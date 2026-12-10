@@ -43,6 +43,11 @@ def refresh_write_routes(accounts, workers, routes, profiles, catalog, library, 
             catalog.endpoints[ref] = rebuilt.endpoints[ref]
             catalog.routes.update(rebuilt.routes)
             catalog.invocation_providers.update(rebuilt.invocation_providers)
+            from contextlib import closing
+            with closing(accounts.connect()) as db, db:
+                for chat in bindings.keys()-previous.keys():
+                    db.execute('UPDATE invocation_queue SET next_wake=0 WHERE account=? AND generation=? AND chat=?',
+                               (ref,accounts.generation(ref),chat))
 
 
 def main():
@@ -93,6 +98,12 @@ def main():
             catalog = configured_catalog(routes, profiles, workers.approvals, library, lists, workers.source_handlers, workers)
             workers.member_providers = catalog.invocation_providers
             if library:
+                from invocation_outbox import consume
+                for ref in catalog.endpoints:
+                    if ref in profiles and catalog.name(ref,'invocation_finish_status') in catalog.routes:
+                        consumer = Thread(target=consume,args=(accounts,catalog,ref,profiles[ref]['token'],stop),daemon=True)
+                        consumer.start()
+                        progress_threads.append(consumer)
                 from assignments import notify
                 monitor = Thread(target=notify,args=(accounts,profiles,stop),daemon=True)
                 monitor.start()

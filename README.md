@@ -431,3 +431,5 @@ Authorized Users → Default Rules manages the selected account’s member defau
 Hosted Grok now selects fresh invocations for every current dashboard member grant. The former single-grant and one-event options only preserve existing work during migration; they are no longer runtime allowlists. Account, chat, sender, roster, policy revision, expiry and responder assignment still apply. A new grant requires no webhook edits or restarts. The bot should evaluate each verified event using its attached rules, without a saved list of pilot groups.
 
 Owner responders can check saved rules with the lightweight `automation_revision` tool. See the [automation library](docs/dot-automation-library.md) for cache validation.
+
+0.0.174 adds optional durable queued owner replies with receipt polling, atomic lease release, compact reads and route activation wakes. See the owner invocation round trips section in the Dot and Grok operating guides.

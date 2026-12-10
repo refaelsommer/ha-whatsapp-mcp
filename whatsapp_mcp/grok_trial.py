@@ -33,6 +33,10 @@ class GrokTrial:
             props = entry['inputSchema']['properties']
             if 'key' in props:
                 props['key']['enum'] = [KEY]
+            if name == 'automation_get':
+                props.pop('if_revision_matches',None)
+            if name == FINISH:
+                props.pop('queued',None)
             if name == 'automation_lease':
                 props['operation']['enum'] = ['release']
             if name == START:
@@ -74,7 +78,7 @@ class GrokTrial:
             token = args.get('executor_token')
             if not self.active or not isinstance(token,str) or (sha256(token.encode()).digest(),args.get('epoch')) != self.active[:2]:
                 raise ValueError('Trial executor unavailable')
-            if name == FINISH and args.get('chat_jid')==self.chat and args.get('message_id')==self.active[2]:
+            if name == FINISH and 'queued' not in args and args.get('chat_jid')==self.chat and args.get('message_id')==self.active[2]:
                 return self.catalog.call_tool(name,args)
             if name=='automation_lease' and args.get('key')==KEY and args.get('operation')=='release':
                 result = self.catalog.call_tool(name,args)

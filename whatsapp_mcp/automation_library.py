@@ -63,6 +63,15 @@ TOOLS = [
 ]
 
 
+for entry in TOOLS:
+    options = entry['inputSchema']['properties']
+    if entry['name'] == 'automation_get':
+        options['if_revision_matches'] = REVISION
+    if entry['name'] == 'automation_list':
+        options.update(keys={'type':'array','items':KEY,'minItems':1,'maxItems':100,'uniqueItems':True},
+                       summary={'type':'boolean'})
+
+
 class DefinitionError(ValueError):
     """Only schema-owned field names and numeric indices may enter this diagnostic."""
 
@@ -134,6 +143,8 @@ class AutomationLibrary:
         self.state = StateStore()
         with closing(accounts.connect()) as db, db:
             self.state.create_tables(db)
+            from invocation_outbox import install as install_outbox
+            install_outbox(db)
             schedule_dispatch.install(db)
             from invocation_queue import install as install_queue
             install_queue(db)
@@ -259,9 +270,8 @@ class AutomationLibrary:
                 db.execute('INSERT INTO invocation_edit_fences VALUES(?,?,?,?)',
                            (invocation_action_key(ref,generation,chat,source_id),digest(executor_token),lease['epoch'],action_key))
             result = dict(lease=lease, action_key=action_key, runtime_key=key, **action)
-            if key != parent:
-                rev, data = db.execute('SELECT revision,checkpoint FROM automation_runtime WHERE key=?',(key,)).fetchone()
-                result.update(checkpoint_revision=rev, checkpoint=json.loads(data))
+            rev, data = db.execute('SELECT revision,checkpoint FROM automation_runtime WHERE key=?',(key,)).fetchone()
+            result.update(checkpoint_revision=rev, checkpoint=json.loads(data))
             return result
 
     @staticmethod
@@ -274,7 +284,7 @@ class AutomationLibrary:
         return row[0]
 
     def finish_invocation_action(self, key, ref, generation, chat, source_id, executor_token, epoch,
-                                 evidence, checkpoint_revision, checkpoint):
+                                 evidence, checkpoint_revision, checkpoint, release=False):
         """Commit a confirmed outcome and its checkpoint together under the active lease."""
         with closing(self.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
@@ -292,11 +302,19 @@ class AutomationLibrary:
                                      dict(fence, operation='complete', action_key=action_key, evidence=evidence), row)
             saved = self.state.call(db, 'checkpoint_save', key,
                                     dict(fence, revision=checkpoint_revision, checkpoint=checkpoint), row)
-            return dict(action_state=action['state'], checkpoint_revision=saved['revision'])
+            result = dict(action_state=action['state'], checkpoint_revision=saved['revision'])
+            if release:
+                self.state.call(db,'automation_lease',key,dict(fence,operation='release'),row)
+                result['lease_released'] = True
+            return result
 
     def call(self, name, args):
         fields = next(t['inputSchema']['required'] for t in TOOLS if t['name'] == name)
-        if not isinstance(args, dict) or set(fields) != set(args):
+        if name in ('automation_get','automation_list'):
+            validate(args,next(t['inputSchema'] for t in TOOLS if t['name']==name),name)
+            if any(not re.fullmatch(KEY['pattern'],k) for k in args.get('keys',[])):
+                raise ValueError('Invalid automation key')
+        elif not isinstance(args, dict) or set(fields) != set(args):
             raise ValueError('Invalid automation arguments')
         key = args.get('key', '')
         if 'key' in args and (not isinstance(key, str) or not re.fullmatch(KEY['pattern'], key)):
@@ -316,18 +334,36 @@ class AutomationLibrary:
                 result = dict(key=key,revision=row[1],instructions_sha256=row[2],definition_sha256=row[3],updated_at=row[4])
                 return {'structuredContent':result,'content':[{'type':'text','text':json.dumps(result)}]}
             elif name == 'automation_list':
-                result = {'automations': [{'key': k, 'revision': rev, 'name': title, **({'description': summary} if summary else {})}
-                          for k, rev, bindings, title, summary in db.execute(
-                              "SELECT key,revision,bindings,json_extract(definition,'$.name'),json_extract(definition,'$.description') FROM dot_automations ORDER BY key")
-                          if self.visible(json.loads(bindings), current)]}
+                keys = args.get('keys',[])
+                where = ' WHERE key IN ('+','.join('?' for _ in keys)+')' if keys else ''
+                select = 'key,revision,bindings' if args.get('summary') else (
+                    "key,revision,bindings,json_extract(definition,'$.name'),json_extract(definition,'$.description')")
+                items = []
+                for k,rev,bindings,*details in db.execute('SELECT '+select+' FROM dot_automations'+where+' ORDER BY key',keys):
+                    if self.visible(json.loads(bindings),current):
+                        item = dict(key=k,revision=rev)
+                        if details:
+                            item['name'] = details[0]
+                            if details[1]:
+                                item['description'] = details[1]
+                        items.append(item)
+                result = {'automations':items}
             else:
-                row = db.execute('SELECT revision,bindings,definition FROM dot_automations WHERE key=?', (key,)).fetchone()
+                if name=='automation_get' and 'if_revision_matches' in args:
+                    row = db.execute('SELECT revision,bindings,CASE WHEN revision!=? THEN definition END '
+                                     'FROM dot_automations WHERE key=?',(args['if_revision_matches'],key)).fetchone()
+                else:
+                    row = db.execute('SELECT revision,bindings,definition FROM dot_automations WHERE key=?', (key,)).fetchone()
                 if row and not self.visible(json.loads(row[1]), current):
                     raise ValueError('Unavailable automation')
                 if name == 'automation_get':
                     if not row:
                         raise ValueError('Unavailable automation')
-                    result = {'key': key, 'revision': row[0], 'definition': json.loads(row[2])}
+                    result = dict(key=key,revision=row[0])
+                    if args.get('if_revision_matches') == row[0]:
+                        result['unchanged'] = True
+                    else:
+                        result['definition'] = json.loads(row[2])
                 elif name != 'automation_save':
                     if not row:
                         raise ValueError('Unavailable automation')

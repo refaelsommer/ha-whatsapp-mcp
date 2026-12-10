@@ -214,7 +214,7 @@ class InvocationProviderTests(unittest.TestCase):
                            invocation_routes={chat:dict(automation='example',editable=False,quote_required=True)})
             handlers = {}
             catalog = CloudCatalog([bind(endpoint,profile,SimpleNamespace(accounts=accounts,root=root),library,handlers)])
-            self.assertEqual([t['name'] for t in catalog.list_tools()],['person_a__invocation_start','person_a__invocation_finish','person_a__account_permissions','person_a__manage_invocation_permission'])
+            self.assertEqual([t['name'] for t in catalog.list_tools()],['person_a__invocation_start','person_a__invocation_finish','person_a__account_permissions','person_a__manage_invocation_permission','person_a__invocation_finish_status'])
             request = dict(action='grant', chat_jid=chat, participant_jid='222@lid', owner_message_id='owner-request')
             tool = 'person_a__manage_invocation_permission'
             for invalid in [dict(participant_jid='333@lid'),dict(chat_jid='444@g.us'),dict(owner_message_id='other')]:

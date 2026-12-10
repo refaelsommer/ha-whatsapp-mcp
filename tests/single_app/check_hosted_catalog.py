@@ -173,14 +173,47 @@ class HostedCatalog(unittest.TestCase):
             return item
         raise AssertionError(f'Unable to continue without successful {name}')
 
+    def test_queue_lost_provider_response_is_never_resent(self):
+        from invocation_provider import InvocationProvider
+        from invocation_outbox import process_one
+        call = self.invoke
+        ref = 'person-a'
+        doc = dict(schema_version=1,name='Fixture',instructions='Test',intended_enabled=True,
+                   accounts=[ref],dependencies=[],routes=[],extensions={},triggers=[])
+        call('automation_save',key='fixture',revision=0,definition=doc)
+        call('person_a__approve_invoked_chat',alias=AUTO,approval_ref=self.approvals[ref])
+        alias = call('person_a__resolve_chat_by_name',name='Fixture')['alias']
+        call('person_a__request_chat_permissions',alias=alias,operations=['write'])
+        with closing(self.accounts.connect()) as db:
+            perm, = db.execute('SELECT id FROM shared_chat_permissions WHERE account=?',(ref,)).fetchone()
+        chat_permissions.decide(self.accounts,perm,'approve')
+        start = call('person_a__invocation_start',event_ref=self.events[ref],epoch=0,language='en')
+        fields = {k:start[k] for k in ('epoch','chat_jid','message_id','executor_token','checkpoint_revision','checkpoint')}
+        args = dict(fields,text='🤖 fixture',queued=True)
+        queued = call('person_a__invocation_finish',**args)
+        check = dict(job_id=queued['job_id'],executor_token=fields['executor_token'])
+        with self.assertRaises(ValueError):
+            self.runtime.call_tool('person_b__invocation_finish_status',check)
+        with self.assertRaises(ValueError):
+            self.runtime.call_tool('person_a__invocation_finish_status',dict(check,executor_token='x'*48))
+        with patch.object(InvocationProvider,'send',side_effect=TimeoutError) as send:
+            process_one(self.accounts,self.runtime.catalog,ref,'1'*48)
+            self.assertEqual(call('person_a__invocation_finish_status',**check)['state'],'needs_reconciliation')
+            call('person_a__invocation_finish',**args)
+            process_one(self.accounts,self.runtime.catalog,ref,'1'*48)
+            send.assert_called_once()
+        with closing(self.accounts.connect()) as db:
+            self.assertIsNone(db.execute('SELECT payload FROM invocation_outbox').fetchone()[0])
+
     def test_every_qualified_operation(self):
         call = self.invoke
         doc = dict(schema_version=1,name='Fixture',instructions='Respond to fixture.',intended_enabled=True,
                    accounts=list(CHAT),dependencies=[],routes=[],extensions={},triggers=[])
         self.assertIn('automations',call('automation_assignments'))
         call('automation_save',key='fixture',revision=0,definition=doc)
-        call('automation_list')
-        call('automation_get',key='fixture')
+        self.assertEqual(call('automation_list',keys=['fixture'],summary=True)['automations'],[dict(key='fixture',revision=1)])
+        self.assertTrue(call('automation_get',key='fixture',if_revision_matches=1)['unchanged'])
+        self.assertEqual(call('automation_get',key='fixture',if_revision_matches=0)['definition'],doc)
         rules_key = 'grok-routine-personal-whatsapp-assistant'
         call('automation_save',key=rules_key,revision=0,definition=doc)
         metadata = call('automation_revision',key=rules_key)
@@ -236,10 +269,19 @@ class HostedCatalog(unittest.TestCase):
         self.assertEqual(len(rows['messages']),1)
         for ref,start in starts.items():
             fields = {k:start[k] for k in ('epoch','chat_jid','message_id','executor_token','checkpoint_revision','checkpoint')}
-            end = call(ref.replace('-','_')+'__invocation_finish',**fields,text='🤖 fixture')
+            prefix = ref.replace('-','_')+'__'
+            from invocation_outbox import process_one
+            queued = call(prefix+'invocation_finish',**fields,text='🤖 fixture',queued=True)
+            self.assertEqual(call(prefix+'invocation_finish',**fields,text='🤖 fixture',queued=True),queued)
+            self.assertEqual(queued['state'],'queued')
+            check = dict(job_id=queued['job_id'],executor_token=fields['executor_token'])
+            self.assertEqual(call(prefix+'invocation_finish_status',**check),queued)
+            process_one(self.accounts,self.runtime.catalog,ref,('1' if ref=='person-a' else '2')*48)
+            end = call(prefix+'invocation_finish_status',**check)
+            self.assertEqual(end['state'],'sent')
             self.assertEqual(end['receipt'],'receipt')
-            released = call('automation_lease',key='fixture',executor_token=start['executor_token'],epoch=start['epoch'],operation='release')
-            self.assertEqual(released['expires'],0)
+            with closing(self.accounts.connect()) as db:
+                self.assertEqual(db.execute('SELECT expires FROM automation_runtime JOIN invocation_outbox ON runtime=key WHERE job=?',(queued['job_id'],)).fetchone(),(0,))
         self.assertEqual(self.exercised,set(self.schema))
         for name,tool in self.schema.items():
             props = tool['inputSchema']['properties']

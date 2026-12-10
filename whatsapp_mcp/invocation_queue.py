@@ -249,7 +249,9 @@ def close_uncertain(accounts, account, event_ref, message, interrupted):
         prior=json.loads(evidence or '{}')
         if state=='cancelled' and journal=='complete' and prior.get('outcome')=='admin_cancelled_delivery_unknown':
             return dict(result,lease_expires=expires if current==epoch else 0)
-        if (action,epoch) not in interrupted or state!='finishing' or receipt or not fingerprint or journal not in ('reserved','uncertain') or prior.get('receipt'):
+        if not (state=='interrupted' or (state=='finishing' and (action,epoch) in interrupted)):
+            raise ValueError('Dispatch is not interrupted')
+        if receipt or not fingerprint or journal not in ('reserved','uncertain') or prior.get('receipt'):
             raise ValueError('Action is not an uncertain final dispatch')
         # The administrator's request closes future execution, never certifies non-delivery.
         prior['outcome']='admin_cancelled_delivery_unknown'

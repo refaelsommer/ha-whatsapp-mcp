@@ -2,6 +2,7 @@
 package mcpserver
 
 import (
+ "strings"
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
@@ -76,6 +77,11 @@ func matchesPreviousDriveFilenameCatalog(tools []*mcp.Tool, expected string) boo
         clone.InputSchema = schema
         previous[i] = &clone
         hash, err := CloudCatalogDigest(previous)
+        if err == nil && hash == expected { return true }
+        old := driveDocumentFilenameSchema()
+        old["pattern"] = strings.Replace(old["pattern"].(string), "[zZ][iI][pP]|", "", 1)
+        props["filename"] = old
+        hash, err = CloudCatalogDigest(previous)
         return err == nil && hash == expected
     }
     return false

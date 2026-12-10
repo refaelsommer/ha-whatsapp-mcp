@@ -26,6 +26,7 @@ import (
 var legacyFilename = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,128}$`)
 var documentFilename = regexp.MustCompile(`^[A-Za-z0-9_.() -]{1,128}$`)
 var documentMIME = map[string]string{
+".zip": "application/zip",
 ".pdf": "application/pdf",
 ".txt": "text/plain",
 ".csv": "text/csv",

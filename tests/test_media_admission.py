@@ -45,9 +45,11 @@ class MediaAdmissionTests(unittest.TestCase):
         declaration = dict(self.declaration(), filename='Meeting notes (final).pdf')
         grant = self.policy().admit(declaration, accepted_at=1100, now=1100)
         self.assertEqual(grant.filename, declaration['filename'])
+        archive = dict(declaration, filename='Meeting notes (final).zip', mime_type='application/zip')
+        self.assertEqual(self.policy().admit(archive, accepted_at=1100, now=1100).filename, archive['filename'])
         for fields in ({'filename': '../Meeting notes (final).pdf'},
                        {'mime_type': 'application/zip'},
-                       {'filename': 'Sample (final).zip', 'mime_type': 'application/zip'}):
+                       {'filename': 'Sample (final).zip', 'mime_type': 'application/pdf'}):
             with self.subTest(fields=fields), self.assertRaises(TransferError):
                 self.policy().admit(dict(declaration, **fields), accepted_at=1100, now=1100)
 

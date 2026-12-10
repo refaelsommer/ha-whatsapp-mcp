@@ -18,7 +18,7 @@ import (
 )
 
 func driveDocumentFilenameSchema() map[string]any {
-    return map[string]any{"type":"string", "maxLength":128, "pattern":`^([A-Za-z0-9_.-]+|[A-Za-z0-9_.() -]+\.([pP][dD][fF]|[tT][xX][tT]|[cC][sS][vV]|[dD][oO][cC][xX]|[xX][lL][sS][xX]|[pP][pP][tT][xX]))$`}
+    return map[string]any{"type":"string", "maxLength":128, "pattern":`^([A-Za-z0-9_.-]+|[A-Za-z0-9_.() -]+\.([zZ][iI][pP]|[pP][dD][fF]|[tT][xX][tT]|[cC][sS][vV]|[dD][oO][cC][xX]|[xX][lL][sS][xX]|[pP][pP][tT][xX]))$`}
 }
 
 // RegisterMediaJobTools is opt-in. Call only on the cloud server, before catalog

@@ -1,6 +1,6 @@
 # Focused 2 GB file sending
 
-The direct and approved-chat Drive begin routes preserve ordinary document display names such as `Meeting notes (final).pdf`. Drive staging and payload storage use generated IDs. Supply the matching MIME type. Archive filename validation and request-key rules are unchanged.
+The direct and approved-chat Drive begin routes preserve ordinary document display names such as `Meeting notes (final).pdf`. Drive staging and payload storage use generated IDs. Supply the matching MIME type. ZIP display names such as `Meeting notes (final).zip` require `application/zip`. Use one stable request key per authorized transfer.
 
 ## Hosted media capabilities by direction
 

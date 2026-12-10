@@ -16,7 +16,7 @@ from media_ledger import TransferError, identifier
 from media_payload import PayloadLost
 
 
-DOCUMENT_MIME = {'pdf': 'application/pdf', 'txt': 'text/plain', 'csv': 'text/csv', 'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation'}
+DOCUMENT_MIME = {'zip': 'application/zip', 'pdf': 'application/pdf', 'txt': 'text/plain', 'csv': 'text/csv', 'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation'}
 
 
 def valid_display_filename(name, mime):

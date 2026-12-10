@@ -31,7 +31,7 @@ AUTO = 'AUTO_' + 'A' * 24
 JOB = 'media_' + 'a' * 32
 POLL = dict(question='בדיקה?', options=['ראשון', 'שני'], multiple=True)
 IMAGE = dict(kind='image', mime_type='image/jpeg', data='/9j/')
-DRIVE = dict(request_key='fixture-document', filename='fixture.pdf', mime_type='application/pdf',
+DRIVE = dict(request_key='fixture-document', filename='Meeting notes (final).pdf', mime_type='application/pdf',
              caption='Fixture', size=12, sha256='a'*64)
 NATIVE = set('drive_begin drive_commit drive_status group_info list_messages message_context '
              'send_media send_message send_poll typing'.split())

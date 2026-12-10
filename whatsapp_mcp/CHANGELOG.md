@@ -1,3 +1,7 @@
+## 0.0.153
+
+Drive transfers preserve spaces and parentheses in PDF, text, CSV, DOCX, XLSX and PPTX display names. The direct and approved-chat tools use the same document checks.
+
 ## 0.0.152
 
 Raise the automation definition and checkpoint limits to 256 KiB each, including invocation finish checkpoints.

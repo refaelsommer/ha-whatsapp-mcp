@@ -54,6 +54,7 @@ class Dashboard(ThreadingHTTPServer):
         self.member_wake_bots = frozenset()
         self.member_review_configured = False
         self.form_token = secrets.token_urlsafe(32)
+        self.recoverable = invocation_queue.interrupted_dispatches(accounts)
         super().__init__(address, Handler)
 
     def verify_request(self, request, address):
@@ -468,7 +469,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 if (set(form)!={'account','event_ref','message','token'} or any(len(v)!=1 for v in form.values())
                         or not hmac.compare_digest(form['token'][0],self.server.form_token)):
                     return self.reply(403,'Invalid recovery request')
-                result=invocation_queue.close_uncertain(self.server.accounts,form['account'][0],form['event_ref'][0],form['message'][0])
+                result=invocation_queue.close_uncertain(self.server.accounts,form['account'][0],form['event_ref'][0],form['message'][0],self.server.recoverable)
                 return self.reply(200,json.dumps(result),'application/json')
             from member_policy import decode
             if self.path == '/member-defaults':

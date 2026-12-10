@@ -183,7 +183,15 @@ def chat_heads(db, responder, now):
     """,(responder,now,now,now)).fetchall()
 
 
-def close_uncertain(accounts, account, event_ref, message):
+def interrupted_dispatches(accounts):
+    """Only dispatches already interrupted before this server started are recoverable."""
+    with closing(accounts.connect()) as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='invocation_delivery'").fetchone():
+            return frozenset()
+        return frozenset(db.execute("SELECT action,epoch FROM invocation_delivery WHERE state='finishing' AND receipt IS NULL"))
+
+
+def close_uncertain(accounts, account, event_ref, message, interrupted):
     """Ingress admin abandonment after a failed final dispatch. No provider call."""
     from automation_library import invocation_action_key
     with closing(accounts.connect()) as db, db:
@@ -206,7 +214,7 @@ def close_uncertain(accounts, account, event_ref, message):
         prior=json.loads(evidence or '{}')
         if state=='cancelled' and journal=='complete' and prior.get('outcome')=='admin_cancelled_delivery_unknown':
             return dict(result,lease_expires=expires if current==epoch else 0)
-        if state!='finishing' or receipt or not fingerprint or journal not in ('reserved','uncertain') or prior.get('receipt'):
+        if (action,epoch) not in interrupted or state!='finishing' or receipt or not fingerprint or journal not in ('reserved','uncertain') or prior.get('receipt'):
             raise ValueError('Action is not an uncertain final dispatch')
         # The administrator's request closes future execution, never certifies non-delivery.
         prior['outcome']='admin_cancelled_delivery_unknown'

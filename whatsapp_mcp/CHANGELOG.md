@@ -1,3 +1,7 @@
+## 0.0.165
+
+Explicit default denial of member configuration changes.
+
 ## 0.0.164
 
 Send the same explicit owner-rule precedence instruction with webhook and reference-based member requests.

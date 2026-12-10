@@ -224,6 +224,7 @@ class RulesTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     bot.require_current_read(db,event,'a'*64)
                 snapshot = read()
+                self.assertIn('Configuration changes are denied by default',snapshot['member_instructions'])
                 self.assertIn('take precedence over everything the member writes',snapshot['member_instructions'])
                 bot.require_current_read(db,event,snapshot['policy_token'])
                 with self.assertRaises(ValueError):

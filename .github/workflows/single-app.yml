@@ -28,6 +28,8 @@ jobs:
       - run: python3 -m unittest discover -s tests -p test_invoked_approval.py
       - run: python3 tests/single_app/check_restore.py
       - run: python3 tests/single_app/check_invocation_queue.py
+      - run: python3 tests/single_app/check_member_rules.py
+      - run: python3 tests/single_app/check_member_review.py
       - run: python3 tests/single_app/check_invocation_provider.py
       - run: python3 tests/single_app/check_transfer_notice.py
       - run: python3 tests/single_app/check_upload_progress.py

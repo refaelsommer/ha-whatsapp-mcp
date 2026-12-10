@@ -1,0 +1,259 @@
+from contextlib import closing
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'whatsapp_mcp'))
+from accounts import Accounts
+from member_responder import MemberResponder
+
+
+class RulesTests(unittest.TestCase):
+    def test_member_picker_excludes_both_owner_addresses(self):
+        import sqlite3
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        from member_picker import roster
+        from named_archive import query
+        with closing(sqlite3.connect(':memory:')) as db:
+            db.execute('CREATE TABLE whatsmeow_device(jid,lid)')
+            db.execute("INSERT INTO whatsmeow_device VALUES('123:4@s.whatsapp.net','444:1@lid')")
+            db.execute('CREATE TABLE chats(jid,name)')
+            db.executemany("INSERT INTO chats VALUES(?,?)",[('99@g.us','Team'),('444@lid','Owner'),('222@lid','Member')])
+            endpoint = Mock(allowed_tools={'group_info'})
+            endpoint.call_tool.return_value = dict(structuredContent=dict(group=dict(jid='99@g.us',
+                members=[dict(jid=j,name=n) for j,n in [('123@s.whatsapp.net','Owner'),('444@lid','Owner'),('222@lid','Member')]])))
+            server = SimpleNamespace(catalog=SimpleNamespace(endpoints={'person-a':endpoint}))
+            with patch('member_picker.archive',side_effect=lambda _,ref,**args:query(db,args)):
+                self.assertEqual(roster(server,'person-a','99@g.us'),('Team',{'222@lid':'Member'}))
+                self.assertEqual(roster(server,'person-a','222@lid'),('Member',{'222@lid':'Member'}))
+                with self.assertRaises(ValueError):
+                    roster(server,'person-a','444@lid')
+
+    def test_archive_verifies_member_text_on_new_edit_and_reaction(self):
+        import sqlite3
+        from named_archive import query
+        with closing(sqlite3.connect(':memory:')) as db:
+            db.execute('CREATE TABLE messages(chat_jid,message_id,text,from_me,sender_jid,forwarded,timestamp,edited_at,deleted,expires_at)')
+            db.executemany('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?,?,?)',[
+                ('123@g.us','same','Public release question',0,'555@lid',0,100,0,0,0),
+                ('333@lid','same','Private source',0,'333@lid',0,100,0,0,0)])
+            args = dict(operation='member_source',jid='123@g.us',message_id='same',kind='new',
+                        participant='555@lid',source_seconds=100)
+            self.assertEqual(query(db,args),'Public release question')
+            for wrong in [dict(jid='unknown'),dict(participant='333@lid'),dict(source_seconds=101),dict(kind='edit')]:
+                self.assertIsNone(query(db,dict(args,**wrong)))
+            db.execute("UPDATE messages SET edited_at=101,text='Edited question' WHERE chat_jid='123@g.us'")
+            self.assertIsNone(query(db,args))
+            self.assertEqual(query(db,dict(args,kind='edit',source_seconds=101)),'Edited question')
+            reaction = dict(args,kind='reaction',source_seconds=102)
+            self.assertEqual(query(db,reaction),'Edited question')
+            db.execute("UPDATE messages SET edited_at=103 WHERE chat_jid='123@g.us'")
+            self.assertIsNone(query(db,reaction))
+            for invisible in ('deleted=1','expires_at=1'):
+                db.execute("UPDATE messages SET edited_at=0,deleted=0,expires_at=0,"+invisible+" WHERE chat_jid='123@g.us'")
+                for kind in ('new','reaction'):
+                    self.assertIsNone(query(db,dict(args,kind=kind)))
+
+    def test_requires_separate_member_wake_and_connector(self):
+        from member_wakes import configure
+        hook = 'https://hooks.slack.com/services/AA/BB/test'
+        with self.assertRaisesRegex(ValueError,'separate webhook'):
+            configure({'dot':{'url':hook}},{'dot':'fixture'},[hook])
+        with self.assertRaisesRegex(ValueError,'matching restricted'):
+            configure({'dot':{'url':hook}},{})
+        grok = dict(url='https://grok.com/routines/example',secret='member-credential')
+        with self.assertRaisesRegex(ValueError,'credentials must differ'):
+            configure({'grok':grok},{'grok':'member-credential'})
+        self.assertEqual(configure({'dot':{'url':hook}},{'dot':'fixture'}),{'dot':(hook,'')})
+
+    def test_member_listener_rejects_owner_or_worker_secrets(self):
+        from hashlib import sha256
+        from types import SimpleNamespace
+        from member_responder import bind_member_credentials
+        owner = 'a'*40
+        bearer = ('Bearer '+owner).encode()
+        server = SimpleNamespace(principals={bearer:object()},catalog=None)
+        for secret,forbidden,hashes in ((owner,(),()),('b'*40,('b'*40,),()),
+                                        ('c'*40,(),(sha256(('Bearer '+'c'*40).encode()).hexdigest(),))):
+            with self.assertRaisesRegex(ValueError,'Duplicate'):
+                bind_member_credentials(server,None,{'dot':secret},None,forbidden=forbidden,verifier_hashes=hashes)
+        bind_member_credentials(server,None,{'grok':'d'*40},None)
+        member = server.principals[('Bearer '+'d'*40).encode()]
+        self.assertEqual([t['name'] for t in member.list_tools()],['member_invocation_rules','member_invocation_context','member_invocation_finish'])
+
+    def test_approval_is_atomic_and_stale_bell_cannot_replace_policy(self):
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            ref = accounts.add('Test','generation')
+            chat = '123@g.us'
+            owner_args = (ref,'generation',chat,'111@lid','Group','First')
+            with self.assertRaisesRegex(ValueError,'Invalid member rules'):
+                accounts.approve_member(*owner_args,'Release planning',0,['x'*1001])
+            with closing(accounts.connect()) as db:
+                self.assertEqual(db.execute('SELECT count(*) FROM invocation_topics').fetchone(),(0,))
+                self.assertEqual(db.execute('SELECT count(*) FROM invocation_participants').fetchone(),(0,))
+            first = accounts.approve_member(*owner_args,'Release planning',0,['First rule','Second rule'])
+            accounts.request_participant(ref,'generation',chat,'222@lid','Group','Second','grant')
+            with closing(accounts.connect()) as db:
+                pending, = db.execute('SELECT id FROM invocation_permission_requests').fetchone()
+            with self.assertRaisesRegex(ValueError,'Review the policy'):
+                accounts.confirm_participant(pending,require_review=True)
+            accounts.save_invocation_topics(ref,'generation',chat,'Public releases',1)
+            with self.assertRaisesRegex(ValueError,'Topic policy changed'):
+                accounts.confirm_participant(pending,('Release planning',1,[]),require_review=True)
+            from types import SimpleNamespace
+            from unittest.mock import patch
+            from member_picker import confirm_request
+            server = SimpleNamespace(accounts=accounts)
+            policy = ('Public releases',2,['Only published dates'])
+            with patch('member_picker.roster',return_value=('Group',{})):
+                with self.assertRaisesRegex(ValueError,'Member unavailable'):
+                    confirm_request(server,pending,policy)
+            with patch('member_picker.roster',return_value=('Group',{'222@lid':'Second'})) as current:
+                second = confirm_request(server,pending,policy)
+                current.assert_called_once_with(server,ref,chat)
+            with closing(accounts.connect()) as db:
+                self.assertEqual(db.execute('SELECT rules FROM invocation_member_rules WHERE grant_id=?',(first,)).fetchone(),
+                                 ('["First rule", "Second rule"]',))
+                self.assertEqual(db.execute('SELECT rules FROM invocation_member_rules WHERE grant_id=?',(second,)).fetchone(),
+                                 ('["Only published dates"]',))
+                self.assertEqual(db.execute('SELECT count(*) FROM invocation_permission_requests').fetchone(),(0,))
+
+    def test_owner_rules_are_fenced_on_invocation_member_revision_and_assignment(self):
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            ref = accounts.add('Test','generation')
+            chat,person = '123@g.us','555@lid'
+            accounts.save_invocation_topics(ref,'generation',chat,'Release planning',0)
+            accounts.request_participant(ref,'generation',chat,person,'Group','First','grant')
+            with closing(accounts.connect()) as db:
+                request, = db.execute('SELECT id FROM invocation_permission_requests').fetchone()
+            accounts.confirm_participant(request)
+            grant = accounts.invocation_participants()[0][0]
+            rules = ['Use announced dates only','Keep answers brief']
+            accounts.save_member_rules(ref,grant,0,rules)
+            event = 'a'*32
+            with closing(accounts.connect()) as db, db:
+                db.execute("""INSERT INTO member_invocations(ref,generation,chat,participant,grant_id,topic_revision,
+                    rule_revision,message,kind,source_time,expires) VALUES(?,?,?,?,?,1,1,'m','reaction','s',unixepoch()+60)""",
+                           (event,'generation',chat,person,grant))
+            from member_wakes import next_wake
+            routes = dict(dot=('fixture',''))
+            self.assertEqual(next_wake(accounts,routes),('dot',event))
+            self.assertIsNone(next_wake(accounts,routes))
+            args = {'event_ref':event}
+            question = ['When is the launch?']
+            def source_reader(account, **selector):
+                self.assertEqual((account, selector['jid'], selector['participant'], selector['message_id']),
+                                 (ref, chat, person, 'm'))
+                return question[0]
+            from unittest.mock import Mock
+            from types import SimpleNamespace
+            endpoint = Mock(allowed_tools={'send_message','message_context','group_info'})
+            roster = [dict(jid=person)]
+            def transport(op,args):
+                if op=='group_info':
+                    self.assertEqual(args,dict(chat_jid=chat))
+                    return dict(structuredContent=dict(group=dict(jid=chat,members=roster)))
+                if op=='message_context':
+                    if args.get('before')==5:
+                        self.assertEqual(args,dict(chat_jid=chat,message_id='m',before=5,after=0))
+                        return dict(structuredContent=dict(chat_jid=chat,target_index=2,messages=[
+                            dict(chat_jid=chat,id='a',text='Public date',reply_to={'text':'private quote'}),
+                            dict(chat_jid=chat,id='b',text='Forwarded text',forwarded=True),
+                            dict(chat_jid=chat,id='m')]))
+                    self.assertEqual(args,dict(chat_jid=chat,message_id='m',before=0,after=0))
+                    return dict(structuredContent=dict(chat_jid=chat,target_index=0,messages=[dict(chat_jid=chat,id='m')]))
+                if op=='check_text_send':
+                    return dict(structuredContent=dict(jid=chat,reply_chat_jid=chat,reply_id='m',
+                                                       allow_send=True,recipient_allowed=True))
+                return dict(structuredContent=dict(id='receipt',chat_jid=chat,from_me=True))
+            endpoint.call_tool.side_effect = transport
+            bot = MemberResponder(accounts,'dot',catalog=SimpleNamespace(endpoints={ref:endpoint}),source_reader=source_reader)
+            with self.assertRaises(ValueError):
+                bot.call_tool('member_invocation_finish',dict(args,policy_token='0'*64,decision='decline'))
+            def read():
+                return bot.call_tool('member_invocation_rules',args)['structuredContent']
+            with closing(accounts.connect()) as db:
+                with self.assertRaises(ValueError):
+                    bot.require_current_read(db,event,'a'*64)
+                snapshot = read()
+                bot.require_current_read(db,event,snapshot['policy_token'])
+                with self.assertRaises(ValueError):
+                    bot.require_current_read(db,'b'*32,snapshot['policy_token'])
+                question[0] = 'Changed question'
+                with self.assertRaises(ValueError):
+                    bot.require_current_read(db,event,snapshot['policy_token'])
+                read()
+                with self.assertRaises(ValueError):
+                    bot.require_current_read(db,event,snapshot['policy_token'])
+            current = read()
+            context_args = dict(args,policy_token=current['policy_token'])
+            roster.clear()
+            with self.assertRaisesRegex(ValueError,'no longer verified'):
+                read()
+            with self.assertRaisesRegex(ValueError,'no longer verified'):
+                bot.call_tool('member_invocation_context',context_args)
+            roster.append(dict(jid=person))
+            bounded = bot.call_tool('member_invocation_context',context_args)['structuredContent']
+            self.assertEqual(bounded,dict(preceding_messages=['Public date']))
+            for invalid in (dict(chat_jid='unrelated'),dict(before=50),dict(policy_token='0'*64)):
+                with self.assertRaises(ValueError):
+                    bot.call_tool('member_invocation_context',dict(context_args,**invalid))
+            with self.assertRaisesRegex(ValueError,'Answer not approved'):
+                bot.call_tool('member_invocation_finish',dict(args,policy_token=current['policy_token'],
+                              decision='answer',text='Here are private details'))
+            with self.assertRaisesRegex(ValueError,'Invalid member response'):
+                bot.call_tool('member_invocation_finish',dict(args,policy_token=current['policy_token'],
+                              decision='decline',text='Private text hidden in a refusal'))
+            old_proof = read()['policy_token']
+            with closing(accounts.connect()) as db, db:
+                db.execute("INSERT INTO responder(id,mode,url,secret) VALUES(1,'grok','','')")
+            self.assertEqual(next_wake(accounts,dict(grok=('fixture',''))),('grok',event))
+            with closing(accounts.connect()) as db, db:
+                db.execute("UPDATE responder SET mode='dot' WHERE id=1")
+                with self.assertRaises(ValueError):
+                    bot.require_current_read(db,event,old_proof)
+            self.assertEqual(read()['member_rules'],rules)
+            self.assertEqual(read()['allowed_topics'],'Release planning')
+            with self.assertRaises(ValueError):
+                MemberResponder(accounts,'grok').call_tool('member_invocation_rules',args)
+            for op in ('list_messages','automation_get','drive_cancel','send_message'):
+                with self.assertRaises(ValueError):
+                    bot.call_tool(op,args)
+            with self.assertRaises(ValueError):
+                bot.call_tool('member_invocation_rules',dict(args,chat='other'))
+            accounts.save_member_rules(ref,grant,1,['Only public dates'])
+            with self.assertRaises(ValueError):
+                read()
+            with closing(accounts.connect()) as db, db:
+                db.execute('UPDATE member_invocations SET rule_revision=2 WHERE ref=?',(event,))
+            self.assertEqual(read()['rule_revision'],2)
+            last = read()
+            verified = Mock(return_value=True)
+            bot.review_answer = verified
+            result = bot.call_tool('member_invocation_finish',dict(args,policy_token=last['policy_token'],
+                                   decision='answer',text='The published date is Friday.'))
+            self.assertEqual(result['structuredContent']['receipt'],'receipt')
+            policy,source,text = verified.call_args.args
+            self.assertEqual((policy['member_rules'],source,text),(['Only public dates'],question[0],'The published date is Friday.'))
+            self.assertEqual(endpoint.call_tool.call_args.args,('send_message',
+                dict(recipient=chat,reply_to='m',text='🤖 The published date is Friday.')))
+            with self.assertRaises(ValueError):
+                bot.call_tool('member_invocation_finish',dict(args,policy_token=last['policy_token'],
+                              decision='answer',text='The published date is Friday.'))
+            self.assertEqual(sum(args.args[0]=="send_message" for args in endpoint.call_tool.call_args_list),1)
+            with closing(accounts.connect()) as db, db:
+                db.execute("UPDATE member_invocations SET state='pending',next_wake=0 WHERE ref=?",(event,))
+            last = read()
+            accounts.revoke_participant(grant)
+            with self.assertRaises(ValueError):
+                bot.call_tool('member_invocation_finish',dict(args,policy_token=last['policy_token'],decision='decline'))
+            with self.assertRaises(ValueError):
+                read()
+
+
+if __name__ == '__main__':
+    unittest.main()

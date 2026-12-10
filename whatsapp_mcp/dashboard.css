@@ -215,3 +215,9 @@ select {font:inherit;color:var(--ink);background-color:var(--surface);border:1px
   .assignment-editor .assignment-form {display:grid}
   .assignment-editor select {width:100%}
 }
+
+.member-dialog[open]{position:fixed;inset:0;margin:auto;z-index:10;width:min(36rem,calc(100% - 2rem));max-height:85dvh;overflow:auto;box-sizing:border-box;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:1rem;padding:1.5rem}
+.member-dialog::backdrop{background:#0009}
+.member-dialog header{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.member-dialog form{display:grid;gap:1rem}
+.member-dialog h3{margin:0}

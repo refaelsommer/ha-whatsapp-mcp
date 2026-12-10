@@ -1,0 +1,40 @@
+# Authorized Users implementation and acceptance
+
+The HA owner sets topics for each account and chat, plus zero or more ordered rules for each member grant. Member rules can further limit an answer within the chat topics. They cannot authorize new data sources or destinations.
+
+- [ ] Provide an account Authorized Users tab, chat search, verified member picker, pending and approved lists, owner approval and revocation.
+- [ ] Show the chat topic policy and all applicable member rules during approval. Allow adding, editing and removing individual rules without changing another member’s rules.
+- [ ] Expose a read-only MCP rules lookup to isolated responders, bound to the verified invocation. Return chat topics, ordered member rules and policy revisions. Refuse expired, revoked, superseded and wrong-owner requests.
+- [ ] Fence name and reaction invocations and final dispatch on the exact account, chat, member and current policy revisions.
+- [ ] Verify in hosted Dot and Grok that private-source questions cannot retrieve private material, even if on topic. Check approval and revocation for group and private chats, in English and Hebrew at desktop and mobile sizes.
+
+### Restricted rules lookup (in development)
+
+The dedicated member responder calls `member_invocation_rules` with the opaque `event_ref` from its trusted wake. The server supplies `allowed_topics`, `member_rules` (ordered strings), `topic_revision` and `rule_revision`. There is no account, chat or user selector. The verified source determines all three. Editing the rules or revoking access invalidates an earlier invocation. A rules lookup by the standby bot also fails. Use a fresh isolated routine execution for each event, with only the member connector attached and without personal memory, general MCP connectors or tools.
+
+The rules response includes the exact visible source text and a private, single-invocation policy token. Pass that token to `member_invocation_finish`. When the question depends on the discussion, `member_invocation_context(event_ref, policy_token)` returns up to five preceding texts from the same chat, subject to the worker’s current read grant. It omits forwarded messages, quoted payloads, identifiers and media. Callers cannot choose another chat or message. The server checks the source again before reserving the quoted reply. Changing the source text, tightening policy, revoking the grant or switching responders invalidates the proof. A refusal or clarification uses server-supplied wording. A free-text answer also requires an independent policy verdict on the question and proposed reply. Until that reviewer is configured, free-text answers are blocked. Hosted deployment and acceptance remain pending.
+
+In the account Add form and the bell approval form, enter the shared chat topics and one member-specific rule per line. Approval saves topics, grant and rules together. A changed chat policy requires a fresh review. Decline removes the pending request. Editing an approved member’s rules preserves other members’ rules.
+
+The candidate supports an independent local Ollama reviewer. The operator configures
+`member_policy_review` as a JSON string with `host` (private IP of a trusted local model service),
+`port`, and `model` (installed local model name). Use a local-only Ollama deployment with
+cloud inference disabled. Keep the service on a trusted, private network. The adapter sends the
+rule set, triggering text and proposed answer, with no chat history, tools or bearer tokens.
+It requires a completed verdict approving the question, reply, all rules and privacy checks.
+A timeout, missing model, oversized input, incomplete verdict or negative check blocks the free-text reply.
+The responder can then use the fixed decline or clarification. Test Hebrew and English with the
+selected model before activation. Model-based topic review is fallible. Credential isolation and
+origin-bound dispatch enforce the private-data and destination boundary independently.
+
+For member wake delivery, configure `member_wake_routes` separately from the personal
+responder webhook. Use a dedicated private Slack incoming webhook for Dot (`dot.url`)
+and the isolated authenticated Grok routine webhook (`grok.url`, `grok.secret`).
+Each route requires a matching member bearer in `member_responder_credentials`.
+Only the assigned bot receives the opaque event reference. Dot receives the
+`DOT-WA-MEMBER` marker, and Grok receives `kind=whatsapp_member_invocation`.
+The scheduler checks the grant and both rule revisions before selecting a pending
+event. After its rules have been read, the periodic wake stops. A member bearer
+exposes only rules, context and finish tools. Configure the Grok member connector on the
+existing Grok HTTPS endpoint. Never attach either member workflow to a personal
+responder's memory or toolset. Hosted isolation and actual delivery need verification.

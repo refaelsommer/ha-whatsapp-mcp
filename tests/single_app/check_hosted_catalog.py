@@ -144,6 +144,11 @@ class HostedCatalog(unittest.TestCase):
                     self.assertTrue(args.get('reply_to') and args['text'].startswith('🤖'))
                 self.assertIn(op, NATIVE | {'edit_message','delete_message','react'})
                 value = dict(chat_jid=jid,id='receipt',from_me=True)
+                if op=='message_context':
+                    value = dict(chat_jid=jid,target_index=0,messages=[dict(chat_jid=jid,id='source',
+                                 from_me=True,text='Assistant fixture')])
+                if op=='group_info':
+                    value = dict(group=dict(jid=jid,name='Fixture',members=[dict(jid='333@lid',name='Member')]))
             return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
         self.enterContext(patch.object(NativeScopedClient,'request',transport))
         catalog = configured_catalog(routes,profiles,approvals,library,workers=workers)
@@ -206,6 +211,10 @@ class HostedCatalog(unittest.TestCase):
             chat_permissions.set_account_role(self.accounts,ref,ref,'write')
             ranking = call(prefix+'rank_outgoing_chats',since=self.now-60,until=self.now+1)
             self.assertEqual(ranking['chats'][0]['count'],1)
+            proposal = dict(chat_jid=jid,participant_jid='333@lid',owner_message_id='source')
+            tool = prefix+'manage_invocation_permission'
+            self.assertEqual(call(tool,action='grant',**proposal)['status'],'awaiting_owner')
+            self.assertEqual(call(tool,action='revoke',**proposal)['status'],'revoked')
             starts[ref] = call(prefix+'invocation_start',event_ref=self.events[ref],epoch=0,language='en')
             self.assertEqual(starts[ref]['source_text'],'Assistant fixture')
             self.assertEqual((starts[ref]['chat_jid'], starts[ref]['chat_alias']), (jid, alias))

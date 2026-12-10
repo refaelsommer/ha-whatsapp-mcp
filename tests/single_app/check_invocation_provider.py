@@ -42,12 +42,19 @@ class InvocationProviderTests(unittest.TestCase):
             self.assertEqual(wake(), b'')
             with accounts.connect() as db:
                 request = db.execute('SELECT id FROM invocation_permission_requests').fetchone()[0]
+            with self.assertRaises(ValueError):
+                accounts.confirm_participant(request)
+            accounts.save_invocation_topics(ref,'generation','123@g.us','Release dates',0)
             accounts.confirm_participant(request)
             self.assertEqual(wake(age=60), b'')
             self.assertEqual(wake(sender='777@lid'), b'')
             self.assertEqual(wake(group='456@g.us'), b'')
-            for kind in ('new','edit'):
-                self.assertEqual(wake(kind=kind), b'INVOKE:123@g.us')
+            for kind in ('new','edit','reaction'):
+                self.assertEqual(wake(kind=kind), b'')
+            with accounts.connect() as db:
+                events = db.execute('SELECT participant,kind,topic_revision FROM member_invocations ORDER BY kind').fetchall()
+                self.assertEqual(events,[('555@lid',k,1) for k in ('edit','new','reaction')])
+                self.assertEqual(db.execute('SELECT count(*) FROM invocation_event_refs').fetchone()[0],0)
             accounts.revoke_participant(accounts.invocation_participants()[0][0])
             self.assertEqual(wake(), b'')
 
@@ -188,8 +195,14 @@ class InvocationProviderTests(unittest.TestCase):
             from chat_permissions import initialize
             initialize(accounts)
             chat = '111@g.us'
-            permitted = {'react','account_permissions','invocation_start','invocation_finish','message_context','typing','send_message'}
+            permitted = {'react','group_info','account_permissions','invocation_start','invocation_finish','message_context','typing','send_message'}
             def dispatch(name,args):
+                if name == 'message_context' and args.get('message_id') == 'owner-request':
+                    return {'structuredContent':dict(chat_jid=chat,target_index=0,messages=[
+                        dict(id='owner-request',chat_jid=chat,from_me=True,text='Please grant access')])}
+                if name == 'group_info':
+                    return {'structuredContent':dict(group=dict(jid=chat,name='Test group',
+                        members=[dict(jid='222@lid',name='Member')]))}
                 if name == 'set_invocation_reaction':
                     return {'structuredContent':dict(chat_jid=chat,message_id='source',removed=False)}
                 if name == 'check_text_send':
@@ -201,7 +214,19 @@ class InvocationProviderTests(unittest.TestCase):
                            invocation_routes={chat:dict(automation='example',editable=False,quote_required=True)})
             handlers = {}
             catalog = CloudCatalog([bind(endpoint,profile,SimpleNamespace(accounts=accounts,root=root),library,handlers)])
-            self.assertEqual([t['name'] for t in catalog.list_tools()],['person_a__invocation_start','person_a__invocation_finish','person_a__account_permissions'])
+            self.assertEqual([t['name'] for t in catalog.list_tools()],['person_a__invocation_start','person_a__invocation_finish','person_a__account_permissions','person_a__manage_invocation_permission'])
+            request = dict(action='grant', chat_jid=chat, participant_jid='222@lid', owner_message_id='owner-request')
+            tool = 'person_a__manage_invocation_permission'
+            for invalid in [dict(participant_jid='333@lid'),dict(chat_jid='444@g.us'),dict(owner_message_id='other')]:
+                with self.assertRaises(ValueError):
+                    catalog.call_tool(tool,dict(request,**invalid))
+            for _ in range(2):
+                proposal = catalog.call_tool(tool,request)['structuredContent']
+                self.assertEqual(proposal['status'],'awaiting_owner')
+                self.assertIn('dashboard bell',proposal['instruction'])
+            with accounts.connect() as db:
+                self.assertEqual(db.execute('SELECT count(*) FROM invocation_permission_requests').fetchone(),(1,))
+                self.assertEqual(db.execute('SELECT count(*) FROM invocation_participants').fetchone(),(0,))
             with self.assertRaisesRegex(ValueError, 'unauthorized'):
                 catalog.call_tool('person_a__check_text_send', {})
             finish = catalog.list_tools()[1]['inputSchema']

@@ -68,12 +68,10 @@ class InvocationSourceSocket:
             return data
         delegated = data.startswith(b'SOURCE2 ')
         match = re.fullmatch(rb'SOURCE[12] (new|edit|reaction) ([0-9T:.Z-]{20,35}) ([A-Za-z0-9_-]{1,128}) '
-                             rb'([0-9]+(?:-[0-9]+)?@(?:s\.whatsapp\.net|g\.us))(?: ([0-9]+@(?:lid|s\.whatsapp\.net)))?', data)
+                             rb'([0-9]+(?:-[0-9]+)?@(?:s\.whatsapp\.net|lid|g\.us))(?: ([0-9]+@(?:lid|s\.whatsapp\.net)))?', data)
         if not match or delegated != bool(match.group(5)):
             return b''
         kind, stamp, message_id, chat = (part.decode('ascii') for part in match.groups()[:4])
-        if delegated and kind == 'reaction':
-            return b''
         now = int(datetime.now(timezone.utc).timestamp())
         try:
             source = datetime.fromisoformat(stamp.replace('Z', '+00:00'))
@@ -93,15 +91,23 @@ class InvocationSourceSocket:
                     return b''
                 if delegated:
                     actor = match.group(5).decode('ascii')
-                    grant = db.execute('SELECT p.id FROM invocation_participants p JOIN accounts a '
-                        'ON a.request_key=p.generation WHERE p.generation=? AND a.ref=? AND p.chat=? '
-                        'AND p.participant=? AND p.created_at<=? AND a.ref NOT IN (SELECT ref FROM deleting)',
-                        (self.generation,self.ref,chat,actor,int(source.timestamp()))).fetchone()
-                    if not grant or not chat.endswith('@g.us'):
+                    if not chat.endswith('@g.us') and actor != chat:
                         return b''
-                    db.execute(f'DELETE FROM participant_sources WHERE unixepoch(source_time) < unixepoch()-{INVOCATION_WINDOW_SECONDS}')
-                    db.execute('INSERT OR IGNORE INTO participant_sources VALUES (?,?,?,?,?,?,?)',
-                        (self.ref,self.generation,chat,message_id,kind,stamp,grant[0]))
+                    grant = db.execute('SELECT p.id,t.revision,coalesce(r.revision,0) FROM invocation_participants p JOIN accounts a '
+                        'ON a.request_key=p.generation JOIN invocation_topics t ON t.generation=p.generation AND t.chat=p.chat '
+                        'LEFT JOIN invocation_member_rules r ON r.grant_id=p.id WHERE p.generation=? AND a.ref=? AND p.chat=? AND p.participant=? AND p.created_at<=? '
+                        'AND a.ref NOT IN (SELECT ref FROM deleting)',
+                        (self.generation,self.ref,chat,actor,int(source.timestamp()))).fetchone()
+                    if grant:
+                        db.execute("DELETE FROM member_invocations WHERE expires<=unixepoch() AND state='pending'")
+                        db.execute('INSERT OR IGNORE INTO member_invocations '
+                                   '(ref,generation,chat,participant,grant_id,topic_revision,rule_revision,message,kind,source_time,expires) '
+                                   'VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+                                   (secrets.token_hex(16),self.generation,chat,actor,*grant,message_id,kind,stamp,
+                                    int(source.timestamp())+INVOCATION_WINDOW_SECONDS))
+                    # The general responder holds owner credentials. Only an isolated
+                    # member executor may consume these events, even after a restart.
+                    return b''
                 db.execute('DELETE FROM invocation_sources WHERE observed < ?', (now - INVOCATION_WINDOW_SECONDS,))
                 inserted = db.execute('INSERT OR IGNORE INTO invocation_sources '
                            'SELECT ref, request_key, ?, ?, ?, ?, ? FROM accounts '

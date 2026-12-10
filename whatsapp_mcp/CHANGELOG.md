@@ -1,3 +1,7 @@
+## 0.0.157
+
+Add account-local Authorized Users with chat and member selection, approval from the bell, revocation, shared topics and individual rules. Name and emoji invocations from approved members use a separately configured, restricted responder. Free-text replies require policy review. Existing owner responders retain their own routes.
+
 ## 0.0.156
 
 Expose account-scoped drive_cancel to full Drive transfer routes.

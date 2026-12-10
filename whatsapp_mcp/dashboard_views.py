@@ -4,8 +4,12 @@ from html import escape
 from http.cookies import SimpleCookie, CookieError
 from urllib.parse import parse_qs, urlencode
 import sqlite3
+import json
 
 HE = {
+    'Member replies are awaiting a dedicated responder connection.':'מענה למשתמשים מורשים ממתין לחיבור ייעודי של העוזר.',
+    'Free-text member replies are awaiting policy review setup.':'מענה חופשי למשתמשים מורשים ממתין להגדרת בדיקת הכללים.',
+    'Member rules':'כללים למשתמש','One rule per line':'כלל אחד בכל שורה','Edit rules':'עריכת כללים','Save rules':'שמירת כללים','Authorize a user':'אישור משתמש','Allowed topics':'נושאים מותרים','Member':'חבר בקבוצה','Search chats':'חיפוש צ׳אטים','Chat or roster unavailable.':'הצ׳אט או רשימת החברים אינם זמינים.','Set allowed topics':'הגדרת נושאים מותרים','Authorized Users':'משתמשים מורשים','Private chat':'צ׳אט פרטי','Group':'קבוצה',
     'Grant read access to all chats':'מתן הרשאת קריאה לכל הצ׳אטים',
     'Grant read and write access to all chats':'מתן הרשאת קריאה וכתיבה לכל הצ׳אטים',
     'Revoke all-chat access':'ביטול הרשאת הגישה לכל הצ׳אטים',
@@ -156,28 +160,58 @@ def history(server, params, tr):
             + search('Search actions',params,tr) + (items or '<p>'+tr('No matches.' if rows else 'No recorded actions yet.')+'</p>')+'</section>')
 
 def invocation_people(server, params, tr):
-    rows = []
+    query = params.get('q','')
+    rows = (authorized_rows(server,tr,root=True,query=query)
+            + authorized_rows(server,tr,pending=False,root=True,query=query))
+    empty = 'No matches.' if query else 'No group invocation permissions.'
+    return search('Search people or groups',params,tr) + (''.join(rows) or f'<p>{tr(empty)}</p>')
+
+
+def authorized_rows(server, tr, ref=None, pending=True, inbox=False, root=False, query=''):
+    from member_picker import policy_fields
     with closing(server.accounts.connect()) as db:
-        pending = db.execute('SELECT r.id,a.name,r.group_name,r.participant_name,r.action,r.participant FROM '
-            'invocation_permission_requests r JOIN accounts a ON a.request_key=r.generation WHERE '
-            'r.expires>unixepoch() AND a.ref NOT IN (SELECT ref FROM deleting) ORDER BY r.expires').fetchall()
-    for request, account, group, person, action, identity in pending:
-        if matches(params.get('q',''),account,group,person,identity):
-            label = 'Approve invocation access' if action=='grant' else 'Confirm revocation'
-            rows.append(f'<article><h3>{escape(person)}</h3><p>{escape(identity)} · {escape(group)} · {escape(account)}</p>'
-                        f'<form method="post" action="confirm-invoker"><input type="hidden" name="grant" value="{escape(request)}">'
-                        f'<input type="hidden" name="token" value="{escape(server.form_token,quote=True)}">'
-                        f'<button>{tr(label)}</button></form></article>')
-    for grant_id, account, group, person in server.accounts.invocation_participants():
-        if not matches(params.get('q', ''), account, group, person):
+        table = 'invocation_permission_requests' if pending else 'invocation_participants'
+        action = 'r.action' if pending else "'grant'"
+        rows = db.execute(f"""SELECT r.id,a.ref,a.name,r.group_name,r.participant_name,r.chat,{action},t.topics,t.revision,coalesce(m.rules,'[]'),coalesce(m.revision,0)
+            FROM {table} r JOIN accounts a ON a.request_key=r.generation
+            LEFT JOIN invocation_topics t ON t.generation=r.generation AND t.chat=r.chat
+            LEFT JOIN invocation_member_rules m ON m.grant_id={"r.prior" if pending else "r.id"}
+            WHERE a.ref NOT IN (SELECT ref FROM deleting) AND (? IS NULL OR a.ref=?)
+            {"AND r.expires>unixepoch()" if pending else ""}
+            ORDER BY a.name,r.group_name,r.participant_name""", (ref,ref)).fetchall()
+    cards = []
+    for key,account,label,chat,person,jid,operation,topics,revision,encoded,rule_revision in rows:
+        if not matches(query,label,chat,person):
             continue
-        rows.append(f'<article><h3 dir="auto">{escape(person)}</h3><p dir="auto">{escape(group)} · {escape(account)}</p>'
-                    f'<details><summary>{tr("Revoke access")}</summary><form method="post" action="revoke-invoker">'
-                    f'<input type="hidden" name="grant" value="{escape(grant_id, quote=True)}">'
-                    f'<input type="hidden" name="token" value="{escape(server.form_token, quote=True)}">'
-                    f'<button class="danger">{tr("Confirm revocation")}</button></form></details></article>')
-    empty = 'No matches.' if params.get('q') else 'No group invocation permissions.'
-    return search('Search people or groups', params, tr) + (''.join(rows) or f'<p>{tr(empty)}</p>')
+        target = '' if root else '?inbox=1' if inbox else f'?account={account}&amp;view={"pending" if pending else "approved"}'
+        prefix = '' if inbox or root else '../'
+        choices = [('confirm-invoker','Approve' if operation=='grant' else 'Confirm revocation'),
+                   ('decline-invoker','Decline')] if pending else [('revoke-invoker','Revoke access')]
+        policy = escape(topics or '')
+        hidden = (f'<input type="hidden" name="grant" value="{escape(key,quote=True)}">'
+                  f'<input type="hidden" name="token" value="{escape(server.form_token,quote=True)}">')
+        forms = []
+        for route,title in choices:
+            fields = ''
+            if pending and operation=='grant' and route=='confirm-invoker':
+                fields = (f'<input type="hidden" name="revision" value="{revision or 0}">'
+                          + policy_fields(topics or '',tr))
+            forms.append(f'<form method="post" action="{prefix}{route}{target}">{hidden}{fields}'
+                         f'<button>{tr(title)}</button></form>')
+        rules = json.loads(encoded)
+        rule_summary = ('<ol>'+''.join(f'<li dir="auto">{escape(rule)}</li>' for rule in rules)+'</ol>') if rules else ''
+        editor = ''
+        if not pending:
+            editor = (f'<details><summary>{tr("Edit rules")}</summary><form method="post" action="{prefix}member-rules">'
+                      f'<input type="hidden" name="account" value="{account}"><input type="hidden" name="grant" value="{escape(key,quote=True)}">'
+                      f'<input type="hidden" name="revision" value="{rule_revision}"><input type="hidden" name="token" value="{escape(server.form_token,quote=True)}">'
+                      f'<input type="hidden" name="topic_revision" value="{revision or 0}">{policy_fields(topics or "",tr,rules)}'
+                      f'<button>{tr("Save rules")}</button></form></details>')
+        context = tr('Group')+' · '+escape(chat) if jid.endswith('@g.us') else tr('Private chat')
+        cards.append(f'<article class="panel"><h3 dir="auto">{escape(person)}</h3><p>{context} · {escape(label)}</p><p>{tr("Allowed topics")} · {policy}</p>{rule_summary}{editor}'
+                     + ''.join(forms)+'</article>')
+    return cards
+
 
 def list_navigation(route, params, nonce):
     """Restore only read-only dashboard locations when HA rebuilds the ingress iframe."""
@@ -309,6 +343,16 @@ document.addEventListener('submit', async event => {
 """
 
 # Refresh the global badge while the dashboard is visible and the list on open.
+MEMBER_DIALOG = """
+const memberDialog = document.querySelector('dialog.member-dialog');
+if (memberDialog) {
+  memberDialog.showModal();
+  memberDialog.addEventListener('cancel', () => {
+    location.assign(memberDialog.querySelector('[data-close]').href);
+  });
+}
+"""
+
 APPROVAL_REFRESH = """
 const bell = document.querySelector('.approval-bell');
 const inbox = document.querySelector('#approval-inbox');
@@ -326,10 +370,16 @@ async function refreshInbox(opening = false) {
     bell.replaceChildren(...button.childNodes);
     bell.title = button.title;
     bell.setAttribute('aria-label', button.getAttribute('aria-label'));
+    // Preserve in-progress owner policy edits if another account adds a request.
+    if (inbox.matches(':popover-open') && inbox.querySelector('form[data-editing]')) return;
     if (inbox.innerHTML !== panel.innerHTML) inbox.replaceChildren(...panel.childNodes);
   } catch { /* Keep the last received inbox when the connection is unavailable. */ }
 }
-inbox.addEventListener('toggle', e => { if (e.newState === 'open') refreshInbox(true); });
+inbox.addEventListener('input', e => { if (e.target.form) e.target.form.dataset.editing = 'true'; });
+inbox.addEventListener('toggle', e => {
+  if (e.newState === 'open') refreshInbox(true);
+  else inbox.querySelectorAll('form[data-editing]').forEach(form => delete form.dataset.editing);
+});
 document.addEventListener('visibilitychange', () => refreshInbox());
 setInterval(() => refreshInbox(), 5000);
 """

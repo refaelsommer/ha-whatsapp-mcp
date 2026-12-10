@@ -4,6 +4,9 @@ package wa
 import (
 	"context"
 	"fmt"
+	"net"
+	"strings"
+	"go.mau.fi/whatsmeow/types/events"
 	"github.com/StephanMeijer/whatsapp-mcp/internal/store"
 	"go.mau.fi/whatsmeow/proto/waCommon"
 	"go.mau.fi/whatsmeow/proto/waE2E"
@@ -225,4 +228,31 @@ func TestReactionStandingScope(t *testing.T) {
 			t.Fatalf("configuration %d: observed %d, err %v", i, len(rows), err)
 		}
 	}
+}
+
+func TestMemberReactionSignalUsesActorLIDWithoutOwnerAttestation(t *testing.T) {
+    c, _, _, _ := newTestClient(t)
+    dir := t.TempDir()
+    socket := filepath.Join(dir, "events.sock")
+    listener, err := net.ListenUnixgram("unixgram", &net.UnixAddr{Name:socket,Net:"unixgram"})
+    if err != nil { t.Fatal(err) }
+    defer listener.Close()
+    enabled := filepath.Join(dir,"reactions.json")
+    if err := os.WriteFile(enabled,[]byte(`{"🔔":0}`),0600); err != nil { t.Fatal(err) }
+    t.Setenv("HA_INVOCATION_REACTIONS_FILE",enabled)
+    t.Setenv("HA_DOT_SOURCE_EVENTS","true")
+    t.Setenv("HA_DOT_EVENT_SOCKET",socket)
+    stamp := time.Now()
+    r := store.Reaction{ChatJID:"111@g.us",MessageID:"member-target",ReactorJID:"222@lid",
+        EventAt:stamp.UnixMilli(),Emoji:"🔔"}
+    c.signalOwnerReaction(&events.Message{},r)
+    if err := listener.SetReadDeadline(time.Now().Add(time.Second)); err != nil { t.Fatal(err) }
+    var buf [256]byte
+    n,_,err := listener.ReadFromUnix(buf[:])
+    if err != nil { t.Fatal(err) }
+    got := strings.Fields(string(buf[:n]))
+    if len(got)!=6 || got[0]!="SOURCE2" || got[1]!="reaction" || got[3]!=r.MessageID || got[4]!=r.ChatJID || got[5]!=r.ReactorJID {
+        t.Fatalf("unexpected member source %q",got)
+    }
+    if c.HasOwnerInvocationReaction(r.ChatJID,r.MessageID,stamp.Unix()) { t.Fatal("member received owner attestation") }
 }

@@ -59,7 +59,7 @@ func (c *Client) HasOwnerInvocationReaction(chat, message string, stamp int64) b
 
 // Only live events enter here (history synchronization and local API writes use recordReaction).
 func (c *Client) signalOwnerReaction(e *events.Message, r store.Reaction) {
-	if !e.Info.IsFromMe || os.Getenv("HA_DOT_SOURCE_EVENTS") != "true" || r.Emoji == "" {
+	if os.Getenv("HA_DOT_SOURCE_EVENTS") != "true" || r.Emoji == "" {
 		return
 	}
 	path := os.Getenv("HA_INVOCATION_REACTIONS_FILE")
@@ -81,6 +81,12 @@ func (c *Client) signalOwnerReaction(e *events.Message, r store.Reaction) {
 	now := time.Now().Unix()
 	stamp := time.UnixMilli(r.EventAt).Unix()
 	if stamp > now || now-stamp >= store.InvocationWindowSeconds {
+		return
+	}
+	// Member events go to the account-local grant checker. Never insert a
+	// member reaction into the owner attestation cache.
+	if !e.Info.IsFromMe {
+		signalChatActivity("SOURCE2 reaction " + time.UnixMilli(r.EventAt).UTC().Format(time.RFC3339Nano) + " " + r.MessageID + " " + r.ChatJID + " " + r.ReactorJID)
 		return
 	}
 	ownerTriggers.Lock()

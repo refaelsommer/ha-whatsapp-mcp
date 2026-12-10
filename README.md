@@ -423,3 +423,5 @@ For one-chat and account-wide approvals and revocation, see [Choosing one chat o
 Account dashboards also support [invocation reactions](docs/dot-operating-guide.md#invoking-with-a-reaction). Choose the emoji separately for each linked account.
 
 Settings → **Automation assignments** shows which WhatsApp jobs follow the default responder and which stay pinned to Dot or GrokBot. See [ownership and handoff](docs/dot-automation-library.md#automation-assignments).
+
+[Authorized Users](docs/authorized-users.md) describes the candidate dashboard and member invocation API, including rules, revocation and deployment requirements.

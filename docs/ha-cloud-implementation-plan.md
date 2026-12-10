@@ -8953,3 +8953,7 @@ December 7, 2026 · Shared dashboard reaction reads and coverage are tracked in 
 December 7, 2026 · Supervisor installed 0.0.131. The deployed hosted connector lists 80 tools, including both account transcription readers and the delegated reader. Commissioning results are in [the hosted capability matrix](hosted-permission-checks.md).
 
 Automation ownership: release 0.0.147 adds owner-enforced managed claims, assignment discovery, and Slack/webhook change notices. Verify real bot receipt on the next owner-initiated switch. See the assignment section in docs/dot-automation-library.md.
+
+### Authorized member invocation candidate (2026-12-10)
+
+The account-qualified request API, owner dashboard, generation-bound grants and isolated member responder are implemented on the release branch. Group member identity is checked against the worker roster during approval, before disclosing chat context and before dispatch. Native worker validation passed for both architectures on source `77d03a4`. Hosted provisioning and acceptance remain pending. See [Authorized Users](authorized-users.md) for the current contract.

@@ -53,11 +53,11 @@ finish_schema['properties']['cancel'] = {'type':'boolean', 'enum':[True]}
 
 
 PARTICIPANT_TOOL = dict(name='manage_invocation_permission',
-    description='Request owner confirmation in HA to grant or revoke invocation by one group participant.',
+    description='Request owner review for one member to invoke by name or reaction in this account and chat. Supply the exact owner-authored request in that chat. In a private chat participant_jid must equal chat_jid. awaiting_owner requires approval in the HA dashboard bell. This operation cannot approve or change rules.',
     inputSchema=dict(type='object',required=['action','chat_jid','participant_jid','owner_message_id'],additionalProperties=False,
         properties=dict(action=dict(type='string',enum=['grant','revoke']),
                         owner_message_id=dict(type='string',pattern=r'^[A-Za-z0-9_-]{1,128}$'),
-                        chat_jid=dict(type='string',pattern=r'^[0-9]+(-[0-9]+)?@g\.us$'),
+                        chat_jid=dict(type='string',pattern=r'^([0-9]+(-[0-9]+)?@g\.us|[0-9]+@(lid|s\.whatsapp\.net))$'),
                         participant_jid=dict(type='string',pattern=r'^[0-9]+@(lid|s\.whatsapp\.net)$'))))
 
 
@@ -122,11 +122,10 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
             raise ValueError('Fresh invocation unavailable')
         def verify():
             with closing(approvals.accounts.connect()) as db:
-                delegated = db.execute('SELECT g.participant FROM participant_sources s '
-                    'LEFT JOIN invocation_participants g ON g.id=s.grant_id AND g.generation=s.generation AND g.chat=s.chat '
-                    'WHERE s.account=? AND s.generation=? AND s.chat=? AND s.message_id=? AND s.kind=? AND s.source_time=?',
+                delegated = db.execute('SELECT 1 FROM participant_sources '
+                    'WHERE account=? AND generation=? AND chat=? AND message_id=? AND kind=? AND source_time=?',
                     (ref,generation,chat,mid,*event[:2])).fetchone()
-                if delegated and not delegated[0]:
+                if delegated:
                     return {'verified':False}
             response = endpoint.call_tool('message_context',dict(chat_jid=chat,message_id=mid,before=0,after=0))
             request = dict(operation='verify_invocation',kind=event[0],source_seconds=event[2],
@@ -138,8 +137,6 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
                     from chat_permissions import account_role
                     with closing(approvals.accounts.connect()) as db:
                         request['include_group_name'] = account_role(db,ref,generation) in ('read','write')
-            if delegated:
-                request['participant'] = delegated[0]
             verified = archive_query(request)
             if event_ref and (verified.get('deleted') or verified.get('superseded')):
                 retire_unreserved_ref(approvals.accounts, ref, generation, event_ref)
@@ -181,26 +178,36 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
         return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value))])
 
     def call(name,args):
-        if name == PARTICIPANT_TOOL['name'] and name in endpoint.allowed_tools:
+        if name == PARTICIPANT_TOOL['name']:
             validate(args,PARTICIPANT_TOOL['inputSchema'],'participant permission')
-            group_id, person = args['chat_jid'], args['participant_jid']
-            if group_id not in scope:
-                raise ValueError('Invocation group unavailable')
-            verify_owner_request(endpoint, group_id, args['owner_message_id'])
-            group_name, person_name = group_id, person
+            chat, person = args['chat_jid'], args['participant_jid']
+            if chat not in scope:
+                raise ValueError('Invocation chat unavailable')
+            private = not chat.endswith('@g.us')
+            if private and chat != person:
+                raise ValueError('Participant must be the private chat contact')
+            verify_owner_request(endpoint, chat, args['owner_message_id'])
+            label, member_name = chat, person
             if args['action'] == 'grant':
-                if 'group_info' not in endpoint.allowed_tools:
-                    raise ValueError('Scoped group roster unavailable')
-                result = endpoint.call_tool('group_info', {'chat_jid':group_id})
-                group = result.get('structuredContent',{}).get('group',{})
-                members = [m for m in group.get('members',[]) if m.get('jid') == person]
-                if result.get('isError') or group.get('jid') != group_id or len(members) != 1:
-                    raise ValueError('Group participant unavailable')
-                group_name = group.get('name') or group_id
-                person_name = members[0].get('name') or person
-            status = approvals.accounts.request_participant(ref,generation,group_id,person,
-                                                            group_name,person_name,args['action'])
+                if private:
+                    label = archive_query(dict(operation='chat_label',jid=chat))
+                    if not label:
+                        raise ValueError('Private chat unavailable')
+                    member_name = label
+                else:
+                    if 'group_info' not in endpoint.allowed_tools:
+                        raise ValueError('Scoped group roster unavailable')
+                    result = endpoint.call_tool('group_info', {'chat_jid':chat})
+                    group = result.get('structuredContent',{}).get('group',{})
+                    members = [m for m in group.get('members',[]) if m.get('jid') == person]
+                    if result.get('isError') or group.get('jid') != chat or len(members) != 1:
+                        raise ValueError('Group participant unavailable')
+                    label = group.get('name') or chat
+                    member_name = members[0].get('name') or person
+            status = approvals.accounts.request_participant(ref,generation,chat,person,label,member_name,args['action'])
             value = dict(status=status)
+            if status == 'awaiting_owner':
+                value['instruction'] = 'Ask the owner to review this request in the HA dashboard bell or the account’s Authorized Users → Pending list.'
             return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
         if name not in (START,FINISH,PERMISSIONS):
             return endpoint.call_tool(name,args)
@@ -347,4 +354,5 @@ def bind(endpoint, profile, approvals, library, source_handlers=None):
             value = session.finish(*target,args['executor_token'],args['epoch'],args['text'],
                                    args['checkpoint_revision'],args['checkpoint'],verify,event=event[:2])
         return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
-    return AccountEndpoint(ref,endpoint.allowed_tools,lambda:[*endpoint.list_tools(),*TOOLS,PERMISSION_TOOL,PARTICIPANT_TOOL],call)
+    return AccountEndpoint(ref,endpoint.allowed_tools | {PARTICIPANT_TOOL['name']},
+                           lambda:[*endpoint.list_tools(),*TOOLS,PERMISSION_TOOL,PARTICIPANT_TOOL],call)

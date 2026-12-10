@@ -196,9 +196,12 @@ def bell(server, tr):
             WHERE state='pending' AND expires>unixepoch() AND remaining>0
         ) p JOIN accounts a ON a.ref=p.account AND a.request_key=p.generation
         WHERE a.ref NOT IN (SELECT ref FROM deleting)""").fetchone()[0]
+    people = views.authorized_rows(server,tr,inbox=True)
+    count += len(people)
     badge = f'<span class="approval-count">{count}</span>' if count else ''
     label = f'{tr("Pending chat approvals")} ({count})'
     content = panel(server,tr,pending_only=True,popup=True) if count else f'<p>{tr("No requests are waiting for your approval.")}</p>'
+    content += ''.join(people)
     return (f'<button type="button" class="open approval-bell" popovertarget="approval-inbox" title="{label}" aria-label="{label}">'
             '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">'
             '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 20a2 2 0 0 0 4 0"/></svg>'

@@ -14,6 +14,7 @@ from worker_http import WorkerConnection
 
 from concurrent.futures import ThreadPoolExecutor
 from accounts import SLOTS
+import member_picker
 import invocation_queue
 import chat_permissions
 import assignments
@@ -50,6 +51,8 @@ class Dashboard(ThreadingHTTPServer):
         self.catalog = None
         self.accounts = accounts
         self.workers = workers
+        self.member_wake_bots = frozenset()
+        self.member_review_configured = False
         self.form_token = secrets.token_urlsafe(32)
         super().__init__(address, Handler)
 
@@ -61,7 +64,7 @@ class Handler(BaseHTTPRequestHandler):
     @property
     def params(self):
         return {k:v[0][:160] for k,v in parse_qs(self.path.partition('?')[2]).items()
-                if k in ('q','list','tab','view')}
+                if k in ('q','list','tab','view','add','chat')}
 
     def tr(self, text):
         return views.HE.get(text, text) if views.language(self) == 'he' else text
@@ -85,6 +88,8 @@ class Handler(BaseHTTPRequestHandler):
                 script_nonce = script_nonce or secrets.token_urlsafe(16)
                 if route == '':
                     data = data.replace('</main>', f'<script nonce="{script_nonce}">{views.APPROVAL_REFRESH}</script></main>',1)
+                if route.startswith('setup/') and self.params.get('add') == '1':
+                    data = data.replace('</main>', f'<script nonce="{script_nonce}">{views.MEMBER_DIALOG}</script></main>',1)
                 if route == 'settings':
                     data = data.replace('</main>', f'<script nonce="{script_nonce}">{views.RESPONDER_FORM}</script></main>',1)
                 refresh = ''
@@ -351,12 +356,29 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             lists = getattr(self.server, 'signal_lists', None)
             choices = {'names':'Invocation Names','reactions':'Invocation reactions','chats':'Verified WhatsApp chat IDs'} if lists and ref in lists.base else {}
             choices['permissions'] = 'Chat permissions'
+            choices['users'] = 'Authorized Users'
             selected = self.params.get('list')
             if selected not in choices:
                 selected = next(iter(choices))
             tabs = ''.join(f'<a aria-current="{str(k == selected).lower()}" href="?list={k}">{tr(v)}</a>' for k,v in choices.items())
             content += f'<nav class="segments account-tabs" aria-label="{tr("Settings")}">{tabs}</nav>'
-            if selected == 'permissions':
+            if selected == 'users':
+                pending = self.params.get('view','pending') != 'approved'
+                nav = ''.join(f'<a aria-current="{str(active).lower()}" href="?list=users&amp;view={view}">{tr(title)}</a>'
+                              for view,title,active in [('pending','Pending',pending),('approved','Approved',not pending)])
+                cards = views.authorized_rows(self.server,tr,ref,pending)
+                with closing(self.server.accounts.connect()) as db:
+                    from assignments import RESPONDER, effective_owner
+                    default, = db.execute('SELECT mode FROM responder WHERE id=1').fetchone() or ('dot',)
+                    owner = effective_owner(db,RESPONDER,default)
+                status = ''
+                if owner not in self.server.member_wake_bots:
+                    notice = tr('Member replies are awaiting a dedicated responder connection.')
+                    status = f'<p class="note" role="status">{notice} <bdi>{"GrokBot" if owner=="grok" else "Dot"}</bdi></p>'
+                elif not self.server.member_review_configured:
+                    status = f'<p class="note" role="status">{tr("Free-text member replies are awaiting policy review setup.")}</p>'
+                content += f'<section class="panel"><h2>{tr("Authorized Users")}</h2>{status}{member_picker.picker(self.server,ref,self.params,tr)}<nav class="segments">{nav}</nav>'+(''.join(cards) or f'<p>{tr("No matches.")}</p>')+'</section>'
+            elif selected == 'permissions':
                 content += chat_permissions.account_controls(self.server,ref,tr)
                 content += chat_permissions.panel(self.server,tr,self.params.get('view'),'?list=permissions&amp;',self.params.get('q',''),account_ref=ref)
             else:
@@ -392,13 +414,16 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
 
     def do_POST(self):
         from_inbox = self.path in {f'/{action}?inbox=1' for action in (
-            'chat-access-approve-all','chat-access-approve','chat-access-decline','named-read-decline','named-read-approve-chat','named-read-approve','named-read-standing','named-read-revoke')}
+            'confirm-invoker','decline-invoker','chat-access-approve-all','chat-access-approve','chat-access-decline','named-read-decline','named-read-approve-chat','named-read-approve','named-read-standing','named-read-revoke')}
         path, _, query = self.path.partition('?')
         account_ref = parse_qs(query).get('account',[''])[0]
         view = parse_qs(query).get('view',['pending'])[0]
         account_return = None
         if account_ref in SLOTS and view in ('pending','approved') and path.startswith(('/chat-access-','/named-read-')):
             account_return = f'setup/{account_ref}?list=permissions&view={view}'
+            self.path = path
+        if account_ref in SLOTS and path in ('/confirm-invoker','/decline-invoker','/revoke-invoker') and view in ('pending','approved'):
+            account_return = f'setup/{account_ref}?list=users&view={view}'
             self.path = path
         if from_inbox:
             self.path = self.path.partition('?')[0]
@@ -407,14 +432,44 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         signals = self.path.startswith('/signals/')
         backup = self.path.startswith("/backup-delete/")
         permissions = self.path.startswith('/permissions/')
-        if not permissions and not backup and self.path not in ('/automation-assignment','/empty-queue','/account-chat-access','/responder-revoke','/responder','/accounts','/revoke-invoker','/confirm-invoker','/named-read-decline','/named-read-approve-chat','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve-all','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
+        if not permissions and not backup and self.path not in ('/member-rules','/add-invoker','/automation-assignment','/empty-queue','/account-chat-access','/responder-revoke','/responder','/accounts','/decline-invoker','/revoke-invoker','/confirm-invoker','/named-read-decline','/named-read-approve-chat','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve-all','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
             return self.reply(404, 'Unknown operation')
         try:
             size = int(self.headers.get('Content-Length', '0'))
-            limit = 32768 if self.path in ('/responder','/responder-revoke') else 2048
+            policy_form = self.path in ('/member-rules','/confirm-invoker','/add-invoker')
+            limit = 500000 if policy_form else 32768 if self.path in ('/add-invoker','/responder','/responder-revoke') else 2048
             if not 0 < size <= limit or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
                 return self.reply(400, 'Invalid account form')
-            form = parse_qs(self.rfile.read(size).decode(), strict_parsing=True, max_num_fields=4)
+            form = parse_qs(self.rfile.read(size).decode(), strict_parsing=True, keep_blank_values=policy_form, max_num_fields=8 if policy_form else 4)
+            if self.path == '/member-rules':
+                if (set(form) != {'account','grant','revision','rules','token','topics','topic_revision'} or any(len(v)!=1 for v in form.values())
+                        or not hmac.compare_digest(form['token'][0],self.server.form_token)):
+                    return self.reply(403,'Invalid rules request')
+                ref = form['account'][0]
+                self.server.accounts.save_member_rules(ref,form['grant'][0],int(form['revision'][0]),
+                                                      [r.strip() for r in form['rules'][0].splitlines() if r.strip()],
+                                                      (form['topics'][0],int(form['topic_revision'][0])))
+                self.send_response(303)
+                self.send_header('Location',f'setup/{ref}?list=users&view=approved')
+                self.end_headers()
+                return
+            if self.path == '/add-invoker':
+                if (set(form) != {'ref','generation','chat','person','revision','token','topics','rules'} or
+                        any(len(v)!=1 for v in form.values()) or not hmac.compare_digest(form['token'][0],self.server.form_token)):
+                    return self.reply(403,'Invalid approval')
+                ref,gen,chat,person = (form[k][0] for k in ('ref','generation','chat','person'))
+                if ref not in SLOTS or gen != self.server.accounts.generation(ref):
+                    return self.reply(409,'Account changed')
+                label,members = member_picker.roster(self.server,ref,chat)
+                if person not in members:
+                    return self.reply(409,'Member unavailable')
+                rules = [r.strip() for r in form['rules'][0].splitlines() if r.strip()]
+                self.server.accounts.approve_member(ref,gen,chat,person,label,members[person],
+                                                    form['topics'][0],int(form['revision'][0]),rules)
+                self.send_response(303)
+                self.send_header('Location',f'setup/{ref}?list=users&view=approved')
+                self.end_headers()
+                return
             if self.path == '/empty-queue':
                 if (set(form) != {'token','through'} or any(len(v)!=1 for v in form.values())
                         or not hmac.compare_digest(form['token'][0].encode(),self.server.form_token.encode())
@@ -503,19 +558,25 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 self.send_header('Location','./?home=1' if from_inbox else account_return or 'dot?tab=reads')
                 self.end_headers()
                 return
-            if self.path in ('/revoke-invoker','/confirm-invoker'):
-                if (set(form) != {'token','grant'} or any(len(v) != 1 for v in form.values())
+            if self.path in ('/decline-invoker','/revoke-invoker','/confirm-invoker'):
+                with_policy = self.path == '/confirm-invoker' and set(form) == {'token','grant','topics','revision','rules'}
+                if ((not with_policy and set(form) != {'token','grant'}) or any(len(v) != 1 for v in form.values())
                         or not hmac.compare_digest(form['token'][0].encode(), self.server.form_token.encode())):
                     return self.reply(403, 'Invalid revocation request')
                 if self.path == '/confirm-invoker':
                     try:
-                        self.server.accounts.confirm_participant(form['grant'][0])
-                    except ValueError:
-                        return self.reply(409, 'Request expired')
+                        policy = (form['topics'][0],int(form['revision'][0]),
+                                  [r.strip() for r in form['rules'][0].splitlines() if r.strip()]) if with_policy else None
+                        member_picker.confirm_request(self.server,form['grant'][0],policy)
+                    except (OSError,ValueError,RuntimeError,subprocess.SubprocessError):
+                        return self.reply(409, 'Check the current member, request and rules before approving.')
+                elif self.path == '/decline-invoker':
+                    with closing(self.server.accounts.connect()) as db, db:
+                        db.execute('DELETE FROM invocation_permission_requests WHERE id=?',(form['grant'][0],))
                 else:
                     self.server.accounts.revoke_participant(form['grant'][0])
                 self.send_response(303)
-                self.send_header('Location', 'dot?tab=invokers')
+                self.send_header('Location', './?home=1' if from_inbox else account_return or 'dot?tab=invokers')
                 self.end_headers()
                 return
             if permissions:

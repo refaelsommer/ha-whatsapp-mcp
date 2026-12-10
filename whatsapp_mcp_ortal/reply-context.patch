@@ -176,7 +176,7 @@
 -    _ = conn.SetWriteDeadline(time.Now().Add(50*time.Millisecond))
 -    _, _ = conn.Write([]byte(jid))
 +	path := os.Getenv("HA_DOT_EVENT_SOCKET")
-+	if path == "" || !(strings.HasSuffix(jid, "@s.whatsapp.net") || strings.HasSuffix(jid, "@g.us")) {
++	if path == "" || !(strings.HasSuffix(jid, "@s.whatsapp.net") || strings.HasSuffix(jid, "@g.us") || strings.HasSuffix(jid, "@lid")) {
 +		return
 +	}
 +	conn, err := net.DialTimeout("unixgram", path, 50*time.Millisecond)

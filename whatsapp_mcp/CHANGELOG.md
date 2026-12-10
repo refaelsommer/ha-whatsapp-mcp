@@ -1,3 +1,7 @@
+## 0.0.164
+
+Send the same explicit owner-rule precedence instruction with webhook and reference-based member requests.
+
 ## 0.0.163
 
 Authorized member invocations use the account’s existing signed status reactions: 👀 on admission, 🤔 on preparation, and ✅ after a confirmed reply (including a policy refusal).

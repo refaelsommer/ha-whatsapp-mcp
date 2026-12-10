@@ -2,6 +2,7 @@
 import json
 from http.client import HTTPSConnection
 from member_review import SYSTEM
+from member_responder import MEMBER_PRECEDENCE
 
 
 class GrokMember:
@@ -15,7 +16,7 @@ class GrokMember:
             data['proposed_reply'] = answer
         rules = {k:policy[k] for k in ('allowed_topics','member_rules')}
         body = {'model':self.model, 'messages':[
-            {'role':'system','content':instruction+'\nOwner policy: '+json.dumps(rules,ensure_ascii=False)},
+            {'role':'system','content':MEMBER_PRECEDENCE+'\n'+instruction+'\nOwner policy: '+json.dumps(rules,ensure_ascii=False)},
             {'role':'user','content':json.dumps(data,ensure_ascii=False)}],
             'response_format':{'type':'json_object'}}
         conn = HTTPSConnection('api.x.ai',timeout=45)

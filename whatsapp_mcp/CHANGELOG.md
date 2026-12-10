@@ -1,3 +1,7 @@
+## 0.0.154
+
+Both Drive begin APIs preserve spaces and parentheses in ZIP filenames with MIME type `application/zip`.
+
 ## 0.0.153
 
 Drive transfers preserve spaces and parentheses in PDF, text, CSV, DOCX, XLSX and PPTX display names. The direct and approved-chat tools use the same document checks.

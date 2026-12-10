@@ -31,7 +31,7 @@ class MemberReview:
         self.host,self.port,self.model = str(address),config['port'],model
 
     def __call__(self, policy, source, answer):
-        instructions = dict(allowed_topics=policy['allowed_topics'],member_rules=policy['member_rules'])
+        instructions = dict(default_rules=policy.get('default_rules',[]),allowed_topics=policy['allowed_topics'],member_rules=policy['member_rules'])
         prompt = json.dumps(dict(question=source,proposed_reply=answer),ensure_ascii=False)
         messages = [dict(role='system',content=SYSTEM+'\nOwner policy: '+json.dumps(instructions,ensure_ascii=False)),
                     dict(role='user',content=prompt)]

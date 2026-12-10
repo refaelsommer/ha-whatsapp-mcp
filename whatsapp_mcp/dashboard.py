@@ -88,7 +88,7 @@ class Handler(BaseHTTPRequestHandler):
                 script_nonce = script_nonce or secrets.token_urlsafe(16)
                 if route == '':
                     data = data.replace('</main>', f'<script nonce="{script_nonce}">{views.APPROVAL_REFRESH}</script></main>',1)
-                if route.startswith('setup/') and self.params.get('add') == '1':
+                if 'data-editor' in data or 'data-popup' in data or (route.startswith('setup/') and self.params.get('add') == '1'):
                     data = data.replace('</main>', f'<script nonce="{script_nonce}">{views.MEMBER_DIALOG}</script></main>',1)
                 if route == 'settings':
                     data = data.replace('</main>', f'<script nonce="{script_nonce}">{views.RESPONDER_FORM}</script></main>',1)
@@ -452,22 +452,32 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         signals = self.path.startswith('/signals/')
         backup = self.path.startswith("/backup-delete/")
         permissions = self.path.startswith('/permissions/')
-        if not permissions and not backup and self.path not in ('/member-rules','/add-invoker','/automation-assignment','/empty-queue','/account-chat-access','/responder-revoke','/responder','/accounts','/decline-invoker','/revoke-invoker','/confirm-invoker','/named-read-decline','/named-read-approve-chat','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve-all','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
+        if not permissions and not backup and self.path not in ('/member-defaults','/member-rules','/add-invoker','/automation-assignment','/empty-queue','/account-chat-access','/responder-revoke','/responder','/accounts','/decline-invoker','/revoke-invoker','/confirm-invoker','/named-read-decline','/named-read-approve-chat','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve-all','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
             return self.reply(404, 'Unknown operation')
         try:
             size = int(self.headers.get('Content-Length', '0'))
-            policy_form = self.path in ('/member-rules','/confirm-invoker','/add-invoker')
+            policy_form = self.path in ('/member-defaults','/member-rules','/confirm-invoker','/add-invoker')
             limit = 500000 if policy_form else 32768 if self.path in ('/add-invoker','/responder','/responder-revoke') else 2048
             if not 0 < size <= limit or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
                 return self.reply(400, 'Invalid account form')
             form = parse_qs(self.rfile.read(size).decode(), strict_parsing=True, keep_blank_values=policy_form, max_num_fields=8 if policy_form else 4)
+            from member_policy import decode
+            if self.path == '/member-defaults':
+                if set(form)!={'account','generation','default_revision','rules','token'} or any(len(v)!=1 for v in form.values()) or not hmac.compare_digest(form['token'][0],self.server.form_token):
+                    return self.reply(403,'Invalid defaults request')
+                ref=form['account'][0]
+                self.server.accounts.save_defaults(ref,form['generation'][0],int(form['default_revision'][0]),decode(form))
+                self.send_response(303)
+                self.send_header('Location',f'setup/{ref}?list=users&view=approved')
+                self.end_headers()
+                return
             if self.path == '/member-rules':
                 if (set(form) != {'account','grant','revision','rules','token','topics','topic_revision'} or any(len(v)!=1 for v in form.values())
                         or not hmac.compare_digest(form['token'][0],self.server.form_token)):
                     return self.reply(403,'Invalid rules request')
                 ref = form['account'][0]
                 self.server.accounts.save_member_rules(ref,form['grant'][0],int(form['revision'][0]),
-                                                      [r.strip() for r in form['rules'][0].splitlines() if r.strip()],
+                                                      decode(form),
                                                       (form['topics'][0],int(form['topic_revision'][0])))
                 self.send_response(303)
                 self.send_header('Location',f'setup/{ref}?list=users&view=approved')
@@ -483,7 +493,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 label,members = member_picker.roster(self.server,ref,chat)
                 if person not in members:
                     return self.reply(409,'Member unavailable')
-                rules = [r.strip() for r in form['rules'][0].splitlines() if r.strip()]
+                rules = decode(form)
                 self.server.accounts.approve_member(ref,gen,chat,person,label,members[person],
                                                     form['topics'][0],int(form['revision'][0]),rules)
                 self.send_response(303)
@@ -586,7 +596,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 if self.path == '/confirm-invoker':
                     try:
                         policy = (form['topics'][0],int(form['revision'][0]),
-                                  [r.strip() for r in form['rules'][0].splitlines() if r.strip()]) if with_policy else None
+                                  decode(form)) if with_policy else None
                         member_picker.confirm_request(self.server,form['grant'][0],policy)
                     except (OSError,ValueError,RuntimeError,subprocess.SubprocessError):
                         return self.reply(409, 'Check the current member, request and rules before approving.')

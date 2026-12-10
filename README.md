@@ -425,3 +425,5 @@ Account dashboards also support [invocation reactions](docs/dot-operating-guide.
 Settings → **Automation assignments** shows which WhatsApp jobs follow the default responder and which stay pinned to Dot or GrokBot. See [ownership and handoff](docs/dot-automation-library.md#automation-assignments).
 
 [Authorized Users](docs/authorized-users.md) describes the candidate dashboard and member invocation API, including rules, revocation and deployment requirements.
+
+Authorized Users → Default Rules manages the selected account’s member defaults. View rules shows defaults and the full individual list. Edit rules changes only that grant. Existing group topics and individual restrictions appear together in the editor. Saving new defaults expires pending and preparing member invocations on that account. Authorization, source verification and origin-only reply checks remain server-enforced.

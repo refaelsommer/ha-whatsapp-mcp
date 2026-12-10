@@ -1,3 +1,7 @@
+## 0.0.166
+
+Compact authorized member rows, full policy dialogs, per-account default rules and a single editable list per member.
+
 ## 0.0.165
 
 Explicit default denial of member configuration changes.

@@ -1,3 +1,4 @@
+from member_policy import FLAT, SCOPE, defaults
 """Persistent account registry for the single-app candidate."""
 from contextlib import closing
 from pathlib import Path
@@ -55,6 +56,8 @@ class Accounts:
                 chat TEXT NOT NULL, topics TEXT NOT NULL, revision INTEGER NOT NULL,
                 PRIMARY KEY(generation,chat))""")
 
+            db.execute('CREATE TABLE IF NOT EXISTS member_defaults (generation TEXT PRIMARY KEY REFERENCES accounts(request_key) ON DELETE CASCADE, revision INTEGER NOT NULL,rules TEXT NOT NULL)')
+            db.execute('CREATE TABLE IF NOT EXISTS flat_member_grants (grant_id TEXT PRIMARY KEY REFERENCES invocation_participants(id) ON DELETE CASCADE)')
             db.execute("""CREATE TABLE IF NOT EXISTS invocation_member_rules (
                 grant_id TEXT PRIMARY KEY REFERENCES invocation_participants(id) ON DELETE CASCADE,
                 revision INTEGER NOT NULL, rules TEXT NOT NULL)""")
@@ -117,6 +120,10 @@ class Accounts:
                              (generation,chat)).fetchone()
         if (current[0] if current else 0) != previous:
             raise ValueError('Topic policy changed')
+        if topics == FLAT:
+            if current:
+                return previous
+            topics = SCOPE
         if current and current[1] == topics:
             return previous
         db.execute('INSERT OR REPLACE INTO invocation_topics VALUES(?,?,?,?)',
@@ -124,15 +131,28 @@ class Accounts:
         return previous+1
 
     @staticmethod
-    def _encode_rules(rules):
+    def _encode_rules(rules, flat=False):
         import json
-        if (not isinstance(rules,list) or len(rules)>32 or
-                any(not isinstance(rule,str) or not 1<=len(rule.strip())<=1000 for rule in rules)):
+        if (not isinstance(rules,list) or len(rules)>(33 if flat else 32) or
+                any(not isinstance(rule,str) or not 1<=len(rule.strip())<=(2000 if flat else 1000) for rule in rules)):
             raise ValueError('Invalid member rules')
         return json.dumps([r.strip() for r in rules],ensure_ascii=False)
 
-    def save_member_rules(self, ref, grant_id, previous, rules, topic_edit=None):
+    def save_defaults(self,ref,generation,previous,rules):
         encoded = self._encode_rules(rules)
+        with closing(self.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            if db.execute('SELECT request_key FROM accounts WHERE ref=? AND ref NOT IN (SELECT ref FROM deleting)',(ref,)).fetchone() != (generation,):
+                raise ValueError('Account changed')
+            rev,old = defaults(db,generation)
+            if previous != rev:
+                raise ValueError('Default rules changed')
+            if old != rules:
+                db.execute('INSERT OR REPLACE INTO member_defaults VALUES(?,?,?)',(generation,rev+1,encoded))
+                db.execute("UPDATE member_invocations SET expires=0 WHERE generation=? AND state IN ('pending','preparing')",(generation,))
+
+    def save_member_rules(self, ref, grant_id, previous, rules, topic_edit=None):
+        encoded = self._encode_rules(rules,flat=bool(topic_edit and topic_edit[0]==FLAT))
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
             row = db.execute("""SELECT coalesce(r.revision,0),coalesce(r.rules,'[]'),p.generation,p.chat
@@ -143,7 +163,8 @@ class Accounts:
                 raise ValueError('Authorization changed')
             if topic_edit is not None:
                 self._save_topics(db,ref,row[2],row[3],*topic_edit)
-            if encoded != row[1]:
+            flattened = topic_edit and topic_edit[0]==FLAT and db.execute('INSERT OR IGNORE INTO flat_member_grants VALUES(?)',(grant_id,)).rowcount
+            if flattened or encoded != row[1]:
                 db.execute('INSERT OR REPLACE INTO invocation_member_rules VALUES(?,?,?)',
                            (grant_id,previous+1,encoded))
 
@@ -163,10 +184,12 @@ class Accounts:
                         action,existing[0] if existing else None))
             return 'awaiting_owner'
 
-    def _grant_member(self, db, identity, rules):
+    def _grant_member(self, db, identity, rules, flat=False):
         grant = secrets.token_hex(16)
         db.execute('INSERT INTO invocation_participants VALUES (?,?,?,?,?,?,unixepoch())',(grant,*identity))
-        encoded = self._encode_rules(rules)
+        encoded = self._encode_rules(rules,flat=flat)
+        if flat:
+            db.execute('INSERT INTO flat_member_grants VALUES(?)',(grant,))
         if rules:
             db.execute('INSERT INTO invocation_member_rules VALUES(?,1,?)',(grant,encoded))
         db.execute('DELETE FROM invocation_permission_requests WHERE generation=? AND chat=? AND participant=?',identity[:3])
@@ -179,7 +202,7 @@ class Accounts:
             if db.execute('SELECT 1 FROM invocation_participants WHERE generation=? AND chat=? AND participant=?',
                           (generation,chat,participant)).fetchone():
                 raise ValueError('Member already approved')
-            return self._grant_member(db,(generation,chat,participant,group_name,participant_name),rules)
+            return self._grant_member(db,(generation,chat,participant,group_name,participant_name),rules,topics==FLAT)
 
     def confirm_participant(self, request, policy=None, require_review=False):
         with closing(self.connect()) as db, db:
@@ -199,7 +222,7 @@ class Accounts:
                     rules = []
                 if not db.execute('SELECT 1 FROM invocation_topics WHERE generation=? AND chat=?',row[:2]).fetchone():
                     raise ValueError('Set allowed topics before approval')
-                return self._grant_member(db,row[:5],rules)
+                return self._grant_member(db,row[:5],rules,policy is not None and topics==FLAT)
             else:
                 db.execute('DELETE FROM invocation_participants WHERE id=?',(row[6],))
             db.execute('DELETE FROM invocation_permission_requests WHERE generation=? AND chat=? AND participant=?',row[:3])

@@ -9,6 +9,7 @@ import json
 HE = {
     'Member replies are awaiting a dedicated responder connection.':'מענה למשתמשים מורשים ממתין לחיבור ייעודי של העוזר.',
     'Free-text member replies are awaiting policy review setup.':'מענה חופשי למשתמשים מורשים ממתין להגדרת בדיקת הכללים.',
+    'Allowed rules/topics':'כללים ונושאים מותרים','Default Rules':'כללי ברירת מחדל','Add rule':'הוספת כלל','Rule':'כלל','Delete this rule?':'למחוק את הכלל?','View rules':'הצגת כללים',
     'Member rules':'כללים למשתמש','One rule per line':'כלל אחד בכל שורה','Edit rules':'עריכת כללים','Save rules':'שמירת כללים','Authorize a user':'אישור משתמש','Allowed topics':'נושאים מותרים','Member':'חבר בקבוצה','Search chats':'חיפוש צ׳אטים','Chat or roster unavailable.':'הצ׳אט או רשימת החברים אינם זמינים.','Set allowed topics':'הגדרת נושאים מותרים','Authorized Users':'משתמשים מורשים','Private chat':'צ׳אט פרטי','Group':'קבוצה',
     'Grant read access to all chats':'מתן הרשאת קריאה לכל הצ׳אטים',
     'Grant read and write access to all chats':'מתן הרשאת קריאה וכתיבה לכל הצ׳אטים',
@@ -199,17 +200,19 @@ def authorized_rows(server, tr, ref=None, pending=True, inbox=False, root=False,
             forms.append(f'<form method="post" action="{prefix}{route}{target}">{hidden}{fields}'
                          f'<button>{tr(title)}</button></form>')
         rules = json.loads(encoded)
-        rule_summary = ('<ol>'+''.join(f'<li dir="auto">{escape(rule)}</li>' for rule in rules)+'</ol>') if rules else ''
-        editor = ''
-        if not pending:
-            editor = (f'<details><summary>{tr("Edit rules")}</summary><form method="post" action="{prefix}member-rules">'
-                      f'<input type="hidden" name="account" value="{account}"><input type="hidden" name="grant" value="{escape(key,quote=True)}">'
-                      f'<input type="hidden" name="revision" value="{rule_revision}"><input type="hidden" name="token" value="{escape(server.form_token,quote=True)}">'
-                      f'<input type="hidden" name="topic_revision" value="{revision or 0}">{policy_fields(topics or "",tr,rules)}'
-                      f'<button>{tr("Save rules")}</button></form></details>')
         context = tr('Group')+' · '+escape(chat) if jid.endswith('@g.us') else tr('Private chat')
-        cards.append(f'<article class="panel"><h3 dir="auto">{escape(person)}</h3><p>{context} · {escape(label)}</p><p>{tr("Allowed topics")} · {policy}</p>{rule_summary}{editor}'
-                     + ''.join(forms)+'</article>')
+        if pending:
+            cards.append(f'<article class="panel"><strong dir="auto">{escape(person)}</strong><p>{context} · {escape(label)}</p>'+''.join(forms)+'</article>')
+            continue
+        from member_policy import cells, defaults, editor, hidden as field, popup, FLAT, SCOPE
+        with closing(server.accounts.connect()) as db:
+            generation,flat=db.execute('SELECT generation,id IN (SELECT grant_id FROM flat_member_grants) FROM invocation_participants WHERE id=?',(key,)).fetchone()
+            _,base=defaults(db,generation)
+        items=([topics] if topics and topics!=SCOPE and not flat else [])+rules
+        view=popup('view-'+key,tr('View rules'),f'<h4>{tr("Default Rules")}</h4>'+cells(base)+f'<h4>{tr("Allowed rules/topics")}</h4>'+cells(items),tr)
+        fields=hidden+field('topics',FLAT)+field('account',account)+field('revision',rule_revision)+field('topic_revision',revision or 0)
+        edit=popup('edit-'+key,tr('Edit rules'),f'<form method="post" action="{prefix}member-rules">'+fields+editor(items,tr)+f'<button>{tr("Save rules")}</button></form>'+''.join(forms),tr)
+        cards.append(f'<article class="member-row"><div><strong dir="auto">{escape(person)}</strong><small>{context} · {escape(label)}</small></div><div class="member-actions">{view}{edit}</div></article>')
     return cards
 
 
@@ -344,8 +347,30 @@ document.addEventListener('submit', async event => {
 
 # Refresh the global badge while the dashboard is visible and the list on open.
 MEMBER_DIALOG = """
-const memberDialog = document.querySelector('dialog.member-dialog');
-if (memberDialog) {
+document.addEventListener('click', e => {
+  const b=e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.popup) document.getElementById(b.dataset.popup)?.showModal();
+  if (b.hasAttribute('data-dismiss')) b.closest('dialog').close();
+  const box=b.closest('[data-editor]');
+  if (!box) return;
+  if (b.hasAttribute('data-add')) {
+    const items=box.querySelector('[data-items]');
+    items.append(box.querySelector('template').content.cloneNode(true));
+    items.lastElementChild.querySelector('textarea').focus();
+  }
+  if (b.hasAttribute('data-edit')) {
+    const input=b.closest('.rule-cell').querySelector('textarea');
+    input.readOnly=false; input.focus();
+  }
+  if (b.hasAttribute('data-remove') && confirm(box.dataset.confirm)) b.closest('.rule-cell').remove();
+});
+document.addEventListener('submit', e => {
+  const box=e.target.querySelector('[data-editor]');
+  if(box) box.querySelector('[name=rules]').value=JSON.stringify(Array.from(box.querySelectorAll('[data-items] textarea'), t=>t.value.trim()));
+});
+const memberDialog = document.querySelector('dialog.member-dialog:not(.rule-dialog)');
+if (memberDialog && !memberDialog.classList.contains('rule-dialog')) {
   memberDialog.showModal();
   memberDialog.addEventListener('cancel', () => {
     location.assign(memberDialog.querySelector('[data-close]').href);

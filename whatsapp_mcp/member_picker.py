@@ -63,13 +63,19 @@ def confirm_request(server, request, policy):
 
 
 def policy_fields(topics, tr, rules=()):
-    lines = escape(chr(10).join(rules))
-    return (f'<label>{tr("Allowed topics")}<textarea required name="topics" maxlength="2000" dir="auto">{escape(topics)}</textarea></label>'
-            f'<label>{tr("Member rules")} · {tr("One rule per line")}<textarea name="rules" rows="3" dir="auto">{lines}</textarea></label>')
+    from member_policy import editor, hidden, FLAT, SCOPE
+    return hidden('topics',FLAT)+editor(([topics] if topics and topics!=SCOPE else [])+list(rules),tr)
 
 
 def picker(server,ref,params,tr):
     link = '<a class="open" href="?list=users&amp;add=1">＋ '+tr('Add')+'</a>'
+    from member_policy import defaults, editor, hidden, popup
+    generation = server.accounts.generation(ref)
+    with closing(server.accounts.connect()) as db:
+        rev,items = defaults(db,generation)
+    fields = ''.join(hidden(k,v) for k,v in dict(account=ref,generation=generation,default_revision=rev,token=server.form_token).items())
+    link = '<div class="member-actions">'+link+popup('member-defaults',tr('Default Rules'),
+        '<form method="post" action="../member-defaults">'+fields+editor(items,tr)+f'<button>{tr("Save rules")}</button></form>',tr)+'</div>'
     if params.get('add') != '1':
         return link
     chat = params.get('chat','')

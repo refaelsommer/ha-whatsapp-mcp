@@ -213,7 +213,9 @@ class RulesTests(unittest.TestCase):
                                                        allow_send=True,recipient_allowed=True))
                 return dict(structuredContent=dict(id='receipt',chat_jid=chat,from_me=True))
             endpoint.call_tool.side_effect = transport
-            bot = MemberResponder(accounts,'dot',catalog=SimpleNamespace(endpoints={ref:endpoint}),source_reader=source_reader)
+            status_provider = Mock()
+            bot = MemberResponder(accounts,'dot',catalog=SimpleNamespace(endpoints={ref:endpoint},
+                                  invocation_providers={ref:status_provider}),source_reader=source_reader)
             with self.assertRaises(ValueError):
                 bot.call_tool('member_invocation_finish',dict(args,policy_token='0'*64,decision='decline'))
             def read():
@@ -251,6 +253,7 @@ class RulesTests(unittest.TestCase):
                 bot.call_tool('member_invocation_finish',dict(args,policy_token=current['policy_token'],
                               decision='decline',text='Private text hidden in a refusal'))
             old_proof = read()['policy_token']
+            status_provider.reaction.assert_called_once_with(chat,'m','🤔')
             with closing(accounts.connect()) as db, db:
                 db.execute("INSERT INTO responder(id,mode,url,secret) VALUES(1,'grok','fixture','key')")
             self.assertEqual(next_wake(accounts,{},shared={'grok':{}}),('grok',event,ref,('fixture','key')))
@@ -279,6 +282,7 @@ class RulesTests(unittest.TestCase):
             result = bot.call_tool('member_invocation_finish',dict(args,policy_token=last['policy_token'],
                                    decision='answer',text='The published date is Friday.'))
             self.assertEqual(result['structuredContent']['receipt'],'receipt')
+            status_provider.reaction.assert_called_with(chat,'m','✅')
             policy,source,text = verified.call_args.args
             self.assertEqual((policy['member_rules'],source,text),(['Only public dates'],question[0],'The published date is Friday.'))
             self.assertEqual(endpoint.call_tool.call_args.args,('send_message',

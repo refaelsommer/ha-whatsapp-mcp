@@ -167,3 +167,5 @@ Assignments are grouped under **Dot** and **GrokBot**. Each default-following ro
 The direct WhatsApp reply automation can follow the default or be pinned to Dot or GrokBot. The assignments table displays it as מענה לפניות ישירות בוואטסאפ.
 
 List and status screens provide an icon-only Refresh control opposite Back. The accounts list places Refresh above search. Settings has Back only.
+
+An assistant with the account's full Drive transfer tools can call `person_a__drive_cancel({"job":"<job ID from drive_begin>"})` (or the Person B equivalent) when the user cancels an uncommitted transfer. It deletes that job's private staged object. Success is `drive_state=cancelled_deleted` with an empty receipt. On an uncertain result, check `drive_status` for the same job. An already committed transfer is ineligible.

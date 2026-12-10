@@ -254,6 +254,10 @@ def configured_catalog(routes, profiles=None, approvals=None, library=None, sign
             if signal_lists is None or 'url' in route:
                 raise ValueError('Invocation name discovery requires a native account')
             endpoint = signal_lists.bind_discovery(endpoint, profiles[endpoint.ref].get('signal'))
+        if 'url' not in route and approvals is not None:
+            import drive_admin
+            if drive_admin.REQUIRED <= endpoint.allowed_tools:
+                endpoint = drive_admin.bind(endpoint, approvals.accounts)
         endpoints.append(endpoint)
     return CloudCatalog(endpoints, approvals.accounts if approvals else None,
                         [r['ref'] for r in routes if 'url' not in r])

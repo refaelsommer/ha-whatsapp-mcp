@@ -347,6 +347,10 @@ class HostedCatalog(unittest.TestCase):
         if ref=='person-a':
             call('drive_report_upload',job=JOB,acknowledged_bytes=12)
         call('drive_commit',job=JOB)
+        if '_on_' not in prefix:
+            with patch('drive_admin.cancel',return_value=dict(job=JOB,drive_state='cancelled_deleted',receipt=None)) as cancel:
+                self.assertEqual(call('drive_cancel',job=JOB)['drive_state'],'cancelled_deleted')
+                cancel.assert_called_once_with(ref,JOB)
 
 
 if __name__ == '__main__':

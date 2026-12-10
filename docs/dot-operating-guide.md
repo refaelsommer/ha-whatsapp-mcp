@@ -1379,3 +1379,5 @@ Read [automation assignments](dot-automation-library.md#automation-assignments) 
 ### Cancel an uncommitted Drive upload
 
 An HA administrator can call `hassio.addon_stdin` for the WhatsApp MCP app with JSON input containing `operation: drive_cancel`, the account reference and the exact job ID. Cancellation fences commit and releases the receiving job. It closes the upload session, deletes only the verified staging object, and checks that Google returns 404. Read the account's `drive_status` and confirm `cancelled_deleted` with an empty receipt. If cleanup is pending, repeat the cancellation for that same job. A committed job is ineligible. Preserve the replacement request key.
+
+An assistant with the account's full Drive transfer tools can call `person_a__drive_cancel({"job":"<job ID from drive_begin>"})` (or the Person B equivalent) when the user cancels an uncommitted transfer. It deletes that job's private staged object. Success is `drive_state=cancelled_deleted` with an empty receipt. On an uncertain result, check `drive_status` for the same job. An already committed transfer is ineligible.

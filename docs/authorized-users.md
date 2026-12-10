@@ -61,7 +61,6 @@ In 0.0.159 a configured member credential enables delivery through the selected 
 
 For stateless Grok member execution (0.0.160), set the masked HA app option `member_xai_key` and a text model available to that xAI account in `member_xai_model`. HA sends the current question, chat topics and member rules to xAI without tools or conversation history. A second fresh request checks a proposed answer. HA rechecks the grant before origin-bound dispatch. Owner invocations still use the hosted webhook. Dot uses its Slack member marker and requires an isolated receiver and reviewer. Hosted acceptance is pending.
 
-Hosted Grok pilot: set `member_grok_webhook_grant` to the single approved grant being trialled. HA sends the verified source, member name, group reference, current topics and rules, event reference and private policy token over the existing authenticated Grok webhook. Use the existing production connector’s `member_invocation_finish` with that event and policy token. Do not call owner start or read personal tools. Grok evaluates topic scope by instruction; HA enforces grant, message and destination. No xAI key is required. Other member grants are outside this pilot.
 
 Authorized member invocations use the account’s existing signed status reactions: 👀 on admission, 🤔 on preparation, and ✅ after a confirmed reply (including a policy refusal).
 
@@ -75,4 +74,4 @@ A member invocation with a WhatsApp reply includes reply_to in the rules respons
 
 For explicitly authorized member media and polls, use the existing account delivery tools in the originating chat before text finish. Refresh member rules before dispatch and use the latest policy token. Confirm only with a receipt. Existing account-level tools enforce their own grants; the hosted responder checks the member’s rules and destination.
 
-Ingress member status accepts an optional exact message_id and returns its event_ref. With an existing hosted pilot, member_grok_webhook_event admits one additional exact reference through the normal pending, freshness, assignment, membership and policy checks. It does not reset events or enable another grant.
+Hosted Grok now selects fresh invocations for every current dashboard member grant. The former single-grant and one-event options only preserve existing work during migration; they are no longer runtime allowlists. Account, chat, sender, roster, policy revision, expiry and responder assignment still apply. A new grant requires no webhook edits or restarts. The bot should evaluate each verified event using its attached rules, without a saved list of pilot groups.

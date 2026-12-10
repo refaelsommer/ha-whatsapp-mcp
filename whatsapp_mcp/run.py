@@ -131,10 +131,13 @@ def main():
         shared_members = {bot: {ref: profile.get('signal',{})
                                 for ref,profile in profiles.items()} for bot in member_credentials}
         hosted = None
-        if options.get('member_grok_webhook_grant') and (root/'grok-runtime.sha256').exists():
+        dedicated_grok = 'grok' in member_credentials or (options.get('member_xai_key') and options.get('member_xai_model'))
+        if (root/'grok-runtime.sha256').exists() and (options.get('member_grok_webhook_grant') or not dedicated_grok):
+            from member_wakes import start_dashboard_routing
+            start_dashboard_routing(accounts,options.get('member_grok_webhook_grant'),options.get('member_grok_webhook_event'))
             from member_responder import MemberResponder
             # In hosted mode the bot judges answer scope; HA still fences source and destination.
-            hosted = MemberResponder(accounts,'grok',catalog,partial(archive,server),lambda policy,source,text: True,grant=options['member_grok_webhook_grant'],extra_event=options.get('member_grok_webhook_event'))
+            hosted = MemberResponder(accounts,'grok',catalog,partial(archive,server),lambda policy,source,text: True)
             shared_members['grok'] = {}
         local_grok = None
         if not hosted and options.get('member_xai_key') and options.get('member_xai_model'):

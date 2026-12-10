@@ -1,3 +1,7 @@
+## 0.0.170
+
+Hosted Grok now selects fresh invocations for every current dashboard member grant. The former single-grant and one-event options only preserve existing work during migration; they are no longer runtime allowlists. Account, chat, sender, roster, policy revision, expiry and responder assignment still apply. A new grant requires no webhook edits or restarts. The bot should evaluate each verified event using its attached rules, without a saved list of pilot groups.
+
 ## 0.0.169
 
 Ingress member status accepts an optional exact message_id and returns its event_ref. With an existing hosted pilot, member_grok_webhook_event admits one additional exact reference through the normal pending, freshness, assignment, membership and policy checks. It does not reset events or enable another grant.

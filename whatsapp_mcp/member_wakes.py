@@ -31,7 +31,17 @@ def configure(routes, credentials, personal_webhooks=()):
     return result
 
 
-def next_wake(accounts,routes,shared=None,local_grok=False,grant=None,extra_event=None):
+def start_dashboard_routing(accounts, previous_grant, previous_event):
+    """Keep the newly admitted grants' pre-cutover backlog out of the webhook."""
+    with closing(accounts.connect()) as db, db:
+        db.execute('BEGIN IMMEDIATE')
+        db.execute('CREATE TABLE IF NOT EXISTS member_routing_migrations (name TEXT PRIMARY KEY)')
+        if db.execute("INSERT OR IGNORE INTO member_routing_migrations VALUES('dashboard-grants')").rowcount:
+            db.execute("""UPDATE member_invocations SET expires=0 WHERE state='pending'
+                AND grant_id IS NOT ? AND ref IS NOT ?""",(previous_grant,previous_event))
+
+
+def next_wake(accounts,routes,shared=None,local_grok=False):
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
         default,personal_url = db.execute('SELECT mode,url FROM responder WHERE id=1').fetchone() or ('dot','')
@@ -47,7 +57,7 @@ def next_wake(accounts,routes,shared=None,local_grok=False,grant=None,extra_even
             LEFT JOIN invocation_member_rules r ON r.grant_id=p.id
             JOIN accounts a ON a.request_key=i.generation WHERE a.ref NOT IN (SELECT ref FROM deleting)
             AND coalesce(r.revision,0)=i.rule_revision AND i.state='pending' AND i.expires>unixepoch()
-            AND (? IS NULL OR i.grant_id=? OR i.ref=? OR ?<>'grok') AND (i.next_wake<=unixepoch() OR i.wake_bot<>?) ORDER BY i.rowid LIMIT 1""",(grant,grant,extra_event,bot,bot)).fetchone()
+            AND (i.next_wake<=unixepoch() OR i.wake_bot<>?) ORDER BY i.rowid LIMIT 1""",(bot,)).fetchone()
         if not event:
             return None
         if shared_delivery and not local:
@@ -69,7 +79,7 @@ def next_wake(accounts,routes,shared=None,local_grok=False,grant=None,extra_even
 def publish(accounts,routes,stop,shared=None,local_grok=None,hosted=None):
     while not stop.is_set():
         try:
-            item = next_wake(accounts,routes,shared,local_grok is not None,hosted.grant if hosted else None,hosted.extra_event if hosted else None)
+            item = next_wake(accounts,routes,shared,local_grok is not None)
             if item and len(item)==1:
                 local_grok(item[0])
             elif item and len(item)==4:

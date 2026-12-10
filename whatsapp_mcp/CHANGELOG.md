@@ -1,3 +1,7 @@
+## 0.0.158
+
+Admin ingress can inspect the latest retained invocation for one approved member. See the Authorized Users guide.
+
 ## 0.0.157
 
 Add account-local Authorized Users with chat and member selection, approval from the bell, revocation, shared topics and individual rules. Name and emoji invocations from approved members use a separately configured, restricted responder. Free-text replies require policy review. Existing owner responders retain their own routes.

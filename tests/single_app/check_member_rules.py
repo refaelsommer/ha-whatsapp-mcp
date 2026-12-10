@@ -10,6 +10,30 @@ from member_responder import MemberResponder
 
 
 class RulesTests(unittest.TestCase):
+    def test_status_reports_only_exact_account_and_grant(self):
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from dashboard import Handler
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            ref = accounts.add('Account','generation')
+            grant = accounts.approve_member(ref,'generation','111@g.us','22@lid','Team','Member','Announcements',0,[])
+            handler = object.__new__(Handler)
+            handler.server = SimpleNamespace(accounts=accounts)
+            handler.reply = Mock(side_effect=lambda status, data, mime: (status,data))
+            def status(account):
+                handler.path = f'/member-invocation-status?account={account}&grant={grant}'
+                return handler.do_GET()
+            self.assertEqual(json.loads(status(ref)[1]), {'latest':None})
+            with closing(accounts.connect()) as db, db:
+                db.execute("""INSERT INTO member_invocations(ref,generation,chat,participant,grant_id,
+                    topic_revision,message,kind,source_time,expires) VALUES('opaque','generation',
+                    '111@g.us','22@lid',?,1,'message','new','2026-01-01T12:00:00Z',1)""",(grant,))
+            self.assertEqual(json.loads(status(ref)[1])['latest'],dict(trigger='new',
+                source_time='2026-01-01T12:00:00Z',state='pending',expired=True,wake_selected=False,has_receipt=False))
+            self.assertEqual(status('person-b')[0],404)
+
     def test_member_picker_excludes_both_owner_addresses(self):
         import sqlite3
         from types import SimpleNamespace

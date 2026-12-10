@@ -41,3 +41,12 @@ event. After its rules have been read, the periodic wake stops. A member bearer
 exposes only rules, context and finish tools. Configure the Grok member connector on the
 existing Grok HTTPS endpoint. Never attach either member workflow to a personal
 responder's memory or toolset. Hosted isolation and actual delivery need verification.
+
+### Checking a missed member invocation
+
+In admin ingress, GET `/member-invocation-status?account=<account-ref>&grant=<approved-grant-id>`
+for the exact approved member (the Approved form carries its grant ID). The latest retained
+event includes its source timestamp, trigger, state, expiry, whether a wake was selected,
+and whether a receipt exists. A selected wake does not confirm hosted delivery. A null event
+means no matching retained entry. Expired pending entries can be pruned on later arrivals.
+The lookup returns no chat text, sender identifiers or execution tokens and never replays a message.

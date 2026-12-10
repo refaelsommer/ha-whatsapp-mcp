@@ -103,6 +103,24 @@ def query(db, args):
               or (kind == 'edit' and edited != observed)):
             return None
         return text if isinstance(text,str) and text.strip() else None
+    if args['operation'] == 'member_picker_identity':
+        columns = {r[1] for r in db.execute('PRAGMA table_info(whatsmeow_device)')}
+        if 'jid' not in columns:
+            return None
+        field = 'lid' if 'lid' in columns else 'NULL'
+        devices = db.execute(f'SELECT jid,{field} FROM whatsmeow_device LIMIT 2').fetchall()
+        if len(devices)!=1:
+            return None
+        owners = []
+        for value in devices[0]:
+            if not value:
+                continue
+            match = re.fullmatch(r'([0-9]+)(?::[0-9]+)?@(s\.whatsapp\.net|lid)',value)
+            if not match:
+                return None
+            owners.append(match[1]+'@'+match[2])
+        label = db.execute('SELECT name FROM chats WHERE jid=?',(args['jid'],)).fetchone()
+        return dict(label=label[0],owners=owners) if label and owners else None
     if args['operation'] == 'member_picker_search':
         return [(jid,label) for jid,label in db.execute(
             "SELECT jid,name FROM chats WHERE instr(lower(name),lower(?))>0 AND "

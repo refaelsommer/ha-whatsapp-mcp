@@ -25,9 +25,10 @@ def archive(server, ref, **args):
 def roster(server, ref, chat):
     if not (GROUP.fullmatch(chat) or PERSON.fullmatch(chat)):
         raise ValueError('Invalid chat')
-    label = archive(server,ref,operation='chat_label',jid=chat)
-    if not label:
+    identity = archive(server,ref,operation='member_picker_identity',jid=chat)
+    if not identity or chat in identity['owners'] or not identity['label']:
         raise ValueError('Chat unavailable')
+    label = identity['label']
     if PERSON.fullmatch(chat):
         return label, {chat:label}
     endpoint = server.catalog.endpoints.get(ref) if server.catalog else None
@@ -38,7 +39,7 @@ def roster(server, ref, chat):
     if response.get('isError') or group.get('jid') != chat:
         raise ValueError('Group roster unavailable')
     members = {m['jid']:m.get('name') or m['jid'] for m in group.get('members',[])
-               if PERSON.fullmatch(m.get('jid',''))}
+               if PERSON.fullmatch(m.get('jid','')) and m['jid'] not in identity['owners']}
     if not members:
         raise ValueError('Group roster unavailable')
     return label,members

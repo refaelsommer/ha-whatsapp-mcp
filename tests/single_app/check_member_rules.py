@@ -10,6 +10,27 @@ from member_responder import MemberResponder
 
 
 class RulesTests(unittest.TestCase):
+    def test_member_picker_excludes_both_owner_addresses(self):
+        import sqlite3
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        from member_picker import roster
+        from named_archive import query
+        with closing(sqlite3.connect(':memory:')) as db:
+            db.execute('CREATE TABLE whatsmeow_device(jid,lid)')
+            db.execute("INSERT INTO whatsmeow_device VALUES('123:4@s.whatsapp.net','444:1@lid')")
+            db.execute('CREATE TABLE chats(jid,name)')
+            db.executemany("INSERT INTO chats VALUES(?,?)",[('99@g.us','Team'),('444@lid','Owner'),('222@lid','Member')])
+            endpoint = Mock(allowed_tools={'group_info'})
+            endpoint.call_tool.return_value = dict(structuredContent=dict(group=dict(jid='99@g.us',
+                members=[dict(jid=j,name=n) for j,n in [('123@s.whatsapp.net','Owner'),('444@lid','Owner'),('222@lid','Member')]])))
+            server = SimpleNamespace(catalog=SimpleNamespace(endpoints={'person-a':endpoint}))
+            with patch('member_picker.archive',side_effect=lambda _,ref,**args:query(db,args)):
+                self.assertEqual(roster(server,'person-a','99@g.us'),('Team',{'222@lid':'Member'}))
+                self.assertEqual(roster(server,'person-a','222@lid'),('Member',{'222@lid':'Member'}))
+                with self.assertRaises(ValueError):
+                    roster(server,'person-a','444@lid')
+
     def test_archive_verifies_member_text_on_new_edit_and_reaction(self):
         import sqlite3
         from named_archive import query

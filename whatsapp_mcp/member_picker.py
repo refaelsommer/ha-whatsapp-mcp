@@ -44,6 +44,23 @@ def roster(server, ref, chat):
     return label,members
 
 
+def confirm_request(server, request, policy):
+    # Look up the target server-side; the form may select only the pending request.
+    with closing(server.accounts.connect()) as db:
+        row = db.execute("""SELECT a.ref,r.chat,r.participant,r.action
+            FROM invocation_permission_requests r JOIN accounts a ON a.request_key=r.generation
+            WHERE r.id=? AND r.expires>unixepoch() AND a.ref NOT IN (SELECT ref FROM deleting)""",
+                         (request,)).fetchone()
+    if not row:
+        raise ValueError('Request expired')
+    ref,chat,person,action = row
+    if action == 'grant':
+        _,members = roster(server,ref,chat)
+        if person not in members:
+            raise ValueError('Member unavailable')
+    return server.accounts.confirm_participant(request,policy,require_review=True)
+
+
 def policy_fields(topics, tr, rules=()):
     lines = escape(chr(10).join(rules))
     return (f'<label>{tr("Allowed topics")}<textarea required name="topics" maxlength="2000" dir="auto">{escape(topics)}</textarea></label>'

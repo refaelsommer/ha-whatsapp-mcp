@@ -555,9 +555,9 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                     try:
                         policy = (form['topics'][0],int(form['revision'][0]),
                                   [r.strip() for r in form['rules'][0].splitlines() if r.strip()]) if with_policy else None
-                        self.server.accounts.confirm_participant(form['grant'][0],policy,require_review=True)
-                    except ValueError:
-                        return self.reply(409, 'Request or policy changed. Refresh and review the current rules.')
+                        member_picker.confirm_request(self.server,form['grant'][0],policy)
+                    except (OSError,ValueError,RuntimeError,subprocess.SubprocessError):
+                        return self.reply(409, 'Check the current member, request and rules before approving.')
                 elif self.path == '/decline-invoker':
                     with closing(self.server.accounts.connect()) as db, db:
                         db.execute('DELETE FROM invocation_permission_requests WHERE id=?',(form['grant'][0],))

@@ -57,7 +57,17 @@ class RulesTests(unittest.TestCase):
             accounts.save_invocation_topics(ref,'generation',chat,'Public releases',1)
             with self.assertRaisesRegex(ValueError,'Topic policy changed'):
                 accounts.confirm_participant(pending,('Release planning',1,[]),require_review=True)
-            second = accounts.confirm_participant(pending,('Public releases',2,['Only published dates']),require_review=True)
+            from types import SimpleNamespace
+            from unittest.mock import patch
+            from member_picker import confirm_request
+            server = SimpleNamespace(accounts=accounts)
+            policy = ('Public releases',2,['Only published dates'])
+            with patch('member_picker.roster',return_value=('Group',{})):
+                with self.assertRaisesRegex(ValueError,'Member unavailable'):
+                    confirm_request(server,pending,policy)
+            with patch('member_picker.roster',return_value=('Group',{'222@lid':'Second'})) as current:
+                second = confirm_request(server,pending,policy)
+                current.assert_called_once_with(server,ref,chat)
             with closing(accounts.connect()) as db:
                 self.assertEqual(db.execute('SELECT rules FROM invocation_member_rules WHERE grant_id=?',(first,)).fetchone(),
                                  ('["First rule", "Second rule"]',))

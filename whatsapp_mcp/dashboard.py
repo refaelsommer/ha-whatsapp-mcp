@@ -51,6 +51,8 @@ class Dashboard(ThreadingHTTPServer):
         self.catalog = None
         self.accounts = accounts
         self.workers = workers
+        self.member_wake_bots = frozenset()
+        self.member_review_configured = False
         self.form_token = secrets.token_urlsafe(32)
         super().__init__(address, Handler)
 
@@ -365,7 +367,17 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 nav = ''.join(f'<a aria-current="{str(active).lower()}" href="?list=users&amp;view={view}">{tr(title)}</a>'
                               for view,title,active in [('pending','Pending',pending),('approved','Approved',not pending)])
                 cards = views.authorized_rows(self.server,tr,ref,pending)
-                content += f'<section class="panel"><h2>{tr("Authorized Users")}</h2>{member_picker.picker(self.server,ref,self.params,tr)}<nav class="segments">{nav}</nav>'+(''.join(cards) or f'<p>{tr("No matches.")}</p>')+'</section>'
+                with closing(self.server.accounts.connect()) as db:
+                    from assignments import RESPONDER, effective_owner
+                    default, = db.execute('SELECT mode FROM responder WHERE id=1').fetchone() or ('dot',)
+                    owner = effective_owner(db,RESPONDER,default)
+                status = ''
+                if owner not in self.server.member_wake_bots:
+                    notice = tr('Member replies are awaiting a dedicated responder connection.')
+                    status = f'<p class="note" role="status">{notice} <bdi>{"GrokBot" if owner=="grok" else "Dot"}</bdi></p>'
+                elif not self.server.member_review_configured:
+                    status = f'<p class="note" role="status">{tr("Free-text member replies are awaiting policy review setup.")}</p>'
+                content += f'<section class="panel"><h2>{tr("Authorized Users")}</h2>{status}{member_picker.picker(self.server,ref,self.params,tr)}<nav class="segments">{nav}</nav>'+(''.join(cards) or f'<p>{tr("No matches.")}</p>')+'</section>'
             elif selected == 'permissions':
                 content += chat_permissions.account_controls(self.server,ref,tr)
                 content += chat_permissions.panel(self.server,tr,self.params.get('view'),'?list=permissions&amp;',self.params.get('q',''),account_ref=ref)

@@ -1,0 +1,64 @@
+"""Deliver opaque member events only to separately provisioned member routines."""
+from contextlib import closing
+from http.client import HTTPException
+import sqlite3
+
+from assignments import RESPONDER, effective_owner
+from responder import post_webhook, validate
+from slack_signal import post_signal, valid_webhook
+
+
+def configure(routes, credentials):
+    if not isinstance(routes,dict) or routes.keys()-credentials.keys():
+        raise ValueError('Member wake requires a matching restricted connection')
+    result = {}
+    for bot,route in routes.items():
+        if not isinstance(route,dict) or not isinstance(route.get('url'),str):
+            raise ValueError('Invalid member wake route')
+        if bot=='dot' and set(route)=={'url'} and valid_webhook(route['url']):
+            result[bot] = (route['url'],'')
+        elif bot=='grok' and set(route)=={'url','secret'} and isinstance(route['secret'],str):
+            url,key = validate('grok',route['url'],route['secret'])
+            if not url or not key:
+                raise ValueError('Missing member webhook')
+            result[bot] = (url,key)
+        else:
+            raise ValueError('Invalid member wake route')
+    return result
+
+
+def next_wake(accounts,routes):
+    with closing(accounts.connect()) as db, db:
+        db.execute('BEGIN IMMEDIATE')
+        default,personal_url = db.execute('SELECT mode,url FROM responder WHERE id=1').fetchone() or ('dot','')
+        bot = effective_owner(db,RESPONDER,default)
+        if bot not in routes or routes[bot][0]==personal_url:
+            return None
+        event = db.execute("""SELECT i.ref FROM member_invocations i
+            JOIN invocation_participants p ON p.id=i.grant_id AND p.generation=i.generation
+              AND p.chat=i.chat AND p.participant=i.participant
+            JOIN invocation_topics t ON t.generation=i.generation AND t.chat=i.chat AND t.revision=i.topic_revision
+            LEFT JOIN invocation_member_rules r ON r.grant_id=p.id
+            JOIN accounts a ON a.request_key=i.generation WHERE a.ref NOT IN (SELECT ref FROM deleting)
+            AND coalesce(r.revision,0)=i.rule_revision AND i.state='pending' AND i.expires>unixepoch()
+            AND (i.next_wake<=unixepoch() OR i.wake_bot<>?) ORDER BY i.rowid LIMIT 1""",(bot,)).fetchone()
+        if not event:
+            return None
+        db.execute('UPDATE member_invocations SET next_wake=unixepoch()+60,wake_bot=? WHERE ref=?',(bot,event[0]))
+        return bot,event[0]
+
+
+def publish(accounts,routes,stop):
+    while not stop.is_set():
+        try:
+            item = next_wake(accounts,routes)
+            if item:
+                bot,event = item
+                url,key = routes[bot]
+                if bot=='grok':
+                    post_webhook(url,key,dict(kind='whatsapp_member_invocation',event_ref=event))
+                else:
+                    post_signal(url,'DOT-WA-MEMBER',event_ref=event)
+        except (HTTPException,OSError,RuntimeError,ValueError,sqlite3.Error):
+            print('Restricted member wake unavailable',flush=True)
+        stop.wait(1)

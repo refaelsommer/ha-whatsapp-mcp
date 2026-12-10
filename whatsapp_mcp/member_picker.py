@@ -1,0 +1,91 @@
+"""Owner-only chat and roster picker for the ingress dashboard."""
+from contextlib import closing
+from html import escape
+from pathlib import Path
+from urllib.parse import urlencode
+import json
+import re
+import subprocess
+import sys
+
+from accounts import SLOTS
+
+PERSON = re.compile(r'[0-9]+@(?:s\.whatsapp\.net|lid)')
+GROUP = re.compile(r'[0-9]+(?:-[0-9]+)?@g\.us')
+
+
+def archive(server, ref, **args):
+    uid = 63000 + SLOTS.index(ref)
+    cmd = [sys.executable,'-I',str(Path(__file__).with_name('named_archive.py').resolve())]
+    result = subprocess.run(cmd, cwd=server.workers.storage/ref, user=uid, group=uid, extra_groups=[],
+                            capture_output=True, input=json.dumps(args), text=True, timeout=8, check=True)
+    return json.loads(result.stdout)
+
+
+def roster(server, ref, chat):
+    if not (GROUP.fullmatch(chat) or PERSON.fullmatch(chat)):
+        raise ValueError('Invalid chat')
+    label = archive(server,ref,operation='chat_label',jid=chat)
+    if not label:
+        raise ValueError('Chat unavailable')
+    if PERSON.fullmatch(chat):
+        return label, {chat:label}
+    endpoint = server.catalog.endpoints.get(ref) if server.catalog else None
+    if endpoint is None or 'group_info' not in endpoint.allowed_tools:
+        raise ValueError('Group roster unavailable')
+    response = endpoint.call_tool('group_info', {'chat_jid':chat})
+    group = response.get('structuredContent',{}).get('group',{})
+    if response.get('isError') or group.get('jid') != chat:
+        raise ValueError('Group roster unavailable')
+    members = {m['jid']:m.get('name') or m['jid'] for m in group.get('members',[])
+               if PERSON.fullmatch(m.get('jid',''))}
+    if not members:
+        raise ValueError('Group roster unavailable')
+    return label,members
+
+
+def policy_fields(topics, tr, rules=()):
+    lines = escape(chr(10).join(rules))
+    return (f'<label>{tr("Allowed topics")}<textarea required name="topics" maxlength="2000" dir="auto">{escape(topics)}</textarea></label>'
+            f'<label>{tr("Member rules")} · {tr("One rule per line")}<textarea name="rules" rows="3" dir="auto">{lines}</textarea></label>')
+
+
+def picker(server,ref,params,tr):
+    link = '<a class="open" href="?list=users&amp;add=1">＋ '+tr('Add')+'</a>'
+    if params.get('add') != '1':
+        return link
+    chat = params.get('chat','')
+    query = params.get('q','').strip()
+    content = ''
+    try:
+        if not chat:
+            content = ('<form method="get"><input type="hidden" name="list" value="users"><input type="hidden" name="add" value="1">'
+                       f'<label>{tr("Search chats")}<input name="q" value="{escape(query,quote=True)}" autofocus></label>'
+                       f'<button>{tr("Search")}</button></form>')
+            if query:
+                rows = archive(server,ref,operation='member_picker_search',query=query)
+                for jid,label in rows:
+                    url = escape('?'+urlencode(dict(list='users',add='1',chat=jid)),quote=True)
+                    kind = tr('Group' if GROUP.fullmatch(jid) else 'Private chat')
+                    content += f'<a class="account" href="{url}"><strong dir="auto">{escape(label)}</strong> · {kind}</a>'
+                if not rows:
+                    content += '<p>'+tr('No matches.')+'</p>'
+        else:
+            label,members = roster(server,ref,chat)
+            generation = server.accounts.generation(ref)
+            with closing(server.accounts.connect()) as db:
+                topics,revision = db.execute('SELECT topics,revision FROM invocation_topics WHERE generation=? AND chat=?',
+                                             (generation,chat)).fetchone() or ('',0)
+            content = f'<form method="post" action="../add-invoker"><h3 dir="auto">{escape(label)}</h3>'
+            for k,v in dict(ref=ref,generation=generation,chat=chat,revision=str(revision),token=server.form_token).items():
+                content += f'<input type="hidden" name="{k}" value="{escape(v,quote=True)}">'
+            if len(members)==1:
+                jid,person = next(iter(members.items()))
+                content += f'<p>{tr("Private chat" if PERSON.fullmatch(chat) else "Member")} · {escape(person)}</p><input type="hidden" name="person" value="{escape(jid,quote=True)}">'
+            else:
+                options = ''.join(f'<option value="{escape(j,quote=True)}">{escape(n)}</option>' for j,n in sorted(members.items(),key=lambda item:item[1].casefold()))
+                content += f'<label>{tr("Member")}<select required name="person"><option value=""></option>{options}</select></label>'
+            content += policy_fields(topics, tr) + f'<button>{tr("Approve")}</button></form>'
+    except (ValueError,RuntimeError,OSError,subprocess.SubprocessError):
+        content += '<p>'+tr('Chat or roster unavailable.')+'</p>'
+    return link+f'<dialog class="member-dialog" aria-labelledby="member-title"><header><h2 id="member-title">{tr("Authorize a user")}</h2><a data-close href="?list=users">{tr("Close")}</a></header>{content}</dialog>'

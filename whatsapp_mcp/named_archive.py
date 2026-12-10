@@ -85,6 +85,29 @@ def query(db, args):
                           'AND (expires_at=0 OR expires_at>unixepoch())',(jid,mid)).fetchone():
             return dict(error_code='MESSAGE_UNAVAILABLE')
         return dict(message_id=mid, **reaction_summaries(db,jid,[mid],args['limit'])[mid])
+    if args['operation'] == 'member_source':
+        # The member listener derives these selectors from the private worker event.
+        row = db.execute('SELECT text,from_me,sender_jid,forwarded,timestamp,edited_at FROM messages '
+                         'WHERE chat_jid=? AND message_id=? AND deleted=0 '
+                         'AND (expires_at=0 OR expires_at>unixepoch())',
+                         (args['jid'],args['message_id'])).fetchone()
+        if not row:
+            return None
+        text, outgoing, sender, forwarded, created, edited = row
+        kind, observed = args['kind'], args['source_seconds']
+        if kind == 'reaction':
+            if max(created,edited or 0) > observed:
+                return None
+        elif (kind not in ('new','edit') or outgoing or forwarded or sender != args['participant']
+              or (kind == 'new' and (edited or created != observed))
+              or (kind == 'edit' and edited != observed)):
+            return None
+        return text if isinstance(text,str) and text.strip() else None
+    if args['operation'] == 'member_picker_search':
+        return [(jid,label) for jid,label in db.execute(
+            "SELECT jid,name FROM chats WHERE instr(lower(name),lower(?))>0 AND "
+            "(jid LIKE '%@g.us' OR jid LIKE '%@s.whatsapp.net' OR jid LIKE '%@lid') ORDER BY name,jid LIMIT 50",
+            (args['query'],))]
     if args['operation'] == 'chat_label':
         row = db.execute('SELECT name FROM chats WHERE jid=?',(args['jid'],)).fetchone()
         return row[0] if row else None

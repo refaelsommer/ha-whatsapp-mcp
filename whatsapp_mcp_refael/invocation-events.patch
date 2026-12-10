@@ -9,7 +9,7 @@
 +					signalChatActivity("SOURCE1 edit " + time.Unix(ch.at, 0).UTC().Format(time.RFC3339Nano) + " " + ch.target + " " + ch.chat)
 +				}
 +				signalChatActivity("INVOKE:" + ch.chat)
-+		} else if !e.Info.IsFromMe && e.Info.IsGroup && os.Getenv("HA_DOT_SOURCE_EVENTS") == "true" && isAssistantInvocation(ch.text) {
++		} else if !e.Info.IsFromMe && os.Getenv("HA_DOT_SOURCE_EVENTS") == "true" && isAssistantInvocation(ch.text) {
 +			signalChatActivity("SOURCE2 edit " + time.Unix(ch.at, 0).UTC().Format(time.RFC3339Nano) + " " + ch.target + " " + ch.chat + " " + canon(e.Info.Sender).String())
 +			}
  		}
@@ -24,7 +24,7 @@
 +				signalChatActivity("SOURCE1 new " + e.Info.Timestamp.UTC().Format(time.RFC3339Nano) + " " + m.MessageID + " " + m.ChatJID)
 +			}
 +			signalChatActivity("INVOKE:" + m.ChatJID)
-+		} else if !m.FromMe && e.Info.IsGroup && os.Getenv("HA_DOT_SOURCE_EVENTS") == "true" && isAssistantInvocation(m.Text) {
++		} else if !m.FromMe && os.Getenv("HA_DOT_SOURCE_EVENTS") == "true" && isAssistantInvocation(m.Text) {
 +			signalChatActivity("SOURCE2 new " + e.Info.Timestamp.UTC().Format(time.RFC3339Nano) + " " + m.MessageID + " " + m.ChatJID + " " + m.SenderJID)
 +		}
  	}

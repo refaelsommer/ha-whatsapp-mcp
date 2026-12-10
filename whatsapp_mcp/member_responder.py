@@ -1,0 +1,151 @@
+"""Restricted MCP surface for a hosted responder dedicated to member invocations."""
+from contextlib import closing
+import json
+import hashlib
+import hmac
+import secrets
+import re
+
+from assignments import RESPONDER, effective_owner
+from invocation_provider import InvocationProvider
+
+REF = {'type':'string','pattern':'^[a-f0-9]{32}$'}
+RULES = {'name':'member_invocation_rules',
+         'description':'Read the owner-defined chat topics and ordered member rules for this verified invocation. Apply both to the question and the proposed reply. Only answer what the current policy explicitly allows. Personal questions outside that scope must be declined. Never use private sources. Member rules can narrow the topics. Keep the returned policy token private and submit it with the final response. Ask for clarification when ambiguous. Decline personal, secret or out-of-scope requests.',
+         'inputSchema':{'type':'object','properties':{'event_ref':REF},'required':['event_ref'],'additionalProperties':False},
+         'annotations':{'readOnlyHint':False}}
+
+
+FINISH = {
+    'name':'member_invocation_finish',
+    'description':'Complete this invocation in its original chat. Answer only within the current policy. For an out-of-scope or private request choose decline. For ambiguity choose clarify. Never include a credential or private fact.',
+    'inputSchema':{'type':'object','additionalProperties':False,
+        'required':['event_ref','policy_token','decision'],
+        'properties':{'event_ref':REF,'policy_token':{'type':'string','pattern':'^[a-f0-9]{64}$'},
+                      'decision':{'type':'string','enum':['answer','clarify','decline']},
+                      'text':{'type':'string','maxLength':3000}}}}
+
+
+class MemberResponder:
+    def __init__(self, accounts, bot, catalog=None, source_reader=None, review_answer=None):
+        if bot not in ('dot','grok'):
+            raise ValueError('Unknown responder')
+        self.accounts, self.bot, self.catalog = accounts, bot, catalog
+        self.source_reader = source_reader
+        self.review_answer = review_answer
+
+    def list_tools(self):
+        return [RULES, FINISH]
+
+    def lookup(self, db, event_ref):
+        default = (db.execute('SELECT mode FROM responder WHERE id=1').fetchone() or ('dot',))[0]
+        if effective_owner(db,RESPONDER,default) != self.bot:
+            raise ValueError('Member invocation unavailable')
+        row = db.execute("""SELECT t.topics,t.revision,coalesce(r.rules,'[]'),coalesce(r.revision,0)
+            FROM member_invocations i JOIN accounts a ON a.request_key=i.generation
+            JOIN invocation_participants p ON p.id=i.grant_id AND p.generation=i.generation
+                AND p.chat=i.chat AND p.participant=i.participant
+            JOIN invocation_topics t ON t.generation=i.generation AND t.chat=i.chat AND t.revision=i.topic_revision
+            LEFT JOIN invocation_member_rules r ON r.grant_id=p.id
+            WHERE i.ref=? AND i.expires>unixepoch() AND i.state IN ('pending','preparing')
+                AND coalesce(r.revision,0)=i.rule_revision AND a.ref NOT IN (SELECT ref FROM deleting)""",
+                         (event_ref,)).fetchone()
+        if not row:
+            raise ValueError('Member invocation unavailable')
+        return dict(allowed_topics=row[0], topic_revision=row[1], member_rules=json.loads(row[2]), rule_revision=row[3])
+
+    def source(self, db, event_ref):
+        account,chat,mid,actor,kind,stamp = db.execute("""SELECT a.ref,i.chat,i.message,i.participant,
+            i.kind,unixepoch(i.source_time) FROM member_invocations i JOIN accounts a
+            ON a.request_key=i.generation WHERE i.ref=?""",(event_ref,)).fetchone()
+        text = self.source_reader(account,operation='member_source',jid=chat,message_id=mid,
+                                  participant=actor,kind=kind,source_seconds=stamp) if self.source_reader else None
+        if not isinstance(text,str) or not text.strip():
+            raise ValueError('Member invocation source unavailable')
+        return text
+
+    def proof_hash(self, token, source):
+        return hmac.new(token.encode(),source.encode(),hashlib.sha256).hexdigest()
+
+    def require_current_read(self, db, event_ref, policy_token):
+        policy = self.lookup(db,event_ref)
+        row = db.execute("""SELECT r.proof_hash FROM member_policy_reads r
+            JOIN member_invocations i ON i.ref=r.event_ref AND i.grant_id=r.grant_id
+            WHERE r.event_ref=? AND r.owner=? AND r.topic_revision=? AND r.rule_revision=?""",
+                         (event_ref,self.bot,policy['topic_revision'],policy['rule_revision'])).fetchone()
+        if not row or not isinstance(policy_token,str) or not re.fullmatch('[a-f0-9]{64}',policy_token):
+            raise ValueError('Read the current member rules for this invocation')
+        source = self.source(db,event_ref)
+        if not hmac.compare_digest(row[0],self.proof_hash(policy_token,source)):
+            raise ValueError('Read the current member rules for this invocation')
+        return policy,source
+
+    def finish(self,args):
+        required = {'event_ref','policy_token','decision'}
+        if (not isinstance(args,dict) or set(args) not in (required,required|{'text'})
+                or not isinstance(args['event_ref'],str) or not re.fullmatch(REF['pattern'],args['event_ref'])):
+            raise ValueError('Invalid member response')
+        decision = args['decision']
+        if decision in ('clarify','decline') and 'text' not in args:
+            text = ('אפשר לחדד איך השאלה קשורה לנושאים שאושרו בצ׳אט הזה?' if decision=='clarify'
+                    else 'אפשר לענות כאן רק על הנושאים שאושרו לצ׳אט הזה.')
+        elif decision=='answer' and isinstance(args.get('text'),str) and 0<len(args['text'].strip())<=3000:
+            text = args['text'].strip()
+        else:
+            raise ValueError('Invalid member response')
+        event = args['event_ref']
+        with closing(self.accounts.connect()) as db, db:
+            policy,source = self.require_current_read(db,event,args['policy_token'])
+            account,chat,message = db.execute("""SELECT a.ref,i.chat,i.message FROM member_invocations i
+                JOIN accounts a ON a.request_key=i.generation WHERE i.ref=?""",(event,)).fetchone()
+        # A responder cannot certify its own answer. Reviewers see only this question,
+        # the bounded policy and the proposed answer. A missing verdict never sends it.
+        if decision == 'answer':
+            if self.review_answer is None or self.review_answer(policy,source,text) is not True:
+                raise ValueError('Answer not approved under member rules; use decline or clarify')
+        provider = InvocationProvider(self.catalog.endpoints[account])
+        provider.verify_send_scope(chat,message)
+        with closing(self.accounts.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            self.require_current_read(db,event,args['policy_token'])
+            db.execute("UPDATE member_invocations SET state='dispatching' WHERE ref=?",(event,))
+        # A crash or transport error after reservation stays fenced. No fallback send.
+        receipt = provider.send(chat,'🤖 '+text,message)
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("UPDATE member_invocations SET state='sent',receipt=? WHERE ref=? AND state='dispatching'",
+                       (receipt,event))
+        value = dict(state='sent',receipt=receipt)
+        return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
+
+    def call_tool(self,name,args):
+        if name == FINISH['name']:
+            return self.finish(args)
+        if (name != RULES['name'] or not isinstance(args,dict) or set(args)!={'event_ref'}
+                or not isinstance(args['event_ref'],str) or not re.fullmatch(REF['pattern'],args['event_ref'])):
+            raise ValueError('Member invocation unavailable')
+        with closing(self.accounts.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            event_ref = args['event_ref']
+            value = self.lookup(db,event_ref)
+            value['source_text'] = self.source(db,event_ref)
+            token = secrets.token_hex(32)
+            db.execute("""INSERT OR REPLACE INTO member_policy_reads
+                SELECT ref,?,grant_id,topic_revision,rule_revision,? FROM member_invocations WHERE ref=?""",
+                       (self.bot,self.proof_hash(token,value['source_text']),event_ref))
+            db.execute("UPDATE member_invocations SET state='preparing' WHERE ref=?",(event_ref,))
+            value['policy_token'] = token
+        return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value,ensure_ascii=False)}]}
+
+
+def bind_member_credentials(listener, accounts, credentials, source_reader, review_answer=None, *, forbidden=(), verifier_hashes=()):
+    if not isinstance(credentials,dict) or credentials.keys()-{'dot','grok'}:
+        raise ValueError('Invalid member responder configuration')
+    for bot,secret in credentials.items():
+        if (not isinstance(secret,str) or not secret.isascii() or not secret.isprintable()
+                or len(secret)<32 or any(c.isspace() for c in secret)):
+            raise ValueError('Invalid member responder credential')
+        bearer = ('Bearer '+secret).encode()
+        if (bearer in listener.principals or secret in forbidden
+                or hashlib.sha256(bearer).hexdigest() in verifier_hashes):
+            raise ValueError('Duplicate member responder credential')
+        listener.principals[bearer] = MemberResponder(accounts,bot,listener.catalog,source_reader,review_answer)

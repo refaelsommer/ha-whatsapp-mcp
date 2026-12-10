@@ -109,6 +109,25 @@ def main():
         except (KeyError, TypeError, ValueError, OSError):
             server.server_close()
             raise SystemExit('Invalid private shared cloud configuration') from None
+        from member_responder import bind_member_credentials
+        from functools import partial
+        from member_picker import archive
+        from member_review import MemberReview
+        review_config = json.loads(options.get('member_policy_review','{}'))
+        review_answer = MemberReview(review_config) if review_config else None
+        member_credentials = json.loads(options.get('member_responder_credentials','{}'))
+        forbidden = {options.get('codex_cloud_token'),options.get('grok_discovery_token'),
+                     *(profile.get('token') for profile in profiles.values())}
+        verifier_hashes = [p.read_text().strip() for p in (root/'grok-runtime.sha256',root/'grok-self-trial.sha256')
+                           if p.exists()]
+        bind_member_credentials(cloud,accounts,member_credentials,partial(archive,server),review_answer,
+                                forbidden=forbidden,verifier_hashes=verifier_hashes)
+        from member_wakes import configure as configure_member_wakes, publish as publish_member_wakes
+        member_wakes = configure_member_wakes(json.loads(options.get('member_wake_routes','{}')),member_credentials)
+        if member_wakes:
+            monitor = Thread(target=publish_member_wakes,args=(accounts,member_wakes,stop),daemon=True)
+            monitor.start()
+            progress_threads.append(monitor)
         Thread(target=cloud.serve_forever, daemon=True).start()
         from scoped_progress import BEGIN, SYNC, poll_notices
         for endpoint in catalog.endpoints.values():
@@ -162,6 +181,9 @@ def main():
             chat = identity.stdout.strip() if identity.returncode == 0 else None
             if chat and invocation_routes(profile).get(chat,{}).get('automation') == KEY:
                 discovery.extra_principal = (verifier.read_text().strip(), GrokTrial(catalog, chat, accounts.generation('person-a')))
+        if 'grok' in member_credentials:
+            bearer = ('Bearer '+member_credentials['grok']).encode()
+            discovery.principals[bearer] = cloud.principals[bearer]
         Thread(target=discovery.serve_forever, daemon=True).start()
     from drive_admin import listen
     Thread(target=listen, daemon=True).start()

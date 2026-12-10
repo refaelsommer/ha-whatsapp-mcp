@@ -77,6 +77,21 @@ class Accounts:
                 event_ref TEXT PRIMARY KEY REFERENCES member_invocations(ref) ON DELETE CASCADE,
                 owner TEXT NOT NULL, grant_id TEXT NOT NULL, topic_revision INTEGER NOT NULL,
                 rule_revision INTEGER NOT NULL, proof_hash TEXT NOT NULL)""")
+            # Pin/default changes also cover saved credentials and responder switches made
+            # between wakes. A prepared (unsent) job can transfer; a dispatched one cannot.
+            owner_sql = """coalesce((SELECT selection FROM automation_assignments
+                WHERE key='personal-whatsapp-assistant' AND selection IN ('dot','grok')),
+                (SELECT mode FROM responder WHERE id=1),'dot')"""
+            for table in ('responder','automation_assignments'):
+                for change in ('INSERT','UPDATE','DELETE'):
+                    key = 'OLD' if change=='DELETE' else 'NEW'
+                    when = f"WHEN {key}.key='personal-whatsapp-assistant'" if table=='automation_assignments' else ''
+                    db.execute(f"""CREATE TRIGGER IF NOT EXISTS member_handoff_{table}_{change} AFTER {change} ON {table}
+                        {when} BEGIN
+                        UPDATE member_invocations SET state='pending',wake_bot='',next_wake=0
+                        WHERE state='preparing' AND ref IN (SELECT event_ref FROM member_policy_reads WHERE owner<>{owner_sql});
+                        DELETE FROM member_policy_reads WHERE owner<>{owner_sql};
+                        END""")
             db.execute('CREATE INDEX IF NOT EXISTS member_invocation_expiry ON member_invocations(expires)')
 
             db.execute("""CREATE TABLE IF NOT EXISTS invocation_permission_requests (

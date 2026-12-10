@@ -208,6 +208,14 @@ class RulesTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'Invalid member response'):
                 bot.call_tool('member_invocation_finish',dict(args,policy_token=current['policy_token'],
                               decision='decline',text='Private text hidden in a refusal'))
+            old_proof = read()['policy_token']
+            with closing(accounts.connect()) as db, db:
+                db.execute("INSERT INTO responder(id,mode,url,secret) VALUES(1,'grok','','')")
+            self.assertEqual(next_wake(accounts,dict(grok=('fixture',''))),('grok',event))
+            with closing(accounts.connect()) as db, db:
+                db.execute("UPDATE responder SET mode='dot' WHERE id=1")
+                with self.assertRaises(ValueError):
+                    bot.require_current_read(db,event,old_proof)
             self.assertEqual(read()['member_rules'],rules)
             self.assertEqual(read()['allowed_topics'],'Release planning')
             with self.assertRaises(ValueError):

@@ -60,7 +60,7 @@ class RulesTests(unittest.TestCase):
                 bind_member_credentials(server,None,{'dot':secret},None,forbidden=forbidden,verifier_hashes=hashes)
         bind_member_credentials(server,None,{'grok':'d'*40},None)
         member = server.principals[('Bearer '+'d'*40).encode()]
-        self.assertEqual([t['name'] for t in member.list_tools()],['member_invocation_rules','member_invocation_finish'])
+        self.assertEqual([t['name'] for t in member.list_tools()],['member_invocation_rules','member_invocation_context','member_invocation_finish'])
 
     def test_approval_is_atomic_and_stale_bell_cannot_replace_policy(self):
         with TemporaryDirectory() as root:
@@ -133,6 +133,12 @@ class RulesTests(unittest.TestCase):
             endpoint = Mock(allowed_tools={'send_message','message_context'})
             def transport(op,args):
                 if op=='message_context':
+                    if args.get('before')==5:
+                        self.assertEqual(args,dict(chat_jid=chat,message_id='m',before=5,after=0))
+                        return dict(structuredContent=dict(chat_jid=chat,target_index=2,messages=[
+                            dict(chat_jid=chat,id='a',text='Public date',reply_to={'text':'private quote'}),
+                            dict(chat_jid=chat,id='b',text='Forwarded text',forwarded=True),
+                            dict(chat_jid=chat,id='m')]))
                     self.assertEqual(args,dict(chat_jid=chat,message_id='m',before=0,after=0))
                     return dict(structuredContent=dict(chat_jid=chat,target_index=0,messages=[dict(chat_jid=chat,id='m')]))
                 if op=='check_text_send':
@@ -159,6 +165,12 @@ class RulesTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     bot.require_current_read(db,event,snapshot['policy_token'])
             current = read()
+            context_args = dict(args,policy_token=current['policy_token'])
+            bounded = bot.call_tool('member_invocation_context',context_args)['structuredContent']
+            self.assertEqual(bounded,dict(preceding_messages=['Public date']))
+            for invalid in (dict(chat_jid='unrelated'),dict(before=50),dict(policy_token='0'*64)):
+                with self.assertRaises(ValueError):
+                    bot.call_tool('member_invocation_context',dict(context_args,**invalid))
             with self.assertRaisesRegex(ValueError,'Answer not approved'):
                 bot.call_tool('member_invocation_finish',dict(args,policy_token=current['policy_token'],
                               decision='answer',text='Here are private details'))

@@ -182,7 +182,8 @@ class RulesTests(unittest.TestCase):
                            (event,'generation',chat,person,grant))
             from member_wakes import next_wake
             routes = dict(dot=('fixture',''))
-            self.assertEqual(next_wake(accounts,routes),('dot',event))
+            self.assertEqual(next_wake(accounts,{},shared={'dot':{ref:{'bot_token':'fixture','channel':'C123'}}}),
+                             ('dot',event,ref,('','fixture','C123')))
             self.assertIsNone(next_wake(accounts,routes))
             args = {'event_ref':event}
             question = ['When is the launch?']

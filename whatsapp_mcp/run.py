@@ -126,7 +126,7 @@ def main():
         personal_hooks = [p.get('signal',{}).get('webhook') for p in profiles.values()]
         member_wakes = configure_member_wakes(json.loads(options.get('member_wake_routes','{}')),
                                               member_credentials,personal_hooks)
-        shared_members = {bot: {ref: profile.get('signal',{}).get('webhook')
+        shared_members = {bot: {ref: profile.get('signal',{})
                                 for ref,profile in profiles.items()} for bot in member_credentials}
         local_grok = None
         if options.get('member_xai_key') and options.get('member_xai_model'):

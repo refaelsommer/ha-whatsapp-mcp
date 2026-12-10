@@ -1,3 +1,7 @@
+## 0.0.161
+
+Dot member references support the account’s existing Slack bot and channel in addition to incoming webhooks.
+
 ## 0.0.160
 
 Optional stateless Grok execution for authorized members with an independently evaluated answer.

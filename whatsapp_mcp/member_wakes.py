@@ -54,8 +54,9 @@ def next_wake(accounts,routes,shared=None,local_grok=False):
             if bot == 'grok':
                 destination = db.execute('SELECT url,secret FROM responder WHERE id=1').fetchone()
             else:
-                destination = (shared[bot].get(event[1]), '')
-            if not destination or not destination[0]:
+                signal = shared[bot].get(event[1], {})
+                destination = (signal.get('webhook',''), signal.get('bot_token',''), signal.get('channel',''))
+            if not destination or not (destination[0] or (bot=='dot' and destination[1] and destination[2])):
                 return None
         db.execute('UPDATE member_invocations SET next_wake=unixepoch()+60,wake_bot=? WHERE ref=?',(bot,event[0]))
         if local:
@@ -72,11 +73,11 @@ def publish(accounts,routes,stop,shared=None,local_grok=None):
             if item and len(item)==1:
                 local_grok(item[0])
             elif item and len(item)==4:
-                bot,event,account,(url,key) = item
+                bot,event,account,destination = item
                 if bot=='grok':
-                    post_webhook(url,key,invocation_payload(account,'DOT-WA-MEMBER',event,'member'))
+                    post_webhook(*destination,invocation_payload(account,'DOT-WA-MEMBER',event,'member'))
                 else:
-                    post_signal(url,'DOT-WA-MEMBER',event_ref=event)
+                    post_signal(destination[0],'DOT-WA-MEMBER',*destination[1:],event_ref=event)
             elif item:
                 bot,event = item
                 url,key = routes[bot]

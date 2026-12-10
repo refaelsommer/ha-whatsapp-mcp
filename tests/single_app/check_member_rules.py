@@ -234,8 +234,8 @@ class RulesTests(unittest.TestCase):
                               decision='decline',text='Private text hidden in a refusal'))
             old_proof = read()['policy_token']
             with closing(accounts.connect()) as db, db:
-                db.execute("INSERT INTO responder(id,mode,url,secret) VALUES(1,'grok','','')")
-            self.assertEqual(next_wake(accounts,dict(grok=('fixture',''))),('grok',event))
+                db.execute("INSERT INTO responder(id,mode,url,secret) VALUES(1,'grok','fixture','key')")
+            self.assertEqual(next_wake(accounts,{},shared={'grok':{}}),('grok',event,ref,('fixture','key')))
             with closing(accounts.connect()) as db, db:
                 db.execute("UPDATE responder SET mode='dot' WHERE id=1")
                 with self.assertRaises(ValueError):

@@ -1,3 +1,7 @@
+## 0.0.159
+
+Authorized member wakes use the selected owner delivery endpoint when a restricted member credential is configured.
+
 ## 0.0.158
 
 Admin ingress can inspect the latest retained invocation for one approved member. See the Authorized Users guide.

@@ -4,7 +4,7 @@ from http.client import HTTPException
 import sqlite3
 
 from assignments import RESPONDER, effective_owner
-from responder import post_webhook, validate
+from responder import invocation_payload, post_webhook, validate
 from slack_signal import post_signal, valid_webhook
 
 
@@ -31,14 +31,15 @@ def configure(routes, credentials, personal_webhooks=()):
     return result
 
 
-def next_wake(accounts,routes):
+def next_wake(accounts,routes,shared=None):
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
         default,personal_url = db.execute('SELECT mode,url FROM responder WHERE id=1').fetchone() or ('dot','')
         bot = effective_owner(db,RESPONDER,default)
-        if bot not in routes or routes[bot][0]==personal_url:
+        shared_delivery = shared is not None and bot in shared
+        if not shared_delivery and (bot not in routes or routes[bot][0]==personal_url):
             return None
-        event = db.execute("""SELECT i.ref FROM member_invocations i
+        event = db.execute("""SELECT i.ref,a.ref FROM member_invocations i
             JOIN invocation_participants p ON p.id=i.grant_id AND p.generation=i.generation
               AND p.chat=i.chat AND p.participant=i.participant
             JOIN invocation_topics t ON t.generation=i.generation AND t.chat=i.chat AND t.revision=i.topic_revision
@@ -48,15 +49,30 @@ def next_wake(accounts,routes):
             AND (i.next_wake<=unixepoch() OR i.wake_bot<>?) ORDER BY i.rowid LIMIT 1""",(bot,)).fetchone()
         if not event:
             return None
+        if shared_delivery:
+            if bot == 'grok':
+                destination = db.execute('SELECT url,secret FROM responder WHERE id=1').fetchone()
+            else:
+                destination = (shared[bot].get(event[1]), '')
+            if not destination or not destination[0]:
+                return None
         db.execute('UPDATE member_invocations SET next_wake=unixepoch()+60,wake_bot=? WHERE ref=?',(bot,event[0]))
+        if shared_delivery:
+            return bot,event[0],event[1],destination
         return bot,event[0]
 
 
-def publish(accounts,routes,stop):
+def publish(accounts,routes,stop,shared=None):
     while not stop.is_set():
         try:
-            item = next_wake(accounts,routes)
-            if item:
+            item = next_wake(accounts,routes,shared)
+            if item and len(item)==4:
+                bot,event,account,(url,key) = item
+                if bot=='grok':
+                    post_webhook(url,key,invocation_payload(account,'DOT-WA-MEMBER',event,'member'))
+                else:
+                    post_signal(url,'DOT-WA-MEMBER',event_ref=event)
+            elif item:
                 bot,event = item
                 url,key = routes[bot]
                 if bot=='grok':

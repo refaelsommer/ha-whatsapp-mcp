@@ -83,6 +83,20 @@ def revoke(accounts):
         db.execute('DELETE FROM responder WHERE id=1')
 
 
+def invocation_payload(account, marker, event_ref, caller_kind):
+    if caller_kind not in ('owner', 'member'):
+        raise ValueError('Unknown invocation caller')
+    payload = dict(account_ref=account, marker=marker, kind='whatsapp_invocation',
+                   caller_kind=caller_kind)
+    if event_ref:
+        payload['event_ref'] = event_ref
+    elif caller_kind == 'member':
+        raise ValueError('Member invocation requires verified event reference')
+    if caller_kind == 'member':
+        payload['rules_tool'] = 'member_invocation_rules'
+    return payload
+
+
 def publish(accounts, ref, marker, event_ref, slack):
     from assignments import effective_owner, RESPONDER
     with closing(accounts.connect()) as db:
@@ -96,9 +110,7 @@ def publish(accounts, ref, marker, event_ref, slack):
         return slack()
     payload = {'account_ref':ref,'marker':marker,'kind':'whatsapp_signal'}
     if marker.startswith('DOT-WA-INVOKE '):
-        payload['kind'] = 'whatsapp_invocation'
-        if event_ref:
-            payload['event_ref'] = event_ref
+        payload = invocation_payload(ref,marker,event_ref,'owner')
     post_webhook(url,secret,payload)
 
 

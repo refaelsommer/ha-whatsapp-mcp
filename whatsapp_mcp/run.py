@@ -126,10 +126,12 @@ def main():
         personal_hooks = [p.get('signal',{}).get('webhook') for p in profiles.values()]
         member_wakes = configure_member_wakes(json.loads(options.get('member_wake_routes','{}')),
                                               member_credentials,personal_hooks)
-        server.member_wake_bots = frozenset(member_wakes)
+        shared_members = {bot: {ref: profile.get('signal',{}).get('webhook')
+                                for ref,profile in profiles.items()} for bot in member_credentials}
+        server.member_wake_bots = frozenset(shared_members)
         server.member_review_configured = review_answer is not None
-        if member_wakes:
-            monitor = Thread(target=publish_member_wakes,args=(accounts,member_wakes,stop),daemon=True)
+        if shared_members:
+            monitor = Thread(target=publish_member_wakes,args=(accounts,member_wakes,stop,shared_members),daemon=True)
             monitor.start()
             progress_threads.append(monitor)
         Thread(target=cloud.serve_forever, daemon=True).start()

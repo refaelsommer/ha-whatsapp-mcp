@@ -30,7 +30,13 @@ The check submits fictional prompts, tests both allowed and refused answers in e
 and exits unsuccessfully when the model is unreachable. It sends no WhatsApp traffic. Model-based topic review is fallible. Credential isolation and
 origin-bound dispatch enforce the private-data and destination boundary independently.
 
-For member wake delivery, configure `member_wake_routes` separately from the personal
+### Shared invocation delivery
+
+The owner requires one configured delivery path for both account-owner and authorized-member invocations. The selected Grok webhook or Dot trigger should receive the same opaque wake. HA must resolve the caller from the verified event, require the applicable member rules before exposing group context, and enforce group-only access through finish. Hosted routines must keep owner context out of member execution. Acceptance requires a fresh owner invocation and a fresh member invocation on the same configured route plus denial of an out-of-scope member request.
+
+Version 0.0.158 still uses separate routing. Its setup is described below for existing deployments.
+
+For member wake delivery on 0.0.158, configure `member_wake_routes` separately from the personal
 responder webhook. Use a dedicated private Slack incoming webhook for Dot (`dot.url`)
 and the isolated authenticated Grok routine webhook (`grok.url`, `grok.secret`).
 Each route requires a matching member bearer in `member_responder_credentials`.
@@ -50,3 +56,5 @@ event includes its source timestamp, trigger, state, expiry, whether a wake was 
 and whether a receipt exists. A selected wake does not confirm hosted delivery. A null event
 means no matching retained entry. Expired pending entries can be pruned on later arrivals.
 The lookup returns no chat text, sender identifiers or execution tokens and never replays a message.
+
+In 0.0.159 a configured member credential enables delivery through the selected responder’s existing webhook. Grok receives `whatsapp_invocation` with `caller_kind=member` and a rules reference. Dot receives the member marker on the account signal route. Before processing member content use only the isolated member execution context and read `member_invocation_rules(event_ref)`. Owner credentials are ineligible for this read.

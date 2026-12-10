@@ -333,3 +333,5 @@ connector and no personal memory or computer access. Accept the authenticated
 then call `member_invocation_finish` with its policy token. Choose the server-supplied
 decline or clarification for a private, unapproved or ambiguous question. Host isolation,
 live enablement and acceptance are pending. See [Authorized Users](authorized-users.md).
+
+In 0.0.159 a configured member credential enables delivery through the selected responder’s existing webhook. Grok receives `whatsapp_invocation` with `caller_kind=member` and a rules reference. Dot receives the member marker on the account signal route. Before processing member content use only the isolated member execution context and read `member_invocation_rules(event_ref)`. Owner credentials are ineligible for this read.

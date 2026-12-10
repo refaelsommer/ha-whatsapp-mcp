@@ -81,7 +81,19 @@ class RulesTests(unittest.TestCase):
                 self.assertEqual((account, selector['jid'], selector['participant'], selector['message_id']),
                                  (ref, chat, person, 'm'))
                 return question[0]
-            bot = MemberResponder(accounts,'dot',source_reader=source_reader)
+            from unittest.mock import Mock
+            from types import SimpleNamespace
+            endpoint = Mock(allowed_tools={'send_message','message_context'})
+            def transport(op,args):
+                if op=='message_context':
+                    self.assertEqual(args,dict(chat_jid=chat,message_id='m',before=0,after=0))
+                    return dict(structuredContent=dict(chat_jid=chat,target_index=0,messages=[dict(chat_jid=chat,id='m')]))
+                if op=='check_text_send':
+                    return dict(structuredContent=dict(jid=chat,reply_chat_jid=chat,reply_id='m',
+                                                       allow_send=True,recipient_allowed=True))
+                return dict(structuredContent=dict(id='receipt',chat_jid=chat,from_me=True))
+            endpoint.call_tool.side_effect = transport
+            bot = MemberResponder(accounts,'dot',catalog=SimpleNamespace(endpoints={ref:endpoint}),source_reader=source_reader)
             with self.assertRaises(ValueError):
                 bot.call_tool('member_invocation_finish',dict(args,policy_token='0'*64,decision='decline'))
             def read():
@@ -122,13 +134,6 @@ class RulesTests(unittest.TestCase):
                 db.execute('UPDATE member_invocations SET rule_revision=2 WHERE ref=?',(event,))
             self.assertEqual(read()['rule_revision'],2)
             last = read()
-            from unittest.mock import Mock
-            from types import SimpleNamespace
-            endpoint = Mock(allowed_tools={'send_message'})
-            endpoint.call_tool.side_effect = lambda op, args: dict(structuredContent=(
-                dict(jid=chat,reply_chat_jid=chat,reply_id='m',allow_send=True,recipient_allowed=True)
-                if op=='check_text_send' else dict(id='receipt',chat_jid=chat,from_me=True)))
-            bot.catalog = SimpleNamespace(endpoints={ref:endpoint})
             verified = Mock(return_value=True)
             bot.review_answer = verified
             result = bot.call_tool('member_invocation_finish',dict(args,policy_token=last['policy_token'],
@@ -141,7 +146,7 @@ class RulesTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 bot.call_tool('member_invocation_finish',dict(args,policy_token=last['policy_token'],
                               decision='answer',text='The published date is Friday.'))
-            self.assertEqual(endpoint.call_tool.call_count,2)
+            self.assertEqual(sum(args.args[0]=="send_message" for args in endpoint.call_tool.call_args_list),1)
             with closing(accounts.connect()) as db, db:
                 db.execute("UPDATE member_invocations SET state='pending',next_wake=0 WHERE ref=?",(event,))
             last = read()

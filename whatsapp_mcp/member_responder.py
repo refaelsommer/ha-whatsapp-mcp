@@ -54,6 +54,19 @@ class MemberResponder:
             raise ValueError('Member invocation unavailable')
         return dict(allowed_topics=row[0], topic_revision=row[1], member_rules=json.loads(row[2]), rule_revision=row[3])
 
+    def verify_chat_read(self, db, event):
+        account,chat,mid = db.execute("""SELECT a.ref,i.chat,i.message FROM member_invocations i
+            JOIN accounts a ON a.request_key=i.generation WHERE i.ref=?""",(event,)).fetchone()
+        endpoint = self.catalog.endpoints[account]
+        if 'message_context' not in endpoint.allowed_tools:
+            raise ValueError('Member source read unavailable')
+        result = endpoint.call_tool('message_context',dict(chat_jid=chat,message_id=mid,before=0,after=0))
+        context = result.get('structuredContent') or {}
+        messages = context.get('messages') or []
+        if (result.get('isError') or context.get('chat_jid')!=chat or context.get('target_index')!=0
+                or len(messages)!=1 or messages[0].get('id')!=mid or messages[0].get('chat_jid')!=chat):
+            raise ValueError('Member source read unavailable')
+
     def source(self, db, event_ref):
         account,chat,mid,actor,kind,stamp = db.execute("""SELECT a.ref,i.chat,i.message,i.participant,
             i.kind,unixepoch(i.source_time) FROM member_invocations i JOIN accounts a
@@ -103,6 +116,9 @@ class MemberResponder:
         if decision == 'answer':
             if self.review_answer is None or self.review_answer(policy,source,text) is not True:
                 raise ValueError('Answer not approved under member rules; use decline or clarify')
+        with closing(self.accounts.connect()) as db:
+            self.lookup(db,event)
+            self.verify_chat_read(db,event)
         provider = InvocationProvider(self.catalog.endpoints[account])
         provider.verify_send_scope(chat,message)
         with closing(self.accounts.connect()) as db, db:
@@ -123,9 +139,12 @@ class MemberResponder:
         if (name != RULES['name'] or not isinstance(args,dict) or set(args)!={'event_ref'}
                 or not isinstance(args['event_ref'],str) or not re.fullmatch(REF['pattern'],args['event_ref'])):
             raise ValueError('Member invocation unavailable')
+        event_ref = args['event_ref']
+        with closing(self.accounts.connect()) as db:
+            self.lookup(db,event_ref)
+            self.verify_chat_read(db,event_ref)
         with closing(self.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
-            event_ref = args['event_ref']
             value = self.lookup(db,event_ref)
             value['source_text'] = self.source(db,event_ref)
             token = secrets.token_hex(32)

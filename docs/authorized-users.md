@@ -24,7 +24,10 @@ rule set, triggering text and proposed answer, with no chat history, tools or be
 It requires a completed verdict approving the question, reply, all rules and privacy checks.
 A timeout, missing model, oversized input, incomplete verdict or negative check blocks the free-text reply.
 The responder can then use the fixed decline or clarification. Test Hebrew and English with the
-selected model before activation. Model-based topic review is fallible. Credential isolation and
+selected model before activation. From a machine with the same network access as HA, run
+`python3 scripts/check_member_policy_model.py --host <private-IP> --model <installed-model>`.
+The check submits fictional prompts, tests both allowed and refused answers in each language,
+and exits unsuccessfully when the model is unreachable. It sends no WhatsApp traffic. Model-based topic review is fallible. Credential isolation and
 origin-bound dispatch enforce the private-data and destination boundary independently.
 
 For member wake delivery, configure `member_wake_routes` separately from the personal

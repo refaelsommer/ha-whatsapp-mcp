@@ -134,7 +134,7 @@ def main():
         if options.get('member_grok_webhook_grant') and (root/'grok-runtime.sha256').exists():
             from member_responder import MemberResponder
             # In hosted mode the bot judges answer scope; HA still fences source and destination.
-            hosted = MemberResponder(accounts,'grok',catalog,partial(archive,server),lambda policy,source,text: True,grant=options['member_grok_webhook_grant'])
+            hosted = MemberResponder(accounts,'grok',catalog,partial(archive,server),lambda policy,source,text: True,grant=options['member_grok_webhook_grant'],extra_event=options.get('member_grok_webhook_event'))
             shared_members['grok'] = {}
         local_grok = None
         if not hosted and options.get('member_xai_key') and options.get('member_xai_model'):

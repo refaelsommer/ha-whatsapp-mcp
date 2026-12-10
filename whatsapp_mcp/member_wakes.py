@@ -31,7 +31,7 @@ def configure(routes, credentials, personal_webhooks=()):
     return result
 
 
-def next_wake(accounts,routes,shared=None,local_grok=False,grant=None):
+def next_wake(accounts,routes,shared=None,local_grok=False,grant=None,extra_event=None):
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
         default,personal_url = db.execute('SELECT mode,url FROM responder WHERE id=1').fetchone() or ('dot','')
@@ -47,7 +47,7 @@ def next_wake(accounts,routes,shared=None,local_grok=False,grant=None):
             LEFT JOIN invocation_member_rules r ON r.grant_id=p.id
             JOIN accounts a ON a.request_key=i.generation WHERE a.ref NOT IN (SELECT ref FROM deleting)
             AND coalesce(r.revision,0)=i.rule_revision AND i.state='pending' AND i.expires>unixepoch()
-            AND (? IS NULL OR i.grant_id=? OR ?<>'grok') AND (i.next_wake<=unixepoch() OR i.wake_bot<>?) ORDER BY i.rowid LIMIT 1""",(grant,grant,bot,bot)).fetchone()
+            AND (? IS NULL OR i.grant_id=? OR i.ref=? OR ?<>'grok') AND (i.next_wake<=unixepoch() OR i.wake_bot<>?) ORDER BY i.rowid LIMIT 1""",(grant,grant,extra_event,bot,bot)).fetchone()
         if not event:
             return None
         if shared_delivery and not local:
@@ -69,7 +69,7 @@ def next_wake(accounts,routes,shared=None,local_grok=False,grant=None):
 def publish(accounts,routes,stop,shared=None,local_grok=None,hosted=None):
     while not stop.is_set():
         try:
-            item = next_wake(accounts,routes,shared,local_grok is not None,hosted.grant if hosted else None)
+            item = next_wake(accounts,routes,shared,local_grok is not None,hosted.grant if hosted else None,hosted.extra_event if hosted else None)
             if item and len(item)==1:
                 local_grok(item[0])
             elif item and len(item)==4:

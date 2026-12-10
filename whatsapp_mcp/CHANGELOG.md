@@ -1,3 +1,7 @@
+## 0.0.169
+
+Ingress member status accepts an optional exact message_id and returns its event_ref. With an existing hosted pilot, member_grok_webhook_event admits one additional exact reference through the normal pending, freshness, assignment, membership and policy checks. It does not reset events or enable another grant.
+
 ## 0.0.168
 
 For explicitly authorized member media and polls, use the existing account delivery tools in the originating chat before text finish. Refresh member rules before dispatch and use the latest policy token. Confirm only with a receipt. Existing account-level tools enforce their own grants; the hosted responder checks the member’s rules and destination.

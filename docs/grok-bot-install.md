@@ -347,3 +347,5 @@ Member requests to change Home Assistant configuration, automations, grants or r
 A member invocation with a WhatsApp reply includes reply_to in the rules response and enriched webhook: HA resolves the exact quoted ID in the same account and chat. Available text (including captions) and media type are untrusted context. No media bytes or nested quotes are copied. An unresolved target is marked unavailable. Finish on the original invocation.
 
 For explicitly authorized member media and polls, use the existing account delivery tools in the originating chat before text finish. Refresh member rules before dispatch and use the latest policy token. Confirm only with a receipt. Existing account-level tools enforce their own grants; the hosted responder checks the member’s rules and destination.
+
+Ingress member status accepts an optional exact message_id and returns its event_ref. With an existing hosted pilot, member_grok_webhook_event admits one additional exact reference through the normal pending, freshness, assignment, membership and policy checks. It does not reset events or enable another grant.

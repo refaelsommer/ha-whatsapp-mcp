@@ -10,6 +10,31 @@ from member_responder import MemberResponder
 
 
 class RulesTests(unittest.TestCase):
+    def test_archive_verifies_member_text_on_new_edit_and_reaction(self):
+        import sqlite3
+        from named_archive import query
+        with closing(sqlite3.connect(':memory:')) as db:
+            db.execute('CREATE TABLE messages(chat_jid,message_id,text,from_me,sender_jid,forwarded,timestamp,edited_at,deleted,expires_at)')
+            db.executemany('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?,?,?)',[
+                ('123@g.us','same','Public release question',0,'555@lid',0,100,0,0,0),
+                ('333@lid','same','Private source',0,'333@lid',0,100,0,0,0)])
+            args = dict(operation='member_source',jid='123@g.us',message_id='same',kind='new',
+                        participant='555@lid',source_seconds=100)
+            self.assertEqual(query(db,args),'Public release question')
+            for wrong in [dict(jid='unknown'),dict(participant='333@lid'),dict(source_seconds=101),dict(kind='edit')]:
+                self.assertIsNone(query(db,dict(args,**wrong)))
+            db.execute("UPDATE messages SET edited_at=101,text='Edited question' WHERE chat_jid='123@g.us'")
+            self.assertIsNone(query(db,args))
+            self.assertEqual(query(db,dict(args,kind='edit',source_seconds=101)),'Edited question')
+            reaction = dict(args,kind='reaction',source_seconds=102)
+            self.assertEqual(query(db,reaction),'Edited question')
+            db.execute("UPDATE messages SET edited_at=103 WHERE chat_jid='123@g.us'")
+            self.assertIsNone(query(db,reaction))
+            for invisible in ('deleted=1','expires_at=1'):
+                db.execute("UPDATE messages SET edited_at=0,deleted=0,expires_at=0,"+invisible+" WHERE chat_jid='123@g.us'")
+                for kind in ('new','reaction'):
+                    self.assertIsNone(query(db,dict(args,kind=kind)))
+
     def test_requires_separate_member_wake_and_connector(self):
         from member_wakes import configure
         hook = 'https://hooks.slack.com/services/AA/BB/test'

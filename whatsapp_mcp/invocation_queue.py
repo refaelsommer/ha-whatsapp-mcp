@@ -80,6 +80,41 @@ def empty_queue(accounts, through):
             (SELECT action FROM emptied_invocations)""")
 
 
+def reset_queue(accounts, through, interrupted):
+    """Discard exactly the confirmed chat snapshot and fence its existing executions."""
+    with closing(accounts.connect()) as db, db:
+        db.execute('BEGIN IMMEDIATE')
+        rows = db.execute("""SELECT q.action,q.deadline FROM invocation_queue q
+            JOIN invocation_queue anchor USING(responder,account,generation,chat)
+            JOIN accounts s ON s.ref=q.account AND s.request_key=q.generation
+            WHERE anchor.seq=? AND q.seq<=anchor.seq""", (through,)).fetchall()
+        for action, deadline in rows:
+            journal = db.execute("SELECT key,state,evidence FROM automation_actions WHERE action=?",
+                                 (action,)).fetchall()
+            for key, state, evidence in journal:
+                if state == 'complete':
+                    continue
+                delivery = db.execute("""SELECT epoch,state,receipt FROM invocation_delivery
+                    WHERE automation=? AND action=?""", (key,action)).fetchone()
+                if not delivery:
+                    raise ValueError('Missing dispatch record')
+                epoch, phase, receipt = delivery
+                if phase == 'finishing' and (action,epoch) not in interrupted:
+                    raise ValueError('Dispatch in progress')
+                prior = json.loads(evidence or '{}')
+                prior['outcome'] = 'admin_queue_reset'
+                if receipt:
+                    prior['receipt'] = receipt
+                prior['delivery'] = 'confirmed' if receipt else 'unknown'
+                db.execute("UPDATE automation_actions SET state='complete',evidence=? WHERE key=? AND action=?",
+                           (json.dumps(prior),key,action))
+                db.execute("UPDATE invocation_delivery SET state='cancelled' WHERE automation=? AND action=?",
+                           (key,action))
+                db.execute("UPDATE automation_runtime SET owner='',expires=0 WHERE key=? AND epoch=?",(key,epoch))
+            db.execute('INSERT OR IGNORE INTO emptied_invocations VALUES(?,?)',(action,deadline))
+            db.execute('DELETE FROM invocation_queue WHERE action=?',(action,))
+
+
 def retire_unreserved_ref(accounts, account, generation, event_ref):
     with closing(accounts.connect()) as db, db:
         db.execute("""DELETE FROM invocation_queue AS q

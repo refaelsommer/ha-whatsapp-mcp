@@ -145,7 +145,8 @@ class InvocationSession:
             with self.reaction_order:
                 reactions["🤔"] = self.provider.reaction(chat, source_id, "🤔")
             with closing(self.library.accounts.connect()) as db, db:
-                db.execute("UPDATE invocation_delivery SET state='preparing' WHERE action=?", (action,))
+                if not db.execute("UPDATE invocation_delivery SET state='preparing' WHERE action=? AND state='starting'", (action,)).rowcount:
+                    raise ValueError("Invocation was closed during start")
             source = {field:verified[field] for field in ('source_text','source_group_name','trigger_kind') if field in verified}
             if parallel:
                 source.update(checkpoint=result['checkpoint'], checkpoint_revision=result['checkpoint_revision'])
@@ -237,6 +238,12 @@ class InvocationSession:
                 reactions["✅"] = self.provider.reaction(chat, source_id, "✅")
             saved = self.library.finish_invocation_action(key,self.ref,generation,chat,source_id,token,epoch,
                                                          {'receipt':receipt},checkpoint_revision,checkpoint)
+        except Exception:
+            # A provider error can arrive after acceptance. Preserve the fingerprint for
+            # reconciliation; it is now safe for an administrator to abandon this action.
+            with closing(self.library.accounts.connect()) as db, db:
+                db.execute("UPDATE invocation_delivery SET state='interrupted' WHERE action=? AND state='finishing'", (action,))
+            raise
         finally:
             self.indicator.finish(chat, action)
         timings['cleanup_completed_utc_ms'] = time.time_ns() // 1_000_000

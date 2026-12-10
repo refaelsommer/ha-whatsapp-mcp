@@ -280,6 +280,15 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                     <input type="hidden" name="through" value="{seq}">
                     <button class="open" type="button" popovertarget="queue-{seq}" popovertargetaction="hide">{tr("Cancel")}</button>
                     <button>{tr("Empty queue")}</button></form></div>"""
+                button += f"""<button class="danger" popovertarget="reset-{seq}">{tr("Reset queue")}</button>
+                    <div popover id="reset-{seq}" role="dialog" aria-labelledby="reset-title-{seq}">
+                    <h2 id="reset-title-{seq}">{tr("Reset queue")} · <bdi>{escape(chat)}</bdi>?</h2>
+                    <p>{tr("Discard waiting requests and close outstanding invocations in this chat? This cannot be undone.")}</p>
+                    <form class="actions" action="reset-queue" method="post">
+                    <input type="hidden" name="token" value="{self.server.form_token}">
+                    <input type="hidden" name="through" value="{seq}">
+                    <button class="open" type="button" popovertarget="reset-{seq}" popovertargetaction="hide">{tr("Cancel")}</button>
+                    <button class="danger">{tr("Reset queue")}</button></form></div>"""
                 rows.append(f'<li><div><strong><bdi>{escape(chat)}</bdi></strong><p>{escape(account)} · {escape(responder_key)}</p>'
                             f'<p>{tr("Waiting")}: {waiting} · {tr("Started or awaiting reconciliation")}: {total-waiting}</p></div>{button}</li>')
             body = '<ul class="settings-list">' + ''.join(rows) + '</ul>' if rows else f'<p>{tr("No active queues.")}</p>'
@@ -456,7 +465,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         signals = self.path.startswith('/signals/')
         backup = self.path.startswith("/backup-delete/")
         permissions = self.path.startswith('/permissions/')
-        if not permissions and not backup and self.path not in ('/close-uncertain-invocation','/member-defaults','/member-rules','/add-invoker','/automation-assignment','/empty-queue','/account-chat-access','/responder-revoke','/responder','/accounts','/decline-invoker','/revoke-invoker','/confirm-invoker','/named-read-decline','/named-read-approve-chat','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve-all','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
+        if not permissions and not backup and self.path not in ('/reset-queue','/close-uncertain-invocation','/member-defaults','/member-rules','/add-invoker','/automation-assignment','/empty-queue','/account-chat-access','/responder-revoke','/responder','/accounts','/decline-invoker','/revoke-invoker','/confirm-invoker','/named-read-decline','/named-read-approve-chat','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve-all','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
             return self.reply(404, 'Unknown operation')
         try:
             size = int(self.headers.get('Content-Length', '0'))
@@ -510,13 +519,19 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 self.send_header('Location',f'setup/{ref}?list=users&view=approved')
                 self.end_headers()
                 return
-            if self.path == '/empty-queue':
+            if self.path in ('/empty-queue','/reset-queue'):
                 if (set(form) != {'token','through'} or any(len(v)!=1 for v in form.values())
                         or not hmac.compare_digest(form['token'][0].encode(),self.server.form_token.encode())
                         or not form['through'][0].isascii() or not form['through'][0].isdigit()
                         or len(form['through'][0])>18):
                     return self.reply(403,'Invalid queue form')
-                invocation_queue.empty_queue(self.server.accounts, int(form['through'][0]))
+                if self.path == '/reset-queue':
+                    try:
+                        invocation_queue.reset_queue(self.server.accounts,int(form['through'][0]),self.server.recoverable)
+                    except ValueError as error:
+                        return self.reply(409,self.tr('Dispatch in progress. Refresh and try again.') if str(error)=='Dispatch in progress' else self.tr('Queue needs reconciliation.'))
+                else:
+                    invocation_queue.empty_queue(self.server.accounts, int(form['through'][0]))
                 self.send_response(303)
                 self.send_header('Location','queues')
                 self.end_headers()

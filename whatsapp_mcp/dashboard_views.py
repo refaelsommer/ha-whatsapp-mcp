@@ -43,6 +43,7 @@ HE = {
     'Active responder':'הסוכן הפעיל','Webhook':'Webhook','Not configured':'לא הוגדר',
     'Routine webhook URL':'כתובת ה־Webhook של השגרה','Webhook bearer key':'מפתח ה־Webhook',
     'Leave both fields empty to keep the saved webhook.':'השאירו את שני השדות ריקים כדי לשמור את החיבור הקיים.',
+    'Reset queue':'איפוס התור','Discard waiting requests and close outstanding invocations in this chat? This cannot be undone.':'למחוק בקשות בהמתנה ולסגור פניות פתוחות בשיחה הזו? לא ניתן לבטל פעולה זו.','Dispatch in progress. Refresh and try again.':'שליחה מתבצעת כעת. יש לרענן ולנסות שוב.','Queue needs reconciliation.':'נדרש בירור של מצב התור.',
     'Shared automation backups':'גיבויי אוטומציות משותפים','Queues':'תורים','Empty queue':'ריקון התור','Waiting':'בהמתנה','Started or awaiting reconciliation':'החלו או ממתינים לבירור','No active queues.':'אין תורים פעילים.','Settings':'הגדרות','GrokBot':'GrokBot',
     "Search chat permissions":"חיפוש הרשאות צ׳אט", "Revoke this permission?":"לבטל את ההרשאה הזו?",
     "Existing account policy":"מדיניות החשבון הקיימת",

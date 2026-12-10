@@ -1,3 +1,7 @@
+## 0.0.172
+
+Queues now offers a confirmed Reset queue action for waiting and outstanding invocations in each chat. It preserves delivery evidence and rejects a reset while final dispatch is in progress.
+
 ## 0.0.171
 
 Ingress-only administrative closure of an exact uncertain final dispatch requires the account, event reference, source message and dashboard form token. Use after the finish call has terminated. It retires the action without another provider call, records delivery as unknown and releases only the matching epoch.

@@ -66,6 +66,35 @@ class ConcurrentRequests(unittest.TestCase):
                 self.assertEqual({r[0] for r in db.execute('SELECT action FROM invocation_queue')},
                                  {'started','other','later'})
 
+    def test_reset_fences_only_the_displayed_chat_snapshot(self):
+        from invocation_queue import active_queues, enqueue, reset_queue, was_emptied
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            ref = accounts.add('Alice','gen')
+            library = AutomationLibrary(accounts,[ref])
+            InvocationSession(library,Mock())
+            with closing(accounts.connect()) as db, db:
+                deadline, = db.execute('SELECT unixepoch()+300').fetchone()
+                for chat,action in [('one','waiting'),('one','busy'),('two','other')]:
+                    enqueue(db,'handler',ref,'gen',chat,action,'ref-'+action,deadline)
+                db.execute("INSERT INTO automation_actions VALUES('handler','busy','reserved','{}')")
+                db.execute("INSERT INTO automation_runtime(key,epoch,expires) VALUES('handler',13,9999999999)")
+                db.execute("INSERT INTO invocation_delivery(action,automation,epoch,state) VALUES('busy','handler',13,'finishing')")
+            through = active_queues(accounts)[0][-1]
+            with closing(accounts.connect()) as db, db:
+                enqueue(db,'handler',ref,'gen','one','later','new-ref',deadline)
+            with self.assertRaisesRegex(ValueError,'in progress'):
+                reset_queue(accounts,through,set())
+            with closing(accounts.connect()) as db:
+                self.assertFalse(was_emptied(db,'waiting'))
+            reset_queue(accounts,through,{('busy',13)})
+            reset_queue(accounts,through,set())
+            with closing(accounts.connect()) as db:
+                self.assertEqual(set(db.execute('SELECT action FROM invocation_queue')),{('other',),('later',)})
+                self.assertTrue(was_emptied(db,'busy'))
+                self.assertEqual(db.execute('SELECT state FROM automation_actions').fetchone(),('complete',))
+                self.assertEqual(db.execute('SELECT expires FROM automation_runtime').fetchone(),(0,))
+
     def test_dot_handoff_isolates_outstanding_grok_chat(self):
         from invocation_queue import enqueue, lane_key
         with TemporaryDirectory() as root:

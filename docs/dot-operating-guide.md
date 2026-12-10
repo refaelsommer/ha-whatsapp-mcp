@@ -1375,3 +1375,7 @@ For daily schedule edits and replacements with a reviewed occurrence binding, us
 For a lost historical schedule-edit receipt, see the administrator-reviewed prior-day replacement option in [the automation library](dot-automation-library.md).
 
 Read [automation assignments](dot-automation-library.md#automation-assignments) at installation. Recognize the Slack assignment-change marker as a read-only refresh. Before scheduled work check ownership and claim the returned execution key. Stop quietly on standby. Explicit invocations continue to use authenticated start first.
+
+### Cancel an uncommitted Drive upload
+
+An HA administrator can call `hassio.addon_stdin` for the WhatsApp MCP app with JSON input containing `operation: drive_cancel`, the account reference and the exact job ID. Cancellation fences commit and releases the receiving job. It closes the upload session, deletes only the verified staging object, and checks that Google returns 404. Read the account's `drive_status` and confirm `cancelled_deleted` with an empty receipt. If cleanup is pending, repeat the cancellation for that same job. A committed job is ineligible. Preserve the replacement request key.

@@ -52,6 +52,31 @@ class StagedFile:
             if response.status != 204:
                 raise ValueError("Drive deletion unconfirmed")
 
+    def close_upload(self, session):
+        # A missing file alone is insufficient: a live resumable URL could recreate it.
+        if session:
+            from urllib.parse import urlsplit
+            parts = urlsplit(session)
+            if (parts.scheme, parts.netloc, parts.path) != ('https','www.googleapis.com','/upload/drive/v3/files'):
+                raise ValueError('Unexpected Drive session')
+            try:
+                with self.opener.open(Request(session, method='DELETE'), timeout=30) as response:
+                    if response.status not in (200,204):
+                        raise ValueError('Upload session cancellation unconfirmed')
+            except HTTPError as error:
+                if error.code not in (404,410,499):
+                    # Completed uploads may reject session cancellation. Require the
+                    # exact completed file before proceeding with normal deletion.
+                    self.validate()
+
+    def discard_upload(self):
+        try:
+            self.delete()
+        except HTTPError as error:
+            if error.code != 404:
+                raise
+        self.verify_deleted()
+
     def verify_deleted(self):
         try:
             with self.request({'fields': 'id'}):

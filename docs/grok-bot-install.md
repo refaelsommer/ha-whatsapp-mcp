@@ -316,3 +316,7 @@ On a Mac provisioned with the local coordination helpers, Codex can queue a priv
 If desktop control reports a locked Mac, independently check the console session and screen-lock flag before asking for an unlock. The desktop tool can return this error while the owner is logged in and attending the console.
 
 On the production Grok runtime connection, discover `automation_assignments`. Before scheduled work, use its execution key and check that Grok owns the job. Listen for the authenticated `automation_assignments_changed` webhook as a read-only refresh. Stop quietly on `AUTOMATION_STANDBY`. Finish already admitted jobs with their original lease. See [automation assignments](dot-automation-library.md#automation-assignments).
+
+### Cancel an uncommitted Drive upload
+
+An HA administrator can call `hassio.addon_stdin` for the WhatsApp MCP app with JSON input containing `operation: drive_cancel`, the account reference and the exact job ID. Cancellation fences commit and releases the receiving job. It closes the upload session, deletes only the verified staging object, and checks that Google returns 404. Read the account's `drive_status` and confirm `cancelled_deleted` with an empty receipt. If cleanup is pending, repeat the cancellation for that same job. A committed job is ineligible. Preserve the replacement request key.

@@ -163,6 +163,8 @@ def main():
             if chat and invocation_routes(profile).get(chat,{}).get('automation') == KEY:
                 discovery.extra_principal = (verifier.read_text().strip(), GrokTrial(catalog, chat, accounts.generation('person-a')))
         Thread(target=discovery.serve_forever, daemon=True).start()
+    from drive_admin import listen
+    Thread(target=listen, daemon=True).start()
     server.tunnel = tunnel
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()

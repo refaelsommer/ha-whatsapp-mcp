@@ -54,6 +54,33 @@ class DeliveryTests(unittest.TestCase):
                 jobs.close()
                 jobs.db.close()
 
+    def test_cancel_fences_commit_before_drive_cleanup_and_resumes_on_retry(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'candidates'))
+        from media_drive import DriveJobs
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/'drive.json').write_text('{"folder_id":"fixture"}')
+            jobs = DriveJobs(root,self.controller)
+            try:
+                with jobs.db:
+                    jobs.db.execute('INSERT INTO jobs VALUES (?,?,?,?,?)',
+                                    ('j','{"size":12,"sha256":"test"}', 'id','session','awaiting_upload'))
+                self.controller.status.return_value = {'state':'receiving'}
+                self.controller.cancel.return_value = {'state':'cancelled'}
+                with patch('media_drive.StagedFile') as staged:
+                    staged.return_value.discard_upload.side_effect = [OSError(),None]
+                    with self.assertRaises(OSError):
+                        jobs.cancel('j')
+                    self.controller.status.return_value = {'state':'cancelled'}
+                    self.assertEqual(jobs.commit('j')['drive_state'],'cancel_cleanup')
+                    self.assertEqual(jobs.cancel('j')['drive_state'],'cancelled_deleted')
+                    self.assertEqual(jobs.cancel('j')['drive_state'],'cancelled_deleted')
+                    staged.return_value.close_upload.assert_called_once_with('session')
+                    self.controller.commit.assert_not_called()
+            finally:
+                jobs.close()
+                jobs.db.close()
+
     def test_begin_retry_only_returns_upload_session_while_receiving(self):
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'candidates'))
         from media_drive import DriveJobs

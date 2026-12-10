@@ -40,7 +40,7 @@ class DriveJobs:
                     return dict(job=job, state='reconcile', media_state=media['state'])
                 return dict(job=job, state=row[1] if row else media['state'], media_state=media['state'])
             if row:
-                return dict(job=job, state=row[1], **({'upload_url':row[0]} if row[0] else {}))
+                return dict(job=job, state=row[1], **({'upload_url':row[0]} if row[0] and row[1]=='awaiting_upload' else {}))
             _, fid, session = begin_upload(self.folder,args['size'],args['sha256'],self.token)
             self.db.execute('INSERT INTO jobs VALUES(?,?,?,?,?)',
                             (job,json.dumps(args),fid,session,'awaiting_upload'))
@@ -56,6 +56,31 @@ class DriveJobs:
     def _state(self, job, state):
         with self.lock, self.db:
             self.db.execute('UPDATE jobs SET state=?,session=NULL WHERE job=?',(state,job))
+
+    def cancel(self, job):
+        with self.lock:
+            _, source, state = self._record(job)
+            if state == 'cancelled_deleted':
+                return self.status(job)
+            if state not in ('awaiting_upload', 'cancel_cleanup'):
+                raise ValueError('Drive job already committed or under review')
+            media = self.controller.status(job)
+            if media.get('receipt') or media['state'] not in ('receiving','cancelled','expired','interrupted'):
+                raise ValueError('Media dispatch cannot be excluded')
+            # Fence every future commit before releasing capacity or deleting bytes.
+            with self.db:
+                self.db.execute("UPDATE jobs SET state='cancel_cleanup' WHERE job=?", (job,))
+            if media['state'] == 'receiving':
+                media = self.controller.cancel(job)
+                if media['state'] != 'cancelled':
+                    raise ValueError('Cancellation unconfirmed')
+            session, = self.db.execute('SELECT session FROM jobs WHERE job=?',(job,)).fetchone()
+            if session:
+                source.close_upload(session)
+                self._state(job, 'cancel_cleanup')
+            source.discard_upload()
+            self._state(job,'cancelled_deleted')
+            return self.status(job)
 
     def commit(self, job):
         with self.lock:

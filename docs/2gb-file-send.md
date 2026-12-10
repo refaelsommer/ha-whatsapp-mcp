@@ -254,3 +254,7 @@ Run the operator script `scripts/audit_media_payloads.py` inside the Linux app n
 The coordinator source checks the media ledger before validating a completed Google upload. If the media job has left the receiving state, commit returns the existing job for reconciliation. An interrupted job without a receipt retains the staged file for operator review. This guard requires a worker image containing the change.
 
 The coordinator periodically rechecks jobs held for review. If the same account's media ledger later confirms successful delivery with a valid receipt, the coordinator resumes cleanup of that job's original staged Drive object. A missing receipt leaves the object under review. This reconciliation path does not dispatch a WhatsApp message.
+
+### Cancel an uncommitted Drive upload
+
+An HA administrator can call `hassio.addon_stdin` for the WhatsApp MCP app with JSON input containing `operation: drive_cancel`, the account reference and the exact job ID. Cancellation fences commit and releases the receiving job. It closes the upload session, deletes only the verified staging object, and checks that Google returns 404. Read the account's `drive_status` and confirm `cancelled_deleted` with an empty receipt. If cleanup is pending, repeat the cancellation for that same job. A committed job is ineligible. Preserve the replacement request key.

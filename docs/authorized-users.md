@@ -2,21 +2,21 @@
 
 The HA owner sets topics for each account and chat, plus zero or more ordered rules for each member grant. Member rules can further limit an answer within the chat topics. They cannot authorize new data sources or destinations.
 
-- [ ] Provide an account Authorized Users tab, chat search, verified member picker, pending and approved lists, owner approval and revocation.
-- [ ] Show the chat topic policy and all applicable member rules during approval. Allow adding, editing and removing individual rules without changing another member’s rules.
-- [ ] Expose a read-only MCP rules lookup to isolated responders, bound to the verified invocation. Return chat topics, ordered member rules and policy revisions. Refuse expired, revoked, superseded and wrong-owner requests.
-- [ ] Fence name and reaction invocations and final dispatch on the exact account, chat, member and current policy revisions.
+- [x] Provide an account Authorized Users tab, chat search, verified member picker, pending and approved lists, owner approval and revocation.
+- [x] Show the chat topic policy and all applicable member rules during approval. Allow adding, editing and removing individual rules without changing another member’s rules.
+- [x] Expose a read-only MCP rules lookup to isolated responders, bound to the verified invocation. Return chat topics, ordered member rules and policy revisions. Refuse expired, revoked, superseded and wrong-owner requests.
+- [x] Fence name and reaction invocations and final dispatch on the exact account, chat, member and current policy revisions.
 - [ ] Verify in hosted Dot and Grok that private-source questions cannot retrieve private material, even if on topic. Check approval and revocation for group and private chats, in English and Hebrew at desktop and mobile sizes.
 
-### Restricted rules lookup (in development)
+### Restricted rules lookup
 
 The dedicated member responder calls `member_invocation_rules` with the opaque `event_ref` from its trusted wake. The server supplies `allowed_topics`, `member_rules` (ordered strings), `topic_revision` and `rule_revision`. There is no account, chat or user selector. The verified source determines all three. Editing the rules or revoking access invalidates an earlier invocation. A rules lookup by the standby bot also fails. Use a fresh isolated routine execution for each event, with only the member connector attached and without personal memory, general MCP connectors or tools.
 
-The rules response includes the exact visible source text and a private, single-invocation policy token. Pass that token to `member_invocation_finish`. When the question depends on the discussion, `member_invocation_context(event_ref, policy_token)` returns up to five preceding texts from the same chat, subject to the worker’s current read grant. It omits forwarded messages, quoted payloads, identifiers and media. Callers cannot choose another chat or message. The server checks the source again before reserving the quoted reply. Changing the source text, tightening policy, revoking the grant or switching responders invalidates the proof. A refusal or clarification uses server-supplied wording. A free-text answer also requires an independent policy verdict on the question and proposed reply. Until that reviewer is configured, free-text answers are blocked. Hosted deployment and acceptance remain pending.
+The rules response includes the exact visible source text and a private, single-invocation policy token. Pass that token to `member_invocation_finish`. When the question depends on the discussion, `member_invocation_context(event_ref, policy_token)` returns up to five preceding texts from the same chat, subject to the worker’s current read grant. It omits forwarded messages, quoted payloads, identifiers and media. Callers cannot choose another chat or message. The server checks the source again before reserving the quoted reply. Changing the source text, tightening policy, revoking the grant or switching responders invalidates the proof. A refusal or clarification uses server-supplied wording. A free-text answer also requires an independent policy verdict on the question and proposed reply. Until that reviewer is configured, free-text answers are blocked. HA Supervisor reports 0.0.157 installed and started. Isolated hosted responder provisioning and acceptance remain pending.
 
 In the account Add form and the bell approval form, enter the shared chat topics and one member-specific rule per line. Approval saves topics, grant and rules together. A changed chat policy requires a fresh review. Decline removes the pending request. Editing an approved member’s rules preserves other members’ rules.
 
-The candidate supports an independent local Ollama reviewer. The operator configures
+The app supports an independent local Ollama reviewer. The operator configures
 `member_policy_review` as a JSON string with `host` (private IP of a trusted local model service),
 `port`, and `model` (installed local model name). Use a local-only Ollama deployment with
 cloud inference disabled. Keep the service on a trusted, private network. The adapter sends the

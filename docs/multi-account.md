@@ -345,4 +345,4 @@ Deployment readback: HA reported 0.0.147 started. The live Settings page rendere
 
 ### Authorized Users verification, December 10, 2026
 
-The candidate dashboard was checked in English and Hebrew at 320 and 1280 CSS pixels. Fixture account APIs verified owner approval, multiple rules, revocation, origin-bound replies and duplicate prevention. Native reaction checks passed on amd64 and arm64. Production remains at 0.0.156 pending release packaging. Hosted member acceptance is tracked in [Authorized Users](authorized-users.md).
+The candidate dashboard was checked in English and Hebrew at 320 and 1280 CSS pixels. Fixture account APIs verified owner approval, multiple rules, revocation, origin-bound replies and duplicate prevention. Native reaction checks passed on amd64 and arm64. Supervisor installed 0.0.157 and independently reported it started. Release CI passed on main (48544691597). Hosted member acceptance is tracked in [Authorized Users](authorized-users.md).

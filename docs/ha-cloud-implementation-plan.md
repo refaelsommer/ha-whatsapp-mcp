@@ -8954,6 +8954,6 @@ December 7, 2026 · Supervisor installed 0.0.131. The deployed hosted connector 
 
 Automation ownership: release 0.0.147 adds owner-enforced managed claims, assignment discovery, and Slack/webhook change notices. Verify real bot receipt on the next owner-initiated switch. See the assignment section in docs/dot-automation-library.md.
 
-### Authorized member invocation candidate (2026-12-10)
+### Authorized member invocations (2026-12-10)
 
-The account-qualified request API, owner dashboard, generation-bound grants and isolated member responder are implemented on the release branch. Group member identity is checked against the worker roster during approval, before disclosing chat context and before dispatch. Native worker validation passed for both architectures on source `77d03a4`. Hosted provisioning and acceptance remain pending. See [Authorized Users](authorized-users.md) for the current contract.
+The account-qualified request API, owner dashboard, generation-bound grants and isolated member responder are deployed in HA app 0.0.157. Group member identity is checked against the worker roster during approval, before disclosing chat context and before dispatch. Native worker validation passed for both architectures on source `77d03a4`. Hosted provisioning and acceptance remain pending. See [Authorized Users](authorized-users.md) for the current contract.

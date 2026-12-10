@@ -1,3 +1,7 @@
+## 0.0.168
+
+For explicitly authorized member media and polls, use the existing account delivery tools in the originating chat before text finish. Refresh member rules before dispatch and use the latest policy token. Confirm only with a receipt. Existing account-level tools enforce their own grants; the hosted responder checks the member’s rules and destination.
+
 ## 0.0.167
 
 A member invocation with a WhatsApp reply includes reply_to in the rules response and enriched webhook: HA resolves the exact quoted ID in the same account and chat. Available text (including captions) and media type are untrusted context. No media bytes or nested quotes are copied. An unresolved target is marked unavailable. Finish on the original invocation.

@@ -120,7 +120,7 @@ def dispatch(catalog, args):
         independent.update(r[0] for r in db.execute('SELECT action FROM scheduled_post_changes WHERE automation=? '
             'AND generation=? AND chat=? AND post!=? AND day<?',(key,gen,chat,post,rule['day'])))
         fence = {k:args[k] for k in FENCE}
-        lib.state.call(db,'automation_action',key,dict(fence,operation='reserve',action_key=action,evidence={}),row,
+        lib.state.call(db,'automation_action',key,dict(fence,operation='reserve',action_key=action,evidence={}),
                        independent_uncertain=independent)
         db.execute('INSERT INTO scheduled_post_changes VALUES(?,?,?,?,?,?,?,?)',
                    (key,action,gen,chat,post,rule['day'],rule['change_id'],rule['text_sha256']))
@@ -136,7 +136,7 @@ def dispatch(catalog, args):
     with closing(lib.accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
         lib.state.call(db,'automation_action',key,dict(fence,operation='complete',action_key=action,
-                       evidence={'receipt':receipt}),row)
+                       evidence={'receipt':receipt}))
     return result('complete',receipt)
 
 

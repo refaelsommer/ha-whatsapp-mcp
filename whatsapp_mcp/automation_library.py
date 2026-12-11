@@ -3,6 +3,7 @@ from invocation_queue import lane_work_pending, was_emptied
 from invocation_timing import INVOCATION_WINDOW_SECONDS
 from contextlib import closing
 import json
+from automation_snapshot import snapshot_result
 from automation_state import AUTOMATION_RECORD_BYTES, StateStore, digest, encode
 import re
 
@@ -258,14 +259,14 @@ class AutomationLibrary:
                                             (key,digest(executor_token))).fetchone():
                 raise ValueError('Use a unique invocation executor')
             lease = self.state.call(db, 'automation_lease', key,
-                                    dict(fence, operation='renew' if epoch else 'claim'), row)
+                                    dict(fence, operation='renew' if epoch else 'claim'))
             fence['epoch'] = lease['epoch']
             independent = ()
             if key != parent:
                 independent = {item[0] for item in db.execute(
                     f"SELECT a.action FROM automation_actions a WHERE a.key=? AND {UNCERTAIN_LANE_CHILD}", (key,))}
             action = self.state.call(db, 'automation_action', key,
-                                     dict(fence, operation='reserve', action_key=action_key, evidence={}), row,
+                                     dict(fence, operation='reserve', action_key=action_key, evidence={}),
                                      independent_uncertain=independent)
             if source_event and source_event[0] in ('edit','reaction') and action['may_execute']:
                 db.execute('INSERT INTO invocation_edit_fences VALUES(?,?,?,?)',
@@ -300,12 +301,12 @@ class AutomationLibrary:
             key = self.delivery_key(db,key,action_key)
             fence = dict(executor_token=executor_token, epoch=epoch)
             action = self.state.call(db, 'automation_action', key,
-                                     dict(fence, operation='complete', action_key=action_key, evidence=evidence), row)
+                                     dict(fence, operation='complete', action_key=action_key, evidence=evidence))
             saved = self.state.call(db, 'checkpoint_save', key,
-                                    dict(fence, revision=checkpoint_revision, checkpoint=checkpoint), row)
+                                    dict(fence, revision=checkpoint_revision, checkpoint=checkpoint))
             result = dict(action_state=action['state'], checkpoint_revision=saved['revision'])
             if release:
-                self.state.call(db,'automation_lease',key,dict(fence,operation='release'),row)
+                self.state.call(db,'automation_lease',key,dict(fence,operation='release'))
                 result['lease_released'] = True
             return result
 
@@ -361,19 +362,19 @@ class AutomationLibrary:
                                      'FROM dot_automations WHERE key=?',(args['if_revision_matches'],key)).fetchone()
                 else:
                     row = db.execute('SELECT revision,bindings,definition FROM dot_automations WHERE key=?', (key,)).fetchone()
+                if not row and name != 'automation_save':
+                    raise ValueError('Unavailable automation')
                 if row and not self.visible(json.loads(row[1]), current):
                     raise ValueError('Unavailable automation')
                 if name == 'automation_get':
-                    if not row:
-                        raise ValueError('Unavailable automation')
                     result = dict(key=key,revision=row[0])
                     if args.get('if_revision_matches') == row[0]:
                         result['unchanged'] = True
                     else:
                         result['definition'] = json.loads(row[2])
+                elif name in ('automation_backup', 'automation_restore', 'checkpoint_get'):
+                    result = snapshot_result(db, name, key, args, row)
                 elif name != 'automation_save':
-                    if not row:
-                        raise ValueError('Unavailable automation')
                     runtime = key
                     invocation_parent = None
                     if name=='automation_action' or (name=='automation_lease' and args['operation'] in ('renew','release')):
@@ -412,7 +413,7 @@ class AutomationLibrary:
                             and args['action_key'] in policy['reminders']
                             and digest(row[2]) == policy['definition_sha256']):
                         independent = policy['independent_uncertain_edits']
-                    result = self.state.call(db, name, runtime, args, row, invocation_parent=invocation_parent,
+                    result = self.state.call(db, name, runtime, args, invocation_parent=invocation_parent,
                                              independent_uncertain=independent)
                 else:
                     result = self.save(db, key, args, row, current)

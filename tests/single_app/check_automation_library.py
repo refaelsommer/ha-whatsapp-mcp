@@ -108,6 +108,54 @@ class Handoff(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'outside declared accounts'):
             call('automation_save',key=key,revision=1,definition=dict(doc,routes=[dict(account_ref=self.ref)]))
 
+    def test_backup_reads_chat_actions_in_one_batch(self):
+        from contextlib import closing
+        from hashlib import sha256
+        from unittest.mock import patch
+
+        call = self.client(self.ref)
+        key = 'group-responder'
+        call('automation_save', key=key, revision=0, definition=self.document)
+        with closing(self.accounts.connect()) as db, db:
+            for lane, parent in [(':third', key), (':second', key), (':first', key),
+                                 (':other', 'other-responder'), (':missing-runtime', key)]:
+                db.execute('INSERT INTO invocation_lanes VALUES(?,?,?,?,?)',
+                           (lane, parent, self.ref, 'first-generation', lane))
+                if lane != ':missing-runtime':
+                    db.execute('INSERT INTO automation_runtime(key,revision,checkpoint) VALUES(?,1,?)',
+                               (lane, json.dumps({'label': 'בדיקה'})))
+            for lane, action, state in [(key, 'parent', 'complete'), (':second', 'z', 'reserved'),
+                                        (':second', 'a', 'uncertain'), (':other', 'private', 'reserved'),
+                                        (':missing-runtime', 'orphan', 'reserved')]:
+                db.execute('INSERT INTO automation_actions VALUES(?,?,?,?)', (lane, action, state, '{}'))
+
+        statements = []
+        connect = Accounts.connect
+        def traced(accounts):
+            db = connect(accounts)
+            db.set_trace_callback(statements.append)
+            return db
+        with patch.object(Accounts, 'connect', traced):
+            result = call('automation_backup', key=key)
+        action_reads = [s for s in statements if 'SELECT' in s.upper() and 'automation_actions' in s]
+        self.assertLessEqual(len(action_reads), 2, action_reads)
+
+        expected = dict(checkpoint_revision=0, checkpoint={}, actions=[
+            dict(action_key='parent', state='complete', evidence={})],
+            invocation_lanes={lane: dict(checkpoint_revision=1, checkpoint={'label': 'בדיקה'}, actions=[])
+                              for lane in (':first', ':second', ':third')})
+        expected['invocation_lanes'][':second']['actions'] = [
+            dict(action_key='a', state='uncertain', evidence={}),
+            dict(action_key='z', state='reserved', evidence={})]
+        self.assertEqual({k: result[k] for k in expected}, expected)
+        self.assertEqual(list(result['invocation_lanes']), list(expected['invocation_lanes']))
+        self.assertEqual(call('checkpoint_get', key=key), expected)
+        checksum = sha256(json.dumps(expected, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+        self.assertEqual(result['checkpoint_sha256'], checksum)
+        restored = call('automation_restore', key=key, definition_sha256=result['definition_sha256'],
+                        checkpoint_sha256=checksum, available_capabilities=[])
+        self.assertEqual(restored['unresolved_actions'], ['a', 'z'])
+
     def test_dashboard_backup_categories_and_search(self):
         from types import SimpleNamespace
         from backup_dashboard import panel

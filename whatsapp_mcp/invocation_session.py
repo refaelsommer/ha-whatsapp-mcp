@@ -164,8 +164,8 @@ class InvocationSession:
         fence = dict(executor_token=token, epoch=epoch)
         db.execute("UPDATE invocation_delivery SET state='cancelled' WHERE action=?", (action,))
         self.library.state.call(db,'automation_action',runtime,dict(fence,operation='complete',
-            action_key=action,evidence={'outcome':'cancelled','reason':reason}),None)
-        self.library.state.call(db,'automation_lease',runtime,dict(fence,operation='release'),None)
+            action_key=action,evidence={'outcome':'cancelled','reason':reason}))
+        self.library.state.call(db,'automation_lease',runtime,dict(fence,operation='release'))
         self.indicator.finish(chat,action,silent=True)
         return dict(state='cancelled',reason=reason,action_state='complete',expires=0,lease_released=True)
 
@@ -175,7 +175,7 @@ class InvocationSession:
             db.execute('BEGIN IMMEDIATE')
             action = fenced_action(db,self.ref,generation,chat,source_id,token,epoch)
             runtime = self.library.delivery_key(db,key,action)
-            self.library.state.call(db,'automation_lease',runtime,dict(operation='renew',executor_token=token,epoch=epoch),None)
+            self.library.state.call(db,'automation_lease',runtime,dict(operation='renew',executor_token=token,epoch=epoch))
             if deleted:
                 return self.cancel_obsolete(db,runtime,chat,action,token,epoch)
             row = db.execute('SELECT state FROM invocation_delivery WHERE action=? AND automation=? AND epoch=?',
@@ -204,7 +204,7 @@ class InvocationSession:
             db.execute('BEGIN IMMEDIATE')
             action = fenced_action(db,self.ref,generation,chat,source_id,token,epoch)
             runtime = self.library.delivery_key(db,key,action)
-            self.library.state.call(db,'automation_lease',runtime,dict(operation='renew',executor_token=token,epoch=epoch),None)
+            self.library.state.call(db,'automation_lease',runtime,dict(operation='renew',executor_token=token,epoch=epoch))
             row = db.execute('SELECT state,ack,final_hash,receipt FROM invocation_delivery '
                              'WHERE action=? AND automation=? AND epoch=?',(action,runtime,epoch)).fetchone()
             if verified.get('deleted'):

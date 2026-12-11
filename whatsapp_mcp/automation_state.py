@@ -1,4 +1,4 @@
-"""Private registry transactions for agent-neutral backup and fenced checkpoints."""
+"""Fenced runtime mutations and record encoding for the private automation registry."""
 from invocation_timing import CHAT_LEASE_SECONDS, INVOCATION_WINDOW_SECONDS
 import hashlib
 import hmac
@@ -40,43 +40,11 @@ class StateStore:
         db.execute("""CREATE TRIGGER IF NOT EXISTS booking_time_delete AFTER DELETE ON automation_actions
             BEGIN DELETE FROM invocation_booking_times WHERE key=OLD.key AND action=OLD.action; END""")
 
-    def call(self, db, name, key, args, definition_row, *, invocation_parent=None, independent_uncertain=()):
-        read = name in ('automation_backup','automation_restore','checkpoint_get')
-        if not read:
-            db.execute('INSERT OR IGNORE INTO automation_runtime(key) VALUES (?)', (key,))
+    def call(self, db, name, key, args, *, invocation_parent=None, independent_uncertain=()):
+        db.execute('INSERT OR IGNORE INTO automation_runtime(key) VALUES (?)', (key,))
         state = db.execute('SELECT revision,checkpoint,epoch,owner,expires FROM automation_runtime WHERE key=?',
                            (key,)).fetchone() or (0,'{}',0,'',0)
         rev, checkpoint, epoch, owner, expires = state
-        if read:
-            actions = [dict(action_key=a,state=s,evidence=json.loads(e)) for a,s,e in db.execute(
-                'SELECT action,state,evidence FROM automation_actions WHERE key=? ORDER BY action', (key,))]
-            snapshot = dict(checkpoint_revision=rev, checkpoint=json.loads(checkpoint), actions=actions)
-            lanes = {}
-            for lane, revision, data in db.execute('SELECT l.lane,r.revision,r.checkpoint FROM invocation_lanes l '
-                    'JOIN automation_runtime r ON r.key=l.lane WHERE l.responder=? ORDER BY l.lane',(key,)):
-                entries = [dict(action_key=a,state=s,evidence=json.loads(e)) for a,s,e in db.execute(
-                    'SELECT action,state,evidence FROM automation_actions WHERE key=? ORDER BY action',(lane,))]
-                lanes[lane] = dict(checkpoint_revision=revision,checkpoint=json.loads(data),actions=entries)
-            if lanes:
-                snapshot['invocation_lanes'] = lanes
-            if name == 'checkpoint_get':
-                return snapshot
-            checksum = digest(json.dumps(snapshot, sort_keys=True, ensure_ascii=False))
-            definition = json.loads(definition_row[2])
-            result = dict(key=key, definition_revision=definition_row[0], definition_sha256=digest(definition_row[2]),
-                          checkpoint_sha256=checksum)
-            if name == 'automation_backup':
-                return dict(result,definition=definition,**snapshot)
-            if (result['definition_sha256'] != args['definition_sha256'] or checksum != args['checkpoint_sha256']):
-                raise ValueError('Snapshot changed')
-            capabilities = args['available_capabilities']
-            if not isinstance(capabilities,list) or not all(isinstance(c,str) for c in capabilities):
-                raise ValueError('Invalid capabilities')
-            return dict(result, restore_enabled=False, owner_setup_required=['scheduler and subscriptions','connector grants'],
-                        missing_required=[d['capability'] for d in definition['dependencies'] if d['required'] and d['capability'] not in capabilities],
-                        missing_optional=[d['capability'] for d in definition['dependencies'] if not d['required'] and d['capability'] not in capabilities],
-                        unresolved_actions=[a['action_key'] for a in actions + [x for lane in lanes.values() for x in lane['actions']] if a['state']!='complete'],
-                        checkpoint_verification=snapshot['checkpoint'].get('verification','unknown'))
         token = args['executor_token']
         if not isinstance(token,str) or not re.fullmatch('[A-Za-z0-9_-]{32,128}', token) or type(args['epoch']) is not int:
             raise ValueError('Invalid executor')

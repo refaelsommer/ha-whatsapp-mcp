@@ -10,6 +10,8 @@ def install(db):
         account TEXT NOT NULL, generation TEXT NOT NULL, chat TEXT NOT NULL,
         action TEXT NOT NULL UNIQUE, event_ref TEXT NOT NULL, deadline INTEGER NOT NULL,
         next_wake INTEGER NOT NULL DEFAULT 0)""")
+    if "resend_version" not in {row[1] for row in db.execute("PRAGMA table_info(invocation_queue)")}:
+        db.execute("ALTER TABLE invocation_queue ADD COLUMN resend_version INTEGER NOT NULL DEFAULT 0")
     db.execute("""CREATE TABLE IF NOT EXISTS invocation_lanes (
         lane TEXT PRIMARY KEY, responder TEXT NOT NULL, account TEXT NOT NULL,
         generation TEXT NOT NULL, chat TEXT NOT NULL, UNIQUE(responder,account,generation,chat))""")
@@ -65,6 +67,37 @@ def active_queues(accounts, *, include_identity=False):
             AND NOT EXISTS (SELECT 1 FROM automation_actions a WHERE a.action=q.action AND a.state='complete')
             GROUP BY q.responder,q.account,q.generation,q.chat ORDER BY min(q.seq)
         """).fetchall()
+
+
+def _resend_target(db, through):
+    # Use the oldest visible row of the displayed chat. An unresolved head
+    # keeps later rows behind it. Never substitute a newer arrival.
+    row = db.execute("""SELECT q.seq,q.event_ref,q.resend_version,
+        EXISTS(SELECT 1 FROM automation_actions a WHERE a.action=q.action)
+        FROM invocation_queue q JOIN invocation_queue anchor USING(responder,account,generation,chat)
+        JOIN accounts s ON s.ref=q.account AND s.request_key=q.generation
+        WHERE anchor.seq=? AND q.seq<=anchor.seq AND q.account NOT IN (SELECT ref FROM deleting)
+        AND (q.deadline>=unixepoch() OR EXISTS(SELECT 1 FROM automation_actions a
+            WHERE a.action=q.action AND a.state!='complete'))
+        AND NOT EXISTS(SELECT 1 FROM automation_actions a WHERE a.action=q.action AND a.state='complete')
+        ORDER BY q.seq LIMIT 1""",(through,)).fetchone()
+    return row[:3] if row and not row[3] else None
+
+
+def resend_target(accounts, through):
+    with closing(accounts.connect()) as db:
+        return _resend_target(db, through)
+
+
+def resend_trigger(accounts, seq, event_ref, version):
+    with closing(accounts.connect()) as db, db:
+        db.execute('BEGIN IMMEDIATE')
+        if _resend_target(db, seq) != (seq,event_ref,version):
+            return False
+        # The normal publisher claims this same reference, checking assignment,
+        # journal, lease, freshness and FIFO again before emitting the notice.
+        db.execute('UPDATE invocation_queue SET next_wake=0,resend_version=resend_version+1 WHERE seq=?',(seq,))
+        return True
 
 
 def empty_queue(accounts, through):

@@ -1,3 +1,7 @@
+## 0.0.185
+
+Queues can resend the notification for the same waiting invocation after administrator confirmation. The publisher rechecks the original reference, freshness, journal and lease.
+
 ## 0.0.184
 
 Both operational connectors return a revisioned native assignment snapshot through automation_assignments and the unfiltered automation_list response. Revision-only Slack notices and per-host acknowledgement support automatic reconciliation of paused native routines.

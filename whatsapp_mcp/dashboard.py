@@ -304,6 +304,20 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                     <input type="hidden" name="through" value="{seq}">
                     <button class="open" type="button" popovertarget="queue-{seq}" popovertargetaction="hide">{tr("Cancel")}</button>
                     <button>{tr("Empty queue")}</button></form></div>"""
+                target = invocation_queue.resend_target(self.server.accounts,seq) if waiting else None
+                if target:
+                    source_seq, event_ref, version = target
+                    button = f"""<button popovertarget="resend-{seq}">{tr("Resend trigger")}</button>
+                        <div popover id="resend-{seq}" role="dialog" aria-labelledby="resend-title-{seq}">
+                        <h2 id="resend-title-{seq}">{tr("Resend trigger")} · <bdi>{escape(chat)}</bdi>?</h2>
+                        <p>{tr("Notify the assigned responder again for the oldest waiting request in this chat?")}</p>
+                        <form class="actions" action="resend-trigger" method="post">
+                        <input type="hidden" name="token" value="{self.server.form_token}">
+                        <input type="hidden" name="seq" value="{source_seq}">
+                        <input type="hidden" name="event_ref" value="{escape(event_ref,quote=True)}">
+                        <input type="hidden" name="version" value="{version}">
+                        <button class="open" type="button" popovertarget="resend-{seq}" popovertargetaction="hide">{tr("Cancel")}</button>
+                        <button>{tr("Resend trigger")}</button></form></div>""" + button
                 button += f"""<button class="danger" popovertarget="reset-{seq}">{tr("Reset queue")}</button>
                     <div popover id="reset-{seq}" role="dialog" aria-labelledby="reset-title-{seq}">
                     <h2 id="reset-title-{seq}">{tr("Reset queue")} · <bdi>{escape(chat)}</bdi>?</h2>
@@ -510,7 +524,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         signals = self.path.startswith('/signals/')
         backup = self.path.startswith("/backup-delete/")
         permissions = self.path.startswith('/permissions/')
-        if not permissions and not backup and self.path not in ('/close-booking','/reset-queue','/close-uncertain-invocation','/member-defaults','/member-rules','/add-invoker','/automation-assignment','/empty-queue','/account-chat-access','/responder-revoke','/responder','/accounts','/decline-invoker','/revoke-invoker','/confirm-invoker','/named-read-decline','/named-read-approve-chat','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve-all','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
+        if not permissions and not backup and self.path not in ('/resend-trigger','/close-booking','/reset-queue','/close-uncertain-invocation','/member-defaults','/member-rules','/add-invoker','/automation-assignment','/empty-queue','/account-chat-access','/responder-revoke','/responder','/accounts','/decline-invoker','/revoke-invoker','/confirm-invoker','/named-read-decline','/named-read-approve-chat','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve-all','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
             return self.reply(404, 'Unknown operation')
         try:
             size = int(self.headers.get('Content-Length', '0'))
@@ -574,6 +588,18 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                                                     form['topics'][0],int(form['revision'][0]),rules)
                 self.send_response(303)
                 self.send_header('Location',f'setup/{ref}?list=users&view=approved')
+                self.end_headers()
+                return
+            if self.path == '/resend-trigger':
+                if (set(form) != {'token','seq','event_ref','version'} or any(len(v)!=1 for v in form.values())
+                        or not hmac.compare_digest(form['token'][0].encode(),self.server.form_token.encode())
+                        or any(not re.fullmatch(r'[0-9]{1,18}',form[k][0]) for k in ('seq','version'))):
+                    return self.reply(403,'Invalid queue form')
+                if not invocation_queue.resend_trigger(self.server.accounts,int(form['seq'][0]),
+                        form['event_ref'][0],int(form['version'][0])):
+                    return self.reply(409,self.tr('This request changed. Refresh the queue.'))
+                self.send_response(303)
+                self.send_header('Location','queues')
                 self.end_headers()
                 return
             if self.path in ('/empty-queue','/reset-queue'):

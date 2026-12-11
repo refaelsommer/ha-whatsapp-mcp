@@ -43,6 +43,34 @@ class ConcurrentRequests(unittest.TestCase):
             retire_unreserved_ref(accounts, account, 'genA', first)
             self.assertNotEqual(next_wake(accounts, 'responder', account, 'genA')[1], first)
 
+    def test_confirmed_resend_reuses_exact_pending_trigger_once(self):
+        from invocation_queue import enqueue, resend_target, resend_trigger
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            ref = accounts.add('Example','g')
+            AutomationLibrary(accounts,[ref])
+            with closing(accounts.connect()) as db, db:
+                for key in ('first','second'):
+                    enqueue(db,'handler',ref,'g','chat',key,key+'-ref',2**31)
+                anchor, = db.execute('SELECT max(seq) FROM invocation_queue').fetchone()
+            self.assertEqual(next_wake(accounts,'handler',ref,'g'),('chat','first-ref'))
+            self.assertIsNone(next_wake(accounts,'handler',ref,'g'))
+            target = resend_target(accounts,anchor)
+            self.assertTrue(resend_trigger(accounts,*target))
+            self.assertEqual(next_wake(accounts,'handler',ref,'g'),('chat','first-ref'))
+            self.assertFalse(resend_trigger(accounts,*target))
+            self.assertIsNone(next_wake(accounts,'handler',ref,'g'))
+            target = resend_target(accounts,anchor)
+            with closing(accounts.connect()) as db, db:
+                db.execute("INSERT INTO automation_actions VALUES('handler','first','uncertain','{}')")
+            self.assertFalse(resend_trigger(accounts,*target))
+            self.assertIsNone(resend_target(accounts,anchor))
+            with closing(accounts.connect()) as db, db:
+                db.execute("UPDATE automation_actions SET state='complete' WHERE action='first'")
+                db.execute("UPDATE invocation_queue SET deadline=0 WHERE action='second'")
+            self.assertIsNone(resend_target(accounts,anchor))
+            self.assertFalse(resend_trigger(accounts,*target))
+
     def test_empty_queue_only_discards_displayed_waiting_entries(self):
         from invocation_queue import active_queues, empty_queue, enqueue, was_emptied
         with TemporaryDirectory() as root:

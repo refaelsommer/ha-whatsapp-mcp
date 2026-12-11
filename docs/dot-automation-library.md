@@ -25,6 +25,8 @@ Discover the executing agent’s live API before deployment. Apply only the inte
 | `automation_lease` | Claim with epoch 0 and a private, randomly generated executor token (32–128 URL-safe characters). Renew or release with the returned epoch. A live lease lasts 30 minutes. Store the token privately outside the backup. A fresh claimant after expiry receives a higher epoch. |
 | `automation_action` | Under the current lease, reserve a deterministic action key before dispatch. Only a new reservation returns `may_execute:true`. Repeated keys remain suppressed after restart. Record completion evidence or uncertainty. A pending reservation blocks another reservation for that automation until reconciled. |
 
+On the maintenance branch, invalid journal argument types and out-of-range epoch or revision numbers return an invalid-arguments response before HA opens the journal transaction. Correct the indicated field and use the existing lease for subsequent authorized work.
+
 ### Definition and checkpoint
 
 Each definition and each checkpoint independently accepts up to 256 KiB of UTF-8 encoded JSON and includes `schema_version:1`, `name`, full `instructions`, `accounts` (actual slot references such as `person-a`), `intended_enabled`, structured arrays `triggers`, `routes`, `dependencies`, and an `extensions` object. Each route's `account_ref` must be a declared account. Dependencies contain a string `capability` and boolean `required`. Preserve full schedule rules, local timezone, DST semantics, event filters, verified Slack origin bindings, exact task scopes and disabled branches. Use namespaced extensions for agent-specific metadata. Preserve an unavailable subscription filter as unknown.

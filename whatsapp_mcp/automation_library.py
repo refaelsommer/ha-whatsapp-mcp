@@ -3,110 +3,14 @@ from invocation_queue import lane_work_pending, was_emptied
 from invocation_timing import INVOCATION_WINDOW_SECONDS
 from contextlib import closing
 import json
+from automation_schema import DefinitionError, valid_key, validate_library_arguments
 from automation_snapshot import snapshot_result
 from automation_state import AUTOMATION_RECORD_BYTES, StateStore, digest, encode
 import re
 
 
-KEY = {'type': 'string', 'pattern': '^[a-z0-9][a-z0-9._-]{0,79}$'}
-TEXT = {'type': 'string', 'minLength': 1}
-OBJECT = {'type': 'object'}
-def records(properties, required, description):
-    return {'type': 'array', 'items': {'type': 'object', 'properties': properties,
-            'required': required, 'additionalProperties': True, 'description': description}}
-
-TRIGGERS = records({}, [], 'Free-form trigger descriptor. For schedules store kind, ical, timezone, timing_mode and catch_up; preserve native event fields for event triggers.')
-DEPENDENCIES = records({'capability': TEXT, 'required': {'type': 'boolean'}},
-                       ['capability','required'], 'Additional setup and on_missing metadata are accepted.')
-ROUTES = records({'account_ref': TEXT}, ['account_ref'], 'Use a slot declared in accounts. Additional scope, approval and fallback metadata are accepted.')
-
-REVISION = {'type': 'integer', 'minimum': 0}
-DEFINITION = {'type': 'object', 'additionalProperties': False, 'properties': {
-    'schema_version': {'type':'integer', 'enum':[1]}, 'name': dict(TEXT, maxLength=160), 'instructions': TEXT,
-    'triggers': TRIGGERS, 'dependencies': DEPENDENCIES, 'routes': ROUTES, 'extensions': dict(OBJECT, additionalProperties=True, description='Open metadata object for agent-specific fields and logical credential references.'),
-    'intended_enabled': {'type':'boolean'},
-    'accounts': {'type':'array', 'items':{'type':'string'}, 'uniqueItems':True,
-                 'minItems':0, 'maxItems':10, 'description':'WhatsApp account bindings. Use [] for a connector-only automation with no WhatsApp routes.'}}}
-DEFINITION['required'] = list(DEFINITION['properties'])
-DEFINITION['properties']['description'] = dict(TEXT, maxLength=320, description='Short plain-language summary of the trigger and purpose.')
-FENCE = {'executor_token': {'type':'string', 'minLength':32}, 'epoch': REVISION}
-
-
-def tool(name, description, properties):
-    return {'name': name, 'description': description,
-            'inputSchema': {'type': 'object', 'additionalProperties': False,
-                            'properties': properties, 'required': list(properties)}}
-
-
-REVISION_TOOL = tool('automation_revision', 'Check the current saved rules revision and SHA-256 digests without downloading instructions.', {'key': KEY})
-REVISION_TOOL['annotations'] = {'readOnlyHint': True}
-REVISION_TOOL['outputSchema'] = {
-    'type': 'object', 'additionalProperties': False,
-    'required': ['key','revision','instructions_sha256','definition_sha256','updated_at'],
-    'properties': {'key': KEY, 'revision': REVISION,
-                   'instructions_sha256': {'type':'string','pattern':'^[0-9a-f]{64}$'},
-                   'definition_sha256': {'type':'string','pattern':'^[0-9a-f]{64}$'},
-                   'updated_at': {'type':['string','null'], 'description':'UTC definition save time, null for legacy definitions until their next change.'}}}
-
-
-TOOLS = [
-    REVISION_TOOL,
-    tool('automation_assignment_ack','Acknowledge the current assignment revision after native state readback. Scoped to the authenticated responder.',{'revision':REVISION}),
-    tool('automation_assignments', 'Read the active responder, pins, available backups and canonical execution keys. Check ownership before scheduled work.', {}),
-    tool('automation_list', 'Discover saved Dot automations for this shared connection.', {}),
-    tool('automation_get', 'Download one saved automation for review or disabled restore.', {'key': KEY}),
-    tool('automation_save', 'Create with revision zero or update with last read revision. Store portable non-secret metadata only.', {'key':KEY,'revision':REVISION,'definition':DEFINITION}),
-    tool('checkpoint_get', 'Read durable execution checkpoint and unresolved actions.', {'key':KEY}),
-    tool('checkpoint_save', 'Save verified checkpoint with current lease and checkpoint revision.', {'key':KEY,**FENCE,'revision':REVISION,'checkpoint':OBJECT}),
-    tool('automation_lease', 'Claim, renew or release one automation. Generate a private random executor token of at least 32 characters per executor. Never export it.', {'key':KEY,**FENCE,'operation':{'type':'string','enum':['claim','renew','release']}}),
-    tool('automation_action', 'Reserve a stable action before sending; only a newly reserved action may proceed. Record completion or reconcile an uncertain outcome.', {'key':KEY,**FENCE,'action_key':KEY,'operation':{'type':'string','enum':['reserve','complete','uncertain']},'evidence':OBJECT}),
-    tool('automation_backup', 'Export a consistent single-automation snapshot with independent definition and checkpoint digests, plus action history. Never executes a task.', {'key':KEY}),
-    tool('automation_restore', 'Validate a saved snapshot for disabled agent-side reconstruction. Reports capability gaps and pending actions; grants no permissions or execution lease.', {'key':KEY,'definition_sha256':TEXT,'checkpoint_sha256':TEXT,'available_capabilities':{'type':'array','items':TEXT}}),
-]
-
-
-for entry in TOOLS:
-    options = entry['inputSchema']['properties']
-    if entry['name'] == 'automation_get':
-        options['if_revision_matches'] = REVISION
-    if entry['name'] == 'automation_list':
-        options.update(keys={'type':'array','items':KEY,'minItems':1,'maxItems':100,'uniqueItems':True},
-                       summary={'type':'boolean'})
-
-
-class DefinitionError(ValueError):
-    """Only schema-owned field names and numeric indices may enter this diagnostic."""
-
-
-def validate(value, schema, path):
-    kind = schema['type']
-    types = {'object': dict, 'array': list, 'boolean': bool, 'integer': int, 'string': str}
-    if type(value) is not types[kind]:
-        raise DefinitionError(f'{path}: expected {kind}')
-    if 'enum' in schema and value not in schema['enum']:
-        raise DefinitionError(f'{path}: unsupported version')
-    if kind == 'object':
-        properties = schema.get('properties', {})
-        for field in schema.get('required', []):
-            if field not in value:
-                raise DefinitionError(f'{path}.{field}: missing required field')
-        if schema.get('additionalProperties') is False and value.keys() - properties.keys():
-            raise DefinitionError(f'{path}: unexpected field; store extra metadata in extensions')
-        for field, subschema in properties.items():
-            if field in value:
-                validate(value[field], subschema, f'{path}.{field}')
-    elif kind == 'array':
-        if not schema.get('minItems', 0) <= len(value) <= schema.get('maxItems', len(value)):
-            raise DefinitionError(f'{path}: invalid item count')
-        for index, item in enumerate(value):
-            validate(item, schema['items'], f'{path}[{index}]')
-        if schema.get('uniqueItems') and len(set(value)) != len(value):
-            raise DefinitionError(f'{path}: duplicate item')
-    elif kind == 'string':
-        if schema.get('minLength') and not value.strip():
-            raise DefinitionError(f'{path}: expected nonblank text')
-        if len(value) > schema.get('maxLength', len(value)):
-            raise DefinitionError(f'{path}: text too long')
+MAX_AUTOMATIONS = 512
+MAX_CALENDAR_ACTION_KEYS = 100
 
 
 def invocation_action_key(ref, generation, chat, source_id, event=None):
@@ -129,13 +33,13 @@ class AutomationLibrary:
         self.routes = frozenset(routes)
         self.calendar_policy = {}
         for key, policy in (calendar_policy or {}).items():
-            if (not re.fullmatch(KEY['pattern'], key) or not isinstance(policy, dict)
+            if (not valid_key(key) or not isinstance(policy, dict)
                     or set(policy) != {'definition_sha256','reminders','independent_uncertain_edits'}
                     or not re.fullmatch('[0-9a-f]{64}', str(policy['definition_sha256']))):
                 raise ValueError('Invalid scheduled calendar policy')
             for field in ('reminders','independent_uncertain_edits'):
-                if (not isinstance(policy[field], list) or not 1 <= len(policy[field]) <= 100
-                        or not all(isinstance(k,str) and re.fullmatch(KEY['pattern'],k) for k in policy[field])):
+                if (not isinstance(policy[field], list) or not 1 <= len(policy[field]) <= MAX_CALENDAR_ACTION_KEYS
+                        or not all(valid_key(k) for k in policy[field])):
                     raise ValueError('Invalid scheduled calendar action keys')
             if set(policy['reminders']).intersection(policy['independent_uncertain_edits']):
                 raise ValueError('Overlapping scheduled calendar actions')
@@ -312,16 +216,8 @@ class AutomationLibrary:
             return result
 
     def call(self, name, args):
-        fields = next(t['inputSchema']['required'] for t in TOOLS if t['name'] == name)
-        if name in ('automation_get','automation_list'):
-            validate(args,next(t['inputSchema'] for t in TOOLS if t['name']==name),name)
-            if any(not re.fullmatch(KEY['pattern'],k) for k in args.get('keys',[])):
-                raise ValueError('Invalid automation key')
-        elif not isinstance(args, dict) or set(fields) != set(args):
-            raise ValueError('Invalid automation arguments')
+        validate_library_arguments(name, args)
         key = args.get('key', '')
-        if 'key' in args and (not isinstance(key, str) or not re.fullmatch(KEY['pattern'], key)):
-            raise ValueError('Invalid automation key')
         with closing(self.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE' if name in ('automation_assignment_ack','automation_save','checkpoint_save','automation_lease','automation_action') else 'BEGIN')
             current = dict(db.execute('SELECT ref,request_key FROM accounts WHERE ref NOT IN (SELECT ref FROM deleting)'))
@@ -394,7 +290,6 @@ class AutomationLibrary:
                                 raise ValueError('Active invocation required')
                             if parents:
                                 invocation_parent = parents[0][0]
-                                validate(args['action_key'],KEY,'action_key')
                                 if args['action_key']==invocation_parent:
                                     raise ValueError('Invocation action managed by finish')
                                 args = dict(args, action_key='sub.'+digest(invocation_parent+'|'+args['action_key']))
@@ -422,9 +317,6 @@ class AutomationLibrary:
 
     def save(self, db, key, args, row, current):
         doc, revision = args['definition'], args['revision']
-        if type(revision) is not int or revision < 0:
-            raise DefinitionError('revision: expected nonnegative integer')
-        validate(doc, DEFINITION, 'definition')
         refs = doc['accounts']
         for index, ref in enumerate(refs):
             if ref not in self.routes or ref not in current:
@@ -439,7 +331,7 @@ class AutomationLibrary:
             return {'key': key, 'revision': expected}
         if row and bindings != row[1]:
             raise ValueError('Account binding is immutable; use a new key')
-        if revision != expected or (not row and db.execute('SELECT count(*) FROM dot_automations').fetchone()[0] >= 512):
+        if revision != expected or (not row and db.execute('SELECT count(*) FROM dot_automations').fetchone()[0] >= MAX_AUTOMATIONS):
             raise ValueError('Revision conflict or library full')
         db.execute('INSERT OR REPLACE INTO dot_automations VALUES (?,?,?,?)', (key, expected + 1, bindings, encoded))
         db.execute("""INSERT OR REPLACE INTO automation_digests VALUES(?,?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))""",

@@ -32,6 +32,25 @@ class Handoff(unittest.TestCase):
             return json.loads(response['content'][0]['text'])
         return call
 
+    def test_invalid_journal_arguments_leave_checkpoint_and_lease_unchanged(self):
+        call = self.client(self.ref)
+        key, token = 'fixture', 't' * 40
+        call('automation_save', key=key, revision=0, definition=self.document)
+        lease = call('automation_lease', key=key, executor_token=token, epoch=0, operation='claim')
+        fence = dict(key=key, executor_token=token, epoch=lease['epoch'])
+        before = call('checkpoint_get', key=key)
+        action = dict(fence, action_key='example', operation='reserve', evidence={})
+        for name, args in [
+                ('automation_action', dict(action, executor_token=None)),
+                ('automation_action', dict(action, action_key=['example'])),
+                ('automation_action', dict(action, epoch=2**64)),
+                ('automation_lease', dict(fence, executor_token={}, operation='release')),
+                ('automation_get', dict(key=key, if_revision_matches=-1))]:
+            with self.subTest(name=name, args=list(args)), self.assertRaises(ValueError):
+                call(name, **args)
+        self.assertEqual(call('checkpoint_get', key=key), before)
+        self.assertEqual(call('automation_lease', **fence, operation='renew')['epoch'], lease['epoch'])
+
     def test_revision_cache_and_migration(self):
         from hashlib import sha256
         call = self.client(self.ref)

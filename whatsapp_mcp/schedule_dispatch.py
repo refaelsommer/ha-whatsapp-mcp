@@ -6,7 +6,7 @@ import re
 from zoneinfo import ZoneInfo
 
 from chat_payloads import MAX_TEXT_LENGTH
-from automation_library import FENCE, KEY, tool, validate
+from automation_schema import FENCE, KEY, tool, validate
 from automation_state import digest
 from invocation_provider import InvocationProvider, MESSAGE_ID
 

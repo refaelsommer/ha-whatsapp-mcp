@@ -16,7 +16,8 @@ import time
 import archive_client
 from runtime_config import worker_uid
 from worker_policy import invocation_routes
-from automation_library import FENCE, OBJECT, REVISION, fenced_action, invocation_action_key, tool, validate
+from automation_library import fenced_action, invocation_action_key
+from automation_schema import FENCE, OBJECT, REVISION, tool, valid_key, validate
 from cloud_catalog import AccountEndpoint
 from invocation_provider import InvocationProvider
 from invocation_session import InvocationSession
@@ -98,7 +99,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
     for chat, rules in scope.items():
         if (chat not in profile.get('send_recipients', []) or not isinstance(rules,dict)
                 or set(rules) != {'automation','editable','quote_required'}
-                or not isinstance(rules['automation'],str) or not re.fullmatch('[a-z0-9][a-z0-9._-]{0,79}',rules['automation'])
+                or not valid_key(rules['automation'])
                 or any(type(rules[k]) is not bool for k in ('editable','quote_required'))
                 or (rules['editable'] and 'edit_message' not in endpoint.allowed_tools)
                 or (ref == 'person-b' and (rules['editable'] or not rules['quote_required']))):

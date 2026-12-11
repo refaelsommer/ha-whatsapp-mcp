@@ -12,7 +12,7 @@ import re
 import time
 
 
-from automation_library import DefinitionError
+from automation_schema import DefinitionError
 
 
 # These messages contain no request values and identify pre-dispatch corrections.

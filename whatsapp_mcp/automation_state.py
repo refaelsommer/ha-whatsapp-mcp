@@ -1,4 +1,5 @@
 """Fenced runtime mutations and record encoding for the private automation registry."""
+from automation_schema import valid_key
 from invocation_timing import CHAT_LEASE_SECONDS, INVOCATION_WINDOW_SECONDS
 import hashlib
 import hmac
@@ -8,6 +9,7 @@ import time
 
 
 AUTOMATION_RECORD_BYTES = 256 * 1024
+ACTION_EVIDENCE_BYTES = 2048
 
 
 def digest(text):
@@ -82,9 +84,9 @@ class StateStore:
             db.execute('UPDATE automation_runtime SET revision=?,checkpoint=? WHERE key=?',(rev+1,encoded,key))
             return dict(revision=rev+1)
         action = args['action_key']
-        if not isinstance(action,str) or not re.fullmatch('[a-z0-9][a-z0-9._-]{0,79}',action):
+        if not valid_key(action):
             raise ValueError('Invalid action key')
-        evidence = encode(args['evidence'],2048)
+        evidence = encode(args['evidence'], ACTION_EVIDENCE_BYTES)
         existing = db.execute('SELECT state,evidence FROM automation_actions WHERE key=? AND action=?',(key,action)).fetchone()
         if operation == 'reserve':
             if existing:

@@ -8,7 +8,7 @@ import re
 from typing import Callable
 
 from accounts import SLOTS
-from automation_library import TOOLS as AUTOMATION_TOOLS
+from automation_schema import TOOLS as AUTOMATION_TOOLS, validate
 
 
 @dataclass(frozen=True)
@@ -177,7 +177,6 @@ class CloudCatalog:
                     self.cross_routes[prefix + '__' + op] = source, target, op
 
     def cross_call(self, source, target, op, args):
-        from automation_library import validate
         from scoped_invocation import COMMON
         fields = {**COMMON, 'target_arguments': {'type':'object'}}
         validate(args, dict(type='object',properties=fields,required=list(fields),additionalProperties=False),
@@ -214,7 +213,6 @@ class CloudCatalog:
         return self.permission_guidance(result,self.name(source+'_on_'+target,''),op,payload,target,True)
 
     def delegated_read(self, ref, op, args):
-        from automation_library import validate
         validate(args, delegated_tool(op)['inputSchema'], 'delegated read')
         target = args['target_account']
         dest = self.endpoints.get(target)

@@ -1,5 +1,7 @@
 ## Unreleased
 
+Malformed automation requests return an invalid-arguments response before they can affect a lease or checkpoint.
+
 A standing write can wait for its WhatsApp receipt while another account sends or starts its worker. Writes and removal for the same slot remain ordered.
 
 Other accounts can start and recover while a crashed account's media coordinator drains.

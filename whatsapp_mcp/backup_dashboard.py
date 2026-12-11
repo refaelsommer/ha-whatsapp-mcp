@@ -4,7 +4,7 @@ import re
 import sqlite3
 from urllib.parse import urlencode
 
-from automation_library import KEY
+from automation_schema import KEY
 from backup_repository import BackupConflict, BackupUnavailable, STALE_CONFIRMATION
 from dashboard_controls import list_cell, segmented_links
 import dashboard_confirmations as confirmations

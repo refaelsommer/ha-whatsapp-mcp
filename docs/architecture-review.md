@@ -30,6 +30,7 @@ Selected paths from the maintenance branch. The HA app packages Python modules d
 │   ├── account_overview.py       Account list view model
 │   ├── account_settings_views.py Account settings views
 │   ├── dashboard_controls.py     Shared HTML controls and list cells
+│   ├── automation_schema.py      Portable tool contracts and input validation
 │   ├── accounts.py               Account registry
 │   ├── finish_repository.py      Queued reply storage and recovery
 │   ├── transcript_cache.py       Voice transcript cache
@@ -46,6 +47,10 @@ Selected paths from the maintenance branch. The HA app packages Python modules d
 ├── .github/workflows/            CI and image builds
 └── docs/                         Architecture, operations and acceptance
 ```
+
+## Automation library validation
+
+The library and its consumers share one definition of the twelve portable automation tool schemas. Previously, some malformed lease tokens, action keys and large epoch values reached hashing or SQLite and raised uncaught exceptions. A negative conditional revision also passed validation. The library now checks argument types and stored counter bounds before opening a transaction. Catalog fixtures verify the original checkpoint and lease survive rejection. An HTTP listener fixture checks the field-level invalid-arguments response, omission of the supplied value and a successful subsequent read.
 
 ## Dashboard design and usability
 

@@ -118,6 +118,17 @@ class CloudListener(unittest.TestCase):
             self.assertEqual(calls,[])
             self.assertEqual(post('tools/call',{'name':'person_b__health'})[1]['result']['structuredContent']['account'],'person-b')
             self.assertEqual(calls,[('person-b','health')])
+            from automation_library import AutomationLibrary
+            catalog.library = AutomationLibrary(accounts, [a, b])
+            status, reply = post('tools/call', {'name': 'automation_lease', 'arguments': {
+                'key': 'example', 'operation': 'release', 'epoch': 1,
+                'executor_token': {'private-fixture': True}}})
+            self.assertEqual(status, 200)
+            self.assertEqual(reply['error']['code'], -32602)
+            self.assertIn('executor_token', reply['error']['message'])
+            self.assertNotIn('private-fixture', str(reply))
+            _, after = post('tools/call', {'name': 'automation_list', 'arguments': {'summary': True}})
+            self.assertEqual(json.loads(after['result']['content'][0]['text'])['automations'], [])
         finally:
             server.shutdown()
             thread.join()

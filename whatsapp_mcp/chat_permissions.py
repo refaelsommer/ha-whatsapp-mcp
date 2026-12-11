@@ -1,6 +1,7 @@
 """Owner decisions for shared clients, indexed by account generation and exact chat."""
 from contextlib import closing
 from html import escape
+import booking_review
 import secrets
 import legacy_permissions
 import read_requests
@@ -198,15 +199,18 @@ def bell(server, tr):
         WHERE a.ref NOT IN (SELECT ref FROM deleting)""").fetchone()[0]
     people = views.authorized_rows(server,tr,inbox=True)
     count += len(people)
+    bookings, booking_panel = booking_review.panel(server,tr)
+    count += bookings
+    heading = tr("Approvals and bookings") if bookings else tr("Pending chat approvals")
     badge = f'<span class="approval-count">{count}</span>' if count else ''
-    label = f'{tr("Pending chat approvals")} ({count})'
-    content = panel(server,tr,pending_only=True,popup=True) if count else f'<p>{tr("No requests are waiting for your approval.")}</p>'
-    content += ''.join(people)
+    label = f'{heading} ({count})'
+    content = panel(server,tr,pending_only=True,popup=True) if count > bookings else '' if bookings else f'<p>{tr("No requests are waiting for your approval.")}</p>'
+    content += ''.join(people) + booking_panel
     return (f'<button type="button" class="open approval-bell" popovertarget="approval-inbox" title="{label}" aria-label="{label}">'
             '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">'
             '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 20a2 2 0 0 0 4 0"/></svg>'
             f'{badge}</button><section popover id="approval-inbox" aria-labelledby="inbox-title">'
-            f'<div class="inbox-heading"><h2 id="inbox-title">{tr("Pending chat approvals")}</h2>'
+            f'<div class="inbox-heading"><h2 id="inbox-title">{heading}</h2>'
             f'<button type="button" popovertarget="approval-inbox" popovertargetaction="hide" aria-label="{tr("Close")}">×</button></div>{content}</section>')
 
 

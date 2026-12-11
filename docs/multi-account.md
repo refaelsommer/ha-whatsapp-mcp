@@ -374,3 +374,7 @@ Owner-rule cache (0.0.173): after a successful hosted Grok owner start on either
 Open Dot or GrokBot to view the same action history, shared automation backups, authorized users and chat permissions. Edits apply to the shared account policy. Both pages identify the default responder. Dot shows tunnel and shared plugin configuration. GrokBot shows webhook and hosted connector configuration. A configured indicator describes server setup. Verify access with a call from the actual responder.
 
 In 0.0.176, pass optional integer `wait_seconds` (0–15) to the account’s `invocation_finish_status` with the original job ID and executor token. Omit it for an immediate read. A timeout returns the current state. If still queued or processing, check the same job again. Confirm delivery only on `sent` with a receipt.
+
+### Stale invocation bookings in 0.0.177
+
+An administrator can open the dashboard bell or Queues, expand **Clear booking** for a stale child action, and confirm closure. The list includes reserved and uncertain child actions after their chat lease expires, even when the parent queue is empty. Closure preserves the evidence and blocks replay of the same action. Only a provider receipt establishes delivery. An active or changed booking requires a fresh review.

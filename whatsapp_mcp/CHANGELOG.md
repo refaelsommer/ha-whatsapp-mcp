@@ -1,3 +1,7 @@
+## 0.0.177
+
+The bell and Queues page offer confirmed closure of individual stale invocation child bookings. Existing delivery evidence is retained.
+
 ## 0.0.176
 
 Queued reply status checks can wait up to 15 seconds for a receipt.

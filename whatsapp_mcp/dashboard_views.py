@@ -7,6 +7,10 @@ import sqlite3
 import json
 
 HE = {
+    'Approvals and bookings':'אישורים ופעולות שמורות','Stale bookings':'פעולות שמורות שלא הסתיימו',
+    'Clear booking':'סגירת פעולה','Confirm closure':'אישור סגירה','Uncertain':'מצב לא ידוע','Reserved':'שמורה',
+    'Booking changed. Refresh before continuing.':'מצב הפעולה השתנה. יש לרענן לפני ההמשך.',
+    'Close this booking permanently? Any delivery evidence is kept. The action cannot be retried.':'לסגור את הפעולה לצמיתות? פרטי המסירה יישמרו ולא יהיה ניתן לבצע את הפעולה שוב.',
     'Member replies are awaiting a dedicated responder connection.':'מענה למשתמשים מורשים ממתין לחיבור ייעודי של העוזר.',
     'Free-text member replies are awaiting policy review setup.':'מענה חופשי למשתמשים מורשים ממתין להגדרת בדיקת הכללים.',
     'Allowed rules/topics':'כללים ונושאים מותרים','Default Rules':'כללי ברירת מחדל','Edit':'עריכה','Add rule':'הוספת כלל','Rule':'כלל','Delete this rule?':'למחוק את הכלל?','View rules':'הצגת כללים',
@@ -398,7 +402,7 @@ async function refreshInbox(opening = false) {
     bell.title = button.title;
     bell.setAttribute('aria-label', button.getAttribute('aria-label'));
     // Preserve in-progress owner policy edits if another account adds a request.
-    if (inbox.matches(':popover-open') && inbox.querySelector('form[data-editing]')) return;
+    if (inbox.matches(':popover-open') && inbox.querySelector('form[data-editing], details[open]')) return;
     if (inbox.innerHTML !== panel.innerHTML) inbox.replaceChildren(...panel.childNodes);
   } catch { /* Keep the last received inbox when the connection is unavailable. */ }
 }

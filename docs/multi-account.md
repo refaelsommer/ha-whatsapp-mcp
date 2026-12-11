@@ -398,3 +398,7 @@ Expired child bookings with a recorded creation time leave the Queues list and i
 ### Open acceptance item — switching the designated responder
 
 Verify a Grok-to-Dot dashboard switch end to end on one genuine owner SELF invocation. The assignment publisher sends the Slack or webhook notice and records transport acceptance. Native responder activation, an accepted invocation start, a WhatsApp receipt and standby of the previous owner each require separate evidence. Preserve pinned routines. A paused designated responder needs an independent assignment listener or an enabled subscription guarded by the current HA assignment. Repeat in the reverse direction when authorized.
+
+### Administrative closure in 0.0.182
+
+Closing an interrupted invocation or resetting a started queue entry sets a terminal reaction on the exact source after the journal transaction commits. A confirmed original dispatch receives ✅. An administratively stopped request with unknown delivery receives ❌. Disabled reactions and unavailable or superseded sources are skipped. Repeating closure does not repeat the reaction.

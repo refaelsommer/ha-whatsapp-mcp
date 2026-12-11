@@ -1,3 +1,7 @@
+## 0.0.182
+
+Closing an interrupted invocation or resetting a started queue entry sets a terminal reaction on the exact source after the journal transaction commits. A confirmed original dispatch receives ✅. An administratively stopped request with unknown delivery receives ❌. Disabled reactions and unavailable or superseded sources are skipped. Repeating closure does not repeat the reaction.
+
 ## 0.0.181
 
 The Queues toolbar button displays live counts for distinct active chat queues and outstanding invocation messages. Stale bookings keep their queue visible without inflating the message count. After 24 hours, dated stale bookings appear only in the bell for review. Their delivery evidence and replay protection are retained.

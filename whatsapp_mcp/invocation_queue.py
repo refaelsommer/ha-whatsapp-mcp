@@ -80,15 +80,16 @@ def empty_queue(accounts, through):
             (SELECT action FROM emptied_invocations)""")
 
 
-def reset_queue(accounts, through, interrupted):
+def reset_queue(accounts, through, interrupted, terminal=None):
     """Discard exactly the confirmed chat snapshot and fence its existing executions."""
+    markers = []
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
-        rows = db.execute("""SELECT q.action,q.deadline FROM invocation_queue q
+        rows = db.execute("""SELECT q.action,q.deadline,q.account,q.generation,q.chat,q.event_ref FROM invocation_queue q
             JOIN invocation_queue anchor USING(responder,account,generation,chat)
             JOIN accounts s ON s.ref=q.account AND s.request_key=q.generation
             WHERE anchor.seq=? AND q.seq<=anchor.seq""", (through,)).fetchall()
-        for action, deadline in rows:
+        for action, deadline, account, generation, chat, ref in rows:
             journal = db.execute("SELECT key,state,evidence FROM automation_actions WHERE action=?",
                                  (action,)).fetchall()
             for key, state, evidence in journal:
@@ -102,6 +103,7 @@ def reset_queue(accounts, through, interrupted):
                 if phase == 'finishing' and (action,epoch) not in interrupted:
                     raise ValueError('Dispatch in progress')
                 prior = json.loads(evidence or '{}')
+                markers.append((account,generation,chat,ref,'✅' if receipt else '❌'))
                 prior['outcome'] = 'admin_queue_reset'
                 if receipt:
                     prior['receipt'] = receipt
@@ -113,6 +115,9 @@ def reset_queue(accounts, through, interrupted):
                 db.execute("UPDATE automation_runtime SET owner='',expires=0 WHERE key=? AND epoch=?",(key,epoch))
             db.execute('INSERT OR IGNORE INTO emptied_invocations VALUES(?,?)',(action,deadline))
             db.execute('DELETE FROM invocation_queue WHERE action=?',(action,))
+    if terminal:
+        for marker in markers:
+            terminal(*marker)
 
 
 def retire_unreserved_ref(accounts, account, generation, event_ref):
@@ -237,7 +242,15 @@ def interrupted_dispatches(accounts):
         return frozenset(db.execute("SELECT action,epoch FROM invocation_delivery WHERE state='finishing' AND receipt IS NULL"))
 
 
-def close_uncertain(accounts, account, event_ref, message, interrupted):
+def close_uncertain(accounts, account, event_ref, message, interrupted, terminal=None):
+    result = _close_uncertain(accounts, account, event_ref, message, interrupted)
+    source = result.pop('terminal_source',None)
+    if source and terminal:
+        result['reaction'] = terminal(account,*source,event_ref,'❌')
+    return result
+
+
+def _close_uncertain(accounts, account, event_ref, message, interrupted):
     """Ingress admin abandonment after a failed final dispatch. No provider call."""
     from automation_library import invocation_action_key
     with closing(accounts.connect()) as db, db:
@@ -268,7 +281,7 @@ def close_uncertain(accounts, account, event_ref, message, interrupted):
             cancel_expired_preparations(db,parent[0] if parent else key,only_action=action)
             if db.execute("SELECT state FROM invocation_delivery WHERE action=?",(action,)).fetchone()!=('cancelled',):
                 raise ValueError('Preparation cannot be closed')
-            return dict(result,lease_expires=0)
+            return dict(result,lease_expires=0,terminal_source=(generation,chat))
         if not (state=='interrupted' or (state=='finishing' and (action,epoch) in interrupted)):
             raise ValueError('Dispatch is not interrupted')
         if receipt or not fingerprint or journal not in ('reserved','uncertain') or prior.get('receipt'):
@@ -279,4 +292,4 @@ def close_uncertain(accounts, account, event_ref, message, interrupted):
         db.execute("UPDATE automation_actions SET state='complete',evidence=? WHERE key=? AND action=?",
                    (json.dumps(prior),key,action))
         db.execute("UPDATE automation_runtime SET owner='',expires=0 WHERE key=? AND epoch=?",(key,epoch))
-        return dict(result,lease_expires=0)
+        return dict(result,lease_expires=0,terminal_source=(generation,chat))

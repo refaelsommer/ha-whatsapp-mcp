@@ -83,12 +83,15 @@ class ConcurrentRequests(unittest.TestCase):
             through = active_queues(accounts)[0][-1]
             with closing(accounts.connect()) as db, db:
                 enqueue(db,'handler',ref,'gen','one','later','new-ref',deadline)
+            terminal = Mock()
             with self.assertRaisesRegex(ValueError,'in progress'):
-                reset_queue(accounts,through,set())
+                reset_queue(accounts,through,set(),terminal)
             with closing(accounts.connect()) as db:
                 self.assertFalse(was_emptied(db,'waiting'))
-            reset_queue(accounts,through,{('busy',13)})
-            reset_queue(accounts,through,set())
+            terminal.assert_not_called()
+            reset_queue(accounts,through,{('busy',13)},terminal)
+            reset_queue(accounts,through,set(),terminal)
+            terminal.assert_called_once_with(ref,'gen','one','ref-busy','❌')
             with closing(accounts.connect()) as db:
                 self.assertEqual(set(db.execute('SELECT action FROM invocation_queue')),{('other',),('later',)})
                 self.assertTrue(was_emptied(db,'busy'))

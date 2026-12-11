@@ -49,6 +49,19 @@ def account_health(ref, worker):
 
 
 class Dashboard(ThreadingHTTPServer):
+    def recovery_reaction(self, account, generation, chat, event_ref, emoji):
+        provider = getattr(self.workers,'member_providers',{}).get(account)
+        if not provider:
+            return 'disabled'
+        with closing(self.accounts.connect()) as db:
+            source = db.execute("""SELECT e.message_id FROM invocation_event_refs e JOIN accounts a
+                ON a.ref=e.account AND a.request_key=e.generation WHERE e.account=? AND e.generation=?
+                AND e.chat=? AND e.ref=? AND NOT EXISTS (SELECT 1 FROM invocation_event_refs newer
+                WHERE newer.account=e.account AND newer.generation=e.generation AND newer.chat=e.chat
+                AND newer.message_id=e.message_id AND newer.rowid>e.rowid)""",
+                (account,generation,chat,event_ref)).fetchone()
+        return provider.reaction(chat,source[0],emoji) if source else 'source_unavailable'
+
     def __init__(self, address, accounts, workers):
         self.catalog = None
         self.accounts = accounts
@@ -522,7 +535,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 if (set(form)!={'account','event_ref','message','token'} or any(len(v)!=1 for v in form.values())
                         or not hmac.compare_digest(form['token'][0],self.server.form_token)):
                     return self.reply(403,'Invalid recovery request')
-                result=invocation_queue.close_uncertain(self.server.accounts,form['account'][0],form['event_ref'][0],form['message'][0],self.server.recoverable)
+                result=invocation_queue.close_uncertain(self.server.accounts,form['account'][0],form['event_ref'][0],form['message'][0],self.server.recoverable,self.server.recovery_reaction)
                 return self.reply(200,json.dumps(result),'application/json')
             from member_policy import decode
             if self.path == '/member-defaults':
@@ -571,7 +584,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                     return self.reply(403,'Invalid queue form')
                 if self.path == '/reset-queue':
                     try:
-                        invocation_queue.reset_queue(self.server.accounts,int(form['through'][0]),self.server.recoverable)
+                        invocation_queue.reset_queue(self.server.accounts,int(form['through'][0]),self.server.recoverable,self.server.recovery_reaction)
                     except ValueError as error:
                         return self.reply(409,self.tr('Dispatch in progress. Refresh and try again.') if str(error)=='Dispatch in progress' else self.tr('Queue needs reconciliation.'))
                 else:

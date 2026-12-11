@@ -9,12 +9,11 @@ import assignments
 import chat_permission_views
 import dashboard_views as views
 import member_picker
-from dashboard_controls import page_heading, segmented_links
+from dashboard_controls import account_status, page_heading, segmented_links
 from runtime_config import SLOTS
 
 PAIRING_PAGE_REFRESH_SECONDS = 5
-SIGNAL_TABS = (('names', 'Invocation Names'), ('reactions', 'Invocation reactions'),
-               ('chats', 'Verified WhatsApp chat IDs'))
+SIGNAL_TABS = tuple(account_settings_views.SIGNAL_TITLES.items())
 ACCOUNT_TABS = (('permissions', 'Chat permissions'), ('users', 'Authorized Users'))
 
 
@@ -42,7 +41,7 @@ class AccountDetail:
 
     def session_info(self, tr):
         if self.state == 'Logged in':
-            return f'<p>{tr("This account is linked.")}</p>'
+            return ''
         if self.state == 'Awaiting QR scan':
             version = escape(urlencode({'generation': self.generation}), quote=True)
             return (f'<p>{tr("On your phone, open WhatsApp → Linked devices → Link a device.")}</p>'
@@ -93,8 +92,10 @@ def page(server, model, params, tr, theme):
     if settings is None:
         return None
     tabs = segmented_links((f'?list={key}', tr(label), key == model.selected) for key, label in model.tabs)
-    content = (model.session_info(tr) + f'<nav class="segments account-tabs" aria-label="{tr("Settings")}">{tabs}</nav>'
-               + settings)
+    content = (f'<div class="account-identity"><bdi class="ref">{escape(model.ref)}</bdi>'
+               f'{account_status(model.state, tr)}</div>{model.session_info(tr)}'
+               f'<div class="account-workspace"><nav class="segments account-tabs" aria-label="{tr("Settings")}">{tabs}</nav>'
+               f'<div class="account-content">{settings}</div></div>')
     if server.workers.removable(model.ref):
         content += (f'<section class="panel danger"><h2>{tr("Danger zone")}</h2><a href="../delete/{model.ref}">{tr("Delete account")}</a>'
                     f'<p>{tr("Permanently remove this account and its local data from this app.")}</p></section>')
@@ -102,4 +103,4 @@ def page(server, model, params, tr, theme):
     return f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">{refresh}
 <title>{escape(model.name)} · WhatsApp accounts</title>{theme}<main class="account-detail">
-{page_heading(model.name)}<p class="ref">{model.ref} · {tr(model.state)}</p>{content}</main></html>'''
+{page_heading(model.name)}{content}</main></html>'''

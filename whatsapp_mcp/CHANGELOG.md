@@ -1,5 +1,7 @@
 ## Unreleased
 
+Account settings use side navigation on desktop and a compact selector on phones. Names, reactions and chat IDs have distinct Add actions and entry instructions.
+
 Validate optional listener configuration before activating delivery monitors and the one-time member-routing cutover.
 
 Assignment notices pick up intervening switches before contacting the next responder and skip a revision the responder already acknowledged.

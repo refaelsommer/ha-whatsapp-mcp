@@ -6,7 +6,7 @@ import secrets
 
 from accounts import MAX_ACCOUNT_NAME_CHARS, SLOTS
 from assignments import default_responder
-from dashboard_controls import hidden_input, list_cell, page_heading
+from dashboard_controls import account_status, hidden_input, list_cell, page_heading
 import dashboard_views as views
 
 
@@ -37,10 +37,9 @@ class AccountOverview:
 
 
 def account_row(row, tr):
-    style = 'state online' if row.state == 'Logged in' else 'state'
     name = escape(row.name, quote=True)
     return list_cell(row.name, details_html=f'<bdi class="ref">{row.ref}</bdi>',
-                     status_html=f'<span class="{style}">{tr(row.state)}</span>',
+                     status_html=account_status(row.state, tr),
                      actions_html=f'<a class="open" href="setup/{row.ref}" aria-label="{tr("View account")}: {name}">{tr("View account")}</a>')
 
 

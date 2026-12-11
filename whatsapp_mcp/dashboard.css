@@ -108,8 +108,19 @@ input[type="radio"] {width:1.1rem;height:1.1rem;min-height:0;margin:0;padding:0;
 .access-panel > h2 {margin-block-end:14px}
 .access-panel > p {margin:0 0 18px}
 
-.account-tabs {overflow-x:auto}
-.account-tabs a {flex:1 0 max-content;white-space:nowrap;padding-inline:12px}
+.account-identity {display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-block-end:16px}
+.account-workspace {display:grid;grid-template-columns:minmax(10rem,13rem) minmax(0,1fr);
+  align-items:start;gap:clamp(14px,2vw,24px);margin-block:20px}
+.account-content {min-width:0}
+.account-content > :first-child {margin-block-start:0}
+.account-tabs.segments {display:grid;gap:4px;margin:0;background:var(--surface);padding:6px}
+.account-tabs a {display:flex;align-items:center;text-align:start;min-height:44px;padding:8px 12px}
+.account-tabs a[aria-current=true] {border-inline-start:3px solid var(--accent);box-shadow:none}
+.signal-panel > .section-heading {align-items:center;margin-block-end:8px}
+.signal-panel > .note {margin:0 0 16px}
+.signal-panel [popover] small {color:var(--muted)}
+.signal-panel .list-cell {display:grid;grid-template-columns:minmax(0,1fr) auto}
+.signal-panel [popover] .actions {flex-wrap:wrap}
 .dot-dashboard > .segments {margin-block:clamp(20px,3vw,30px)}
 .dot-dashboard .filter {margin-block-end:24px}
 
@@ -151,9 +162,11 @@ input[type="radio"] {width:1.1rem;height:1.1rem;min-height:0;margin:0;padding:0;
 .scope-actions > button.open {background:var(--surface)}
 .scope-actions .actions {flex-wrap:wrap}
 
-@media (max-width: 640px) {
-  .account-tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
-  .account-tabs a {display:grid;place-items:center;white-space:normal;min-height:44px;text-align:center}
+@media (max-width: 740px) {
+  .account-workspace {grid-template-columns:minmax(0,1fr)}
+  .account-tabs.segments {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .account-tabs a {justify-content:center;text-align:center}
+  .account-tabs a:last-child:nth-child(odd) {grid-column:1 / -1}
 }
 
 .queue-page .panel {margin-block-start:1rem}

@@ -6,6 +6,12 @@ COOKIE_NAME = 'wa_dashboard_lang'
 COOKIE_LIFETIME_SECONDS = 365 * 24 * 60 * 60
 
 HE = {
+    'Add name':'הוספת שם','Add emoji':'הוספת אימוג׳י','Add chat ID':'הוספת מזהה צ׳אט',
+    'Enter one invocation name.':'יש להזין שם הפעלה אחד.',
+    'Enter the verified WhatsApp chat ID.':'יש להזין את מזהה הצ׳אט המאומת בוואטסאפ.',
+    'Separate emoji with commas. 👀, 🤔, ✅ and ❌ are reserved for progress.':'ניתן להפריד בין כמה אימוג׳ים בפסיקים. האימוג׳ים 👀, 🤔, ✅ ו־❌ שמורים להצגת התקדמות.',
+    'Changes apply automatically.':'השינויים נכנסים לתוקף אוטומטית.',
+    'Changes take effect at the next app restart.':'השינויים ייכנסו לתוקף בהפעלה הבאה של היישום.',
     'Responder settings or assignments changed. Review the current selection before saving.':'הגדרות העוזר או שיוכי המשימות השתנו. יש לבדוק את הבחירה העדכנית לפני השמירה.',
     'This invocation is unavailable for recovery. Check its current status.':'לא ניתן לבצע שחזור לפנייה הזו. יש לבדוק את מצבה הנוכחי.',
     'The recovery journal is unavailable. Check the invocation status.':'יומן השחזור אינו זמין. יש לבדוק את מצב הפנייה.',

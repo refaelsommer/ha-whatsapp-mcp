@@ -2,7 +2,7 @@
 from html import escape
 
 import dashboard_views as views
-from dashboard_controls import dismiss_button, hidden_input, hidden_inputs
+from dashboard_controls import dismiss_button, hidden_input, hidden_inputs, list_cell
 from dashboard_forms import permission_list_query
 from signal_lists import MAX_SIGNAL_VALUE_CHARS
 
@@ -42,31 +42,49 @@ def permissions_panel(ref, name, targets, token, tr, params):
             f'{dismiss_button("permissions", tr("Close"))}</div></section>')
 
 
+# Tab titles, actions and entry guidance stay together in both navigation and forms.
+SIGNAL_TITLES = {'names': 'Invocation Names', 'reactions': 'Invocation reactions',
+                 'chats': 'Verified WhatsApp chat IDs'}
+_SIGNAL_FIELDS = {
+    'names': ('Invocation name', 'Add name', 'Search invocation names', 'Enter one invocation name.'),
+    'reactions': ('Invocation emoji', 'Add emoji', 'Search reactions',
+                  'Separate emoji with commas. 👀, 🤔, ✅ and ❌ are reserved for progress.'),
+    'chats': ('WhatsApp chat ID', 'Add chat ID', 'Search chat IDs or aliases',
+              'Enter the verified WhatsApp chat ID.'),
+}
+
+
 def signal_panel(ref, name, kind, generation, rows, params, token, tr):
-    label = {'names':'Invocation name','reactions':'Invocation emoji','chats':'WhatsApp chat ID'}[kind]
+    label, add_title, search_title, entry_hint = _SIGNAL_FIELDS[kind]
     hidden = hidden_inputs(dict(token=token, generation=generation))
     items = []
     for idx, (value, alias) in enumerate(rows.items()):
-        if not views.matches(params.get('q',''),value,alias):
+        if not views.matches(params.get('q', ''), value, alias):
             continue
-        val = escape(value, quote=True)
-        items.append(f'<li><span dir="auto">{val}<small>{escape(alias)}</small></span>'
-                     f'<button popovertarget="del{idx}" class="remove">{tr("Delete")}</button>'
-                     f'<div popover id="del{idx}" role="dialog" aria-label="{tr("Confirm deletion")}">'
-                     f'<h2>{tr("Delete")} · {tr(label)}?</h2><p><bdi>{val}</bdi> · '
-                     f'{escape(name)}?</p>'
-                     f'<form method="post" action="../signals/{ref}/{kind}/delete">{hidden}'
-                     f'{hidden_input("value", value)}<div class="actions">'
-                     f'{dismiss_button("del"+str(idx), tr("Cancel"))}'
-                     f'<button class="remove">{tr("Confirm delete")}</button></div></form></div></li>')
-    return (f'<section class="panel"><div class="listhead"><h2>{tr("Invocation settings")}</h2>'
-            f'<button popovertarget="add" aria-label="{tr("Add")} · {tr(label)}">＋</button></div>'
-            + views.search({'names':'Search invocation names','reactions':'Search reactions','chats':'Search chat IDs or aliases'}[kind], params, tr)
-            + f'<ul class="settings-list">{"".join(items)}</ul>'
-            + ('' if items else '<p>'+tr('No matches.' if rows else 'No entries yet.')+'</p>')
-            + f'<p>{tr("Separate emoji with commas. Changes apply automatically." if kind=="reactions" else "Changes take effect at the next app restart. Chat IDs here configure signal routing.")}</p>'
-            f'<div popover id="add" role="dialog" aria-label="{tr("Add")} · {tr(label)}"><h2>{tr("Add")} · {tr(label)}</h2>'
+        popup = f'del{idx}'
+        delete = (f'<button popovertarget="{popup}" class="remove">{tr("Delete")}</button>'
+                  f'<div popover id="{popup}" role="dialog" aria-labelledby="{popup}-title">'
+                  f'<h2 id="{popup}-title">{tr("Delete")} · {tr(label)}?</h2>'
+                  f'<p><bdi>{escape(value)}</bdi> · <bdi>{escape(name)}</bdi></p>'
+                  f'<form method="post" action="../signals/{ref}/{kind}/delete">{hidden}'
+                  f'{hidden_input("value", value)}<div class="actions">'
+                  f'{dismiss_button(popup, tr("Cancel"))}'
+                  f'<button class="remove">{tr("Confirm delete")}</button></div></form></div>')
+        details = f'<small><bdi>{escape(alias)}</bdi></small>' if alias else ''
+        items.append(list_cell(value, details_html=details, actions_html=delete))
+    timing = ('Changes apply automatically.' if kind == 'reactions' else
+              'Changes take effect at the next app restart.')
+    direction = 'ltr' if kind == 'chats' else 'auto'
+    empty = tr('No matches.' if rows else 'No entries yet.')
+    return (f'<section class="panel signal-panel"><div class="section-heading"><h2>{tr(SIGNAL_TITLES[kind])}</h2>'
+            f'<button popovertarget="add">{tr(add_title)}</button></div>'
+            f'<p class="note">{tr(timing)}</p>'
+            + views.search(search_title, params, tr)
+            + (''.join(items) or f'<p class="permission-empty">{empty}</p>')
+            + f'<div popover id="add" role="dialog" aria-labelledby="signal-add-title"><h2 id="signal-add-title">{tr(add_title)}</h2>'
             f'<form method="post" action="../signals/{ref}/{kind}/add">{hidden}'
-            f'<label>{tr(label)}<input name="value" required maxlength="{MAX_SIGNAL_VALUE_CHARS}" autocomplete="off"></label>'
+            f'<label>{tr(label)}<input name="value" required maxlength="{MAX_SIGNAL_VALUE_CHARS}" '
+            f'autocomplete="off" dir="{direction}" aria-describedby="signal-format"></label>'
+            f'<small id="signal-format">{tr(entry_hint)}</small>'
             f'<div class="actions">{dismiss_button("add", tr("Cancel"))}'
             f'<button>{tr("Add")}</button></div></form></div></section>')

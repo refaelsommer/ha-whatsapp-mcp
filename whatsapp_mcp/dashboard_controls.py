@@ -9,6 +9,11 @@ def page_heading(title, *, home=False):
             + ('' if home else '<!--page-toolbar-->'))
 
 
+def account_status(state, tr):
+    style = 'state online' if state == 'Logged in' else 'state'
+    return f'<span class="{style}">{escape(tr(state))}</span>'
+
+
 def list_cell(title, *, details_html='', status_html='', actions_html=''):
     """A titled result with optional metadata, state and controls in reading order."""
     body = f'<div class="cell-body"><strong><bdi>{escape(title)}</bdi></strong>{details_html}</div>'

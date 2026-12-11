@@ -21,8 +21,16 @@ def install(db):
     db.execute("""CREATE TABLE IF NOT EXISTS invocation_outbox (
         job TEXT PRIMARY KEY, account TEXT, generation TEXT, chat TEXT, message TEXT, epoch INTEGER,
         holder TEXT, action TEXT UNIQUE, runtime TEXT, fingerprint TEXT, payload TEXT,
-        state TEXT NOT NULL, receipt TEXT, created INTEGER DEFAULT (unixepoch()))""")
+        state TEXT NOT NULL, receipt TEXT, created INTEGER DEFAULT (unixepoch()), finished_at INTEGER)""")
+    if 'finished_at' not in {row[1] for row in db.execute('PRAGMA table_info(invocation_outbox)')}:
+        db.execute('ALTER TABLE invocation_outbox ADD COLUMN finished_at INTEGER')
+    # Older workers recorded no completion time. Give their terminal receipts
+    # a full retention window from the first startup that observes them.
+    db.execute("""UPDATE invocation_outbox SET finished_at=unixepoch()
+        WHERE finished_at IS NULL AND payload IS NULL AND state NOT IN ('queued','processing')""")
     db.execute("CREATE INDEX IF NOT EXISTS invocation_outbox_pending ON invocation_outbox(account,state,created)")
+    db.execute("""CREATE INDEX IF NOT EXISTS invocation_outbox_retention
+        ON invocation_outbox(finished_at) WHERE payload IS NULL""")
 
 
 def worker_token(secret, job):
@@ -37,12 +45,13 @@ def status(accounts, account, generation, job, token, wait_seconds=0):
     if type(wait_seconds) is not int or not 0 <= wait_seconds <= FINISH_STATUS_WAIT_MAX_SECONDS:
         raise ValueError(f'wait_seconds must be an integer from 0 to {FINISH_STATUS_WAIT_MAX_SECONDS}')
     deadline = time.monotonic() + wait_seconds
+    holder = digest(token)
     while True:
         with closing(accounts.connect()) as db:
             row = db.execute("""SELECT j.state,j.receipt FROM invocation_outbox j JOIN accounts a
                 ON a.ref=j.account AND a.request_key=j.generation WHERE j.job=? AND j.account=?
                 AND j.generation=? AND j.holder=? AND a.ref NOT IN (SELECT ref FROM deleting)""",
-                (job,account,generation,digest(token))).fetchone()
+                (job,account,generation,holder)).fetchone()
         if not row:
             raise ValueError('Finish job unavailable')
         remaining = deadline - time.monotonic()
@@ -86,13 +95,13 @@ def enqueue(library, ref, generation, key, args, secret):
         db.execute("""INSERT INTO invocation_outbox(job,account,generation,chat,message,epoch,holder,action,runtime,
             fingerprint,payload,state) VALUES(?,?,?,?,?,?,?,?,?,?,?,'queued')""",
             (job,ref,generation,chat,mid,epoch,digest(token),action,runtime,fingerprint,payload))
-        db.execute("DELETE FROM invocation_outbox WHERE payload IS NULL AND created<unixepoch()-?",
+        db.execute("DELETE FROM invocation_outbox WHERE payload IS NULL AND finished_at<unixepoch()-?",
                    (FINISH_RECEIPT_RETENTION_SECONDS,))
         return summary(job,'queued',None)
 
 
 def process_one(accounts, catalog, ref, secret):
-    """Serialize claim, provider handoff and receipt reconciliation per account."""
+    """Return True after recording one outcome under the exclusive account lock."""
     if ref not in SLOTS:
         raise ValueError('Unknown account slot')
     # SQLite transactions remain short while the provider is working. A separate
@@ -101,8 +110,8 @@ def process_one(accounts, catalog, ref, secret):
         try:
             fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            return
-        _process_owned(accounts, catalog, ref, secret)
+            return False
+        return _process_owned(accounts, catalog, ref, secret)
 
 
 def _process_owned(accounts, catalog, ref, secret):
@@ -113,7 +122,7 @@ def _process_owned(accounts, catalog, ref, secret):
             LEFT JOIN automation_actions a ON a.key=j.runtime AND a.action=j.action WHERE j.account=?
             AND j.state IN ('queued','processing') ORDER BY created,j.rowid LIMIT 1""",(ref,)).fetchone()
         if not row:
-            return
+            return False
         job,generation,chat,mid,epoch,action,runtime,payload,phase,receipt,journal = row
         db.execute("UPDATE invocation_outbox SET state='processing' WHERE job=?",(job,))
     token = worker_token(secret,job)
@@ -145,12 +154,16 @@ def _process_owned(accounts, catalog, ref, secret):
                        (runtime,epoch,digest(token)))
         else:
             state = 'needs_reconciliation'
-        db.execute('UPDATE invocation_outbox SET state=?,receipt=?,payload=NULL WHERE job=?',(state,receipt,job))
+        db.execute('UPDATE invocation_outbox SET state=?,receipt=?,payload=NULL,finished_at=unixepoch() WHERE job=?',
+                   (state,receipt,job))
+    return True
 
 
 def consume(accounts,catalog,ref,secret,stop):
     while not stop.wait(FINISH_WORKER_POLL_SECONDS):
         try:
-            process_one(accounts,catalog,ref,secret)
+            while not stop.is_set():
+                if not process_one(accounts,catalog,ref,secret):
+                    break
         except (sqlite3.Error, OSError):
             print('Invocation finish journal unavailable',flush=True)

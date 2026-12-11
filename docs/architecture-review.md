@@ -194,6 +194,8 @@ The maintenance-gate migration, invocation daemon and standby transport fixtures
 
 ## Review coverage
 
+The hosted finish/status fixture reproduced a missing receipt when one job spent more than seven days in the outbox and a second account queued a reply after the first finished. Retention now starts when the outcome is recorded. The automation library installs its tables and migrates existing receipts in one write transaction. Legacy terminal rows receive a full window on upgrade, pending rows keep their original order, and subsequent starts preserve the timestamps. A forced mid-upgrade exception and a second startup exercise rollback and idempotence. The consumer also drains ready jobs between idle polls, checking shutdown and reacquiring the account lock for each job. An offline fixture recovers an orphan and completes the next reply in one poll cycle.
+
 | Area | Completed in branch | Remaining |
 | --- | --- | --- |
 | Startup and network | Shared account service construction, dashboard and connector listener ports, policy refresh and worker polling intervals, stable worker slot-to-UID/port mapping; corrected a function-local import that could break transient-error handling; lifecycle now closes bound sockets and stops started servers on late startup failures | Remaining worker/transport configurations and isolated subprocess shutdown |

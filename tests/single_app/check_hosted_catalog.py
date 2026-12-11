@@ -217,6 +217,22 @@ class HostedCatalog(unittest.TestCase):
         self.assertEqual(self.invoke('person_a__invocation_finish_status', **check),
                          dict(job_id=check['job_id'], state='sent', receipt='receipt'))
 
+    def test_worker_drains_ready_jobs_before_its_next_idle_poll(self):
+        from invocation_outbox import consume
+        _, check = self.enqueue_fixture_reply()
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("""INSERT INTO invocation_outbox(job,account,state,created)
+                VALUES('orphaned-fixture','person-a','processing',0)""")
+        stop = Mock()
+        stop.wait.side_effect = [False, True]
+        stop.is_set.return_value = False
+        consume(self.accounts, self.runtime.catalog, 'person-a', '1' * 48, stop)
+        with closing(self.accounts.connect()) as db:
+            self.assertEqual(db.execute("SELECT state FROM invocation_outbox WHERE job='orphaned-fixture'").fetchone(),
+                             ('needs_reconciliation',))
+        self.assertEqual(self.invoke('person_a__invocation_finish_status', **check),
+                         dict(job_id=check['job_id'], state='sent', receipt='receipt'))
+
     def test_new_consumer_recovers_a_processing_reply_before_dispatch(self):
         from invocation_outbox import process_one
 
@@ -226,6 +242,31 @@ class HostedCatalog(unittest.TestCase):
         process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
         self.assertEqual(self.invoke('person_a__invocation_finish_status', **check),
                          dict(job_id=check['job_id'], state='sent', receipt='receipt'))
+
+    def test_legacy_finish_receipts_get_one_retention_window_after_upgrade(self):
+        with closing(self.accounts.connect()) as db, db:
+            db.execute('DROP TABLE invocation_outbox')
+            db.execute("""CREATE TABLE invocation_outbox (
+                job TEXT PRIMARY KEY, account TEXT, generation TEXT, chat TEXT, message TEXT, epoch INTEGER,
+                holder TEXT, action TEXT UNIQUE, runtime TEXT, fingerprint TEXT, payload TEXT,
+                state TEXT NOT NULL, receipt TEXT, created INTEGER DEFAULT (unixepoch()))""")
+            db.executemany('INSERT INTO invocation_outbox(job,state,receipt,created) VALUES(?,?,?,0)',
+                           [('keep','sent','verified'), ('expire','cancelled',None), ('pending','processing',None)])
+        with patch('schedule_dispatch.install', side_effect=RuntimeError('interrupted')):
+            with self.assertRaisesRegex(RuntimeError, 'interrupted'):
+                AutomationLibrary(self.accounts, CHAT)
+        with closing(self.accounts.connect()) as db:
+            self.assertNotIn('finished_at', {r[1] for r in db.execute('PRAGMA table_info(invocation_outbox)')})
+        AutomationLibrary(self.accounts, CHAT)
+        with closing(self.accounts.connect()) as db, db:
+            self.assertEqual(dict(db.execute('SELECT job,finished_at IS NULL FROM invocation_outbox')),
+                             {'keep':0, 'expire':0, 'pending':1})
+            db.execute("UPDATE invocation_outbox SET finished_at=1 WHERE job='expire'")
+        AutomationLibrary(self.accounts, CHAT)
+        self.enqueue_fixture_reply()
+        with closing(self.accounts.connect()) as db:
+            self.assertEqual(db.execute("SELECT job,receipt FROM invocation_outbox WHERE created=0 ORDER BY job").fetchall(),
+                             [('keep','verified'), ('pending',None)])
 
     def test_queue_without_journal_remains_inspectable(self):
         self.check_missing_finish_evidence('automation_actions')
@@ -393,6 +434,7 @@ class HostedCatalog(unittest.TestCase):
         self.check_chat(prefix,target_ref,alias)
         rows = call('person_a__delegated_list_messages',**self.origin,target_account=target_ref,target_chat=alias,limit=1)
         self.assertEqual(len(rows['messages']),1)
+        completed_jobs = {}
         for ref,start in starts.items():
             fields = {k:start[k] for k in ('epoch','chat_jid','message_id','executor_token','checkpoint_revision','checkpoint')}
             prefix = ref.replace('-','_')+'__'
@@ -407,14 +449,20 @@ class HostedCatalog(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.runtime.call_tool(prefix+'invocation_finish_status',dict(check,wait_seconds=invalid))
             self.assertEqual(call(prefix+'invocation_finish_status',**check,wait_seconds=1),queued)
+            with closing(self.accounts.connect()) as db, db:
+                db.execute('UPDATE invocation_outbox SET created=0 WHERE job=?', (queued['job_id'],))
             with ThreadPoolExecutor(max_workers=1) as pool:
                 waiting = pool.submit(self.runtime.call_tool,prefix+'invocation_finish_status',dict(check,wait_seconds=3))
                 process_one(self.accounts,self.runtime.catalog,ref,('1' if ref=='person-a' else '2')*48)
                 end = waiting.result()['structuredContent']
             self.assertEqual(end['state'],'sent')
             self.assertEqual(end['receipt'],'receipt')
+            completed_jobs[prefix] = check
             with closing(self.accounts.connect()) as db:
                 self.assertEqual(db.execute('SELECT expires FROM automation_runtime JOIN invocation_outbox ON runtime=key WHERE job=?',(queued['job_id'],)).fetchone(),(0,))
+        # The second enqueue ran retention cleanup after the first delayed job finished.
+        for prefix, check in completed_jobs.items():
+            self.assertEqual(call(prefix+'invocation_finish_status', **check)['receipt'], 'receipt')
         self.assertEqual(self.exercised,set(self.schema))
         for name,tool in self.schema.items():
             props = tool['inputSchema']['properties']

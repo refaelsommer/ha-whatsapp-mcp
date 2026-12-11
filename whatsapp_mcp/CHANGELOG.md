@@ -1,5 +1,7 @@
 ## Unreleased
 
+Retain queued reply results for seven days after the worker records the outcome. Process waiting replies for each account in sequence without an idle polling delay between jobs.
+
 Stop accepting Supervisor Drive cancellation commands when app shutdown begins, including when the input pipe holds a partial command.
 
 Reject an old Add account form once removal begins. A new form can register another account in the freed slot.

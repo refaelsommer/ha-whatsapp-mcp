@@ -144,6 +144,7 @@ class AutomationLibrary:
         self.post_policy = schedule_dispatch.check_policy({} if post_policy is None else post_policy)
         self.state = StateStore()
         with closing(accounts.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
             self.state.create_tables(db)
             from invocation_outbox import install as install_outbox
             install_outbox(db)

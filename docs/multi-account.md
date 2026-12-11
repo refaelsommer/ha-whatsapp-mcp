@@ -394,3 +394,7 @@ Revocation returns to the selected responder or account permission list with its
 The Queues toolbar badge counts distinct account/chat/responder queues and labels pending invocation messages separately. Bookings count toward their queue only. Zero activity hides both counts.
 
 Expired child bookings with a recorded creation time leave the Queues list and its counts 24 hours after booking. The bell keeps the evidence for manual review and the journal continues to prevent replay. A legacy booking with unknown age stays visible.
+
+### Open acceptance item — switching the designated responder
+
+Verify a Grok-to-Dot dashboard switch end to end on one genuine owner SELF invocation. The assignment publisher sends the Slack or webhook notice and records transport acceptance. Native responder activation, an accepted invocation start, a WhatsApp receipt and standby of the previous owner each require separate evidence. Preserve pinned routines. A paused designated responder needs an independent assignment listener or an enabled subscription guarded by the current HA assignment. Repeat in the reverse direction when authorized.

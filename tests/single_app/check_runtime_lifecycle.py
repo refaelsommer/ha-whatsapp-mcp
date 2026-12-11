@@ -180,6 +180,84 @@ class RuntimeTests(TestCase):
             ])
             self.assertFalse(workers.running)
 
+    def test_recovery_reaps_retiring_slot_before_cleaning_files_and_retries_busy_commit(self):
+        from accounts import Accounts
+        from workers import Worker, Workers
+
+        with TemporaryDirectory() as directory, ExitStack() as children:
+            root = Path(directory)
+            registry = Accounts(root / 'registry')
+            ref = registry.add('Retiring', 'retired-generation')
+            peer = registry.add('Peer', 'peer-generation')
+            workers = Workers(registry, root / 'workers')
+
+            def process():
+                child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])
+                children.callback(child.wait)
+                children.callback(child.kill)
+                return child
+
+            native, media, other = process(), process(), process()
+            workers.running[ref] = Worker(native, 'fixture', 0, 0, media)
+            workers.running[peer] = Worker(other, 'peer', 0, 0)
+            publisher = workers.publishers[ref] = Mock()
+            publisher.thread.is_alive.return_value = False
+            for slot in (ref, peer):
+                folder = workers.storage / slot
+                folder.mkdir()
+                (folder / 'state').touch()
+            registry.begin_delete(ref, 'retired-generation')
+
+            import shutil
+            remove = shutil.rmtree
+
+            def checked_remove(path):
+                self.assertIsNotNone(native.poll())
+                self.assertIsNotNone(media.poll())
+                publisher.close.assert_called_once()
+                remove(path)
+
+            with closing(registry.connect()) as writer, patch('workers.shutil.rmtree', side_effect=checked_remove):
+                writer.execute('BEGIN IMMEDIATE')
+                with patch.object(registry, 'connect', lambda: sqlite3.connect(registry.database, timeout=0)):
+                    workers.reconcile()
+                self.assertEqual(registry.deleting(), {ref})
+                self.assertNotIn(ref, workers.running)
+                self.assertFalse((workers.storage / ref).exists())
+
+            workers.reconcile()
+            self.assertIsNone(registry.generation(ref))
+            self.assertIsNone(other.poll())
+            self.assertTrue((workers.storage / peer / 'state').exists())
+            self.assertEqual(registry.add('Replacement', 'next-generation'), ref)
+
+    def test_removal_preserves_intent_and_files_while_publisher_drains(self):
+        from accounts import Accounts
+        from workers import Workers
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            registry = Accounts(root / 'registry')
+            ref = registry.add('Retiring', 'generation')
+            workers = Workers(registry, root / 'workers')
+            folder = workers.storage / ref
+            folder.mkdir()
+            (folder / 'state').touch()
+            publisher = workers.publishers[ref] = Mock()
+            publisher.thread.is_alive.side_effect = [True, False]
+            with self.assertRaisesRegex(OSError, 'publisher'):
+                workers.remove(ref, 'generation', unpaired=False)
+            self.assertEqual(registry.deleting(), {ref})
+            self.assertTrue((folder / 'state').is_file())
+            self.assertIs(workers.publishers[ref], publisher)
+            with patch.object(registry, 'finish_delete', side_effect=sqlite3.OperationalError('missing table')):
+                with self.assertRaisesRegex(sqlite3.OperationalError, 'missing table'):
+                    workers.reconcile()
+            workers.reconcile()
+            self.assertIsNone(registry.generation(ref))
+            self.assertFalse(folder.exists())
+            self.assertNotIn(ref, workers.publishers)
+
     def test_unresponsive_worker_is_reaped_before_policy_reload_or_account_removal(self):
         from accounts import Accounts
         from workers import Worker, Workers

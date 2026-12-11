@@ -23,6 +23,13 @@ from worker_signals import SignalPublisher
 from worker_media import launch as launch_media
 
 
+def _registry_busy(error):
+    code = getattr(error, 'sqlite_errorcode', None)
+    if code is None:  # Python before 3.11 does not expose SQLite result codes.
+        return str(error) in ('database is locked', 'database table is locked')
+    return (code & 0xff) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+
+
 @dataclass
 class Worker:
     process: subprocess.Popen
@@ -107,6 +114,8 @@ class Workers:
             if not publisher or not publisher.thread.is_alive():
                 slot = self.storage.parent / 'account-config' / ref
                 publisher = self.publishers[ref] = SignalPublisher(signal_config, slot, uid, source_binding, routing=(self.accounts, ref))
+            elif publisher.stop.is_set():
+                raise OSError('Account signal publisher is still stopping')
             if self.signal_lists:
                 env['HA_INVOCATION_REACTIONS_FILE'] = str(self.refresh_invocation_reactions(ref))
             env['HA_DOT_EVENT_SOCKET'] = str(publisher.path)
@@ -146,9 +155,12 @@ class Workers:
             stop_processes((worker.process,), timeout)
             self._stop_media(worker.media)
             del self.running[ref]
-        publisher = self.publishers.pop(ref, None)
+        publisher = self.publishers.get(ref)
         if publisher:
             publisher.close()
+            if publisher.thread.is_alive():
+                raise OSError('Account signal publisher is still stopping')
+            del self.publishers[ref]
         self.retry_at.pop(ref, None)
 
     def removable(self, ref):
@@ -159,8 +171,8 @@ class Workers:
         with self.lock:
             if not self.removable(ref) or generation != self.accounts.generation(ref):
                 raise ValueError('Account is protected or has changed')
-            self._stop_account(ref, PROCESS_SHUTDOWN_SECONDS)
             if unpaired:
+                self._stop_account(ref, PROCESS_SHUTDOWN_SECONDS)
                 store = self.storage / ref
                 uid = worker_uid(ref)
                 if store.exists():
@@ -176,12 +188,14 @@ class Workers:
 
     def _finish_delete(self, ref):
         # The durable marker prevents a restart or slot reuse until cleanup finishes.
+        self._stop_account(ref, PROCESS_SHUTDOWN_SECONDS)
         for path in (self.storage / ref, self.accounts.root / ref,
                      self.storage.parent / 'account-config' / ref):
             if path.exists():
                 shutil.rmtree(path)
-        self.retry_at.pop(ref, None)
         self.failures.pop(ref, None)
+        self.reaction_snapshots.pop(ref, None)
+        self.trigger_snapshots.pop(ref, None)
         self.accounts.finish_delete(ref)
 
     def stop_for_policy_reload(self, ref):
@@ -201,23 +215,21 @@ class Workers:
     def _reconcile(self):
         now = time.monotonic()
         try:
-            deleting = self.accounts.deleting()
-            accounts = self.accounts.list()
+            accounts = self.accounts.worker_inventory()
         except sqlite3.OperationalError as exc:
             # A busy registry must not tear down healthy workers and their transfers.
-            code = getattr(exc, 'sqlite_errorcode', None)
-            if code is None:  # Python before 3.11 does not expose SQLite result codes.
-                if str(exc) in ('database is locked', 'database table is locked'):
-                    return
-            elif (code & 0xff) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+            if _registry_busy(exc):
                 return
             raise
-        for ref, _ in accounts:
-            if ref in deleting:
+        for ref, removing in accounts:
+            if removing:
                 try:
                     self._finish_delete(ref)
                 except OSError:
                     pass
+                except sqlite3.OperationalError as exc:
+                    if not _registry_busy(exc):
+                        raise
                 continue
             worker = self.running.get(ref)
             if worker and worker.media and worker.media.poll() is not None and worker.process.poll() is None:

@@ -162,6 +162,8 @@ The coordinator's ten-second startup deadline now covers delivery of its private
 
 Account removal and policy reload now share a termination and reaping routine. Fixtures previously saw both operations time out while retaining the old worker. After the existing grace period the supervisor reaps that worker before completing removal or allowing a new policy to start. During app shutdown all media coordinators receive the drain signal before the supervisor waits for individual exits. Native workers keep running during that media drain, then receive their own shared shutdown interval.
 
+Removal recovery previously deleted a slot's files and released the slot while its native and media workers could still be alive. The supervisor reads slots and removal markers together, stops both children and waits for the signal publisher to exit before removing files. A busy registry at final commit leaves the marker for the next poll. The regression test holds a real SQLite writer lock, observes both disposable children exit before cleanup, and verifies that a peer worker remains alive and its files stay intact. A delayed publisher also retains its slot until it finishes. Other database errors remain visible.
+
 Worker approval compilation now checks attachment, contact/location, explicit reaction and notice windows with the same timezone-aware one-hour maximum. Derived attachment and notice windows must also fit their parent grant. Archive query time filters share timestamp parsing and keep their independent range policy. The compiler fixture checks equivalent offsets, an exactly one-hour approval, a one-millisecond excess, a zero interval and invalid parent timestamps.
 
 ## Offline migration and staging

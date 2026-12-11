@@ -199,6 +199,12 @@ class Accounts:
         with closing(self.connect()) as db:
             return {row[0] for row in db.execute('SELECT ref FROM deleting')}
 
+    def worker_inventory(self):
+        """Read every slot and its removal marker in one registry snapshot."""
+        with closing(self.connect()) as db:
+            return db.execute('SELECT a.ref, d.ref IS NOT NULL FROM accounts a '
+                              'LEFT JOIN deleting d USING(ref) ORDER BY a.ref').fetchall()
+
     def finish_delete(self, ref):
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')

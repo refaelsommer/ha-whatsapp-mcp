@@ -96,6 +96,8 @@ The hosted upload, progress and cancellation adapters share a job-ID validator. 
 
 At maintenance commit `e672243`, all 488 tracked Python files compiled and the syntax-tree scan found no shadowed top-level definitions or class methods. Relative file targets in standard inline Markdown links outside fenced blocks resolved across all 69 tracked Markdown files. The 11 tracked YAML files parsed, and all 25 JavaScript setup and supervisor adapter tests passed. The full local Python discovery suite ran 1,285 tests with 88 skipped on macOS. A separate scan of 166 local Markdown heading references found a stale direct-client approval link in the legacy media guide. Its corrected target is the historical approval section, with a separate link to current hosted transfer instructions.
 
+The maintenance-gate migration, invocation daemon and standby transport fixtures now explicitly close their SQLite connections after committing or rolling back. All 50 tests across those three fixture files passed locally. The saved-plan verifier, SQLite integrity reader, media review, resume reader and standby consent reader already close their databases in cleanup blocks.
+
 ## Review coverage
 
 | Area | Completed in branch | Remaining |

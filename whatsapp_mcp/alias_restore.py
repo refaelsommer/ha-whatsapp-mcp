@@ -9,14 +9,8 @@ from backup_files import open_regular_backup, sync_directory
 import sys
 import tempfile
 
-from slack_signal import parse_watches
-
-
-def unique(pairs):
-    obj = dict(pairs)
-    if len(obj) != len(pairs):
-        raise ValueError('Duplicate key')
-    return obj
+from config_json import unique_fields
+from watch_registry import MAX_SIGNAL_BATCH, decode_registered_watches, merge_watches, validated_watches
 
 
 def stage_aliases(source, staging, reference, manifest):
@@ -28,12 +22,8 @@ def stage_aliases(source, staging, reference, manifest):
         raw = original.read()
     if hashlib.sha256(raw).hexdigest() != manifest['sha256']:
         raise ValueError('Registry digest mismatch')
-    manual = parse_watches('', json.dumps(manifest['watches']))
-    automatic = parse_watches('', json.dumps(json.loads(raw, object_pairs_hook=unique)), limit=None)
-    # WatchRegistry prefers the manual name when both names identify one chat.
-    for alias, chat in automatic.items():
-        if manual.get(alias, chat) != chat:
-            raise ValueError('Review overlapping manual and registered aliases')
+    manual = validated_watches('', manifest['watches'], MAX_SIGNAL_BATCH)
+    merge_watches(manual, decode_registered_watches(raw))
     directory = Path(staging) / reference
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     if directory.is_symlink() or directory.stat().st_mode & 0o077:
@@ -83,7 +73,7 @@ if __name__ == '__main__':
     parser.add_argument('--prepare-worker', action='store_true')
     args = parser.parse_args()
     try:
-        manifest = json.load(sys.stdin, object_pairs_hook=unique)
+        manifest = json.load(sys.stdin, object_pairs_hook=unique_fields)
         if not isinstance(manifest, dict):
             raise ValueError('Invalid manifest')
         if args.prepare_worker:

@@ -150,6 +150,34 @@ class SessionRestore(unittest.TestCase):
         with self.assertRaises(ValueError):
             import_profile(dict(options, allowed_recipients='0600000001'), 'person-a', **evidence)
 
+    def test_live_and_staged_aliases_reject_the_same_ambiguous_mapping(self):
+        from watch_registry import WatchRegistry, parse_watches
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / 'aliases.json'
+            for raw, manual in [
+                    (b'{"FIRST":"1@g.us","FIRST":"2@g.us"}', {}),
+                    (b'{"FIRST":"1@g.us"}', {'FIRST': '2@g.us', 'RENAMED': '1@g.us'})]:
+                source.write_bytes(raw)
+                manifest = dict(reference='person-a', watches=manual, sha256=hashlib.sha256(raw).hexdigest())
+                with self.subTest(raw=raw):
+                    with self.assertRaises(ValueError):
+                        stage_aliases(source, root / 'staging', 'person-a', manifest)
+                    with self.assertRaises(ValueError):
+                        WatchRegistry(manual, source)
+                    self.assertEqual(source.read_bytes(), raw)
+            with self.assertRaises(ValueError):
+                parse_watches('', '{"GROUP":"1@g.us","GROUP":"2@g.us"}')
+            source.write_bytes(b'{"FIRST":"1@g.us"}')
+            manual = {'RENAMED': '1@g.us'}
+            registry = WatchRegistry(manual, source)
+            self.assertEqual(registry.register('1@g.us'), 'RENAMED')
+            alias = registry.register('2@g.us')
+            manifest = dict(reference='person-a', watches=manual, sha256=hashlib.sha256(source.read_bytes()).hexdigest())
+            staged = stage_aliases(source, root / 'staging', 'person-a', manifest)
+            self.assertEqual(staged.read_bytes(), source.read_bytes())
+            self.assertEqual(WatchRegistry(manual, staged).register('2@g.us'), alias)
+
     def test_alias_restore(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

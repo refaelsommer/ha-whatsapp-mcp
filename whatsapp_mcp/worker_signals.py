@@ -1,6 +1,8 @@
 """Keep each account's invocation socket, alias registry and Slack credentials together."""
 import member_admission
 from invocation_identity import invocation_action_key
+from slack_transport import valid_webhook
+from watch_registry import MAX_SIGNAL_BATCH, validated_watches
 from invocation_timing import INVOCATION_WINDOW_SECONDS
 from contextlib import closing
 from datetime import datetime, timezone
@@ -15,7 +17,6 @@ from threading import Event, Thread
 
 
 def validate_signal(config):
-    from slack_signal import parse_watches, valid_webhook
     if not isinstance(config, dict) or config.keys() - {
             'webhook', 'bot_token', 'channel', 'label', 'invocation_names', 'watches'}:
         raise ValueError('Invalid account signal settings')
@@ -32,7 +33,7 @@ def validate_signal(config):
             raise ValueError('Invalid Slack bot configuration')
     elif config.get("webhook") and not valid_webhook(config.get('webhook', '')):
         raise ValueError('Invalid Slack webhook configuration')
-    parse_watches('', json.dumps(config.get('watches', {})))
+    validated_watches('', config.get('watches', {}), MAX_SIGNAL_BATCH)
 
 
 class InvocationSourceSocket:

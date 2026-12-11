@@ -5,7 +5,8 @@ import os
 from pathlib import Path
 import re
 
-from accounts import SLOTS
+from config_json import unique_fields
+from runtime_config import MAX_WORKER_POLICY_BYTES, SLOTS
 from worker_archive_policy import MAX_ARCHIVE_TARGETS, add_archive_queries, add_identity_reads, archive_source, aware_timestamp
 from worker_signals import validate_signal
 
@@ -26,12 +27,7 @@ def _require_fixture_window(fixture, error, parent=None):
 
 
 def parse_profiles(raw):
-    def unique(pairs):
-        result = dict(pairs)
-        if len(result) != len(pairs):
-            raise ValueError('Duplicate worker policy field')
-        return result
-    profiles = json.loads(raw, object_pairs_hook=unique)
+    profiles = json.loads(raw, object_pairs_hook=unique_fields)
     if not isinstance(profiles, dict) or not profiles.keys() <= set(SLOTS):
         raise ValueError('Invalid worker account references')
     tokens = set()
@@ -44,9 +40,9 @@ def parse_profiles(raw):
         token, policy = profile['token'], profile['policy']
         if (not isinstance(token, str) or not re.fullmatch('[A-Za-z0-9_-]{32,512}', token)
                 or token in tokens or not isinstance(policy, str)
-                or not 0 < len(policy.encode()) <= 65536):
+                or not 0 < len(policy.encode()) <= MAX_WORKER_POLICY_BYTES):
             raise ValueError('Invalid worker policy or credential')
-        manifest = json.loads(policy, object_pairs_hook=unique)
+        manifest = json.loads(policy, object_pairs_hook=unique_fields)
         if not isinstance(manifest, dict) or manifest.get('account') != ref:
             raise ValueError('Worker policy account mismatch')
         for field in ('reaction_chats', 'send_recipients', 'attachment_chats'):

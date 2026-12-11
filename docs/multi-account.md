@@ -107,6 +107,8 @@ Each replacement worker resolves previously registered AUTO aliases from its own
 
 The single-app candidate now reuses the existing signal publisher. An optional private worker profile `signal` sets a unique account `label`, comma-separated `invocation_names`, the existing alias-to-JID `watches` object, and either a `webhook` or a `bot_token` and `channel`. The supervisor binds a separate Unix datagram socket per enabled worker. It keeps Slack credentials outside the native WhatsApp process and stores new AUTO registrations before sending the account-qualified invocation signal. A new mapping does not expand the worker’s send list. Keep this option disabled until the matching legacy publisher is stopped at cutover.
 
+On the maintenance branch, startup and backup staging both reject duplicate alias fields and a manual alias assigned to a different registered chat. A new manual name for the same chat remains supported. Review the conflicting mapping before starting the publisher.
+
 Before cutover, stage each account’s existing invocation aliases alongside its session. Inside the replacement app candidate, run the following with an offline registry backup and a reviewed private manifest. The manifest fields are `reference`, `sha256` (digest of the original registry file), and `watches` (that account’s existing manual watch map).
 
 ```sh

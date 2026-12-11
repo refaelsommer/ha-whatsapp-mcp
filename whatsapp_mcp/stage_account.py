@@ -8,10 +8,11 @@ import shutil
 from pathlib import Path
 import tempfile
 
-from alias_restore import stage_aliases, unique
+from alias_restore import stage_aliases
+from config_json import unique_fields
 from media_restore import stage as stage_media
 from session_snapshot import snapshot_session
-from slack_signal import parse_watches
+from watch_registry import parse_watches
 
 
 def digest(path):
@@ -22,8 +23,8 @@ def digest(path):
 def stage_account(source, staging, ref, device):
     if ref not in LEGACY_SLOTS:
         raise ValueError('Expected a reserved slot')
-    options = json.loads((source / 'options.json').read_bytes(), object_pairs_hook=unique)
-    policy = json.loads(options['cloud_endpoint_policy'], object_pairs_hook=unique)
+    options = json.loads((source / 'options.json').read_bytes(), object_pairs_hook=unique_fields)
+    policy = json.loads(options['cloud_endpoint_policy'], object_pairs_hook=unique_fields)
     if policy.get('account') != ref:
         raise ValueError('Source policy belongs to another slot')
     staging.mkdir(mode=0o700, parents=True, exist_ok=True)

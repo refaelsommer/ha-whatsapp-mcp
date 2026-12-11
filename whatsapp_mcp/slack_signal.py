@@ -1,20 +1,15 @@
 """Optional private Slack signal publisher. No WhatsApp message content leaves HA."""
 from http.client import HTTPException
-import json
 import time
 import urllib.error
 import re
 import sqlite3
 import socket
-import os
-import secrets
-import tempfile
-from pathlib import Path
 
 from slack_transport import OPENER, SlackRejected, post_signal, valid_webhook
+from watch_registry import CHAT_PATTERN, MAX_SIGNAL_BATCH, WatchRegistry, parse_watches
 
 
-MAX_SIGNAL_BATCH = 200
 SOCKET_POLL_SECONDS = 0.5
 QUEUE_POLL_SECONDS = 1
 INVOCATION_POLL_SECONDS = 5
@@ -28,86 +23,6 @@ def invocation_marker(account_label, aliases):
         fields.append(account_label)
     fields.append(','.join(aliases))
     return ' '.join(fields)
-
-
-def parse_watches(jid, extra, limit=MAX_SIGNAL_BATCH):
-    watches = {"ORTAL": jid} if jid else {}
-    if extra:
-        parsed = json.loads(extra)
-        if not isinstance(parsed, dict) or (limit is not None and len(parsed) + len(watches) > limit):
-            raise ValueError("Invalid watch map")
-        for alias, chat in parsed.items():
-            if alias in watches or not re.fullmatch(r"[A-Z][A-Z0-9_-]{0,31}", alias):
-                raise ValueError("Invalid watch alias")
-            watches[alias] = chat
-    if any(not isinstance(chat, str) or not re.fullmatch(r"[0-9]+(?:-[0-9]+)?@(?:s\.whatsapp\.net|g\.us)", chat) for chat in watches.values()):
-        raise ValueError("Invalid watch chat")
-    if len(set(watches.values())) != len(watches):
-        raise ValueError("Duplicate watch chat")
-    return watches
-
-
-class WatchRegistry:
-    """Manual watches plus durable automatic watches, private to this account."""
-    def __init__(self, watches, path, owner=None):
-        self.path = Path(path)
-        self.owner = owner
-        try:
-            stored = json.loads(self.path.read_text())
-            self.automatic = parse_watches("", json.dumps(stored), limit=None)
-            # Also settle a prior rename whose directory sync was interrupted.
-            # Loaded aliases must be durable before the fast registration path.
-            self._sync_parent()
-        except FileNotFoundError:
-            self.automatic = {}
-        # A manually configured alias for the same chat takes precedence.
-        self.invoked_chats = set(self.automatic.values())
-        manual_chats = set(watches.values())
-        merged = {alias: chat for alias, chat in self.automatic.items()
-                  if chat not in manual_chats}
-        if set(merged) & set(watches):
-            raise ValueError("Automatic watch alias conflicts with manual configuration")
-        merged.update(watches)
-        self.lookup = {chat: alias for alias, chat in merged.items()}
-
-    def _sync_parent(self):
-        directory = os.open(self.path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-        try:
-            os.fsync(directory)
-        finally:
-            os.close(directory)
-
-    def register(self, chat):
-        if chat in self.invoked_chats:
-            return self.lookup[chat]
-        if not re.fullmatch(r"[0-9]+(?:-[0-9]+)?@(?:s\.whatsapp\.net|g\.us)", chat):
-            raise ValueError("Invalid watch chat")
-        used = set(self.lookup.values()) | set(self.automatic)
-        alias = self.lookup.get(chat)
-        if alias is None:
-            alias = "AUTO_" + secrets.token_hex(12).upper()
-            while alias in used:
-                alias = "AUTO_" + secrets.token_hex(12).upper()
-        updated = {**self.automatic, alias: chat}
-        # Commit to persistent /data before publishing or activating the new tag.
-        fd, temporary = tempfile.mkstemp(prefix=".slack-watches-", dir=self.path.parent)
-        try:
-            with os.fdopen(fd, "w") as stream:
-                if self.owner is not None:
-                    os.fchown(stream.fileno(), *self.owner)
-                json.dump(updated, stream, sort_keys=True)
-                stream.flush()
-                os.fsync(stream.fileno())
-            os.replace(temporary, self.path)
-            # The mapping must survive restart before its alias reaches Slack.
-            self._sync_parent()
-        finally:
-            if os.path.exists(temporary):
-                os.unlink(temporary)
-        self.automatic = updated
-        self.invoked_chats.add(chat)
-        self.lookup[chat] = alias
-        return alias
 
 
 # Edits are intentionally limited to personal/family routes. No work routes.
@@ -125,7 +40,7 @@ def route_invocation(data, lookup, register=None):
     if not value.startswith("INVOKE:"):
         return None
     chat = value[7:]
-    if not re.fullmatch(r"[0-9]+(?:-[0-9]+)?@(?:s\.whatsapp\.net|g\.us)", chat):
+    if not CHAT_PATTERN.fullmatch(chat):
         return None
     if chat in lookup:
         return lookup[chat]

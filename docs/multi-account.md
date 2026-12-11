@@ -432,3 +432,5 @@ Release 0.0.186 was installed on December 11. Newly accepted owner invocations i
 Both responders confirmed the owner-name configuration on December 11. Dot verified that its paused native instructions match MCP revision 28. Grok verified the main and rollback exports at revisions 51 and 9 and subsequently confirmed that its live v6 loader matches the stored loader digest. Reading the field on a genuine newly accepted owner invocation remains unverified.
 
 On December 11 Supervisor reported release 0.0.187 installed and started after CI passed on both packaged architectures. Owner and member finish tests verify the final text dispatch follows the configured ready reaction. WhatsApp client preview rendering awaits observation on a genuine reply.
+
+Release 0.0.188 was verified installed and started after CI passed. Worker timing under 0.0.187 showed a text send beginning within the same second as the preceding reaction. Owner and member text finish now share a one-second separation on reaction-enabled routes. A genuine phone preview remains the acceptance check. The media transfer retains its separate receipt before final text finish.

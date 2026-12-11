@@ -3,7 +3,7 @@ from contextlib import closing
 from html import escape
 
 import assignments
-from dashboard_controls import dismiss_button, hidden_inputs, submit_button
+from dashboard_controls import dismiss_button, hidden_inputs, popover_button, submit_button
 from responder import ResponderStatus
 
 
@@ -34,7 +34,7 @@ def responder_panel(status, state, form_token, tr, error, selected, expanded):
         fields = f'<p role="status">{indicator}{tr(status_label)}</p>'
         if accepted:
             fields += f'<small dir="ltr">{escape(accepted)}</small>'
-        revoke_control = (f'<button type="button" class="remove" popovertarget="revoke-webhook">{tr("Revoke")}</button>'
+        revoke_control = (f'{popover_button("revoke-webhook", tr("Revoke"), "remove")}'
             f'<div popover id="revoke-webhook" role="dialog" aria-labelledby="revoke-webhook-title">'
             f'<h2 id="revoke-webhook-title">{tr("Revoke Grok webhook?")}</h2>'
             f'<p>{tr("Home Assistant will remove the saved credentials and route future triggers to Dot.")}</p>'

@@ -2,7 +2,7 @@
 from html import escape
 
 import dashboard_views as views
-from dashboard_controls import dismiss_button, hidden_input, hidden_inputs, list_cell, submit_button
+from dashboard_controls import dismiss_button, hidden_input, hidden_inputs, list_cell, popover_button, submit_button
 from dashboard_forms import permission_list_query
 from signal_lists import MAX_SIGNAL_VALUE_CHARS
 
@@ -34,7 +34,7 @@ def permissions_panel(ref, name, targets, token, tr, params):
                f'<p>{tr("This account has no access to other WhatsApp accounts.")}</p>')
     action = 'Manage permissions' if grants else 'Add permissions'
     return (f'<section class="panel access-panel"><h2>{tr("Access to other accounts")}</h2>{summary}'
-            f'<button popovertarget="permissions">{tr(action)}</button>'
+            f'{popover_button("permissions", tr(action))}'
             f'<div popover id="permissions" role="dialog" aria-labelledby="permission-title">'
             f'<h2 id="permission-title">{escape(name)} · {tr("Account permissions")}</h2>'
             f'<p>{tr("Read allows lookup. Write also allows sending and deleting as the selected account.")}</p>'
@@ -62,7 +62,7 @@ def signal_panel(ref, name, kind, generation, rows, params, token, tr):
         if not views.matches(params.get('q', ''), value, alias):
             continue
         popup = f'del{idx}'
-        delete = (f'<button popovertarget="{popup}" class="remove">{tr("Delete")}</button>'
+        delete = (f'{popover_button(popup, tr("Delete"), "remove")}'
                   f'<div popover id="{popup}" role="dialog" aria-labelledby="{popup}-title">'
                   f'<h2 id="{popup}-title">{tr("Delete")} · {tr(label)}?</h2>'
                   f'<p><bdi>{escape(value)}</bdi> · <bdi>{escape(name)}</bdi></p>'
@@ -77,7 +77,7 @@ def signal_panel(ref, name, kind, generation, rows, params, token, tr):
     direction = 'ltr' if kind == 'chats' else 'auto'
     empty = tr('No matches.' if rows else 'No entries yet.')
     return (f'<section class="panel signal-panel"><div class="section-heading"><h2>{tr(SIGNAL_TITLES[kind])}</h2>'
-            f'<button popovertarget="add">{tr(add_title)}</button></div>'
+            f'{popover_button("add", tr(add_title))}</div>'
             f'<p class="note">{tr(timing)}</p>'
             + views.search(search_title, params, tr)
             + (''.join(items) or f'<p class="permission-empty">{empty}</p>')

@@ -1,7 +1,7 @@
 """Server-rendered ingress navigation, language preference and searchable Dot views."""
 from datetime import datetime, timezone
 from html import escape
-from dashboard_controls import dismiss_button, hidden_input as field, hidden_inputs, list_cell, post_button, search, segmented_links, submit_button
+from dashboard_controls import dismiss_button, hidden_input as field, hidden_inputs, list_cell, popover_button, post_button, search, segmented_links, submit_button
 from urllib.parse import urlencode
 from dashboard_language import HE
 from action_history import ActionHistoryViewModel
@@ -198,11 +198,12 @@ LIVE_SEARCH = """
 """
 
 def permission_heading(label, account, permission, action, key, token, tr):
-    popup = escape(action + '-' + key, quote=True)
+    popup = action + '-' + key
+    popup_id = escape(popup, quote=True)
     return (f'<div class="listhead permission-heading"><h2 dir="auto">{escape(label)}</h2>'
-            f'<button class="remove" type="button" popovertarget="{popup}">{tr("Revoke")}</button></div>'
-            f'<div popover id="{popup}" role="dialog" aria-labelledby="{popup}-title">'
-            f'<h2 id="{popup}-title">{tr("Revoke this permission?")}</h2>'
+            f'{popover_button(popup, tr("Revoke"), "remove")}</div>'
+            f'<div popover id="{popup_id}" role="dialog" aria-labelledby="{popup_id}-title">'
+            f'<h2 id="{popup_id}-title">{tr("Revoke this permission?")}</h2>'
             f'<p><bdi>{escape(account)}</bdi> · <bdi>{escape(label)}</bdi> · <bdi>{escape(permission)}</bdi></p>'
             f'<form method="post" action="{escape(action)}"><input type="hidden" name="grant" value="{escape(key)}">'
             f'<input type="hidden" name="token" value="{escape(token)}"><div class="actions">'

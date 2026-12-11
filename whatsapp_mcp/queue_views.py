@@ -1,17 +1,17 @@
 """Render the queue list and its snapshot-bound confirmation forms."""
 from html import escape
 
-from dashboard_controls import dismiss_button, hidden_inputs, list_cell, submit_button
+from dashboard_controls import dismiss_button, hidden_inputs, list_cell, popover_button, submit_button
 
 
 def _confirmation(popup, heading, label, chat, explanation, action, fields, tr, *, danger=False):
-    style = ' class="danger"' if danger else ''
-    return (f'<button{style} popovertarget="{popup}">{label}</button>'
+    style = 'danger' if danger else ''
+    return (popover_button(popup, label, style) +
             f'<div popover id="{popup}" role="dialog" aria-labelledby="{heading}">'
             f'<h2 id="{heading}">{label} · <bdi>{escape(chat)}</bdi>?</h2><p>{explanation}</p>'
             f'<form class="actions" action="{action}" method="post">{hidden_inputs(fields)}'
             f'{dismiss_button(popup, tr("Cancel"))} '
-            f'{submit_button(label, "danger" if danger else "")}</form></div>')
+            f'{submit_button(label, style)}</form></div>')
 
 
 def queue_list(cards, token, tr):

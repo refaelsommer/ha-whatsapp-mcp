@@ -35,9 +35,14 @@ def submit_button(label, css_class=''):
     return f'<button{style}>{escape(label)}</button>'
 
 
+def popover_button(popup, label, css_class='', *, dismiss=False):
+    style = f' class="{escape(css_class, quote=True)}"' if css_class else ''
+    action = ' popovertargetaction="hide"' if dismiss else ''
+    return f'<button type="button"{style} popovertarget="{escape(popup, quote=True)}"{action}>{escape(label)}</button>'
+
+
 def dismiss_button(popup, label):
-    return (f'<button type="button" class="open" popovertarget="{escape(popup, quote=True)}" '
-            f'popovertargetaction="hide">{escape(label)}</button>')
+    return popover_button(popup, label, 'open', dismiss=True)
 
 
 def post_button(action, label, fields, *, editor_html=''):
@@ -62,9 +67,10 @@ def segmented_links(entries):
 def scope_button(tr, popup, label, account, text, action, fields, *, revoke=False):
     hidden = hidden_inputs(fields)
     style = 'remove' if revoke else 'open'
-    return (f'<button type="button" class="{style}" popovertarget="{popup}">{label}</button>'
-            f'<div popover id="{popup}" role="dialog" aria-labelledby="{popup}-title">'
-            f'<h2 id="{popup}-title">{label}</h2><p><bdi>{escape(account)}</bdi> · {tr(text)}</p>'
+    popup_id = escape(popup, quote=True)
+    return (popover_button(popup, label, style) +
+            f'<div popover id="{popup_id}" role="dialog" aria-labelledby="{popup_id}-title">'
+            f'<h2 id="{popup_id}-title">{escape(label)}</h2><p><bdi>{escape(account)}</bdi> · {tr(text)}</p>'
             f'<form method="post" action="{escape(action, quote=True)}">{hidden}<div class="actions">'
             f'{dismiss_button(popup, tr("Cancel"))}'
             f'{submit_button(tr("Confirm revocation" if revoke else "Confirm approval"), "remove" if revoke else "")}'

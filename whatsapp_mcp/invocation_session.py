@@ -76,10 +76,6 @@ class InvocationSession:
         self.indicator = InvocationTyping(provider)
         self.receive_slots = BoundedSemaphore(8)
         self.reaction_order = Lock()
-        with closing(library.accounts.connect()) as db, db:
-            db.execute("""CREATE TABLE IF NOT EXISTS invocation_delivery (
-                action TEXT PRIMARY KEY, automation TEXT, epoch INTEGER, state TEXT,
-                ack TEXT, quote TEXT, final_hash TEXT, receipt TEXT)""")
 
     def receive(self, generation, chat, source_id, verify, *, failed=False, event=None):
         """Best-effort receipt indicator. Never hold up the Slack publisher."""
@@ -128,14 +124,9 @@ class InvocationSession:
         action = result['action_key']
         runtime = result['runtime_key']
         epoch = result['lease']['epoch']
-        with closing(self.library.accounts.connect()) as db, db:
-            inserted = result['may_execute'] and db.execute(
-                "INSERT OR IGNORE INTO invocation_delivery(action,automation,epoch,state) VALUES(?,?,?,'starting')",
-                (action,runtime,epoch)).rowcount
-            if not inserted:
-                row = db.execute('SELECT state,ack FROM invocation_delivery WHERE action=? AND automation=? AND epoch=?',
-                                 (action,runtime,epoch)).fetchone()
-                return dict(action=action,epoch=epoch,state=row[0] if row else 'reconcile',ack=row[1] if row else None)
+        previous = result['previous_delivery']
+        if previous is not None:
+            return dict(action=action, epoch=epoch, state=previous[0], ack=previous[1])
         try:
             def still_owned():
                 with closing(self.library.accounts.connect()) as db:

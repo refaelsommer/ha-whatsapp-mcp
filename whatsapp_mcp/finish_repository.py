@@ -17,6 +17,9 @@ JOB_ID_HEX_LENGTH = JOB_ID_BYTES * 2
 
 
 def install(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS invocation_delivery (
+        action TEXT PRIMARY KEY, automation TEXT, epoch INTEGER, state TEXT,
+        ack TEXT, quote TEXT, final_hash TEXT, receipt TEXT)""")
     db.execute("""CREATE TABLE IF NOT EXISTS invocation_outbox (
         job TEXT PRIMARY KEY, account TEXT, generation TEXT, chat TEXT, message TEXT, epoch INTEGER,
         holder TEXT, action TEXT UNIQUE, runtime TEXT, fingerprint TEXT, payload TEXT,
@@ -33,6 +36,18 @@ def install(db):
     db.execute("CREATE INDEX IF NOT EXISTS invocation_outbox_pending ON invocation_outbox(account,state,created)")
     db.execute("""CREATE INDEX IF NOT EXISTS invocation_outbox_retention
         ON invocation_outbox(finished_at) WHERE payload IS NULL""")
+
+
+def prepare_delivery(db, runtime, action, epoch, may_execute):
+    """Create the starting record inside the transaction that reserves the action and lease."""
+    if may_execute:
+        inserted = db.execute("""INSERT INTO invocation_delivery(action,automation,epoch,state)
+            VALUES(?,?,?,'starting') ON CONFLICT(action) DO NOTHING""", (action, runtime, epoch)).rowcount
+        if not inserted:
+            raise ValueError('Invocation delivery already recorded')
+        return None
+    return db.execute('SELECT state,ack FROM invocation_delivery WHERE action=? AND automation=? AND epoch=?',
+                      (action, runtime, epoch)).fetchone() or ('reconcile', None)
 
 
 def worker_token(secret, job):

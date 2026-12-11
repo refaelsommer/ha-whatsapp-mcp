@@ -302,6 +302,8 @@ The finish repository owns the queued payload, worker lease and receipt transact
 
 ## Queue recovery and journal ownership
 
+The lease, action reservation, source fence and starting delivery record now commit in one SQLite transaction. A forced delivery insert failure previously left a live lease and reserved action after start failed. The regression verifies that both roll back before the provider is called, and the same source can then start and finish once. A pre-existing reservation with missing delivery evidence still requires reconciliation.
+
 The queue joins each source to the responder journal and its exact account, generation and chat lane. A fixture recorded the same action names in an independent automation. Its completed action used to hide a waiting source and its reservation could prevent reset. Both sources are now counted and the reset preserves the unrelated journal. The two queue modes also share pruning. An expired source with an unresolved global reservation previously disappeared on the next poll while continuing to block the responder. It now remains visible for administrative review.
 
 A queue reset during media preparation could also leave a reserved child blocking every later request in that chat. Reset, expiry and interrupted-dispatch closure share the same executor retirement check. It changes an unresolved child of the retired lease to delivery-unknown and preserves the original evidence. A newer epoch keeps its reservations and lease. Fixtures check the next fresh wake, preserved evidence and independent journal records. All cases use disposable registries.

@@ -367,6 +367,17 @@ class Handoff(unittest.TestCase):
         session = InvocationSession(AutomationLibrary(self.accounts,[self.ref]), provider)
         verify = lambda: {'verified':True,'later_message':False}
         target = (key,'first-generation','123@g.us','fixture')
+        import sqlite3
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("""CREATE TRIGGER fail_start BEFORE INSERT ON invocation_delivery BEGIN
+                SELECT RAISE(ABORT,'fixture delivery unavailable'); END""")
+        with self.assertRaisesRegex(sqlite3.IntegrityError, 'fixture delivery unavailable'):
+            session.start(*target, ('new', stamp), 'a'*40, 0, 'en', True, False, verify)
+        provider.reaction.assert_not_called()
+        with closing(self.accounts.connect()) as db, db:
+            self.assertEqual(db.execute('SELECT state FROM automation_actions WHERE key=?', (key,)).fetchall(), [])
+            self.assertFalse(db.execute('SELECT 1 FROM automation_runtime WHERE key=? AND expires>unixepoch()', (key,)).fetchone())
+            db.execute('DROP TRIGGER fail_start')
         start = session.start(*target,('new',stamp),'a'*40,0,'en',True,False,verify)
         self.assertIsNone(start['ack'])
         epoch = start['epoch']

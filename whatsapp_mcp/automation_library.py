@@ -1,4 +1,5 @@
 """Portable Dot definitions, scoped to the current shared routes and account generations."""
+from finish_repository import prepare_delivery
 from invocation_identity import UNCERTAIN_LANE_CHILD, fenced_action, invocation_action_key
 from invocation_queue import lane_work_pending, was_emptied
 from invocation_timing import INVOCATION_WINDOW_SECONDS
@@ -163,7 +164,8 @@ class AutomationLibrary:
             if source_event and source_event[0] in ('edit','reaction') and action['may_execute']:
                 db.execute('INSERT INTO invocation_edit_fences VALUES(?,?,?,?)',
                            (invocation_action_key(ref,generation,chat,source_id),digest(executor_token),lease['epoch'],action_key))
-            result = dict(lease=lease, action_key=action_key, runtime_key=key, **action)
+            previous = prepare_delivery(db, key, action_key, lease['epoch'], action['may_execute'])
+            result = dict(lease=lease, action_key=action_key, runtime_key=key, previous_delivery=previous, **action)
             rev, data = db.execute('SELECT revision,checkpoint FROM automation_runtime WHERE key=?',(key,)).fetchone()
             result.update(checkpoint_revision=rev, checkpoint=json.loads(data))
             return result

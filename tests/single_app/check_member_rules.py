@@ -33,6 +33,29 @@ class RulesTests(unittest.TestCase):
             accounts.revoke_participant(second)
             self.assertEqual([r.key for r in directory.list(ref, pending=False)], [alice.key])
 
+    def test_missing_dot_route_does_not_block_another_accounts_member(self):
+        from member_wakes import next_wake
+
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            refs = []
+            for generation in ('first', 'second'):
+                ref = accounts.add(generation, generation)
+                refs.append(ref)
+                grant = accounts.approve_member(ref, generation, '111@g.us', '22@lid', 'Group',
+                                                'Member', 'Announcements', 0, ['Release dates'])
+                with closing(accounts.connect()) as db, db:
+                    db.execute("""INSERT INTO member_invocations(ref,generation,chat,participant,grant_id,
+                        topic_revision,rule_revision,message,kind,source_time,expires)
+                        VALUES(?,?,'111@g.us','22@lid',?,1,1,'message','new','stamp',unixepoch()+60)""",
+                               (generation, generation, grant))
+            signal = {'bot_token': 'fixture', 'channel': 'C123'}
+            shared = {'dot': {refs[0]: {}, refs[1]: signal}}
+            self.assertEqual(next_wake(accounts, {}, shared), ('dot', 'second', refs[1], ('', 'fixture', 'C123')))
+            self.assertIsNone(next_wake(accounts, {}, shared))
+            shared['dot'][refs[0]] = signal
+            self.assertEqual(next_wake(accounts, {}, shared), ('dot', 'first', refs[0], ('', 'fixture', 'C123')))
+
     def test_exact_quoted_context(self):
         from unittest.mock import Mock
         endpoint = Mock()

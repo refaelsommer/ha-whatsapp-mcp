@@ -10,3 +10,7 @@ STALE_QUEUE_DISPLAY_SECONDS = 24 * 60 * 60
 
 # A wake may repeat while the original invocation waits to be claimed.
 QUEUE_REWAKE_SECONDS = 45
+
+# Independent retry schedule for member delivery.
+MEMBER_REWAKE_SECONDS = 60
+MEMBER_WAKE_POLL_SECONDS = 1

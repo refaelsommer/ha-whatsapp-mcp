@@ -4,6 +4,7 @@ from http.client import HTTPException
 import sqlite3
 
 from assignments import RESPONDER, effective_owner
+from invocation_timing import MEMBER_WAKE_POLL_SECONDS, MEMBER_REWAKE_SECONDS
 from responder import invocation_payload, post_webhook, validate
 from slack_signal import post_signal, valid_webhook
 
@@ -50,6 +51,17 @@ def next_wake(accounts,routes,shared=None,local_grok=False):
         local = local_grok and bot == "grok"
         if not local and not shared_delivery and (bot not in routes or routes[bot][0]==personal_url):
             return None
+        # Slack delivery is configured per account. Limit the FIFO to accounts
+        # with a destination so a missing route cannot starve unrelated members.
+        account_clause = ''
+        route_accounts = ()
+        if shared_delivery and bot == 'dot':
+            route_accounts = tuple(ref for ref, signal in shared[bot].items()
+                                   if signal.get('webhook') or (signal.get('bot_token') and signal.get('channel')))
+            if not route_accounts:
+                return None
+            placeholders = ','.join('?' for _ in route_accounts)
+            account_clause = f' AND a.ref IN ({placeholders})'
         event = db.execute("""SELECT i.ref,a.ref FROM member_invocations i
             JOIN invocation_participants p ON p.id=i.grant_id AND p.generation=i.generation
               AND p.chat=i.chat AND p.participant=i.participant
@@ -57,7 +69,8 @@ def next_wake(accounts,routes,shared=None,local_grok=False):
             LEFT JOIN invocation_member_rules r ON r.grant_id=p.id
             JOIN accounts a ON a.request_key=i.generation WHERE a.ref NOT IN (SELECT ref FROM deleting)
             AND coalesce(r.revision,0)=i.rule_revision AND i.state='pending' AND i.expires>unixepoch()
-            AND (i.next_wake<=unixepoch() OR i.wake_bot<>?) ORDER BY i.rowid LIMIT 1""",(bot,)).fetchone()
+            AND (i.next_wake<=unixepoch() OR i.wake_bot<>?)""" + account_clause + ' ORDER BY i.rowid LIMIT 1',
+            (bot, *route_accounts)).fetchone()
         if not event:
             return None
         if shared_delivery and not local:
@@ -68,7 +81,8 @@ def next_wake(accounts,routes,shared=None,local_grok=False):
                 destination = (signal.get('webhook',''), signal.get('bot_token',''), signal.get('channel',''))
             if not destination or not (destination[0] or (bot=='dot' and destination[1] and destination[2])):
                 return None
-        db.execute('UPDATE member_invocations SET next_wake=unixepoch()+60,wake_bot=? WHERE ref=?',(bot,event[0]))
+        db.execute('UPDATE member_invocations SET next_wake=unixepoch()+?,wake_bot=? WHERE ref=?',
+                   (MEMBER_REWAKE_SECONDS, bot, event[0]))
         if local:
             return (event[0],)
         if shared_delivery:
@@ -101,4 +115,4 @@ def publish(accounts,routes,stop,shared=None,local_grok=None,hosted=None):
                     post_signal(url,'DOT-WA-MEMBER',event_ref=event)
         except (HTTPException,OSError,RuntimeError,ValueError,KeyError,IndexError,TypeError,sqlite3.Error):
             print('Restricted member wake unavailable',flush=True)
-        stop.wait(1)
+        stop.wait(MEMBER_WAKE_POLL_SECONDS)

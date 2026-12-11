@@ -8,6 +8,7 @@ import socket
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parents[1] / 'candidates'))
 from media_controller import MediaController, MediaGrant
@@ -106,6 +107,29 @@ class MediaRPCTests(unittest.TestCase):
         status,_=self.request({'tool':'media_status','arguments':{'job':'other_account_job'}})
         self.assertEqual(status,400)
         self.assertEqual(self.pool.status('person-a',job)['received'],0)
+
+    def test_activation_failure_releases_own_socket_and_preserves_replacement(self):
+        path = self.path.with_name('activation.sock')
+        def replace_then_fail():
+            path.unlink()
+            path.write_text('replacement')
+            raise OSError('fixture activation failure')
+        for failure in (OSError('fixture activation failure'), replace_then_fail):
+            with patch('media_rpc._Server.server_activate', side_effect=failure), self.assertRaises(OSError):
+                MediaSocket(path, self.controller)
+            if callable(failure):
+                self.assertEqual(path.read_text(), 'replacement')
+            else:
+                self.assertFalse(path.exists())
+
+    def test_failed_thread_start_closes_without_waiting_for_an_unstarted_server(self):
+        path = self.path.with_name('startup.sock')
+        listener = MediaSocket(path, self.controller)
+        with patch('media_rpc.threading.Thread.start', side_effect=RuntimeError('fixture')), self.assertRaises(RuntimeError):
+            listener.start()
+        with patch.object(listener.server, 'shutdown', side_effect=AssertionError('server never ran')):
+            listener.close()
+        self.assertFalse(path.exists())
 
     def test_existing_socket_is_not_replaced_and_private_parent_required(self):
         with self.assertRaises(OSError):MediaSocket(self.path,self.controller)

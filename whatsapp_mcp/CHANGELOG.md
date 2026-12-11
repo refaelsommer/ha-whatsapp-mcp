@@ -1,5 +1,7 @@
 ## Unreleased
 
+Media coordinator shutdown preserves in-flight Drive fetches until they drain or the process exits for restart reconciliation. A failed listener or worker startup releases the private socket so the account can start again.
+
 Drive retains the original upload session if the local fetch worker cannot start. The job status remains `awaiting_upload` until a commit starts successfully.
 
 Alias registration and backup staging now reject the same ambiguous mappings. A valid manual rename for the same chat remains supported.

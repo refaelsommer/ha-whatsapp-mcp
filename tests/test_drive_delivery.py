@@ -111,7 +111,8 @@ class DeliveryTests(unittest.TestCase):
             root = Path(tmp)
             (root / 'drive.json').write_text('{"folder_id":"fixture"}')
             jobs = DriveJobs(root, self.controller)
-            jobs.close()
+            jobs.stop.set()
+            jobs.reaper.join()
             try:
                 with jobs.db:
                     jobs.db.execute('INSERT INTO jobs VALUES (?,?,?,?,?)',
@@ -139,7 +140,8 @@ class DeliveryTests(unittest.TestCase):
             root = Path(tmp)
             (root / 'drive.json').write_text('{"folder_id":"fixture"}')
             jobs = DriveJobs(root,self.controller)
-            jobs.close()
+            jobs.stop.set()
+            jobs.reaper.join()
             with jobs.db:
                 jobs.db.execute('INSERT INTO jobs VALUES (?,?,?,?,?)',
                                 ('j','{"size":10,"sha256":"test"}','id',None,'reconcile'))
@@ -150,7 +152,8 @@ class DeliveryTests(unittest.TestCase):
                 self.assertEqual(jobs.status('j')['drive_state'],'verifying_deletion')
                 jobs.db.close()
                 jobs = DriveJobs(root,self.controller)
-                jobs.close()
+                jobs.stop.set()
+                jobs.reaper.join()
                 jobs._reconcile_once(False)
                 self.assertEqual(jobs.status('j')['drive_state'],'deleted')
                 staged.return_value.delete.assert_called_once()

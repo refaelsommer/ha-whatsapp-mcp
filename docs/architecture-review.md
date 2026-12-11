@@ -26,6 +26,10 @@ The settings page reads the configured responder, switch preview and table of pi
 
 The webhook POST is isolated in a transport module that closes the response and connection and owns the eight-second timeout. The assignment notifier names its fifteen-second poll and five-minute reminder intervals. Dashboard presentation, assignment decisions and outbound HTTP no longer share the same module.
 
+## Dashboard request parsing
+
+The ingress form adapter owns the body-size bounds, content type, field-count limits and per-route blank-value behavior. Fourteen sets of mutation checks now share the exact-field, single-value and token validator. A real loopback HTTP fixture sent a valid account form and closed its write stream before the declared content length. Before the change, the server created an account and redirected. It now returns 400 without applying the partial request. The complete form succeeds and a second submission remains idempotent.
+
 ## Account detail and pairing
 
 The account detail model selects the account generation, worker state, available tabs and current tab. Its view composes the session, permissions, member and signal panels. The ingress handler checks the account identity again before returning the assembled page. A fixture replaced the account while worker health was being read and reproduced an HTTP 200 with the old account heading and a form for its replacement. The changed account now returns HTTP 409. Accounts already being removed return HTTP 404.

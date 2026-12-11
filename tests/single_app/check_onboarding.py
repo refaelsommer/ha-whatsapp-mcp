@@ -45,6 +45,18 @@ with tempfile.TemporaryDirectory() as tmp:
         fields = dict(re.findall(r'type="hidden" name="([^"]+)" value="([^"]+)"', page))
         assert '<textarea name="display_label"' in page and 'autocomplete="off"' in page
         form = urlencode(dict(fields, display_label='Test & phone'))
+        # A closed connection can end a form before the advertised body length.
+        import socket
+        short = HTTPConnection(*server.server_address, timeout=5)
+        try:
+            short.request('POST', '/accounts', form, {'Content-Type':'application/x-www-form-urlencoded',
+                                                       'Content-Length':str(len(form.encode()) + 20)})
+            short.sock.shutdown(socket.SHUT_WR)
+            with short.getresponse() as response:
+                assert response.status == 400, response.status
+            assert registry.list() == []
+        finally:
+            short.close()
         for _ in range(2):
             code, headers, _ = request('POST', '/accounts', form)
             assert code == 303 and headers['Location'] == 'setup/person-c'

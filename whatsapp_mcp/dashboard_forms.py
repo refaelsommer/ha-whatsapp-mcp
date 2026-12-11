@@ -1,0 +1,35 @@
+"""Ingress form parsing and exact-field validation at the HTTP boundary."""
+import hmac
+from urllib.parse import parse_qs
+
+MAX_POLICY_FORM_BYTES = 500_000
+MAX_RESPONDER_FORM_BYTES = 32 * 1024
+MAX_STANDARD_FORM_BYTES = 2 * 1024
+MAX_POLICY_FIELDS = 8
+MAX_STANDARD_FIELDS = 4
+
+POLICY_ROUTES = frozenset(('/member-defaults', '/member-rules', '/confirm-invoker', '/add-invoker'))
+RESPONDER_ROUTES = frozenset(('/responder', '/responder-revoke'))
+
+
+def read_form(path, headers, stream):
+    policy = path in POLICY_ROUTES
+    limit = MAX_STANDARD_FORM_BYTES
+    if policy:
+        limit = MAX_POLICY_FORM_BYTES
+    elif path in RESPONDER_ROUTES:
+        limit = MAX_RESPONDER_FORM_BYTES
+    size = int(headers.get('Content-Length', '0'))
+    if not 0 < size <= limit or headers.get_content_type() != 'application/x-www-form-urlencoded':
+        raise ValueError('Invalid form')
+    raw = stream.read(size)
+    if len(raw) != size:
+        raise ValueError('Incomplete form')
+    return parse_qs(raw.decode(), strict_parsing=True, keep_blank_values=policy,
+                    max_num_fields=MAX_POLICY_FIELDS if policy else MAX_STANDARD_FIELDS)
+
+
+def authenticated_fields(form, token, *fields):
+    return (form.keys() == {'token', *fields}
+            and all(len(values) == 1 for values in form.values())
+            and hmac.compare_digest(form['token'][0].encode(), token.encode()))

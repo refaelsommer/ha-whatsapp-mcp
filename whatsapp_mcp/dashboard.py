@@ -18,6 +18,7 @@ from member_directory import MemberDirectory
 from action_history import ActionHistoryRepository
 from accounts import SLOTS
 from dashboard_controls import page_heading
+from dashboard_forms import authenticated_fields, read_form
 import account_overview
 import account_detail
 import member_picker
@@ -35,12 +36,6 @@ import dashboard_views as views
 
 
 ACCOUNT_DELETE_CONFIRMATION_SECONDS = 10 * 60
-MAX_POLICY_FORM_BYTES = 500_000
-MAX_RESPONDER_FORM_BYTES = 32 * 1024
-MAX_STANDARD_FORM_BYTES = 2 * 1024
-MAX_POLICY_FIELDS = 8
-MAX_STANDARD_FIELDS = 4
-
 THEME = '<meta name="color-scheme" content="light dark"><style>' + Path(__file__).with_name('dashboard.css').read_text() + '</style>'
 
 
@@ -274,6 +269,9 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             return self.reply(409, 'Account changed')
         return self.reply(result.status, result.body, result.content_type)
 
+    def valid_form(self, form, *fields):
+        return authenticated_fields(form, self.server.form_token, *fields)
+
     def valid_form_token(self, value):
         return hmac.compare_digest(value.encode(), self.server.form_token.encode())
 
@@ -320,19 +318,12 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         if not permissions and not backup and self.path not in ('/resend-trigger','/close-booking','/reset-queue','/close-uncertain-invocation','/member-defaults','/member-rules','/add-invoker','/automation-assignment','/empty-queue','/account-chat-access','/responder-revoke','/responder','/accounts','/decline-invoker','/revoke-invoker','/confirm-invoker','/named-read-decline','/named-read-approve-chat','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve-all','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
             return self.reply(404, 'Unknown operation')
         try:
-            size = int(self.headers.get('Content-Length', '0'))
-            policy_form = self.path in ('/member-defaults','/member-rules','/confirm-invoker','/add-invoker')
-            limit = MAX_STANDARD_FORM_BYTES
-            if policy_form:
-                limit = MAX_POLICY_FORM_BYTES
-            elif self.path in ('/responder', '/responder-revoke'):
-                limit = MAX_RESPONDER_FORM_BYTES
-            if not 0 < size <= limit or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
-                return self.reply(400, 'Invalid account form')
-            form = parse_qs(self.rfile.read(size).decode(), strict_parsing=True, keep_blank_values=policy_form, max_num_fields=MAX_POLICY_FIELDS if policy_form else MAX_STANDARD_FIELDS)
+            form = read_form(self.path, self.headers, self.rfile)
+        except ValueError:
+            return self.reply(400, 'Invalid account form')
+        try:
             if self.path == '/close-booking':
-                if (set(form)!={'lane','action','stamp','token'} or any(len(v)!=1 for v in form.values())
-                        or not self.valid_form_token(form['token'][0])):
+                if not self.valid_form(form, 'lane', 'action', 'stamp'):
                     return self.reply(403,'Invalid booking form')
                 try:
                     booking_review.close_booking(self.server.accounts,form['lane'][0],form['action'][0],form['stamp'][0])
@@ -340,21 +331,19 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                     return self.reply(409,self.tr("Booking changed. Refresh before continuing."))
                 return self.redirect('queues')
             if self.path == '/close-uncertain-invocation':
-                if (set(form)!={'account','event_ref','message','token'} or any(len(v)!=1 for v in form.values())
-                        or not self.valid_form_token(form['token'][0])):
+                if not self.valid_form(form, 'account', 'event_ref', 'message'):
                     return self.reply(403,'Invalid recovery request')
                 result=invocation_queue.close_uncertain(self.server.accounts,form['account'][0],form['event_ref'][0],form['message'][0],self.server.recoverable,self.server.recovery_reaction)
                 return self.reply(200,json.dumps(result),'application/json')
             from member_policy import decode
             if self.path == '/member-defaults':
-                if set(form)!={'account','generation','default_revision','rules','token'} or any(len(v)!=1 for v in form.values()) or not self.valid_form_token(form['token'][0]):
+                if not self.valid_form(form, 'account', 'generation', 'default_revision', 'rules'):
                     return self.reply(403,'Invalid defaults request')
                 ref=form['account'][0]
                 self.server.accounts.save_defaults(ref,form['generation'][0],int(form['default_revision'][0]),decode(form))
                 return self.redirect(f'setup/{ref}?list=users&view=approved')
             if self.path == '/member-rules':
-                if (set(form) != {'account','grant','revision','rules','token','topics','topic_revision'} or any(len(v)!=1 for v in form.values())
-                        or not self.valid_form_token(form['token'][0])):
+                if not self.valid_form(form, 'account', 'grant', 'revision', 'rules', 'topics', 'topic_revision'):
                     return self.reply(403,'Invalid rules request')
                 ref = form['account'][0]
                 self.server.accounts.save_member_rules(ref,form['grant'][0],int(form['revision'][0]),
@@ -362,8 +351,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                                                       (form['topics'][0],int(form['topic_revision'][0])))
                 return self.redirect(account_return or f'setup/{ref}?list=users&view=approved')
             if self.path == '/add-invoker':
-                if (set(form) != {'ref','generation','chat','person','revision','token','topics','rules'} or
-                        any(len(v)!=1 for v in form.values()) or not self.valid_form_token(form['token'][0])):
+                if not self.valid_form(form, 'ref', 'generation', 'chat', 'person', 'revision', 'topics', 'rules'):
                     return self.reply(403,'Invalid approval')
                 ref,gen,chat,person = (form[k][0] for k in ('ref','generation','chat','person'))
                 if ref not in SLOTS or gen != self.server.accounts.generation(ref):
@@ -376,8 +364,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                                                     form['topics'][0],int(form['revision'][0]),rules)
                 return self.redirect(f'setup/{ref}?list=users&view=approved')
             if self.path == '/resend-trigger':
-                if (set(form) != {'token','seq','event_ref','version'} or any(len(v)!=1 for v in form.values())
-                        or not self.valid_form_token(form['token'][0])
+                if (not self.valid_form(form, 'seq', 'event_ref', 'version')
                         or any(not re.fullmatch(r'[0-9]{1,18}',form[k][0]) for k in ('seq','version'))):
                     return self.reply(403,'Invalid queue form')
                 if not invocation_queue.resend_trigger(self.server.accounts,int(form['seq'][0]),
@@ -385,8 +372,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                     return self.reply(409,self.tr('This request changed. Refresh the queue.'))
                 return self.redirect('queues')
             if self.path in ('/empty-queue','/reset-queue'):
-                if (set(form) != {'token','through'} or any(len(v)!=1 for v in form.values())
-                        or not self.valid_form_token(form['token'][0])
+                if (not self.valid_form(form, 'through')
                         or not form['through'][0].isascii() or not form['through'][0].isdigit()
                         or len(form['through'][0])>18):
                     return self.reply(403,'Invalid queue form')
@@ -399,15 +385,13 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                     invocation_queue.empty_queue(self.server.accounts, int(form['through'][0]))
                 return self.redirect('queues')
             if self.path == '/account-chat-access':
-                if (set(form) != {'token','ref','generation','role'} or any(len(v)!=1 for v in form.values())
-                        or not self.valid_form_token(form['token'][0])):
+                if not self.valid_form(form, 'ref', 'generation', 'role'):
                     return self.reply(403,'Invalid permission change')
                 ref = form['ref'][0]
                 chat_permissions.set_account_role(self.server.accounts,ref,form['generation'][0],form['role'][0])
                 return self.redirect(f'setup/{ref}?list=permissions')
             if self.path == '/automation-assignment':
-                if (set(form)!={'key','selection','revision','token'} or any(len(v)!=1 for v in form.values())
-                        or not self.valid_form_token(form['token'][0])):
+                if not self.valid_form(form, 'key', 'selection', 'revision'):
                     return self.reply(403,'Invalid assignment form')
                 try:
                     assignments.select(self.server.accounts,form['key'][0],form['selection'][0],form['revision'][0])
@@ -435,8 +419,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 return self.redirect('settings?responder=open#responder-settings')
             if self.path.startswith('/chat-access-'):
                 from chat_permissions import decide
-                if (set(form) != {'token','grant'} or any(len(v)!=1 for v in form.values())
-                        or not self.valid_form_token(form['token'][0])):
+                if not self.valid_form(form, 'grant'):
                     return self.reply(403,'Invalid permission request')
                 try:
                     if self.path == '/chat-access-approve-all':
@@ -451,8 +434,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 return self.redirect('./?home=1' if from_inbox else account_return or 'dot?tab=reads')
             if self.path in ('/named-read-decline','/named-read-approve-chat','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop'):
                 import read_requests
-                if (set(form) != {'token','grant'} or any(len(v)!=1 for v in form.values())
-                        or not self.valid_form_token(form['token'][0])):
+                if not self.valid_form(form, 'grant'):
                     return self.reply(403,'Invalid approval request')
                 try:
                     read_requests.decide(self.server.accounts,form['grant'][0],
@@ -481,8 +463,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             if permissions:
                 parts = self.path.split('/')
                 if (len(parts) != 4 or parts[2] not in SLOTS or parts[3] not in SLOTS
-                        or set(form) != {'source','target','role','token'} or any(len(v)!=1 for v in form.values())
-                        or not self.valid_form_token(form['token'][0])):
+                        or not self.valid_form(form, 'source', 'target', 'role')):
                     return self.reply(403, 'Invalid permission request')
                 try:
                     self.server.accounts.set_permission(parts[2], parts[3], form['source'][0],
@@ -495,8 +476,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             if signals:
                 parts = self.path.strip('/').split('/')
                 if (len(parts) != 4 or parts[2] not in ('names', 'reactions', 'chats') or parts[3] not in ('add', 'delete')
-                        or set(form) != {'value', 'generation', 'token'} or any(len(v) != 1 for v in form.values())
-                        or not self.valid_form_token(form['token'][0])):
+                        or not self.valid_form(form, 'value', 'generation')):
                     return self.reply(403, 'Invalid list request.')
                 _, ref, kind, action = parts
                 try:
@@ -507,9 +487,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             if approving:
                 ref = self.path.removeprefix('/approve/')
                 if (ref not in getattr(self.server, 'approval_routes', set())
-                        or set(form) != {'token', 'generation', 'alias', 'jid'}
-                        or any(len(values) != 1 for values in form.values())
-                        or not self.valid_form_token(form['token'][0])):
+                        or not self.valid_form(form, 'generation', 'alias', 'jid')):
                     return self.reply(403, 'Invalid approval request')
                 try:
                     receipt = self.server.workers.approvals.issue(ref, form['generation'][0],

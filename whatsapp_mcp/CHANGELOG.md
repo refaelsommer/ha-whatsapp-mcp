@@ -1,3 +1,7 @@
+## 0.0.187
+
+Owner and member text replies now follow the configured ✅ reaction so the reply can remain the chat preview. Delivery still requires a receipt.
+
 ## 0.0.186
 
 Owner invocation starts return the linked account display name as `owner_name`. Account-bound Grok owner webhooks with an event reference also include it.

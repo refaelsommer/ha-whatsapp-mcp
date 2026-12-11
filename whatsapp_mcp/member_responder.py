@@ -199,13 +199,13 @@ class MemberResponder:
             self.require_current_read(db,event,args['policy_token'])
             db.execute("UPDATE member_invocations SET state='dispatching' WHERE ref=?",(event,))
         # A crash or transport error after reservation stays fenced. No fallback send.
+        status_provider = getattr(self.catalog,'invocation_providers',{}).get(account)
+        if status_provider:
+            status_provider.reaction(chat,message,'✅')
         receipt = provider.send(chat,'🤖 '+text,message)
         with closing(self.accounts.connect()) as db, db:
             db.execute("UPDATE member_invocations SET state='sent',receipt=? WHERE ref=? AND state='dispatching'",
                        (receipt,event))
-        status_provider = getattr(self.catalog,'invocation_providers',{}).get(account)
-        if status_provider:
-            status_provider.reaction(chat,message,'✅')
         value = dict(state='sent',receipt=receipt)
         return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
 

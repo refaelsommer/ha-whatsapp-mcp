@@ -193,3 +193,5 @@ Owner-rule cache (0.0.173): after a successful hosted Grok owner start on either
 0.0.174 adds optional durable queued owner replies with receipt polling, atomic lease release, compact reads and route activation wakes. See the owner invocation round trips section in the Dot and Grok operating guides.
 
 In 0.0.176, pass optional integer `wait_seconds` (0–15) to the account’s `invocation_finish_status` with the original job ID and executor token. Omit it for an immediate read. A timeout returns the current state. If still queued or processing, check the same job again. Confirm delivery only on `sent` with a receipt.
+
+From 0.0.187, HA attempts the configured ✅ on the invocation source immediately before dispatching an owner or member text reply. The marker means the reply is ready. Use the final receipt to confirm delivery; the responder should not add another reaction after sending.

@@ -294,10 +294,17 @@ class RulesTests(unittest.TestCase):
             last = read()
             verified = Mock(return_value=True)
             bot.review_answer = verified
+            dispatch_order = Mock()
+            dispatch_order.attach_mock(status_provider.reaction,'reaction')
+            dispatch_order.attach_mock(endpoint.call_tool,'worker')
             result = bot.call_tool('member_invocation_finish',dict(args,policy_token=last['policy_token'],
                                    decision='answer',text='The published date is Friday.'))
             self.assertEqual(result['structuredContent']['receipt'],'receipt')
             status_provider.reaction.assert_called_with(chat,'m','✅')
+            visible = [call[0] for call in dispatch_order.mock_calls if call[0]=='reaction' or
+                       (call[0]=='worker' and call.args[0]=='send_message')]
+            self.assertEqual(visible,['reaction','worker'])
+
             policy,source,text = verified.call_args.args
             self.assertEqual((policy['member_rules'],source,text),(['Only public dates'],question[0],'The published date is Friday.'))
             self.assertEqual(endpoint.call_tool.call_args.args,('send_message',

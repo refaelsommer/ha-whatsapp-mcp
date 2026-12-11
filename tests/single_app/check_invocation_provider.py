@@ -318,6 +318,8 @@ class InvocationProviderTests(unittest.TestCase):
                     self.assertGreaterEqual(timings['cleanup_completed_utc_ms'], timings['finish_received_utc_ms'])
             with self.assertRaises(ValueError):
                 read_roles()
+            visible = [c.args[0] for c in send.call_args_list if c.args[0] in ('set_invocation_reaction','send_message')]
+            self.assertEqual(visible, ['set_invocation_reaction','set_invocation_reaction','send_message'])
             reactions = [c.args[1] for c in send.call_args_list if c.args[0] == 'set_invocation_reaction']
             self.assertEqual([{k:v for k,v in r.items() if k not in ('proof','expires')} for r in reactions], [dict(chat_jid=chat, message_id='source', emoji=emoji)
                                          for emoji in ('🤔', '✅')])

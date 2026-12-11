@@ -198,6 +198,8 @@ The maintenance-gate migration, invocation daemon and standby transport fixtures
 
 ## Review coverage
 
+MemberDirectory now owns the member invocation status query alongside dashboard grant reads. The ingress handler validates the lookup and formats its HTTP response. A fixture reproduced status remaining visible during account removal. The query now excludes retiring accounts and distinguishes an active grant with no matching event from a missing grant. HTTP tests cover a revoked grant and empty or repeated source IDs.
+
 Cross-account delegation now compares both account generations and the reviewed role within the write transaction. The dashboard and mutation use the same registry query to distinguish approved chats from all chats. The offline HTTP fixture reproduces a stale tab granting Write after a separate revocation. The corrected request returns a conflict and the grant stays revoked. The dialog lists roles vertically and uses the common dismissal button shared with queue, responder and account confirmations. Browser tests granted and revoked delegation at 320 and 1280 CSS pixels in English and Hebrew, including filter and scroll restoration.
 
 The bell and Queues now read bookings, ages and labels from one snapshot and render the booking confirmation with the shared hidden-field control. A legacy fixture reproduced a page failure when the action journal existed before the booking-time table. The same booking is now visible on both screens, has an unknown age and can be closed through its current confirmation.

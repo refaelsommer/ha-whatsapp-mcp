@@ -1,5 +1,7 @@
 ## Unreleased
 
+Member invocation diagnostics now reject ambiguous source IDs and stop returning status when account removal begins.
+
 Preserve the selected list, search and scroll position when saving access to another account. Stale forms can no longer regrant a revoked delegation. Permission dialogs show one role per row and use the shared Close and Cancel controls.
 
 Keep legacy bookings visible in Queues and the notification bell when their creation-time table is missing.

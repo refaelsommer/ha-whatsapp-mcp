@@ -98,15 +98,16 @@ class RulesTests(unittest.TestCase):
         from types import SimpleNamespace
         from unittest.mock import Mock
         from dashboard import Handler
+        from member_directory import MemberDirectory
         with TemporaryDirectory() as root:
             accounts = Accounts(root)
             ref = accounts.add('Account','generation')
             grant = accounts.approve_member(ref,'generation','111@g.us','22@lid','Team','Member','Announcements',0,[])
             handler = object.__new__(Handler)
-            handler.server = SimpleNamespace(accounts=accounts)
+            handler.server = SimpleNamespace(member_directory=MemberDirectory(accounts))
             handler.reply = Mock(side_effect=lambda status, data, mime: (status,data))
-            def status(account):
-                handler.path = f'/member-invocation-status?account={account}&grant={grant}'
+            def status(account, extra=''):
+                handler.path = f'/member-invocation-status?account={account}&grant={grant}'+extra
                 return handler.do_GET()
             self.assertEqual(json.loads(status(ref)[1]), {'latest':None})
             with closing(accounts.connect()) as db, db:
@@ -116,6 +117,10 @@ class RulesTests(unittest.TestCase):
             self.assertEqual(json.loads(status(ref)[1])['latest'],dict(trigger='new',
                 source_time='2026-01-01T12:00:00Z',state='pending',expired=True,wake_selected=False,has_receipt=False))
             self.assertEqual(status('person-b')[0],404)
+            self.assertEqual(json.loads(status(ref,'&message_id=message')[1])['latest']['event_ref'], 'opaque')
+            self.assertEqual(json.loads(status(ref,'&message_id=other')[1]), {'latest':None})
+            accounts.begin_delete(ref, 'generation')
+            self.assertEqual(status(ref)[0],404)
 
     def test_tool_free_member_policy_request(self):
         from member_grok import GrokMember

@@ -133,27 +133,18 @@ class Handler(BaseHTTPRequestHandler):
         tr = self.tr
         path = self.path.partition('?')[0]
         if path == '/member-invocation-status':
-            query = parse_qs(self.path.partition('?')[2])
-            ref, grant = query.get('account',[''])[0], query.get('grant',[''])[0]
-            message=query.get('message_id',[''])[0]
+            query = parse_qs(self.path.partition('?')[2], keep_blank_values=True)
+            if any(len(query.get(key, [])) != 1 for key in ('account', 'grant')):
+                return self.reply(400, 'Account and grant required', 'text/plain')
+            ref, grant = query['account'][0], query['grant'][0]
             if ref not in SLOTS or not grant:
                 return self.reply(400, 'Account and grant required', 'text/plain')
-            with closing(self.server.accounts.connect()) as db:
-                row = db.execute("""SELECT i.kind,i.source_time,i.state,i.expires<=unixepoch(),
-                    i.next_wake>0,i.receipt IS NOT NULL,i.ref
-                    FROM invocation_participants p JOIN accounts a ON a.request_key=p.generation
-                    LEFT JOIN member_invocations i ON i.grant_id=p.id AND i.generation=p.generation
-                      AND i.chat=p.chat AND i.participant=p.participant AND (?='' OR i.message=?)
-                    WHERE a.ref=? AND p.id=? ORDER BY julianday(i.source_time) DESC,i.rowid DESC LIMIT 1""",
-                    (message,message,ref,grant)).fetchone()
-            if not row:
+            ids = query.get('message_id', [])
+            if len(ids) > 1 or ids == ['']:
+                return self.reply(400, 'Provide a single message ID', 'text/plain')
+            result = self.server.member_directory.invocation_status(ref, grant, ids[0] if ids else None)
+            if result is None:
                 return self.reply(404, 'Unknown member grant', 'text/plain')
-            result = {'latest': None}
-            if row[0] is not None:
-                result['latest'] = dict(trigger=row[0],source_time=row[1],state=row[2],
-                    expired=bool(row[3]),wake_selected=bool(row[4]),has_receipt=bool(row[5]))
-                if message:
-                    result['latest']['event_ref']=row[6]
             return self.reply(200, json.dumps(result), 'application/json')
         if path == '/cloud-tools':
             if self.server.catalog is None:

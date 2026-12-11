@@ -28,6 +28,27 @@ class MemberDirectory:
     def __init__(self, accounts):
         self.accounts = accounts
 
+    def invocation_status(self, account, grant, message=None):
+        with closing(self.accounts.connect()) as db:
+            row = db.execute("""SELECT i.kind,i.source_time,i.state,i.expires<=unixepoch(),
+                    i.next_wake>0,i.receipt IS NOT NULL,i.ref
+                FROM invocation_participants p JOIN accounts a ON a.request_key=p.generation
+                LEFT JOIN member_invocations i ON i.grant_id=p.id AND i.generation=p.generation
+                    AND i.chat=p.chat AND i.participant=p.participant AND (? IS NULL OR i.message=?)
+                WHERE a.ref=? AND p.id=? AND a.ref NOT IN (SELECT ref FROM deleting)
+                ORDER BY julianday(i.source_time) DESC,i.rowid DESC LIMIT 1""",
+                (message, message, account, grant)).fetchone()
+        if row is None:
+            return None
+        if row[0] is None:
+            return {'latest': None}
+        trigger, source_time, state, expired, selected, has_receipt, event_ref = row
+        latest = dict(trigger=trigger, source_time=source_time, state=state, expired=bool(expired),
+                      wake_selected=bool(selected), has_receipt=bool(has_receipt))
+        if message is not None:
+            latest['event_ref'] = event_ref
+        return {'latest': latest}
+
     def list(self, ref, pending):
         # One SELECT includes the same grant, defaults and revisions. Revocation
         # during rendering cannot remove a row between two reads of its policy.

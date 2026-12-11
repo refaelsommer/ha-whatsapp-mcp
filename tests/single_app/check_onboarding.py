@@ -92,11 +92,16 @@ with tempfile.TemporaryDirectory() as tmp:
             assert request('POST', '/add-invoker', member_form)[0] == 303
             assert request('POST', '/add-invoker', member_form)[0] == 409
         grant = registry.invocation_participants()[0][0]
+        status_path = '/member-invocation-status?' + urlencode(dict(account='person-c', grant=grant))
+        assert request('GET', status_path)[::2] == (200, '{"latest": null}')
+        assert request('GET', status_path+'&message_id=')[0] == 400
+        assert request('GET', status_path+'&message_id=first&message_id=second')[0] == 400
         decision = urlencode(dict(token=server.form_token, grant=grant))
         revoke = '/revoke-invoker?account=person-c&view=approved&q=Example'
         code, headers, _ = request('POST', revoke, decision)
         assert code == 303 and headers['Location'] == 'setup/person-c?list=users&view=approved&q=Example'
         assert request('POST', revoke, decision)[0] == 409
+        assert request('GET', status_path)[0] == 404
         assert request('POST', '/decline-invoker?inbox=1', decision)[0] == 409
         assert not registry.invocation_participants()
         # Reusing a slot while the worker is queried must not mix two accounts on one page.

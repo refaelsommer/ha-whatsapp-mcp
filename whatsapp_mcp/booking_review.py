@@ -2,6 +2,7 @@
 from contextlib import closing
 from hashlib import sha256
 from html import escape
+from dashboard_controls import hidden_inputs
 from dashboard_views import event_time
 from invocation_timing import STALE_QUEUE_DISPLAY_SECONDS
 import json
@@ -9,12 +10,18 @@ import json
 
 def _rows(db, lane=None, action=None):
     required = {'invocation_lanes', 'automation_actions', 'automation_runtime'}
-    if not required <= {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}:
+    tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if not required <= tables:
         return []
-    return db.execute("""SELECT l.lane,a.action,a.state,a.evidence,r.epoch,s.name,l.chat,l.responder,t.created
+    created = 'NULL'
+    times_join = ''
+    if 'invocation_booking_times' in tables:
+        created = 't.created'
+        times_join = 'LEFT JOIN invocation_booking_times t ON t.key=a.key AND t.action=a.action'
+    return db.execute(f"""SELECT l.lane,a.action,a.state,a.evidence,r.epoch,s.name,l.chat,l.responder,{created}
         FROM automation_actions a JOIN invocation_lanes l ON l.lane=a.key
         JOIN accounts s ON s.ref=l.account AND s.request_key=l.generation
-        JOIN automation_runtime r ON r.key=l.lane LEFT JOIN invocation_booking_times t ON t.key=a.key AND t.action=a.action
+        JOIN automation_runtime r ON r.key=l.lane {times_join}
         WHERE a.state IN ('uncertain','reserved') AND length(a.action)=68
           AND substr(a.action,1,4)='sub.' AND substr(a.action,5) NOT GLOB '*[^0-9a-f]*'
           AND r.expires<=unixepoch() AND l.account NOT IN (SELECT ref FROM deleting)
@@ -41,6 +48,7 @@ def close_booking(accounts, lane, action, stamp):
 
 def panel(server,tr, *, queue_only=False):
     with closing(server.accounts.connect()) as db:
+        db.execute('BEGIN')
         rows = _rows(db)
         # Unknown legacy ages stay visible. The journal and its replay fence are untouched.
         cutoff = db.execute("SELECT unixepoch()-?", (STALE_QUEUE_DISPLAY_SECONDS,)).fetchone()[0]
@@ -57,13 +65,12 @@ def panel(server,tr, *, queue_only=False):
     for row in rows:
         lane,action,state,evidence,_,account,chat,responder,created = row
         stamp = event_time(created or json.loads(evidence or "{}").get("call_utc"),tr)
+        fields = hidden_inputs({'lane': lane, 'action': action, 'stamp': _stamp(row), 'token': server.form_token})
         cards.append(f'<li><div><strong><bdi>{escape(labels.get(lane,chat))}</bdi></strong>{stamp}'
                      f'<p><bdi>{escape(account)}</bdi> · <bdi>{escape(responder)}</bdi></p>'
                      f'<p>{tr("Uncertain" if state=="uncertain" else "Reserved")} · <bdi>{action[:16]}…</bdi></p>'
                      f'<details class="booking-confirm"><summary>{tr("Clear booking")}</summary>'
                      f'<p>{tr("Close this booking permanently? Any delivery evidence is kept. The action cannot be retried.")}</p>'
-                     f'<form method="post" action="close-booking"><input type="hidden" name="lane" value="{escape(lane)}">'
-                     f'<input type="hidden" name="action" value="{action}"><input type="hidden" name="stamp" value="{_stamp(row)}">'
-                     f'<input type="hidden" name="token" value="{escape(server.form_token)}">'
+                     f'<form method="post" action="close-booking">{fields}'
                      f'<button class="danger">{tr("Confirm closure")}</button></form></details></div></li>')
     return (len(rows), '<h2>'+tr('Stale bookings')+'</h2><ul class="settings-list">'+''.join(cards)+'</ul>' if rows else '', active_lanes)

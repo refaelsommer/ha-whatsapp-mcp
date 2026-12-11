@@ -1,5 +1,7 @@
 ## Unreleased
 
+Keep legacy bookings visible in Queues and the notification bell when their creation-time table is missing.
+
 Show invocation recovery conflicts on the recovery action and keep a committed closure visible if the optional WhatsApp reaction fails.
 
 Keep account-wide permission confirmations tied to the reviewed role. Return administrators to their filtered permission list and scroll position after saving.

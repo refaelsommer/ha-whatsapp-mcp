@@ -198,6 +198,8 @@ The maintenance-gate migration, invocation daemon and standby transport fixtures
 
 ## Review coverage
 
+The bell and Queues now read bookings, ages and labels from one snapshot and render the booking confirmation with the shared hidden-field control. A legacy fixture reproduced a page failure when the action journal existed before the booking-time table. The same booking is now visible on both screens, has an unknown age and can be closed through its current confirmation.
+
 Queue and booking POST forms now share a dashboard action handler. Recovery on an empty or stale invocation returns a conflict. Storage failure returns a service error. Previously these cases could drop the connection or display an account-creation error. The queue service also records administrative closure independently of its optional terminal reaction. Fixtures force a marker failure after a simulated uncertain send and after a reset. Both retain the committed fence and repeating recovery leaves the provider untouched.
 
 The account-wide permission confirmation includes the role the administrator reviewed. The shared permission service compares it with the current role inside the same transaction as the write. An HTTP fixture opens both Read-to-Write and revoke confirmations, revokes access, then submits the old upgrade. Previously it restored account-wide Write. The stale upgrade now returns a conflict and the account retains individual access. Earlier dashboard forms require a refresh. Browser checks granted and revoked access from a filtered Approved tab in English and Hebrew at 320 and 1280 px and verified the return URL and scroll position.

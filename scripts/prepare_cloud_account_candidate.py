@@ -11,6 +11,8 @@ import shutil
 
 OBSERVATION_SCRIPTS = (
     'cloud_protocol_json.py',
+    'cloud_consent_callback.py',
+    'cloud_consent_policy.py',
     'cloud_maintenance_gate.py',
     'cloud_maintenance_client.py',
     'cloud_maintenance_config.py',

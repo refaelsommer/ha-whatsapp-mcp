@@ -154,6 +154,10 @@ The Drive network adapter uses the same redirect-blocking HTTP opener and upload
 
 The candidate worker's MCP middleware and direct HTTP download handler now share ticket admission, nonce generation and bounded outcome recording. Each handler still determines whether its operation completed. The completion call has its own deadline so a disconnected caller cannot cancel it. The download handler records the declared byte count when the response headers are committed. Its regression cases cover changes to the handler's header map after streaming starts, for both truncated and complete responses.
 
+## Standby and resume consent callbacks
+
+The two parent clients share one callback exchange. The operation-specific request validator is injected, with separate server readers, routes and tokens. The client checks the nonce, digest, account, profile, expiry, wall-clock age and elapsed time on each call. The parent build includes the shared client without importing the operator journal. Twenty authorization tests passed, including generated-parent imports. An exact function-body scan of tracked production Python found the other repeated functions of ten or more lines in the separately packaged legacy Slack and ingress apps; those apps are retained for rollback.
+
 ## Repository-wide checks
 
 At maintenance commit `e672243`, all 488 tracked Python files compiled and the syntax-tree scan found no shadowed top-level definitions or class methods. Relative file targets in standard inline Markdown links outside fenced blocks resolved across all 69 tracked Markdown files. The 11 tracked YAML files parsed, and all 25 JavaScript setup and supervisor adapter tests passed. The full local Python discovery suite ran 1,285 tests with 88 skipped on macOS. A separate scan of 166 local Markdown heading references found a stale direct-client approval link in the legacy media guide. Its corrected target is the historical approval section, with a separate link to current hosted transfer instructions.

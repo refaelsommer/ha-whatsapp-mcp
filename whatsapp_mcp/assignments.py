@@ -1,9 +1,9 @@
 """Owner selection for managed WhatsApp jobs. Backup keys do not create a second lease."""
 from contextlib import closing
-from contextvars import ContextVar
 import json
 
-caller = ContextVar('whatsapp_responder', default='dot')
+from responder_context import caller
+
 RESPONDERS = ('dot', 'grok')
 ASSIGNMENT_POLL_SECONDS = 15
 ASSIGNMENT_REMINDER_SECONDS = 5 * 60

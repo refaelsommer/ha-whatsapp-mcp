@@ -61,6 +61,10 @@ Selected paths from the maintenance branch. The HA app packages Python modules d
 └── docs/                         Architecture, operations and acceptance
 ```
 
+## Hosted responder adapters
+
+The production Grok catalog and the legacy SELF trial now live in separate modules. Both use the same request-scoped caller and verified-source flags. A fixture exercises a failed start followed by a normal read and checks restoration of the original caller. Production dispatch uses the fixed names of the three member tools, so an owner read no longer rebuilds their discovery schemas. Member authorization still runs inside each member operation.
+
 ## Automation library validation
 
 The library and its consumers share one definition of the twelve portable automation tool schemas. Previously, some malformed lease tokens, action keys and large epoch values reached hashing or SQLite and raised uncaught exceptions. A negative conditional revision also passed validation. The library now checks argument types and stored counter bounds before opening a transaction. Catalog fixtures verify the original checkpoint and lease survive rejection. An HTTP listener fixture checks the field-level invalid-arguments response, omission of the supplied value and a successful subsequent read.

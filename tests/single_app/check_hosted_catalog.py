@@ -19,7 +19,7 @@ from accounts import Accounts
 from automation_library import AutomationLibrary
 import chat_permissions
 from codex_sends import WorkerTextClient
-from grok_trial import GrokRuntime
+from grok_runtime import GrokRuntime
 from invoked_approval import InvokedApprovals
 from named_archive import query
 from scoped_endpoint import NativeScopedClient, configured_catalog
@@ -217,6 +217,20 @@ class HostedCatalog(unittest.TestCase):
         queued = call('person_a__invocation_finish',**args)
         check = dict(job_id=queued['job_id'],executor_token=fields['executor_token'])
         return args, check
+
+    def test_legacy_trial_discovery_and_source_binding_stay_separate(self):
+        from grok_trial import GrokTrial
+        trial = GrokTrial(self.runtime.catalog, CHAT['person-a'], 'person-a')
+        trial_tools = {tool['name']: tool['inputSchema'] for tool in trial.list_tools()}
+        self.assertEqual(set(trial_tools), {'person_a__invocation_start', 'person_a__invocation_finish',
+                                           'automation_get', 'automation_revision', 'automation_lease', 'checkpoint_get'})
+        self.assertEqual(trial_tools['automation_lease']['properties']['operation']['enum'], ['release'])
+        self.assertNotIn('queued', trial_tools['person_a__invocation_finish']['properties'])
+        self.assertIn('queued', self.schema['person_a__invocation_finish']['inputSchema']['properties'])
+        for event in (self.events['person-b'], {}, []):
+            with self.subTest(event_type=type(event)), self.assertRaises(ValueError):
+                trial.call_tool('person_a__invocation_start', dict(event_ref=event, epoch=0, language='en'))
+        self.assertIsNone(trial.active)
 
     def test_overlapping_consumers_cannot_retire_an_active_reply(self):
         from invocation_outbox import process_one

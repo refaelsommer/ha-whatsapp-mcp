@@ -16,6 +16,7 @@ import time
 import archive_client
 from runtime_config import worker_uid
 from worker_policy import invocation_routes
+from responder_context import include_verified_source
 from invocation_identity import fenced_action, invocation_action_key
 from automation_schema import FENCE, OBJECT, REVISION, tool, valid_key, validate
 from cloud_catalog import AccountEndpoint
@@ -140,8 +141,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             response = endpoint.call_tool('message_context',dict(chat_jid=chat,message_id=mid,before=0,after=0))
             request = dict(operation='verify_invocation',kind=event[0],source_seconds=event[2],
                            jid=chat,message_id=mid,names=names)
-            from grok_trial import include_trial_source
-            if include_trial_source.get():
+            if include_verified_source.get():
                 request['include_source_text'] = True
                 if chat.endswith('@g.us'):
                     from chat_permissions import account_role
@@ -150,7 +150,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             verified = archive_query(request)
             if owner_context and verified.get('verified'):
                 verified['owner_name'] = event[3]
-            if owner_context and include_trial_source.get() and verified.get('verified') and not response.get('isError'):
+            if owner_context and include_verified_source.get() and verified.get('verified') and not response.get('isError'):
                 data = response.get('structuredContent') or {}
                 rows = data.get('messages') or []
                 if (data.get('chat_jid')==chat and data.get('target_index')==0 and len(rows)==1 and

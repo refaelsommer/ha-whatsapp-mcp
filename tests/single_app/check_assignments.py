@@ -11,7 +11,7 @@ from accounts import Accounts
 from assignments import Standby, select
 from automation_library import AutomationLibrary
 from cloud_catalog import CloudCatalog
-from grok_trial import GrokRuntime
+from grok_runtime import GrokRuntime
 from responder import save
 
 
@@ -34,6 +34,32 @@ class Ownership(unittest.TestCase):
 
     def result(self,bot,name,args):
         return json.loads(bot.call_tool(name,args)['content'][0]['text'])
+
+    def test_hosted_dispatch_restores_context_and_only_discovers_on_request(self):
+        from unittest.mock import Mock
+        from member_contract import RULES_NAME
+        from responder_context import caller, include_verified_source
+
+        catalog, member = Mock(), Mock()
+        def observe(name, args):
+            self.assertEqual(caller.get(), 'grok')
+            self.assertEqual(include_verified_source.get(), name.endswith('__invocation_start'))
+            if name.endswith('__invocation_start'):
+                raise ValueError('Unavailable invocation')
+            return {'content': []}
+        catalog.call_tool.side_effect = observe
+        hosted = GrokRuntime(catalog, member)
+        with self.assertRaisesRegex(ValueError, 'Unavailable invocation'):
+            hosted.call_tool('person_a__invocation_start', {})
+        self.assertEqual(hosted.call_tool('list_accounts', {}), {'content': []})
+        self.assertEqual(caller.get(), 'dot')
+        self.assertFalse(include_verified_source.get())
+        with self.assertRaises(ValueError):
+            hosted.call_tool([], {})
+        member.call_tool.return_value = {'content': []}
+        hosted.call_tool(RULES_NAME, {})
+        member.call_tool.assert_called_once_with(RULES_NAME, {})
+        member.list_tools.assert_not_called()
 
     def test_settings_switch_preview_and_table_share_one_snapshot(self):
         from types import SimpleNamespace

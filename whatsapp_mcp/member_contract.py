@@ -46,5 +46,9 @@ def valid_event_ref(value):
     return isinstance(value, str) and re.fullmatch(EVENT_PATTERN, value) is not None
 
 
+TOOLS = (RULES, CONTEXT, FINISH)
+TOOL_NAMES = frozenset(tool['name'] for tool in TOOLS)
+
+
 def list_tools():
-    return [deepcopy(tool) for tool in (RULES, CONTEXT, FINISH)]
+    return [deepcopy(tool) for tool in TOOLS]

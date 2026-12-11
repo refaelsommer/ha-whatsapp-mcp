@@ -13,6 +13,16 @@ INTERACTIVE_PAGES = frozenset(('', 'dot', 'grok', 'queues', 'approvals', 'settin
 REVOKE_ACTION = re.compile(r'action="((?:\.\./)?(?:chat-access-revoke(?:-policy)?|named-read-revoke|named-read-stop|revoke-invoker)(?:\?[^"]*)?)"')
 
 
+def document(title, theme, body_html, main_class='', *, refresh_seconds=None):
+    """Build the full page. Body and theme are HTML from the dashboard renderers."""
+    style = f' class="{escape(main_class, quote=True)}"' if main_class else ''
+    refresh = (f'<meta http-equiv="refresh" content="{int(refresh_seconds)}">'
+               if refresh_seconds is not None else '')
+    return ('<!doctype html><html lang="en"><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'{refresh}<title>{escape(title)}</title>{theme}<main{style}>{body_html}</main></html>')
+
+
 def toolbar(route, params, tr):
     refresh = ''
     if route != 'settings':

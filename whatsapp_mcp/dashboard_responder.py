@@ -1,4 +1,5 @@
 """Apply responder settings reviewed through HA ingress."""
+from dashboard_layout import document
 import responder
 import responder_settings_views
 
@@ -30,7 +31,8 @@ def update(handler, form, theme):
         if partial:
             return handler.reply(code, editor)
         title = handler.tr('Settings')
-        return handler.reply(code, f'<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>{theme}<main><a class="back-button" href="settings">{title}</a>{editor}</main></html>')
+        content = f'<a class="back-button" href="settings">{title}</a>{editor}'
+        return handler.reply(code, document(title, theme, content))
     if partial:
         return handler.reply(200, responder_settings_views.panels(handler.server, handler.tr, responder_only=True))
     return handler.redirect('settings?responder=open#responder-settings')

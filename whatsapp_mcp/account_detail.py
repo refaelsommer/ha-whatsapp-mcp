@@ -9,6 +9,7 @@ import assignments
 import chat_permission_views
 import dashboard_views as views
 import member_picker
+from dashboard_layout import document
 from dashboard_controls import account_status, page_heading, segmented_links
 from runtime_config import SLOTS
 
@@ -99,8 +100,6 @@ def page(server, model, params, tr, theme):
     if server.workers.removable(model.ref):
         content += (f'<section class="panel danger"><h2>{tr("Danger zone")}</h2><a href="../delete/{model.ref}">{tr("Delete account")}</a>'
                     f'<p>{tr("Permanently remove this account and its local data from this app.")}</p></section>')
-    refresh = '' if model.state == 'Logged in' else f'<meta http-equiv="refresh" content="{PAIRING_PAGE_REFRESH_SECONDS}">'
-    return f'''<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">{refresh}
-<title>{escape(model.name)} · WhatsApp accounts</title>{theme}<main class="account-detail">
-{page_heading(model.name)}{content}</main></html>'''
+    refresh = None if model.state == 'Logged in' else PAIRING_PAGE_REFRESH_SECONDS
+    return document(f'{model.name} · WhatsApp accounts', theme, page_heading(model.name) + content,
+                    'account-detail', refresh_seconds=refresh)

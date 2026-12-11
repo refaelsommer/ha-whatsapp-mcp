@@ -166,23 +166,22 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200,chat_permission_views.queue_and_bell(self.server,tr))
         if path == '/approvals':
             body = chat_permission_views.panel(self.server,tr,query=self.params.get('q',''),pending_only=True)
-            return self.reply(200,f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-                              f'<title>{tr("Pending chat approvals")}</title>{THEME}<main class="chat-permissions">{page_heading(tr("Pending chat approvals"))}{body}</main></html>')
+            title = tr("Pending chat approvals")
+            return self.reply(200, dashboard_layout.document(title, THEME, page_heading(title) + body, 'chat-permissions'))
         if path in ('/queues','/queue-list'):
             body = queue_views.queue_list(invocation_queue.queue_cards(self.server.accounts), self.server.form_token, tr)
             body += booking_review.panel(self.server,tr,queue_only=True)[1]
             section = f'<section class="queue-list">{body}</section>'
             if path == '/queue-list':
                 return self.reply(200,section)
-            return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-                              f'<title>{tr("Queues")}</title>{THEME}<main class="account-detail queue-page">{page_heading(tr("Queues"))}{section}</main></html>')
+            title = tr("Queues")
+            return self.reply(200, dashboard_layout.document(title, THEME, page_heading(title) + section, 'account-detail queue-page'))
         if path == '/settings':
             query = parse_qs(self.path.partition('?')[2])
             expanded = {name for name in ('responder', 'assignments') if query.get(name) == ['open']}
             panels = responder_settings_views.panels(self.server, tr, expanded=expanded)
-            return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-                f'<title>{tr("Settings")} · WhatsApp MCP</title>{THEME}<main class="chat-permissions">'
-                f'{page_heading(tr("Settings"))}{panels}</main></html>')
+            title = tr("Settings")
+            return self.reply(200, dashboard_layout.document(f'{title} · WhatsApp MCP', THEME, page_heading(title) + panels, 'chat-permissions'))
         if path in ('/dot','/grok'):
             grok = path == '/grok'
             name = 'GrokBot' if grok else 'Dot'
@@ -221,9 +220,8 @@ class Handler(BaseHTTPRequestHandler):
                           '<dl class="metrics responder-metrics">' + ''.join(
                               f'<div><dt>{tr(label)}</dt><dd>{tr(value)}</dd></div>' for label,value in metrics)
                           + '</dl></details>')
-            return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-                              f'<title>{name} · WhatsApp MCP</title>{THEME}<main class="dot-dashboard">{page_heading(name)}'
-                              f'{connection}<nav class="segments">{navigation}</nav>{body}</main></html>')
+            content = f'{page_heading(name)}{connection}<nav class="segments">{navigation}</nav>{body}'
+            return self.reply(200, dashboard_layout.document(f'{name} · WhatsApp MCP', THEME, content, 'dot-dashboard'))
         if path == '/':
             overview = account_overview.AccountOverview.load(
                 self.server.accounts, self.server.worker_sessions, self.params.get('q', ''), tr)

@@ -260,7 +260,8 @@ with tempfile.TemporaryDirectory() as tmp:
             args=dict(settings_form('responder'),mode='grok',url='https://api2.cursor.sh/routine',secret='fixture')
             args['secret']='Authorization: Bearer fixture'
             with patch('responder.post_webhook',side_effect=OSError):
-                assert request('POST','/responder',urlencode(args))[0]==400
+                code, _, failed_page = request('POST', '/responder', urlencode(args))
+                assert code == 400 and failed_page.startswith('<!doctype html>') and 'role="alert"' in failed_page
                 assert settings(registry)==('dot','','')
             assert request('POST','/responder',urlencode(args))[0]==303
             assert send_check.call_args.args[2]['kind']=='connectivity_check'
@@ -388,6 +389,12 @@ with tempfile.TemporaryDirectory() as tmp:
             db.execute("""INSERT INTO invocation_queue(responder,account,generation,chat,action,event_ref,deadline)
                           VALUES('another','person-c',?,'fixture-chat','other-source','other-event',unixepoch()+300)""",
                        (generation,))
+        for lang, direction in [('en', 'ltr'), ('he', 'rtl')]:
+            code, _, full = request('GET', '/queues?lang=' + lang)
+            assert code == 200 and full.startswith('<!doctype html>') and f'dir="{direction}"' in full
+            status, _, fragment = request('GET', '/queue-list?lang=' + lang)
+            assert status == 200 and fragment in full and '<html' not in fragment
+            assert fragment.count('action="resend-trigger"') == 2
         assert request('POST', backup_route, final)[0] == 409
         with registry.connect() as db:
             assert db.execute("SELECT count(*) FROM invocation_queue WHERE action='new-source'").fetchone() == (1,)

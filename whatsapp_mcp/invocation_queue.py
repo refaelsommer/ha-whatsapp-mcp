@@ -45,7 +45,7 @@ def was_emptied(db, action):
     return db.execute("SELECT 1 FROM emptied_invocations WHERE action=? AND deadline>=unixepoch()", (action,)).fetchone()
 
 
-def active_queues(accounts):
+def active_queues(accounts, *, include_identity=False):
     with closing(accounts.connect()) as db:
         tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if 'invocation_queue' not in tables:
@@ -58,7 +58,7 @@ def active_queues(accounts):
         return db.execute(f"""
             SELECT q.responder,s.name,{label},count(*) FILTER (WHERE NOT EXISTS
                 (SELECT 1 FROM automation_actions a WHERE a.action=q.action)),
-                count(*),max(q.seq)
+                count(*),max(q.seq) {",q.account,q.generation,q.chat" if include_identity else ""}
             FROM invocation_queue q JOIN accounts s ON s.ref=q.account AND s.request_key=q.generation
             WHERE (q.deadline>=unixepoch() OR EXISTS (SELECT 1 FROM automation_actions a
                 WHERE a.action=q.action AND a.state!='complete'))

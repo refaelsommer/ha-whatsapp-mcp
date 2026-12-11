@@ -390,3 +390,7 @@ A per-chat owner start returns lease_expires (Unix seconds). The chat lease last
 The ingress administrator may cancel one exact pre-dispatch preparation through close-uncertain-invocation using account, event_ref, source message and form token. This keeps later queued requests. Reset queue deliberately clears the displayed snapshot, including waiting requests. Queues refreshes every three seconds while visible, pausing during a confirmation. Authenticated action errors are distinct from HTTP 401. A hosted reconnect banner without a corresponding HA 401 is insufficient evidence of credential expiry.
 
 Revocation returns to the selected responder or account permission list with its filter and scroll position preserved.
+
+The Queues toolbar badge counts distinct account/chat/responder queues and labels pending invocation messages separately. Bookings count toward their queue only. Zero activity hides both counts.
+
+Expired child bookings with a recorded creation time leave the Queues list and its counts 24 hours after booking. The bell keeps the evidence for manual review and the journal continues to prevent replay. A legacy booking with unknown age stays visible.

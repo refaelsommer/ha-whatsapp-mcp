@@ -21,6 +21,7 @@ def event_time(value, tr):
 
 
 HE = {
+    'Messages':'הודעות',
     'Time unavailable':'זמן לא ידוע',
     'Approvals and bookings':'אישורים ופעולות שמורות','Stale bookings':'פעולות שמורות שלא הסתיימו',
     'Clear booking':'סגירת פעולה','Confirm closure':'אישור סגירה','Uncertain':'מצב לא ידוע','Reserved':'שמורה',
@@ -457,6 +458,10 @@ async function refreshInbox(opening = false) {
     const button = fragment.querySelector('.approval-bell');
     const panel = fragment.querySelector('#approval-inbox');
     if (!button || !panel || seq !== refreshSequence) return;
+    const queue = document.querySelector('.queue-link');
+    const updatedQueue = fragment.querySelector('.queue-link');
+    if (queue && updatedQueue && queue.innerHTML !== updatedQueue.innerHTML)
+      queue.replaceChildren(...updatedQueue.childNodes);
     formatEventTimes(panel);
     bell.replaceChildren(...button.childNodes);
     bell.title = button.title;

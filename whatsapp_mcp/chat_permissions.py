@@ -2,6 +2,7 @@
 from contextlib import closing
 from html import escape
 import booking_review
+import invocation_queue
 import secrets
 import legacy_permissions
 import read_requests
@@ -189,7 +190,7 @@ def decide(accounts, key, action):
             raise ValueError('Request unavailable')
 
 
-def bell(server, tr):
+def queue_and_bell(server, tr):
     with closing(server.accounts.connect()) as db:
         count = db.execute("""SELECT count(*) FROM (
             SELECT account,generation FROM shared_chat_permissions WHERE state='pending'
@@ -199,14 +200,21 @@ def bell(server, tr):
         WHERE a.ref NOT IN (SELECT ref FROM deleting)""").fetchone()[0]
     people = views.authorized_rows(server,tr,inbox=True)
     count += len(people)
-    bookings, booking_panel = booking_review.panel(server,tr)
+    bookings, booking_panel, lanes = booking_review.panel(server,tr)
+    messages = 0
+    for responder,_,_,_,total,_,account,generation,chat in invocation_queue.active_queues(server.accounts,include_identity=True):
+        lanes.add(invocation_queue.lane_key(responder,account,generation,chat))
+        messages += total
+    counters = (f'<span class="approval-count">{len(lanes)}</span><span class="message-count">{tr("Messages")} '
+                f'<b>{messages}</b></span>') if lanes else ''
+    queue_link = f'<a class="open queue-link" href="queues">{tr("Queues")}{counters}</a>'
     count += bookings
     heading = tr("Approvals and bookings") if bookings else tr("Pending chat approvals")
     badge = f'<span class="approval-count">{count}</span>' if count else ''
     label = f'{heading} ({count})'
     content = panel(server,tr,pending_only=True,popup=True) if count > bookings else '' if bookings else f'<p>{tr("No requests are waiting for your approval.")}</p>'
     content += ''.join(people) + booking_panel
-    return (f'<button type="button" class="open approval-bell" popovertarget="approval-inbox" title="{label}" aria-label="{label}">'
+    return (queue_link + f'<button type="button" class="open approval-bell" popovertarget="approval-inbox" title="{label}" aria-label="{label}">'
             '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">'
             '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 20a2 2 0 0 0 4 0"/></svg>'
             f'{badge}</button><section popover id="approval-inbox" aria-labelledby="inbox-title">'

@@ -272,7 +272,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         if path == '/icon.png':
             return self.reply(200, Path(__file__).with_name('icon.png').read_bytes(), 'image/png')
         if path == '/approval-bell':
-            return self.reply(200,chat_permissions.bell(self.server,tr))
+            return self.reply(200,chat_permissions.queue_and_bell(self.server,tr))
         if path == '/approvals':
             body = chat_permissions.panel(self.server,tr,query=self.params.get('q',''),pending_only=True)
             return self.reply(200,f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -303,7 +303,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 rows.append(f'<li><div><strong><bdi>{escape(chat)}</bdi></strong><p>{escape(account)} · {escape(responder_key)}</p>'
                             f'<p>{tr("Waiting")}: {waiting} · {tr("Started or awaiting reconciliation")}: {total-waiting}</p></div>{button}</li>')
             body = '<ul class="settings-list">' + ''.join(rows) + '</ul>' if rows else f'<p>{tr("No active queues.")}</p>'
-            body += booking_review.panel(self.server,tr)[1]
+            body += booking_review.panel(self.server,tr,queue_only=True)[1]
             section = f'<section class="queue-list">{body}</section>'
             if path == '/queue-list':
                 return self.reply(200,section)
@@ -374,7 +374,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
 <input type="hidden" name="request" value="{secrets.token_hex(16)}"><button>＋ {tr("Add account")}</button></form></section>'''
             return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{tr("WhatsApp accounts")}</title>
-{THEME}<main><header class="accounts-heading"><img src="icon.png" alt="" width="52" height="52"><h1>{tr("WhatsApp accounts")}</h1></header><nav class="dashboard-toolbar" aria-label="{tr("Dashboard navigation")}"><a class="open" href="dot">Dot</a><a class="open" href="grok">GrokBot</a><a class="open" href="queues">{tr("Queues")}</a>{chat_permissions.bell(self.server,tr)}</nav>
+{THEME}<main><header class="accounts-heading"><img src="icon.png" alt="" width="52" height="52"><h1>{tr("WhatsApp accounts")}</h1></header><nav class="dashboard-toolbar" aria-label="{tr("Dashboard navigation")}"><a class="open" href="dot">Dot</a><a class="open" href="grok">GrokBot</a>{chat_permissions.queue_and_bell(self.server,tr)}</nav>
 <dl class="metrics"><div><dt>{tr("Dashboard")}</dt><dd>{tr("Running")}</dd></div><div><dt>{tr("Shared tunnel")}</dt><dd>{tr(self.server.tunnel.status() if self.server.tunnel else "Disabled")}</dd></div><div><dt>{tr("Account slots")}</dt><dd>{len(accounts)} / {len(SLOTS)}</dd></div></dl>
 <section class="panel"><h2>{tr("Accounts")}</h2><!--accounts-refresh-->{views.search('Search accounts',self.params,tr)}{''.join(rows) or '<p>'+tr('No matches.' if accounts else 'No accounts added yet.')+'</p>'}</section>{form}</main></html>''')
         if path.startswith('/delete/'):

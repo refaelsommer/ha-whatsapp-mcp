@@ -246,3 +246,5 @@ select {font:inherit;color:var(--ink);background-color:var(--surface);border:1px
 .queue-list h2 {margin-block:16px 8px}
 
 .event-time {display:block;margin-block:.2rem;color:var(--muted);font-size:.85rem;font-variant-numeric:tabular-nums}
+
+.queue-link {gap:.4rem}.message-count {padding-inline-start:.5rem;border-inline-start:1px solid var(--line);color:var(--muted);font-size:.85em}

@@ -36,6 +36,13 @@ class BookingReview(unittest.TestCase):
             self.assertEqual(panel(SimpleNamespace(accounts=accounts,form_token='fixture'),str)[0],1)
             with closing(accounts.connect()) as db:
                 stamp = _stamp(_rows(db)[0])
+            server = SimpleNamespace(accounts=accounts,form_token='fixture')
+            self.assertEqual(panel(server,str,queue_only=True)[2],{lane})
+            with closing(accounts.connect()) as db, db:
+                db.execute('UPDATE invocation_booking_times SET created=0')
+            self.assertEqual(panel(server,str,queue_only=True),(0,'',set()))
+            self.assertEqual(panel(server,str)[0],1)
+            self.assertEqual(panel(server,str)[2],set())
             close_booking(accounts,lane,action,stamp)
             with closing(accounts.connect()) as db:
                 self.assertFalse(_rows(db))

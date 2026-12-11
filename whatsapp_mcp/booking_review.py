@@ -3,6 +3,7 @@ from contextlib import closing
 from hashlib import sha256
 from html import escape
 from dashboard_views import event_time
+from invocation_timing import STALE_QUEUE_DISPLAY_SECONDS
 import json
 
 
@@ -38,9 +39,15 @@ def close_booking(accounts, lane, action, stamp):
                    (json.dumps(evidence),lane,action))
 
 
-def panel(server,tr):
+def panel(server,tr, *, queue_only=False):
     with closing(server.accounts.connect()) as db:
         rows = _rows(db)
+        # Unknown legacy ages stay visible. The journal and its replay fence are untouched.
+        cutoff = db.execute("SELECT unixepoch()-?", (STALE_QUEUE_DISPLAY_SECONDS,)).fetchone()[0]
+        recent = [row for row in rows if row[8] is None or row[8] > cutoff]
+        active_lanes = {row[0] for row in recent}
+        if queue_only:
+            rows = recent
         labels = {}
         if rows and db.execute("SELECT count(*) FROM sqlite_master WHERE name IN ('named_aliases','named_read_labels')").fetchone()[0]==2:
             labels = dict(db.execute("""SELECT l.lane,min(n.label) FROM invocation_lanes l
@@ -59,4 +66,4 @@ def panel(server,tr):
                      f'<input type="hidden" name="action" value="{action}"><input type="hidden" name="stamp" value="{_stamp(row)}">'
                      f'<input type="hidden" name="token" value="{escape(server.form_token)}">'
                      f'<button class="danger">{tr("Confirm closure")}</button></form></details></div></li>')
-    return (len(rows), '<h2>'+tr('Stale bookings')+'</h2><ul class="settings-list">'+''.join(cards)+'</ul>' if rows else '')
+    return (len(rows), '<h2>'+tr('Stale bookings')+'</h2><ul class="settings-list">'+''.join(cards)+'</ul>' if rows else '', active_lanes)

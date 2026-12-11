@@ -1,3 +1,7 @@
+## 0.0.181
+
+The Queues toolbar button displays live counts for distinct active chat queues and outstanding invocation messages. Stale bookings keep their queue visible without inflating the message count. After 24 hours, dated stale bookings appear only in the bell for review. Their delivery evidence and replay protection are retained.
+
 ## 0.0.180
 
 Revoking a permission keeps the current list, search and scroll position. Queues refreshes every three seconds while visible and preserves open confirmations. Per-chat owner executions use a five-minute renewable lease. Expired unsent preparations retire while media reservations remain uncertain. Authenticated media validation errors have categorized responses and sanitized operation logs.

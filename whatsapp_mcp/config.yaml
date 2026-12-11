@@ -1,6 +1,6 @@
 name: WhatsApp MCP
 slug: whatsapp_mcp
-version: "0.0.180"
+version: "0.0.181"
 description: Multi-account WhatsApp dashboard and private account workers.
 arch: [aarch64, amd64]
 startup: application

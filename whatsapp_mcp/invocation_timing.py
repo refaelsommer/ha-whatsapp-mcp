@@ -4,3 +4,6 @@ INVOCATION_WINDOW_SECONDS = 30 * 60
 
 # Per-chat owner executions renew independently of source freshness.
 CHAT_LEASE_SECONDS = 5 * 60
+
+# Expired child bookings move from Queues to bell-only review after one day.
+STALE_QUEUE_DISPLAY_SECONDS = 24 * 60 * 60

@@ -15,6 +15,7 @@ HE = {
     'Responder settings or assignments changed. Review the current selection before saving.':'הגדרות העוזר או שיוכי המשימות השתנו. יש לבדוק את הבחירה העדכנית לפני השמירה.',
     'This invocation is unavailable for recovery. Check its current status.':'לא ניתן לבצע שחזור לפנייה הזו. יש לבדוק את מצבה הנוכחי.',
     'The recovery journal is unavailable. Check the invocation status.':'יומן השחזור אינו זמין. יש לבדוק את מצב הפנייה.',
+    'The dashboard database is unavailable. Check the current state before retrying.':'מסד הנתונים של לוח הבקרה אינו זמין. יש לבדוק את המצב הנוכחי לפני ניסיון נוסף.',
     'Account or role changed. Reload the dashboard.':'החשבון או הרשאת הגישה השתנו. יש לרענן את לוח הבקרה.',
     'This account was removed or is being removed. Open Add account for a new request.':'החשבון נמחק או נמצא בתהליך מחיקה. יש לפתוח את ״הוספת חשבון״ לבקשה חדשה.',
     'Connection details':'פרטי חיבור',

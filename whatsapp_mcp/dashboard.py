@@ -4,6 +4,7 @@ import hmac
 import json
 import re
 import secrets
+import sqlite3
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode
@@ -359,4 +360,6 @@ class Handler(BaseHTTPRequestHandler):
                 return account_admin.create(self, form)
         except (KeyError, ValueError):
             return self.reply(400, 'Invalid dashboard operation')
+        except sqlite3.OperationalError:
+            return self.reply(503, self.tr('The dashboard database is unavailable. Check the current state before retrying.'))
         return self.reply(404, 'Unknown operation')

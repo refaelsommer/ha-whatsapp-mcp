@@ -416,6 +416,12 @@ with tempfile.TemporaryDirectory() as tmp:
         local = server.workers.storage / 'person-c'
         local.mkdir()
         (local / 'archive-fixture').touch()
+        with registry.connect() as writer:
+            writer.execute('BEGIN IMMEDIATE')
+            with patch.object(registry, 'connect', lambda: sqlite3.connect(registry.database, timeout=0)):
+                code, _, detail = request('POST', '/delete/person-c', urlencode(final))
+            assert code == 503 and 'Check the current state' in detail
+            assert not registry.deleting() and (local / 'archive-fixture').exists()
         assert request('POST', '/delete/person-c', urlencode(final))[0] == 303
         assert not local.exists() and not registry.list()
         # Resubmitting the original Add form must not recreate a deleted account.

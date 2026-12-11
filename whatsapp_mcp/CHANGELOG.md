@@ -2,6 +2,8 @@
 
 Account removal waits for the native worker, media worker and signal publisher to stop before deleting files or reusing the slot. A busy registry retries cleanup on the next supervisor poll.
 
+Dashboard actions report a database outage and ask the administrator to check current state before retrying. Previously a locked registry during account removal could close the HTTP connection without a response.
+
 Chat attachment and profile-picture reads allow permissions to change while the worker responds. An in-flight read verifies the current permission and worker again before returning media.
 
 Account setup rejects conflicting form fields. Chat approval issuance and activation check that the reviewed account is still active when the approval is recorded.

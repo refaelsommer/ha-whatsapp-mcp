@@ -42,6 +42,8 @@ The shared page layout now renders direction, navigation, filtered revocation li
 
 The member picker, owner invocation verifier and named chat tools use one subprocess adapter for archive queries. It selects the account's worker directory, UID and GID, runs the reader in isolated Python with a minimal environment, and applies the caller's existing timeout. Each route retains its own authorization and error response. A catalog fixture also reproduced an exact chat-name lookup failure when another archived chat lacked a display name. Unnamed records now produce no match while Unicode-normalized names and ambiguity checks retain their behavior.
 
+SELF discovery and startup of the legacy trial route now use that adapter for paired-device identity as well. Both require a valid worker result for the account and omit parent-process environment variables from the subprocess. The two-account SELF resolution, device identity and startup fixtures passed.
+
 The bounded-read approval path now uses named limits for the history window, expiry, message budget and pending review queue. A full queue previously prevented renewal under an existing operator approval. A fixture fills all 64 slots, renews the approved chat under its remaining rolling budget and verifies a new unapproved request still waits for capacity. Scoped contact and chat lists now use the same post-read revocation check as ranking. Revoked targets are read together for the account generation. A contact-search fixture changes permission during lookup and verifies that the response contains only the denial. Hosted catalog fixtures and the worker's paired-device probes now close SQLite handles explicitly.
 
 ## Member wake selection

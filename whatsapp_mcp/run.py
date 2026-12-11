@@ -9,6 +9,7 @@ import signal
 import time
 from threading import Event, Thread
 
+from archive_client import paired_identity
 from automation_library import AutomationLibrary
 from cloud_listener import CloudServer
 from scoped_endpoint import configured_catalog
@@ -16,7 +17,7 @@ from dashboard import Dashboard
 from runtime_lifecycle import RuntimeLifecycle
 from services_provider import ServicesProvider
 from runtime_config import (DASHBOARD_PORT, SHARED_MCP_PORT, CODEX_MCP_PORT, GROK_MCP_PORT,
-                            POLICY_REFRESH_SECONDS, WORKER_POLL_SECONDS, worker_uid)
+                            POLICY_REFRESH_SECONDS, WORKER_POLL_SECONDS)
 from tunnel import Tunnel
 
 
@@ -199,11 +200,7 @@ def run_services(root, storage, options, services, lifecycle):
             from grok_trial import GrokTrial, KEY
             from worker_policy import invocation_routes
             profile = workers.approvals.profile('person-a')
-            import sys
-            identity = subprocess.run([sys.executable,'-I',str(Path(__file__).with_name('worker_entry.py').resolve()),'--paired-self'],
-                                      cwd=storage/'person-a',user=worker_uid('person-a'),group=worker_uid('person-a'),extra_groups=[],
-                                      capture_output=True,text=True,timeout=8)
-            chat = identity.stdout.strip() if identity.returncode == 0 else None
+            chat = paired_identity(storage, 'person-a')
             if chat and invocation_routes(profile).get(chat,{}).get('automation') == KEY:
                 discovery.extra_principal = (verifier.read_text().strip(), GrokTrial(catalog, chat, accounts.generation('person-a')))
         if 'grok' in member_credentials:

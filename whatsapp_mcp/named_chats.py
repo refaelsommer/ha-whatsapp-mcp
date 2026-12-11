@@ -6,10 +6,8 @@ from datetime import datetime
 import hashlib
 import hmac
 import json
-from pathlib import Path
 import re
 import subprocess
-import sys
 import time
 
 import archive_client
@@ -18,7 +16,6 @@ import legacy_permissions
 import read_requests
 import chat_permissions
 
-from runtime_config import worker_uid
 from cloud_catalog import AccountEndpoint, all_chats_binding
 
 RANK = 'rank_outgoing_chats'
@@ -129,7 +126,6 @@ def alias_for_chat(token, ref, generation, jid):
 def bind(endpoint, profile, approvals, workers=None):
     accounts, ref = approvals.accounts, endpoint.ref
     bound_generation = accounts.generation(ref)
-    uid = worker_uid(ref)
     with closing(accounts.connect()) as db, db:
         read_requests.tables(db)
         legacy_permissions.initialize(db)
@@ -534,12 +530,8 @@ def bind(endpoint, profile, approvals, workers=None):
                     or len(display)>256 or args.get('chat_type','group') not in ('group','contact')):
                 return result(dict(error_code='INVALID_ARGUMENT'),True)
             if display.strip().casefold() == 'self' and args.get('chat_type') == 'contact':
-                paired = subprocess.run(
-                    [sys.executable, '-I', str(Path(__file__).with_name('worker_entry.py').resolve()), '--paired-self'],
-                    cwd=approvals.root/'workers'/ref, user=uid, group=uid, extra_groups=[],
-                    text=True, capture_output=True, timeout=8, env={'PATH':'/usr/bin:/bin'})
-                jid = paired.stdout.strip()
-                if paired.returncode or not re.fullmatch(r'[0-9]+@s\.whatsapp\.net', jid):
+                jid = archive_client.paired_identity(approvals.root / 'workers', ref)
+                if jid is None:
                     return result(dict(error_code='SELF_IDENTITY_UNAVAILABLE'), True)
                 matches = [jid]
             else:

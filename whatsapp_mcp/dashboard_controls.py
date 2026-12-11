@@ -1,0 +1,77 @@
+"""Shared accessible HTML controls for ingress pages."""
+from html import escape
+
+
+def page_heading(title, *, home=False):
+    style = 'accounts-heading' if home else 'page-heading'
+    logo = '<img src="icon.png" alt="" width="48" height="48">' if home else ''
+    return (f'<header class="{style}">{logo}<h1>{escape(title)}</h1><!--page-controls--></header>'
+            + ('' if home else '<!--page-toolbar-->'))
+
+
+def account_status(state, tr):
+    style = 'state online' if state == 'Logged in' else 'state'
+    return f'<span class="{style}">{escape(tr(state))}</span>'
+
+
+def list_cell(title, *, details_html='', status_html='', actions_html=''):
+    """A titled result with optional metadata, state and controls in reading order."""
+    body = f'<div class="cell-body"><strong><bdi>{escape(title)}</bdi></strong>{details_html}</div>'
+    status = f'<div class="cell-state">{status_html}</div>' if status_html else ''
+    actions = f'<div class="cell-actions">{actions_html}</div>' if actions_html else ''
+    return f'<article class="list-cell">{body}{status}{actions}</article>'
+
+
+def hidden_input(name, value):
+    return f'<input type="hidden" name="{escape(name, quote=True)}" value="{escape(str(value), quote=True)}">'
+
+
+def hidden_inputs(fields):
+    return ''.join(hidden_input(name, value) for name, value in fields.items())
+
+
+def submit_button(label, css_class=''):
+    style = f' class="{escape(css_class, quote=True)}"' if css_class else ''
+    return f'<button{style}>{escape(label)}</button>'
+
+
+def popover_button(popup, label, css_class='', *, dismiss=False):
+    style = f' class="{escape(css_class, quote=True)}"' if css_class else ''
+    action = ' popovertargetaction="hide"' if dismiss else ''
+    return f'<button type="button"{style} popovertarget="{escape(popup, quote=True)}"{action}>{escape(label)}</button>'
+
+
+def dismiss_button(popup, label):
+    return popover_button(popup, label, 'open', dismiss=True)
+
+
+def post_button(action, label, fields, *, editor_html=''):
+    return (f'<form method="post" action="{escape(action, quote=True)}">{hidden_inputs(fields)}{editor_html}'
+            f'{submit_button(label)}</form>')
+
+
+def search(label, params, tr):
+    q = params.get('q','')
+    hidden = hidden_inputs({k: params[k] for k in ('tab', 'list', 'view') if k in params})
+    return (f'<form role="search" class="filter" method="get">{hidden}<label>{tr(label)}'
+            f'<input type="search" name="q" maxlength="160" dir="auto" value="{escape(q,quote=True)}"></label></form>')
+
+
+def segmented_links(entries):
+    return ''.join(
+        f'<a href="{escape(url, quote=True)}" aria-current="{str(active).lower()}">{escape(label)}</a>'
+        for url, label, active in entries
+    )
+
+
+def scope_button(tr, popup, label, account, text, action, fields, *, revoke=False):
+    hidden = hidden_inputs(fields)
+    style = 'remove' if revoke else 'open'
+    popup_id = escape(popup, quote=True)
+    return (popover_button(popup, label, style) +
+            f'<div popover id="{popup_id}" role="dialog" aria-labelledby="{popup_id}-title">'
+            f'<h2 id="{popup_id}-title">{escape(label)}</h2><p><bdi>{escape(account)}</bdi> · {tr(text)}</p>'
+            f'<form method="post" action="{escape(action, quote=True)}">{hidden}<div class="actions">'
+            f'{dismiss_button(popup, tr("Cancel"))}'
+            f'{submit_button(tr("Confirm revocation" if revoke else "Confirm approval"), "remove" if revoke else "")}'
+            '</div></form></div>')

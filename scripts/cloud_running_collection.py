@@ -10,6 +10,7 @@ import re
 import time
 
 from cloud_artifact_check import CATALOG, COMPONENTS, unique_pairs
+from cloud_collection_clock import CollectionClock
 from cloud_container_exit import _timestamp
 from cloud_image_observation import observe_image, _document
 
@@ -41,20 +42,9 @@ def collect_running_images(transport, bindings, *, platform, expected_bundles,
                 raise ValueError()
             _timestamp(item['expected_started_at'])
             expected[role], bound[role] = bundle_id, dict(item)
-        if any(len({item[key] for item in bound.values()}) != 3 for key in ('container_id', 'container_name')):
+        if any(len({item[key] for item in bound.values()}) != len(COMPONENTS) for key in ('container_id', 'container_name')):
             raise ValueError()
-        start = monotonic_clock()
-        if type(start) is not int or start < 0: raise ValueError()
-        last_tick, last_wall = start, 0
-
-        def stamp():
-            nonlocal last_tick, last_wall
-            tick, wall = monotonic_clock(), wall_clock()
-            if (type(tick) is not int or not last_tick <= tick <= start + 30_000_000_000
-                    or type(wall) is not int or not 0 < wall <= 253402300799999999999
-                    or wall < last_wall): raise ValueError()
-            last_tick, last_wall = tick, wall
-            return wall
+        clock = CollectionClock(monotonic_clock, wall_clock)
 
         def running(raw, role, observed):
             data = _document(raw)
@@ -71,12 +61,12 @@ def collect_running_images(transport, bindings, *, platform, expected_bundles,
 
         facts, pids = {}, {}
         for role in COMPONENTS:
-            stamp()
+            clock.stamp()
             raw = transport.inspect_container(role)
-            observed = stamp()
+            observed = clock.stamp()
             pids[role] = running(raw, role, observed)
             image_raw = transport.inspect_image(role)
-            stamp()
+            clock.stamp()
             item = bound[role]
             image = observe_image(raw, image_raw, component=role, platform=platform,
                 container_id=item['container_id'], container_name=item['container_name'])
@@ -88,11 +78,11 @@ def collect_running_images(transport, bindings, *, platform, expected_bundles,
                 json.dumps(identity, separators=(',', ':')).encode()).hexdigest()
             facts[role] = image
         for role in COMPONENTS:
-            stamp()
+            clock.stamp()
             raw = transport.inspect_container(role)
-            if running(raw, role, stamp()) != pids[role]: raise ValueError()
+            if running(raw, role, clock.stamp()) != pids[role]: raise ValueError()
         return dict(result='matches_reviewed_running_images', platform=platform,
-            observed_at_ns=stamp(), components=facts, stable_across_reads=True,
+            observed_at_ns=clock.stamp(), components=facts, stable_across_reads=True,
             source_authenticated=False, runtime_health_verified=False,
             configuration_preservation_verified=False, live_barrier_verified=False,
             execution_authorized=False)
@@ -123,21 +113,12 @@ def bind_running_images(transport, container_names, *, platform, expected_bundle
                     or type(expected[role]) is not str or expected[role] not in bundles):
                 raise ValueError()
         if len(set(names.values())) != len(COMPONENTS): raise ValueError()
-        start = monotonic_clock()
-        if type(start) is not int or start < 0: raise ValueError()
-        last = start
-        def tick():
-            nonlocal last
-            value = monotonic_clock()
-            if type(value) is not int or not last <= value <= start + 30_000_000_000:
-                raise ValueError()
-            last = value
-            return value
+        clock = CollectionClock(monotonic_clock, wall_clock)
         bindings, pids = {}, {}
         for role in COMPONENTS:
-            tick()
+            clock.tick()
             data = _document(transport.inspect_container(role))
-            tick()
+            clock.tick()
             image = bundles[expected[role]]['components'][role]['config_digests'][platform]
             if (data.get('Name') != names[role] or data.get('Image') != image
                     or type(data.get('Id')) is not str
@@ -156,8 +137,8 @@ def bind_running_images(transport, container_names, *, platform, expected_bundle
             def inspect_image(self, role):
                 return transport.inspect_image(role)
         report = collect_running_images(BoundTransport(), bindings, platform=platform,
-            expected_bundles=expected, wall_clock=wall_clock, monotonic_clock=tick)
-        tick()
+            expected_bundles=expected, wall_clock=wall_clock, monotonic_clock=clock.tick)
+        clock.tick()
         return dict(bindings=bindings, report=report)
     except Exception:
         raise RunningCollectionError('Private running image binding unavailable or inconsistent') from None

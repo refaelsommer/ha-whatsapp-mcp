@@ -8,7 +8,7 @@ import re
 from typing import Callable
 
 from accounts import SLOTS
-from automation_library import TOOLS as AUTOMATION_TOOLS
+from automation_schema import TOOLS as AUTOMATION_TOOLS, validate
 
 
 @dataclass(frozen=True)
@@ -172,12 +172,11 @@ class CloudCatalog:
             for target in self.local_generations:
                 if source == target:
                     continue
-                for op in self.endpoints[target].allowed_tools & (CHAT_READS | CHAT_WRITES | CHAT_REQUESTS):
+                for op in sorted(self.endpoints[target].allowed_tools & (CHAT_READS | CHAT_WRITES | CHAT_REQUESTS)):
                     prefix = source.replace('-', '_') + '_on_' + target.replace('-', '_')
                     self.cross_routes[prefix + '__' + op] = source, target, op
 
     def cross_call(self, source, target, op, args):
-        from automation_library import validate
         from scoped_invocation import COMMON
         fields = {**COMMON, 'target_arguments': {'type':'object'}}
         validate(args, dict(type='object',properties=fields,required=list(fields),additionalProperties=False),
@@ -214,7 +213,6 @@ class CloudCatalog:
         return self.permission_guidance(result,self.name(source+'_on_'+target,''),op,payload,target,True)
 
     def delegated_read(self, ref, op, args):
-        from automation_library import validate
         validate(args, delegated_tool(op)['inputSchema'], 'delegated read')
         target = args['target_account']
         dest = self.endpoints.get(target)
@@ -338,7 +336,7 @@ class CloudCatalog:
             diagnostics = {
                 'Invalid poll': 'Supply a question, 2–12 distinct nonblank options and an optional boolean multiple.',
                 'Invalid media base64': 'The data field must contain valid base64.',
-                'Expected JPEG or PNG': 'The image bytes must be JPEG or PNG and match the declared media kind.',
+                'Expected JPEG or PNG': 'Supply JPEG or PNG image bytes. If you include mime_type, it must match those bytes.',
                 'Invalid inline filename': 'Use a display filename without path separators or control characters.',
                 'Invalid inline media': 'Supply inline base64 data, a supported kind and the matching file metadata.',
                 'Unexpected chat operation fields': 'Use the exact field names in the account operation schema.',

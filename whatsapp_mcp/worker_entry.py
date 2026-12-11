@@ -1,4 +1,5 @@
 """Prepare an account's media scratch space as its own UID before native startup."""
+from contextlib import closing
 import os
 import re
 import sqlite3
@@ -9,7 +10,7 @@ from pathlib import Path
 
 def paired_self(database):
     # Run under the isolated worker UID. Only the paired device identity is needed.
-    with sqlite3.connect(database.as_uri() + '?mode=ro', uri=True) as db:
+    with closing(sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)) as db:
         db.execute('PRAGMA trusted_schema=OFF')
         if db.execute("SELECT type FROM sqlite_schema WHERE name='whatsmeow_device'").fetchall() != [('table',)]:
             raise ValueError('Missing paired device identity')
@@ -32,10 +33,9 @@ def main():
         print(paired_self(Path('whatsapp.db').resolve()))
         return
     if sys.argv[1:] == ['--check-unpaired']:
-        import sqlite3
         if not Path('whatsapp.db').exists():
             sys.exit(0 if not any(Path('.').glob('whatsapp.db*')) else 1)
-        with sqlite3.connect('file:whatsapp.db?mode=ro', uri=True) as db:
+        with closing(sqlite3.connect('file:whatsapp.db?mode=ro', uri=True)) as db:
             db.execute('PRAGMA trusted_schema=OFF')
             for table in ('whatsmeow_device', 'messages', 'chats'):
                 if db.execute(f'SELECT 1 FROM {table} LIMIT 1').fetchone():

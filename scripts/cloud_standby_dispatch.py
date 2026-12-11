@@ -9,6 +9,7 @@ import secrets
 import time
 
 from cloud_account_observation import ROLES, _hex, _time
+from cloud_consent_policy import PARENT_REPLY_TIMEOUT_SECONDS
 from cloud_rollout_consent import RolloutConsent
 from cloud_rollout_executor import MaintenanceApproval
 from cloud_rollout_journal import canonical, identifier
@@ -69,7 +70,7 @@ class StandbyDispatch:
         elapsed = _time(self._monotonic) - tick
         fields = {'protocol','account','profile_digest','runtime_id','nonce','request_id',
                   'phase','live_barrier_verified','execution_authorized'}
-        if (not 0 <= elapsed <= 5 or type(response) is not dict or set(response) != fields
+        if (not 0 <= elapsed <= PARENT_REPLY_TIMEOUT_SECONDS or type(response) is not dict or set(response) != fields
                 or type(response['protocol']) is not int or response['protocol'] != 1
                 or response['account'] != self.account or response['profile_digest'] != self.profile
                 or response['runtime_id'] != self.runtime or response['nonce'] != nonce

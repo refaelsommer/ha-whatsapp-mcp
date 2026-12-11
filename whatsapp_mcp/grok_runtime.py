@@ -1,0 +1,41 @@
+"""Production hosted responder catalog for the configured Grok connection."""
+from copy import deepcopy
+import json
+import sqlite3
+
+from assignments import PREFIX, RESPONDER
+from member_contract import TOOL_NAMES
+from responder_context import grok_request
+
+
+class GrokRuntime:
+    """Use Dot's live catalog and dispatcher under Grok's own bearer."""
+
+    def __init__(self, catalog, member=None):
+        self.catalog = catalog
+        self.member = member
+
+    def list_tools(self):
+        entries = deepcopy(self.catalog.list_tools())
+        for entry in entries:
+            if entry['name'].endswith('__invocation_start'):
+                entry['description'] += ' A newly accepted start returns verified source_text and, when available under account-wide read access, source_group_name for the invoking group. When checkpoint and checkpoint_revision are returned, use this account-and-chat snapshot for finish or cancel. Release with the same executor and the responder definition key.'
+        return entries + (self.member.list_tools() if self.member else [])
+
+    def call_tool(self, name, args):
+        if not isinstance(name, str):
+            raise ValueError('Invalid tool name')
+        if self.member and name in TOOL_NAMES:
+            return self.member.call_tool(name,args)
+        is_start = name.endswith('__invocation_start')
+        with grok_request(source=is_start):
+            reply = self.catalog.call_tool(name, args)
+            value = reply.get('structuredContent', {})
+            if is_start and 'accepted_at_ms' in value and self.catalog.library:
+                try:
+                    metadata = self.catalog.library.call('automation_revision', {'key': PREFIX + RESPONDER})
+                except (ValueError,sqlite3.Error):
+                    return reply
+                value = dict(value, responder_rules=metadata['structuredContent'])
+                return dict(reply,structuredContent=value,content=[{'type':'text','text':json.dumps(value)}])
+            return reply

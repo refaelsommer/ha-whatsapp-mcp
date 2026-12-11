@@ -10,7 +10,7 @@ WhatsApp reactions on existing messages are available on standing chat reads. As
 
 One Home Assistant app manages up to ten isolated WhatsApp accounts. The two migrated accounts share one tunnel. Dot independently discovered both account catalogs through one plugin. The [dashboard migration plan](docs/multi-account.md) records cutover and remaining acceptance checks.
 
-Open **WhatsApp MCP → Open Web UI → Dot** for connection details, automation action history and searchable backups. The dashboard remembers English or Hebrew in the current browser. [Dashboard guide](docs/multi-account.md#dot-screen)
+Open **WhatsApp MCP → Open Web UI** to see your accounts and default responder. Select **Dot** or **GrokBot** for connection details, action history and searchable backups. The dashboard remembers English or Hebrew in the current browser. [Dashboard guide](docs/multi-account.md#dot-screen)
 
 Fresh Grok install or migration: [setup sequence, live findings and backup verification](docs/grok-bot-install.md#start-here-on-a-new-grok-account).
 
@@ -119,7 +119,7 @@ The linked WhatsApp client's **live message event** supplies a canonical chat ID
 
 Set `slack_watch_chats` to a JSON object of opaque labels and exact, authorized chat IDs in the add-on Configuration. For example (fictional IDs): `{"PROJECT":"12345@g.us","CONTACT":"123456789@s.whatsapp.net"}`. Keep the configured `slack_watch_chat` for an existing legacy label if needed. Configure a private Slack channel using the authorized `slack_bot_token` and `slack_channel` fields. Keep the map and downstream automation scopes aligned when adding or removing chats; update the configuration and restart, not the software version. A watch entry does not grant permission to send a message. The separate send allowlist is unchanged. The emitted format is `DOT-WA-ACTIVITY PROJECT,CONTACT` (labels sorted; no payload). Only trusted bot/channel events should be consumed, and the receiving automation must resolve each label against its own authorized job scope before reading anything.
 
-Tests: `python3 -m unittest discover -s tests -v` checks the watch map and local socket routing without contacting WhatsApp or Slack.
+Run `python3 -m unittest discover -s tests -v` with Python 3.11 or newer. The suite includes offline checks for the watch map and local socket routing. The [single-app workflow](.github/workflows/single-app.yml) runs additional worker and packaging tests on Linux.
 
 ### Personal and family message edits
 
@@ -433,3 +433,5 @@ Hosted Grok now selects fresh invocations for every current dashboard member gra
 Owner responders can check saved rules with the lightweight `automation_revision` tool. See the [automation library](docs/dot-automation-library.md) for cache validation.
 
 0.0.174 adds optional durable queued owner replies with receipt polling, atomic lease release, compact reads and route activation wakes. See the owner invocation round trips section in the Dot and Grok operating guides.
+
+See the [project structure](docs/architecture-review.md#current-project-structure) for the app and worker layout, and the [maintenance review](docs/architecture-review.md#bug-summary-for-the-handoff) for verified fixes, the legacy TLS issue and release checks.

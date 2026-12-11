@@ -5,8 +5,11 @@ on:
     paths:
       - 'whatsapp_mcp/**'
       - 'tests/single_app/**'
+      - 'tests/test_drive_delivery.py'
       - 'tests/test_invoked_approval.py'
       - 'tests/test_ha_fetch_progress.py'
+      - 'tests/test_media_service.py'
+      - 'tests/test_media_rpc.py'
       - '.github/workflows/single-app.yml'
 permissions:
   contents: read
@@ -26,6 +29,7 @@ jobs:
           sudo env PYTHONDONTWRITEBYTECODE=1 python3 "$fixture/tests/single_app/check_workers.py"
           sudo env PYTHONDONTWRITEBYTECODE=1 python3 "$fixture/tests/single_app/check_native_route.py"
       - run: python3 -m unittest discover -s tests -p test_invoked_approval.py
+      - run: python3 tests/single_app/check_runtime_lifecycle.py
       - run: python3 tests/single_app/check_restore.py
       - run: python3 -m unittest discover -s tests/single_app -p check_booking_review.py
       - run: python3 tests/single_app/check_invocation_queue.py
@@ -77,3 +81,14 @@ jobs:
           docker run --rm --network none --tmpfs /data:mode=755
           -v "$PWD/tests/single_app:/checks:ro" --entrypoint python3
           single-app-check /checks/check_media_start.py
+      - name: Decode a generated Opus recording using the packaged ffmpeg
+        run: >-
+          docker run --rm --network none -e PYTHONPATH=/app/single
+          -v "$PWD/tests/single_app:/tests/single_app:ro" --entrypoint python3
+          single-app-check /tests/single_app/check_voice_transcription.py
+
+      - name: Exercise shutdown during Drive fetch and listener startup failures on packaged modules
+        run: >-
+          docker run --rm --network none -e PYTHONPATH=/:/checks
+          -v "$PWD/tests:/checks:ro" --entrypoint python3
+          single-app-check -m unittest test_media_service test_media_rpc

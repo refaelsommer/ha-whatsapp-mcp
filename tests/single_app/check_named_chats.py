@@ -1,5 +1,7 @@
 import json
 from pathlib import Path
+from contextlib import closing
+from dataclasses import replace
 import sqlite3
 import sys
 from tempfile import TemporaryDirectory
@@ -15,6 +17,38 @@ from named_chats import bind, RESOLVE, STATUS
 
 
 class NamedChatTest(unittest.TestCase):
+    def test_discovery_returns_independent_schemas(self):
+        with TemporaryDirectory() as directory:
+            accounts = Accounts(Path(directory))
+            ref = accounts.add('Example', 'generation')
+            base = AccountEndpoint(ref, frozenset({RESOLVE, 'list_messages', 'send_message'}), list, None)
+            endpoint = bind(base, {'token':'fixture'}, SimpleNamespace(accounts=accounts), object())
+            first = {tool['name']: tool for tool in endpoint.list_tools()}
+            for name in (RESOLVE, 'write_approved_chat', 'rank_outgoing_chats'):
+                first[name]['inputSchema']['properties'].clear()
+            second = {tool['name']: tool for tool in endpoint.list_tools()}
+            for name, field in [(RESOLVE, 'name'), ('write_approved_chat', 'operation'), ('rank_outgoing_chats', 'since')]:
+                self.assertIn(field, second[name]['inputSchema']['properties'])
+
+    def test_archive_process_boundary_for_member_picker(self):
+        import subprocess
+        from member_roster import MemberRoster
+        storage = Path('/example/workers')
+        roster = MemberRoster(storage)
+        with patch('archive_client.subprocess.run', return_value=SimpleNamespace(returncode=0, stdout='[]')) as run:
+            self.assertEqual(roster.archive('person-b', query='example'), [])
+        argv = run.call_args.args[0]
+        opts = run.call_args.kwargs
+        self.assertEqual(argv[1], '-I')
+        self.assertEqual(Path(argv[2]).name, 'named_archive.py')
+        self.assertEqual(opts['cwd'], storage / 'person-b')
+        self.assertEqual((opts['user'], opts['group'], opts['extra_groups']), (63001, 63001, []))
+        self.assertEqual(opts['env'], {'PATH': '/usr/bin:/bin'})
+        self.assertEqual(opts['timeout'], 8)
+        with patch('archive_client.subprocess.run', return_value=SimpleNamespace(returncode=1)):
+            with self.assertRaises(subprocess.CalledProcessError):
+                roster.archive('person-b', query='example')
+
     def test_rank_outgoing_is_scoped_and_marks_truncated_history(self):
         with sqlite3.connect(':memory:') as db:
             db.executescript("CREATE TABLE chats(jid,name); CREATE TABLE messages(seq,chat_jid,from_me,timestamp,deleted,expires_at);")
@@ -102,6 +136,17 @@ class NamedChatTest(unittest.TestCase):
                 self.assertEqual(response['structuredContent'], {'contacts':[{'jid':'1@lid','name':'Example'}]})
                 self.assertNotIn('unrelated',json.dumps(response))
                 self.assertTrue(gateway.call_tool('search_contacts', {'query':''})['isError'])
+                # The operator can revoke one of the reviewed chats while the worker is busy.
+                def revoke_during_lookup(name, args):
+                    with closing(accounts.connect()) as db, db:
+                        db.execute('INSERT INTO revoked_legacy_scopes VALUES(?,?,?,?,?)',
+                                   (ref, 'generation', 'list_messages', 'chat_jid', '1@lid'))
+                    return {'structuredContent': data}
+                gateway = bind(replace(native, call_tool=revoke_during_lookup),
+                               {'policy': json.dumps({'grants': [source]})}, SimpleNamespace(accounts=accounts))
+                response = gateway.call_tool('search_contacts', {'query': 'Example'})
+                self.assertTrue(response['isError'])
+                self.assertEqual(response['structuredContent'], {'error_code': 'READ_NOT_GRANTED'})
 
     def test_exact_resolution_and_independent_read(self):
         with TemporaryDirectory() as tmp, sqlite3.connect(':memory:') as archive:
@@ -137,6 +182,7 @@ class NamedChatTest(unittest.TestCase):
                 second = call(1, RESOLVE, own)['alias']
                 self.assertNotEqual(first, second)
                 self.assertEqual(call(0, RESOLVE, own)['alias'], first)
+                archive.execute('INSERT INTO chats VALUES(?,NULL)', ('99@lid',))
                 args=dict(name='Cafe\u0301 👍🏻!')
                 self.assertEqual(call(0,RESOLVE,args),dict(error_code='AMBIGUOUS'))
                 self.assertEqual(call(0,RESOLVE,dict(name='Café 👍!')),dict(error_code='NOT_FOUND'))

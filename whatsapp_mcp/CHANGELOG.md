@@ -1,3 +1,81 @@
+## Unreleased
+
+The local and optional xAI member-policy reviewers require a complete HTTP response and unambiguous JSON fields before accepting a model decision.
+
+Media coordinator shutdown preserves in-flight Drive fetches until they drain or the process exits for restart reconciliation. A failed listener or worker startup releases the private socket so the account can start again.
+
+Drive retains the original upload session if the local fetch worker cannot start. The job status remains `awaiting_upload` until a commit starts successfully.
+
+Alias registration and backup staging now reject the same ambiguous mappings. A valid manual rename for the same chat remains supported.
+
+A failed activity notification no longer adds a 15-second wait before the next invocation can be processed. Queue polling continues after an invalid webhook status line. Slack wake delivery requires a complete acknowledgement.
+
+Malformed automation requests return an invalid-arguments response before they can affect a lease or checkpoint.
+
+A standing write can wait for its WhatsApp receipt while another account sends or starts its worker. Writes and removal for the same slot remain ordered.
+
+Other accounts can start and recover while a crashed account's media coordinator drains.
+
+Incomplete worker responses no longer confirm a dashboard login, return a partial pairing image, or confirm Drive cancellation.
+
+Malformed or incomplete worker replies report an account-service error. For an attempted write, check its status before retrying.
+
+The dashboard can save registry changes while a standing chat write waits for its worker receipt. A permission change applies to subsequent writes. The existing receipt check still determines the outcome of the dispatched request.
+
+Inline image sends reject a JPEG/PNG label that conflicts with the supplied bytes. The MIME field remains optional.
+
+Standing chat reads of group details, message context, message lists and reactions check permission again after retrieval. A slow read allows a concurrent permission change. Approved chat writes also verify that the bound account still occupies its original slot before handing off a Drive request.
+
+Account removal waits for the native worker, media worker and signal publisher to stop before deleting files or reusing the slot. A busy registry retries cleanup on the next supervisor poll.
+
+Dashboard actions report a database outage and ask the administrator to check current state before retrying. Previously a locked registry during account removal could close the HTTP connection without a response.
+
+Chat attachment and profile-picture reads allow permissions to change while the worker responds. An in-flight read verifies the current permission and worker again before returning media.
+
+Account setup rejects conflicting form fields. Chat approval issuance and activation check that the reviewed account is still active when the approval is recorded.
+
+Verify a queued owner reply and its worker lease before dispatch. An unsent job can release its original lease after worker credential rotation. A conflicting receipt or prior dispatch fingerprint keeps the job available for reconciliation.
+
+Keep fresh member events eligible after a refused webhook connection or an archive timeout. Recheck the destination and policy before sending prepared content. A lost response after POST keeps the event claimed.
+
+The optional stateless member reviewer requires an explicit boolean approval from a completed assistant response. Malformed replies leave the answer unauthorized.
+
+Accept a member invocation before contacting WhatsApp for 👀. Other accounts can continue updating while the worker responds. The same separation covers member source reads, with a fresh policy check before context is returned or a reply is reserved.
+
+Account settings use side navigation on desktop and a compact selector on phones. Names, reactions and chat IDs have distinct Add actions and entry instructions.
+
+Validate optional listener configuration before activating delivery monitors and the one-time member-routing cutover.
+
+Assignment notices pick up intervening switches before contacting the next responder and skip a revision the responder already acknowledged.
+
+Settings detects a responder or assignment change made in another tab before switching responders or revoking a webhook. Review the refreshed selection and assignments before saving again.
+
+Keep an approval notice uncertain when its account worker returns an incomplete or malformed acknowledgement. Rechecking the notice reads the original outcome.
+
+Member invocation diagnostics now reject ambiguous source IDs and stop returning status when account removal begins.
+
+Preserve the selected list, search and scroll position when saving access to another account. Stale forms can no longer regrant a revoked delegation. Permission dialogs show one role per row and use the shared Close and Cancel controls.
+
+Keep legacy bookings visible in Queues and the notification bell when their creation-time table is missing.
+
+Show invocation recovery conflicts on the recovery action and keep a committed closure visible if the optional WhatsApp reaction fails.
+
+Keep account-wide permission confirmations tied to the reviewed role. Return administrators to their filtered permission list and scroll position after saving.
+
+Retain queued reply results for seven days after the worker records the outcome. Process waiting replies for each account in sequence without an idle polling delay between jobs.
+
+Stop accepting Supervisor Drive cancellation commands when app shutdown begins, including when the input pipe holds a partial command.
+
+Reject an old Add account form once removal begins. A new form can register another account in the freed slot.
+
+Keep the language preference scoped to the dashboard with Home Assistant’s current or legacy ingress header.
+
+Unify account and backup deletion confirmations in English and Hebrew. Report stale permission changes and malformed confirmation tickets on the relevant action.
+
+Account setup and pairing now discard stale results if the account is removed or its slot is reused during a read.
+
+Reorganize Accounts around the selected responder, account list and live queue counts. Use shared list cells, page headings and navigation across account and responder screens. Give queue reset a distinct destructive confirmation.
+
 ## 0.0.196
 
 Wait 300 ms between the ready reaction and text dispatch after the phone preview still showed the reaction last at 200 ms.

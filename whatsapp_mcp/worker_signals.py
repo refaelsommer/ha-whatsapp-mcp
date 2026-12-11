@@ -1,4 +1,8 @@
 """Keep each account's invocation socket, alias registry and Slack credentials together."""
+import member_admission
+from invocation_identity import invocation_action_key
+from slack_transport import valid_webhook
+from watch_registry import MAX_SIGNAL_BATCH, validated_watches
 from invocation_timing import INVOCATION_WINDOW_SECONDS
 from contextlib import closing
 from datetime import datetime, timezone
@@ -13,7 +17,6 @@ from threading import Event, Thread
 
 
 def validate_signal(config):
-    from slack_signal import parse_watches, valid_webhook
     if not isinstance(config, dict) or config.keys() - {
             'webhook', 'bot_token', 'channel', 'label', 'invocation_names', 'watches'}:
         raise ValueError('Invalid account signal settings')
@@ -30,7 +33,7 @@ def validate_signal(config):
             raise ValueError('Invalid Slack bot configuration')
     elif config.get("webhook") and not valid_webhook(config.get('webhook', '')):
         raise ValueError('Invalid Slack webhook configuration')
-    parse_watches('', json.dumps(config.get('watches', {})))
+    validated_watches('', config.get('watches', {}), MAX_SIGNAL_BATCH)
 
 
 class InvocationSourceSocket:
@@ -91,48 +94,35 @@ class InvocationSourceSocket:
                         (self.ref, self.generation, chat, message_id, now-INVOCATION_WINDOW_SECONDS)).fetchone():
                     return b''
                 if delegated:
-                    actor = match.group(5).decode('ascii')
-                    if not chat.endswith('@g.us') and actor != chat:
-                        return b''
-                    grant = db.execute('SELECT p.id,t.revision,coalesce(r.revision,0) FROM invocation_participants p JOIN accounts a '
-                        'ON a.request_key=p.generation JOIN invocation_topics t ON t.generation=p.generation AND t.chat=p.chat '
-                        'LEFT JOIN invocation_member_rules r ON r.grant_id=p.id WHERE p.generation=? AND a.ref=? AND p.chat=? AND p.participant=? AND p.created_at<=? '
-                        'AND a.ref NOT IN (SELECT ref FROM deleting)',
-                        (self.generation,self.ref,chat,actor,int(source.timestamp()))).fetchone()
-                    if grant:
-                        db.execute("DELETE FROM member_invocations WHERE expires<=unixepoch() AND state='pending'")
-                        admitted = db.execute('INSERT OR IGNORE INTO member_invocations '
-                                   '(ref,generation,chat,participant,grant_id,topic_revision,rule_revision,message,kind,source_time,expires) '
-                                   'VALUES(?,?,?,?,?,?,?,?,?,?,?)',
-                                   (secrets.token_hex(16),self.generation,chat,actor,*grant,message_id,kind,stamp,
-                                    int(source.timestamp())+INVOCATION_WINDOW_SECONDS)).rowcount
-                        if admitted and self.member_provider:
-                            self.member_provider.reaction(chat,message_id,"👀")
-                    # The general responder holds owner credentials. Only an isolated
-                    # member executor may consume these events, even after a restart.
-                    return b''
-                db.execute('DELETE FROM invocation_sources WHERE observed < ?', (now - INVOCATION_WINDOW_SECONDS,))
-                inserted = db.execute('INSERT OR IGNORE INTO invocation_sources '
-                           'SELECT ref, request_key, ?, ?, ?, ?, ? FROM accounts '
-                           'WHERE ref=? AND request_key=? AND ref NOT IN (SELECT ref FROM deleting)',
-                           (chat, message_id, kind, stamp, now, self.ref, self.generation)).rowcount
-                if inserted:
-                    event_ref = secrets.token_hex(16)
-                    db.execute('DELETE FROM invocation_event_refs WHERE observed < ?', (now-INVOCATION_WINDOW_SECONDS,))
-                    db.execute('INSERT INTO invocation_event_refs VALUES(?,?,?,?,?,?,?,?)',
-                               (event_ref,self.ref,self.generation,chat,message_id,kind,stamp,now))
-                    if chat in self.queue_routes:
-                        from automation_library import invocation_action_key
-                        from invocation_queue import enqueue
-                        action = invocation_action_key(self.ref,self.generation,chat,message_id,(kind,stamp))
-                        if kind == 'edit':
-                            # Supersede older queued versions only before any action reservation.
-                            db.execute("""DELETE FROM invocation_queue WHERE account=? AND generation=? AND chat=?
-                                AND event_ref IN (SELECT ref FROM invocation_event_refs WHERE account=? AND generation=?
-                                    AND chat=? AND message_id=? AND ref<>? AND julianday(source_time)<=julianday(?))
-                                AND NOT EXISTS(SELECT 1 FROM automation_actions WHERE action=invocation_queue.action)""",
-                                (self.ref,self.generation,chat,self.ref,self.generation,chat,message_id,event_ref,stamp))
-                        enqueue(db,self.queue_routes[chat],self.ref,self.generation,chat,action,event_ref,int(source.timestamp())+INVOCATION_WINDOW_SECONDS)
+                    event_ref = member_admission.admit(
+                        db, self.ref, self.generation, chat, match.group(5).decode('ascii'),
+                        message_id, kind, stamp, int(source.timestamp()), feedback=self.member_provider is not None)
+                else:
+                    db.execute('DELETE FROM invocation_sources WHERE observed < ?', (now - INVOCATION_WINDOW_SECONDS,))
+                    inserted = db.execute('INSERT OR IGNORE INTO invocation_sources '
+                               'SELECT ref, request_key, ?, ?, ?, ?, ? FROM accounts '
+                               'WHERE ref=? AND request_key=? AND ref NOT IN (SELECT ref FROM deleting)',
+                               (chat, message_id, kind, stamp, now, self.ref, self.generation)).rowcount
+                    if inserted:
+                        event_ref = secrets.token_hex(16)
+                        db.execute('DELETE FROM invocation_event_refs WHERE observed < ?', (now-INVOCATION_WINDOW_SECONDS,))
+                        db.execute('INSERT INTO invocation_event_refs VALUES(?,?,?,?,?,?,?,?)',
+                                   (event_ref,self.ref,self.generation,chat,message_id,kind,stamp,now))
+                        if chat in self.queue_routes:
+                            from invocation_queue import enqueue
+                            action = invocation_action_key(self.ref,self.generation,chat,message_id,(kind,stamp))
+                            if kind == 'edit':
+                                # Supersede older queued versions only before any action reservation.
+                                db.execute("""DELETE FROM invocation_queue WHERE account=? AND generation=? AND chat=?
+                                    AND event_ref IN (SELECT ref FROM invocation_event_refs WHERE account=? AND generation=?
+                                        AND chat=? AND message_id=? AND ref<>? AND julianday(source_time)<=julianday(?))
+                                    AND NOT EXISTS(SELECT 1 FROM automation_actions WHERE action=invocation_queue.action)""",
+                                    (self.ref,self.generation,chat,self.ref,self.generation,chat,message_id,event_ref,stamp))
+                            enqueue(db,self.queue_routes[chat],self.ref,self.generation,chat,action,event_ref,int(source.timestamp())+INVOCATION_WINDOW_SECONDS)
+            if delegated:
+                if event_ref and self.member_provider is not None:
+                    member_admission.mark_received(self.accounts, self.member_provider, event_ref, chat, message_id)
+                return b''
         except sqlite3.Error:
             print('Invocation source recording unavailable', flush=True)
             return b''
@@ -144,7 +134,7 @@ class InvocationSourceSocket:
             self.pending_sources = {key: ts for key, ts in self.pending_sources.items() if ts >= now-INVOCATION_WINDOW_SECONDS}
             self.pending_sources[(chat,message_id)] = now
             self.on_source(chat, message_id)
-        return ('INVOKE:' + chat).encode('ascii') if inserted and (delegated or kind == 'reaction') and chat not in self.queue_routes else b''
+        return ('INVOKE:' + chat).encode('ascii') if inserted and kind == 'reaction' and chat not in self.queue_routes else b''
 
     def reference_for(self, batch):
         if len(batch) == 1:

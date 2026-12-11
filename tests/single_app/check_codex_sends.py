@@ -17,7 +17,7 @@ class CodexSendTests(unittest.TestCase):
         worker = Mock()
         worker.process.poll.return_value = None
         workers = SimpleNamespace(accounts=accounts, profiles={'person-a':{'send_recipients':[group]}},
-                                  lock=RLock(),running={'person-a':worker})
+                                  account_locks={'person-a':RLock()},running={'person-a':worker})
         catalog = CodexSends(workers, {'person-a':{'generation':'generation','recipients':[group]}})
         name = catalog.list_tools()[0]['name']
         with patch('codex_sends.WorkerTextClient') as transport:

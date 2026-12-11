@@ -12,9 +12,22 @@ import sys
 import time
 
 from accounts import SLOTS
+from runtime_config import (
+    LEGACY_SLOTS, MEDIA_DRAIN_SECONDS, POLICY_RELOAD_SHUTDOWN_SECONDS, PROCESS_SHUTDOWN_SECONDS,
+    PROCESS_STABLE_SECONDS, UNPAIRED_CHECK_SECONDS, WORKER_MAX_BACKOFF_EXPONENT,
+    worker_port, worker_uid,
+)
+from runtime_lifecycle import stop_processes
 from worker_policy import provision
 from worker_signals import SignalPublisher
 from worker_media import launch as launch_media
+
+
+def _registry_busy(error):
+    code = getattr(error, 'sqlite_errorcode', None)
+    if code is None:  # Python before 3.11 does not expose SQLite result codes.
+        return str(error) in ('database is locked', 'database table is locked')
+    return (code & 0xff) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
 
 
 @dataclass
@@ -24,19 +37,40 @@ class Worker:
     port: int
     started: float
     media: subprocess.Popen | None = None
+    stop_deadline: float | None = None
+
+    def poll_children(self, now):
+        """Return true while either child is alive. Drain the survivor without waiting."""
+        native_alive = self.process.poll() is None
+        if self.media is None:
+            return native_alive
+        media_alive = self.media.poll() is None
+        if native_alive == media_alive:
+            return native_alive
+        survivor = self.process if native_alive else self.media
+        if self.stop_deadline is None:
+            survivor.terminate()
+            self.stop_deadline = now + (PROCESS_SHUTDOWN_SECONDS if native_alive else MEDIA_DRAIN_SECONDS)
+        elif now >= self.stop_deadline:
+            survivor.kill()
+        return True
 
 
 class Workers:
     """One supervisor owns the children. Call reconcile from its main loop."""
 
-    def __init__(self, accounts, storage, binary='/usr/local/bin/whatsapp-mcp', profiles=None):
+    def __init__(self, accounts, storage, binary='/usr/local/bin/whatsapp-mcp', profiles=None,
+                 *, approvals=None, signal_lists=None):
         self.accounts = accounts
         self.storage = Path(storage).resolve()
         self.storage.mkdir(mode=0o711, parents=True, exist_ok=True)
         self.profiles = profiles or {}
-        self.approvals = None
+        self.approvals = approvals
         self.binary = binary
-        self.lock = RLock()
+        self.account_locks = {ref: RLock() for ref in SLOTS}
+        # Keep the inventory snapshot and slot deletion ordered. Network calls
+        # never take this lock. A poll only tries account locks without waiting.
+        self._inventory_lock = RLock()
         self.bound_routes = set()
         self.publishers = {}
         self.source_handlers = {}
@@ -44,18 +78,17 @@ class Workers:
         self.running = {}
         self.reaction_observers = set()
         self.reaction_snapshots = {}
-        self.signal_lists = None
+        self.signal_lists = signal_lists
         self.trigger_snapshots = {}
         self.retry_at = {}
         self.failures = {}
 
     def _start(self, ref):
-        index = SLOTS.index(ref)
-        uid = 63000 + index
+        uid = worker_uid(ref)
         store = self.storage / ref
         store.mkdir(mode=0o700, exist_ok=True)
         os.chown(store, uid, uid)
-        port = 18100 + index
+        port = worker_port(ref)
         token = secrets.token_urlsafe(48)
         # The process starts inside its own private cwd. Its UID cannot traverse
         # the parent registry or a sibling's cwd. No HA or tunnel secrets inherited.
@@ -100,6 +133,8 @@ class Workers:
             if not publisher or not publisher.thread.is_alive():
                 slot = self.storage.parent / 'account-config' / ref
                 publisher = self.publishers[ref] = SignalPublisher(signal_config, slot, uid, source_binding, routing=(self.accounts, ref))
+            elif publisher.stop.is_set():
+                raise OSError('Account signal publisher is still stopping')
             if self.signal_lists:
                 env['HA_INVOCATION_REACTIONS_FILE'] = str(self.refresh_invocation_reactions(ref))
             env['HA_DOT_EVENT_SOCKET'] = str(publisher.path)
@@ -117,7 +152,7 @@ class Workers:
                                        user=uid, group=uid, extra_groups=[], umask=0o077,
                                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                        stderr=subprocess.DEVNULL)
-        except OSError:
+        except BaseException:
             self._stop_media(media)
             raise
         return Worker(process, token, port, time.monotonic(), media)
@@ -127,40 +162,46 @@ class Workers:
         path = path or self.storage.parent / 'account-config' / ref / 'reaction-observation.json'
         if path.parent.is_dir():
             self.reaction_snapshots[ref] = publish(self.accounts, ref, path,
-                63000 + SLOTS.index(ref), self.reaction_snapshots.get(ref) if path.exists() else None)
+                worker_uid(ref), self.reaction_snapshots.get(ref) if path.exists() else None)
 
     @staticmethod
     def _stop_media(child):
-        if child and child.poll() is None:
-            child.terminate()
-            try:
-                child.wait(timeout=35)
-            except subprocess.TimeoutExpired:
-                child.kill()
-                child.wait()
+        stop_processes((child,), MEDIA_DRAIN_SECONDS)
+
+    def _stop_account(self, ref, timeout):
+        worker = self.running.get(ref)
+        if worker:
+            stop_processes((worker.process,), timeout)
+            self._stop_media(worker.media)
+            del self.running[ref]
+        publisher = self.publishers.get(ref)
+        if publisher:
+            publisher.close()
+            if publisher.thread.is_alive():
+                raise OSError('Account signal publisher is still stopping')
+            del self.publishers[ref]
+        self.retry_at.pop(ref, None)
 
     def removable(self, ref):
         return (ref in SLOTS and ref not in self.profiles and ref not in self.bound_routes
-                and not (self.accounts.reserve_legacy and ref in SLOTS[:2]))
+                and not (self.accounts.reserve_legacy and ref in LEGACY_SLOTS))
 
     def remove(self, ref, generation, unpaired):
-        with self.lock:
+        if ref not in self.account_locks:
+            raise ValueError('Account is protected or has changed')
+        with self.account_locks[ref], self._inventory_lock:
             if not self.removable(ref) or generation != self.accounts.generation(ref):
                 raise ValueError('Account is protected or has changed')
-            worker = self.running.get(ref)
-            if worker and worker.process.poll() is None:
-                worker.process.terminate()
-                worker.process.wait(timeout=10)
-            self.running.pop(ref, None)
             if unpaired:
+                self._stop_account(ref, PROCESS_SHUTDOWN_SECONDS)
                 store = self.storage / ref
-                uid = 63000 + SLOTS.index(ref)
+                uid = worker_uid(ref)
                 if store.exists():
                     script = Path(__file__).resolve().with_name('worker_entry.py')
                     result = subprocess.run([sys.executable, '-I', str(script), '--check-unpaired'],
                         cwd=store, user=uid, group=uid, extra_groups=[], env={},
                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                        stderr=subprocess.DEVNULL, timeout=5)
+                        stderr=subprocess.DEVNULL, timeout=UNPAIRED_CHECK_SECONDS)
                     if result.returncode:
                         raise ValueError('Pairing state changed or could not be verified')
             self.accounts.begin_delete(ref, generation)
@@ -168,96 +209,85 @@ class Workers:
 
     def _finish_delete(self, ref):
         # The durable marker prevents a restart or slot reuse until cleanup finishes.
+        self._stop_account(ref, PROCESS_SHUTDOWN_SECONDS)
         for path in (self.storage / ref, self.accounts.root / ref,
                      self.storage.parent / 'account-config' / ref):
             if path.exists():
                 shutil.rmtree(path)
-        self.retry_at.pop(ref, None)
         self.failures.pop(ref, None)
+        self.reaction_snapshots.pop(ref, None)
+        self.trigger_snapshots.pop(ref, None)
         self.accounts.finish_delete(ref)
 
     def stop_for_policy_reload(self, ref):
         """Stop this account before replacing its immutable native manifest."""
-        worker = self.running.get(ref)
-        if worker:
-            if worker.process.poll() is None:
-                worker.process.terminate()
-                worker.process.wait(timeout=15)
-            self._stop_media(worker.media)
-            del self.running[ref]
-        publisher = self.publishers.pop(ref, None)
-        if publisher:
-            publisher.close()
-        self.retry_at.pop(ref, None)
+        self._stop_account(ref, POLICY_RELOAD_SHUTDOWN_SECONDS)
 
     def refresh_invocation_reactions(self, ref):
         path = self.storage.parent / 'account-config' / ref / 'invocation-reactions.json'
         self.trigger_snapshots[ref] = self.signal_lists.publish_reactions(
-            ref, path, 63000 + SLOTS.index(ref), self.trigger_snapshots.get(ref))
+            ref, path, worker_uid(ref), self.trigger_snapshots.get(ref))
         return path
 
     def reconcile(self):
-        with self.lock:
+        with self._inventory_lock:
             self._reconcile()
 
     def _reconcile(self):
         now = time.monotonic()
         try:
-            deleting = self.accounts.deleting()
-            accounts = self.accounts.list()
+            accounts = self.accounts.worker_inventory()
         except sqlite3.OperationalError as exc:
             # A busy registry must not tear down healthy workers and their transfers.
-            code = getattr(exc, 'sqlite_errorcode', None)
-            if code is None:  # Python before 3.11 does not expose SQLite result codes.
-                if str(exc) in ('database is locked', 'database table is locked'):
-                    return
-            elif (code & 0xff) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+            if _registry_busy(exc):
                 return
             raise
-        for ref, _ in accounts:
-            if ref in deleting:
-                try:
-                    self._finish_delete(ref)
-                except OSError:
-                    pass
+        for ref, removing in accounts:
+            lock = self.account_locks[ref]
+            if not lock.acquire(blocking=False):
                 continue
-            worker = self.running.get(ref)
-            if worker and worker.media and worker.media.poll() is not None and worker.process.poll() is None:
-                worker.process.terminate()
-            if worker and worker.process.poll() is None:
-                if self.signal_lists and ref in self.signal_lists.base:
-                    self.refresh_invocation_reactions(ref)
-                if now - worker.started > 60:
-                    self.failures.pop(ref, None)
-                continue
-            if worker:
-                self._stop_media(worker.media)
-                del self.running[ref]
+            try:
+                self._reconcile_account(ref, removing, now)
+            finally:
+                lock.release()
+
+    def _reconcile_account(self, ref, removing, now):
+        if removing:
+            try:
+                self._finish_delete(ref)
+            except OSError:
+                pass
+            except sqlite3.OperationalError as exc:
+                if not _registry_busy(exc):
+                    raise
+            return
+        worker = self.running.get(ref)
+        if worker and worker.poll_children(now):
+            if worker.stop_deadline is not None:
+                return
+            if self.signal_lists and ref in self.signal_lists.base:
+                self.refresh_invocation_reactions(ref)
+            if now - worker.started > PROCESS_STABLE_SECONDS:
+                self.failures.pop(ref, None)
+            return
+        if worker:
+            del self.running[ref]
+            self._backoff(ref, now)
+        if now >= self.retry_at.get(ref, 0):
+            try:
+                self.running[ref] = self._start(ref)
+            except OSError:
                 self._backoff(ref, now)
-            if now >= self.retry_at.get(ref, 0):
-                try:
-                    self.running[ref] = self._start(ref)
-                except OSError:
-                    self._backoff(ref, now)
 
     def _backoff(self, ref, now):
-        self.failures[ref] = min(self.failures.get(ref, 0) + 1, 6)
+        self.failures[ref] = min(self.failures.get(ref, 0) + 1, WORKER_MAX_BACKOFF_EXPONENT)
         self.retry_at[ref] = now + 2 ** self.failures[ref]
 
     def close(self):
-        for worker in self.running.values():
-            self._stop_media(worker.media)
-        children = [w.process for w in self.running.values()]
-        for child in children:
-            child.terminate()
-        deadline = time.monotonic() + 10
-        for child in children:
-            try:
-                child.wait(timeout=max(0, deadline - time.monotonic()))
-            except subprocess.TimeoutExpired:
-                child.kill()
-                child.wait()
-        self.running.clear()
-        for publisher in self.publishers.values():
-            publisher.close()
-        self.publishers.clear()
+        with self._inventory_lock:
+            stop_processes((w.media for w in self.running.values()), MEDIA_DRAIN_SECONDS)
+            stop_processes((w.process for w in self.running.values()), PROCESS_SHUTDOWN_SECONDS)
+            self.running.clear()
+            for publisher in self.publishers.values():
+                publisher.close()
+            self.publishers.clear()

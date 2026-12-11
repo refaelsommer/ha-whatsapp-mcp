@@ -11,7 +11,7 @@ from accounts import Accounts
 from assignments import Standby, select
 from automation_library import AutomationLibrary
 from cloud_catalog import CloudCatalog
-from grok_trial import GrokRuntime
+from grok_runtime import GrokRuntime
 from responder import save
 
 
@@ -35,6 +35,56 @@ class Ownership(unittest.TestCase):
     def result(self,bot,name,args):
         return json.loads(bot.call_tool(name,args)['content'][0]['text'])
 
+    def test_hosted_dispatch_restores_context_and_only_discovers_on_request(self):
+        from unittest.mock import Mock
+        from member_contract import RULES_NAME
+        from responder_context import caller, include_verified_source
+
+        catalog, member = Mock(), Mock()
+        def observe(name, args):
+            self.assertEqual(caller.get(), 'grok')
+            self.assertEqual(include_verified_source.get(), name.endswith('__invocation_start'))
+            if name.endswith('__invocation_start'):
+                raise ValueError('Unavailable invocation')
+            return {'content': []}
+        catalog.call_tool.side_effect = observe
+        hosted = GrokRuntime(catalog, member)
+        with self.assertRaisesRegex(ValueError, 'Unavailable invocation'):
+            hosted.call_tool('person_a__invocation_start', {})
+        self.assertEqual(hosted.call_tool('list_accounts', {}), {'content': []})
+        self.assertEqual(caller.get(), 'dot')
+        self.assertFalse(include_verified_source.get())
+        with self.assertRaises(ValueError):
+            hosted.call_tool([], {})
+        member.call_tool.return_value = {'content': []}
+        hosted.call_tool(RULES_NAME, {})
+        member.call_tool.assert_called_once_with(RULES_NAME, {})
+        member.list_tools.assert_not_called()
+
+    def test_settings_switch_preview_and_table_share_one_snapshot(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from assignments import inventory
+        from responder_settings_views import panels
+        with closing(self.accounts.connect()) as db:
+            db.execute('PRAGMA journal_mode=WAL')
+        server = SimpleNamespace(accounts=self.accounts, library=self.dot.library, form_token='form-token')
+        def switch_while_reading(reader):
+            with patch('responder.post_webhook'):
+                save(self.accounts, 'grok', 'https://grok.com/example', 'private-credential')
+            return inventory(reader)
+        with patch('assignments.inventory', side_effect=switch_while_reading) as read:
+            html = panels(server, str)
+        read.assert_called_once()
+        self.assertIn('WhatsApp responder · Dot', html)
+        self.assertIn('Follows Default - <bdi>Dot</bdi>', html)
+        self.assertNotIn('Follows Default - <bdi>GrokBot</bdi>', html)
+        current = panels(server, str)
+        self.assertIn('WhatsApp responder · GrokBot', current)
+        self.assertIn('Follows Default - <bdi>GrokBot</bdi>', current)
+        self.assertNotIn('private-credential', current)
+        self.assertNotIn('https://grok.com/example', current)
+
     def test_snapshot_and_ack_on_default_switch(self):
         from unittest.mock import patch
         with patch('responder.post_webhook'):
@@ -51,6 +101,27 @@ class Ownership(unittest.TestCase):
             self.dot.call_tool('automation_assignment_ack',{'revision':1})
         snapshot=self.result(self.dot,'automation_assignments',{})
         self.assertEqual(next(r for r in snapshot['automations'] if r['key']=='personal-whatsapp-assistant')['desired_native_state'],'enabled')
+
+    def test_pin_changed_during_webhook_check_keeps_default_and_new_pin(self):
+        from responder import ResponderStatus, SettingsChanged, settings
+        from unittest.mock import patch
+        with closing(self.accounts.connect()) as db:
+            reviewed = ResponderStatus.read(db).review_stamp
+
+        def change_pin(*args):
+            select(self.accounts, self.shared, 'grok', '0')
+
+        with patch('responder.post_webhook', side_effect=change_pin) as probe:
+            with self.assertRaises(SettingsChanged):
+                save(self.accounts, 'grok', 'https://grok.com/example', 'fixture', expected=reviewed)
+            probe.assert_called_once()
+            with self.assertRaises(SettingsChanged):
+                save(self.accounts, 'grok', 'https://grok.com/example', 'fixture', expected=reviewed)
+            probe.assert_called_once()
+        self.assertEqual(settings(self.accounts), ('dot','',''))
+        snapshot = self.result(self.dot, 'automation_assignments', {})
+        self.assertEqual(snapshot['revision'], 1)
+        self.assertEqual(next(r['owner'] for r in snapshot['automations'] if r['key']==self.shared), 'grok')
 
     def test_retry_until_native_readback_acknowledges_current_revision(self):
         from assignments import notify
@@ -77,6 +148,39 @@ class Ownership(unittest.TestCase):
             cycle()
             self.assertEqual(slack.call_args.kwargs['assignment_revision'],2)
             self.assertEqual(grok.call_args.args[2]['direct_replies']['role'],'standby')
+
+    def test_switch_during_slack_notice_uses_current_grok_assignment(self):
+        from assignments import notify
+        from unittest.mock import Mock, patch
+        with patch('responder.post_webhook'):
+            save(self.accounts, 'grok', 'https://grok.com/example', 'fixture')
+        stop = Mock()
+        stop.is_set.side_effect = [False, True]
+        profiles = {'example': {'signal': {'webhook': 'fixture'}}}
+        def switch_back(*args, **kwargs):
+            save(self.accounts, 'dot', '', '')
+        with patch('slack_signal.post_signal', side_effect=switch_back), patch('responder.post_webhook') as wake:
+            notify(self.accounts, profiles, stop)
+        wake.assert_called_once()
+        payload = wake.call_args.args[2]
+        self.assertEqual(payload['revision'], 2)
+        self.assertEqual(payload['direct_replies']['role'], 'standby')
+        with closing(self.accounts.connect()) as db:
+            self.assertEqual(dict(db.execute('SELECT bot,delivered FROM assignment_wakes')), {'dot':0,'grok':2})
+
+    def test_ack_before_first_notice_suppresses_delivery(self):
+        from assignments import notify
+        from unittest.mock import Mock, patch
+        with patch('responder.post_webhook'):
+            save(self.accounts, 'grok', 'https://grok.com/example', 'fixture')
+        for bot in (self.dot,self.grok):
+            self.result(bot,'automation_assignment_ack',{'revision':1})
+        stop = Mock()
+        stop.is_set.side_effect = [False, True]
+        with patch('slack_signal.post_signal') as slack, patch('responder.post_webhook') as wake:
+            notify(self.accounts, {'example': {'signal': {'webhook': 'fixture'}}}, stop)
+        slack.assert_not_called()
+        wake.assert_not_called()
 
     def test_pin_and_drain(self):
         lease=self.result(self.dot,'automation_lease',self.lease)

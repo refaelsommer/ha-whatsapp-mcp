@@ -55,7 +55,7 @@ class SupervisorTransportTests(unittest.TestCase):
         def local(host, port, **kw):
             self.origins.append((host, port))
             return real('127.0.0.1', self.server.server_port, **kw)
-        self.mock = patch('supervisor_transport.http.client.HTTPConnection', side_effect=local)
+        self.mock = patch('supervisor_connection.http.client.HTTPConnection', side_effect=local)
         self.mock.start(); self.addCleanup(self.mock.stop)
         self.transport = SupervisorTransport('fixture-secret-' + 'x'*32, timeout=.15)
 
@@ -76,6 +76,21 @@ class SupervisorTransportTests(unittest.TestCase):
         self.mode = 'chunked'
         self.assertEqual(self.transport('GET','/jobs/x',None), b'{}')
         self.assertEqual(len(self.calls),1)
+
+    def test_refused_response_stream_closes_while_caller_retains_it(self):
+        self.mode = 'redirect'
+        responses = []
+        begin = http.client.HTTPResponse.begin
+
+        def observe(response):
+            begin(response)
+            responses.append(response)
+
+        with patch.object(http.client.HTTPResponse, 'begin', observe):
+            with self.assertRaises(SupervisorTransportError):
+                self.transport('GET', '/jobs/fixture', None)
+        self.assertEqual(len(responses), 1)
+        self.assertTrue(responses[0].isclosed())
 
     def test_invalid_arguments_never_connect(self):
         for args in [('GET','https://foreign/jobs/x',None),('GET','/jobs/x?token=x',None),

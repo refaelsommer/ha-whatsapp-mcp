@@ -24,7 +24,7 @@ class OperatorSupervisorConfigTests(unittest.TestCase):
         return initialize_operator_supervisor(self.directory,token=self.token,slugs=self.slugs)
 
     def test_offline_private_provisioning_and_scoped_loading(self):
-        with patch('supervisor_transport.http.client.HTTPConnection',side_effect=AssertionError('configuration must stay offline')):
+        with patch('supervisor_connection.http.client.HTTPConnection',side_effect=AssertionError('configuration must stay offline')):
             self.assertIsNone(self.initialize())
             transport=load_operator_supervisor(self.directory,self.bindings)
         self.assertEqual(self.directory.stat().st_mode&0o777,0o700)
@@ -74,7 +74,7 @@ class SavedInventoryConfigTests(unittest.TestCase):
             # Run the actual private-file checks at current UID locally; native CI is root.
             with patch.object(config,'_private_directory',side_effect=lambda p:_private_directory(p,owner=os.geteuid())), \
                  patch.object(config,'_private_file',side_effect=lambda p:_private_file(p,owner=os.geteuid())), \
-                 patch('supervisor_transport.http.client.HTTPConnection',side_effect=AssertionError('No connection')) as connection:
+                 patch('supervisor_connection.http.client.HTTPConnection',side_effect=AssertionError('No connection')) as connection:
                 config.initialize_operator_supervisor(directory,token='fixture-token-'+'x'*32,slugs=slugs)
                 transport=config.load_operator_inventory(directory,bindings)
                 self.assertIs(type(transport),SupervisorInventoryTransport)

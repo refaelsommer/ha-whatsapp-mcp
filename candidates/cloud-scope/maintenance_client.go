@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"syscall"
-	"time"
 )
 
 // Internal dependency only. No startup options or public MCP methods expose it.
@@ -25,6 +24,8 @@ type maintenanceClient struct{ socketPath, token string }
 
 func (c *maintenanceClient) String() string   { return "maintenanceClient(private)" }
 func (c *maintenanceClient) GoString() string { return c.String() }
+
+const maintenanceResponseByteLimit = 4096
 
 var maintenanceID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 var maintenanceToken = regexp.MustCompile(`^[\x21-\x7e]{32,256}$`)
@@ -62,7 +63,7 @@ func maintenancePrivate(info os.FileInfo, mode os.FileMode) bool {
 	return ok && int(owner.Uid) == os.Geteuid() && info.Mode().Perm() == mode
 }
 func (c *maintenanceClient) call(ctx context.Context, args map[string]any, resultKey string) error {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, maintenanceConfirmationTimeout)
 	defer cancel()
 	parent, err := os.Lstat(filepath.Dir(c.socketPath))
 	if err != nil || !parent.IsDir() || !maintenancePrivate(parent, 0700) {
@@ -72,9 +73,9 @@ func (c *maintenanceClient) call(ctx context.Context, args map[string]any, resul
 	if err != nil || entry.Mode()&os.ModeSocket == 0 || !maintenancePrivate(entry, 0600) {
 		return maintenanceDenied
 	}
-	transport := &http.Transport{DisableKeepAlives: true, DisableCompression: true, ResponseHeaderTimeout: 2 * time.Second}
+	transport := &http.Transport{DisableKeepAlives: true, DisableCompression: true, ResponseHeaderTimeout: maintenanceConfirmationTimeout}
 	transport.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
-		conn, err := (&net.Dialer{Timeout: 2 * time.Second}).DialContext(ctx, "unix", c.socketPath)
+		conn, err := (&net.Dialer{Timeout: maintenanceConfirmationTimeout}).DialContext(ctx, "unix", c.socketPath)
 		if err != nil {
 			return nil, maintenanceDenied
 		}
@@ -86,7 +87,7 @@ func (c *maintenanceClient) call(ctx context.Context, args map[string]any, resul
 		return conn, nil
 	}
 	defer transport.CloseIdleConnections()
-	client := &http.Client{Transport: transport, Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{Transport: transport, Timeout: maintenanceConfirmationTimeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	body, err := json.Marshal(args)
 	if err != nil {
 		return maintenanceDenied
@@ -103,10 +104,10 @@ func (c *maintenanceClient) call(ctx context.Context, args map[string]any, resul
 		return maintenanceDenied
 	}
 	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK || response.ContentLength < 1 || response.ContentLength > 4096 || len(response.TransferEncoding) != 0 || (len(response.Header.Values("Content-Type")) != 1 || response.Header.Get("Content-Type") != "application/json") || response.Header.Get("Content-Encoding") != "" {
+	if response.StatusCode != http.StatusOK || response.ContentLength < 1 || response.ContentLength > maintenanceResponseByteLimit || len(response.TransferEncoding) != 0 || (len(response.Header.Values("Content-Type")) != 1 || response.Header.Get("Content-Type") != "application/json") || response.Header.Get("Content-Encoding") != "" {
 		return maintenanceDenied
 	}
-	raw, err := io.ReadAll(io.LimitReader(response.Body, 4097))
+	raw, err := io.ReadAll(io.LimitReader(response.Body, maintenanceResponseByteLimit+1))
 	if err != nil || int64(len(raw)) != response.ContentLength || ctx.Err() != nil {
 		return maintenanceDenied
 	}

@@ -8,7 +8,7 @@ An assistant with standing Read or Write can retrieve observed emoji on messages
 
 Install this app for a dashboard with up to ten isolated WhatsApp accounts. Before starting an existing two-account installation, enable **Reserve existing accounts** in Configuration. This keeps the first two account references available for their original sessions. A new installation can leave this option off.
 
-Choose **Open Web UI**, enter a display name and select **＋ Add account**. Open WhatsApp on the test phone, choose **Linked devices → Link a device**, and scan that worker’s QR code. The account page refreshes while the worker starts, displays the current QR and confirms when the account is linked. Select **All accounts** to return to the dashboard. Each account keeps a separate database in the app’s persistent data volume.
+Choose **Open Web UI**. Under **Accounts**, expand **Add account**, enter a display name and select **Add account**. The form is already open on an empty installation. Open WhatsApp on the test phone, choose **Linked devices → Link a device**, and scan that worker’s QR code. The account page refreshes while the worker starts, displays the current QR and confirms when the account is linked. If setup reports **Account changed**, return to **All accounts** and open the intended account again. Each account keeps a separate database in the app’s persistent data volume.
 
 Fresh accounts start read-only. Cloud access requires an account-specific policy and an explicit route through the shared tunnel. The migrated two-account installation serves both accounts through one plugin. Account tools use the prefix reported by `list_accounts`. Use `write_approved_chat` with operation `send_poll` for a poll in a Write-approved chat. Enter the question and options under `arguments`.
 
@@ -19,11 +19,11 @@ Fresh Grok install or migration: [setup sequence, live findings and backup verif
 
 ## Remove a dashboard account
 
-Open **View account → Danger zone → Delete account**, review what will be erased, select **Continue to final confirmation**, then **Permanently delete account**. Cancel on either screen to keep the account. This works during pairing, after login, and after logout even when a local archive remains. If you opened the confirmation screen before an app update, reopen it from the account page. Deletion stops the worker, removes its local session, archive and scratch files, and frees the slot. The next account gets the first available letter. Recovery through the dashboard is impossible. WhatsApp on the phone, delivered messages and existing backups remain. Check Linked devices on the phone to revoke any remaining device entry. Reserved migration accounts and accounts with an operator-configured policy or shared route are protected while those bindings exist.
+Open **View account → Danger zone → Delete account**, review what will be erased, select **Continue to final confirmation**, then **Permanently delete account**. Cancel on either screen to keep the account. This works during pairing, after login, and after logout even when a local archive remains. If you opened the confirmation screen before an app update, reopen it from the account page. Deletion stops the worker, removes its local session, archive and scratch files, and frees the slot. To pair another account after removal, open a fresh **Add account** form. The next account gets the first available letter. Recovery through the dashboard is impossible. WhatsApp on the phone, delivered messages and existing backups remain. Check Linked devices on the phone to revoke any remaining device entry. Reserved migration accounts and accounts with an operator-configured policy or shared route are protected while those bindings exist.
 
 For a new Dot, start with the [operating guide and first-session discovery prompt](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/dot-operating-guide.md#first-connection-from-a-new-dot).
 
-On a signal-enabled account, **View account → Invocation settings** switches between **Invocation Names** and **Verified WhatsApp chat IDs**. Use **＋** to add one value. **Delete** opens a confirmation naming the entry and account. Cancel keeps the entry. These lists configure signal routing; automatically registered aliases and cloud chat permissions are managed separately. Edits persist in the HA app database and apply on the next app restart.
+Open **View account** and choose the list in the account navigation. **Invocation Names → Add name** accepts one name. **Invocation reactions → Add emoji** accepts one or more emoji separated by commas and applies changes automatically. **Verified WhatsApp chat IDs → Add chat ID** configures signal routing. Name and chat ID changes apply at the next app restart. **Delete** opens a confirmation showing the entry and account. Chat permissions have their own tab.
 
 For Slack-triggered automations, follow the [HA publisher and new Dot subscription setup](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/dot-slack-trigger-setup.md).
 
@@ -31,7 +31,7 @@ Enable **automation_library_enabled** to store portable automation definitions a
 
 ### Account permissions
 
-Open a linked account and select **Add permissions**. For each other account, choose **No access**, **Read**, or **Write**, then save that account’s row. Read describes information lookup. Write additionally describes sending and deleting as the selected account. Permissions apply in one direction and a newly linked account starts with no grants. Selecting No access revokes the stored grant. These preferences are staged for source-authenticated agent access. Saving a preference currently leaves live MCP permissions unchanged.
+Open a linked account and select **Chat permissions → Access to other accounts → Add permissions**. For each other account, choose **No access**, **Read**, or **Write**, then save that account’s row. Read describes information lookup. Write additionally describes sending and deleting as the selected account. Permissions apply in one direction and a newly linked account starts with no grants. Selecting No access revokes the stored grant. These preferences are staged for source-authenticated agent access. Saving a preference currently leaves live MCP permissions unchanged.
 
 ### Shared chat permissions
 
@@ -128,7 +128,9 @@ On `INVOCATION_ROUTE_UNAVAILABLE`, inspect `operations.write` and `approval_noti
 
 Assistants always request the missing operation on the exact resolved chat. In the dashboard bell, **Approve this chat** grants only that chat. The owner can instead choose **Grant read access to all chats** for a Read request, or **Grant read and write access to all chats** for a Write request. Confirmation identifies the target account and includes future chats. Declining discards the request.
 
-Manage this standing choice in **Accounts → selected account → Chat permissions → Account-wide chat access**. **Revoke all-chat access** asks for confirmation and restores individual chat rules. Account-wide grants cover supported shared chat operations. Separate account-to-account delegation is still required and its role limits cross-account calls. A Read delegate cannot write by using a target account’s broader grant.
+Manage this standing choice in **Accounts → selected account → Chat permissions → Account-wide chat access**. **Revoke all-chat access** asks for confirmation and restores individual chat rules. On the maintenance branch, the dashboard checks that the reviewed account and role still match before saving, then returns to the same tab, search and scroll position. Refresh a stale confirmation to review the current role. Account-wide grants cover supported shared chat operations. Separate account-to-account delegation is still required and its role limits cross-account calls. A Read delegate cannot write by using a target account’s broader grant.
+
+On the maintenance branch, **Access to other accounts** also checks the source account, target account and previously displayed delegation role when you save. If another tab changed the grant, reopen the current list before choosing a role.
 
 A source used to request dashboard approval is terminal. Repeated delivery of its event reference may return `state=already_handled`, `reason=approval_requested`. Stop without calling finish, cancel or release. A new invocation after approval receives its own reference.
 

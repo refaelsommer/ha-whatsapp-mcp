@@ -3,24 +3,16 @@
 Trusted startup supplies account, directory and exact required roles. The socket
 is always controller.sock in that same directory; JSON cannot select a URL/path.
 """
-import json
 import os
 from pathlib import Path
-import re
 import stat
 
+from cloud_protocol_json import decode_protocol_json
 from cloud_maintenance_client import MaintenanceClient
 from cloud_maintenance_gate import MaintenanceError, _id
+from cloud_maintenance_protocol import CONTROL_SOCKET_NAME, valid_participant_token
 
 ROLES = frozenset(('upload', 'provider', 'reconciliation', 'original', 'download', 'invocation'))
-
-
-def _pairs(items):
-    result = {}
-    for key, value in items:
-        if key in result: raise ValueError()
-        result[key] = value
-    return result
 
 
 def _load_tokens(directory, account, roles):
@@ -45,14 +37,13 @@ def _load_tokens(directory, account, roles):
         after = os.fstat(fd)
         if (len(raw) != info.st_size or (after.st_size, after.st_mtime_ns, after.st_ctime_ns)
                 != (info.st_size, info.st_mtime_ns, info.st_ctime_ns)): raise ValueError()
-        value = json.loads(raw.decode('utf-8'), object_pairs_hook=_pairs,
-            parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
+        value = decode_protocol_json(raw)
         if (type(value) is not dict or set(value) != {'version', 'account', 'participants'}
                 or type(value['version']) is not int or value['version'] != 1
                 or value['account'] != account or type(value['participants']) is not dict
                 or set(value['participants']) != set(roles)): raise ValueError()
         tokens = list(value['participants'].values())
-        if (any(type(token) is not str or re.fullmatch(r'[\x21-\x7e]{32,256}', token) is None for token in tokens)
+        if (any(not valid_participant_token(token) for token in tokens)
                 or len(set(tokens)) != len(tokens)): raise ValueError()
         return value['participants']
     except (OSError, ValueError, TypeError, KeyError, RecursionError):
@@ -64,4 +55,4 @@ def _load_tokens(directory, account, roles):
 
 def load_participants(directory, account, roles):
     tokens = _load_tokens(directory, account, roles)
-    return {role: MaintenanceClient(Path(directory)/'controller.sock', tokens[role]) for role in roles}
+    return {role: MaintenanceClient(Path(directory) / CONTROL_SOCKET_NAME, tokens[role]) for role in roles}

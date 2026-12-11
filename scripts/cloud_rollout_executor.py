@@ -10,6 +10,7 @@ import math
 import re
 import time
 
+from cloud_consent_policy import PREFLIGHT_WINDOW_SECONDS, valid_window
 from cloud_rollout_journal import identifier
 
 
@@ -26,9 +27,7 @@ class MaintenanceApproval:
         if (not identifier(self.approval_id) or not identifier(self.recovery_reference)
                 or type(self.plan_fingerprint) is not str
                 or re.fullmatch(r'[a-f0-9]{64}', self.plan_fingerprint) is None
-                or type(self.starts) is not int or type(self.expires) is not int
-                or not 0 <= self.starts < self.expires <= 253402300799
-                or self.expires-self.starts > 3600 or type(self.enabled) is not bool):
+                or not valid_window(self.starts, self.expires) or type(self.enabled) is not bool):
             raise ValueError('Invalid maintenance approval')
 
 
@@ -54,7 +53,7 @@ class RolloutExecutor:
                 and (self.consent is None or self.consent.is_active(self.approval)))
 
     def _fresh(self, observed_at):
-        return type(observed_at) is int and 0 <= self._now()-observed_at <= 30
+        return type(observed_at) is int and 0 <= self._now() - observed_at <= PREFLIGHT_WINDOW_SECONDS
 
     def _observe(self, slug):
         result = self.adapter.observe(slug)
@@ -108,7 +107,7 @@ class RolloutExecutor:
                         if preflight is None: return self._report('maintenance_preconditions_unverified', completed['role'])
                         observation = self._observe(slug)
                         if not self._active(): return self._report('maintenance_approval_inactive')
-                        if not self._fresh(preflight['observed_at']) or not 0 <= self._now()-started <= 30:
+                        if not self._fresh(preflight['observed_at']) or not 0 <= self._now() - started <= PREFLIGHT_WINDOW_SECONDS:
                             return self._report('maintenance_preconditions_unverified', completed['role'])
                         self.journal.verify(completed['role'], observation)
                 except Exception:
@@ -137,7 +136,7 @@ class RolloutExecutor:
                     if preflight is None: return self._report('maintenance_preconditions_unverified', role)
                     checked = self._verify_previous(role)
                     observation = self._observe(slug)
-                    if not 0 <= self._now()-checked <= 30: raise ValueError('Component checks became stale')
+                    if not 0 <= self._now() - checked <= PREFLIGHT_WINDOW_SECONDS: raise ValueError('Component checks became stale')
                     if not self._active(): return self._report('maintenance_approval_inactive', role)
                     if not self._fresh(preflight['observed_at']): return self._report('maintenance_preconditions_unverified', role)
                     self.journal.verify(role, observation)

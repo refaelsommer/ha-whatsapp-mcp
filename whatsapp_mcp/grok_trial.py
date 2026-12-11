@@ -1,16 +1,12 @@
 """Separate bearer principal for the Person A self-chat responder trial."""
 from invocation_timing import INVOCATION_WINDOW_SECONDS
 from contextlib import closing
-from contextvars import ContextVar
 from copy import deepcopy
 from hashlib import sha256
 from threading import Lock
-import json
-import sqlite3
+from assignments import RESPONDER as KEY
+from responder_context import grok_request
 
-include_trial_source = ContextVar('include_trial_source', default=False)
-
-KEY = 'personal-whatsapp-assistant'
 START = 'person_a__invocation_start'
 FINISH = 'person_a__invocation_finish'
 
@@ -55,6 +51,8 @@ class GrokTrial:
             if name in ('checkpoint_get','automation_get','automation_revision') and args == {'key':KEY}:
                 return self.catalog.call_tool(name,args)
             if name == START and set(args)=={'event_ref','epoch','language'} and type(args['epoch']) is int and args['epoch']==0:
+                if not isinstance(args['event_ref'], str):
+                    raise ValueError('Trial source unavailable')
                 with closing(self.catalog.accounts.connect()) as db:
                     from invocation_queue import grok_enabled
                     match = grok_enabled(db) and db.execute(f"""SELECT 1 FROM invocation_event_refs e
@@ -63,14 +61,8 @@ class GrokTrial:
                         (args['event_ref'],self.generation,self.chat)).fetchone()
                 if not match:
                     raise ValueError('Trial source unavailable')
-                from assignments import caller
-                identity = caller.set('grok')
-                context = include_trial_source.set(True)
-                try:
+                with grok_request(source=True):
                     result = self.catalog.call_tool(name,args)
-                finally:
-                    caller.reset(identity)
-                    include_trial_source.reset(context)
                 value = result.get('structuredContent',{})
                 if value.get('executor_token') and value.get('chat_jid')==self.chat:
                     self.active = (sha256(value['executor_token'].encode()).digest(),value['epoch'],value['message_id'])
@@ -85,38 +77,3 @@ class GrokTrial:
                 self.active = None
                 return result
             raise ValueError('Trial operation unavailable')
-
-class GrokRuntime:
-    """Use Dot's live catalog and dispatcher under Grok's own bearer."""
-
-    def __init__(self, catalog, member=None):
-        self.catalog = catalog
-        self.member = member
-
-    def list_tools(self):
-        entries = deepcopy(self.catalog.list_tools())
-        for entry in entries:
-            if entry['name'].endswith('__invocation_start'):
-                entry['description'] += ' A newly accepted start returns verified source_text and, when available under account-wide read access, source_group_name for the invoking group. When checkpoint and checkpoint_revision are returned, use this account-and-chat snapshot for finish or cancel. Release with the same executor and the responder definition key.'
-        return entries + (self.member.list_tools() if self.member else [])
-
-    def call_tool(self, name, args):
-        if self.member and name in {t["name"] for t in self.member.list_tools()}:
-            return self.member.call_tool(name,args)
-        from assignments import caller
-        identity = caller.set('grok')
-        context = include_trial_source.set(isinstance(name, str) and name.endswith('__invocation_start'))
-        try:
-            reply = self.catalog.call_tool(name, args)
-            value = reply.get('structuredContent', {})
-            if name.endswith('__invocation_start') and 'accepted_at_ms' in value and self.catalog.library:
-                try:
-                    metadata = self.catalog.library.call('automation_revision', {'key':'grok-routine-personal-whatsapp-assistant'})
-                except (ValueError,sqlite3.Error):
-                    return reply
-                value = dict(value, responder_rules=metadata['structuredContent'])
-                return dict(reply,structuredContent=value,content=[{'type':'text','text':json.dumps(value)}])
-            return reply
-        finally:
-            caller.reset(identity)
-            include_trial_source.reset(context)

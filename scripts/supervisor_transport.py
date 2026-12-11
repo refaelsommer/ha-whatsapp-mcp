@@ -3,12 +3,10 @@
 Not startup-wired, not an MCP tool and not an authorization source. Use only
 behind the approved rollout coordinator. No environment/token discovery.
 """
-import http.client
 import json
 import re
-import socket
-import threading
-import time
+
+from supervisor_connection import supervisor_response
 
 
 class SupervisorTransportError(ValueError):
@@ -40,58 +38,37 @@ class SupervisorTransport:
         if not self._allowed(method, path, payload):
             raise SupervisorTransportError('Unsupported Supervisor request')
         body = None if payload is None else json.dumps(payload, separators=(',', ':')).encode()
-        # Fixed Supervisor API address on HA's internal app network. No DNS,
-        # proxy variables, caller-controlled origins, redirects or retries.
-        conn = http.client.HTTPConnection('172.30.32.2', 80, timeout=self._timeout)
-        deadline = time.monotonic() + self._timeout
-        expired = threading.Event()
-        sockets = []
-        def abort():
-            expired.set()
-            for sock in sockets:
-                try: sock.shutdown(socket.SHUT_RDWR)
-                except OSError: pass
-        timer = threading.Timer(self._timeout, abort)
-        timer.daemon = True
-        timer.start()
         try:
-            conn.connect()
-            sockets.append(conn.sock)  # Retain even when HTTPConnection detaches it.
-            if expired.is_set() or time.monotonic() >= deadline: raise ValueError()
-            conn.request(method, path, body, {'Authorization': 'Bearer ' + self._token,
-                         'Content-Type': 'application/json', 'Accept': 'application/json',
-                         'Accept-Encoding': 'identity'})
-            response = conn.getresponse()
-            if response.status != 200: raise ValueError()
-            headers = response.getheaders()
-            lengths = [v for k,v in headers if k.lower() == 'content-length']
-            if (len(lengths) > 1 or (lengths and (not lengths[0].isascii()
-                    or not lengths[0].isdecimal() or int(lengths[0]) > self.MAX_RESPONSE))):
-                raise ValueError()
-            transfers = [v for k,v in headers if k.lower() == 'transfer-encoding']
-            if transfers and (lengths or transfers != ['chunked']): raise ValueError()
-            if (response.getheader('Content-Encoding', 'identity') != 'identity'
-                    or response.getheader('Content-Type', '').split(';')[0].strip() != 'application/json'):
-                raise ValueError()
-            raw = bytearray()
-            while True:
-                if expired.is_set() or time.monotonic() >= deadline: raise ValueError()
-                chunk = response.read1(min(8192, self.MAX_RESPONSE + 1 - len(raw)))
-                if not chunk: break
-                raw.extend(chunk)
-                if len(raw) > self.MAX_RESPONSE: raise ValueError()
-            if lengths and len(raw) != int(lengths[0]): raise ValueError()
-            if expired.is_set() or time.monotonic() >= deadline: raise ValueError()
-            return bytes(raw)
+            headers = {'Authorization': 'Bearer ' + self._token, 'Content-Type': 'application/json',
+                       'Accept': 'application/json', 'Accept-Encoding': 'identity'}
+            with supervisor_response(method, path, headers, timeout=self._timeout, body=body) as (response, check):
+                return self._read_json(response, check)
         except Exception:
-            # An error can follow a successful mutation. The journal owns
-            # reconciliation; never echo credentials/backend errors or resend.
+            # A mutation can succeed before a transport failure reaches its caller.
             raise SupervisorTransportError('Supervisor request unavailable; reconcile before retrying') from None
-        finally:
-            timer.cancel()
-            conn.close()
-            for sock in sockets:
-                sock.close()
+
+    def _read_json(self, response, check):
+        if response.status != 200: raise ValueError()
+        headers = response.getheaders()
+        lengths = [v for k,v in headers if k.lower() == 'content-length']
+        if (len(lengths) > 1 or (lengths and (not lengths[0].isascii()
+                or not lengths[0].isdecimal() or int(lengths[0]) > self.MAX_RESPONSE))):
+            raise ValueError()
+        transfers = [v for k,v in headers if k.lower() == 'transfer-encoding']
+        if transfers and (lengths or transfers != ['chunked']): raise ValueError()
+        if (response.getheader('Content-Encoding', 'identity') != 'identity'
+                or response.getheader('Content-Type', '').split(';')[0].strip() != 'application/json'):
+            raise ValueError()
+        raw = bytearray()
+        while True:
+            check()
+            chunk = response.read1(min(8192, self.MAX_RESPONSE + 1 - len(raw)))
+            if not chunk: break
+            raw.extend(chunk)
+            if len(raw) > self.MAX_RESPONSE: raise ValueError()
+        if lengths and len(raw) != int(lengths[0]): raise ValueError()
+        check()
+        return bytes(raw)
 
 
 class SupervisorInventoryTransport(SupervisorTransport):

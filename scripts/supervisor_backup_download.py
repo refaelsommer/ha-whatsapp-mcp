@@ -5,13 +5,12 @@ file cleanup. This internal HTTP route relies on HA's trusted app network; it is
 not TLS server authentication. Returned hashes identify bytes, not provenance.
 """
 import hashlib
-import http.client
 import math
 import re
-import socket
 import threading
-import time
 from urllib.parse import urlencode
+
+from supervisor_connection import supervisor_response
 
 
 class BackupDownloadError(ValueError):
@@ -35,88 +34,48 @@ class SupervisorBackupDownloadTransport:
 
         Sink.write must consume and return the exact chunk length. No retries or
         resume occur. Errors may leave partial bytes; caller must clean them up.
-        The timer interrupts network I/O, not blocked filesystem sink writes.
+        Cancellation interrupts network I/O. The sink controls its own write deadline.
         """
-        conn = None
-        timer = None
-        watcher = None
-        finished = threading.Event()
-        sockets = []
-        expired = threading.Event()
         try:
             if (stop is not None and type(stop) is not threading.Event) or not callable(getattr(sink, 'write', None)):
                 raise ValueError()
-            deadline = time.monotonic() + self._timeout
-            def check():
-                if expired.is_set() or (stop is not None and stop.is_set()) or time.monotonic() >= deadline:
-                    raise TimeoutError()
-            def abort():
-                expired.set()
-                for sock in sockets:
-                    try:
-                        sock.shutdown(socket.SHUT_RDWR)
-                    except OSError:
-                        pass
-            check()
-            conn = http.client.HTTPConnection('172.30.32.2', 80, timeout=self._timeout)
-            if stop is not None:
-                def watch():
-                    while not finished.wait(.05):
-                        if stop.is_set():
-                            abort()
-                            return
-                watcher = threading.Thread(target=watch, daemon=True)
-                watcher.start()
-            timer = threading.Timer(self._timeout, abort)
-            timer.daemon = True
-            timer.start()
-            conn.connect()
-            sockets.append(conn.sock)
-            check()
-            conn.request('GET', self._route, headers={'Authorization': 'Bearer ' + self._token,
-                'Accept': 'application/tar', 'Accept-Encoding': 'identity', 'Connection': 'close'})
-            response = conn.getresponse()
-            check()
-            if response.status != 200:
-                raise ValueError()
-            headers = response.getheaders()
-            def values(name):
-                return [v for k, v in headers if k.lower() == name]
-            lengths, transfers = values('content-length'), values('transfer-encoding')
-            # FileResponse has a known length. Reject ambiguity, ranges and
-            # unsolicited transfer/content transformations before writing bytes.
-            if (len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdecimal()
-                    or len(lengths[0]) > 16 or int(lengths[0]) != self._size
-                    or transfers or values('content-range')
-                    or values('content-encoding') not in ([], ['identity'])
-                    or values('content-type') != ['application/tar']):
-                raise ValueError()
-            digest = hashlib.sha256()
-            received = 0
-            while received < self._size:
-                check()
-                chunk = response.read1(min(65536, self._size-received))
-                check()
-                if not chunk:
-                    raise ValueError()
-                count = sink.write(chunk)
-                if type(count) is not int or count != len(chunk):
-                    raise ValueError()
-                check()
-                received += len(chunk)
-                digest.update(chunk)
-            check()
-            return dict(result='backup_copy_streamed', archive_bytes=received,
-                archive_sha256=digest.hexdigest(), source_authenticated=False,
-                archive_integrity_verified=False, recovery_verified=False, execution_authorized=False)
+            headers = {'Authorization': 'Bearer ' + self._token, 'Accept': 'application/tar',
+                       'Accept-Encoding': 'identity', 'Connection': 'close'}
+            with supervisor_response('GET', self._route, headers, timeout=self._timeout, stop=stop) as (response, check):
+                return self._copy_archive(response, sink, check)
         except Exception:
             raise BackupDownloadError('Bound backup download unavailable or inconsistent') from None
-        finally:
-            finished.set()
-            if watcher is not None:watcher.join()
-            if timer is not None:
-                timer.cancel()
-            if conn is not None:
-                conn.close()
-            for sock in sockets:
-                sock.close()
+
+    def _copy_archive(self, response, sink, check):
+        if response.status != 200:
+            raise ValueError()
+        headers = response.getheaders()
+        def values(name):
+            return [v for k, v in headers if k.lower() == name]
+        lengths, transfers = values('content-length'), values('transfer-encoding')
+        # FileResponse has a known length. Reject ambiguity, ranges and
+        # unsolicited transfer/content transformations before writing bytes.
+        if (len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdecimal()
+                or len(lengths[0]) > 16 or int(lengths[0]) != self._size
+                or transfers or values('content-range')
+                or values('content-encoding') not in ([], ['identity'])
+                or values('content-type') != ['application/tar']):
+            raise ValueError()
+        digest = hashlib.sha256()
+        received = 0
+        while received < self._size:
+            check()
+            chunk = response.read1(min(65536, self._size-received))
+            check()
+            if not chunk:
+                raise ValueError()
+            count = sink.write(chunk)
+            if type(count) is not int or count != len(chunk):
+                raise ValueError()
+            check()
+            received += len(chunk)
+            digest.update(chunk)
+        check()
+        return dict(result='backup_copy_streamed', archive_bytes=received,
+            archive_sha256=digest.hexdigest(), source_authenticated=False,
+            archive_integrity_verified=False, recovery_verified=False, execution_authorized=False)

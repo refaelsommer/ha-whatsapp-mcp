@@ -9,6 +9,9 @@ import unicodedata
 from contextlib import closing
 
 
+MAX_PICKER_CHAT_RESULTS = 50
+
+
 def name_words(value):
     folded = unicodedata.normalize('NFKD', value.casefold())
     return re.findall(r'[^\W_]+', ''.join(c for c in folded if not unicodedata.combining(c)))
@@ -124,8 +127,8 @@ def query(db, args):
     if args['operation'] == 'member_picker_search':
         return [(jid,label) for jid,label in db.execute(
             "SELECT jid,name FROM chats WHERE instr(lower(name),lower(?))>0 AND "
-            "(jid LIKE '%@g.us' OR jid LIKE '%@s.whatsapp.net' OR jid LIKE '%@lid') ORDER BY name,jid LIMIT 50",
-            (args['query'],))]
+            "(jid LIKE '%@g.us' OR jid LIKE '%@s.whatsapp.net' OR jid LIKE '%@lid') ORDER BY name,jid LIMIT ?",
+            (args['query'], MAX_PICKER_CHAT_RESULTS))]
     if args['operation'] == 'chat_label':
         row = db.execute('SELECT name FROM chats WHERE jid=?',(args['jid'],)).fetchone()
         return row[0] if row else None
@@ -205,7 +208,7 @@ def query(db, args):
     if args['operation'] == 'ranked_names':
         return ranked_names(db,args)
     if args['operation'] == 'resolve':
-        db.create_function('nfc', 1, lambda s: unicodedata.normalize('NFC', s))
+        db.create_function('nfc', 1, lambda s: unicodedata.normalize('NFC', s) if isinstance(s, str) else None)
         db.create_function('chat_type', 1, lambda s: 'group' if re.fullmatch(r'[0-9]+(?:-[0-9]+)?@g\.us', s)
                            else 'contact' if re.fullmatch(r'[0-9]+@(?:lid|s\.whatsapp\.net)', s) else '')
         return [r[0] for r in db.execute(

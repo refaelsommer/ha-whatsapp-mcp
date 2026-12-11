@@ -2941,6 +2941,8 @@ no deployment, permission change or HA notification occurred.
 
 Concrete runtime ownership constraint: account `run.py` uses UID/GID 65532 for
 workers while `load_token()` creates the root-owned `mcp-token` with mode 0600.
+The account and gateway candidate assemblers take an unused output path. A failure during source copying or validation leaves that path available for another build. The build inputs are listed in `scripts/candidate_context.py` and the component-specific preparation scripts. Add new required compiler or runtime inputs there when updating a candidate. The two legacy account packages retain separate configurations and published image identities.
+
 The candidate launcher (`prepare_cloud_account_candidate.py`) constructs
 `MaintenanceChild` with those worker IDs; that child explicitly uses `su-exec`
 to launch the maintenance daemon. Therefore the root-file reader and non-root

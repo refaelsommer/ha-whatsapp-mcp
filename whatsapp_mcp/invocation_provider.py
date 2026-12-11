@@ -4,11 +4,9 @@ import hmac
 import re
 import time
 
+from invocation_timing import REACTION_PROOF_TTL_SECONDS, READY_REACTION_GAP_SECONDS
 
 MESSAGE_ID = re.compile(r'[A-Za-z0-9_-]{1,128}')
-
-
-READY_REACTION_GAP_SECONDS = 0.3
 
 
 def mark_reply_ready(provider, chat, source_id):
@@ -54,7 +52,7 @@ class InvocationProvider:
         if emoji not in ('👀', '🤔', '✅', '❌') or not MESSAGE_ID.fullmatch(source_id):
             raise ValueError('Invalid invocation reaction')
         try:
-            expires = int(time.time()) + 15
+            expires = int(time.time()) + REACTION_PROOF_TTL_SECONDS
             data = '\0'.join(('invocation-reaction-v1', self.endpoint.ref, chat, source_id, emoji, str(expires)))
             proof = hmac.new(bytes.fromhex(self.reaction_key), data.encode(), hashlib.sha256).hexdigest()
             result = self.endpoint.call_tool('set_invocation_reaction', dict(chat_jid=chat, message_id=source_id,

@@ -31,6 +31,8 @@ The single-app source candidate now connects the registry, worker supervisor and
 
 The combined app now runs both original sessions. The legacy apps remain installed for rollback. New accounts are not additional HA apps. The earlier optional Supervisor-worker-slot design is superseded.
 
+Before using a stopped legacy account’s optional TLS route, check the saved certificate’s expiry and confirm the client still trusts it. Legacy startup reuses the certificate for the same configured IP, including after expiry. Coordinate renewal and client trust before depending on that route for rollback.
+
 The installable dashboard preview is in `whatsapp_mcp/`. For upgrades from the two-account setup, enable `reserve_existing_accounts` before adding a test account. New installations can allocate all ten slots immediately.
 
 Dashboard preview 0.0.1 was installed and started alongside the existing apps with the first two references reserved. The packaged binary initialized its WhatsApp database on both amd64 and arm64 using disposable offline storage. Phone pairing and recovery of a real test session are the next live checks.
@@ -106,6 +108,8 @@ Each replacement worker resolves previously registered AUTO aliases from its own
 
 
 The single-app candidate now reuses the existing signal publisher. An optional private worker profile `signal` sets a unique account `label`, comma-separated `invocation_names`, the existing alias-to-JID `watches` object, and either a `webhook` or a `bot_token` and `channel`. The supervisor binds a separate Unix datagram socket per enabled worker. It keeps Slack credentials outside the native WhatsApp process and stores new AUTO registrations before sending the account-qualified invocation signal. A new mapping does not expand the worker’s send list. Keep this option disabled until the matching legacy publisher is stopped at cutover.
+
+On the maintenance branch, startup and backup staging both reject duplicate alias fields and a manual alias assigned to a different registered chat. A new manual name for the same chat remains supported. Review the conflicting mapping before starting the publisher.
 
 Before cutover, stage each account’s existing invocation aliases alongside its session. Inside the replacement app candidate, run the following with an offline registry backup and a reviewed private manifest. The manifest fields are `reference`, `sha256` (digest of the original registry file), and `watches` (that account’s existing manual watch map).
 
@@ -206,9 +210,9 @@ Before retiring the rollback apps or redundant tunnel, save and reopen the updat
 
 ## Dot screen
 
-Open **Dot** on the accounts screen, then select **Dot connection**, **Action history** or **Automation backups**. Connection shows the local tunnel process, shared catalog and automation library configuration. A cloud test verifies that a particular agent can reach the plugin. History keeps the latest 500 recorded action state changes starting with this release. Rows show UTC, automation name and state. Actual message content, credentials and action evidence are excluded. Deleting a backup also removes its history rows.
+The accounts toolbar identifies the configured default responder. Open **Dot** or **GrokBot** for **Action history**, **Automation backups**, **Authorized Users** and **Chat permissions**. Expand **Connection details** for the selected responder. Dot shows its tunnel and shared plugin configuration. GrokBot shows its webhook and hosted connector configuration. A cloud test verifies that a particular agent can reach the plugin. History keeps the latest 500 recorded action state changes starting with this release. Rows show UTC, automation name and state. Actual message content, credentials and action evidence are excluded. Deleting a backup also removes its history rows.
 
-Use Search on the account list, invocation names, verified chat IDs, backups or history. Clear restores the full list. Select English or עברית on any main view. The choice applies to this browser, including the right-to-left layout; clearing site preferences resets it.
+Use Search on the account list, invocation names, verified chat IDs, backups or history. Clear restores the full list. Select English or עברית in **Settings**. The choice applies to this browser, including the right-to-left layout; clearing site preferences resets it.
 
 December 6: the shared permission workflow adds one standing Write role per linked account and verified chat. Existing text-only approvals retain their original scope. Runtime discovery and live reaction delivery require separate verification.
 
@@ -365,6 +369,8 @@ Ingress-only administrative closure of an exact uncertain final dispatch require
 
 In 0.0.172, **Queues → Reset queue** discards the displayed chat backlog and closes its outstanding invocation records. The confirmation covers only entries up to the displayed snapshot. A dispatch in progress must finish first. A reset preserves receipts and unknown outcomes, releases matching leases, and never requests another send. **Empty queue** discards only waiting requests.
 
+On the maintenance branch, a reset keeps any unresolved child delivery under review as uncertain when it retires that child's chat lease. Fresh text can proceed. A newer lease keeps its own reservations. An expired global invocation with an unresolved journal entry remains visible in Queues until it is reconciled or closed.
+
 Owner-rule cache (0.0.173): after a successful hosted Grok owner start on either account, inspect `structuredContent.responder_rules` for the Grok responder backup. If absent, call `automation_revision({"key":"<responder-key>"})` on the normal library connection. It returns key, revision, instructions_sha256 (exact UTF-8), definition_sha256 (same digest as automation_backup), and updated_at (UTC, null for migrated definitions until changed). Compare the key, revision and instruction digest to the cached rules. On a miss, load automation_get once and verify the returned revision and instruction digest before caching. A cached rule set grants no additional permissions. Member runs continue to use their member policy.
 
 0.0.174 adds optional durable queued owner replies with receipt polling, atomic lease release, compact reads and route activation wakes. See the owner invocation round trips section in the Dot and Grok operating guides.
@@ -387,7 +393,7 @@ Dashboard 0.0.179 shows bell event times in the viewer’s local timezone. The f
 
 A per-chat owner start returns lease_expires (Unix seconds). The chat lease lasts five minutes. For slow work renew before expiry using automation_lease, operation renew, the same responder key, token and epoch. The source freshness window remains 30 minutes. Never reclaim an expired execution to send again. HA retires expired starting/preparing replies before final dispatch and wakes the next eligible fresh source. Reserved child bookings retain unknown delivery and can be reviewed individually. Queued finish jobs and in-progress final sends use the existing receipt/reconciliation paths.
 
-The ingress administrator may cancel one exact pre-dispatch preparation through close-uncertain-invocation using account, event_ref, source message and form token. This keeps later queued requests. Reset queue deliberately clears the displayed snapshot, including waiting requests. Queues refreshes every three seconds while visible, pausing during a confirmation. Authenticated action errors are distinct from HTTP 401. A hosted reconnect banner without a corresponding HA 401 is insufficient evidence of credential expiry.
+The ingress administrator may cancel one exact pre-dispatch preparation through close-uncertain-invocation using account, event_ref, source message and form token. This keeps later queued requests. Reset queue deliberately clears the displayed snapshot, including waiting requests. On the maintenance branch, a stale recovery form returns HTTP 409. A successful closure can return reaction=unconfirmed if its optional WhatsApp marker failed. The journal records the closure independently. Queues refreshes every three seconds while visible, pausing during a confirmation. Authenticated action errors are distinct from HTTP 401. A hosted reconnect banner without a corresponding HA 401 is insufficient evidence of credential expiry.
 
 Revocation returns to the selected responder or account permission list with its filter and scroll position preserved.
 
@@ -437,4 +443,4 @@ Release 0.0.188 was verified installed and started after CI passed. Worker timin
 
 The short-text phone preview passed at 1,000, 800, 500, 300 and 100 ms. At 50 ms (0.0.193), the reaction again displaced the reply in the chat list. The owner selected 120 ms for 0.0.194, a 20 ms margin above the lowest observed pass.
 
-On December 11 the owner observed another short-text preview ending with ✅ at 120 ms. Version 0.0.195 raises the HA-managed interval to 200 ms for owner and member text replies. The owner observed the same ordering issue at 200 ms. Version 0.0.196 uses 300 ms. Phone preview verification on this release is pending.
+On December 11 the owner observed another short-text preview ending with ✅ at 120 ms. Version 0.0.195 raises the HA-managed interval to 200 ms for owner and member text replies. The owner observed the same ordering issue at 200 ms. Version 0.0.196 uses 300 ms. Supervisor reported 0.0.196 started, and the connector listed both accounts. Dot verified compatible instructions against its revision 30 backup. Grok acknowledged the release notice in its durable inbox. Phone preview verification on this release is pending.

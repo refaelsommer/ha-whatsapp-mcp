@@ -1,13 +1,28 @@
-from member_policy import FLAT, SCOPE, defaults
 """Persistent account registry for the single-app candidate."""
 from contextlib import closing
 from pathlib import Path
+from hashlib import sha256
+import json
 import sqlite3
 import secrets
 
-MEMBER_REQUEST_TTL = 600
+from account_delegation import permission_targets, set_delegation
+from member_policy import FLAT, MAX_TOPIC_CHARS, SCOPE, defaults, normalize_rules
+from registry_schema import install as install_registry_schema
+from runtime_config import LEGACY_SLOTS, SLOTS
 
-SLOTS = tuple('person-' + key for key in 'abcdefghij')
+MEMBER_REQUEST_TTL = 600
+MAX_ACCOUNT_NAME_CHARS = 64
+MAX_ACCOUNT_REQUEST_KEY_CHARS = 128
+
+
+class RetiredAccountRequest(ValueError):
+    pass
+
+
+def account_is_current(db, ref, generation):
+    return db.execute('SELECT 1 FROM accounts WHERE ref=? AND request_key=? '
+                      'AND ref NOT IN (SELECT ref FROM deleting)', (ref, generation)).fetchone() is not None
 
 
 class Accounts:
@@ -17,93 +32,8 @@ class Accounts:
         self.database = self.root / 'accounts.sqlite'
         self.reserve_legacy = reserve_legacy
         with closing(self.connect()) as db, db:
-            db.execute('CREATE TABLE IF NOT EXISTS accounts '
-                       '(ref TEXT PRIMARY KEY, name TEXT NOT NULL, request_key TEXT UNIQUE NOT NULL)')
-
-            db.execute('CREATE TABLE IF NOT EXISTS responder(id INTEGER PRIMARY KEY CHECK(id=1), mode TEXT NOT NULL,url TEXT NOT NULL,secret TEXT NOT NULL)')
-            from assignments import install as install_assignments
-            install_assignments(db)
-            if 'accepted_id' not in {r[1] for r in db.execute('PRAGMA table_info(responder)')}:
-                db.execute("ALTER TABLE responder ADD COLUMN accepted_id TEXT NOT NULL DEFAULT ''")
-
-            db.execute('''CREATE TABLE IF NOT EXISTS account_chat_access (generation TEXT PRIMARY KEY REFERENCES accounts(request_key) ON DELETE CASCADE, role TEXT NOT NULL CHECK(role IN ('read','write')))''')
-            db.execute("""CREATE TABLE IF NOT EXISTS voice_transcripts (
-                generation TEXT NOT NULL REFERENCES accounts(request_key) ON DELETE CASCADE,
-                chat TEXT NOT NULL, message TEXT NOT NULL, language TEXT NOT NULL,
-                expires INTEGER NOT NULL, result TEXT NOT NULL,
-                PRIMARY KEY(generation, chat, message, language))""")
-            db.execute('CREATE INDEX IF NOT EXISTS voice_transcript_expiry ON voice_transcripts(expires)')
-            db.execute('CREATE TABLE IF NOT EXISTS deleting (ref TEXT PRIMARY KEY)')
-
-            db.execute("CREATE TABLE IF NOT EXISTS account_permissions ("
-                       "source TEXT REFERENCES accounts(request_key) ON DELETE CASCADE, "
-                       "target TEXT REFERENCES accounts(request_key) ON DELETE CASCADE, "
-                       "role TEXT NOT NULL CHECK(role IN ('read','write')), "
-                       "PRIMARY KEY(source,target), CHECK(source<>target))")
-
-            if 'chat_scope' not in {r[1] for r in db.execute('PRAGMA table_info(account_permissions)')}:
-                db.execute("ALTER TABLE account_permissions ADD COLUMN chat_scope TEXT NOT NULL DEFAULT 'approved' CHECK(chat_scope IN ('all','approved'))")
-
-            db.execute("""CREATE TABLE IF NOT EXISTS invocation_participants (
-                id TEXT PRIMARY KEY, generation TEXT NOT NULL REFERENCES accounts(request_key) ON DELETE CASCADE,
-                chat TEXT NOT NULL, participant TEXT NOT NULL, group_name TEXT NOT NULL,
-                participant_name TEXT NOT NULL, UNIQUE(generation,chat,participant))""")
-
-            if 'created_at' not in {r[1] for r in db.execute('PRAGMA table_info(invocation_participants)')}:
-                db.execute('ALTER TABLE invocation_participants ADD COLUMN created_at INTEGER NOT NULL DEFAULT 0')
-                db.execute('UPDATE invocation_participants SET created_at=unixepoch()')
-
-            db.execute("""CREATE TABLE IF NOT EXISTS invocation_topics (
-                generation TEXT NOT NULL REFERENCES accounts(request_key) ON DELETE CASCADE,
-                chat TEXT NOT NULL, topics TEXT NOT NULL, revision INTEGER NOT NULL,
-                PRIMARY KEY(generation,chat))""")
-
-            db.execute('CREATE TABLE IF NOT EXISTS member_defaults (generation TEXT PRIMARY KEY REFERENCES accounts(request_key) ON DELETE CASCADE, revision INTEGER NOT NULL,rules TEXT NOT NULL)')
-            db.execute('CREATE TABLE IF NOT EXISTS flat_member_grants (grant_id TEXT PRIMARY KEY REFERENCES invocation_participants(id) ON DELETE CASCADE)')
-            db.execute("""CREATE TABLE IF NOT EXISTS invocation_member_rules (
-                grant_id TEXT PRIMARY KEY REFERENCES invocation_participants(id) ON DELETE CASCADE,
-                revision INTEGER NOT NULL, rules TEXT NOT NULL)""")
-            db.execute("""CREATE TABLE IF NOT EXISTS member_invocations (
-                ref TEXT PRIMARY KEY, generation TEXT NOT NULL REFERENCES accounts(request_key) ON DELETE CASCADE,
-                chat TEXT NOT NULL, participant TEXT NOT NULL, grant_id TEXT NOT NULL, topic_revision INTEGER NOT NULL,
-                message TEXT NOT NULL, kind TEXT NOT NULL, source_time TEXT NOT NULL, expires INTEGER NOT NULL,
-                state TEXT NOT NULL DEFAULT 'pending',
-                UNIQUE(generation,chat,participant,message,kind,source_time))""")
-            columns = {r[1] for r in db.execute('PRAGMA table_info(member_invocations)')}
-            if 'next_wake' not in columns:
-                db.execute('ALTER TABLE member_invocations ADD COLUMN next_wake INTEGER NOT NULL DEFAULT 0')
-            if 'wake_bot' not in columns:
-                db.execute("ALTER TABLE member_invocations ADD COLUMN wake_bot TEXT NOT NULL DEFAULT ''")
-            if 'receipt' not in columns:
-                db.execute('ALTER TABLE member_invocations ADD COLUMN receipt TEXT')
-            if 'rule_revision' not in {r[1] for r in db.execute('PRAGMA table_info(member_invocations)')}:
-                db.execute('ALTER TABLE member_invocations ADD COLUMN rule_revision INTEGER NOT NULL DEFAULT 0')
-            db.execute("""CREATE TABLE IF NOT EXISTS member_policy_reads (
-                event_ref TEXT PRIMARY KEY REFERENCES member_invocations(ref) ON DELETE CASCADE,
-                owner TEXT NOT NULL, grant_id TEXT NOT NULL, topic_revision INTEGER NOT NULL,
-                rule_revision INTEGER NOT NULL, proof_hash TEXT NOT NULL)""")
-            # Pin/default changes also cover saved credentials and responder switches made
-            # between wakes. A prepared (unsent) job can transfer; a dispatched one cannot.
-            owner_sql = """coalesce((SELECT selection FROM automation_assignments
-                WHERE key='personal-whatsapp-assistant' AND selection IN ('dot','grok')),
-                (SELECT mode FROM responder WHERE id=1),'dot')"""
-            for table in ('responder','automation_assignments'):
-                for change in ('INSERT','UPDATE','DELETE'):
-                    key = 'OLD' if change=='DELETE' else 'NEW'
-                    when = f"WHEN {key}.key='personal-whatsapp-assistant'" if table=='automation_assignments' else ''
-                    db.execute(f"""CREATE TRIGGER IF NOT EXISTS member_handoff_{table}_{change} AFTER {change} ON {table}
-                        {when} BEGIN
-                        UPDATE member_invocations SET state='pending',wake_bot='',next_wake=0
-                        WHERE state='preparing' AND ref IN (SELECT event_ref FROM member_policy_reads WHERE owner<>{owner_sql});
-                        DELETE FROM member_policy_reads WHERE owner<>{owner_sql};
-                        END""")
-            db.execute('CREATE INDEX IF NOT EXISTS member_invocation_expiry ON member_invocations(expires)')
-
-            db.execute("""CREATE TABLE IF NOT EXISTS invocation_permission_requests (
-                id TEXT PRIMARY KEY,generation TEXT NOT NULL REFERENCES accounts(request_key) ON DELETE CASCADE,
-                chat TEXT NOT NULL,participant TEXT NOT NULL,group_name TEXT NOT NULL,participant_name TEXT NOT NULL,
-                action TEXT NOT NULL,prior TEXT,expires INTEGER NOT NULL,
-                UNIQUE(generation,chat,participant,action))""")
+            db.execute('BEGIN IMMEDIATE')
+            install_registry_schema(db)
 
     def save_invocation_topics(self, ref, generation, chat, topics, previous):
         with closing(self.connect()) as db, db:
@@ -112,11 +42,9 @@ class Accounts:
 
     def _save_topics(self, db, ref, generation, chat, topics, previous):
         topics = topics.strip()
-        if not topics or len(topics) > 2000 or type(previous) is not int or previous < 0:
-            raise ValueError('Enter allowed topics (up to 2000 characters)')
-        account = db.execute('SELECT request_key FROM accounts WHERE ref=? AND ref NOT IN (SELECT ref FROM deleting)',
-                             (ref,)).fetchone()
-        if account != (generation,):
+        if not topics or len(topics) > MAX_TOPIC_CHARS or type(previous) is not int or previous < 0:
+            raise ValueError(f'Enter allowed topics (up to {MAX_TOPIC_CHARS} characters)')
+        if not account_is_current(db, ref, generation):
             raise ValueError('Account changed')
         current = db.execute('SELECT revision,topics FROM invocation_topics WHERE generation=? AND chat=?',
                              (generation,chat)).fetchone()
@@ -132,29 +60,23 @@ class Accounts:
                    (generation,chat,topics,previous+1))
         return previous+1
 
-    @staticmethod
-    def _encode_rules(rules, flat=False):
-        import json
-        if (not isinstance(rules,list) or len(rules)>(33 if flat else 32) or
-                any(not isinstance(rule,str) or not 1<=len(rule.strip())<=(2000 if flat else 1000) for rule in rules)):
-            raise ValueError('Invalid member rules')
-        return json.dumps([r.strip() for r in rules],ensure_ascii=False)
-
     def save_defaults(self,ref,generation,previous,rules):
-        encoded = self._encode_rules(rules)
+        normalized = normalize_rules(rules)
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
-            if db.execute('SELECT request_key FROM accounts WHERE ref=? AND ref NOT IN (SELECT ref FROM deleting)',(ref,)).fetchone() != (generation,):
+            if not account_is_current(db, ref, generation):
                 raise ValueError('Account changed')
             rev,old = defaults(db,generation)
             if previous != rev:
                 raise ValueError('Default rules changed')
-            if old != rules:
+            if old != normalized:
+                encoded = json.dumps(normalized, ensure_ascii=False)
                 db.execute('INSERT OR REPLACE INTO member_defaults VALUES(?,?,?)',(generation,rev+1,encoded))
                 db.execute("UPDATE member_invocations SET expires=0 WHERE generation=? AND state IN ('pending','preparing')",(generation,))
 
     def save_member_rules(self, ref, grant_id, previous, rules, topic_edit=None):
-        encoded = self._encode_rules(rules,flat=bool(topic_edit and topic_edit[0]==FLAT))
+        normalized = normalize_rules(rules, flat=bool(topic_edit and topic_edit[0] == FLAT))
+        encoded = json.dumps(normalized, ensure_ascii=False)
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
             row = db.execute("""SELECT coalesce(r.revision,0),coalesce(r.rules,'[]'),p.generation,p.chat
@@ -173,8 +95,7 @@ class Accounts:
     def request_participant(self, ref, generation, chat, participant, group_name, participant_name, action):
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
-            if db.execute('SELECT request_key FROM accounts WHERE ref=? AND ref NOT IN (SELECT ref FROM deleting)',
-                          (ref,)).fetchone() != (generation,):
+            if not account_is_current(db, ref, generation):
                 raise ValueError('Account unavailable')
             existing = db.execute('SELECT id FROM invocation_participants WHERE generation=? AND chat=? AND participant=?',
                                   (generation,chat,participant)).fetchone()
@@ -189,7 +110,7 @@ class Accounts:
     def _grant_member(self, db, identity, rules, flat=False):
         grant = secrets.token_hex(16)
         db.execute('INSERT INTO invocation_participants VALUES (?,?,?,?,?,?,unixepoch())',(grant,*identity))
-        encoded = self._encode_rules(rules,flat=flat)
+        encoded = json.dumps(normalize_rules(rules, flat=flat), ensure_ascii=False)
         if flat:
             db.execute('INSERT INTO flat_member_grants VALUES(?)',(grant,))
         if rules:
@@ -235,36 +156,31 @@ class Accounts:
                 JOIN accounts a ON a.request_key=p.generation WHERE a.ref NOT IN (SELECT ref FROM deleting)
                 ORDER BY a.name,p.group_name,p.participant_name,p.id""").fetchall()
 
+    def decline_participant_request(self, request_id):
+        with closing(self.connect()) as db, db:
+            return db.execute('''DELETE FROM invocation_permission_requests WHERE id=? AND expires>unixepoch()
+                AND generation IN (SELECT request_key FROM accounts WHERE ref NOT IN (SELECT ref FROM deleting))''',
+                              (request_id,)).rowcount == 1
+
     def revoke_participant(self, grant_id):
         with closing(self.connect()) as db, db:
-            db.execute('DELETE FROM invocation_participants WHERE id=?', (grant_id,))
+            return db.execute('''DELETE FROM invocation_participants WHERE id=?
+                AND generation IN (SELECT request_key FROM accounts WHERE ref NOT IN (SELECT ref FROM deleting))''',
+                              (grant_id,)).rowcount == 1
 
-    def permission_targets(self, ref):
+    def permission_targets(self, ref, generation=None):
         with closing(self.connect()) as db:
-            return db.execute("""
-                SELECT t.ref,t.name,s.request_key,t.request_key,CASE WHEN p.chat_scope='all' THEN p.role || '_all' ELSE coalesce(p.role,'none') END
-                FROM accounts s JOIN accounts t ON t.ref<>s.ref
-                LEFT JOIN account_permissions p ON p.source=s.request_key AND p.target=t.request_key
-                WHERE s.ref=? AND s.ref NOT IN (SELECT ref FROM deleting)
-                AND t.ref NOT IN (SELECT ref FROM deleting) ORDER BY t.ref
-            """, (ref,)).fetchall()
+            return permission_targets(db, ref, generation)
 
-    def set_permission(self, ref, target, generation, target_generation, role):
-        if ref == target or role not in ('none','read','write','read_all','write_all'):
-            raise ValueError('Invalid permission')
+    def dashboard_identity(self, ref):
+        with closing(self.connect()) as db:
+            return db.execute('SELECT name,request_key FROM accounts WHERE ref=? '
+                              'AND ref NOT IN (SELECT ref FROM deleting)', (ref,)).fetchone()
+
+    def set_permission(self, ref, target, generation, target_generation, role, *, expected_role=None):
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
-            for slot, key in ((ref,generation),(target,target_generation)):
-                if not db.execute('SELECT 1 FROM accounts WHERE ref=? AND request_key=? '
-                                  'AND ref NOT IN (SELECT ref FROM deleting)', (slot,key)).fetchone():
-                    raise ValueError('Account changed')
-            if role == 'none':
-                db.execute('DELETE FROM account_permissions WHERE source=? AND target=?',
-                           (generation,target_generation))
-            else:
-                db.execute('INSERT INTO account_permissions(source,target,role,chat_scope) VALUES (?,?,?,?) '
-                           'ON CONFLICT(source,target) DO UPDATE SET role=excluded.role,chat_scope=excluded.chat_scope',
-                           (generation,target_generation,role.split('_')[0],'all' if role.endswith('_all') else 'approved'))
+            set_delegation(db, ref, target, generation, target_generation, role, expected_role=expected_role)
 
     def generation(self, ref):
         with closing(self.connect()) as db:
@@ -283,9 +199,20 @@ class Accounts:
         with closing(self.connect()) as db:
             return {row[0] for row in db.execute('SELECT ref FROM deleting')}
 
+    def worker_inventory(self):
+        """Read every slot and its removal marker in one registry snapshot."""
+        with closing(self.connect()) as db:
+            return db.execute('SELECT a.ref, d.ref IS NOT NULL FROM accounts a '
+                              'LEFT JOIN deleting d USING(ref) ORDER BY a.ref').fetchall()
+
     def finish_delete(self, ref):
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
+            removed = db.execute('SELECT request_key FROM accounts JOIN deleting USING(ref) WHERE ref=?',
+                                 (ref,)).fetchone()
+            if removed:
+                digest = sha256(removed[0].encode()).digest()
+                db.execute('INSERT OR IGNORE INTO retired_account_requests VALUES (?)', (digest,))
             if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='named_aliases'").fetchone():
                 db.execute('DELETE FROM named_aliases WHERE account=? AND account IN (SELECT ref FROM deleting)', (ref,))
             db.execute('DELETE FROM accounts WHERE ref=? AND ref IN (SELECT ref FROM deleting)', (ref,))
@@ -300,22 +227,33 @@ class Accounts:
         with closing(self.connect()) as db:
             return db.execute('SELECT ref, name FROM accounts ORDER BY ref').fetchall()
 
+    @property
+    def allocatable_slots(self):
+        if self.reserve_legacy:
+            return tuple(ref for ref in SLOTS if ref not in LEGACY_SLOTS)
+        return SLOTS
+
     def add(self, name, request_key):
-        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 64:
-            raise ValueError('Enter a display name of 1 to 64 characters')
-        if not isinstance(request_key, str) or not 1 <= len(request_key) <= 128:
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= MAX_ACCOUNT_NAME_CHARS:
+            raise ValueError(f'Enter a display name of 1 to {MAX_ACCOUNT_NAME_CHARS} characters')
+        if not isinstance(request_key, str) or not 1 <= len(request_key) <= MAX_ACCOUNT_REQUEST_KEY_CHARS:
             raise ValueError('Invalid request key')
         name = name.strip()
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
-            previous = db.execute('SELECT ref, name FROM accounts WHERE request_key=?',
+            if db.execute('SELECT 1 FROM retired_account_requests WHERE digest=?',
+                          (sha256(request_key.encode()).digest(),)).fetchone():
+                raise RetiredAccountRequest('Account creation request has been retired')
+            previous = db.execute('SELECT a.ref, a.name, d.ref FROM accounts a LEFT JOIN deleting d USING(ref) WHERE a.request_key=?',
                                   (request_key,)).fetchone()
             if previous:
+                if previous[2] is not None:
+                    raise RetiredAccountRequest('Account is being removed')
                 if previous[1] != name:
                     raise ValueError('Request key already used for another name')
                 return previous[0]
             used = {row[0] for row in db.execute('SELECT ref FROM accounts')}
-            available = SLOTS[2:] if self.reserve_legacy else SLOTS
+            available = self.allocatable_slots
             ref = next((slot for slot in available if slot not in used), None)
             if ref is None:
                 raise ValueError('All ten account slots are in use')

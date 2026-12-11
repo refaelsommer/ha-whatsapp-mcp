@@ -9,6 +9,11 @@ from drive_delivery import stage_and_commit, finish_cleanup
 from drive_staging import StagedFile, access_token, begin_upload
 
 
+RECONCILE_POLL_SECONDS = 5
+REVIEW_RECHECK_SECONDS = 300
+SHUTDOWN_TIMEOUT_SECONDS = 2
+
+
 class DriveJobs:
     def __init__(self, root, controller):
         self.controller = controller
@@ -17,7 +22,7 @@ class DriveJobs:
         self.token = lambda: access_token(config)
         self.lock = threading.RLock()
         self.stop = threading.Event()
-        self.running = set()
+        self.fetchers = set()
         self.db = sqlite3.connect(root / 'drive-jobs.sqlite', check_same_thread=False)
         os.chmod(root / 'drive-jobs.sqlite', 0o600)
         self.db.execute('CREATE TABLE IF NOT EXISTS jobs (job TEXT PRIMARY KEY, args TEXT, file_id TEXT, session TEXT, state TEXT)')
@@ -92,10 +97,27 @@ class DriveJobs:
                     # uploading to Google. Only the existing receipt path may clean up.
                     self._state(job, 'reconcile')
                     return self.status(job)
+                if self.stop.is_set():
+                    raise ValueError('Drive coordinator stopping')
                 source.validate()
-                self._state(job,'fetching')
-                self.running.add(job)
-                threading.Thread(target=self._fetch,args=(job,args,source),daemon=True).start()
+                committed = False
+
+                def fetch_after_commit():
+                    # Wait until this commit releases the lock, including on a DB failure.
+                    try:
+                        with self.lock:
+                            if not committed:
+                                return
+                        self._fetch(job, args, source)
+                    finally:
+                        with self.lock:
+                            self.fetchers.discard(threading.current_thread())
+
+                thread = threading.Thread(target=fetch_after_commit, daemon=True)
+                thread.start()
+                self.fetchers.add(thread)
+                self._state(job, 'fetching')
+                committed = True
         return self.status(job)
 
     def _fetch(self, job, args, source):
@@ -112,8 +134,6 @@ class DriveJobs:
                 self.controller.cancel(job)
         finally:
             self._state(job,'reconcile')
-            with self.lock:
-                self.running.discard(job)
 
     def status(self, job):
         with self.lock:
@@ -130,11 +150,11 @@ class DriveJobs:
 
     def _reconcile(self):
         next_review = 0
-        while not self.stop.wait(5):
+        while not self.stop.wait(RECONCILE_POLL_SECONDS):
             now = time.monotonic()
             include_reviews = now >= next_review
             if include_reviews:
-                next_review = now + 300
+                next_review = now + REVIEW_RECHECK_SECONDS
             self._reconcile_once(include_reviews)
 
     def _reconcile_once(self, include_reviews):
@@ -157,6 +177,15 @@ class DriveJobs:
             except Exception:
                 continue
 
-    def close(self):
-        self.stop.set()
-        self.reaper.join(2)
+    def close(self, timeout=SHUTDOWN_TIMEOUT_SECONDS):
+        deadline = time.monotonic() + timeout
+        with self.lock:
+            self.stop.set()
+            threads = [self.reaper, *self.fetchers]
+        for thread in threads:
+            thread.join(max(0, deadline - time.monotonic()))
+        if any(thread.is_alive() for thread in threads):
+            return False
+        with self.lock:
+            self.db.close()
+        return True

@@ -1,19 +1,25 @@
 """Expose compound operations only on explicitly configured native invocation routes."""
-from invocation_timing import INVOCATION_WINDOW_SECONDS
+from chat_payloads import MAX_TEXT_LENGTH
+from chat_alias import alias_for_chat
+from finish_repository import JOB_ID_HEX_LENGTH, enqueue as enqueue_finish
+from invocation_feedback import start_receipt_worker
+from invocation_timing import APPROVAL_RECEIPT_WORKERS, FINISH_STATUS_WAIT_MAX_SECONDS, INVOCATION_WINDOW_SECONDS, ROUTE_ACTIVATION_REWAKE_SECONDS
+from account_delegation import delegations
 from contextlib import closing
 from hashlib import sha256
 import json
-from pathlib import Path
-from threading import BoundedSemaphore, Thread
+from threading import BoundedSemaphore
 import re
 import secrets
 import subprocess
-import sys
 import time
 
-from accounts import SLOTS
+import archive_client
+from runtime_config import worker_uid
 from worker_policy import invocation_routes
-from automation_library import FENCE, OBJECT, REVISION, fenced_action, invocation_action_key, tool, validate
+from responder_context import include_verified_source
+from invocation_identity import fenced_action, invocation_action_key
+from automation_schema import FENCE, OBJECT, REVISION, tool, valid_key, validate
 from cloud_catalog import AccountEndpoint
 from invocation_provider import InvocationProvider
 from invocation_session import InvocationSession
@@ -26,7 +32,7 @@ TOOLS = [
     tool(START, 'Verify a fresh owner invocation, reserve its action and begin preparing the reply. A newly accepted owner start returns owner_name, the linked account display name of the invoker. A quote or reaction target may have a different author. Successful starts identify the origin in chat_jid and, when named routing is available, chat_alias. Use them for same-chat requests.',
          {**COMMON, 'epoch': {**FENCE['epoch'], 'description': 'Use 0 when starting without a current lease. HA atomically claims the lease and reserves the source action. An existing executor supplies its current epoch. Use the returned epoch for finish.'}, 'language': {'type':'string','enum':['en','he']}}),
     tool(FINISH, 'Finalize the exact reserved invocation and save its checkpoint. Supply exactly one of text (start with 🤖) or cancel=true.',
-         {**COMMON, 'text': {'type':'string','minLength':2,'maxLength':4096},
+         {**COMMON, 'text': {'type':'string','minLength':2,'maxLength':MAX_TEXT_LENGTH},
           'checkpoint_revision': {**REVISION, 'description':'Use the lane revision from this invocation_start whenever returned. A shared checkpoint revision belongs to a different scope.'}, 'checkpoint': OBJECT}),
 ]
 
@@ -48,9 +54,9 @@ PERMISSION_TOOL['annotations'] = {'readOnlyHint': True}
 finish_schema = TOOLS[1]['inputSchema']
 finish_schema['required'].remove('text')
 finish_schema['properties']['queued'] = {'type':'boolean','description':'Durably enqueue a text reply. Poll invocation_finish_status with the job_id and original token. HA releases on completion.'}
-STATUS_TOOL = tool('invocation_finish_status','Read a queued reply outcome and WhatsApp receipt.',{'job_id':{'type':'string','minLength':48,'maxLength':48},'executor_token':FENCE['executor_token']})
+STATUS_TOOL = tool('invocation_finish_status','Read a queued reply outcome and WhatsApp receipt.',{'job_id':{'type':'string','minLength':JOB_ID_HEX_LENGTH,'maxLength':JOB_ID_HEX_LENGTH},'executor_token':FENCE['executor_token']})
 STATUS_TOOL['inputSchema']['properties']['wait_seconds'] = {
-    'type':'integer','minimum':0,'maximum':15,'default':0,
+    'type':'integer','minimum':0,'maximum':FINISH_STATUS_WAIT_MAX_SECONDS,'default':0,
     'description':'Wait up to this many seconds for a terminal outcome. At timeout the current state is returned.'}
 STATUS_TOOL['annotations'] = {'readOnlyHint':True}
 finish_schema['properties']['release_lease'] = {'type':'boolean','description':'Release this executor in the checkpoint transaction on completion.'}
@@ -95,7 +101,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
     for chat, rules in scope.items():
         if (chat not in profile.get('send_recipients', []) or not isinstance(rules,dict)
                 or set(rules) != {'automation','editable','quote_required'}
-                or not isinstance(rules['automation'],str) or not re.fullmatch('[a-z0-9][a-z0-9._-]{0,79}',rules['automation'])
+                or not valid_key(rules['automation'])
                 or any(type(rules[k]) is not bool for k in ('editable','quote_required'))
                 or (rules['editable'] and 'edit_message' not in endpoint.allowed_tools)
                 or (ref == 'person-b' and (rules['editable'] or not rules['quote_required']))):
@@ -105,17 +111,14 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                                                             reaction_key=profile.get('notice_edit_key')))
     if providers is not None:
         providers[ref] = session.provider
-    uid = 63000 + SLOTS.index(ref)
+    uid = worker_uid(ref)
     names = profile['signal']['invocation_names'].split(',')
 
     def archive_query(request):
-        proc = subprocess.run([sys.executable,'-I',str(Path(__file__).with_name('named_archive.py').resolve())],
-                              cwd=approvals.root/'workers'/ref,user=uid,group=uid,extra_groups=[],
-                              input=json.dumps(request),capture_output=True,text=True,timeout=10,
-                              env={'PATH':'/usr/bin:/bin'})
-        if proc.returncode:
-            raise ValueError('Invocation archive unavailable')
-        return json.loads(proc.stdout)
+        try:
+            return archive_client.query(approvals.root / 'workers', ref, request)
+        except subprocess.CalledProcessError:
+            raise ValueError('Invocation archive unavailable') from None
 
     def source_verifier(chat, mid, event_ref=None, *, owner_context=False):
         with closing(approvals.accounts.connect()) as db:
@@ -139,8 +142,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             response = endpoint.call_tool('message_context',dict(chat_jid=chat,message_id=mid,before=0,after=0))
             request = dict(operation='verify_invocation',kind=event[0],source_seconds=event[2],
                            jid=chat,message_id=mid,names=names)
-            from grok_trial import include_trial_source
-            if include_trial_source.get():
+            if include_verified_source.get():
                 request['include_source_text'] = True
                 if chat.endswith('@g.us'):
                     from chat_permissions import account_role
@@ -149,7 +151,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             verified = archive_query(request)
             if owner_context and verified.get('verified'):
                 verified['owner_name'] = event[3]
-            if owner_context and include_trial_source.get() and verified.get('verified') and not response.get('isError'):
+            if owner_context and include_verified_source.get() and verified.get('verified') and not response.get('isError'):
                 data = response.get('structuredContent') or {}
                 rows = data.get('messages') or []
                 if (data.get('chat_jid')==chat and data.get('target_index')==0 and len(rows)==1 and
@@ -174,7 +176,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
     from approval_notices import ApprovalNotices
     notices = ApprovalNotices(approvals.accounts, approvals.root/'workers'/ref, uid)
 
-    receipt_slots = BoundedSemaphore(4)
+    receipt_slots = BoundedSemaphore(APPROVAL_RECEIPT_WORKERS)
 
     def mark_unapproved_receipt(chat, mid):
         try:
@@ -185,14 +187,11 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                 notices.mark(ref,generation,chat,mid,event,'eyes')
         except (ValueError, OSError, subprocess.TimeoutExpired):
             print('Approval receipt unavailable', flush=True)
-        finally:
-            receipt_slots.release()
 
     if source_handlers is not None:
         def receive(chat, mid, failed=False):
             if chat not in scope and not failed and profile.get('token'):
-                if receipt_slots.acquire(blocking=False):
-                    Thread(target=mark_unapproved_receipt,args=(chat,mid),daemon=True).start()
+                start_receipt_worker(receipt_slots, mark_unapproved_receipt, chat, mid)
                 return
             if chat in scope and session.provider.reactions:
                 event, verify = source_verifier(chat, mid)
@@ -280,10 +279,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             if (not event[1] and event[0] is not None and 0 <= time.time()-event[0] <= INVOCATION_WINDOW_SECONDS and
                     archive_query(dict(operation='verify_invocation',kind=exact_event[2],source_seconds=event[0],
                                        jid=chat,message_id=mid,names=names)).get('verified')):
-                import hmac
                 import chat_permissions
-                alias = 'CHAT_'+hmac.new(profile['token'].encode(),json.dumps([ref,generation,chat]).encode(),
-                                         sha256).hexdigest()[:32]
+                alias = alias_for_chat(profile['token'], ref, generation, chat)
                 label = archive_query(dict(operation='chat_label',jid=chat)) or alias
                 with closing(approvals.accounts.connect()) as db, db:
                     db.execute("INSERT OR IGNORE INTO named_aliases VALUES(?,?,?,?)",(ref,generation,alias,chat))
@@ -302,7 +299,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                         action = invocation_action_key(ref,generation,chat,mid,exact_event[2:])
                         with closing(approvals.accounts.connect()) as db, db:
                             enqueue(db,responders.pop(),ref,generation,chat,action,args['event_ref'],event[0]+INVOCATION_WINDOW_SECONDS)
-                            db.execute('UPDATE invocation_queue SET next_wake=unixepoch()+8 WHERE action=?',(action,))
+                            db.execute('UPDATE invocation_queue SET next_wake=unixepoch()+? WHERE action=?',
+                                       (ROUTE_ACTIVATION_REWAKE_SECONDS, action))
                         value['instruction'] = 'HA has queued the verified invocation for route activation. Await its fresh wake.'
                 if states.get('write') == 'pending':
                     event = (*exact_event[2:],event[0])
@@ -331,14 +329,10 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                     'account=? AND generation=? AND chat=? AND message_id=?',(ref,generation,chat,mid)).fetchone()
                 if not active or participant_source:
                     raise ValueError('Active requesting account required')
-                rows = db.execute("""
-                    SELECT t.ref,t.name,coalesce(p.role,'none'),coalesce(p.chat_scope,'approved') FROM accounts t
-                    LEFT JOIN account_permissions p ON p.source=? AND p.target=t.request_key
-                    WHERE t.ref<>? AND t.ref NOT IN (SELECT ref FROM deleting) ORDER BY t.ref
-                """, (generation,ref))
+                rows = delegations(db, ref, generation)
                 value = dict(requesting_account=ref, accounts=[
-                    dict(account_ref=other, display_name=label, granted=role!='none', role=role,chat_scope=scope)
-                    for other,label,role,scope in rows])
+                    dict(account_ref=row.account, display_name=row.name, granted=row.role!='none',
+                         role=row.role, chat_scope=row.chat_scope) for row in rows])
             return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
         if name == FINISH:
             if ('cancel' in args) == ('text' in args):
@@ -346,7 +340,6 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             if args.get('queued'):
                 if args.get('cancel') or not profile.get('token'):
                     raise ValueError('Queued finish requires a text reply and configured worker')
-                from invocation_outbox import enqueue as enqueue_finish
                 value = enqueue_finish(library,ref,generation,rules['automation'],args,profile['token'])
                 return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value))])
             if args.get('cancel') is True:
@@ -367,7 +360,6 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                 token = secrets.token_urlsafe(32)
             origin_alias = None
             if 'resolve_chat_by_name' in endpoint.allowed_tools and profile.get('token'):
-                from named_chats import alias_for_chat
                 origin_alias = alias_for_chat(profile['token'], ref, generation, chat)
                 with closing(approvals.accounts.connect()) as db, db:
                     db.execute('BEGIN IMMEDIATE')

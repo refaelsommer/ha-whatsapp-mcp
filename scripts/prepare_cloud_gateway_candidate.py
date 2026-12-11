@@ -3,15 +3,17 @@ import argparse
 from pathlib import Path
 import shutil
 
-from prepare_cloud_account_candidate import replace_once, ensure_config_fields, wire_standby_owner, wire_recovery_owner, RECOVERY_SCRIPTS
+from candidate_context import GATEWAY_FILES, candidate_context
+from prepare_cloud_account_candidate import replace_once, ensure_config_fields, wire_standby_owner, wire_recovery_owner, OBSERVATION_SCRIPTS, RECOVERY_SCRIPTS
 
 
 def prepare_gateway(repo, output, *, setup_panel=False):
     if type(setup_panel) is not bool:raise ValueError("Invalid setup panel build selection")
-    if output.exists():
-        raise ValueError('Candidate output must not already exist')
-    shutil.copytree(repo / 'whatsapp_mcp_gateway', output,
-                    ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+    with candidate_context(repo / 'whatsapp_mcp_gateway', output, GATEWAY_FILES) as staged:
+        _assemble_gateway(repo, staged, setup_panel)
+
+
+def _assemble_gateway(repo, output, setup_panel):
     for name in ('direct_tunnel.py', 'gateway_routes.py'):
         shutil.copy(repo / 'candidates' / name, output / name)
     dockerfile = (output / 'Dockerfile').read_text()
@@ -68,12 +70,7 @@ def prepare_gateway(repo, output, *, setup_panel=False):
             '        finally:\n            try:\n                if panel is not None:panel.stop(timeout=5)\n            finally:certificates.cleanup()'+source[cleanup_end+len('        certificates.cleanup()'):]
 
     observer_files = ('gateway_observation.py','maintenance_supervisor.py','maintenance_daemon.py','private_child.py')
-    observer_scripts = ('cloud_maintenance_gate.py','cloud_maintenance_client.py','cloud_maintenance_config.py',
-        'cloud_maintenance_rpc.py','cloud_maintenance_controller.py','cloud_maintenance_provision.py',
-        'cloud_maintenance_status.py','cloud_maintenance_status_config.py','cloud_standby_request.py', 'cloud_standby_transport.py', 'cloud_standby_service.py', 'cloud_standby_authorization.py', 'cloud_standby_callback_config.py', 'cloud_observation_provision.py','cloud_account_observation.py',
-        'cloud_observation_server.py','cloud_observation_transport.py','cloud_observation_service.py',
-        'cloud_observation_startup.py','cloud_account_state_reader.py','cloud_protected_inventory.py','cloud_protected_files.py')
-    observer_scripts += RECOVERY_SCRIPTS
+    observer_scripts = OBSERVATION_SCRIPTS + RECOVERY_SCRIPTS
     for name in observer_files:shutil.copy(repo/'candidates'/name,output/name)
     for name in observer_scripts:shutil.copy(repo/'scripts'/name,output/name)
     dockerfile=(output/'Dockerfile').read_text()

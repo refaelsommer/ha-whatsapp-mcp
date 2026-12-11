@@ -21,7 +21,7 @@ A small PDF can use the same private Drive workflow as a large document. Keep on
 
 1. Resolve the exact destination on the authorized account. With an approved Write role, call its `write_approved_chat` with the resolved alias and `operation="drive_begin"`. The wrapper supplies the recipient. The account's media policy also checks the recipient, time window, file size and required caption prefix.
 2. Supply the fields below inside `arguments`. Choose a stable request key for this delivery. Replace the example byte count and digest with the exact local file values. For PDFs use `application/pdf`. The transport filename accepts 1–128 ASCII letters, digits, dots, hyphens or underscores, excluding `.` and `..`. Use a filename such as `action-plan-he.pdf` for a Hebrew document. Keep the original bytes and intended Hebrew caption. Captions allow up to 2,048 UTF-8 bytes and must satisfy the account’s configured prefix.
-3. Save the returned job ID and upload the original bytes to its private Google resumable session. Keep the session URL private. After Google acknowledges the full upload, call the same account’s `drive_commit` once. Poll `drive_status` for that job until delivery and cleanup are known.
+3. Save the returned job ID and upload the original bytes to its private Google resumable session. Keep the session URL private. After Google acknowledges the full upload, call the same account’s `drive_commit` once. Poll `drive_status` for that job until delivery and cleanup are known. On the maintenance branch, failure to start the local fetch worker leaves the original job in `awaiting_upload`. Check that same job before deciding on any retry.
 
 ```json
 {

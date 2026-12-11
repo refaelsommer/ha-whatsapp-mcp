@@ -14,6 +14,31 @@ from invocation_queue import lane_key
 
 
 class BookingReview(unittest.TestCase):
+    def test_booking_without_legacy_timestamp_table_can_be_reviewed(self):
+        with TemporaryDirectory() as directory:
+            accounts = Accounts(directory)
+            ref = accounts.add('Example', 'gen')
+            AutomationLibrary(accounts, [ref])
+            lane = lane_key('assistant', ref, 'gen', '100@g.us')
+            action = 'sub.' + 'b' * 64
+            with closing(accounts.connect()) as db, db:
+                db.execute('INSERT INTO invocation_lanes VALUES(?,?,?,?,?)',
+                           (lane, 'assistant', ref, 'gen', '100@g.us'))
+                db.execute('INSERT INTO automation_runtime(key) VALUES(?)', (lane,))
+                db.execute('INSERT INTO automation_actions VALUES(?,?,?,?)',
+                           (lane, action, 'uncertain', '{}'))
+                db.execute('DROP TABLE invocation_booking_times')
+            server = SimpleNamespace(accounts=accounts, form_token='fixture')
+            for queue_only in (True, False):
+                count, html, active = panel(server, str, queue_only=queue_only)
+                self.assertEqual((count, active), (1, {lane}))
+                self.assertIn('Clear booking', html)
+            with closing(accounts.connect()) as db:
+                row, = _rows(db)
+                self.assertIsNone(row[8])
+            close_booking(accounts, lane, action, _stamp(row))
+            self.assertEqual(panel(server, str), (0, '', set()))
+
     def test_stale_child_requires_current_snapshot_and_preserves_evidence(self):
         with TemporaryDirectory() as directory:
             accounts = Accounts(directory)

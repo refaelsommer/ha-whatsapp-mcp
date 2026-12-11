@@ -5,10 +5,26 @@ COPY --from=tunnel /usr/local/bin/tunnel-client /usr/local/bin/tunnel-client
 RUN /usr/local/bin/tunnel-client run --help >/dev/null
 RUN apk add --no-cache ffmpeg
 WORKDIR /app/single
-COPY media_rpc.py media_drive.py drive_delivery.py drive_staging.py /
+COPY media_rpc.py media_service.py media_workers.py media_drive.py drive_delivery.py drive_staging.py drive_jobs.py http_response.py /
 RUN cp /cloud_provision.py /media_*.py ./
-COPY booking_review.py member_responder.py member_policy.py member_picker.py drive_admin.py ./
-COPY config.yaml ./config.yaml
-COPY member_grok.py member_wakes.py member_review.py member_policy.py member_picker.py member_responder.py assignments.py schedule_dispatch.py invocation_timing.py voice_transcription.py reaction_scope.py approval_notices.py grok_trial.py responder.py invocation_queue.py legacy_permissions.py chat_permissions.py read_requests.py codex_sends.py slack_signal.py scoped_invocation.py invocation_session.py invocation_outbox.py invocation_provider.py scoped_progress.py transfer_notice.py named_archive.py named_chats.py upload_progress.py backup_dashboard.py icon.png invoked_approval.py automation_library.py automation_state.py accounts.py workers.py worker_entry.py worker_policy.py worker_signals.py worker_media.py worker_http.py signal_lists.py dashboard_views.py dashboard.css dashboard.py cloud_catalog.py cloud_listener.py scoped_endpoint.py session_restore.py session_snapshot.py stage_account.py alias_restore.py register_restore.py media_restore.py profile_import.py policy_restore.py tunnel.py run.py ./
+COPY accounts.py account_admin.py account_delegation.py account_detail.py account_overview.py account_settings_views.py action_history.py alias_restore.py archive_client.py \
+     approval_notice_client.py approval_notices.py assignment_notices.py assignments.py automation_library.py automation_schema.py automation_snapshot.py automation_state.py \
+     backup_dashboard.py backup_files.py backup_repository.py booking_review.py chat_alias.py chat_payloads.py chat_permissions.py chat_permission_views.py permission_directory.py cloud_catalog.py \
+     cloud_listener.py codex_sends.py config.yaml config_json.py dashboard.css \
+     dashboard.py dashboard_confirmations.py dashboard_controls.py dashboard_forms.py dashboard_language.py dashboard_layout.py dashboard_members.py dashboard_permissions.py dashboard_queues.py dashboard_responder.py dashboard_views.py drive_admin.py drive_jobs.py \
+     finish_repository.py grok_runtime.py grok_trial.py icon.png invocation_outbox.py invocation_provider.py \
+     invocation_feedback.py invocation_identity.py invocation_queue.py invocation_session.py invocation_timing.py invoked_approval.py keyed_locks.py \
+     legacy_permissions.py media_restore.py member_admission.py member_context.py member_contract.py member_directory.py member_grok.py \
+     member_picker.py member_roster.py member_policy.py member_responder.py member_review.py member_runtime.py \
+     member_wakes.py named_archive.py named_chat_catalog.py named_chat_reads.py named_chat_writes.py named_chats.py policy_restore.py \
+     profile_import.py queue_views.py reaction_scope.py read_requests.py register_restore.py registry_schema.py \
+     responder.py responder_context.py responder_settings_views.py responder_transport.py rule_controls.py run.py runtime_config.py \
+     runtime_lifecycle.py schedule_dispatch.py scoped_client.py scoped_endpoint.py scoped_invocation.py \
+     scoped_progress.py services_provider.py session_restore.py session_snapshot.py \
+     signal_lists.py watch_registry.py slack_signal.py slack_transport.py stage_account.py \
+     transcript_cache.py transfer_notice.py tunnel.py upload_progress.py \
+     voice_transcription.py whisper_client.py worker_entry.py http_response.py worker_http.py \
+     worker_media.py worker_archive_policy.py worker_policy.py worker_sessions.py worker_signals.py worker_snapshots.py \
+     workers.py ./
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 ENTRYPOINT ["python3", "/app/single/run.py"]

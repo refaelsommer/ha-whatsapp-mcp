@@ -85,6 +85,22 @@ class ScheduledChanges(unittest.TestCase):
         with closing(self.accounts.connect()) as db:
             self.assertEqual(db.execute("SELECT state FROM automation_actions WHERE action='old.edit'").fetchone(),('uncertain',))
 
+    def test_rebound_text_cannot_read_the_previous_schedule_receipt(self):
+        self.assertEqual(self.call()['receipt'], 'replacement')
+        self.rule['text_sha256'] = digest('different schedule')
+        self.reopen()
+        with self.assertRaisesRegex(ValueError, 'Scheduled action belongs to another occurrence'):
+            self.call(text='different schedule')
+        self.assertEqual(len(self.calls), 1)
+
+    def test_unbound_journal_receipt_cannot_confirm_a_schedule(self):
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("INSERT INTO automation_actions VALUES(?,?,'complete',?)",
+                       (self.key, 'change', '{"receipt":"different-action"}'))
+        with self.assertRaisesRegex(ValueError, 'Scheduled action belongs to another occurrence'):
+            self.call()
+        self.assertEqual(self.calls, [])
+
     def test_lost_receipt_and_expired_edit_do_not_fall_back(self):
         self.lose=True
         with self.assertRaises(OSError):

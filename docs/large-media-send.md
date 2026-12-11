@@ -1,6 +1,6 @@
 # Sending large files with Dot — Person A and Person B
 
-Status: released as **0.1.26** for both accounts; live HA transfer verification pending.
+This guide describes the historical **0.1.26 direct-client release**. For the current hosted connector and Drive transfer procedure, see [Send files from the cloud or legacy computer](dot-operating-guide.md#6-send-files-from-the-cloud-or-legacy-computer).
 Both account builds include the same `large-media-send.patch`. Installed 0.1.25
 images do not expose `source_url`; update both apps to 0.1.26
 and reconnect Dot so it refreshes the MCP tool schema.
@@ -35,7 +35,7 @@ Use the selected account's existing `send_media` tool:
 Replace the example alias and URL with real values. `recipient` also accepts a
 verified WhatsApp JID or international phone number. Aliases resolve within the
 selected account only. Existing send permissions and the
-[one-time Dot chat approval](auto-chat-aliases.md#one-time-dot-approval-0119) apply.
+[one-time Dot chat approval](auto-chat-aliases.md#historical-direct-client-approval-0119) apply.
 Do not infer that a Slack trigger authorizes an unrelated file transfer.
 
 - `source_url`: public HTTPS URL returning HTTP 200 and the actual file bytes.

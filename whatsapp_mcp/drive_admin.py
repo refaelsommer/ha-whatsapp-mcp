@@ -1,42 +1,76 @@
 """Handle the administrator-only Supervisor stdin cancellation command."""
 import http.client
 import json
-import re
+import os
+import select
 import socket
 import sys
+from io import DEFAULT_BUFFER_SIZE
 
 from accounts import SLOTS
 from cloud_catalog import AccountEndpoint
+from drive_jobs import JOB_SCHEMA_PATTERN, valid_job
+from runtime_config import ADMIN_STDIN_STOP_POLL_SECONDS
+from http_response import read_bounded_body
+
+CANCEL_TIMEOUT_SECONDS = 180
+MAX_RESPONSE_BYTES = 8192
 
 
-def listen():
-    for line in sys.stdin:
+def _commands(fd, stop):
+    # A descriptor can be readable after only part of a line arrives. Reading
+    # through TextIOWrapper here could still block shutdown awaiting the rest.
+    pending = bytearray()
+    while not stop.is_set():
+        if not select.select([fd], [], [], ADMIN_STDIN_STOP_POLL_SECONDS)[0]:
+            continue
+        chunk = os.read(fd, DEFAULT_BUFFER_SIZE)
+        if not chunk:
+            if pending and not stop.is_set():
+                yield pending
+            return
+        lines = chunk.split(b'\n')
+        for fragment in lines[:-1]:
+            if stop.is_set():
+                return
+            pending.extend(fragment)
+            yield pending
+            pending.clear()
+        pending.extend(lines[-1])
+
+
+def listen(stop, stream=None):
+    fd = (sys.stdin if stream is None else stream).fileno()
+    for line in _commands(fd, stop):
         try:
-            command = json.loads(line)
+            command = json.loads(line.decode('utf-8'))
             if not isinstance(command, dict) or set(command) != {'operation','account','job'}:
                 continue
             ref, job = command['account'], command['job']
-            if command['operation'] != 'drive_cancel' or ref not in SLOTS or not re.fullmatch('media_[a-f0-9]{32}',job):
+            if command['operation'] != 'drive_cancel' or ref not in SLOTS or not valid_job(job):
                 continue
             result = cancel(ref, job)
             print(json.dumps({'operation':'drive_cancel','account':ref,**result}),flush=True)
-        except (ValueError,TypeError,OSError,http.client.HTTPException):
+        except (ValueError,TypeError,RecursionError,OSError,http.client.HTTPException):
             print('Drive cancellation unconfirmed; inspect job status.',flush=True)
 
 
 def cancel(ref, job):
-    if ref not in SLOTS or not isinstance(job,str) or not re.fullmatch('media_[a-f0-9]{32}', job):
+    if ref not in SLOTS or not valid_job(job):
         raise ValueError('Invalid account or Drive job')
     with socket.socket(socket.AF_UNIX) as sock:
-        sock.settimeout(180)
+        sock.settimeout(CANCEL_TIMEOUT_SECONDS)
         sock.connect(f'/data/account-config/{ref}/cloud-media/rpc.sock')
         conn = http.client.HTTPConnection('localhost')
         conn.sock = sock
         conn.request('POST','/v2/call',json.dumps({'tool':'drive_cancel','arguments':{'job':job}}),
                      {'Content-Type':'application/json'})
         with conn.getresponse() as response:
-            result = json.loads(response.read(8192)).get('result',{})
-            if response.status != 200 or result.get('job') != job or result.get('drive_state') != 'cancelled_deleted':
+            if response.status != 200:
+                raise ValueError('Drive cancellation unconfirmed. Check drive_status for this job.')
+            envelope = json.loads(read_bounded_body(response, MAX_RESPONSE_BYTES))
+            result = envelope.get('result') if isinstance(envelope, dict) else None
+            if not isinstance(result, dict) or result.get('job') != job or result.get('drive_state') != 'cancelled_deleted':
                 raise ValueError('Drive cancellation unconfirmed. Check drive_status for this job.')
             return {field:result.get(field) for field in ('job','drive_state','media_state','receipt')}
 
@@ -44,7 +78,7 @@ def cancel(ref, job):
 REQUIRED = {'drive_begin','drive_commit','drive_status'}
 TOOL = dict(name='drive_cancel', description='Cancel one unwanted uncommitted upload on this account and delete its staged Drive file. Pass the job ID from drive_begin. Confirm cancelled_deleted. After an uncertain result check drive_status before retrying the same job. Cannot retract delivered messages.',
             inputSchema=dict(type='object',required=['job'],additionalProperties=False,
-                             properties=dict(job=dict(type='string',pattern='^media_[a-f0-9]{32}$'))))
+                             properties=dict(job=dict(type='string',pattern=JOB_SCHEMA_PATTERN))))
 
 
 def bind(endpoint, accounts):
@@ -58,7 +92,7 @@ def bind(endpoint, accounts):
         if name != 'drive_cancel':
             return endpoint.call_tool(name,args)
         if (not generation or generation != accounts.generation(endpoint.ref) or endpoint.ref in accounts.deleting()
-                or set(args) != {'job'} or not isinstance(args['job'],str) or not re.fullmatch('media_[a-f0-9]{32}',args['job'])):
+                or set(args) != {'job'} or not valid_job(args['job'])):
             raise ValueError('Invalid account or Drive job')
         # Require the same scoped worker to recognize the job before touching staging.
         preflight = endpoint.call_tool('drive_status',args)

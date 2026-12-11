@@ -1,12 +1,36 @@
 """HA-owned wake destination. Credentials are confined to the private registry."""
 from contextlib import closing
-from http.client import HTTPSConnection
-import json
+from dataclasses import dataclass
 import secrets
 from threading import Lock
 from http.client import HTTPException
 import re
 from urllib.parse import urlsplit
+
+from responder_transport import post_webhook
+
+
+@dataclass(frozen=True)
+class ResponderStatus:
+    mode: str
+    configured: bool
+    accepted: str
+    assignment_revision: int
+
+    @classmethod
+    def read(cls, db):
+        row = db.execute("""SELECT r.mode,r.url!='',r.accepted_id,w.revision
+            FROM (SELECT max(revision) AS revision FROM assignment_wakes) w
+            LEFT JOIN responder r ON r.id=1""").fetchone()
+        return cls(row[0] or 'dot', bool(row[1]), row[2] or '', row[3])
+
+    @property
+    def review_stamp(self):
+        return f'{self.assignment_revision}.{self.mode}.{int(self.configured)}.{self.accepted}'
+
+    def check_review(self, stamp):
+        if stamp is not None and stamp != self.review_stamp:
+            raise SettingsChanged()
 
 
 def settings(accounts):
@@ -16,6 +40,11 @@ def settings(accounts):
 
 class FormError(ValueError):
     """Safe, field-specific message suitable for display."""
+
+
+class SettingsChanged(FormError):
+    def __init__(self):
+        super().__init__('Responder settings or assignments changed. Review the current selection before saving.')
 
 
 def validate(mode, url, secret):
@@ -47,9 +76,12 @@ def validate(mode, url, secret):
 _settings_lock = Lock()
 
 
-def save(accounts, mode, url, secret):
+def save(accounts, mode, url, secret, *, expected=None):
     url,secret = validate(mode,url,secret)
     with _settings_lock, closing(accounts.connect()) as db, db:
+        db.execute('BEGIN IMMEDIATE')
+        status = ResponderStatus.read(db)
+        status.check_review(expected)
         current,stored_url,stored_key,accepted = db.execute(
             'SELECT mode,url,secret,accepted_id FROM responder WHERE id=1').fetchone() or ('dot','','','')
         if stored_url and url:
@@ -61,11 +93,16 @@ def save(accounts, mode, url, secret):
             if not url:
                 raise FormError('Enter the webhook URL and key before activation.')
             if current != 'grok' or not accepted:
+                # Release SQLite before the hosted connectivity check. A pin or
+                # another process may change the selection while it is running.
+                db.commit()
                 accepted = 'ha-'+secrets.token_hex(12)
                 try:
                     post_webhook(url,secret,dict(kind='connectivity_check',test_id=accepted))
                 except (OSError,HTTPException):
                     raise FormError('Webhook acceptance unconfirmed') from None
+                db.execute('BEGIN IMMEDIATE')
+                ResponderStatus.read(db).check_review(status.review_stamp)
         if current!=mode:
             from assignments import changed
             changed(db)
@@ -73,9 +110,11 @@ def save(accounts, mode, url, secret):
                    (mode,url,secret,accepted))
 
 
-def revoke(accounts):
+def revoke(accounts, *, expected=None):
     with _settings_lock, closing(accounts.connect()) as db, db:
         from assignments import RESPONDER
+        db.execute('BEGIN IMMEDIATE')
+        ResponderStatus.read(db).check_review(expected)
         removed = db.execute("DELETE FROM automation_assignments WHERE key=? AND selection='grok'",(RESPONDER,)).rowcount
         if removed or db.execute("SELECT 1 FROM responder WHERE id=1 AND mode='grok'").fetchone():
             from assignments import changed
@@ -118,47 +157,3 @@ def publish(accounts, ref, marker, event_ref, slack, *, generation=None):
         if owner:
             payload['owner_name'] = owner[0]
     post_webhook(url,secret,payload)
-
-
-def post_webhook(url,secret,payload):
-    parsed = urlsplit(url)
-    with closing(HTTPSConnection(parsed.hostname, timeout=8)) as conn:
-        conn.request('POST',parsed.path + ('?' + parsed.query if parsed.query else ''),
-                     body=json.dumps(payload).encode(),headers={'Content-Type':'application/json',
-                     'Authorization':'Bearer '+secret})
-        if conn.getresponse().status != 200:
-            raise OSError('GrokBot webhook rejected the wake')
-
-
-def panel(server,tr,error=None,selected=None):
-    with closing(server.accounts.connect()) as db:
-        mode,configured,accepted = db.execute("SELECT mode,url!='',accepted_id FROM responder WHERE id=1").fetchone() or ('dot',False,'')
-    choices = ''.join(f'<label><input type="radio" name="mode" value="{value}" {"checked" if (selected or mode)==value else ""}> {name}</label>'
-                      for value,name in [('dot','Dot · Slack'),('grok','GrokBot · Webhook')])
-    active = 'GrokBot' if mode == 'grok' else 'Dot'
-    alert = f'<p role="alert">{tr(str(error))}</p>' if error else ''
-    from assignments import preview
-    impact = preview(server,tr)
-    opened = " open" if error else ""
-    token = f'<input type="hidden" name="token" value="{server.form_token}">'
-    if configured:
-        status = ('Accepted and active' if mode=='grok' and accepted else
-                  'Webhook configured' if mode=='grok' else 'Webhook saved · inactive')
-        indicator = '<span class="active-dot" aria-hidden="true"></span>' if mode=='grok' and accepted else ''
-        fields = f'<p role="status">{indicator}{tr(status)}</p>'
-        if accepted:
-            fields += f'<small dir="ltr">{accepted}</small>'
-        revoke_control = (f'<button type="button" class="remove" popovertarget="revoke-webhook">{tr("Revoke")}</button>'
-            f'<div popover id="revoke-webhook" role="dialog" aria-labelledby="revoke-webhook-title">'
-            f'<h2 id="revoke-webhook-title">{tr("Revoke Grok webhook?")}</h2>'
-            f'<p>{tr("Home Assistant will remove the saved credentials and route future triggers to Dot.")}</p>'
-            f'<form action="responder-revoke" method="post">{token}<div class="actions">'
-            f'<button type="button" popovertarget="revoke-webhook" popovertargetaction="hide">{tr("Cancel")}</button>'
-            f'<button class="remove" name="confirm" value="yes">{tr("Confirm revocation")}</button></div></form></div>')
-    else:
-        fields = (f'<label>{tr("Routine webhook URL")}<input type="url" name="url" autocomplete="off"></label>'
-                  f'<label>{tr("Webhook bearer key")}<input type="password" name="secret" autocomplete="new-password"></label>')
-        revoke_control = ''
-    return (f'<details id="responder-settings" class="panel responder-settings"{opened}><summary>{tr("WhatsApp responder")} · {active}</summary>'
-            f'<form action="responder" method="post" class="responder-form">{token}{alert}<div class="page-actions">{choices}</div>{impact}'
-            f'<div class="grok-credentials">{fields}</div><button>{tr("Save")}</button></form>{revoke_control}</details>')

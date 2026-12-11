@@ -138,6 +138,33 @@ func TestMaintenanceHTTPDenialAndUnknown(t *testing.T) {
 		})
 	}
 }
+func TestMaintenanceHTTPUsesCommittedLength(t *testing.T) {
+	for _, tc := range []struct {
+		name, declared, late string
+		unknown              bool
+	}{
+		{"truncated-response", "10", "1", true},
+		{"complete-response", "1", "10", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := &httpMaintenanceRecorder{}
+			handler := maintenanceMediaHTTP(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Length", tc.declared)
+				_, _ = w.Write([]byte("x"))
+				w.Header().Set("Content-Length", tc.late)
+			}), p)
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/download", nil))
+			if response.Result().Header.Get("Content-Length") != tc.declared {
+				t.Fatal("fixture did not commit original length")
+			}
+			if a, f, unknown := p.state(); a != 1 || f != 1 || unknown != tc.unknown {
+				t.Fatalf("admitted=%d finished=%d unknown=%v", a, f, unknown)
+			}
+		})
+	}
+}
+
 func TestMaintenanceHTTPCancelWaitsForHandler(t *testing.T) {
 	p := &httpMaintenanceRecorder{}
 	entered, release, done := make(chan struct{}), make(chan struct{}), make(chan struct{})

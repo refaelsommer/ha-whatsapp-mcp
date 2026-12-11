@@ -9,6 +9,7 @@ import re
 import sqlite3
 
 from cloud_catalog import AccountEndpoint
+from drive_jobs import valid_job
 from transfer_notice import TransferNotices, EditWindowClosed
 
 BEGIN = 'drive_begin_with_progress'
@@ -150,7 +151,7 @@ def bind(endpoint, accounts, signing_key=None, fixture=None):
             response = endpoint.call_tool('drive_begin',native)
             status = response.get('structuredContent') or {}
             job = status.get('job')
-            if response.get('isError') or not isinstance(job,str) or not re.fullmatch(r'media_[0-9a-f]{32}',job):
+            if response.get('isError') or not valid_job(job):
                 return response
             with closing(sqlite3.connect(path)) as db, db:
                 db.execute('INSERT OR IGNORE INTO notice_targets VALUES (?,?,?)',(job,native['recipient'],quote))

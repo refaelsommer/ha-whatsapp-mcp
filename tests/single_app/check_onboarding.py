@@ -27,10 +27,10 @@ with tempfile.TemporaryDirectory() as tmp:
     server.tunnel = None
     thread = Thread(target=server.serve_forever)
     thread.start()
-    def request(method, path, body=None, cookie=""):
+    def request(method, path, body=None, cookie="", headers=None):
         conn = HTTPConnection(*server.server_address, timeout=5)
         try:
-            conn.request(method, path, body, {'Content-Type':'application/x-www-form-urlencoded','Cookie':cookie})
+            conn.request(method, path, body, {'Content-Type':'application/x-www-form-urlencoded','Cookie':cookie, **(headers or {})})
             with conn.getresponse() as response:
                 return response.status, response.headers, response.read().decode()
         finally:
@@ -242,6 +242,14 @@ with tempfile.TemporaryDirectory() as tmp:
         _, headers, page = request('GET','/dot?lang=he')
         assert 'dir="rtl"' in page and 'היסטוריית פעולות' in page
         cookie = headers['Set-Cookie'].split(';')[0]
+        for ingress, expected in [
+            ({'X-Forwarded-Prefix':'/api/hassio_ingress/new-route/'}, '/api/hassio_ingress/new-route/'),
+            ({'X-Ingress-Path':'/legacy/route'}, '/legacy/route/'),
+            ({'X-Forwarded-Prefix':'/current', 'X-Ingress-Path':'/legacy'}, '/current/'),
+            ({'X-Forwarded-Prefix':'invalid; Path=/other'}, '/'),
+        ]:
+            code, response, _ = request('GET', '/settings?lang=he', headers=ingress)
+            assert code == 200 and f'; Path={expected};' in response['Set-Cookie']
         assert 'גיבויי אוטומציות משותפים' in request('GET','/dot?tab=backups',cookie=cookie)[2]
         for tab in ('history','backups','invokers','connection'):
             status, _, page = request('GET','/dot?tab=' + tab)

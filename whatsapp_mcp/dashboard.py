@@ -31,6 +31,7 @@ import responder
 import responder_settings_views
 import backup_dashboard
 import dashboard_confirmations as confirmations
+import dashboard_language
 import dashboard_layout
 import dashboard_permissions
 import dashboard_views as views
@@ -79,13 +80,19 @@ class Dashboard(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
+    def parse_request(self):
+        if not super().parse_request():
+            return False
+        self.language = dashboard_language.language(self)
+        return True
+
     @property
     def params(self):
         return {k:v[0][:160] for k,v in parse_qs(self.path.partition('?')[2]).items()
                 if k in ('q','list','tab','view','add','chat')}
 
     def tr(self, text):
-        return views.HE.get(text, text) if views.language(self) == 'he' else text
+        return dashboard_language.HE.get(text, text) if self.language == 'he' else text
 
     def log_message(self, *args):
         pass
@@ -93,16 +100,13 @@ class Handler(BaseHTTPRequestHandler):
     def reply(self, status, data, mime='text/html; charset=utf-8', script_nonce=None):
         if isinstance(data, str) and mime.startswith('text/html') and '<main' in data:
             data, script_nonce = dashboard_layout.render(
-                data, self.path, self.params, views.language(self), self.tr,
+                data, self.path, self.params, self.language, self.tr,
                 interactive=status == 200 and self.command == 'GET', script_nonce=script_nonce)
         if isinstance(data, str):
             data = data.encode()
         self.send_response(status)
         if 'lang' in parse_qs(self.path.partition('?')[2]):
-            base = self.headers.get('X-Ingress-Path', '').rstrip('/')
-            if not base.startswith('/') or not all(c.isalnum() or c in '/_-' for c in base):
-                base = ''
-            self.send_header('Set-Cookie', f'wa_dashboard_lang={views.language(self)}; Path={base}/; Max-Age=31536000; HttpOnly; SameSite=Lax')
+            self.send_header('Set-Cookie', dashboard_language.preference_cookie(self.headers, self.language))
         self.send_header('Content-Type', mime)
         self.send_header('Cache-Control', 'no-store')
         self.send_header('Referrer-Policy', 'no-referrer')

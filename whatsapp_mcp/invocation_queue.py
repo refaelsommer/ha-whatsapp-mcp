@@ -2,6 +2,7 @@
 from contextlib import closing
 import hashlib
 import json
+import logging
 from typing import NamedTuple, Optional, Tuple
 
 from invocation_timing import QUEUE_REWAKE_SECONDS
@@ -150,6 +151,16 @@ def empty_queue(accounts, through):
             (SELECT action FROM emptied_invocations)""")
 
 
+def _terminal_reaction(terminal, *marker):
+    try:
+        return terminal(*marker)
+    except Exception:
+        # The journal already committed. A missing reaction cannot undo its
+        # fence or justify dispatching again.
+        logging.warning('Invocation recovery reaction unconfirmed')
+        return 'unconfirmed'
+
+
 def reset_queue(accounts, through, interrupted, terminal=None):
     """Discard exactly the confirmed chat snapshot and fence its existing executions."""
     markers = []
@@ -187,7 +198,7 @@ def reset_queue(accounts, through, interrupted, terminal=None):
             db.execute('DELETE FROM invocation_queue WHERE action=?',(action,))
     if terminal:
         for marker in markers:
-            terminal(*marker)
+            _terminal_reaction(terminal, *marker)
 
 
 def retire_unreserved_ref(accounts, account, generation, event_ref):
@@ -316,7 +327,7 @@ def close_uncertain(accounts, account, event_ref, message, interrupted, terminal
     result = _close_uncertain(accounts, account, event_ref, message, interrupted)
     source = result.pop('terminal_source',None)
     if source and terminal:
-        result['reaction'] = terminal(account,*source,event_ref,'❌')
+        result['reaction'] = _terminal_reaction(terminal, account, *source, event_ref, '❌')
     return result
 
 
@@ -325,9 +336,12 @@ def _close_uncertain(accounts, account, event_ref, message, interrupted):
     from automation_library import invocation_action_key
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='invocation_event_refs'").fetchone():
+            raise ValueError('Exact source unavailable')
         row = db.execute("""SELECT e.generation,e.chat,e.kind,e.source_time FROM invocation_event_refs e
             JOIN accounts a ON e.account=a.ref AND e.generation=a.request_key
-            WHERE e.account=? AND e.ref=? AND e.message_id=?""",(account,event_ref,message)).fetchone()
+            WHERE e.account=? AND e.ref=? AND e.message_id=?
+            AND e.account NOT IN (SELECT ref FROM deleting)""",(account,event_ref,message)).fetchone()
         if not row:
             raise ValueError('Exact source unavailable')
         generation,chat,kind,stamp=row

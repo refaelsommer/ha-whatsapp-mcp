@@ -62,6 +62,13 @@ with tempfile.TemporaryDirectory() as tmp:
             code, headers, _ = request('POST', '/accounts', form)
             assert code == 303 and headers['Location'] == 'setup/person-c'
         assert registry.list() == [('person-c', 'Test & phone')]
+        recovery = urlencode(dict(token=server.form_token, account='person-c', event_ref='1'*32, message='fixture'))
+        code, _, detail = request('POST', '/close-uncertain-invocation', recovery)
+        assert code == 409 and 'unavailable for recovery' in detail
+        import sqlite3
+        with patch('invocation_queue.close_uncertain', side_effect=sqlite3.OperationalError):
+            code, _, detail = request('POST', '/close-uncertain-invocation', recovery)
+            assert code == 503 and 'recovery journal' in detail
         invalid = urlencode(dict(token='שגוי', ref='person-c', generation=registry.generation('person-c'), role='read'))
         assert request('POST', '/account-chat-access', invalid)[0] == 403
         stale = urlencode(dict(token=server.form_token, ref='person-c', generation='old-slot', role='read'))

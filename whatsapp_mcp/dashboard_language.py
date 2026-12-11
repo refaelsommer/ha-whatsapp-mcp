@@ -6,6 +6,8 @@ COOKIE_NAME = 'wa_dashboard_lang'
 COOKIE_LIFETIME_SECONDS = 365 * 24 * 60 * 60
 
 HE = {
+    'This invocation is unavailable for recovery. Check its current status.':'לא ניתן לבצע שחזור לפנייה הזו. יש לבדוק את מצבה הנוכחי.',
+    'The recovery journal is unavailable. Check the invocation status.':'יומן השחזור אינו זמין. יש לבדוק את מצב הפנייה.',
     'Account or role changed. Reload the dashboard.':'החשבון או הרשאת הגישה השתנו. יש לרענן את לוח הבקרה.',
     'This account was removed or is being removed. Open Add account for a new request.':'החשבון נמחק או נמצא בתהליך מחיקה. יש לפתוח את ״הוספת חשבון״ לבקשה חדשה.',
     'Connection details':'פרטי חיבור',

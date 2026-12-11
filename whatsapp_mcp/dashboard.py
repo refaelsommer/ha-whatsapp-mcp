@@ -33,14 +33,12 @@ import dashboard_confirmations as confirmations
 import dashboard_language
 import dashboard_layout
 import dashboard_permissions
+import dashboard_queues
 import dashboard_views as views
 
 
-SIMPLE_ACTIONS = {
-    '/resend-trigger', '/close-booking', '/reset-queue', '/close-uncertain-invocation',
-    '/automation-assignment',
-    '/empty-queue', '/account-chat-access', '/responder-revoke', '/responder',
-    '/accounts',
+SIMPLE_ACTIONS = dashboard_queues.PATHS | {
+    '/automation-assignment', '/account-chat-access', '/responder-revoke', '/responder', '/accounts',
 }
 
 THEME = '<meta name="color-scheme" content="light dark"><style>' + Path(__file__).with_name('dashboard.css').read_text() + '</style>'
@@ -329,42 +327,10 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return self.reply(400, 'Invalid account form')
         try:
-            if self.path == '/close-booking':
-                if not self.valid_form(form, 'lane', 'action', 'stamp'):
-                    return self.reply(403,'Invalid booking form')
-                try:
-                    booking_review.close_booking(self.server.accounts,form['lane'][0],form['action'][0],form['stamp'][0])
-                except ValueError:
-                    return self.reply(409,self.tr("Booking changed. Refresh before continuing."))
-                return self.redirect('queues')
-            if self.path == '/close-uncertain-invocation':
-                if not self.valid_form(form, 'account', 'event_ref', 'message'):
-                    return self.reply(403,'Invalid recovery request')
-                result=invocation_queue.close_uncertain(self.server.accounts,form['account'][0],form['event_ref'][0],form['message'][0],self.server.recoverable,self.server.recovery_reaction)
-                return self.reply(200,json.dumps(result),'application/json')
+            if self.path in dashboard_queues.PATHS:
+                return dashboard_queues.update(self, form)
             if self.path in dashboard_members.PATHS:
                 return dashboard_members.update(self, form, './?home=1' if from_inbox else account_return)
-            if self.path == '/resend-trigger':
-                if (not self.valid_form(form, 'seq', 'event_ref', 'version')
-                        or any(not re.fullmatch(r'[0-9]{1,18}',form[k][0]) for k in ('seq','version'))):
-                    return self.reply(403,'Invalid queue form')
-                if not invocation_queue.resend_trigger(self.server.accounts,int(form['seq'][0]),
-                        form['event_ref'][0],int(form['version'][0])):
-                    return self.reply(409,self.tr('This request changed. Refresh the queue.'))
-                return self.redirect('queues')
-            if self.path in ('/empty-queue','/reset-queue'):
-                if (not self.valid_form(form, 'through')
-                        or not form['through'][0].isascii() or not form['through'][0].isdigit()
-                        or len(form['through'][0])>18):
-                    return self.reply(403,'Invalid queue form')
-                if self.path == '/reset-queue':
-                    try:
-                        invocation_queue.reset_queue(self.server.accounts,int(form['through'][0]),self.server.recoverable,self.server.recovery_reaction)
-                    except ValueError as error:
-                        return self.reply(409,self.tr('Dispatch in progress. Refresh and try again.') if str(error)=='Dispatch in progress' else self.tr('Queue needs reconciliation.'))
-                else:
-                    invocation_queue.empty_queue(self.server.accounts, int(form['through'][0]))
-                return self.redirect('queues')
             if self.path == '/account-chat-access':
                 return dashboard_permissions.update_account_role(self, form, query)
             if self.path == '/automation-assignment':

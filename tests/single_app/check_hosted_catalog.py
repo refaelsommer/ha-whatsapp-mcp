@@ -343,6 +343,26 @@ class HostedCatalog(unittest.TestCase):
         with closing(self.accounts.connect()) as db:
             self.assertIsNone(db.execute('SELECT payload FROM invocation_outbox').fetchone()[0])
 
+    def test_failed_recovery_marker_leaves_confirmed_admin_closure_readable(self):
+        from invocation_outbox import process_one
+        from invocation_provider import InvocationProvider
+        from invocation_queue import close_uncertain
+
+        args, _ = self.enqueue_fixture_reply()
+        ref = 'person-a'
+        with patch.object(InvocationProvider, 'send', side_effect=TimeoutError) as dispatch:
+            process_one(self.accounts, self.runtime.catalog, ref, '1' * 48)
+            marker = Mock(side_effect=OSError('marker unavailable'))
+            recovery = (self.accounts, ref, self.events[ref], args['message_id'], frozenset(), marker)
+            closed = close_uncertain(*recovery)
+            self.assertEqual((closed['journal'], closed['delivery'], closed['reaction']),
+                             ('complete', 'unknown', 'unconfirmed'))
+            repeated = close_uncertain(*recovery)
+            self.assertEqual(repeated['lease_expires'], 0)
+            self.assertNotIn('reaction', repeated)
+            marker.assert_called_once()
+            dispatch.assert_called_once()
+
     def test_reaction_scope_republishes_after_clock_rollback(self):
         from reaction_scope import publish
 

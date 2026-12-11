@@ -113,7 +113,7 @@ class ConcurrentRequests(unittest.TestCase):
             through = active_queues(accounts)[0][-1]
             with closing(accounts.connect()) as db, db:
                 enqueue(db,'handler',ref,'gen','one','later','new-ref',deadline)
-            terminal = Mock()
+            terminal = Mock(side_effect=OSError('marker unavailable'))
             with self.assertRaisesRegex(ValueError,'in progress'):
                 reset_queue(accounts,through,set(),terminal)
             with closing(accounts.connect()) as db:

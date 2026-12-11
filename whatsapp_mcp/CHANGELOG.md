@@ -1,5 +1,7 @@
 ## Unreleased
 
+Show invocation recovery conflicts on the recovery action and keep a committed closure visible if the optional WhatsApp reaction fails.
+
 Keep account-wide permission confirmations tied to the reviewed role. Return administrators to their filtered permission list and scroll position after saving.
 
 Retain queued reply results for seven days after the worker records the outcome. Process waiting replies for each account in sequence without an idle polling delay between jobs.

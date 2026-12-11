@@ -13,6 +13,7 @@ from automation_library import AutomationLibrary
 from cloud_listener import CloudServer
 from scoped_endpoint import configured_catalog
 from dashboard import Dashboard
+from runtime_lifecycle import RuntimeLifecycle
 from services_provider import ServicesProvider
 from runtime_config import (DASHBOARD_PORT, SHARED_MCP_PORT, CODEX_MCP_PORT, GROK_MCP_PORT,
                             POLICY_REFRESH_SECONDS, WORKER_POLL_SECONDS, worker_uid)
@@ -60,18 +61,24 @@ def main():
         options_file.chmod(0o600)
     options = json.loads(options_file.read_text()) if options_file.exists() else {}
     services = ServicesProvider.create(root, storage, options)
-    accounts, profiles = services.accounts, services.profiles
-    workers, lists = services.workers, services.signal_lists
     stop = Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())
-    server = Dashboard(('0.0.0.0', DASHBOARD_PORT), accounts, workers)
+    with RuntimeLifecycle(stop) as lifecycle:
+        lifecycle.callback(services.workers.close)
+        run_services(root, storage, options, services, lifecycle)
+
+
+def run_services(root, storage, options, services, lifecycle):
+    stop = lifecycle.stop
+    accounts, profiles = services.accounts, services.profiles
+    workers, lists = services.workers, services.signal_lists
+    server = lifecycle.own_listener(Dashboard(('0.0.0.0', DASHBOARD_PORT), accounts, workers))
     from chat_permissions import initialize, invocation_write_bindings
     initialize(accounts)
     workers.approvals.write_bindings = {ref: invocation_write_bindings(accounts,ref,profile)
                                        for ref,profile in profiles.items()}
     server.signal_lists = lists
-    progress_threads = []
     cloud = None
     tunnel = None
     if options.get("shared_tunnel_enabled") and not options.get("shared_cloud_enabled"):
@@ -90,13 +97,9 @@ def main():
                 from invocation_outbox import consume
                 for ref in catalog.endpoints:
                     if ref in profiles and catalog.name(ref,'invocation_finish_status') in catalog.routes:
-                        consumer = Thread(target=consume,args=(accounts,catalog,ref,profiles[ref]['token'],stop),daemon=True)
-                        consumer.start()
-                        progress_threads.append(consumer)
+                        lifecycle.monitor(consume, accounts, catalog, ref, profiles[ref]['token'], stop)
                 from assignments import notify
-                monitor = Thread(target=notify,args=(accounts,profiles,stop),daemon=True)
-                monitor.start()
-                progress_threads.append(monitor)
+                lifecycle.monitor(notify, accounts, profiles, stop)
             server.library = catalog.library = library
             workers.bound_routes = set(catalog.endpoints)
             workers.reaction_observers = {route['ref'] for route in routes if 'url' not in route
@@ -105,11 +108,11 @@ def main():
                                       if 'approve_invoked_chat' in endpoint.allowed_tools}
             if options.get('shared_tunnel_enabled') is True:
                 tunnel = Tunnel(options)
+                lifecycle.callback(tunnel.close)
             server.catalog = catalog
-            cloud = CloudServer(SHARED_MCP_PORT, options['shared_cloud_token'], catalog,
-                                json.loads(options.get('requester_credentials','{}')))
+            cloud = lifecycle.own_listener(CloudServer(SHARED_MCP_PORT, options['shared_cloud_token'], catalog,
+                                json.loads(options.get('requester_credentials','{}'))))
         except (KeyError, TypeError, ValueError, OSError):
-            server.server_close()
             raise SystemExit('Invalid private shared cloud configuration') from None
         from member_responder import bind_member_credentials
         from functools import partial
@@ -149,16 +152,12 @@ def main():
         server.member_wake_bots = frozenset(shared_members) | ({'grok'} if local_grok else set())
         server.member_review_configured = review_answer is not None or local_grok is not None or hosted is not None
         if shared_members or local_grok:
-            monitor = Thread(target=publish_member_wakes,args=(accounts,member_wakes,stop,shared_members,local_grok,hosted),daemon=True)
-            monitor.start()
-            progress_threads.append(monitor)
-        Thread(target=cloud.serve_forever, daemon=True).start()
+            lifecycle.monitor(publish_member_wakes, accounts, member_wakes, stop, shared_members, local_grok, hosted)
+        lifecycle.serve(cloud)
         from scoped_progress import BEGIN, SYNC, poll_notices
         for endpoint in catalog.endpoints.values():
             if {BEGIN, SYNC} <= endpoint.allowed_tools:
-                monitor = Thread(target=poll_notices, args=(accounts, endpoint, stop), daemon=True)
-                monitor.start()
-                progress_threads.append(monitor)
+                lifecycle.monitor(poll_notices, accounts, endpoint, stop)
     codex_cloud = codex_tunnel = None
     if options.get('codex_send_grants'):
         from codex_sends import CodexSends
@@ -172,8 +171,9 @@ def main():
                 raise ValueError('Codex requires a separate tunnel identity')
             codex_tunnel = Tunnel(dict(shared_cloud_token=token, shared_tunnel_id=options['codex_tunnel_id'],
                                        shared_tunnel_runtime_key=options['codex_tunnel_runtime_key']), port=CODEX_MCP_PORT)
-        codex_cloud = CloudServer(CODEX_MCP_PORT, token, CodexSends(workers, grants))
-        Thread(target=codex_cloud.serve_forever, daemon=True).start()
+            lifecycle.callback(codex_tunnel.close)
+        codex_cloud = lifecycle.own_listener(CloudServer(CODEX_MCP_PORT, token, CodexSends(workers, grants)))
+        lifecycle.serve(codex_cloud)
     discovery = None
     discovery_key = options.get('grok_discovery_token')
     if discovery_key:
@@ -187,7 +187,7 @@ def main():
         from worker_policy import invocation_routes
         responders = {ref:{rules['automation'] for rules in invocation_routes(workers.approvals.profile(ref)).values()}
                       for ref in workers.source_handlers}
-        discovery = CloudServer(GROK_MCP_PORT, discovery_key, DiscoveryCatalog(catalog, responders), host='0.0.0.0')
+        discovery = lifecycle.own_listener(CloudServer(GROK_MCP_PORT, discovery_key, DiscoveryCatalog(catalog, responders), host='0.0.0.0'))
         verifier = root / 'grok-self-trial.sha256'
         runtime_verifier = root / 'grok-runtime.sha256'
         if runtime_verifier.exists():
@@ -208,49 +208,27 @@ def main():
         if 'grok' in member_credentials:
             bearer = ('Bearer '+member_credentials['grok']).encode()
             discovery.principals[bearer] = cloud.principals[bearer]
-        Thread(target=discovery.serve_forever, daemon=True).start()
+        lifecycle.serve(discovery)
     from drive_admin import listen
     Thread(target=listen, daemon=True).start()
     server.tunnel = tunnel
-    thread = Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    try:
-        next_policy_check = time.monotonic() + POLICY_REFRESH_SECONDS
-        while not stop.is_set():
-            if cloud and time.monotonic() >= next_policy_check:
-                try:
-                    for ref in workers.reaction_observers:
-                        workers.refresh_reaction_scope(ref)
-                    refresh_write_routes(accounts, workers, routes, profiles, catalog, library, lists)
-                except (OSError, sqlite3.Error, ValueError, subprocess.TimeoutExpired):
-                    logging.warning("Account policy refresh deferred; retrying")
-                next_policy_check = time.monotonic() + POLICY_REFRESH_SECONDS
-            if tunnel:
-                tunnel.reconcile()
-            if codex_tunnel:
-                codex_tunnel.reconcile()
-            workers.reconcile()
-            stop.wait(WORKER_POLL_SECONDS)
-    finally:
-        stop.set()
-        for monitor in progress_threads:
-            monitor.join(timeout=2)
+    lifecycle.serve(server)
+    next_policy_check = time.monotonic() + POLICY_REFRESH_SECONDS
+    while not stop.is_set():
+        if cloud and time.monotonic() >= next_policy_check:
+            try:
+                for ref in workers.reaction_observers:
+                    workers.refresh_reaction_scope(ref)
+                refresh_write_routes(accounts, workers, routes, profiles, catalog, library, lists)
+            except (OSError, sqlite3.Error, ValueError, subprocess.TimeoutExpired):
+                logging.warning("Account policy refresh deferred; retrying")
+            next_policy_check = time.monotonic() + POLICY_REFRESH_SECONDS
         if tunnel:
-            tunnel.close()
+            tunnel.reconcile()
         if codex_tunnel:
-            codex_tunnel.close()
-        if codex_cloud:
-            codex_cloud.shutdown()
-            codex_cloud.server_close()
-        if discovery:
-            discovery.shutdown()
-            discovery.server_close()
-        if cloud:
-            cloud.shutdown()
-            cloud.server_close()
-        server.shutdown()
-        server.server_close()
-        workers.close()
+            codex_tunnel.reconcile()
+        workers.reconcile()
+        stop.wait(WORKER_POLL_SECONDS)
 
 
 if __name__ == '__main__':

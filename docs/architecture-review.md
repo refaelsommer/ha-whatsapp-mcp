@@ -22,7 +22,7 @@ A static pass over all tracked Python files checked undefined and shadowed names
 
 | Area | Completed in branch | Remaining |
 | --- | --- | --- |
-| Startup and network | Shared account service construction, dashboard and connector listener ports, policy refresh and worker polling intervals, stable worker slot-to-UID/port mapping; corrected a function-local import that could break transient-error handling | Listener lifecycle and shutdown, worker and transport configurations |
+| Startup and network | Shared account service construction, dashboard and connector listener ports, policy refresh and worker polling intervals, stable worker slot-to-UID/port mapping; corrected a function-local import that could break transient-error handling; lifecycle now closes bound sockets and stops started servers on late startup failures | Remaining worker/transport configurations and isolated subprocess shutdown |
 | Dashboard | Shared segmented navigation and search controls; action-history entry model, repository and searchable view model for both responders | Route handlers, form/confirmation controls, models and view models, render parity in English and Hebrew |
 | Storage and domain services | Transcription cache extracted from the decoder; damaged entries load again via the normal authorized API. Whisper network client separated from decoding and storage. | SQL ownership, schema upgrades, concurrency, cache boundaries, permission and journal behavior |
 | Workers, candidates, operator scripts, legacy apps, clients | Tracked-file inventory | Review by component; retain historical deployment and rollback contracts |

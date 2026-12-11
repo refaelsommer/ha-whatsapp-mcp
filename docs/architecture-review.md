@@ -130,6 +130,8 @@ A fixture reproduced a cross-account stall on the shared Dot route. The oldest p
 
 Member admission now commits a source before the optional WhatsApp eyes reaction. A second account can write while that call is outstanding. The member publisher and rules reader both honor a bounded feedback deadline. A stalled worker can delay its own wake by up to one minute. A disposable fixture reproduced the original writer lock and verifies reaction timeout, duplicate new envelopes, concurrent grant revocation, and recovery after a stopped publisher and registry upgrade.
 
+The member rules and finish endpoints also read the archived question outside the registry write transaction. After that read, the rules endpoint verifies the current grant before issuing a policy token. Finish checks the latest grant, owner, policy revisions and source digest in the same transaction that reserves dispatch. Offline public-tool fixtures edit the rules during a context read and revoke the grant during the last source read before finish. Both refuse the operation; the successful control sends once.
+
 The member policy module owns normalization and length/count limits for both legacy topics and the flat rules list. The default-rules editor previously compared untrimmed input with trimmed stored text. Saving the same policy with surrounding whitespace advanced its revision and expired pending member events. A regression fixture verifies that a whitespace-only save preserves both the policy revision and event expiry, and that a substantive rule change still invalidates pending events.
 
 ## Worker process recovery

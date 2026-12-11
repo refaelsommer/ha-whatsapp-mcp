@@ -285,6 +285,11 @@ class RulesTests(unittest.TestCase):
             def source_reader(account, **selector):
                 self.assertEqual((account, selector['jid'], selector['participant'], selector['message_id']),
                                  (ref, chat, person, 'm'))
+                # The archive reader runs as a separate worker. An unrelated
+                # registry write must be possible until the source read returns.
+                with closing(accounts.connect()) as independent, independent:
+                    independent.execute('PRAGMA busy_timeout=0')
+                    independent.execute('BEGIN IMMEDIATE')
                 return question[0]
             from unittest.mock import Mock
             from types import SimpleNamespace
@@ -367,7 +372,18 @@ class RulesTests(unittest.TestCase):
                     bot.call_tool(op,args)
             with self.assertRaises(ValueError):
                 bot.call_tool('member_invocation_rules',dict(args,chat='other'))
-            accounts.save_member_rules(ref,grant,1,['Only public dates'])
+            # A rule edit can land during the final worker read. Bounded chat
+            # context must still be withheld from the holder of the old proof.
+            current = read()
+            def change_rules(account, **selector):
+                if bot.source_reader.call_count == 2:
+                    accounts.save_member_rules(ref,grant,1,['Only public dates'])
+                return source_reader(account, **selector)
+            bot.source_reader = Mock(side_effect=change_rules)
+            with self.assertRaisesRegex(ValueError, 'unavailable'):
+                bot.call_tool('member_invocation_context', dict(args,policy_token=current['policy_token']))
+            self.assertEqual(bot.source_reader.call_count, 2)
+            bot.source_reader = source_reader
             with self.assertRaises(ValueError):
                 read()
             with closing(accounts.connect()) as db, db:
@@ -398,9 +414,15 @@ class RulesTests(unittest.TestCase):
             with closing(accounts.connect()) as db, db:
                 db.execute("UPDATE member_invocations SET state='pending',next_wake=0 WHERE ref=?",(event,))
             last = read()
-            accounts.revoke_participant(grant)
-            with self.assertRaises(ValueError):
+            def revoke_before_reservation(account, **selector):
+                if bot.source_reader.call_count == 2:
+                    accounts.revoke_participant(grant)
+                return source_reader(account, **selector)
+            bot.source_reader = Mock(side_effect=revoke_before_reservation)
+            with self.assertRaisesRegex(ValueError, 'unavailable'):
                 bot.call_tool('member_invocation_finish',dict(args,policy_token=last['policy_token'],decision='decline'))
+            self.assertEqual(bot.source_reader.call_count, 2)
+            self.assertEqual(sum(c.args[0]=='send_message' for c in endpoint.call_tool.call_args_list),1)
             with self.assertRaises(ValueError):
                 read()
 

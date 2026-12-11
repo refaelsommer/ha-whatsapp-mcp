@@ -85,3 +85,5 @@ Hosted Grok now selects fresh invocations for every current dashboard member gra
 On the dashboard review branch, a stale rule edit, grant revocation or declined request returns a conflict. Refresh the current list before making a new decision. A roster lookup failure leaves the grant unchanged.
 
 On the maintenance branch, HA records an authorized member event before attempting 👀. Its wake normally follows that attempt. If the publisher stops during the reaction, the event becomes eligible after one minute under the current grant, policy, responder assignment and original expiry. A repeated envelope for the same new message does not repeat the reaction.
+
+Grant and policy changes made while the worker reads the archived question are checked again before HA releases context or reserves a reply. A rejected finish requires reconciliation of the original event. The responder must not switch to a direct send.

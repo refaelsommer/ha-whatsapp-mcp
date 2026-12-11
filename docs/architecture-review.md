@@ -40,6 +40,8 @@ The shared page layout now renders direction, navigation, filtered revocation li
 
 The account overview view model reads the registry and worker health, filters rows by label, reference or translated status, and computes available slots independently of the search filter. Its view renders the list and add form using the same display-name limit as the registry. The full list, filtered list and empty search had matching baseline captures at both widths in English and Hebrew.
 
+The native and TLS account MCP clients now live in a transport module independent of catalog construction. They share the protocol version, timeout, response cap and the derived base64 bound for the 64 KiB audio fallback. A rejected initialization closes both the response and its connection before another request can run. Catalog, text-route and hosted tool fixtures exercise these boundaries.
+
 Dashboard forms share token comparison and redirect handling, including the original redirect destinations and cache headers. The permission handler previously raised a type error for a non-ASCII token. The ingress fixture now checks it returns HTTP 403. Posted form sizes and the account deletion confirmation lifetime are named at the HTTP boundary.
 
 ## Account archive reads

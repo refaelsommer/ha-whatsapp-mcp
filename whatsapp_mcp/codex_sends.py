@@ -2,7 +2,7 @@
 import re
 
 from accounts import SLOTS
-from scoped_endpoint import NativeScopedClient
+from scoped_client import NativeScopedClient
 
 
 class WorkerTextClient(NativeScopedClient):

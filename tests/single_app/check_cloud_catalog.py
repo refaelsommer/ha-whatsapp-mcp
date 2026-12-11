@@ -1,7 +1,7 @@
 from pathlib import Path
 import base64
 import json
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 import sys
 import unittest
 
@@ -10,6 +10,20 @@ from cloud_catalog import AccountEndpoint, CloudCatalog
 
 
 class Routing(unittest.TestCase):
+    def test_rejected_initialize_closes_response_and_connection(self):
+        from scoped_endpoint import NativeScopedClient
+        client = NativeScopedClient('person-a', 'fixture')
+        conn = Mock()
+        client.connection = Mock(return_value=conn)
+        response = MagicMock(status=503)
+        response.__enter__.return_value = response
+        conn.getresponse.return_value = response
+        with self.assertRaisesRegex(RuntimeError, 'endpoint rejected request'):
+            client.endpoint('person-a', {'list_chats'}).list_tools()
+        self.assertEqual(conn.request.call_count, 1)
+        response.__exit__.assert_called_once()
+        conn.close.assert_called_once()
+
     def test_delegated_read_rechecks_current_grant_before_returning(self):
         from tempfile import TemporaryDirectory
         from accounts import Accounts

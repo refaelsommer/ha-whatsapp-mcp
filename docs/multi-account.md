@@ -428,3 +428,5 @@ Release 0.0.185 adds a confirmation to resend the oldest waiting trigger for one
 The separate recovery readback on December 11 found one observed ✅ on the exact original media-request message. The reactions API returned aggregate counts with observed-only coverage, so actor, timing and whether administrative closure caused the marker cannot be attributed. The separate follow-up media receipt remains the evidence for delivery.
 
 Release 0.0.186 was installed on December 11. Newly accepted owner invocations include the linked account display label when available. Both responders were asked to update their native instructions and export their MCP backups. Deployment and a hosted responder reading the field on a genuine invocation are separate checks.
+
+Both responders confirmed the owner-name configuration on December 11. Dot verified that its paused native instructions match MCP revision 28. Grok verified the main and rollback exports at revisions 51 and 9 and subsequently confirmed that its live v6 loader matches the stored loader digest. Reading the field on a genuine newly accepted owner invocation remains unverified.

@@ -83,9 +83,7 @@ class SessionRestore(unittest.TestCase):
                     manifest[key] = hashlib.sha256(path.read_bytes()).hexdigest()
                 import os
                 # Local fixtures use the test runner's UID.
-                with patch('register_restore.SLOTS', wraps=('person-a', 'person-b')) as slots:
-                    slots.__getitem__.return_value = ('person-a', 'person-b')
-                    slots.index.return_value = os.getuid() - 63000
+                with patch('register_restore.worker_uid', return_value=os.getuid()):
                     with self.assertRaises(ValueError):
                         register(root, ref, ref, dict(manifest, aliases_sha256='0'*64))
                     self.assertIsNone(registry.generation(ref))

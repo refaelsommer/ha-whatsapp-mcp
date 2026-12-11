@@ -72,6 +72,7 @@ def stage(root, source, reference, manifest):
 
 def prepare_worker(root, ref, manifest):
     from accounts import Accounts, SLOTS
+    from runtime_config import worker_uid
 
     if ref not in SLOTS[:2] or json.loads((root / 'options.json').read_text()).get('reserve_existing_accounts') is not True:
         raise ValueError('Expected reserved migration slot')
@@ -85,7 +86,7 @@ def prepare_worker(root, ref, manifest):
     target = slot / 'cloud-media'
     if os.path.lexists(target):
         raise ValueError('Media directory already exists')
-    uid = 63000 + SLOTS.index(ref)
+    uid = worker_uid(ref)
     source = root / 'session-staging' / ref / 'cloud-media'
     with tempfile.TemporaryDirectory(dir=slot) as tmp:
         prepared = stage(Path(tmp), source, ref, manifest)

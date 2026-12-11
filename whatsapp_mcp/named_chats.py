@@ -16,7 +16,8 @@ import voice_transcription
 import legacy_permissions
 import read_requests
 import chat_permissions
-from accounts import SLOTS
+
+from runtime_config import worker_uid
 from cloud_catalog import AccountEndpoint, all_chats_binding
 
 RANK = 'rank_outgoing_chats'
@@ -125,7 +126,7 @@ def alias_for_chat(token, ref, generation, jid):
 def bind(endpoint, profile, approvals, workers=None):
     accounts, ref = approvals.accounts, endpoint.ref
     bound_generation = accounts.generation(ref)
-    uid = 63000 + SLOTS.index(ref)
+    uid = worker_uid(ref)
     with closing(accounts.connect()) as db, db:
         read_requests.tables(db)
         legacy_permissions.initialize(db)

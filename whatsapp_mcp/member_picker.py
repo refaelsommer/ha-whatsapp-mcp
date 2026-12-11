@@ -8,14 +8,14 @@ import re
 import subprocess
 import sys
 
-from accounts import SLOTS
+from runtime_config import worker_uid
 
 PERSON = re.compile(r'[0-9]+@(?:s\.whatsapp\.net|lid)')
 GROUP = re.compile(r'[0-9]+(?:-[0-9]+)?@g\.us')
 
 
 def archive(server, ref, **args):
-    uid = 63000 + SLOTS.index(ref)
+    uid = worker_uid(ref)
     cmd = [sys.executable,'-I',str(Path(__file__).with_name('named_archive.py').resolve())]
     result = subprocess.run(cmd, cwd=server.workers.storage/ref, user=uid, group=uid, extra_groups=[],
                             capture_output=True, input=json.dumps(args), text=True, timeout=8, check=True)

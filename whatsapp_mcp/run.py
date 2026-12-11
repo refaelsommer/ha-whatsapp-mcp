@@ -15,7 +15,7 @@ from scoped_endpoint import configured_catalog
 from dashboard import Dashboard
 from services_provider import ServicesProvider
 from runtime_config import (DASHBOARD_PORT, SHARED_MCP_PORT, CODEX_MCP_PORT, GROK_MCP_PORT,
-                            POLICY_REFRESH_SECONDS, WORKER_POLL_SECONDS)
+                            POLICY_REFRESH_SECONDS, WORKER_POLL_SECONDS, worker_uid)
 from tunnel import Tunnel
 
 
@@ -200,7 +200,7 @@ def main():
             profile = workers.approvals.profile('person-a')
             import sys
             identity = subprocess.run([sys.executable,'-I',str(Path(__file__).with_name('worker_entry.py').resolve()),'--paired-self'],
-                                      cwd=storage/'person-a',user=63000,group=63000,extra_groups=[],
+                                      cwd=storage/'person-a',user=worker_uid('person-a'),group=worker_uid('person-a'),extra_groups=[],
                                       capture_output=True,text=True,timeout=8)
             chat = identity.stdout.strip() if identity.returncode == 0 else None
             if chat and invocation_routes(profile).get(chat,{}).get('automation') == KEY:

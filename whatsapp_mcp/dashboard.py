@@ -14,6 +14,7 @@ from http.client import HTTPException
 from worker_http import WorkerConnection
 
 from concurrent.futures import ThreadPoolExecutor
+from action_history import ActionHistoryRepository
 from accounts import SLOTS
 import member_picker
 import booking_review
@@ -46,9 +47,6 @@ def account_health(ref, worker):
     finally:
         conn.close()
 
-
-
-from action_history import ActionHistoryRepository
 
 
 class Dashboard(ThreadingHTTPServer):

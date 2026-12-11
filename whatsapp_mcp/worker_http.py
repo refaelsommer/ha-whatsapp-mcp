@@ -5,7 +5,7 @@ import socket
 import struct
 import time
 
-from accounts import SLOTS
+from runtime_config import worker_port, worker_uid
 
 
 def socket_address(address):
@@ -16,9 +16,8 @@ def socket_address(address):
 
 class WorkerConnection(HTTPConnection):
     def __init__(self, ref, timeout):
-        index = SLOTS.index(ref)
-        super().__init__('127.0.0.1', 18100 + index, timeout=timeout)
-        self.uid = 63000 + index
+        super().__init__('127.0.0.1', worker_port(ref), timeout=timeout)
+        self.uid = worker_uid(ref)
 
     def connect(self):
         super().connect()

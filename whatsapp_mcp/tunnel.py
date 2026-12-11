@@ -3,7 +3,7 @@ import re
 import subprocess
 import time
 
-from runtime_config import SHARED_MCP_PORT
+from runtime_config import SHARED_MCP_PORT, TUNNEL_UID
 
 
 class Tunnel:
@@ -43,8 +43,8 @@ class Tunnel:
         if now < self.retry_at:
             return
         try:
-            self.process = subprocess.Popen(self.argv, env=self.env, cwd='/tmp', user=62999,
-                group=62999, extra_groups=[], umask=0o077, stdin=subprocess.DEVNULL,
+            self.process = subprocess.Popen(self.argv, env=self.env, cwd='/tmp', user=TUNNEL_UID,
+                group=TUNNEL_UID, extra_groups=[], umask=0o077, stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             self.started = now
         except OSError:

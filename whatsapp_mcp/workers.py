@@ -12,6 +12,7 @@ import sys
 import time
 
 from accounts import SLOTS
+from runtime_config import worker_port, worker_uid
 from worker_policy import provision
 from worker_signals import SignalPublisher
 from worker_media import launch as launch_media
@@ -50,12 +51,11 @@ class Workers:
         self.failures = {}
 
     def _start(self, ref):
-        index = SLOTS.index(ref)
-        uid = 63000 + index
+        uid = worker_uid(ref)
         store = self.storage / ref
         store.mkdir(mode=0o700, exist_ok=True)
         os.chown(store, uid, uid)
-        port = 18100 + index
+        port = worker_port(ref)
         token = secrets.token_urlsafe(48)
         # The process starts inside its own private cwd. Its UID cannot traverse
         # the parent registry or a sibling's cwd. No HA or tunnel secrets inherited.
@@ -127,7 +127,7 @@ class Workers:
         path = path or self.storage.parent / 'account-config' / ref / 'reaction-observation.json'
         if path.parent.is_dir():
             self.reaction_snapshots[ref] = publish(self.accounts, ref, path,
-                63000 + SLOTS.index(ref), self.reaction_snapshots.get(ref) if path.exists() else None)
+                worker_uid(ref), self.reaction_snapshots.get(ref) if path.exists() else None)
 
     @staticmethod
     def _stop_media(child):
@@ -154,7 +154,7 @@ class Workers:
             self.running.pop(ref, None)
             if unpaired:
                 store = self.storage / ref
-                uid = 63000 + SLOTS.index(ref)
+                uid = worker_uid(ref)
                 if store.exists():
                     script = Path(__file__).resolve().with_name('worker_entry.py')
                     result = subprocess.run([sys.executable, '-I', str(script), '--check-unpaired'],
@@ -193,7 +193,7 @@ class Workers:
     def refresh_invocation_reactions(self, ref):
         path = self.storage.parent / 'account-config' / ref / 'invocation-reactions.json'
         self.trigger_snapshots[ref] = self.signal_lists.publish_reactions(
-            ref, path, 63000 + SLOTS.index(ref), self.trigger_snapshots.get(ref))
+            ref, path, worker_uid(ref), self.trigger_snapshots.get(ref))
         return path
 
     def reconcile(self):

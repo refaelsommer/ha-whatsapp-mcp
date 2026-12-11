@@ -73,6 +73,7 @@ def prepare_worker(root, reference, digest, device):
     """Copy a staged database to a vacant reserved slot without registering it."""
     import json
     from accounts import Accounts, SLOTS
+    from runtime_config import worker_uid
 
     if reference not in SLOTS[:2]:
         raise ValueError('Expected a reserved migration slot')
@@ -87,7 +88,7 @@ def prepare_worker(root, reference, digest, device):
     source = root / 'session-staging' / reference / 'whatsapp.db'
     try:
         destination = stage_session(source, storage, reference, digest, device)
-        uid = 63000 + SLOTS.index(reference)
+        uid = worker_uid(reference)
         os.chown(destination, uid, uid)
         fd = os.open(target, os.O_DIRECTORY | os.O_NOFOLLOW)
         try:

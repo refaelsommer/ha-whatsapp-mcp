@@ -1,13 +1,14 @@
-from member_policy import FLAT, SCOPE, defaults
 """Persistent account registry for the single-app candidate."""
 from contextlib import closing
 from pathlib import Path
 import sqlite3
 import secrets
 
+from member_policy import FLAT, SCOPE, defaults
+from runtime_config import SLOTS
+
 MEMBER_REQUEST_TTL = 600
 
-SLOTS = tuple('person-' + key for key in 'abcdefghij')
 
 
 class Accounts:

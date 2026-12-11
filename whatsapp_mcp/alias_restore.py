@@ -55,6 +55,7 @@ def stage_aliases(source, staging, reference, manifest):
 
 def prepare_aliases(root, reference, manifest):
     from accounts import Accounts, SLOTS
+    from runtime_config import worker_uid
 
     if reference not in SLOTS[:2] or manifest.get('reference') != reference:
         raise ValueError('Expected matching migration slot')
@@ -71,7 +72,7 @@ def prepare_aliases(root, reference, manifest):
     slot.mkdir(mode=0o700, exist_ok=True)
     if slot.is_symlink() or slot.stat().st_mode & 0o027:
         raise ValueError('Unsafe account directory')
-    uid = 63000 + SLOTS.index(reference)
+    uid = worker_uid(reference)
     with tempfile.TemporaryDirectory(dir=config) as scratch:
         verified = stage_aliases(source, scratch, reference, manifest)
         os.chown(verified, uid, uid)

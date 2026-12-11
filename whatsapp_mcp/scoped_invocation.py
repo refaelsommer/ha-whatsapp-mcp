@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 
-from accounts import SLOTS
+from runtime_config import worker_uid
 from worker_policy import invocation_routes
 from automation_library import FENCE, OBJECT, REVISION, fenced_action, invocation_action_key, tool, validate
 from cloud_catalog import AccountEndpoint
@@ -105,7 +105,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                                                             reaction_key=profile.get('notice_edit_key')))
     if providers is not None:
         providers[ref] = session.provider
-    uid = 63000 + SLOTS.index(ref)
+    uid = worker_uid(ref)
     names = profile['signal']['invocation_names'].split(',')
 
     def archive_query(request):

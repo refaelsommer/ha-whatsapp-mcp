@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 from cloud_catalog import AccountEndpoint
 from worker_http import WorkerConnection
 from accounts import SLOTS
+from runtime_config import worker_port
 
 
 def audio_document_response(result):
@@ -190,7 +191,7 @@ def configured_catalog(routes, profiles=None, approvals=None, library=None, sign
             if ref not in SLOTS or ref not in (profiles or {}):
                 raise ValueError('Native route requires an account policy')
             client = NativeScopedClient(ref, profiles[ref]['token'])
-            address = '127.0.0.1', 18100 + SLOTS.index(ref)
+            address = '127.0.0.1', worker_port(ref)
         if address in addresses or client.token in tokens:
             raise ValueError('Overlapping account bindings')
         addresses.add(address)

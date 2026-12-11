@@ -11,6 +11,7 @@ import stat
 import sys
 
 from accounts import Accounts, SLOTS
+from runtime_config import worker_uid
 
 
 def verify_file(path, digest, uid):
@@ -50,7 +51,7 @@ def register(root, ref, name, manifest):
             return
         if row:
             raise ValueError('Slot already occupied')
-        uid = 63000 + SLOTS.index(ref)
+        uid = worker_uid(ref)
         directory = root / 'workers' / ref
         if {path.name for path in directory.iterdir()} != {'whatsapp.db'}:
             raise ValueError('Expected only an offline database')

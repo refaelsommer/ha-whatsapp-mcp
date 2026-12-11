@@ -23,6 +23,24 @@ class AttachmentPolicy(unittest.TestCase):
         self.assertEqual(grants, [self.source, dict(self.source,tool='get_media',arguments=dict(chat_jid=['two']))])
         self.assertEqual(json.loads(self.profile['policy'])['grants'], [self.source])
 
+    def test_attachment_window_compares_absolute_times_and_includes_its_upper_bound(self):
+        source = dict(self.source, starts_at='2026-12-06T09:00:00Z', expires_at='2026-12-06T10:01:00Z')
+        profile = dict(policy=json.dumps(dict(grants=[source])))
+        fixture = dict(chat_jid='one', message_id='receipt', starts_at='2026-12-06T11:00:00+02:00',
+                       expires_at='2026-12-06T10:00:00Z')
+        compiled = json.loads(attachment_policy(dict(profile, attachment_fixture=fixture)))
+        self.assertEqual(compiled['grants'][-1]['expires_at'], fixture['expires_at'])
+        for change in (dict(expires_at='2026-12-06T10:00:00.001Z'),
+                       dict(expires_at=fixture['starts_at']),
+                       dict(starts_at='2026-12-06T08:59:59Z', expires_at='2026-12-06T09:02:00Z'),
+                       dict(starts_at='2026-12-06T09:00:00')):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                attachment_policy(dict(profile, attachment_fixture=dict(fixture, **change)))
+        # An incomplete parent policy must fail through the normal validation error.
+        broken = dict(policy=json.dumps(dict(grants=[dict(source, starts_at=None)])))
+        with self.assertRaises(ValueError):
+            attachment_policy(dict(broken, attachment_fixture=fixture))
+
     def test_single_fixture(self):
         self.source.update(starts_at='2026-12-06T00:00:00Z', expires_at='2026-12-07T00:00:00Z')
         profile = dict(policy=json.dumps(dict(grants=[self.source])))

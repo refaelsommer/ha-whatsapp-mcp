@@ -9,6 +9,30 @@ from accounts import SLOTS
 from worker_signals import validate_signal
 
 
+MAX_FIXTURE_WINDOW = timedelta(hours=1)
+
+
+def _timestamp(value):
+    if not isinstance(value, str):
+        raise ValueError('Expected a timestamp string')
+    stamp = datetime.fromisoformat(value.replace('Z', '+00:00'))
+    if stamp.utcoffset() is None:
+        raise ValueError('Expected a timezone-aware timestamp')
+    return stamp
+
+
+def _require_fixture_window(fixture, error, parent=None):
+    try:
+        start = _timestamp(fixture['starts_at'])
+        end = _timestamp(fixture['expires_at'])
+        within_parent = (parent is None or
+                         _timestamp(parent['starts_at']) <= start < end <= _timestamp(parent['expires_at']))
+    except (KeyError, ValueError) as exc:
+        raise ValueError(error) from exc
+    if not within_parent or end <= start or end - start > MAX_FIXTURE_WINDOW:
+        raise ValueError(error)
+
+
 def parse_profiles(raw):
     def unique(pairs):
         result = dict(pairs)
@@ -108,17 +132,9 @@ def attachment_policy(profile):
     arguments = {'chat_jid': list(chats)}
     start, end = source['starts_at'], source['expires_at']
     if fixture:
-        def parse_time(value):
-            stamp = datetime.fromisoformat(value.replace('Z', '+00:00'))
-            if stamp.utcoffset() is None:
-                raise ValueError('Attachment fixture requires timezone-aware timestamps')
-            return stamp
         if self_only and not re.fullmatch(r'[0-9]+@s\.whatsapp\.net', fixture['chat_jid']):
             raise ValueError('Expected a canonical self-chat identity')
-        begin, finish = map(parse_time, (fixture['starts_at'], fixture['expires_at']))
-        if not (parse_time(start) <= begin < finish <= parse_time(end)
-                and finish - begin <= timedelta(hours=1)):
-            raise ValueError('Attachment fixture exceeds authorized window')
+        _require_fixture_window(fixture, 'Attachment fixture exceeds authorized window', source)
         start, end = fixture['starts_at'], fixture['expires_at']
         arguments['message_id'] = message_ids
     grants.append({'tool': 'get_media', 'starts_at': start, 'expires_at': end,
@@ -207,11 +223,7 @@ def native_policy(profile):
                         raise ValueError('Invalid approved location coordinates')
                 if not isinstance(fixture['address'], str) or len(fixture['address']) > 512:
                     raise ValueError('Invalid approved address')
-            if not all(isinstance(fixture[k], str) for k in ('starts_at','expires_at')):
-                raise ValueError('Expected a bounded send window')
-            start, end = [datetime.fromisoformat(fixture[k].replace('Z','+00:00')) for k in ('starts_at','expires_at')]
-            if start.utcoffset() is None or end.utcoffset() is None or not timedelta(0) < end-start <= timedelta(hours=1):
-                raise ValueError('Expected a bounded send window')
+            _require_fixture_window(fixture, 'Expected a bounded send window')
             manifest['grants'].append(dict(tool=tool, argument_scope='constrained',
                     starts_at=fixture['starts_at'], expires_at=fixture['expires_at'],
                     arguments={field: [fixture[field]] for field in sorted(fields)}))
@@ -278,8 +290,8 @@ def native_policy(profile):
                     raise ValueError('Expected explicit sender scope')
                 if len(arguments['since']) != 1 or len(arguments['until']) != 1:
                     raise ValueError('Expected one exact archive window')
-                stamps = [datetime.fromisoformat(arguments[k][0].replace('Z', '+00:00')) for k in ('since', 'until')]
-                if any(t.utcoffset() is None for t in stamps) or stamps[0] >= stamps[1]:
+                stamps = [_timestamp(arguments[k][0]) for k in ('since', 'until')]
+                if stamps[0] >= stamps[1]:
                     raise ValueError('Invalid archive time window')
             manifest['grants'].append(dict(sources[0], tool=tool, arguments=arguments))
         raw = json.dumps(manifest, separators=(',', ':'))
@@ -327,11 +339,7 @@ def native_policy(profile):
                 or not all(isinstance(v, str) and v.strip() for v in fixture.values())
                 or fixture['chat_jid'] not in profile.get('send_recipients', [])):
             raise ValueError('Expected an exact approved reaction recipient, message and nonempty emoji')
-        begin, end = (datetime.fromisoformat(fixture[key].replace('Z', '+00:00'))
-                      for key in ('starts_at', 'expires_at'))
-        if (begin.utcoffset() is None or end.utcoffset() is None
-                or not timedelta(0) < end - begin <= timedelta(hours=1)):
-            raise ValueError('Expected a bounded reaction write window')
+        _require_fixture_window(fixture, 'Expected a bounded reaction write window')
         manifest = json.loads(raw)
         if any(g['tool'] == 'react' for g in manifest['grants']):
             raise ValueError('Conflicting reaction write grant')
@@ -381,15 +389,7 @@ def native_policy(profile):
             or fixture['chat_jid'] not in send[0].get('arguments',{}).get('recipient',[])
             or any(g['tool']=='edit_transfer_notice' for g in manifest['grants'])):
         raise ValueError('Notice fixture requires an existing exact send grant')
-    def stamp(text):
-        value = datetime.fromisoformat(text.replace('Z','+00:00'))
-        if value.utcoffset() is None:
-            raise ValueError('Expected timezone-aware notice window')
-        return value
-    start,end = stamp(fixture['starts_at']),stamp(fixture['expires_at'])
-    if not (stamp(send[0]['starts_at'])<=start<end<=stamp(send[0]['expires_at'])
-            and end-start<=timedelta(hours=1)):
-        raise ValueError('Notice test exceeds authorized window')
+    _require_fixture_window(fixture, 'Notice test exceeds authorized window', send[0])
     manifest['grants'].append(dict(tool='edit_transfer_notice',argument_scope='constrained',
                                    starts_at=fixture['starts_at'],expires_at=fixture['expires_at'],
                                    arguments=dict(chat_jid=[fixture['chat_jid']],reply_to=[fixture['reply_to']])))

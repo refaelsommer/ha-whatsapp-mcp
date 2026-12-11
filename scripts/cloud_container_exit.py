@@ -6,6 +6,7 @@ container/run/image to the HA component. No socket access or credentials here.
 import calendar
 from datetime import datetime
 import re
+from cloud_collection_clock import COLLECTION_WINDOW_NS, MAX_TIMESTAMP_NS, NANOSECONDS_PER_SECOND
 from cloud_image_observation import _document
 from cloud_artifact_check import COMPONENTS
 
@@ -18,7 +19,7 @@ def _timestamp(value):
     match=re.fullmatch(r'(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?Z',value)
     if match is None:raise ValueError()
     seconds=calendar.timegm(datetime.strptime(match[1],'%Y-%m-%dT%H:%M:%S').timetuple())
-    result=seconds*1_000_000_000+int((match[2] or '').ljust(9,'0'))
+    result=seconds*NANOSECONDS_PER_SECOND+int((match[2] or '').ljust(9,'0'))
     if result<=0:raise ValueError()
     return result
 
@@ -37,8 +38,8 @@ def observe_container_exit(raw,*,component,container_id,container_name,image_id,
                 or re.fullmatch(r'/[A-Za-z0-9][A-Za-z0-9_.-]{0,127}',container_name) is None
                 or type(image_id) is not str or re.fullmatch(r'sha256:[a-f0-9]{64}',image_id) is None
                 or type(observed_at_ns) is not int or type(now_ns) is not int
-                or not 0<observed_at_ns<=now_ns<=253402300799999999999
-                or now_ns-observed_at_ns>30_000_000_000):raise ValueError()
+                or not 0<observed_at_ns<=now_ns<=MAX_TIMESTAMP_NS
+                or now_ns-observed_at_ns>COLLECTION_WINDOW_NS):raise ValueError()
         container=_document(raw)
         if (container.get('Id')!=container_id or container.get('Name')!=container_name
                 or container.get('Image')!=image_id):raise ValueError()

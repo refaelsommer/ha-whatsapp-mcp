@@ -24,6 +24,8 @@ The maintenance client, server, participant config and account observation proto
 
 The optional local media client and its guide were reviewed together. Its 16 MiB legacy inline limit belongs to that adapter. The current hosted connector uses a separate transport limit. The four existing client tests passed. Production, offline candidate and rollback add-ons have independent Docker build contexts and version histories. Identical copies of Drive and legacy notifier modules in those contexts cannot be replaced by imports from a sibling checkout.
 
+The running-image and stopped-container collectors now use the same injected clock for their 30-second observation window, monotonic progression and UTC nanosecond bounds. A pass over duplicate Python function bodies identified this repeated clock and separate copies across the independent rollback/candidate build contexts. The running/stopped collection, exit, CLI, installation inspection, rollout review and operator package fixtures pass locally.
+
 ## Dashboard and worker boundary
 
 `WorkerSessions` owns the dashboard's account health and pairing reads. The startup service provider injects it into the dashboard. Health and QR requests retain the account-bound UID check in `WorkerConnection`, separate timeouts and bounded reads. A dashboard route fixture verifies the credential and worker selection, image content type, upstream failure responses and connection cleanup. The add-on Dockerfile has one explicit list of files for its Python entry point.
@@ -67,8 +69,8 @@ At maintenance commit `e672243`, all 488 tracked Python files compiled and the s
 | Area | Completed in branch | Remaining |
 | --- | --- | --- |
 | Startup and network | Shared account service construction, dashboard and connector listener ports, policy refresh and worker polling intervals, stable worker slot-to-UID/port mapping; corrected a function-local import that could break transient-error handling; lifecycle now closes bound sockets and stops started servers on late startup failures | Remaining worker/transport configurations and isolated subprocess shutdown |
-| Dashboard | Shared segmented navigation and search controls; action-history entry model, repository and searchable view model for both responders | Remaining route handlers, form/confirmation controls, models and view models, render parity in English and Hebrew |
-| Storage and domain services | Transcription cache extracted from the decoder; damaged entries load again via the normal authorized API. Whisper network client separated from decoding and storage. | SQL ownership, schema upgrades, concurrency, cache boundaries, permission and journal behavior |
+| Dashboard | Shared segmented navigation and search controls; action-history entry model, repository and searchable view model for both responders | Remaining account and permission route handlers and form/confirmation controls. Shared layout and member and backup lists have bilingual render comparisons |
+| Storage and domain services | Transcription cache extracted from the decoder; damaged entries load again via the normal authorized API. Whisper network client separated from decoding and storage. | Remaining permission and journal writes, outbox concurrency and worker-specific policies. Registry migration, staged restore, backup/history and chat snapshot reads have dedicated coverage |
 | Workers, candidates, operator scripts, legacy apps, clients | Tracked-file inventory, optional local client, private maintenance/observation decoder and packaging boundaries | Review remaining components; retain historical deployment and rollback contracts |
 | Documentation and tests | This review record and reference-project survey | Review remaining architecture documents, test helpers and CI workflows; record verified behavior by component |
 

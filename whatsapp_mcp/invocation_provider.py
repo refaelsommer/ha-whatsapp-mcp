@@ -8,7 +8,7 @@ import time
 MESSAGE_ID = re.compile(r'[A-Za-z0-9_-]{1,128}')
 
 
-READY_REACTION_GAP_SECONDS = 0.1
+READY_REACTION_GAP_SECONDS = 0.05
 
 
 def mark_reply_ready(provider, chat, source_id):

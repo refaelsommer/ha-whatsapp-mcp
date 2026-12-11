@@ -19,7 +19,7 @@ from action_history import ActionHistoryRepository
 from accounts import SLOTS
 from dashboard_controls import page_heading
 import account_overview
-import account_settings_views
+import account_detail
 import member_picker
 import booking_review
 import queue_views
@@ -248,71 +248,25 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             return self.delete_page(ref, 'review', mode, ticket)
         if path.startswith('/setup/'):
             ref = path.removeprefix('/setup/')
-            identity = self.server.accounts.dashboard_identity(ref)
-            if ref not in SLOTS or identity is None:
+            model = account_detail.AccountDetail.load(self.server.accounts, self.server.worker_sessions,
+                getattr(self.server, 'signal_lists', None), ref, self.params.get('list'))
+            if model is None:
                 return self.reply(404, 'Unknown account')
-            name, generation = identity
-            state = self.server.worker_sessions.health(ref)
-            refresh = '<meta http-equiv="refresh" content="5">'
-            if state == 'Logged in':
-                refresh = ''
-                content = f'<p>{tr("This account is linked.")}</p>'
-            elif state == 'Awaiting QR scan':
-                content = (f'<p>{tr("On your phone, open WhatsApp → Linked devices → Link a device.")}</p>'
-                           f'<img class="qr" src="../pair/{ref}" alt="WhatsApp pairing QR code">')
-            elif state == 'Signed out':
-                content = f'<p>{tr("WhatsApp has ended the pairing session.")}</p>'
-            else:
-                content = f'<p>{tr("Waiting for WhatsApp. This page checks again automatically.")}</p>'
-            lists = getattr(self.server, 'signal_lists', None)
-            choices = {'names':'Invocation Names','reactions':'Invocation reactions','chats':'Verified WhatsApp chat IDs'} if lists and ref in lists.base else {}
-            choices['permissions'] = 'Chat permissions'
-            choices['users'] = 'Authorized Users'
-            selected = self.params.get('list')
-            if selected not in choices:
-                selected = next(iter(choices))
-            tabs = views.segmented_links((f'?list={key}', tr(label), key == selected)
-                                         for key,label in choices.items())
-            content += f'<nav class="segments account-tabs" aria-label="{tr("Settings")}">{tabs}</nav>'
-            if selected == 'users':
-                pending = self.params.get('view','pending') != 'approved'
-                nav = views.segmented_links((f'?list=users&view={view}', tr(title), active)
-                                            for view,title,active in [('pending','Pending',pending),('approved','Approved',not pending)])
-                cards = views.authorized_rows(self.server,tr,ref,pending)
-                with closing(self.server.accounts.connect()) as db:
-                    from assignments import RESPONDER, effective_owner
-                    owner = effective_owner(db,RESPONDER,assignments.default_responder(db))
-                status = ''
-                if owner not in self.server.member_wake_bots:
-                    notice = tr('Member replies are awaiting a dedicated responder connection.')
-                    status = f'<p class="note" role="status">{notice} <bdi>{"GrokBot" if owner=="grok" else "Dot"}</bdi></p>'
-                elif not self.server.member_review_configured:
-                    status = f'<p class="note" role="status">{tr("Free-text member replies are awaiting policy review setup.")}</p>'
-                content += f'<section class="panel"><h2>{tr("Authorized Users")}</h2>{status}{member_picker.picker(self.server,ref,self.params,tr)}<nav class="segments">{nav}</nav>'+(''.join(cards) or f'<p>{tr("No matches.")}</p>')+'</section>'
-            elif selected == 'permissions':
-                if state == 'Logged in':
-                    targets = self.server.accounts.permission_targets(ref, generation)
-                    content += account_settings_views.permissions_panel(ref, name, targets, self.server.form_token, tr)
-                content += chat_permission_views.account_controls(self.server, ref, name, generation, tr)
-                content += chat_permission_views.panel(self.server,tr,self.params.get('view'),'?list=permissions&amp;',self.params.get('q',''),account_ref=ref)
-            else:
-                rows = lists.saved_values(ref, generation, selected)
-                if rows is None:
-                    return self.reply(404, 'Account changed')
-                content += account_settings_views.signal_panel(ref, name, selected, generation, rows,
-                                                              self.params, self.server.form_token, tr)
-            if self.server.workers.removable(ref):
-                content += (f'<section class="panel danger"><h2>{tr("Danger zone")}</h2><a href="../delete/{ref}">{tr("Delete account")}</a>'
-                            f'<p>{tr("Permanently remove this account and its local data from this app.")}</p></section>')
-            return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">{refresh}
-<title>{escape(name)} · WhatsApp accounts</title>{THEME}<main class="account-detail">
-{page_heading(name)}<p class="ref">{ref} · {tr(state)}</p>{content}</main></html>''')
+            page = account_detail.page(self.server, model, self.params, tr, THEME)
+            if page is None or self.server.accounts.dashboard_identity(ref) != (model.name, model.generation):
+                return self.reply(409, 'Account changed')
+            return self.reply(200, page)
         prefix = '/pair/'
         ref = path[len(prefix):] if path.startswith(prefix) else None
-        if ref not in SLOTS or ref not in dict(self.server.accounts.list()):
+        identity = self.server.accounts.dashboard_identity(ref) if ref in SLOTS else None
+        if identity is None:
             return self.reply(404, 'Unknown account')
+        expected = parse_qs(self.path.partition('?')[2], keep_blank_values=True).get('generation')
+        if expected is not None and expected != [identity[1]]:
+            return self.reply(409, 'Account changed')
         result = self.server.worker_sessions.pairing_qr(ref)
+        if self.server.accounts.dashboard_identity(ref) != identity:
+            return self.reply(409, 'Account changed')
         return self.reply(result.status, result.body, result.content_type)
 
     def valid_form_token(self, value):

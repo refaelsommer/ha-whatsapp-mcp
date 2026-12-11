@@ -170,7 +170,8 @@ class Accounts:
 
     def dashboard_identity(self, ref):
         with closing(self.connect()) as db:
-            return db.execute('SELECT name,request_key FROM accounts WHERE ref=?', (ref,)).fetchone()
+            return db.execute('SELECT name,request_key FROM accounts WHERE ref=? '
+                              'AND ref NOT IN (SELECT ref FROM deleting)', (ref,)).fetchone()
 
     def set_permission(self, ref, target, generation, target_generation, role):
         if ref == target or role not in ('none','read','write','read_all','write_all'):

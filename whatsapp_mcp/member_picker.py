@@ -61,11 +61,10 @@ def policy_fields(topics, tr, rules=()):
     return hidden('topics',FLAT)+editor(([topics] if topics and topics!=SCOPE else [])+list(rules),tr)
 
 
-def picker(server,ref,params,tr):
+def picker(server,ref,generation,params,tr):
     link = '<a class="open" href="?list=users&amp;add=1">＋ '+tr('Add')+'</a>'
     from member_policy import defaults
     from rule_controls import editor, hidden, popup
-    generation = server.accounts.generation(ref)
     with closing(server.accounts.connect()) as db:
         rev,items = defaults(db,generation)
     fields = ''.join(hidden(k,v) for k,v in dict(account=ref,generation=generation,default_revision=rev,token=server.form_token).items())
@@ -91,7 +90,6 @@ def picker(server,ref,params,tr):
                     content += '<p>'+tr('No matches.')+'</p>'
         else:
             label,members = roster(server,ref,chat)
-            generation = server.accounts.generation(ref)
             with closing(server.accounts.connect()) as db:
                 topics,revision = db.execute('SELECT topics,revision FROM invocation_topics WHERE generation=? AND chat=?',
                                              (generation,chat)).fetchone() or ('',0)

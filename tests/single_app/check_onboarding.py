@@ -58,6 +58,29 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert 'Test &amp; phone' in page
                 assert ('../pair/person-c' in page) == (state == 'Awaiting QR scan')
                 assert ('http-equiv="refresh"' in page) == (state != 'Logged in')
+        # Reusing a slot while the worker is queried must not mix two accounts on one page.
+        changing = registry.add('Old label', 'old-generation')
+        def replace_slot(ref):
+            assert ref == changing
+            registry.begin_delete(ref, 'old-generation')
+            registry.finish_delete(ref)
+            assert registry.add('Replacement label', 'new-generation') == ref
+            return 'Logged in'
+        with patch.object(server.worker_sessions, 'health', side_effect=replace_slot):
+            code, _, page = request('GET', f'/setup/{changing}?list=users')
+            assert code == 409 and 'new-generation' not in page, (code, 'mixed account page')
+        with patch.object(server.worker_sessions, 'pairing_qr') as pairing:
+            for query in ('generation=old-generation', 'generation=', 'generation=new-generation&generation=old-generation'):
+                assert request('GET', f'/pair/{changing}?{query}')[0] == 409
+            pairing.assert_not_called()
+            from worker_sessions import PairingResponse
+            def retire_during_qr(ref):
+                registry.begin_delete(ref, 'new-generation')
+                return PairingResponse(200, b'discarded image', 'image/png')
+            pairing.side_effect = retire_during_qr
+            assert request('GET', f'/pair/{changing}?generation=new-generation')[::2] == (409, 'Account changed')
+        assert request('GET', f'/setup/{changing}')[0] == 404
+        registry.finish_delete(changing)
         # Exercise the real dashboard routes with an injected worker transport.
         assert request('GET', '/pair/person-c')[0] == 503
         child = MagicMock()

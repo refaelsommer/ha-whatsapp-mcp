@@ -20,6 +20,12 @@ DishApp's Flutter MVVM guide assigns presentation state to view models and persi
 
 In this Python app, construct shared services once at startup and pass dependencies to their consumers. Keep HTTP authentication and transport in adapters, SQLite reads and transactions in storage modules, presentation decisions in view models, and HTML in views and controls. Reuse the existing account registry and transcription cache. Add caches only for demonstrated repeated reads with a defined lifetime, invalidation rule and scope. Read grants, leases and journal state from their authoritative sources. Keep protocol field names and intrinsically meaningful numbers readable. Give repeated policy limits, ports and timings names at their owning boundary.
 
+## Account detail and pairing
+
+The account detail model selects the account generation, worker state, available tabs and current tab. Its view composes the session, permissions, member and signal panels. The ingress handler checks the account identity again before returning the assembled page. A fixture replaced the account while worker health was being read and reproduced an HTTP 200 with the old account heading and a form for its replacement. The changed account now returns HTTP 409. Accounts already being removed return HTTP 404.
+
+Pairing pages identify the account generation in the QR image URL. The route checks the generation before reading the worker and checks identity again before sending the image. The existing account-only URL still reads the current account. Fixtures exercise repeated and stale generation parameters, deletion during the image read and the previous account-only URL. The authorized users screen matched its prior render in English and Hebrew at 320 and 1280 CSS pixels.
+
 ## Verified member-directory behavior
 
 Permission requests, member approvals and bounded archive requests now share the same POST button and hidden-field rendering. The fixtures compared the bilingual lists and member popups at 320 and 1280 px, including pending and approved member operations.
@@ -139,7 +145,7 @@ The maintenance-gate migration, invocation daemon and standby transport fixtures
 | Area | Completed in branch | Remaining |
 | --- | --- | --- |
 | Startup and network | Shared account service construction, dashboard and connector listener ports, policy refresh and worker polling intervals, stable worker slot-to-UID/port mapping; corrected a function-local import that could break transient-error handling; lifecycle now closes bound sockets and stops started servers on late startup failures | Remaining worker/transport configurations and isolated subprocess shutdown |
-| Dashboard | Shared segmented navigation and search controls; account overview and action-history models and views; common permission forms and HTML shell | Remaining account detail and permission route handlers and confirmation controls. The account overview, shared layout, member and backup lists have bilingual render comparisons |
+| Dashboard | Shared segmented navigation and search controls; account overview and action-history models and views; common permission forms and HTML shell | Remaining permission POST handlers and confirmation controls. The account overview, shared layout, member and backup lists have bilingual render comparisons |
 | Storage and domain services | Transcription cache extracted from the decoder; damaged entries load again via the normal authorized API. Whisper network client separated from decoding and storage. | Remaining permission and journal writes, outbox concurrency and worker-specific policies. Registry migration, staged restore, backup/history and chat snapshot reads have dedicated coverage |
 | Workers, candidates, operator scripts, legacy apps, clients | Tracked-file inventory, optional local client, private maintenance/observation decoder and packaging boundaries | Review remaining components; retain historical deployment and rollback contracts |
 | Documentation and tests | This review record and reference-project survey | Review remaining architecture documents, test helpers and CI workflows; record verified behavior by component |

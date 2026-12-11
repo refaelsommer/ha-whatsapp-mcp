@@ -302,6 +302,33 @@ class HostedCatalog(unittest.TestCase):
         with closing(self.accounts.connect()) as db:
             self.assertIsNone(db.execute('SELECT payload FROM invocation_outbox').fetchone()[0])
 
+    def test_reaction_scope_republishes_after_clock_rollback(self):
+        from reaction_scope import publish
+
+        ref = 'person-b'
+        path = self.accounts.root / 'reaction-observation.json'
+        with patch('os.fchown'), patch('reaction_scope.time.time', return_value=1000) as clock:
+            original = publish(self.accounts, ref, path, 63001, None)
+            self.assertTrue(original[0])
+            clock.return_value = 500
+            updated = publish(self.accounts, ref, path, 63001, original)
+        self.assertEqual(updated[2], 500 + (original[2] - 1000))
+        self.assertEqual(json.loads(path.read_text())['expires'], updated[2])
+
+    def test_deleting_account_publishes_empty_invocation_reaction_list(self):
+        from signal_lists import SignalLists
+
+        ref = 'person-a'
+        lists = SignalLists(self.accounts, {ref: {'signal': {}}})
+        path = self.accounts.root / 'invocation-reactions.json'
+        lists.edit(ref, ref, 'reactions', '🔔', True)
+        with patch('os.fchown'):
+            before = lists.publish_reactions(ref, path, 63000, None)
+            self.assertIn('🔔', before)
+            self.accounts.begin_delete(ref, ref)
+            self.assertEqual(lists.publish_reactions(ref, path, 63000, before), {})
+        self.assertEqual(json.loads(path.read_text()), {})
+
     def test_every_qualified_operation(self):
         call = self.invoke
         doc = dict(schema_version=1,name='Fixture',instructions='Respond to fixture.',intended_enabled=True,

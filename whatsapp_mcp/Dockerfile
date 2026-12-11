@@ -24,7 +24,7 @@ COPY accounts.py account_overview.py account_settings_views.py action_history.py
      signal_lists.py slack_signal.py slack_transport.py stage_account.py \
      transcript_cache.py transfer_notice.py tunnel.py upload_progress.py \
      voice_transcription.py whisper_client.py worker_entry.py worker_http.py \
-     worker_media.py worker_policy.py worker_sessions.py worker_signals.py \
+     worker_media.py worker_policy.py worker_sessions.py worker_signals.py worker_snapshots.py \
      workers.py ./
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 ENTRYPOINT ["python3", "/app/single/run.py"]

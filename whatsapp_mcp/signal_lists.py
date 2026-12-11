@@ -3,11 +3,10 @@ from contextlib import closing
 import hashlib
 import json
 import re
-import os
-import tempfile
 import time
 
 from accounts import account_is_current
+from worker_snapshots import publish_worker_snapshot
 
 MAX_SIGNAL_VALUE_CHARS = 128
 MAX_SIGNAL_LIST_ENTRIES = 200
@@ -134,16 +133,8 @@ class SignalLists:
     def publish_reactions(self, ref, path, uid, previous):
         with closing(self.accounts.connect()) as db:
             rows = dict(db.execute("""SELECT value,present FROM signal_edits JOIN accounts USING(ref)
-                WHERE ref=? AND generation=request_key AND kind='reactions' AND present>0""",(ref,)))
+                WHERE ref=? AND generation=request_key AND kind='reactions' AND present>0
+                AND ref NOT IN (SELECT ref FROM deleting)""",(ref,)))
         if rows != previous or not path.exists():
-            with tempfile.NamedTemporaryFile(mode='w', dir=path.parent,delete=False) as out:
-                try:
-                    json.dump(rows,out)
-                    out.flush()
-                    os.fchown(out.fileno(),0,uid)
-                    os.fchmod(out.fileno(),0o440)
-                    os.replace(out.name,path)
-                finally:
-                    from pathlib import Path
-                    Path(out.name).unlink(missing_ok=True)
+            publish_worker_snapshot(path, uid, rows)
         return rows

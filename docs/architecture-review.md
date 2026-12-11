@@ -20,6 +20,8 @@ The account, bell and responder screens now load member approvals from the same 
 
 A static pass over all tracked Python files checked undefined and shadowed names, duplicate keys, illegal control flow and exception-masking returns. Review of a flagged duplicate import in the native signal loop identified two retry-path defects: an empty optional account label produced an invalid marker, and an invalid label could advance a queued wake and stop the publisher. The initial and queued paths now use the same marker formatter; invalid labels skip invocation polling. A disposable-socket regression exercises omitted, invalid and valid labels. Slack HTTP posting is isolated from the durable publisher and account watch registry. This scan supplements the component-by-component review.
 
+The worker's reaction trigger list and observation policy share an atomic JSON publisher. File ownership remains root with read access for only the account's group. Observation reads use one SQLite snapshot for the account generation, deletion state, delegated roles and individual grants. A clock-rollback fixture showed a cached scope surviving past the intended 90 seconds on the adjusted clock. Another fixture found a deleting account could still publish a nonempty trigger list. Both cases now publish corrected snapshots.
+
 ## Operator distribution and local clients
 
 The maintenance client, server, participant config and account observation protocol share one UTF-8 JSON decoder. Each caller still owns its body size, schema and error handling. The decoder rejects duplicate fields at any depth and invalid JSON constants. Both account candidate builders and the gateway builder now use one manifest for shared observation modules. The operator ZIP discovers its dependencies at build time. Local validation covered the packaged operator, both account candidates, the gateway and the four protocol entry points.
@@ -117,6 +119,8 @@ The candidate worker's MCP middleware and direct HTTP download handler now share
 ## Repository-wide checks
 
 At maintenance commit `e672243`, all 488 tracked Python files compiled and the syntax-tree scan found no shadowed top-level definitions or class methods. Relative file targets in standard inline Markdown links outside fenced blocks resolved across all 69 tracked Markdown files. The 11 tracked YAML files parsed, and all 25 JavaScript setup and supervisor adapter tests passed. The full local Python discovery suite ran 1,285 tests with 88 skipped on macOS. A separate scan of 166 local Markdown heading references found a stale direct-client approval link in the legacy media guide. Its corrected target is the historical approval section, with a separate link to current hosted transfer instructions.
+
+At `40f304c` the Go maintenance download and call fixtures passed in the candidate workflow on Linux amd64 and arm64. The full optional PostgreSQL reaction job was disabled for that run. Single-app worker and packaging tests passed at `8eb28ae`, `ea81b07` and `69ba865`, including the two real offline Drive coordinators.
 
 The maintenance-gate migration, invocation daemon and standby transport fixtures now explicitly close their SQLite connections after committing or rolling back. All 50 tests across those three fixture files passed locally. The saved-plan verifier, SQLite integrity reader, media review, resume reader and standby consent reader already close their databases in cleanup blocks.
 

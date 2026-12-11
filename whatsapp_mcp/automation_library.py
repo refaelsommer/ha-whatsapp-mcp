@@ -1,5 +1,5 @@
 """Portable Dot definitions, scoped to the current shared routes and account generations."""
-from invocation_identity import fenced_action, invocation_action_key
+from invocation_identity import UNCERTAIN_LANE_CHILD, fenced_action, invocation_action_key
 from invocation_queue import lane_work_pending, was_emptied
 from invocation_timing import INVOCATION_WINDOW_SECONDS
 from contextlib import closing
@@ -116,7 +116,7 @@ class AutomationLibrary:
                 if found is None:
                     raise ValueError('Fresh invocation source unavailable')
             action_key = invocation_action_key(ref, generation, chat, source_id, source_event)
-            from invocation_queue import UNCERTAIN_LANE_CHILD, use_chat_lanes, head, lane_key
+            from invocation_queue import use_chat_lanes, head, lane_key
             if was_emptied(db, action_key):
                 raise ValueError('Invocation cleared from queue')
             parent = key

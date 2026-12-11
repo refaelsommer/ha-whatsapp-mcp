@@ -4,6 +4,7 @@ from hashlib import sha256
 from html import escape
 from dashboard_controls import hidden_inputs, submit_button
 from dashboard_views import event_time
+from invocation_identity import LANE_CHILD_ACTION
 from invocation_timing import STALE_QUEUE_DISPLAY_SECONDS
 import json
 
@@ -22,8 +23,7 @@ def _rows(db, lane=None, action=None):
         FROM automation_actions a JOIN invocation_lanes l ON l.lane=a.key
         JOIN accounts s ON s.ref=l.account AND s.request_key=l.generation
         JOIN automation_runtime r ON r.key=l.lane {times_join}
-        WHERE a.state IN ('uncertain','reserved') AND length(a.action)=68
-          AND substr(a.action,1,4)='sub.' AND substr(a.action,5) NOT GLOB '*[^0-9a-f]*'
+        WHERE a.state IN ('uncertain','reserved') AND {LANE_CHILD_ACTION}
           AND r.expires<=unixepoch() AND l.account NOT IN (SELECT ref FROM deleting)
           AND (? IS NULL OR l.lane=?) AND (? IS NULL OR a.action=?)
         ORDER BY s.name,l.chat,a.action""", (lane,lane,action,action)).fetchall()

@@ -128,6 +128,92 @@ class ConcurrentRequests(unittest.TestCase):
                 self.assertEqual(db.execute('SELECT state FROM automation_actions').fetchone(),('complete',))
                 self.assertEqual(db.execute('SELECT expires FROM automation_runtime').fetchone(),(0,))
 
+    def test_reset_preserves_child_evidence_and_wakes_next_source(self):
+        from invocation_queue import enqueue, lane_key, reset_queue
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            ref = accounts.add('A', 'gen')
+            library = AutomationLibrary(accounts, [ref])
+            InvocationSession(library, Mock())
+            lane = lane_key('handler', ref, 'gen', 'chat')
+            child = 'sub.' + 'a' * 64
+            with closing(accounts.connect()) as db, db:
+                db.execute('INSERT INTO invocation_lanes VALUES(?,?,?,?,?)', (lane, 'handler', ref, 'gen', 'chat'))
+                db.execute('INSERT INTO automation_runtime(key,epoch,expires) VALUES(?,2,unixepoch()+60)', (lane,))
+                db.execute("INSERT INTO automation_actions VALUES(?,'old','reserved','{}')", (lane,))
+                db.execute("INSERT INTO automation_actions VALUES(?,?,'reserved',?)", (lane, child, '{"job":"fixture"}'))
+                db.execute("INSERT INTO invocation_delivery(action,automation,epoch,state) VALUES('old',?,2,'preparing')", (lane,))
+                enqueue(db, 'handler', ref, 'gen', 'chat', 'old', 'old-ref', 2**31)
+                anchor, = db.execute('SELECT seq FROM invocation_queue').fetchone()
+                enqueue(db, 'handler', ref, 'gen', 'chat', 'new', 'new-ref', 2**31)
+            reset_queue(accounts, anchor, set())
+            self.assertEqual(next_wake(accounts, 'handler', ref, 'gen'), ('chat', 'new-ref'))
+            with closing(accounts.connect()) as db:
+                self.assertEqual(db.execute('SELECT state,evidence FROM automation_actions WHERE key=? AND action=?',
+                                            (lane, child)).fetchone(), ('uncertain', '{"job":"fixture"}'))
+
+    def test_reset_of_an_earlier_epoch_preserves_newer_lane_reservation(self):
+        from invocation_queue import enqueue, lane_key, reset_queue
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            ref = accounts.add('A', 'gen')
+            library = AutomationLibrary(accounts, [ref])
+            InvocationSession(library, Mock())
+            lane = lane_key('handler', ref, 'gen', 'chat')
+            child = 'sub.' + 'b' * 64
+            with closing(accounts.connect()) as db, db:
+                db.execute('INSERT INTO invocation_lanes VALUES(?,?,?,?,?)', (lane, 'handler', ref, 'gen', 'chat'))
+                db.execute("INSERT INTO automation_runtime(key,epoch,owner,expires) VALUES(?,3,'new',2147483648)", (lane,))
+                db.execute("INSERT INTO automation_actions VALUES(?,'old','uncertain','{}')", (lane,))
+                db.execute("INSERT INTO automation_actions VALUES(?,?,'reserved','{}')", (lane, child))
+                db.execute("INSERT INTO invocation_delivery(action,automation,epoch,state) VALUES('old',?,2,'interrupted')", (lane,))
+                enqueue(db, 'handler', ref, 'gen', 'chat', 'old', 'old-ref', 2**31)
+                seq, = db.execute('SELECT seq FROM invocation_queue').fetchone()
+            reset_queue(accounts, seq, set())
+            with closing(accounts.connect()) as db:
+                self.assertEqual(db.execute('SELECT epoch,owner,expires FROM automation_runtime WHERE key=?',
+                                            (lane,)).fetchone(), (3, 'new', 2**31))
+                self.assertEqual(db.execute('SELECT state FROM automation_actions WHERE key=? AND action=?',
+                                            (lane, child)).fetchone(), ('reserved',))
+
+    def test_expired_reserved_global_head_stays_visible_for_reset(self):
+        from invocation_queue import active_queues, enqueue, reset_queue
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            ref = accounts.add('A', 'gen')
+            library = AutomationLibrary(accounts, [ref])
+            InvocationSession(library, Mock())
+            with closing(accounts.connect()) as db, db:
+                enqueue(db, 'handler', ref, 'gen', 'one', 'old', 'old-ref', 1)
+                enqueue(db, 'handler', ref, 'gen', 'two', 'new', 'new-ref', 2**31)
+                db.execute("INSERT INTO automation_actions VALUES('handler','old','uncertain','{}')")
+                db.execute("INSERT INTO invocation_delivery(action,automation,epoch,state) VALUES('old','handler',2,'interrupted')")
+            self.assertIsNone(next_wake(accounts, 'handler', ref, 'gen'))
+            queues = active_queues(accounts)
+            self.assertEqual([row[2] for row in queues], ['one', 'two'])
+            reset_queue(accounts, queues[0][-1], set())
+            self.assertEqual(next_wake(accounts, 'handler', ref, 'gen'), ('two', 'new-ref'))
+
+    def test_other_automation_journal_cannot_claim_or_hide_a_queued_source(self):
+        from invocation_queue import enqueue, queue_cards, resend_trigger, reset_queue
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            ref = accounts.add('A', 'gen')
+            library = AutomationLibrary(accounts, [ref])
+            InvocationSession(library, Mock())
+            with closing(accounts.connect()) as db, db:
+                for action, state in [('first', 'complete'), ('second', 'reserved')]:
+                    enqueue(db, 'handler', ref, 'gen', 'chat', action, action + '-ref', 2**31)
+                    db.execute("INSERT INTO automation_actions VALUES('other',?,?,?)", (action, state, '{}'))
+            card, = queue_cards(accounts)
+            self.assertEqual((card.waiting, card.total), (2, 2))
+            self.assertTrue(resend_trigger(accounts, *card.resend))
+            reset_queue(accounts, card.through, set())
+            self.assertEqual(queue_cards(accounts), [])
+            with closing(accounts.connect()) as db:
+                self.assertEqual(dict(db.execute("SELECT action,state FROM automation_actions WHERE key='other'")),
+                                 {'first': 'complete', 'second': 'reserved'})
+
     def test_dot_handoff_isolates_outstanding_grok_chat(self):
         from invocation_queue import enqueue, lane_key
         with TemporaryDirectory() as root:

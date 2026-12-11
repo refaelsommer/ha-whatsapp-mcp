@@ -1,5 +1,6 @@
 """Verify portable definitions across clients, retries and account replacement."""
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 import json
 from pathlib import Path
 import sys
@@ -82,7 +83,7 @@ class Handoff(unittest.TestCase):
         self.assertEqual(second['revision'],2)
         self.assertEqual(first['instructions_sha256'],second['instructions_sha256'])
         self.assertNotEqual(first['definition_sha256'],second['definition_sha256'])
-        with self.accounts.connect() as db:
+        with closing(self.accounts.connect()) as db, db:
             db.execute('DELETE FROM automation_digests')
         migrated = self.client(self.ref)('automation_revision',key=key)
         self.assertEqual(migrated,dict(second,updated_at=None))
@@ -141,7 +142,6 @@ class Handoff(unittest.TestCase):
             call('automation_save',key=key,revision=1,definition=dict(doc,routes=[dict(account_ref=self.ref)]))
 
     def test_backup_reads_chat_actions_in_one_batch(self):
-        from contextlib import closing
         from hashlib import sha256
         from unittest.mock import patch
 

@@ -5,8 +5,15 @@ import json
 import logging
 from typing import NamedTuple, Optional, Tuple
 
-from invocation_identity import invocation_action_key
+from invocation_identity import LANE_CHILD_ACTION, UNCERTAIN_LANE_CHILD, invocation_action_key
 from invocation_timing import QUEUE_REWAKE_SECONDS
+
+
+# A journal action is unique within its automation. A queue entry can own a
+# record in the original responder journal or its exact per-chat successor.
+_QUEUE_ACTION_MATCH = """a.action=q.action AND a.key IN (q.responder,
+    (SELECT l.lane FROM invocation_lanes l WHERE l.responder=q.responder
+     AND l.account=q.account AND l.generation=q.generation AND l.chat=q.chat))"""
 
 
 def install(db):
@@ -41,10 +48,10 @@ def enqueue(db, responder, account, generation, chat, action, ref, deadline):
     db.execute('DELETE FROM emptied_invocations WHERE deadline < unixepoch()')
     if was_emptied(db, action):
         return
-    db.execute("""INSERT INTO invocation_queue(responder,account,generation,chat,action,event_ref,deadline)
+    db.execute(f"""INSERT INTO invocation_queue AS q(responder,account,generation,chat,action,event_ref,deadline)
         VALUES(?,?,?,?,?,?,?) ON CONFLICT(action) DO UPDATE SET
         event_ref=excluded.event_ref, deadline=excluded.deadline, next_wake=0
-        WHERE NOT EXISTS(SELECT 1 FROM automation_actions WHERE key=excluded.responder AND action=excluded.action)""",
+        WHERE NOT EXISTS(SELECT 1 FROM automation_actions a WHERE {_QUEUE_ACTION_MATCH})""",
         (responder, account, generation, chat, action, ref, deadline))
 
 
@@ -72,12 +79,12 @@ def _grouped_queues(db):
             USING(account,generation,alias) WHERE a.account=q.account AND a.generation=q.generation
             AND a.jid=q.chat AND n.label<>a.alias),q.chat)"""
     return f"""SELECT q.responder,s.name AS account_name,{label} AS chat_name,
-            count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM automation_actions a WHERE a.action=q.action)) AS waiting,
+            count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM automation_actions a WHERE {_QUEUE_ACTION_MATCH})) AS waiting,
             count(*) AS total,max(q.seq) AS through,q.account,q.generation,q.chat,min(q.seq) AS first
         FROM invocation_queue q JOIN accounts s ON s.ref=q.account AND s.request_key=q.generation
         WHERE (q.deadline>=unixepoch() OR EXISTS (SELECT 1 FROM automation_actions a
-            WHERE a.action=q.action AND a.state!='complete'))
-        AND NOT EXISTS (SELECT 1 FROM automation_actions a WHERE a.action=q.action AND a.state='complete')
+            WHERE {_QUEUE_ACTION_MATCH} AND a.state!='complete'))
+        AND NOT EXISTS (SELECT 1 FROM automation_actions a WHERE {_QUEUE_ACTION_MATCH} AND a.state='complete')
         GROUP BY q.responder,q.account,q.generation,q.chat"""
 
 
@@ -100,10 +107,10 @@ def queue_cards(accounts):
             return []
         rows = db.execute(f"""WITH groups AS ({query})
             SELECT g.responder,g.account_name,g.chat_name,g.waiting,g.total,g.through,
-                   head.seq,head.event_ref,head.resend_version FROM groups g
-            LEFT JOIN invocation_queue head ON head.seq=g.first
+                   q.seq,q.event_ref,q.resend_version FROM groups g
+            LEFT JOIN invocation_queue q ON q.seq=g.first
               AND g.account NOT IN (SELECT ref FROM deleting)
-              AND NOT EXISTS (SELECT 1 FROM automation_actions a WHERE a.action=head.action)
+              AND NOT EXISTS (SELECT 1 FROM automation_actions a WHERE {_QUEUE_ACTION_MATCH})
             ORDER BY g.first""")
         return [QueueCard(*row[:6], row[6:] if row[6] is not None else None) for row in rows]
 
@@ -111,14 +118,14 @@ def queue_cards(accounts):
 def _resend_target(db, through):
     # Use the oldest visible row of the displayed chat. An unresolved head
     # keeps later rows behind it. Never substitute a newer arrival.
-    row = db.execute("""SELECT q.seq,q.event_ref,q.resend_version,
-        EXISTS(SELECT 1 FROM automation_actions a WHERE a.action=q.action)
+    row = db.execute(f"""SELECT q.seq,q.event_ref,q.resend_version,
+        EXISTS(SELECT 1 FROM automation_actions a WHERE {_QUEUE_ACTION_MATCH})
         FROM invocation_queue q JOIN invocation_queue anchor USING(responder,account,generation,chat)
         JOIN accounts s ON s.ref=q.account AND s.request_key=q.generation
         WHERE anchor.seq=? AND q.seq<=anchor.seq AND q.account NOT IN (SELECT ref FROM deleting)
         AND (q.deadline>=unixepoch() OR EXISTS(SELECT 1 FROM automation_actions a
-            WHERE a.action=q.action AND a.state!='complete'))
-        AND NOT EXISTS(SELECT 1 FROM automation_actions a WHERE a.action=q.action AND a.state='complete')
+            WHERE {_QUEUE_ACTION_MATCH} AND a.state!='complete'))
+        AND NOT EXISTS(SELECT 1 FROM automation_actions a WHERE {_QUEUE_ACTION_MATCH} AND a.state='complete')
         ORDER BY q.seq LIMIT 1""",(through,)).fetchone()
     return row[:3] if row and not row[3] else None
 
@@ -143,11 +150,11 @@ def empty_queue(accounts, through):
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
         # The sequence identifies the displayed queue and bounds the confirmed snapshot.
-        db.execute("""INSERT OR IGNORE INTO emptied_invocations
+        db.execute(f"""INSERT OR IGNORE INTO emptied_invocations
             SELECT q.action,q.deadline FROM invocation_queue q JOIN invocation_queue anchor
             USING(responder,account,generation,chat)
             WHERE anchor.seq=? AND q.seq<=anchor.seq AND q.deadline>=unixepoch()
-            AND NOT EXISTS (SELECT 1 FROM automation_actions a WHERE a.action=q.action)""", (through,))
+            AND NOT EXISTS (SELECT 1 FROM automation_actions a WHERE {_QUEUE_ACTION_MATCH})""", (through,))
         db.execute("""DELETE FROM invocation_queue WHERE action IN
             (SELECT action FROM emptied_invocations)""")
 
@@ -162,18 +169,28 @@ def _terminal_reaction(terminal, *marker):
         return 'unconfirmed'
 
 
+def _retire_executor(db, key, epoch, *, expired_only=False):
+    """Fence this executor and preserve any unresolved child delivery under its lane."""
+    expiry = ' AND expires<=unixepoch()' if expired_only else ''
+    released = db.execute("UPDATE automation_runtime SET owner='',expires=0 WHERE key=? AND epoch=?" + expiry,
+                          (key, epoch)).rowcount
+    if released and key.startswith(':'):
+        db.execute("""UPDATE automation_actions AS a SET state='uncertain'
+            WHERE a.key=? AND a.state='reserved' AND """ + LANE_CHILD_ACTION, (key,))
+
+
 def reset_queue(accounts, through, interrupted, terminal=None):
     """Discard exactly the confirmed chat snapshot and fence its existing executions."""
     markers = []
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
-        rows = db.execute("""SELECT q.action,q.deadline,q.account,q.generation,q.chat,q.event_ref FROM invocation_queue q
+        rows = db.execute("""SELECT q.seq,q.action,q.deadline,q.account,q.generation,q.chat,q.event_ref FROM invocation_queue q
             JOIN invocation_queue anchor USING(responder,account,generation,chat)
             JOIN accounts s ON s.ref=q.account AND s.request_key=q.generation
             WHERE anchor.seq=? AND q.seq<=anchor.seq""", (through,)).fetchall()
-        for action, deadline, account, generation, chat, ref in rows:
-            journal = db.execute("SELECT key,state,evidence FROM automation_actions WHERE action=?",
-                                 (action,)).fetchall()
+        for seq, action, deadline, account, generation, chat, ref in rows:
+            journal = db.execute(f"""SELECT a.key,a.state,a.evidence FROM invocation_queue q
+                JOIN automation_actions a ON {_QUEUE_ACTION_MATCH} WHERE q.seq=?""", (seq,)).fetchall()
             for key, state, evidence in journal:
                 if state == 'complete':
                     continue
@@ -194,7 +211,7 @@ def reset_queue(accounts, through, interrupted, terminal=None):
                            (json.dumps(prior),key,action))
                 db.execute("UPDATE invocation_delivery SET state='cancelled' WHERE automation=? AND action=?",
                            (key,action))
-                db.execute("UPDATE automation_runtime SET owner='',expires=0 WHERE key=? AND epoch=?",(key,epoch))
+                _retire_executor(db, key, epoch)
             db.execute('INSERT OR IGNORE INTO emptied_invocations VALUES(?,?)',(action,deadline))
             db.execute('DELETE FROM invocation_queue WHERE action=?',(action,))
     if terminal:
@@ -204,20 +221,24 @@ def reset_queue(accounts, through, interrupted, terminal=None):
 
 def retire_unreserved_ref(accounts, account, generation, event_ref):
     with closing(accounts.connect()) as db, db:
-        db.execute("""DELETE FROM invocation_queue AS q
+        db.execute(f"""DELETE FROM invocation_queue AS q
             WHERE q.account=? AND q.generation=? AND q.event_ref=?
-            AND NOT EXISTS(SELECT 1 FROM automation_actions a WHERE a.action=q.action)""",
+            AND NOT EXISTS(SELECT 1 FROM automation_actions a WHERE {_QUEUE_ACTION_MATCH})""",
             (account, generation, event_ref))
 
 
+def _prune_queue(db, responder):
+    # An expired source may still be the administrator's only handle on an uncertain delivery.
+    db.execute(f"""DELETE FROM invocation_queue AS q WHERE q.responder=? AND (
+        NOT EXISTS (SELECT 1 FROM accounts s WHERE s.ref=q.account AND s.request_key=q.generation
+                    AND s.ref NOT IN (SELECT ref FROM deleting))
+        OR EXISTS (SELECT 1 FROM automation_actions a WHERE {_QUEUE_ACTION_MATCH} AND a.state='complete')
+        OR (q.deadline<unixepoch() AND NOT EXISTS (
+            SELECT 1 FROM automation_actions a WHERE {_QUEUE_ACTION_MATCH} AND a.state!='complete')))""", (responder,))
+
+
 def head(db, responder):
-    # The durable action journal owns reserved/uncertain sends. Never dispatch
-    # them again. Its reservation checks also prevent passing an uncertain send.
-    db.execute("""DELETE FROM invocation_queue AS q WHERE responder=? AND
-        (deadline<unixepoch() OR NOT EXISTS(SELECT 1 FROM accounts a WHERE
-         a.ref=q.account AND a.request_key=q.generation AND a.ref NOT IN (SELECT ref FROM deleting))
-         OR EXISTS(SELECT 1 FROM automation_actions a WHERE a.key=q.responder
-                   AND a.action=q.action AND a.state='complete') OR EXISTS(SELECT 1 FROM invocation_lanes l JOIN automation_actions a ON a.key=l.lane WHERE l.responder=q.responder AND a.action=q.action AND a.state='complete'))""", (responder,))
+    _prune_queue(db, responder)
     return db.execute("""SELECT account,generation,chat,action,event_ref,next_wake FROM invocation_queue
         WHERE responder=? ORDER BY seq LIMIT 1""", (responder,)).fetchone()
 
@@ -236,14 +257,7 @@ def cancel_expired_preparations(db, responder, only_action=None):
     for action, runtime, epoch in rows:
         # Expiry ends execution authority. Preserve reservations as delivery unknown
         # so another source can start, but a child send cannot be replayed.
-        if runtime.startswith(':'):
-            db.execute("""UPDATE automation_actions SET state='uncertain'
-                WHERE key=? AND state='reserved' AND length(action)=68 AND substr(action,1,4)='sub.'
-                AND substr(action,5) NOT GLOB '*[^0-9a-f]*'
-                AND EXISTS (SELECT 1 FROM automation_runtime WHERE key=? AND epoch=? AND expires<=unixepoch())""",
-                (runtime,runtime,epoch))
-        db.execute("UPDATE automation_runtime SET owner='',expires=0 WHERE key=? AND epoch=? AND expires<=unixepoch()",
-                   (runtime,epoch))
+        _retire_executor(db, runtime, epoch, expired_only=True)
         db.execute("UPDATE invocation_delivery SET state='cancelled' WHERE action=?", (action,))
         db.execute("""UPDATE automation_actions SET state='complete',
             evidence='{"outcome":"cancelled","reason":"lease expired before final dispatch"}'
@@ -267,14 +281,8 @@ def next_wake(accounts, responder, account, generation):
         db.execute('BEGIN IMMEDIATE')
         cancel_expired_preparations(db, responder)
         now, = db.execute('SELECT unixepoch()').fetchone()
-        # Remove stale and terminal entries without removing an unresolved lane head.
-        db.execute("""DELETE FROM invocation_queue AS q WHERE responder=? AND (
-            NOT EXISTS(SELECT 1 FROM accounts WHERE ref=q.account AND request_key=q.generation)
-            OR EXISTS(SELECT 1 FROM automation_actions a JOIN invocation_lanes l ON l.lane=a.key
-                WHERE l.responder=q.responder AND a.action=q.action AND a.state='complete')
-            OR (deadline<? AND NOT EXISTS(SELECT 1 FROM automation_actions a
-                WHERE a.action=q.action AND a.state!='complete')))""",(responder,now))
         if use_chat_lanes(db, responder):
+            _prune_queue(db, responder)
             for ref,gen,chat,action,event_ref in chat_heads(db,responder,now):
                 if (ref,gen) == (account,generation):
                     db.execute('UPDATE invocation_queue SET next_wake=? WHERE action=?',(now + QUEUE_REWAKE_SECONDS,action))
@@ -291,12 +299,6 @@ def next_wake(accounts, responder, account, generation):
         # A crash or lost Slack acknowledgment can repeat a wake, never a reservation.
         db.execute('UPDATE invocation_queue SET next_wake=? WHERE action=?', (now + QUEUE_REWAKE_SECONDS,row[3]))
         return row[2], row[4]
-
-# Only HA creates hashed sub-action keys inside private per-chat lanes.
-# A fresh parent reply can proceed; child reservations still use the full journal barrier.
-UNCERTAIN_LANE_CHILD = """a.state='uncertain' AND length(a.action)=68
-    AND substr(a.action,1,4)='sub.' AND substr(a.action,5) NOT GLOB '*[^0-9a-f]*'"""
-
 
 def chat_heads(db, responder, now):
     """Return the oldest fresh, unfinished source for each account-bound destination."""
@@ -375,5 +377,5 @@ def _close_uncertain(accounts, account, event_ref, message, interrupted):
         db.execute("UPDATE invocation_delivery SET state='cancelled' WHERE action=?",(action,))
         db.execute("UPDATE automation_actions SET state='complete',evidence=? WHERE key=? AND action=?",
                    (json.dumps(prior),key,action))
-        db.execute("UPDATE automation_runtime SET owner='',expires=0 WHERE key=? AND epoch=?",(key,epoch))
+        _retire_executor(db, key, epoch)
         return dict(result,lease_expires=0,terminal_source=(generation,chat))

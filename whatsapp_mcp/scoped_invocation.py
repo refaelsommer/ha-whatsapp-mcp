@@ -3,14 +3,13 @@ from invocation_timing import INVOCATION_WINDOW_SECONDS
 from contextlib import closing
 from hashlib import sha256
 import json
-from pathlib import Path
 from threading import BoundedSemaphore, Thread
 import re
 import secrets
 import subprocess
-import sys
 import time
 
+import archive_client
 from runtime_config import worker_uid
 from worker_policy import invocation_routes
 from automation_library import FENCE, OBJECT, REVISION, fenced_action, invocation_action_key, tool, validate
@@ -109,13 +108,10 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
     names = profile['signal']['invocation_names'].split(',')
 
     def archive_query(request):
-        proc = subprocess.run([sys.executable,'-I',str(Path(__file__).with_name('named_archive.py').resolve())],
-                              cwd=approvals.root/'workers'/ref,user=uid,group=uid,extra_groups=[],
-                              input=json.dumps(request),capture_output=True,text=True,timeout=10,
-                              env={'PATH':'/usr/bin:/bin'})
-        if proc.returncode:
-            raise ValueError('Invocation archive unavailable')
-        return json.loads(proc.stdout)
+        try:
+            return archive_client.query(approvals.root / 'workers', ref, request)
+        except subprocess.CalledProcessError:
+            raise ValueError('Invocation archive unavailable') from None
 
     def source_verifier(chat, mid, event_ref=None, *, owner_context=False):
         with closing(approvals.accounts.connect()) as db:

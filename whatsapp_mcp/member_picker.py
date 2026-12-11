@@ -1,25 +1,18 @@
 """Owner-only chat and roster picker for the ingress dashboard."""
 from contextlib import closing
 from html import escape
-from pathlib import Path
 from urllib.parse import urlencode
-import json
 import re
 import subprocess
-import sys
 
-from runtime_config import worker_uid
+import archive_client
 
 PERSON = re.compile(r'[0-9]+@(?:s\.whatsapp\.net|lid)')
 GROUP = re.compile(r'[0-9]+(?:-[0-9]+)?@g\.us')
 
 
 def archive(server, ref, **args):
-    uid = worker_uid(ref)
-    cmd = [sys.executable,'-I',str(Path(__file__).with_name('named_archive.py').resolve())]
-    result = subprocess.run(cmd, cwd=server.workers.storage/ref, user=uid, group=uid, extra_groups=[],
-                            capture_output=True, input=json.dumps(args), text=True, timeout=8, check=True)
-    return json.loads(result.stdout)
+    return archive_client.query(server.workers.storage, ref, args, timeout=archive_client.PICKER_TIMEOUT_SECONDS)
 
 
 def roster(server, ref, chat):

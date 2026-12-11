@@ -205,7 +205,7 @@ def query(db, args):
     if args['operation'] == 'ranked_names':
         return ranked_names(db,args)
     if args['operation'] == 'resolve':
-        db.create_function('nfc', 1, lambda s: unicodedata.normalize('NFC', s))
+        db.create_function('nfc', 1, lambda s: unicodedata.normalize('NFC', s) if isinstance(s, str) else None)
         db.create_function('chat_type', 1, lambda s: 'group' if re.fullmatch(r'[0-9]+(?:-[0-9]+)?@g\.us', s)
                            else 'contact' if re.fullmatch(r'[0-9]+@(?:lid|s\.whatsapp\.net)', s) else '')
         return [r[0] for r in db.execute(

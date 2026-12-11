@@ -12,6 +12,7 @@ import subprocess
 import sys
 import time
 
+import archive_client
 import voice_transcription
 import legacy_permissions
 import read_requests
@@ -134,13 +135,10 @@ def bind(endpoint, profile, approvals, workers=None):
                    '(account TEXT,generation TEXT,alias TEXT,jid TEXT,PRIMARY KEY(account,generation,alias))')
 
     def archive(args):
-        proc = subprocess.run([sys.executable,'-I',str(Path(__file__).with_name('named_archive.py').resolve())],
-                              cwd=approvals.root/'workers'/ref, user=uid, group=uid, extra_groups=[],
-                              input=json.dumps(args), text=True, capture_output=True, timeout=10,
-                              env={'PATH':'/usr/bin:/bin'})
-        if proc.returncode:
-            raise RuntimeError('Archive unavailable')
-        return json.loads(proc.stdout)
+        try:
+            return archive_client.query(approvals.root / 'workers', ref, args)
+        except subprocess.CalledProcessError:
+            raise RuntimeError('Archive unavailable') from None
 
     def chat_alias(generation, jid):
         return alias_for_chat(profile['token'], ref, generation, jid)

@@ -15,6 +15,24 @@ from named_chats import bind, RESOLVE, STATUS
 
 
 class NamedChatTest(unittest.TestCase):
+    def test_archive_process_boundary_for_member_picker(self):
+        import subprocess
+        from member_picker import archive
+        server = SimpleNamespace(workers=SimpleNamespace(storage=Path('/example/workers')))
+        with patch('archive_client.subprocess.run', return_value=SimpleNamespace(returncode=0, stdout='[]')) as run:
+            self.assertEqual(archive(server, 'person-b', query='example'), [])
+        argv = run.call_args.args[0]
+        opts = run.call_args.kwargs
+        self.assertEqual(argv[1], '-I')
+        self.assertEqual(Path(argv[2]).name, 'named_archive.py')
+        self.assertEqual(opts['cwd'], server.workers.storage / 'person-b')
+        self.assertEqual((opts['user'], opts['group'], opts['extra_groups']), (63001, 63001, []))
+        self.assertEqual(opts['env'], {'PATH': '/usr/bin:/bin'})
+        self.assertEqual(opts['timeout'], 8)
+        with patch('archive_client.subprocess.run', return_value=SimpleNamespace(returncode=1)):
+            with self.assertRaises(subprocess.CalledProcessError):
+                archive(server, 'person-b', query='example')
+
     def test_rank_outgoing_is_scoped_and_marks_truncated_history(self):
         with sqlite3.connect(':memory:') as db:
             db.executescript("CREATE TABLE chats(jid,name); CREATE TABLE messages(seq,chat_jid,from_me,timestamp,deleted,expires_at);")
@@ -137,6 +155,7 @@ class NamedChatTest(unittest.TestCase):
                 second = call(1, RESOLVE, own)['alias']
                 self.assertNotEqual(first, second)
                 self.assertEqual(call(0, RESOLVE, own)['alias'], first)
+                archive.execute('INSERT INTO chats VALUES(?,NULL)', ('99@lid',))
                 args=dict(name='Cafe\u0301 👍🏻!')
                 self.assertEqual(call(0,RESOLVE,args),dict(error_code='AMBIGUOUS'))
                 self.assertEqual(call(0,RESOLVE,dict(name='Café 👍!')),dict(error_code='NOT_FOUND'))

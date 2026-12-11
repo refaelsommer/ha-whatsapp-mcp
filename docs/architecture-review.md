@@ -28,6 +28,10 @@ The optional local media client and its guide were reviewed together. Its 16 MiB
 
 `WorkerSessions` owns the dashboard's account health and pairing reads. The startup service provider injects it into the dashboard. Health and QR requests retain the account-bound UID check in `WorkerConnection`, separate timeouts and bounded reads. A dashboard route fixture verifies the credential and worker selection, image content type, upstream failure responses and connection cleanup. The add-on Dockerfile has one explicit list of files for its Python entry point.
 
+## Account archive reads
+
+The member picker, owner invocation verifier and named chat tools use one subprocess adapter for archive queries. It selects the account's worker directory, UID and GID, runs the reader in isolated Python with a minimal environment, and applies the caller's existing timeout. Each route retains its own authorization and error response. A catalog fixture also reproduced an exact chat-name lookup failure when another archived chat lacked a display name. Unnamed records now produce no match while Unicode-normalized names and ambiguity checks retain their behavior.
+
 ## Member wake selection
 
 A fixture reproduced a cross-account stall on the shared Dot route. The oldest pending member event belonged to an account without a Slack destination. Its repeated selection prevented a second, fully configured account from waking. Selection now takes the oldest eligible event among accounts with configured destinations. The original event becomes eligible when its own account is configured. The fixture verifies both wake references. Assignment, rule revision and membership checks remain in the selection transaction.

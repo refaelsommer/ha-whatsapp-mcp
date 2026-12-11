@@ -83,6 +83,18 @@ class BackupRepository:
         backup = Backup(*row)
         if backup.pending or backup.expires > time.time():
             raise BackupConflict('Reconcile outstanding actions and release the active executor before deleting.')
+        waiting = db.execute("""
+            SELECT 1 FROM invocation_queue q
+            JOIN accounts s ON s.ref=q.account AND s.request_key=q.generation
+            WHERE q.responder=? AND q.deadline>=unixepoch()
+              AND NOT EXISTS(SELECT 1 FROM deleting WHERE ref=q.account)
+              AND NOT EXISTS(SELECT 1 FROM automation_actions a WHERE a.action=q.action
+                  AND a.state='complete' AND (a.key=q.responder OR a.key IN (
+                      SELECT lane FROM invocation_lanes WHERE responder=q.responder
+                      AND account=q.account AND generation=q.generation AND chat=q.chat)))
+            LIMIT 1""", (key,)).fetchone()
+        if waiting:
+            raise BackupConflict('An invocation is waiting. Finish or clear its queue before deleting this backup.')
         return backup
 
     def review(self, key):
@@ -95,6 +107,9 @@ class BackupRepository:
             backup = self._review(db, key)
             if backup.version != reviewed_version or deadline < time.time():
                 raise BackupConflict(STALE_CONFIRMATION)
+            # A terminal queue entry relies on its journal row to suppress another wake.
+            # Remove those entries alongside the journal while admission is fenced.
+            db.execute('DELETE FROM invocation_queue WHERE responder=?', (key,))
             for table in ('dashboard_action_history', 'automation_actions', 'automation_runtime',
                           'backup_changes', 'dot_automations'):
                 db.execute(f'DELETE FROM {table} WHERE key=? OR key IN '

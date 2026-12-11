@@ -217,7 +217,8 @@ with tempfile.TemporaryDirectory() as tmp:
 
         final = final_backup_form()
         with registry.connect() as db:
-            db.execute("INSERT INTO invocation_lanes VALUES (':fixture','alpha','person-c','gen','fixture-chat')")
+            db.execute("INSERT INTO invocation_lanes VALUES (':fixture','alpha','person-c',?,'fixture-chat')",
+                       (registry.generation('person-c'),))
             db.execute("INSERT INTO automation_actions VALUES (':fixture','child-action','complete','{}')")
         lane_history = request('GET', '/grok?tab=history&q=alpha')[2]
         assert lane_history.count('Alpha automation') == 3 and ':fixture' not in lane_history
@@ -231,10 +232,25 @@ with tempfile.TemporaryDirectory() as tmp:
         with registry.connect() as db:
             db.execute("UPDATE automation_runtime SET expires=0 WHERE key=':fixture'")
         final = final_backup_form()
+        generation = registry.generation('person-c')
+        with registry.connect() as db:
+            db.execute('''INSERT INTO invocation_queue(responder,account,generation,chat,action,event_ref,deadline)
+                          VALUES('alpha','person-c',?,'fixture-chat','new-source','new-event',unixepoch()+300)''',
+                       (generation,))
+            db.execute("""INSERT INTO invocation_queue(responder,account,generation,chat,action,event_ref,deadline)
+                          VALUES('another','person-c',?,'fixture-chat','other-source','other-event',unixepoch()+300)""",
+                       (generation,))
+        assert request('POST', backup_route, final)[0] == 409
+        with registry.connect() as db:
+            assert db.execute("SELECT count(*) FROM invocation_queue WHERE action='new-source'").fetchone() == (1,)
+            db.execute("INSERT INTO automation_actions VALUES(':fixture','new-source','complete','{}')")
+        final = final_backup_form()
         code, headers, _ = request('POST', backup_route, final)
         assert code == 303 and headers['Location'] == '../grok?tab=backups'
         assert request('GET', backup_route)[0] == 404
         with registry.connect() as db:
+            assert db.execute("SELECT count(*) FROM invocation_queue WHERE action='other-source'").fetchone() == (1,)
+            assert db.execute("SELECT count(*) FROM invocation_queue WHERE responder='alpha'").fetchone() == (0,)
             assert db.execute("SELECT count(*) FROM automation_actions WHERE key IN ('alpha',':fixture')").fetchone() == (0,)
 
         with patch.object(server.worker_sessions, 'health', return_value='Awaiting QR scan'):

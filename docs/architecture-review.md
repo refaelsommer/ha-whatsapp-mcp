@@ -80,6 +80,10 @@ Checkpoint reads, backups and restore previews use the same snapshot reader insi
 
 An offline hosted-API fixture reproduced a consumer exception when an outstanding finish job lost its action journal. A missing delivery row could also leave a job waiting indefinitely. The consumer now places either job in `needs_reconciliation`, discards its pending text and avoids a send attempt. Public status remains scoped to the original account, generation and token. Backup deletion also waits for a queued or processing reply, including the interval between recording delivery and publishing its final status. Receipt retention, consumer polling and long-poll limits are named in the invocation timing configuration.
 
+## Invocation presence and receipts
+
+The synchronous finish path used to propagate a typing-off timeout after saving a confirmed message receipt and completing its journal action. The public-tool fixture reproduced the lost response. Presence cleanup now logs the failure without chat data and the caller receives the saved receipt. A repeated finish in the fixture reads the same receipt and the worker sees one text dispatch. A separate fixture verifies that typing-on failure still stops preparation and retains the original error if cleanup also fails. Invocation timing policy now names the typing refresh interval and lifetime, reaction proof lifetime, route activation retry and the existing 120 ms ready-reaction gap.
+
 ## Drive administration
 
 The hosted upload, progress and cancellation adapters share a job-ID validator. The admin cancellation listener now validates the entire bounded worker response before recognizing a confirmed cancellation. A valid JSON response with a non-object result previously stopped the stdin listener. A fixture feeds invalid and oversized responses followed by a valid response, verifies the three uncertain outcomes and confirms the fourth command succeeds. Each input command makes exactly one local cancellation call.

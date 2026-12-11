@@ -10,6 +10,13 @@ STALE_QUEUE_DISPLAY_SECONDS = 24 * 60 * 60
 
 # A wake may repeat while the original invocation waits to be claimed.
 QUEUE_REWAKE_SECONDS = 45
+ROUTE_ACTIVATION_REWAKE_SECONDS = 8
+
+# WhatsApp presence and reaction timing.
+TYPING_REFRESH_SECONDS = 4
+TYPING_LIFETIME_SECONDS = 90
+REACTION_PROOF_TTL_SECONDS = 15
+READY_REACTION_GAP_SECONDS = 0.12
 
 # Independent retry schedule for member delivery.
 MEMBER_REWAKE_SECONDS = 60

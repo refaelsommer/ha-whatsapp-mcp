@@ -5,12 +5,13 @@ from threading import BoundedSemaphore, Event, Lock, Thread
 import time
 
 from invocation_provider import mark_reply_ready
+from invocation_timing import TYPING_LIFETIME_SECONDS, TYPING_REFRESH_SECONDS
 from automation_library import fenced_action, invocation_action_key
 
 
 class InvocationTyping:
     """Refresh only while the exact preparation remains owned and authorized."""
-    def __init__(self, provider, interval=4, lifetime=90):
+    def __init__(self, provider, interval=TYPING_REFRESH_SECONDS, lifetime=TYPING_LIFETIME_SECONDS):
         self.provider = provider
         self.interval = interval
         self.lifetime = lifetime
@@ -29,10 +30,8 @@ class InvocationTyping:
                 self.provider.typing(chat, True)
             except Exception:
                 self.active.pop(chat, None)
-                try:
-                    self.provider.typing(chat, False)
-                finally:
-                    raise
+                self._stop_typing(chat)
+                raise
         def refresh():
             try:
                 while not stop.wait(min(self.interval, max(0, deadline - time.monotonic()))):
@@ -56,7 +55,14 @@ class InvocationTyping:
                 current[1].set()
                 del self.active[chat]
                 if not silent:
-                    self.provider.typing(chat, False)
+                    self._stop_typing(chat)
+
+    def _stop_typing(self, chat):
+        # Presence cleanup cannot invalidate a receipt or hide a delivery error.
+        try:
+            self.provider.typing(chat, False)
+        except Exception:
+            print('Invocation typing cleanup unconfirmed', flush=True)
 
 
 class InvocationSession:

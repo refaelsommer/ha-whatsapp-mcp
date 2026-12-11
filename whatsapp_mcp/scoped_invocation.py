@@ -1,5 +1,5 @@
 """Expose compound operations only on explicitly configured native invocation routes."""
-from invocation_timing import FINISH_STATUS_WAIT_MAX_SECONDS, INVOCATION_WINDOW_SECONDS
+from invocation_timing import FINISH_STATUS_WAIT_MAX_SECONDS, INVOCATION_WINDOW_SECONDS, ROUTE_ACTIVATION_REWAKE_SECONDS
 from contextlib import closing
 from hashlib import sha256
 import json
@@ -298,7 +298,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                         action = invocation_action_key(ref,generation,chat,mid,exact_event[2:])
                         with closing(approvals.accounts.connect()) as db, db:
                             enqueue(db,responders.pop(),ref,generation,chat,action,args['event_ref'],event[0]+INVOCATION_WINDOW_SECONDS)
-                            db.execute('UPDATE invocation_queue SET next_wake=unixepoch()+8 WHERE action=?',(action,))
+                            db.execute('UPDATE invocation_queue SET next_wake=unixepoch()+? WHERE action=?',
+                                       (ROUTE_ACTIVATION_REWAKE_SECONDS, action))
                         value['instruction'] = 'HA has queued the verified invocation for route activation. Await its fresh wake.'
                 if states.get('write') == 'pending':
                     event = (*exact_event[2:],event[0])

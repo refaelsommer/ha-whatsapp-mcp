@@ -131,6 +131,17 @@ class InvocationProviderTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.provider.edit('chat', 'ack', '🤖 Answer')
 
+    def test_failed_typing_start_preserves_original_error(self):
+        from invocation_session import InvocationTyping
+        provider = Mock()
+        provider.typing.side_effect = [ValueError('Start denied'), TimeoutError('Cleanup unavailable')]
+        indicator = InvocationTyping(provider)
+        with self.assertRaisesRegex(ValueError, 'Start denied'):
+            indicator.start('chat', 'action', lambda: True)
+        self.assertEqual(indicator.active, {})
+        self.assertEqual([call.args for call in provider.typing.call_args_list],
+                         [('chat', True), ('chat', False)])
+
     def test_refresh_stops_on_lease_loss_and_deadline(self):
         from threading import Event
         from invocation_session import InvocationTyping
@@ -209,6 +220,8 @@ class InvocationProviderTests(unittest.TestCase):
             chat = '111@g.us'
             permitted = {'react','group_info','account_permissions','invocation_start','invocation_finish','message_context','typing','send_message'}
             def dispatch(name,args):
+                if name == 'typing' and args['on'] is False:
+                    raise TimeoutError('Typing cleanup unavailable')
                 if name == 'message_context' and args.get('message_id') == 'owner-request':
                     return {'structuredContent':dict(chat_jid=chat,target_index=0,messages=[
                         dict(id='owner-request',chat_jid=chat,from_me=True,text='Please grant access')])}
@@ -324,6 +337,7 @@ class InvocationProviderTests(unittest.TestCase):
                 for first_dispatch in (True, False):
                     result = catalog.call_tool('person_a__invocation_finish',final)['structuredContent']
                     self.assertEqual(result['receipt'], 'sent')
+                    self.assertEqual(result['action_state'], 'complete')
                     self.assertEqual(result['reactions'], {'✅':'accepted'} if first_dispatch else {})
                     timings = result['timings']
                     self.assertEqual('final_accepted_utc_ms' in timings, first_dispatch)

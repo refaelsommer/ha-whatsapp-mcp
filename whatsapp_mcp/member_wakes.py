@@ -1,12 +1,30 @@
-"""Deliver opaque member events only to separately provisioned member routines."""
+"""Select authorized member invocations and deliver them to the configured responder."""
 from contextlib import closing
 from http.client import HTTPException
 import sqlite3
+from typing import NamedTuple
 
 from assignments import RESPONDER, effective_owner
 from invocation_timing import MEMBER_WAKE_POLL_SECONDS, MEMBER_REWAKE_SECONDS
-from responder import invocation_payload, post_webhook, validate
+from responder import invocation_payload, validate
+from responder_transport import post_prepared_webhook, post_webhook
 from slack_signal import post_signal, valid_webhook
+
+
+class LocalWake(NamedTuple):
+    event_ref: str
+
+
+class DedicatedWake(NamedTuple):
+    bot: str
+    event_ref: str
+
+
+class SharedWake(NamedTuple):
+    bot: str
+    event_ref: str
+    account: str
+    destination: tuple
 
 
 def configure(routes, credentials, personal_webhooks=()):
@@ -85,35 +103,40 @@ def next_wake(accounts,routes,shared=None,local_grok=False):
         db.execute('UPDATE member_invocations SET next_wake=unixepoch()+?,wake_bot=? WHERE ref=?',
                    (MEMBER_REWAKE_SECONDS, bot, event[0]))
         if local:
-            return (event[0],)
+            return LocalWake(event[0])
         if shared_delivery:
-            return bot,event[0],event[1],destination
-        return bot,event[0]
+            return SharedWake(bot, event[0], event[1], destination)
+        return DedicatedWake(bot, event[0])
 
 
-def publish(accounts,routes,stop,shared=None,local_grok=None,hosted=None):
+def deliver(wake, routes, local_grok, hosted):
+    if isinstance(wake, LocalWake):
+        local_grok(wake.event_ref)
+    elif isinstance(wake, DedicatedWake):
+        url, key = routes[wake.bot]
+        if wake.bot == 'grok':
+            post_webhook(url, key, dict(kind='whatsapp_member_invocation', event_ref=wake.event_ref))
+        else:
+            post_signal(url, 'DOT-WA-MEMBER', event_ref=wake.event_ref)
+    elif wake.bot == 'dot':
+        url, token, channel = wake.destination
+        post_signal(url, 'DOT-WA-MEMBER', token, channel, event_ref=wake.event_ref)
+    else:
+        payload = invocation_payload(wake.account, 'DOT-WA-MEMBER', wake.event_ref, 'member')
+        if hosted is None:
+            post_webhook(*wake.destination, payload)
+        else:
+            def prepare():
+                return {**payload, **hosted.prepare_wake(wake.event_ref, wake.destination)}
+            post_prepared_webhook(*wake.destination, prepare)
+
+
+def publish(accounts, routes, stop, shared=None, local_grok=None, hosted=None):
     while not stop.is_set():
         try:
-            item = next_wake(accounts,routes,shared,local_grok is not None)
-            if item and len(item)==1:
-                local_grok(item[0])
-            elif item and len(item)==4:
-                bot,event,account,destination = item
-                if bot=='grok':
-                    payload = invocation_payload(account,'DOT-WA-MEMBER',event,'member')
-                    if hosted:
-                        data = hosted.call_tool('member_invocation_rules',{'event_ref':event})['structuredContent']
-                        payload.update(data)
-                    post_webhook(*destination,payload)
-                else:
-                    post_signal(destination[0],'DOT-WA-MEMBER',*destination[1:],event_ref=event)
-            elif item:
-                bot,event = item
-                url,key = routes[bot]
-                if bot=='grok':
-                    post_webhook(url,key,dict(kind='whatsapp_member_invocation',event_ref=event))
-                else:
-                    post_signal(url,'DOT-WA-MEMBER',event_ref=event)
-        except (HTTPException,OSError,RuntimeError,ValueError,KeyError,IndexError,TypeError,sqlite3.Error):
-            print('Restricted member wake unavailable',flush=True)
+            wake = next_wake(accounts, routes, shared, local_grok is not None)
+            if wake is not None:
+                deliver(wake, routes, local_grok, hosted)
+        except (HTTPException, OSError, RuntimeError, ValueError, KeyError, IndexError, TypeError, sqlite3.Error):
+            print('Restricted member wake unavailable', flush=True)
         stop.wait(MEMBER_WAKE_POLL_SECONDS)

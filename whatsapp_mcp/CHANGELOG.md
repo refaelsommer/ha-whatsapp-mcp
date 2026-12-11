@@ -1,5 +1,7 @@
 ## Unreleased
 
+Keep fresh member events eligible after a refused webhook connection or an archive timeout. Recheck the destination and policy before sending prepared content. A lost response after POST keeps the event claimed.
+
 The optional stateless member reviewer requires an explicit boolean approval from a completed assistant response. Malformed replies leave the answer unauthorized.
 
 Accept a member invocation before contacting WhatsApp for 👀. Other accounts can continue updating while the worker responds. The same separation covers member source reads, with a fresh policy check before context is returned or a reply is reserved.

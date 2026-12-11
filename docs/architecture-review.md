@@ -4,6 +4,8 @@
 
 The baseline is release 0.0.194 at commit 7c99539. The initial inventory contains 699 tracked files, including 69 entries in the production app directory, 235 in tests, 154 in candidates, 119 in operator scripts, and 50 across the three legacy app directories. Inventory counts do not imply manual review.
 
+The final handoff will include a tree of the resulting project structure, a short summary of verified bug fixes, and any known unresolved bugs. Live acceptance still pending will be listed separately.
+
 ## Dashboard design and usability
 
 The active maintenance goal includes a product-design review of the dashboard, shared controls and list cells, and rendered English/Hebrew checks on desktop and phone. The review covers navigation, responder selection, account setup, permissions, approvals, queues, backups and administrative confirmations.
@@ -257,3 +259,5 @@ At `94bece8`, local Python discovery ran 1,290 tests with 88 skipped and no fail
 At `f4eea60`, full local Python discovery ran 1,291 tests with 88 platform skips and no failures. The member-rule, feedback and model-response fixtures run separately in the single-app checks.
 
 Prefer independently testable changes. Preserve names of public tools, HA ingress routes and durable keys. New production Python modules must be included in the add-on image and tested in CI on both packaged architectures.
+
+The hosted member publisher previously claimed a fresh event before opening its HTTPS connection. A refused connection could strand that event without sending its rules. The transport now connects before preparation. A final transaction checks the destination and policy proof after optional worker feedback; a changed destination releases only the publisher’s own unsent claim. A lost response after POST keeps the original claim. Member context and quote validation share one bounded worker reader, including rejection of malformed rosters and cross-chat rows. Fixtures exercise route rotation, grant revocation, competing policy reads, archive timeout and lost webhook responses. These checks are offline on the maintenance branch.

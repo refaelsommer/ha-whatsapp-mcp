@@ -1,10 +1,15 @@
 from contextlib import closing
+import json
+from subprocess import TimeoutExpired
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'whatsapp_mcp'))
+import member_context
 from accounts import Accounts
 from member_responder import MemberResponder
 
@@ -91,16 +96,57 @@ class RulesTests(unittest.TestCase):
 
     def test_exact_quoted_context(self):
         from unittest.mock import Mock
-        endpoint = Mock()
+        endpoint = Mock(allowed_tools={'message_context'})
         chat = '123@g.us'
         row = dict(chat_jid=chat,id='quoted',text='Example caption',media_type='image',reply_to='nested')
         endpoint.call_tool.return_value = dict(structuredContent=dict(chat_jid=chat,target_index=0,messages=[row]))
-        self.assertEqual(MemberResponder.quoted_message(endpoint,chat,'quoted'),
+        self.assertEqual(member_context.quoted_message(endpoint,chat,'quoted'),
                          dict(message_id='quoted',status='available',text='Example caption',media_type='image'))
         endpoint.call_tool.assert_called_once_with('message_context',dict(chat_jid=chat,message_id='quoted',before=0,after=0))
         row['chat_jid']='other'
-        self.assertEqual(MemberResponder.quoted_message(endpoint,chat,'quoted')['status'],'unavailable')
-        self.assertIsNone(MemberResponder.quoted_message(endpoint,chat,None))
+        self.assertEqual(member_context.quoted_message(endpoint,chat,'quoted')['status'],'unavailable')
+        self.assertIsNone(member_context.quoted_message(endpoint,chat,None))
+
+    def test_malformed_worker_results_cannot_authorize_a_context_read(self):
+        chat = '123@g.us'
+        member = '555@lid'
+        endpoint = Mock(allowed_tools={'group_info', 'message_context'})
+        for raw in (None, [], {'structuredContent': ['wrong type']},
+                    {'structuredContent': {'group': 'not a roster'}},
+                    {'structuredContent': {'group': {'jid': chat, 'members': None}}}):
+            with self.subTest(raw=raw):
+                endpoint.reset_mock()
+                endpoint.call_tool.return_value = raw
+                with self.assertRaisesRegex(ValueError, 'Member no longer verified'):
+                    member_context.verify_chat_read(endpoint, chat, 'source', member, 0, True)
+                endpoint.call_tool.assert_called_once_with('group_info', dict(chat_jid=chat))
+
+        for raw in (None, [], {'structuredContent': 'wrong type'},
+                    {'structuredContent': {'chat_jid': chat, 'target_index': False,
+                                           'messages': [{'id': 'quoted', 'chat_jid': chat}]}}):
+            with self.subTest(raw=raw):
+                endpoint.call_tool.return_value = raw
+                self.assertEqual(member_context.quoted_message(endpoint, chat, 'quoted'),
+                                 dict(status='unavailable', message_id='quoted'))
+
+    def test_local_reference_and_marker_only_delivery_contracts(self):
+        from member_wakes import DedicatedWake, LocalWake, SharedWake, deliver
+        event = 'e' * 32
+        local = Mock()
+        deliver(LocalWake(event), {}, local, None)
+        local.assert_called_once_with(event)
+        with patch('member_wakes.post_signal') as slack, patch('member_wakes.post_webhook') as webhook:
+            deliver(DedicatedWake('dot', event), {'dot': ('dot-url', '')}, None, None)
+            slack.assert_called_once_with('dot-url', 'DOT-WA-MEMBER', event_ref=event)
+            deliver(SharedWake('dot', event, 'account', ('', 'key', 'channel')), {}, None, None)
+            slack.assert_called_with('', 'DOT-WA-MEMBER', 'key', 'channel', event_ref=event)
+            deliver(DedicatedWake('grok', event), {'grok': ('grok-url', 'key')}, None, None)
+            webhook.assert_called_once_with('grok-url', 'key', dict(kind='whatsapp_member_invocation', event_ref=event))
+            deliver(SharedWake('grok', event, 'account', ('url', 'key')), {}, None, None)
+            payload = webhook.call_args.args[2]
+            self.assertEqual((payload['event_ref'], payload['rules_tool']), (event, 'member_invocation_rules'))
+            self.assertNotIn('source_text', payload)
+            self.assertNotIn('policy_token', payload)
 
     def test_status_reports_only_exact_account_and_grant(self):
         import json
@@ -446,6 +492,128 @@ class RulesTests(unittest.TestCase):
             self.assertEqual(sum(c.args[0]=='send_message' for c in endpoint.call_tool.call_args_list),1)
             with self.assertRaises(ValueError):
                 read()
+
+
+class HostedMemberWakeTests(unittest.TestCase):
+    def setUp(self):
+        root = TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        self.accounts = Accounts(root.name)
+        self.account = self.accounts.add('Fixture', 'generation')
+        self.chat = '111@s.whatsapp.net'
+        self.event = 'b' * 32
+        self.grant = self.accounts.approve_member(self.account, 'generation', self.chat, self.chat,
+            'Chat', 'Member', 'Updates', 0, ['Published dates'])
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("INSERT INTO responder(id,mode,url,secret) VALUES(1,'grok','https://grok.com/fixture','fixture')")
+            db.execute("""INSERT INTO member_invocations(ref,generation,chat,participant,grant_id,
+                topic_revision,rule_revision,message,kind,source_time,expires)
+                VALUES(?,'generation',?,?,?,1,1,'source','new','stamp',unixepoch()+600)""",
+                (self.event, self.chat, self.chat, self.grant))
+        endpoint = Mock(allowed_tools={'message_context'})
+        endpoint.call_tool.return_value = {'structuredContent': dict(chat_jid=self.chat, target_index=0,
+            messages=[dict(id='source', chat_jid=self.chat)])}
+        self.reader = Mock(return_value='What changed?')
+        self.status_provider = Mock()
+        catalog = SimpleNamespace(endpoints={self.account: endpoint}, invocation_providers={self.account: self.status_provider})
+        self.hosted = MemberResponder(self.accounts, 'grok', catalog, self.reader)
+        connection = patch('responder_transport.HTTPSConnection')
+        self.conn = connection.start().return_value
+        self.addCleanup(connection.stop)
+        self.conn.getresponse.return_value.status = 200
+
+    def poll(self):
+        from member_wakes import publish
+        stop = Mock()
+        stop.is_set.side_effect = [False, True]
+        publish(self.accounts, {}, stop, shared={'grok': {}}, hosted=self.hosted)
+
+    def make_due(self):
+        with closing(self.accounts.connect()) as db, db:
+            db.execute('UPDATE member_invocations SET next_wake=0 WHERE ref=?', (self.event,))
+
+    def state(self):
+        with closing(self.accounts.connect()) as db:
+            return db.execute("""SELECT state,(SELECT count(*) FROM member_policy_reads WHERE event_ref=?)
+                FROM member_invocations WHERE ref=?""", (self.event, self.event)).fetchone()
+
+    def test_connect_and_archive_failures_are_retryable_but_uncertain_post_is_fenced(self):
+        self.conn.connect.side_effect = ConnectionRefusedError()
+        self.poll()
+        self.assertEqual(self.state(), ('pending', 0))
+        self.reader.assert_not_called()
+        self.conn.request.assert_not_called()
+
+        self.make_due()
+        self.conn.connect.side_effect = None
+        self.reader.side_effect = TimeoutExpired('fixture', 1)
+        self.poll()
+        self.assertEqual(self.state(), ('pending', 0))
+        self.conn.request.assert_not_called()
+
+        self.make_due()
+        self.reader.side_effect = None
+        self.conn.getresponse.side_effect = TimeoutError('lost reply')
+        self.poll()
+        self.assertEqual(self.state(), ('preparing', 1))
+        self.make_due()
+        self.poll()
+        self.conn.request.assert_called_once()
+        body = json.loads(self.conn.request.call_args.kwargs['body'])
+        self.assertEqual((body['account_ref'], body['event_ref'], body['source_text']),
+                         (self.account, self.event, 'What changed?'))
+        self.assertEqual(body['member_rules'], ['Published dates'])
+        self.assertRegex(body['policy_token'], r'^[0-9a-f]{64}$')
+
+    def test_route_rotated_during_feedback_posts_only_to_new_destination(self):
+        def rotate(*_):
+            with closing(self.accounts.connect()) as db, db:
+                db.execute("UPDATE responder SET url='https://grok.com/new',secret='new-key' WHERE id=1")
+
+        self.status_provider.reaction.side_effect = rotate
+        self.poll()
+        self.conn.request.assert_not_called()
+        self.assertEqual(self.state(), ('pending', 0))
+        self.status_provider.reaction.side_effect = None
+        self.make_due()
+        self.poll()
+        self.conn.request.assert_called_once()
+        call = self.conn.request.call_args
+        self.assertEqual(call.args, ('POST', '/new'))
+        self.assertEqual(call.kwargs['headers']['Authorization'], 'Bearer new-key')
+
+    def test_grant_revoked_during_feedback_stops_wake(self):
+        self.status_provider.reaction.side_effect = lambda *_: self.accounts.revoke_participant(self.grant)
+        self.poll()
+        self.make_due()
+        self.poll()
+        self.assertEqual(self.state(), ('pending', 0))
+        self.conn.request.assert_not_called()
+        self.reader.assert_called_once()
+
+    def test_concurrent_public_read_keeps_its_proof(self):
+        for phase in ('archive', 'feedback'):
+            with self.subTest(phase=phase):
+                with closing(self.accounts.connect()) as db, db:
+                    db.execute("UPDATE member_invocations SET state='pending', next_wake=0")
+                    db.execute("DELETE FROM member_policy_reads")
+                claimed = {}
+                def claim(*args, **kwargs):
+                    self.reader.side_effect = None
+                    self.status_provider.reaction.side_effect = None
+                    result = self.hosted.call_tool('member_invocation_rules', {'event_ref': self.event})
+                    claimed.update(result['structuredContent'])
+                    return self.reader.return_value
+                if phase == 'archive':
+                    self.reader.side_effect = claim
+                else:
+                    self.status_provider.reaction.side_effect = claim
+                self.poll()
+                self.assertEqual(self.state(), ('preparing', 1))
+                with closing(self.accounts.connect()) as db:
+                    _, source = self.hosted.require_current_read(db, self.event, claimed['policy_token'])
+                    self.assertEqual(source, self.reader.return_value)
+                self.conn.request.assert_not_called()
 
 
 if __name__ == '__main__':

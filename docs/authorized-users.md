@@ -87,3 +87,5 @@ On the dashboard review branch, a stale rule edit, grant revocation or declined 
 On the maintenance branch, HA records an authorized member event before attempting 👀. Its wake normally follows that attempt. If the publisher stops during the reaction, the event becomes eligible after one minute under the current grant, policy, responder assignment and original expiry. A repeated envelope for the same new message does not repeat the reaction.
 
 Grant and policy changes made while the worker reads the archived question are checked again before HA releases context or reserves a reply. A revoked grant closes access to that event. An uncertain dispatch must be reconciled before any further send.
+
+**Maintenance branch · member wake delivery.** For the hosted webhook that includes the question and rules, HA connects before claiming the event and rechecks the destination and grant after preparation. A connection refusal leaves the event eligible while fresh. After a POST with a lost response, HA retains the original claim. The Slack member marker still carries only the event reference.

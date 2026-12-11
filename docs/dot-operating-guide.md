@@ -1463,3 +1463,5 @@ From 0.0.187, HA attempts the configured ✅ on the invocation source immediatel
 Member wakes use each account’s configured Slack destination. The maintenance fix allows a configured account to receive its next eligible member invocation while another account awaits Slack configuration. The pending event can wake on its original account once configured, within its existing freshness window. No responder action or connector update is required. The change is pending release.
 
 On the maintenance branch, the member wake normally follows HA’s initial 👀 attempt. If the worker stops during that attempt, HA can resume the wake after one minute. Use the same member reference and current rules. HA owns the reaction and retry timing.
+
+**Maintenance branch · member wake delivery.** For the hosted webhook that includes the question and rules, HA connects before claiming the event and rechecks the destination and grant after preparation. A connection refusal leaves the event eligible while fresh. After a POST with a lost response, HA retains the original claim. The Slack member marker still carries only the event reference.

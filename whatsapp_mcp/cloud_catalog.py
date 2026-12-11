@@ -172,7 +172,7 @@ class CloudCatalog:
             for target in self.local_generations:
                 if source == target:
                     continue
-                for op in self.endpoints[target].allowed_tools & (CHAT_READS | CHAT_WRITES | CHAT_REQUESTS):
+                for op in sorted(self.endpoints[target].allowed_tools & (CHAT_READS | CHAT_WRITES | CHAT_REQUESTS)):
                     prefix = source.replace('-', '_') + '_on_' + target.replace('-', '_')
                     self.cross_routes[prefix + '__' + op] = source, target, op
 

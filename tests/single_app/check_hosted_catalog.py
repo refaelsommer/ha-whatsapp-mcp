@@ -506,6 +506,11 @@ class HostedCatalog(unittest.TestCase):
             self.assertEqual(lists.publish_reactions(ref, path, 63000, before), {})
         self.assertEqual(json.loads(path.read_text()), {})
 
+    def test_cross_account_discovery_has_stable_operation_order(self):
+        names = [name for name in self.schema if name.startswith('person_a_on_person_b__')]
+        self.assertGreater(len(names), 1)
+        self.assertEqual(names, sorted(names))
+
     def test_every_qualified_operation(self):
         call = self.invoke
         doc = dict(schema_version=1,name='Fixture',instructions='Respond to fixture.',intended_enabled=True,

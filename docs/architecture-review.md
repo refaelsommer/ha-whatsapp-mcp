@@ -341,6 +341,8 @@ The candidate worker's MCP middleware and direct HTTP download handler now share
 
 ## Standby and resume consent callbacks
 
+The operator’s standby and resume clients share their five-second parent-reply deadline. Both the rollout and resume operations read their 30-second preflight window from the consent policy. Approval lifetime and the separate consent-callback freshness limits keep their own meanings.
+
 The two parent clients share one callback exchange. The operation-specific request validator is injected, with separate server readers, routes and tokens. The client checks the nonce, digest, account, profile, expiry, wall-clock age and elapsed time on each call. The parent build includes the shared client without importing the operator journal. Twenty authorization tests passed, including generated-parent imports. An exact function-body scan of tracked production Python found the other repeated functions of ten or more lines in the separately packaged legacy Slack and ingress apps; those apps are retained for rollback.
 
 ## Transcription response integrity

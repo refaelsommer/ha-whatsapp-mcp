@@ -6,6 +6,10 @@ import secrets
 import sqlite3
 import time
 
+from invocation_timing import (
+    FINISH_RECEIPT_RETENTION_SECONDS, FINISH_STATUS_POLL_SECONDS,
+    FINISH_STATUS_WAIT_MAX_SECONDS, FINISH_WORKER_POLL_SECONDS,
+)
 from automation_library import fenced_action
 from automation_state import AUTOMATION_RECORD_BYTES, digest, encode
 
@@ -27,8 +31,8 @@ def summary(job, state, receipt):
 
 
 def status(accounts, account, generation, job, token, wait_seconds=0):
-    if type(wait_seconds) is not int or not 0 <= wait_seconds <= 15:
-        raise ValueError('wait_seconds must be an integer from 0 to 15')
+    if type(wait_seconds) is not int or not 0 <= wait_seconds <= FINISH_STATUS_WAIT_MAX_SECONDS:
+        raise ValueError(f'wait_seconds must be an integer from 0 to {FINISH_STATUS_WAIT_MAX_SECONDS}')
     deadline = time.monotonic() + wait_seconds
     while True:
         with closing(accounts.connect()) as db:
@@ -41,7 +45,7 @@ def status(accounts, account, generation, job, token, wait_seconds=0):
         remaining = deadline - time.monotonic()
         if row[0] not in ('queued','processing') or remaining <= 0:
             return summary(job,*row)
-        time.sleep(min(0.25,remaining))
+        time.sleep(min(FINISH_STATUS_POLL_SECONDS, remaining))
 
 
 def enqueue(library, ref, generation, key, args, secret):
@@ -80,22 +84,26 @@ def enqueue(library, ref, generation, key, args, secret):
         db.execute("""INSERT INTO invocation_outbox(job,account,generation,chat,message,epoch,holder,action,runtime,
             fingerprint,payload,state) VALUES(?,?,?,?,?,?,?,?,?,?,?,'queued')""",
             (job,ref,generation,chat,mid,epoch,digest(token),action,runtime,fingerprint,payload))
-        db.execute("DELETE FROM invocation_outbox WHERE payload IS NULL AND created<unixepoch()-604800")
+        db.execute("DELETE FROM invocation_outbox WHERE payload IS NULL AND created<unixepoch()-?",
+                   (FINISH_RECEIPT_RETENTION_SECONDS,))
         return summary(job,'queued',None)
 
 
 def process_one(accounts, catalog, ref, secret):
     """One consumer per account. Re-enter only the existing fenced finish path."""
     with closing(accounts.connect()) as db, db:
-        row = db.execute("""SELECT job,generation,chat,message,j.epoch,j.action,runtime,payload,d.state
-            FROM invocation_outbox j JOIN invocation_delivery d ON d.action=j.action WHERE j.account=?
+        row = db.execute("""SELECT job,generation,chat,message,j.epoch,j.action,runtime,payload,d.state,a.state
+            FROM invocation_outbox j
+            LEFT JOIN invocation_delivery d ON d.action=j.action AND d.automation=j.runtime AND d.epoch=j.epoch
+            LEFT JOIN automation_actions a ON a.key=j.runtime AND a.action=j.action WHERE j.account=?
             AND j.state IN ('queued','processing') ORDER BY created,j.rowid LIMIT 1""",(ref,)).fetchone()
         if not row:
             return
-        job,generation,chat,mid,epoch,action,runtime,payload,phase = row
+        job,generation,chat,mid,epoch,action,runtime,payload,phase,journal = row
         db.execute("UPDATE invocation_outbox SET state='processing' WHERE job=?",(job,))
     token = worker_token(secret,job)
-    if phase=='preparing' and accounts.generation(ref)==generation and ref not in accounts.deleting():
+    if (phase == 'preparing' and journal == 'reserved' and accounts.generation(ref) == generation
+            and ref not in accounts.deleting()):
         try:
             catalog.call_tool(catalog.name(ref,'invocation_finish'),dict(json.loads(payload),
                 chat_jid=chat,message_id=mid,epoch=epoch,executor_token=token,release_lease=True))
@@ -105,11 +113,13 @@ def process_one(accounts, catalog, ref, secret):
             pass
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
-        phase, receipt, journal = db.execute("""SELECT d.state,d.receipt,a.state FROM invocation_delivery d
-            JOIN automation_actions a ON a.key=d.automation AND a.action=d.action WHERE d.action=?""",(action,)).fetchone()
+        evidence = db.execute("""SELECT d.state,d.receipt,a.state FROM invocation_delivery d
+            JOIN automation_actions a ON a.key=d.automation AND a.action=d.action
+            WHERE d.action=? AND d.automation=? AND d.epoch=?""", (action, runtime, epoch)).fetchone()
+        phase, receipt, journal = evidence or (None, None, None)
         if journal=='complete':
             state = 'sent' if receipt else 'cancelled'
-        elif phase=='preparing':
+        elif phase == 'preparing' and journal == 'reserved':
             state = 'failed_before_dispatch'
             db.execute("UPDATE invocation_delivery SET state='cancelled' WHERE action=?",(action,))
             db.execute("UPDATE automation_actions SET state='complete',evidence=? WHERE key=? AND action=?",
@@ -122,7 +132,7 @@ def process_one(accounts, catalog, ref, secret):
 
 
 def consume(accounts,catalog,ref,secret,stop):
-    while not stop.wait(1):
+    while not stop.wait(FINISH_WORKER_POLL_SECONDS):
         try:
             process_one(accounts,catalog,ref,secret)
         except sqlite3.Error:

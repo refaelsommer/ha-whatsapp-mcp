@@ -83,6 +83,12 @@ class BackupRepository:
         backup = Backup(*row)
         if backup.pending or backup.expires > time.time():
             raise BackupConflict('Reconcile outstanding actions and release the active executor before deleting.')
+        finishing = db.execute("""
+            SELECT 1 FROM invocation_outbox WHERE state IN ('queued','processing')
+            AND (runtime=? OR runtime IN (SELECT lane FROM invocation_lanes WHERE responder=?))
+            LIMIT 1""", (key, key)).fetchone()
+        if finishing:
+            raise BackupConflict('Wait for the queued reply to finish before deleting this backup.')
         waiting = db.execute("""
             SELECT 1 FROM invocation_queue q
             JOIN accounts s ON s.ref=q.account AND s.request_key=q.generation

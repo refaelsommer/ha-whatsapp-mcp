@@ -245,6 +245,12 @@ with tempfile.TemporaryDirectory() as tmp:
             assert db.execute("SELECT count(*) FROM invocation_queue WHERE action='new-source'").fetchone() == (1,)
             db.execute("INSERT INTO automation_actions VALUES(':fixture','new-source','complete','{}')")
         final = final_backup_form()
+        with registry.connect() as db:
+            db.execute("""INSERT INTO invocation_outbox(job,runtime,state,action)
+                          VALUES('test-job',':fixture','processing','new-source')""")
+        assert request('POST', backup_route, final)[0] == 409
+        with registry.connect() as db:
+            db.execute("UPDATE invocation_outbox SET state='sent',receipt='example' WHERE job='test-job'")
         code, headers, _ = request('POST', backup_route, final)
         assert code == 303 and headers['Location'] == '../grok?tab=backups'
         assert request('GET', backup_route)[0] == 404

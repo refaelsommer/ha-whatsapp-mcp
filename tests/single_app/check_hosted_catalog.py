@@ -173,9 +173,7 @@ class HostedCatalog(unittest.TestCase):
             return item
         raise AssertionError(f'Unable to continue without successful {name}')
 
-    def test_queue_lost_provider_response_is_never_resent(self):
-        from invocation_provider import InvocationProvider
-        from invocation_outbox import process_one
+    def enqueue_fixture_reply(self):
         call = self.invoke
         ref = 'person-a'
         doc = dict(schema_version=1,name='Fixture',instructions='Test',intended_enabled=True,
@@ -192,6 +190,33 @@ class HostedCatalog(unittest.TestCase):
         args = dict(fields,text='🤖 fixture',queued=True)
         queued = call('person_a__invocation_finish',**args)
         check = dict(job_id=queued['job_id'],executor_token=fields['executor_token'])
+        return args, check
+
+    def test_queue_without_journal_remains_inspectable(self):
+        self.check_missing_finish_evidence('automation_actions')
+
+    def test_queue_without_delivery_record_remains_inspectable(self):
+        self.check_missing_finish_evidence('invocation_delivery')
+
+    def check_missing_finish_evidence(self, table):
+        from invocation_outbox import process_one
+
+        _, check = self.enqueue_fixture_reply()
+        with closing(self.accounts.connect()) as db, db:
+            db.execute(f'DELETE FROM {table} WHERE action IN (SELECT action FROM invocation_outbox)')
+        with patch.object(self.runtime.catalog, 'call_tool') as dispatch:
+            process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
+            process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
+            dispatch.assert_not_called()
+        status = self.invoke('person_a__invocation_finish_status', **check)
+        self.assertEqual(status, dict(job_id=check['job_id'], state='needs_reconciliation', receipt=None))
+
+    def test_queue_lost_provider_response_is_never_resent(self):
+        from invocation_provider import InvocationProvider
+        from invocation_outbox import process_one
+        call = self.invoke
+        ref = 'person-a'
+        args, check = self.enqueue_fixture_reply()
         with self.assertRaises(ValueError):
             self.runtime.call_tool('person_b__invocation_finish_status',check)
         with self.assertRaises(ValueError):

@@ -14,3 +14,9 @@ QUEUE_REWAKE_SECONDS = 45
 # Independent retry schedule for member delivery.
 MEMBER_REWAKE_SECONDS = 60
 MEMBER_WAKE_POLL_SECONDS = 1
+
+# Queued owner replies and their private receipt lookup.
+FINISH_STATUS_WAIT_MAX_SECONDS = 15
+FINISH_STATUS_POLL_SECONDS = 0.25
+FINISH_WORKER_POLL_SECONDS = 1
+FINISH_RECEIPT_RETENTION_SECONDS = 7 * 24 * 60 * 60

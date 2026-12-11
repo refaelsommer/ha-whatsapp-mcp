@@ -2,6 +2,7 @@
 from contextlib import closing
 import secrets
 
+from member_contract import EVENT_REF_BYTES
 from invocation_timing import INVOCATION_WINDOW_SECONDS, MEMBER_FEEDBACK_WAIT_SECONDS
 
 
@@ -22,7 +23,7 @@ def admit(db, account, generation, chat, actor, message, kind, stamp, source_sec
             WHERE generation=? AND chat=? AND participant=? AND message=? AND kind='new'
             AND expires>unixepoch() LIMIT 1""", (generation, chat, actor, message)).fetchone():
         return None
-    event = secrets.token_hex(16)
+    event = secrets.token_hex(EVENT_REF_BYTES)
     wait = MEMBER_FEEDBACK_WAIT_SECONDS if feedback else 0
     inserted = db.execute("""INSERT OR IGNORE INTO member_invocations
         (ref,generation,chat,participant,grant_id,topic_revision,rule_revision,message,kind,

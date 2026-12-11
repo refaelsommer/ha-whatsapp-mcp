@@ -80,6 +80,15 @@ class RulesTests(unittest.TestCase):
             shared['dot'][refs[0]] = signal
             self.assertEqual(next_wake(accounts, {}, shared), ('dot', 'first', refs[0], ('', 'fixture', 'C123')))
 
+    def test_member_tool_discovery_is_independent_for_every_consumer(self):
+        from copy import deepcopy
+        first = MemberResponder(None, 'dot').list_tools()
+        original = deepcopy(first)
+        first[0]['inputSchema']['properties']['event_ref']['pattern'] = 'fixture'
+        first[2]['inputSchema']['required'].clear()
+        self.assertEqual(first[1], original[1])
+        self.assertEqual(MemberResponder(None, 'grok').list_tools(), original)
+
     def test_exact_quoted_context(self):
         from unittest.mock import Mock
         endpoint = Mock()

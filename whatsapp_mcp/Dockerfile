@@ -14,7 +14,7 @@ COPY accounts.py account_delegation.py account_detail.py account_overview.py acc
      dashboard.py dashboard_confirmations.py dashboard_controls.py dashboard_forms.py dashboard_language.py dashboard_layout.py dashboard_members.py dashboard_permissions.py dashboard_queues.py dashboard_responder.py dashboard_views.py drive_admin.py drive_jobs.py \
      grok_trial.py icon.png invocation_outbox.py invocation_provider.py \
      invocation_queue.py invocation_session.py invocation_timing.py invoked_approval.py \
-     legacy_permissions.py media_restore.py member_admission.py member_directory.py member_grok.py \
+     legacy_permissions.py media_restore.py member_admission.py member_contract.py member_directory.py member_grok.py \
      member_picker.py member_policy.py member_responder.py member_review.py \
      member_wakes.py named_archive.py named_chat_catalog.py named_chats.py policy_restore.py \
      profile_import.py queue_views.py reaction_scope.py read_requests.py register_restore.py registry_schema.py \

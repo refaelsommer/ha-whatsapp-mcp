@@ -134,6 +134,8 @@ The member rules and finish endpoints also read the archived question outside th
 
 Both optional model review adapters now share a strict verdict check and a bounded response size. In a mocked hosted-model response, Python previously accepted JSON numbers 1 and 1.0 as approval. A malformed message could also raise an exception outside the member wake loop’s failure handling. Fixtures now exercise the exact JSON boolean, missing or extra fields, malformed messages, role and tool-call handling without contacting a model.
 
+Member tool discovery and runtime validation use the limits in `member_contract.py`. Previously, annotating a returned event-reference schema could change subsequent discovery for both responders and alter the runtime validator. A regression fixture edits a nested discovery result and verifies that the other tool schemas and responder remain independent. The three published schemas match their previous JSON for each responder.
+
 The member policy module owns normalization and length/count limits for both legacy topics and the flat rules list. The default-rules editor previously compared untrimmed input with trimmed stored text. Saving the same policy with surrounding whitespace advanced its revision and expired pending member events. A regression fixture verifies that a whitespace-only save preserves both the policy revision and event expiry, and that a substantive rule change still invalidates pending events.
 
 ## Worker process recovery
@@ -251,5 +253,7 @@ At `329d77d`, the tree contained 724 tracked files. All 499 Python files compile
 At `e89e947`, full local Python discovery ran 1,290 tests with 88 skipped and no failures. The single-app CI passed on Linux. Focused dashboard fixtures also covered account replacement during page and QR reads, a default-responder switch during Settings rendering, incomplete form submissions and roster lookup failures. The account detail and Settings refactors preserved all four previous English/Hebrew desktop/phone renders per screen.
 
 At `94bece8`, local Python discovery ran 1,290 tests with 88 skipped and no failures. The [single-app CI run](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48790173445) passed its worker and both Linux packaging jobs. Dashboard checks included 28 desktop and narrow-width renders across the seven screens and 16 account and backup confirmation renders across stages, widths and languages.
+
+At `f4eea60`, full local Python discovery ran 1,291 tests with 88 platform skips and no failures. The member-rule, feedback and model-response fixtures run separately in the single-app checks.
 
 Prefer independently testable changes. Preserve names of public tools, HA ingress routes and durable keys. New production Python modules must be included in the add-on image and tested in CI on both packaged architectures.

@@ -21,7 +21,11 @@ if operation == "hook":
 with sqlite3.connect(directory / "incoming.sqlite") as db:
     db.execute("CREATE TABLE IF NOT EXISTS entries(id TEXT PRIMARY KEY,body TEXT,handled INTEGER DEFAULT 0)")
     db.execute("CREATE TABLE IF NOT EXISTS heartbeat(id INTEGER PRIMARY KEY,seen INTEGER)")
-    if operation == "hook":
+    if operation == "hook" and event.get("hook_event_name") == "Stop":
+        db.execute("INSERT OR REPLACE INTO heartbeat VALUES(1,0)")
+        if db.execute("SELECT 1 FROM entries WHERE handled=0 LIMIT 1").fetchone():
+            print(json.dumps({"decision":"block","reason":"A Grok update is pending. Read ~/.local/bin/grok-codex-incoming pending and mark the ID handled after processing."}))
+    elif operation == "hook":
         db.execute("INSERT OR REPLACE INTO heartbeat VALUES(1,?)", (int(time.time()),))
         if db.execute("SELECT 1 FROM entries WHERE handled=0 LIMIT 1").fetchone():
             print(json.dumps({"hookSpecificOutput":{"hookEventName":"PostToolUse",

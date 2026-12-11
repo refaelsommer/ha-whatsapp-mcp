@@ -96,7 +96,7 @@ The permission decisions and bounded archive request modules no longer render HT
 
 ## Invocation presence and receipts
 
-The synchronous finish path used to propagate a typing-off timeout after saving a confirmed message receipt and completing its journal action. The public-tool fixture reproduced the lost response. Presence cleanup now logs the failure without chat data and the caller receives the saved receipt. A repeated finish in the fixture reads the same receipt and the worker sees one text dispatch. A separate fixture verifies that typing-on failure still stops preparation and retains the original error if cleanup also fails. Invocation timing policy now names the typing refresh interval and lifetime, reaction proof lifetime, route activation retry and the existing 120 ms ready-reaction gap.
+The synchronous finish path used to propagate a typing-off timeout after saving a confirmed message receipt and completing its journal action. The public-tool fixture reproduced the lost response. Presence cleanup now logs the failure without chat data and the caller receives the saved receipt. A repeated finish in the fixture reads the same receipt and the worker sees one text dispatch. A superseded refresh loop now checks its own stop event before clearing presence for a replacement loop on the same action. A failed ownership check ends its refresh and clears its own indicator. The two interleavings have deterministic fixtures. A separate fixture verifies that typing-on failure still stops preparation and retains the original error if cleanup also fails. Invocation timing policy now names the typing refresh interval and lifetime, reaction proof lifetime, route activation retry and the existing 120 ms ready-reaction gap.
 
 ## Drive administration
 

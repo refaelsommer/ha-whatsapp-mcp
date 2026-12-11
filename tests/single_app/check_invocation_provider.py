@@ -1,3 +1,4 @@
+from contextlib import closing
 import json
 from pathlib import Path
 import sys
@@ -52,7 +53,7 @@ class InvocationProviderTests(unittest.TestCase):
                 return gate.recv(256)
             accounts.request_participant(ref,'generation','123@g.us','555@lid','Group','Person','grant')
             self.assertEqual(wake(), b'')
-            with accounts.connect() as db:
+            with closing(accounts.connect()) as db, db:
                 request = db.execute('SELECT id FROM invocation_permission_requests').fetchone()[0]
             with self.assertRaises(ValueError):
                 accounts.confirm_participant(request)
@@ -63,7 +64,7 @@ class InvocationProviderTests(unittest.TestCase):
             self.assertEqual(wake(group='456@g.us'), b'')
             for kind in ('new','edit','reaction'):
                 self.assertEqual(wake(kind=kind), b'')
-            with accounts.connect() as db:
+            with closing(accounts.connect()) as db, db:
                 events = db.execute('SELECT participant,kind,topic_revision FROM member_invocations ORDER BY kind').fetchall()
                 self.assertEqual(events,[('555@lid',k,1) for k in ('edit','new','reaction')])
                 self.assertEqual(db.execute('SELECT count(*) FROM invocation_event_refs').fetchone()[0],0)
@@ -84,7 +85,7 @@ class InvocationProviderTests(unittest.TestCase):
             lists.edit(a, 'a', 'reactions', '🔔, 🧑‍💻,🔔', True)
             with self.assertRaises(ValueError):
                 lists.edit(a, 'a', 'reactions', '🚀,🤔', True)
-            with accounts.connect() as db:
+            with closing(accounts.connect()) as db, db:
                 self.assertEqual(set(lists.values(a, 'reactions', db)), {'🔔', '🧑‍💻'})
                 self.assertFalse(lists.values(b, 'reactions', db))
             sock = Mock()
@@ -99,7 +100,7 @@ class InvocationProviderTests(unittest.TestCase):
             self.assertEqual(receive('SOURCE1', stamp-timedelta(minutes=21)), b'INVOKE:123@g.us')
             self.assertEqual(receive('SOURCE1', stamp-timedelta(minutes=21)), b'')
             lists.edit(a, 'a', 'reactions', '🔔', False)
-            with accounts.connect() as db:
+            with closing(accounts.connect()) as db, db:
                 self.assertEqual(set(lists.values(a, 'reactions', db)), {'🧑‍💻'})
 
     def test_signal_settings_cannot_follow_a_reused_or_deleting_account_slot(self):
@@ -176,6 +177,33 @@ class InvocationProviderTests(unittest.TestCase):
             calls = provider.typing.call_count
             indicator.finish('chat','action')
             self.assertEqual(provider.typing.call_count, calls)
+
+    def test_superseded_typing_loop_cannot_stop_the_new_loop_for_the_same_action(self):
+        from unittest.mock import patch
+        from invocation_session import InvocationTyping
+        provider = Mock()
+        indicator = InvocationTyping(provider)
+        with patch('invocation_session.Thread') as thread:
+            indicator.start('chat', 'action', lambda: True)
+            old_refresh = thread.call_args.kwargs['target']
+            indicator.start('chat', 'action', lambda: True)
+            old_refresh()
+        self.assertIn('chat', indicator.active)
+        indicator.finish('chat', 'action')
+        self.assertEqual([call.args for call in provider.typing.call_args_list],
+                         [('chat', True), ('chat', True), ('chat', False)])
+
+    def test_unavailable_lease_check_stops_the_presence_loop(self):
+        from unittest.mock import patch
+        from invocation_session import InvocationTyping
+        provider = Mock()
+        indicator = InvocationTyping(provider, interval=0)
+        with patch('invocation_session.Thread') as thread:
+            indicator.start('chat', 'action', Mock(side_effect=OSError('Fixture store unavailable')))
+            thread.call_args.kwargs['target']()
+        self.assertEqual(indicator.active, {})
+        self.assertEqual([call.args for call in provider.typing.call_args_list],
+                         [('chat', True), ('chat', False)])
 
     def test_preflight_rejects_incomplete_or_foreign_authorization(self):
         value = dict(allow_send=True, recipient_allowed=True, jid='chat', reply_chat_jid='chat', reply_id='source')
@@ -269,7 +297,7 @@ class InvocationProviderTests(unittest.TestCase):
                 proposal = catalog.call_tool(tool,request)['structuredContent']
                 self.assertEqual(proposal['status'],'awaiting_owner')
                 self.assertIn('dashboard bell',proposal['instruction'])
-            with accounts.connect() as db:
+            with closing(accounts.connect()) as db, db:
                 self.assertEqual(db.execute('SELECT count(*) FROM invocation_permission_requests').fetchone(),(1,))
                 self.assertEqual(db.execute('SELECT count(*) FROM invocation_participants').fetchone(),(0,))
             with self.assertRaisesRegex(ValueError, 'unauthorized'):
@@ -320,7 +348,7 @@ class InvocationProviderTests(unittest.TestCase):
                     catalog.call_tool('person_a__invocation_start', dict(fast,event_ref='0'*32))
                 with self.assertRaises(ValueError):
                     catalog.call_tool('person_a__invocation_start', dict(fast,message_id='source'))
-                with accounts.connect() as db:
+                with closing(accounts.connect()) as db, db:
                     db.execute("INSERT INTO invocation_approval_events VALUES(?,?,?,unixepoch()+600)",(ref,'generation','1'*32))
                 duplicate = catalog.call_tool('person_a__invocation_start',dict(fast,event_ref='1'*32))
                 self.assertEqual(duplicate['structuredContent']['reason'],'approval_requested')

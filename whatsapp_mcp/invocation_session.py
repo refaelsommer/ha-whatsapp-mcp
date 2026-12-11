@@ -44,14 +44,17 @@ class InvocationTyping:
                                 del self.active[chat]
                             break
                         self.provider.typing(chat, True)
+            except Exception:
+                # Losing the registry or the provider ends this presence refresh.
+                print('Invocation typing refresh unavailable', flush=True)
             finally:
-                self.finish(chat, action)
+                self.finish(chat, action, expected_stop=stop)
         Thread(target=refresh, daemon=True).start()
 
-    def finish(self, chat, action, *, silent=False):
+    def finish(self, chat, action, *, silent=False, expected_stop=None):
         with self.lock:
             current = self.active.get(chat)
-            if current and current[0] == action:
+            if current and current[0] == action and (expected_stop is None or current[1] is expected_stop):
                 current[1].set()
                 del self.active[chat]
                 if not silent:

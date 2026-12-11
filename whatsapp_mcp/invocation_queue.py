@@ -2,6 +2,7 @@
 from contextlib import closing
 import hashlib
 import json
+from typing import NamedTuple, Optional, Tuple
 
 from invocation_timing import QUEUE_REWAKE_SECONDS
 
@@ -49,26 +50,60 @@ def was_emptied(db, action):
     return db.execute("SELECT 1 FROM emptied_invocations WHERE action=? AND deadline>=unixepoch()", (action,)).fetchone()
 
 
+class QueueCard(NamedTuple):
+    responder: str
+    account_name: str
+    chat_name: str
+    waiting: int
+    total: int
+    through: int
+    resend: Optional[Tuple[int, str, int]]
+
+
+def _grouped_queues(db):
+    tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if 'invocation_queue' not in tables:
+        return None
+    label = "q.chat"
+    if {'named_aliases', 'named_read_labels'} <= tables:
+        label = """coalesce((SELECT min(n.label) FROM named_aliases a JOIN named_read_labels n
+            USING(account,generation,alias) WHERE a.account=q.account AND a.generation=q.generation
+            AND a.jid=q.chat AND n.label<>a.alias),q.chat)"""
+    return f"""SELECT q.responder,s.name AS account_name,{label} AS chat_name,
+            count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM automation_actions a WHERE a.action=q.action)) AS waiting,
+            count(*) AS total,max(q.seq) AS through,q.account,q.generation,q.chat,min(q.seq) AS first
+        FROM invocation_queue q JOIN accounts s ON s.ref=q.account AND s.request_key=q.generation
+        WHERE (q.deadline>=unixepoch() OR EXISTS (SELECT 1 FROM automation_actions a
+            WHERE a.action=q.action AND a.state!='complete'))
+        AND NOT EXISTS (SELECT 1 FROM automation_actions a WHERE a.action=q.action AND a.state='complete')
+        GROUP BY q.responder,q.account,q.generation,q.chat"""
+
+
 def active_queues(accounts, *, include_identity=False):
     with closing(accounts.connect()) as db:
-        tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        if 'invocation_queue' not in tables:
+        query = _grouped_queues(db)
+        if query is None:
             return []
-        label = "q.chat"
-        if {'named_aliases', 'named_read_labels'} <= tables:
-            label = """coalesce((SELECT min(n.label) FROM named_aliases a JOIN named_read_labels n
-                USING(account,generation,alias) WHERE a.account=q.account AND a.generation=q.generation
-                AND a.jid=q.chat AND n.label<>a.alias),q.chat)"""
-        return db.execute(f"""
-            SELECT q.responder,s.name,{label},count(*) FILTER (WHERE NOT EXISTS
-                (SELECT 1 FROM automation_actions a WHERE a.action=q.action)),
-                count(*),max(q.seq) {",q.account,q.generation,q.chat" if include_identity else ""}
-            FROM invocation_queue q JOIN accounts s ON s.ref=q.account AND s.request_key=q.generation
-            WHERE (q.deadline>=unixepoch() OR EXISTS (SELECT 1 FROM automation_actions a
-                WHERE a.action=q.action AND a.state!='complete'))
-            AND NOT EXISTS (SELECT 1 FROM automation_actions a WHERE a.action=q.action AND a.state='complete')
-            GROUP BY q.responder,q.account,q.generation,q.chat ORDER BY min(q.seq)
-        """).fetchall()
+        columns = "responder,account_name,chat_name,waiting,total,through"
+        if include_identity:
+            columns += ",account,generation,chat"
+        return db.execute(f"WITH groups AS ({query}) SELECT {columns} FROM groups ORDER BY first").fetchall()
+
+
+def queue_cards(accounts):
+    """Read counts and the eligible resend target at the same database snapshot."""
+    with closing(accounts.connect()) as db:
+        query = _grouped_queues(db)
+        if query is None:
+            return []
+        rows = db.execute(f"""WITH groups AS ({query})
+            SELECT g.responder,g.account_name,g.chat_name,g.waiting,g.total,g.through,
+                   head.seq,head.event_ref,head.resend_version FROM groups g
+            LEFT JOIN invocation_queue head ON head.seq=g.first
+              AND g.account NOT IN (SELECT ref FROM deleting)
+              AND NOT EXISTS (SELECT 1 FROM automation_actions a WHERE a.action=head.action)
+            ORDER BY g.first""")
+        return [QueueCard(*row[:6], row[6:] if row[6] is not None else None) for row in rows]
 
 
 def _resend_target(db, through):

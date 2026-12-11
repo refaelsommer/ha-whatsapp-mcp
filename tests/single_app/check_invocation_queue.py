@@ -44,7 +44,7 @@ class ConcurrentRequests(unittest.TestCase):
             self.assertNotEqual(next_wake(accounts, 'responder', account, 'genA')[1], first)
 
     def test_confirmed_resend_reuses_exact_pending_trigger_once(self):
-        from invocation_queue import enqueue, resend_target, resend_trigger
+        from invocation_queue import enqueue, queue_cards, resend_target, resend_trigger
         with TemporaryDirectory() as root:
             accounts = Accounts(root)
             ref = accounts.add('Example','g')
@@ -56,6 +56,7 @@ class ConcurrentRequests(unittest.TestCase):
             self.assertEqual(next_wake(accounts,'handler',ref,'g'),('chat','first-ref'))
             self.assertIsNone(next_wake(accounts,'handler',ref,'g'))
             target = resend_target(accounts,anchor)
+            self.assertEqual(queue_cards(accounts)[0].resend, target)
             self.assertTrue(resend_trigger(accounts,*target))
             self.assertEqual(next_wake(accounts,'handler',ref,'g'),('chat','first-ref'))
             self.assertFalse(resend_trigger(accounts,*target))
@@ -65,6 +66,7 @@ class ConcurrentRequests(unittest.TestCase):
                 db.execute("INSERT INTO automation_actions VALUES('handler','first','uncertain','{}')")
             self.assertFalse(resend_trigger(accounts,*target))
             self.assertIsNone(resend_target(accounts,anchor))
+            self.assertIsNone(queue_cards(accounts)[0].resend)
             with closing(accounts.connect()) as db, db:
                 db.execute("UPDATE automation_actions SET state='complete' WHERE action='first'")
                 db.execute("UPDATE invocation_queue SET deadline=0 WHERE action='second'")

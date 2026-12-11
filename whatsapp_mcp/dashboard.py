@@ -21,6 +21,7 @@ import account_overview
 import account_settings_views
 import member_picker
 import booking_review
+import queue_views
 import invocation_queue
 import chat_permissions
 import chat_permission_views
@@ -176,45 +177,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             return self.reply(200,f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                               f'<title>{tr("Pending chat approvals")}</title>{THEME}<main class="chat-permissions"><h1>{tr("Pending chat approvals")}</h1>{body}</main></html>')
         if path in ('/queues','/queue-list'):
-            rows = []
-            for responder_key, account, chat, waiting, total, seq in invocation_queue.active_queues(self.server.accounts):
-                button = ''
-                if waiting:
-                    button = f"""<button popovertarget="queue-{seq}">{tr("Empty queue")}</button>
-                    <div popover id="queue-{seq}" role="dialog" aria-labelledby="confirm-{seq}">
-                    <h2 id="confirm-{seq}">{tr("Empty queue")} · <bdi>{escape(chat)}</bdi>?</h2>
-                    <p>{escape(account)} · {tr("Waiting")}: {waiting}</p>
-                    <form class="actions" action="empty-queue" method="post">
-                    <input type="hidden" name="token" value="{self.server.form_token}">
-                    <input type="hidden" name="through" value="{seq}">
-                    <button class="open" type="button" popovertarget="queue-{seq}" popovertargetaction="hide">{tr("Cancel")}</button>
-                    <button>{tr("Empty queue")}</button></form></div>"""
-                target = invocation_queue.resend_target(self.server.accounts,seq) if waiting else None
-                if target:
-                    source_seq, event_ref, version = target
-                    button = f"""<button popovertarget="resend-{seq}">{tr("Resend trigger")}</button>
-                        <div popover id="resend-{seq}" role="dialog" aria-labelledby="resend-title-{seq}">
-                        <h2 id="resend-title-{seq}">{tr("Resend trigger")} · <bdi>{escape(chat)}</bdi>?</h2>
-                        <p>{tr("Notify the assigned responder again for the oldest waiting request in this chat?")}</p>
-                        <form class="actions" action="resend-trigger" method="post">
-                        <input type="hidden" name="token" value="{self.server.form_token}">
-                        <input type="hidden" name="seq" value="{source_seq}">
-                        <input type="hidden" name="event_ref" value="{escape(event_ref,quote=True)}">
-                        <input type="hidden" name="version" value="{version}">
-                        <button class="open" type="button" popovertarget="resend-{seq}" popovertargetaction="hide">{tr("Cancel")}</button>
-                        <button>{tr("Resend trigger")}</button></form></div>""" + button
-                button += f"""<button class="danger" popovertarget="reset-{seq}">{tr("Reset queue")}</button>
-                    <div popover id="reset-{seq}" role="dialog" aria-labelledby="reset-title-{seq}">
-                    <h2 id="reset-title-{seq}">{tr("Reset queue")} · <bdi>{escape(chat)}</bdi>?</h2>
-                    <p>{tr("Discard waiting requests and close outstanding invocations in this chat? This cannot be undone.")}</p>
-                    <form class="actions" action="reset-queue" method="post">
-                    <input type="hidden" name="token" value="{self.server.form_token}">
-                    <input type="hidden" name="through" value="{seq}">
-                    <button class="open" type="button" popovertarget="reset-{seq}" popovertargetaction="hide">{tr("Cancel")}</button>
-                    <button class="danger">{tr("Reset queue")}</button></form></div>"""
-                rows.append(f'<li><div><strong><bdi>{escape(chat)}</bdi></strong><p>{escape(account)} · {escape(responder_key)}</p>'
-                            f'<p>{tr("Waiting")}: {waiting} · {tr("Started or awaiting reconciliation")}: {total-waiting}</p></div>{button}</li>')
-            body = '<ul class="settings-list">' + ''.join(rows) + '</ul>' if rows else f'<p>{tr("No active queues.")}</p>'
+            body = queue_views.queue_list(invocation_queue.queue_cards(self.server.accounts), self.server.form_token, tr)
             body += booking_review.panel(self.server,tr,queue_only=True)[1]
             section = f'<section class="queue-list">{body}</section>'
             if path == '/queue-list':

@@ -222,6 +222,8 @@ The maintenance-gate migration, invocation daemon and standby transport fixtures
 
 ## Review coverage
 
+Current inventory at `7e485e6` is 754 tracked paths: 113 in the HA app, 236 in tests, 155 in candidates, 126 in scripts, 61 in docs, 51 in the three legacy apps, six workflows, two client files and four root files. All 528 tracked Python files parsed, with no duplicate direct function or class names in module or class scope. All five tracked symlinks resolve. All 106 Python filenames in the HA app appear in its Dockerfile. The full local suite with Python 3.14 ran 1,291 tests with 88 skips and no failures. All 25 JavaScript tests passed. The Linux worker and packaging checks passed on AMD64 and ARM64. [Single-app CI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48803650055)
+
 The fixed chat-approval notice journal now delegates worker socket I/O to a dedicated client. It checks the worker UID, bounded newline-delimited reply, boolean acknowledgement and notice receipt. Six disposable cases repeated each phase with the same source. An invalid acknowledgement previously counted as accepted or raised an exception. It now stays uncertain and the repeated call observes the saved outcome after one socket write.
 
 Account delegation has one registry query and typed model for the account form, delegated permission list and the fenced MCP `account_permissions` result. Writes check the same model inside the account registry transaction. The public-tool fixture reads all five dashboard selections, checks the exact role and chat scope, and verifies that a retiring target disappears from both views.

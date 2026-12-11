@@ -56,7 +56,7 @@ def invocation_people(server, params, tr):
 
 
 def authorized_rows(server, tr, ref=None, pending=True, inbox=False, root=False, query=''):
-    from member_picker import policy_fields
+    from rule_controls import policy_fields
     cards = []
     for row in server.member_directory.list(ref, pending):
         if not matches(query,row.account_label,row.chat,row.person):

@@ -94,7 +94,7 @@ def run_services(root, storage, options, services, lifecycle):
     accounts, profiles = services.accounts, services.profiles
     workers, lists = services.workers, services.signal_lists
     server = lifecycle.own_listener(Dashboard(('0.0.0.0', DASHBOARD_PORT), accounts, workers,
-                                              worker_sessions=services.worker_sessions))
+                                              worker_sessions=services.worker_sessions, member_roster=services.member_roster))
     from chat_permissions import initialize, invocation_write_bindings
     initialize(accounts)
     workers.approvals.write_bindings = {ref: invocation_write_bindings(accounts,ref,profile)
@@ -130,7 +130,6 @@ def run_services(root, storage, options, services, lifecycle):
             raise SystemExit('Invalid private shared cloud configuration') from None
         from member_responder import bind_member_credentials
         from functools import partial
-        from member_picker import archive
         from member_review import MemberReview
         review_config = json.loads(options.get('member_policy_review','{}'))
         review_answer = MemberReview(review_config) if review_config else None
@@ -139,7 +138,7 @@ def run_services(root, storage, options, services, lifecycle):
                      *(profile.get('token') for profile in profiles.values())}
         verifier_hashes = [p.read_text().strip() for p in (root/'grok-runtime.sha256',root/'grok-self-trial.sha256')
                            if p.exists()]
-        bind_member_credentials(cloud,accounts,member_credentials,partial(archive,server),review_answer,
+        bind_member_credentials(cloud,accounts,member_credentials,services.member_roster.archive,review_answer,
                                 forbidden=forbidden,verifier_hashes=verifier_hashes)
         from member_wakes import configure as configure_member_wakes
         personal_hooks = [p.get('signal',{}).get('webhook') for p in profiles.values()]
@@ -152,14 +151,14 @@ def run_services(root, storage, options, services, lifecycle):
         if (root/'grok-runtime.sha256').exists() and (options.get('member_grok_webhook_grant') or not dedicated_grok):
             from member_responder import MemberResponder
             # In hosted mode the bot judges answer scope; HA still fences source and destination.
-            hosted = MemberResponder(accounts,'grok',catalog,partial(archive,server),lambda policy,source,text: True)
+            hosted = MemberResponder(accounts,'grok',catalog,services.member_roster.archive,lambda policy,source,text: True)
             shared_members['grok'] = {}
         local_grok = None
         if not hosted and options.get('member_xai_key') and options.get('member_xai_model'):
             from member_grok import GrokMember
             from member_responder import MemberResponder
             model = GrokMember(options['member_xai_key'],options['member_xai_model'])
-            executor = MemberResponder(accounts,'grok',catalog,partial(archive,server),model.review)
+            executor = MemberResponder(accounts,'grok',catalog,services.member_roster.archive,model.review)
             local_grok = partial(model.run,executor)
         server.member_wake_bots = frozenset(shared_members) | ({'grok'} if local_grok else set())
         server.member_review_configured = review_answer is not None or local_grok is not None or hosted is not None

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import json
 
 from accounts import Accounts
+from member_roster import MemberRoster
 from invoked_approval import InvokedApprovals
 from signal_lists import SignalLists
 from worker_policy import parse_profiles
@@ -17,6 +18,7 @@ class ServicesProvider:
     signal_lists: SignalLists
     workers: Workers
     worker_sessions: WorkerSessions
+    member_roster: MemberRoster
 
     @classmethod
     def create(cls, root, storage, options):
@@ -31,4 +33,4 @@ class ServicesProvider:
         approvals = InvokedApprovals(accounts, root, profiles,
             json.loads(options.get('invocation_approval_records', '{}')))
         workers = Workers(accounts, storage, profiles=profiles, approvals=approvals, signal_lists=lists)
-        return cls(accounts, profiles, lists, workers, WorkerSessions(workers))
+        return cls(accounts, profiles, lists, workers, WorkerSessions(workers), MemberRoster(storage))

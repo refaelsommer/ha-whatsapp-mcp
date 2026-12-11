@@ -209,8 +209,7 @@ class RulesTests(unittest.TestCase):
     def test_member_picker_excludes_both_owner_addresses(self):
         import sqlite3
         from types import SimpleNamespace
-        from unittest.mock import Mock, patch
-        from member_picker import roster
+        from member_roster import MemberRoster
         from named_archive import query
         with closing(sqlite3.connect(':memory:')) as db:
             db.execute('CREATE TABLE whatsmeow_device(jid,lid)')
@@ -220,19 +219,19 @@ class RulesTests(unittest.TestCase):
             endpoint = Mock(allowed_tools={'group_info'})
             endpoint.call_tool.return_value = dict(structuredContent=dict(group=dict(jid='99@g.us',
                 members=[dict(jid=j,name=n) for j,n in [('123@s.whatsapp.net','Owner'),('444@lid','Owner'),('222@lid','Member')]])))
-            server = SimpleNamespace(catalog=SimpleNamespace(endpoints={'person-a':endpoint}))
-            with patch('member_picker.archive',side_effect=lambda _,ref,**args:query(db,args)):
-                self.assertEqual(roster(server,'person-a','99@g.us'),('Team',{'222@lid':'Member'}))
-                self.assertEqual(roster(server,'person-a','222@lid'),('Member',{'222@lid':'Member'}))
-                with self.assertRaises(ValueError):
-                    roster(server,'person-a','444@lid')
+            catalog = SimpleNamespace(endpoints={'person-a': endpoint})
+            roster = MemberRoster(None, query=lambda storage, ref, args, *, timeout: query(db, args))
+            self.assertEqual(roster.members('person-a', '99@g.us', catalog),('Team',{'222@lid':'Member'}))
+            self.assertEqual(roster.members('person-a', '222@lid', catalog),('Member',{'222@lid':'Member'}))
+            with self.assertRaises(ValueError):
+                roster.members('person-a', '444@lid', catalog)
 
-                for invalid in (None, {'structuredContent': None},
-                                {'structuredContent': {'group': {'jid': '99@g.us', 'members': [None]}}}):
-                    with self.subTest(invalid=invalid):
-                        endpoint.call_tool.return_value = invalid
-                        with self.assertRaisesRegex(ValueError, 'Group roster unavailable'):
-                            roster(server, 'person-a', '99@g.us')
+            for invalid in (None, {'structuredContent': None},
+                            {'structuredContent': {'group': {'jid': '99@g.us', 'members': [None]}}}):
+                with self.subTest(invalid=invalid):
+                    endpoint.call_tool.return_value = invalid
+                    with self.assertRaisesRegex(ValueError, 'Group roster unavailable'):
+                        roster.members('person-a', '99@g.us', catalog)
 
     def test_archive_verifies_member_text_on_new_edit_and_reaction(self):
         import sqlite3
@@ -308,15 +307,18 @@ class RulesTests(unittest.TestCase):
                 accounts.confirm_participant(pending,('Release planning',1,[]),require_review=True)
             from types import SimpleNamespace
             from unittest.mock import patch
-            from member_picker import confirm_request
-            server = SimpleNamespace(accounts=accounts)
+            from member_directory import MemberDirectory
+            from member_roster import MemberRoster
+            from dashboard_members import confirm_request
+            server = SimpleNamespace(accounts=accounts, member_directory=MemberDirectory(accounts),
+                                     member_roster=MemberRoster(None), catalog=None)
             policy = ('Public releases',2,['Only published dates'])
-            with patch('member_picker.roster',return_value=('Group',{})):
+            with patch.object(server.member_roster, 'members', return_value=('Group',{})):
                 with self.assertRaisesRegex(ValueError,'Member unavailable'):
                     confirm_request(server,pending,policy)
-            with patch('member_picker.roster',return_value=('Group',{'222@lid':'Second'})) as current:
+            with patch.object(server.member_roster, 'members', return_value=('Group',{'222@lid':'Second'})) as current:
                 second = confirm_request(server,pending,policy)
-                current.assert_called_once_with(server,ref,chat)
+                current.assert_called_once_with(ref, chat, server.catalog)
             with closing(accounts.connect()) as db:
                 self.assertEqual(db.execute('SELECT rules FROM invocation_member_rules WHERE grant_id=?',(first,)).fetchone(),
                                  ('["First rule", "Second rule"]',))

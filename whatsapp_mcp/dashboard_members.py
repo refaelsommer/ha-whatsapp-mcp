@@ -2,7 +2,7 @@
 from accounts import SLOTS
 from dashboard_forms import single_fields
 from member_policy import decode
-import member_picker
+from member_roster import ROSTER_TRANSPORT_ERRORS
 
 DECISIONS = frozenset(('/confirm-invoker', '/decline-invoker', '/revoke-invoker'))
 PATHS = DECISIONS | {'/member-defaults', '/member-rules', '/add-invoker'}
@@ -41,8 +41,8 @@ def add(handler, form):
     if ref not in SLOTS or generation != accounts.generation(ref):
         return handler.reply(409, 'Account changed')
     try:
-        label, members = member_picker.roster(handler.server, ref, chat)
-    except member_picker.ROSTER_TRANSPORT_ERRORS:
+        label, members = handler.server.member_roster.members(ref, chat, handler.server.catalog)
+    except ROSTER_TRANSPORT_ERRORS:
         return handler.reply(503, handler.tr('Chat or roster unavailable.'))
     except ValueError:
         return handler.reply(409, handler.tr('Chat or roster unavailable.'))
@@ -56,6 +56,18 @@ def add(handler, form):
     return handler.redirect(f'setup/{ref}?list=users&view=approved')
 
 
+def confirm_request(server, request, policy):
+    target = server.member_directory.pending_target(request)
+    if target is None:
+        raise ValueError('Request expired')
+    ref, chat, person, action = target
+    if action == 'grant':
+        _, members = server.member_roster.members(ref, chat, server.catalog)
+        if person not in members:
+            raise ValueError('Member unavailable')
+    return server.accounts.confirm_participant(request, policy, require_review=True)
+
+
 def decide(handler, form, return_to):
     confirm = handler.path == '/confirm-invoker'
     has_policy = confirm and single_fields(form, 'token', 'grant', 'topics', 'revision', 'rules')
@@ -66,8 +78,8 @@ def decide(handler, form, return_to):
     if confirm:
         try:
             policy = (form['topics'][0], int(form['revision'][0]), decode(form)) if has_policy else None
-            member_picker.confirm_request(handler.server, grant, policy)
-        except member_picker.ROSTER_TRANSPORT_ERRORS:
+            confirm_request(handler.server, grant, policy)
+        except ROSTER_TRANSPORT_ERRORS:
             return handler.reply(503, handler.tr('Chat or roster unavailable.'))
         except ValueError:
             return handler.reply(409, handler.tr('Check the current member, request and rules before approving.'))

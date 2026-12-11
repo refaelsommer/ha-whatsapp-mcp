@@ -86,15 +86,22 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert 'Test &amp; phone' in page
                 assert ('../pair/person-c' in page) == (state == 'Awaiting QR scan')
                 assert ('http-equiv="refresh"' in page) == (state != 'Logged in')
+        search = '/setup/person-c?list=users&add=1&q=example'
+        for bad_rows in (None, ['ab'], [['invalid', 'Duplicate'], ['222@lid', 'Example']],
+                         [['222@lid', 'Example'], ['333@lid', None]]):
+            with patch.object(server.member_roster, 'archive', return_value=bad_rows):
+                code, _, body = request('GET', search)
+                assert code == 200 and 'Chat or roster unavailable.' in body
+                assert 'chat=222%40lid' not in body
         # A roster transport failure during approval must yield an actionable response.
         member_form = urlencode(dict(ref='person-c', generation=registry.generation('person-c'),
             chat='123@g.us', person='456@lid', revision=0, topics='Public topics',
             rules='Public updates', token=server.form_token))
-        with patch('member_picker.roster', side_effect=TimeoutError('fixture')):
+        with patch.object(server.member_roster, 'members', side_effect=TimeoutError('fixture')):
             code, _, body = request('POST', '/add-invoker', member_form)
             assert (code, body) == (503, 'Chat or roster unavailable.')
             assert registry.invocation_participants() == []
-        with patch('member_picker.roster', return_value=('Example room', {'456@lid':'Example member'})):
+        with patch.object(server.member_roster, 'members', return_value=('Example room', {'456@lid':'Example member'})):
             assert request('POST', '/add-invoker', member_form)[0] == 303
             assert request('POST', '/add-invoker', member_form)[0] == 409
         grant = registry.invocation_participants()[0][0]

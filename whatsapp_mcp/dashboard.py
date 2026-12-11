@@ -13,6 +13,7 @@ from worker_sessions import WorkerSessions
 
 from backup_repository import BackupRepository
 from member_directory import MemberDirectory
+from member_roster import MemberRoster
 from action_history import ActionHistoryRepository
 from accounts import SLOTS
 from dashboard_controls import page_heading
@@ -59,13 +60,14 @@ class Dashboard(ThreadingHTTPServer):
                 (account,generation,chat,event_ref)).fetchone()
         return provider.reaction(chat,source[0],emoji) if source else 'source_unavailable'
 
-    def __init__(self, address, accounts, workers, *, worker_sessions=None):
+    def __init__(self, address, accounts, workers, *, worker_sessions=None, member_roster=None):
         self.worker_sessions = worker_sessions if worker_sessions is not None else WorkerSessions(workers)
         self.catalog = None
         self.accounts = accounts
         self.backups = BackupRepository(accounts)
         self.action_history = ActionHistoryRepository(accounts)
         self.member_directory = MemberDirectory(accounts)
+        self.member_roster = member_roster if member_roster is not None else MemberRoster(workers.storage)
         self.workers = workers
         self.member_wake_bots = frozenset()
         self.member_review_configured = False

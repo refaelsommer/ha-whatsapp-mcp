@@ -32,21 +32,22 @@ class NamedChatTest(unittest.TestCase):
 
     def test_archive_process_boundary_for_member_picker(self):
         import subprocess
-        from member_picker import archive
-        server = SimpleNamespace(workers=SimpleNamespace(storage=Path('/example/workers')))
+        from member_roster import MemberRoster
+        storage = Path('/example/workers')
+        roster = MemberRoster(storage)
         with patch('archive_client.subprocess.run', return_value=SimpleNamespace(returncode=0, stdout='[]')) as run:
-            self.assertEqual(archive(server, 'person-b', query='example'), [])
+            self.assertEqual(roster.archive('person-b', query='example'), [])
         argv = run.call_args.args[0]
         opts = run.call_args.kwargs
         self.assertEqual(argv[1], '-I')
         self.assertEqual(Path(argv[2]).name, 'named_archive.py')
-        self.assertEqual(opts['cwd'], server.workers.storage / 'person-b')
+        self.assertEqual(opts['cwd'], storage / 'person-b')
         self.assertEqual((opts['user'], opts['group'], opts['extra_groups']), (63001, 63001, []))
         self.assertEqual(opts['env'], {'PATH': '/usr/bin:/bin'})
         self.assertEqual(opts['timeout'], 8)
         with patch('archive_client.subprocess.run', return_value=SimpleNamespace(returncode=1)):
             with self.assertRaises(subprocess.CalledProcessError):
-                archive(server, 'person-b', query='example')
+                roster.archive('person-b', query='example')
 
     def test_rank_outgoing_is_scoped_and_marks_truncated_history(self):
         with sqlite3.connect(':memory:') as db:

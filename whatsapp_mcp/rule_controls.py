@@ -3,6 +3,7 @@ import json
 from html import escape
 
 from dashboard_controls import hidden_input as hidden
+from member_policy import FLAT, SCOPE
 
 def cells(items):
     return '<ol class="policy-cells">'+''.join(f'<li dir="auto">{escape(item)}</li>' for item in items)+'</ol>'
@@ -16,6 +17,11 @@ def editor(items,tr):
             f'<button type="button" data-add>{tr("Add rule")}</button><template>{cell("",False)}</template>'
             + hidden('rules',json.dumps(items,ensure_ascii=False))
             + '<div data-items>'+''.join(cell(v) for v in items)+'</div></section>')
+
+def policy_fields(topics, tr, rules=()):
+    items = ([topics] if topics and topics != SCOPE else []) + list(rules)
+    return hidden('topics', FLAT) + editor(items, tr)
+
 
 def popup(key,title,body,tr, *, secondary=False):
     style = ' class="secondary"' if secondary else ''

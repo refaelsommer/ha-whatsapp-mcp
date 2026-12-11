@@ -15,7 +15,7 @@ COPY accounts.py account_admin.py account_delegation.py account_detail.py accoun
      finish_repository.py grok_trial.py icon.png invocation_outbox.py invocation_provider.py \
      invocation_queue.py invocation_session.py invocation_timing.py invoked_approval.py \
      legacy_permissions.py media_restore.py member_admission.py member_context.py member_contract.py member_directory.py member_grok.py \
-     member_picker.py member_policy.py member_responder.py member_review.py \
+     member_picker.py member_roster.py member_policy.py member_responder.py member_review.py \
      member_wakes.py named_archive.py named_chat_catalog.py named_chats.py policy_restore.py \
      profile_import.py queue_views.py reaction_scope.py read_requests.py register_restore.py registry_schema.py \
      responder.py responder_settings_views.py responder_transport.py rule_controls.py run.py runtime_config.py \

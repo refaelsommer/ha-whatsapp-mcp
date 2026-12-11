@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import json
 
 from accounts import MEMBER_REQUEST_TTL
-from member_policy import DEFAULTS, SCOPE
+from member_policy import DEFAULTS, SCOPE, defaults
 
 
 @dataclass(frozen=True)
@@ -27,6 +27,23 @@ class MemberRow:
 class MemberDirectory:
     def __init__(self, accounts):
         self.accounts = accounts
+
+    def default_rules(self, generation):
+        with closing(self.accounts.connect()) as db:
+            return defaults(db, generation)
+
+    def chat_topics(self, generation, chat):
+        with closing(self.accounts.connect()) as db:
+            row = db.execute('SELECT topics,revision FROM invocation_topics WHERE generation=? AND chat=?',
+                             (generation, chat)).fetchone()
+        return row if row is not None else ('', 0)
+
+    def pending_target(self, request):
+        with closing(self.accounts.connect()) as db:
+            return db.execute("""SELECT a.ref,r.chat,r.participant,r.action
+                FROM invocation_permission_requests r JOIN accounts a ON a.request_key=r.generation
+                WHERE r.id=? AND r.expires>unixepoch() AND a.ref NOT IN (SELECT ref FROM deleting)""",
+                              (request,)).fetchone()
 
     def invocation_status(self, account, grant, message=None):
         with closing(self.accounts.connect()) as db:

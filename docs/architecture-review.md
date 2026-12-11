@@ -82,6 +82,8 @@ The named-chat endpoint delegates tool discovery to `named_chat_catalog.py` and 
 
 A fresh disposable connector assembled the same 89 tool schemas before and after the media and roster refactors. Repeating discovery in separate processes exposed randomized ordering of the cross-account operations. The catalog now sorts those operations within each configured account pair and preserves upstream order for the native tools. Five Python hash seeds returned identical ordered catalogs.
 
+The direct and alias inline-image paths share a MIME/signature check. Previously both accepted PNG data labeled JPEG and JPEG data labeled PNG. The hosted fixture reproduces each mismatch and verifies refusal before any worker request, plus successful dispatch for matching labels and the existing optional MIME field. This compares format signatures and does not decode complete images.
+
 ## Account creation and deletion
 
 A retry of the same Add form returns the original active account. During removal the form returns a conflict. On completion the registry records a SHA-256 digest of the creation key in the deletion transaction. Later submissions of that form cannot recreate the deleted generation, including after reopening the registry. A new Add form can reuse the freed slot. The digest stores no account label or chat data. Offline HTTP tests exercise the active, removing, deleted and newly registered cases. The table starts recording retirements when the schema is installed.

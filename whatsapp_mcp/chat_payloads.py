@@ -8,6 +8,7 @@ MAX_MESSAGE_ID_LENGTH = 128
 MAX_POLL_OPTIONS = 12
 MAX_REACTION_LENGTH = 32
 MAX_INLINE_BASE64_LENGTH = 1024 * 1024
+IMAGE_SIGNATURES = {'image/jpeg': b'\xff\xd8\xff', 'image/png': b'\x89PNG\r\n\x1a\n'}
 
 
 def result(value, error=False):
@@ -66,6 +67,8 @@ def validate_native_fields(op, fields):
             decoded = base64.b64decode(data, validate=True)
         except ValueError as exc:
             raise ValueError('Invalid media base64') from exc
-        if fields['kind'] == 'image' and (fields.get('mime_type') not in (None, 'image/jpeg', 'image/png')
-                or not decoded.startswith((b'\xff\xd8\xff', b'\x89PNG\r\n\x1a\n'))):
-            raise ValueError('Expected JPEG or PNG')
+        if fields['kind'] == 'image':
+            detected_type = next((mime for mime, signature in IMAGE_SIGNATURES.items()
+                                  if decoded.startswith(signature)), None)
+            if detected_type is None or fields.get('mime_type', detected_type) != detected_type:
+                raise ValueError('Expected JPEG or PNG')

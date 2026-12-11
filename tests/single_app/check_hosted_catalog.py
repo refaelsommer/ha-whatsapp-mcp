@@ -703,6 +703,27 @@ class HostedCatalog(unittest.TestCase):
                     dict(alias=alias, operation='drive_begin', arguments=DRIVE))
         dispatch.assert_not_called()
 
+    def test_inline_image_checks_declared_type_against_bytes_before_dispatch(self):
+        ref = 'person-a'
+        alias = self.invoke('person_a__resolve_chat_by_name', name='Fixture')['alias']
+        chat_permissions.set_account_role(self.accounts, ref, ref, 'write')
+        for raw in (False, True):
+            for encoded, mime in [(IMAGE['data'], 'image/png'), ('iVBORw0KGgo=', 'image/jpeg')]:
+                with self.subTest(raw=raw, mime=mime), patch.object(WorkerTextClient, 'request') as worker:
+                    image = dict(kind='image', data=encoded, mime_type=mime)
+                    if raw:
+                        reply = self.runtime.call_tool('person_a__send_media', dict(image, recipient=CHAT[ref]))
+                    else:
+                        reply = self.runtime.call_tool('person_a__write_approved_chat',
+                            dict(alias=alias, operation='send_media', arguments=image))
+                    worker.assert_not_called()
+                    self.assertEqual(reply['structuredContent']['error_code'], 'INVALID_ARGUMENT')
+        for image in (IMAGE, dict(kind='image', data='iVBORw0KGgo=', mime_type='image/png'),
+                      dict(kind='image', data=IMAGE['data'])):
+            with self.subTest(image=image):
+                reply = self.invoke('person_a__write_approved_chat', alias=alias, operation='send_media', arguments=image)
+                self.assertEqual(reply['id'], 'receipt')
+
     def test_attachment_read_checks_message_and_worker_again_before_returning(self):
         ref = 'person-a'
         alias = self.invoke('person_a__resolve_chat_by_name', name='Fixture')['alias']

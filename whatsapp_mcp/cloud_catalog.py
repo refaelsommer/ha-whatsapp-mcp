@@ -338,7 +338,7 @@ class CloudCatalog:
             diagnostics = {
                 'Invalid poll': 'Supply a question, 2–12 distinct nonblank options and an optional boolean multiple.',
                 'Invalid media base64': 'The data field must contain valid base64.',
-                'Expected JPEG or PNG': 'The image bytes must be JPEG or PNG and match the declared media kind.',
+                'Expected JPEG or PNG': 'Supply JPEG or PNG image bytes. If you include mime_type, it must match those bytes.',
                 'Invalid inline filename': 'Use a display filename without path separators or control characters.',
                 'Invalid inline media': 'Supply inline base64 data, a supported kind and the matching file metadata.',
                 'Unexpected chat operation fields': 'Use the exact field names in the account operation schema.',

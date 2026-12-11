@@ -1,5 +1,7 @@
 ## Unreleased
 
+Inline image sends reject a JPEG/PNG label that conflicts with the supplied bytes. The MIME field remains optional.
+
 Standing chat reads of group details, message context, message lists and reactions check permission again after retrieval. A slow read allows a concurrent permission change. Approved chat writes also verify that the bound account still occupies its original slot before handing off a Drive request.
 
 Account removal waits for the native worker, media worker and signal publisher to stop before deleting files or reusing the slot. A busy registry retries cleanup on the next supervisor poll.

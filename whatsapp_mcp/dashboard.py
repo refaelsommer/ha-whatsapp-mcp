@@ -24,6 +24,7 @@ import chat_permissions
 import assignments
 import responder
 import backup_dashboard
+import dashboard_layout
 import dashboard_views as views
 
 
@@ -76,52 +77,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def reply(self, status, data, mime='text/html; charset=utf-8', script_nonce=None):
         if isinstance(data, str) and mime.startswith('text/html') and '<main' in data:
-            lang = views.language(self)
-            data = data.replace('<html lang="en">', f'<html lang="{lang}" dir="{"rtl" if lang == "he" else "ltr"}">', 1)
-            main = data.index('>', data.index('<main')) + 1
-            route = self.path.partition('?')[0].lstrip('/')
-            if self.params.get('q'):
-                def retain_filter(match):
-                    url = match.group(1)
-                    return 'action="'+url+('&amp;' if '?' in url else '?')+escape(urlencode({'q':self.params['q']}))+'"'
-                data = re.sub(r'action="((?:\.\./)?(?:chat-access-revoke(?:-policy)?|named-read-revoke|named-read-stop|revoke-invoker)(?:\?[^"]*)?)"',retain_filter,data)
-            controls = views.controls(self.path, self.params, lang)
-            if route == '':
-                data = data.replace('</header>', controls + '</header>', 1)
-            else:
-                data = data[:main] + controls + data[main:]
-            if status == 200 and self.command == 'GET' and (
-                    route in ('', 'settings', 'dot', 'grok', 'queues', 'approvals') or route in {f'setup/{ref}' for ref in SLOTS}):
-                script_nonce = script_nonce or secrets.token_urlsafe(16)
-                if route in ('','queues','approvals','dot','grok') or route.startswith('setup/'):
-                    data = data.replace('</main>', f'<script nonce="{script_nonce}">{views.EVENT_TIMES}</script></main>',1)
-                if route == '':
-                    data = data.replace('</main>', f'<script nonce="{script_nonce}">{views.APPROVAL_REFRESH}</script></main>',1)
-                if 'data-editor' in data or 'data-popup' in data or (route.startswith('setup/') and self.params.get('add') == '1'):
-                    data = data.replace('</main>', f'<script nonce="{script_nonce}">{views.MEMBER_DIALOG}</script></main>',1)
-                if route == 'queues':
-                    data = data.replace('</main>', f'<script nonce="{script_nonce}">{views.QUEUE_REFRESH}</script></main>',1)
-                if route == 'settings':
-                    data = data.replace('</main>', f'<script nonce="{script_nonce}">{views.RESPONDER_FORM}</script></main>',1)
-                refresh = ''
-                if route in ('', 'dot', 'grok', 'queues', 'approvals') or route.startswith('setup/'):
-                    query = views.urlencode(self.params)
-                    refresh_url = './' + route.rsplit('/', 1)[-1] + ('?' + query if query else ('' if route else '?home=1'))
-                    label = self.tr("Refresh list")
-                    refresh = (f'<a class="refresh-list" href="{escape(refresh_url, quote=True)}" aria-label="{label}" title="{label}">'
-                               '<svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" '
-                               'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-                               '<path d="M20 7v5h-5M20 12a8 8 0 1 0-2.35 5.65"/></svg></a>')
-                back = ''
-                if route:
-                    home = '../' if route.startswith('setup/') else './'
-                    back = f'<a class="back-button" href="{home}?home=1">{self.tr("All accounts")}</a>'
-                toolbar = f'<div class="page-actions">{back}{refresh}</div>'
-                if route == '':
-                    data = data.replace('<!--accounts-refresh-->', toolbar, 1)
-                else:
-                    data = data.replace('</nav>', '</nav>' + toolbar, 1)
-                data = data.replace('</main>', views.list_navigation(route, self.params, script_nonce) + '</main>', 1)
+            data, script_nonce = dashboard_layout.render(
+                data, self.path, self.params, views.language(self), self.tr,
+                interactive=status == 200 and self.command == 'GET', script_nonce=script_nonce)
         if isinstance(data, str):
             data = data.encode()
         self.send_response(status)

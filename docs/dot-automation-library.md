@@ -54,7 +54,7 @@ Take another encrypted HA app backup after the source agent has verified the ent
 
 ### Dashboard and first save
 
-Open the HA app Web UI for the saved count, definition and checkpoint revisions, last recorded change (UTC), and outstanding actions. Older records show an unknown date until their next change. A checkpoint indicates saved progress; it does not certify an HA snapshot or a rehearsal. Review deletion opens the danger zone. Both confirmation steps are required. Deletion removes the MCP record and its action history. Stop the native schedule first. Active leases and unresolved actions block deletion.
+Open the HA app Web UI for the saved count, definition and checkpoint revisions, last recorded change (UTC), and outstanding actions. Older records show an unknown date until their next change. A checkpoint indicates saved progress; it does not certify an HA snapshot or a rehearsal. Review deletion opens the danger zone. Both confirmation steps are required. Deletion removes the MCP record and its action history. Stop the native schedule first. Active leases and unresolved actions block deletion. On the maintenance branch, saving a checkpoint or recording an action in a per-chat invocation also updates the parent backup’s change stamp. Reopen the review if the backup changes before final confirmation.
 
 Call the shared, unprefixed automation_save. Example arguments:
 

@@ -13,6 +13,7 @@ from contextlib import closing
 from http.client import HTTPException
 from worker_sessions import WorkerSessions
 
+from backup_repository import BackupRepository
 from member_directory import MemberDirectory
 from action_history import ActionHistoryRepository
 from accounts import SLOTS
@@ -47,6 +48,7 @@ class Dashboard(ThreadingHTTPServer):
         self.worker_sessions = worker_sessions if worker_sessions is not None else WorkerSessions(workers)
         self.catalog = None
         self.accounts = accounts
+        self.backups = BackupRepository(accounts)
         self.action_history = ActionHistoryRepository(accounts)
         self.member_directory = MemberDirectory(accounts)
         self.workers = workers

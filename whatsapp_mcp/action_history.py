@@ -18,8 +18,9 @@ class ActionHistoryRepository:
 
     def latest_first(self):
         with closing(self.accounts.connect()) as db:
-            rows = db.execute("""SELECT h.stamp,h.key,h.state,json_extract(d.definition,'$.name')
-                FROM dashboard_action_history h JOIN dot_automations d USING(key) ORDER BY h.id DESC""")
+            rows = db.execute("""SELECT h.stamp,d.key,h.state,json_extract(d.definition,'$.name')
+                FROM dashboard_action_history h LEFT JOIN invocation_lanes l ON l.lane=h.key
+                JOIN dot_automations d ON d.key=coalesce(l.responder,h.key) ORDER BY h.id DESC""")
             return tuple(ActionHistoryEntry(*row) for row in rows)
 
 

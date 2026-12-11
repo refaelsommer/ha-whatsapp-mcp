@@ -111,7 +111,8 @@ class Handoff(unittest.TestCase):
     def test_dashboard_backup_categories_and_search(self):
         from types import SimpleNamespace
         from backup_dashboard import panel
-        server = SimpleNamespace(accounts=self.accounts,library=True)
+        from backup_repository import BackupRepository
+        server = SimpleNamespace(accounts=self.accounts,library=True,backups=BackupRepository(self.accounts))
         call = self.client(self.ref)
         def save(key, name, accounts, capability, description):
             doc = dict(self.document,name=name,accounts=accounts,description=description,

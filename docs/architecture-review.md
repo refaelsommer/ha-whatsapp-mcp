@@ -42,6 +42,10 @@ Previously, if the media coordinator exited while its native account worker stay
 
 Account registry DDL and historical column migrations are in `registry_schema.py`. Opening a registry takes the write transaction before applying any DDL, so a failed migration rolls back as a unit. A legacy database fixture checks rollback, concurrent reopening, account retention and assignment initialization. All 45 SQLite schema objects in a fresh registry matched the previous schema byte-for-byte when sorted by type and name.
 
+## Backup review and chat-lane history
+
+The shared dashboard uses a backup repository for reading definitions and for the conditional deletion transaction. Authorization and confirmation still go through the original ingress routes. The repository commits before the HTTP handler writes a response. A regression through those routes showed that an operator could confirm an obsolete review after an invocation in a child chat had completed. Child action and checkpoint changes now advance the parent backup stamp. The history query resolves per-chat entries to their owning automation, keeping them visible under its public name. The fixture checks the stale confirmation, active child lease, fresh two-step confirmation, redirect and persisted deletion. English/Hebrew backup list fixtures rendered identically at 320 and 1280 px.
+
 ## Repository-wide checks
 
 At maintenance commit `e672243`, all 488 tracked Python files compiled and the syntax-tree scan found no shadowed top-level definitions or class methods. Relative file targets in standard inline Markdown links outside fenced blocks resolved across all 69 tracked Markdown files. The 11 tracked YAML files parsed, and all 25 JavaScript setup and supervisor adapter tests passed. The full local Python discovery suite ran 1,285 tests with 88 skipped on macOS. A separate scan of 166 local Markdown heading references found a stale direct-client approval link in the legacy media guide. Its corrected target is the historical approval section, with a separate link to current hosted transfer instructions.
@@ -55,5 +59,7 @@ At maintenance commit `e672243`, all 488 tracked Python files compiled and the s
 | Storage and domain services | Transcription cache extracted from the decoder; damaged entries load again via the normal authorized API. Whisper network client separated from decoding and storage. | SQL ownership, schema upgrades, concurrency, cache boundaries, permission and journal behavior |
 | Workers, candidates, operator scripts, legacy apps, clients | Tracked-file inventory, optional local client, private maintenance/observation decoder and packaging boundaries | Review remaining components; retain historical deployment and rollback contracts |
 | Documentation and tests | This review record and reference-project survey | Review remaining architecture documents, test helpers and CI workflows; record verified behavior by component |
+
+The offline candidate workflow at commit `2ea5e1d` passed on Linux amd64 and arm64, including account and gateway builds and the PostgreSQL/SQLite reaction archive jobs.
 
 Prefer independently testable changes. Preserve names of public tools, HA ingress routes and durable keys. New production Python modules must be included in the add-on image and tested in CI on both packaged architectures.

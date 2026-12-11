@@ -164,7 +164,7 @@ class AutomationLibrary:
                            (key,revision,digest(json.loads(definition)['instructions']),digest(definition)))
             db.execute("""CREATE TRIGGER IF NOT EXISTS remove_automation_digests AFTER DELETE ON dot_automations
                           BEGIN DELETE FROM automation_digests WHERE key=OLD.key; END""")
-            from backup_dashboard import install
+            from backup_repository import install
             install(db)
 
     def visible(self, bindings, current):

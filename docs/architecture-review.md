@@ -13,8 +13,8 @@ The final handoff will include a tree of the resulting project structure, a shor
 | Startup and network | Shared account service construction, dashboard and connector listener ports, policy refresh and worker polling intervals, stable worker slot-to-UID/port mapping; corrected a function-local import that could break transient-error handling; lifecycle now closes bound sockets and stops started servers on late startup failures | Review remaining worker transports. Separate-account recovery and process shutdown are covered in [Worker process recovery](#worker-process-recovery) |
 | Dashboard | Seven-screen bilingual design review, shared list cells and navigation, account overview/detail and action-history views, consistent assignment snapshot, common form parsing, fenced account and approval forms, generation-bound pairing reads, shared account/backup removal confirmations, member directory and picker | Review cross-screen links and response messages in remaining workflows. Physical-device and production acceptance are pending |
 | Storage and domain services | Whisper transport, decoder and transcript cache are separate. Incomplete frames cannot enter the cache. The finish repository checks leases, fingerprints and receipt consistency before recovery. | Review remaining journal writes and their account/lease boundaries |
-| Workers, candidates, operator scripts, legacy apps, clients | Tracked-file inventory, local client, maintenance and observation decoder, and legacy account comparison. The candidate builders share staged publication and explicit inputs; six output manifests were compared | Review remaining components; retain historical deployment and rollback contracts |
-| Documentation and tests | This review record and reference-project survey | Review remaining architecture documents, test helpers and CI workflows; record verified behavior by component |
+| Workers, candidates, operator scripts, legacy apps, clients | Tracked-file inventory, local client, maintenance and observation decoder, and legacy account comparison. The candidate builders share staged publication and explicit inputs; six output manifests were compared | Review the operator and legacy paths still absent from the host function-entry probe. Native worker, PostgreSQL and 2 GB storage integration have separate Linux evidence below |
+| Documentation and tests | This review record and reference-project survey | File syntax and internal links checked across the tree. Review remaining test helpers and workflow behavior by component |
 
 ## Bug summary for the handoff
 
@@ -349,7 +349,22 @@ The two parent clients share one callback exchange. The operation-specific reque
 
 A simulated Whisper connection returned syntactically valid transcript text before the complete Wyoming event had arrived. One fixture cuts off the header before its newline and another omits the last byte promised by the body length. Both previously returned success. The network adapter now requires the complete frame before returning a transcript to the cache. Complete inline and length-prefixed Hebrew transcripts still work. The 25 hosted-catalog and adapter tests passed offline.
 
+The decoder now returns the existing `AUDIO_UNAVAILABLE` result for invalid worker content or non-ASCII base64. Previously these inputs escaped as Python exceptions. A synthetic quarter-second Ogg/Opus fixture passes through the actual ffmpeg executable and produces 4,000 mono PCM samples at 16 kHz for both Hebrew and English requests. Corrupt audio and duration rejection both release the decoder slot. This test substitutes the recognizer after decoding and does not measure speech recognition quality.
+
 ## Repository-wide checks
+
+The function-entry probe at `e0efbb7` combined the main host suite and 22 single-app scripts, resolving symlinks to physical files. Together they entered 1,504 of 1,727 named Python functions. Counts describe observed calls and cannot establish branch coverage. Linux identity checks, packaged workers, generated candidates and top-level CLI statements require separate evidence.
+
+| Source area | Functions entered / defined |
+| --- | ---: |
+| HA app | 599 / 649 |
+| Operator scripts | 594 / 668 |
+| Candidates | 223 / 291 |
+| Clients | 2 / 2 |
+| Legacy gateway | 72 / 85 |
+| Legacy account apps | 14 / 32 |
+
+The inventory at `beff057` contained 772 tracked paths. All 548 tracked Python sources compiled, all seven internal symlinks resolved and 404 relative document links and 167 anchor references resolved across 69 Markdown files. The complete candidate integration at `b17b347` exercised 2 GB storage, PostgreSQL reactions and native MCP/tunnel integration on AMD64 and ARM64. The shared dashboard popover checks passed in both packages at `e0efbb7`. [Candidate integration](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48822636508) · [Dashboard and add-on packaging](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48823361212)
 
 At `c79cf19`, a temporary Python 3.14 function-entry probe ran the 22 host-compatible single-app test scripts in separate processes. It observed 541 of 633 named function definitions in the app directory execute. Eight modules with functions received zero entries from those specific scripts. Drive, tunnel, transport, transcription and queue rendering also have standalone, packaged or browser checks. This measurement excludes the six Linux identity/container scripts and the separate main test suite. The queue page and its live fragment subsequently gained a regression through the HTTP listener that checks the same cards in both languages. The subsequent Drive and media RPC shutdown checks are recorded in the [coordinator section](#media-coordinator-shutdown). Tunnel recovery is covered by the fake-clock checks in the worker recovery section.
 

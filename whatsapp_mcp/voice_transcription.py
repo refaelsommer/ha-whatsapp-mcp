@@ -1,6 +1,5 @@
 """Decode WhatsApp Ogg/Opus audio for the Home Assistant Whisper client."""
 import base64
-import binascii
 import subprocess
 from threading import BoundedSemaphore
 
@@ -15,12 +14,14 @@ capacity = BoundedSemaphore(MAX_CONCURRENT_DECODERS)
 
 
 def transcribe(content, language):
+    if not isinstance(content, list) or not all(isinstance(block, dict) for block in content):
+        raise TranscriptionError('AUDIO_UNAVAILABLE')
     blocks = [block for block in content if block.get('type') == 'audio']
     if len(blocks) != 1:
         raise TranscriptionError('AUDIO_UNAVAILABLE')
     try:
         audio = base64.b64decode(blocks[0]['data'], validate=True)
-    except (KeyError, TypeError, binascii.Error):
+    except (KeyError, TypeError, ValueError):
         raise TranscriptionError('AUDIO_UNAVAILABLE') from None
     if not audio.startswith(b'OggS'):
         raise TranscriptionError('UNSUPPORTED_AUDIO_FORMAT')

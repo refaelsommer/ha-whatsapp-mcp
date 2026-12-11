@@ -2,22 +2,17 @@
 import json
 import time
 from contextlib import closing
-from threading import Lock
-from weakref import WeakValueDictionary
+
+from keyed_locks import KeyedLocks
 
 
 CACHE_SECONDS = 4 * 60 * 60
-_cache_locks = WeakValueDictionary()
-_cache_guard = Lock()
+_cache_locks = KeyedLocks()
 
 
 def cached_transcript(accounts, key, compute):
     # Serialize matching misses only. Other recordings can decode independently.
-    with _cache_guard:
-        lock = _cache_locks.get(key)
-        if lock is None:
-            lock = _cache_locks[key] = Lock()
-    with lock:
+    with _cache_locks.for_key(key):
         now = int(time.time())
         with closing(accounts.connect()) as db, db:
             db.execute('DELETE FROM voice_transcripts WHERE expires <= ?', (now,))

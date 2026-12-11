@@ -1,71 +1,14 @@
 """Durable invocation delivery state, owned by the shared app."""
 from contextlib import closing
 from hashlib import sha256
-from threading import BoundedSemaphore, Event, Lock, Thread
+from threading import BoundedSemaphore
 import time
 
+from keyed_locks import KeyedLocks
 from invocation_provider import mark_reply_ready
-from invocation_timing import TYPING_LIFETIME_SECONDS, TYPING_REFRESH_SECONDS
+from invocation_feedback import InvocationTyping, start_receipt_worker
+from invocation_timing import OWNER_RECEIPT_WORKERS
 from invocation_identity import fenced_action, invocation_action_key
-
-
-class InvocationTyping:
-    """Refresh only while the exact preparation remains owned and authorized."""
-    def __init__(self, provider, interval=TYPING_REFRESH_SECONDS, lifetime=TYPING_LIFETIME_SECONDS):
-        self.provider = provider
-        self.interval = interval
-        self.lifetime = lifetime
-        self.lock = Lock()
-        self.active = {}
-
-    def start(self, chat, action, valid):
-        stop = Event()
-        deadline = time.monotonic() + self.lifetime
-        with self.lock:
-            previous = self.active.get(chat)
-            if previous:
-                previous[1].set()
-            self.active[chat] = (action, stop)
-            try:
-                self.provider.typing(chat, True)
-            except Exception:
-                self.active.pop(chat, None)
-                self._stop_typing(chat)
-                raise
-        def refresh():
-            try:
-                while not stop.wait(min(self.interval, max(0, deadline - time.monotonic()))):
-                    with self.lock:
-                        if self.active.get(chat) != (action, stop) or time.monotonic() >= deadline:
-                            break
-                        status = valid()
-                        if not status or isinstance(status, dict) and not status['verified']:
-                            if isinstance(status, dict) and status.get('deleted'):
-                                del self.active[chat]
-                            break
-                        self.provider.typing(chat, True)
-            except Exception:
-                # Losing the registry or the provider ends this presence refresh.
-                print('Invocation typing refresh unavailable', flush=True)
-            finally:
-                self.finish(chat, action, expected_stop=stop)
-        Thread(target=refresh, daemon=True).start()
-
-    def finish(self, chat, action, *, silent=False, expected_stop=None):
-        with self.lock:
-            current = self.active.get(chat)
-            if current and current[0] == action and (expected_stop is None or current[1] is expected_stop):
-                current[1].set()
-                del self.active[chat]
-                if not silent:
-                    self._stop_typing(chat)
-
-    def _stop_typing(self, chat):
-        # Presence cleanup cannot invalidate a receipt or hide a delivery error.
-        try:
-            self.provider.typing(chat, False)
-        except Exception:
-            print('Invocation typing cleanup unconfirmed', flush=True)
 
 
 class InvocationSession:
@@ -74,20 +17,18 @@ class InvocationSession:
         self.provider = provider
         self.ref = provider.endpoint.ref
         self.indicator = InvocationTyping(provider)
-        self.receive_slots = BoundedSemaphore(8)
-        self.reaction_order = Lock()
+        self.receive_slots = BoundedSemaphore(OWNER_RECEIPT_WORKERS)
+        self.reaction_order = KeyedLocks()
 
     def receive(self, generation, chat, source_id, verify, *, failed=False, event=None):
         """Best-effort receipt indicator. Never hold up the Slack publisher."""
-        if not self.receive_slots.acquire(blocking=False):
-            return
         def mark():
             try:
                 if not verify()['verified']:
                     return
                 self.provider.verify_send_scope(chat, source_id)
                 action = invocation_action_key(self.ref, generation, chat, source_id,event)
-                with self.reaction_order, closing(self.library.accounts.connect()) as db, db:
+                with self.reaction_order.for_key(chat), closing(self.library.accounts.connect()) as db, db:
                     db.execute('CREATE TABLE IF NOT EXISTS invocation_seen (action TEXT PRIMARY KEY, failed INTEGER NOT NULL)')
                     if db.execute('SELECT 1 FROM invocation_delivery WHERE action=?', (action,)).fetchone():
                         return
@@ -100,11 +41,7 @@ class InvocationSession:
                     self.provider.reaction(chat, source_id, "❌" if failed else "👀")
             except Exception:
                 print('Invocation receipt indicator unavailable', flush=True)
-            finally:
-                self.receive_slots.release()
-        thread = Thread(target=mark, daemon=True)
-        thread.start()
-        return thread
+        return start_receipt_worker(self.receive_slots, mark)
 
     def start(self, key, generation, chat, source_id, event, token, epoch, language,
               editable, quote_required, verify):
@@ -142,7 +79,7 @@ class InvocationSession:
             reactions = {}
             self.indicator.start(chat, action, still_owned)
             timings['typing_accepted_utc_ms'] = time.time_ns() // 1_000_000
-            with self.reaction_order:
+            with self.reaction_order.for_key(chat):
                 reactions["🤔"] = self.provider.reaction(chat, source_id, "🤔")
             with closing(self.library.accounts.connect()) as db, db:
                 if not db.execute("UPDATE invocation_delivery SET state='preparing' WHERE action=? AND state='starting'", (action,)).rowcount:

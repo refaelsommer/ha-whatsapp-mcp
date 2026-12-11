@@ -276,7 +276,7 @@ class InvocationProviderTests(unittest.TestCase):
             self.provider.edit('chat', 'ack', '🤖 Answer')
 
     def test_failed_typing_start_preserves_original_error(self):
-        from invocation_session import InvocationTyping
+        from invocation_feedback import InvocationTyping
         provider = Mock()
         provider.typing.side_effect = [ValueError('Start denied'), TimeoutError('Cleanup unavailable')]
         indicator = InvocationTyping(provider)
@@ -288,7 +288,7 @@ class InvocationProviderTests(unittest.TestCase):
 
     def test_refresh_stops_on_lease_loss_and_deadline(self):
         from threading import Event
-        from invocation_session import InvocationTyping
+        from invocation_feedback import InvocationTyping
         for lifetime, valid in [(1, False), (0.02, True)]:
             stopped = Event()
             provider = Mock()
@@ -303,10 +303,10 @@ class InvocationProviderTests(unittest.TestCase):
 
     def test_superseded_typing_loop_cannot_stop_the_new_loop_for_the_same_action(self):
         from unittest.mock import patch
-        from invocation_session import InvocationTyping
+        from invocation_feedback import InvocationTyping
         provider = Mock()
         indicator = InvocationTyping(provider)
-        with patch('invocation_session.Thread') as thread:
+        with patch('invocation_feedback.Thread') as thread:
             indicator.start('chat', 'action', lambda: True)
             old_refresh = thread.call_args.kwargs['target']
             indicator.start('chat', 'action', lambda: True)
@@ -316,12 +316,50 @@ class InvocationProviderTests(unittest.TestCase):
         self.assertEqual([call.args for call in provider.typing.call_args_list],
                          [('chat', True), ('chat', True), ('chat', False)])
 
+    def test_slow_typing_on_one_chat_does_not_delay_another_chat(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event
+        from invocation_feedback import InvocationTyping
+        waiting, release = Event(), Event()
+        provider = Mock()
+        def typing(chat, active):
+            if chat == 'slow' and active:
+                waiting.set()
+                release.wait(5)
+        provider.typing.side_effect = typing
+        indicator = InvocationTyping(provider)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            slow = pool.submit(indicator.start, 'slow', 'a', lambda: True)
+            try:
+                self.assertTrue(waiting.wait(1))
+                pool.submit(indicator.start, 'fast', 'b', lambda: True).result(timeout=1)
+                indicator.finish('fast', 'b')
+            finally:
+                release.set()
+                slow.result(timeout=1)
+                indicator.finish('slow', 'a')
+                indicator.finish('fast', 'b')
+
+    def test_failed_receipt_thread_start_releases_slot_for_next_marker(self):
+        from threading import BoundedSemaphore
+        from unittest.mock import patch
+        from invocation_feedback import start_receipt_worker
+        slots = BoundedSemaphore(1)
+        mark = Mock()
+        with patch('invocation_feedback.Thread.start', side_effect=RuntimeError('fixture capacity')):
+            self.assertIsNone(start_receipt_worker(slots, mark, 'old'))
+        mark.assert_not_called()
+        thread = start_receipt_worker(slots, mark, 'fresh')
+        thread.join(timeout=1)
+        self.assertFalse(thread.is_alive())
+        mark.assert_called_once_with('fresh')
+
     def test_unavailable_lease_check_stops_the_presence_loop(self):
         from unittest.mock import patch
-        from invocation_session import InvocationTyping
+        from invocation_feedback import InvocationTyping
         provider = Mock()
         indicator = InvocationTyping(provider, interval=0)
-        with patch('invocation_session.Thread') as thread:
+        with patch('invocation_feedback.Thread') as thread:
             indicator.start('chat', 'action', Mock(side_effect=OSError('Fixture store unavailable')))
             thread.call_args.kwargs['target']()
         self.assertEqual(indicator.active, {})

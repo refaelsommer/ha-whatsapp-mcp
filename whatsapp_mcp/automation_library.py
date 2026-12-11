@@ -271,8 +271,7 @@ class AutomationLibrary:
                             raise ValueError('Ambiguous executor')
                         if matches:
                             runtime = matches[0][0]
-                        if name=='automation_action' and db.execute(
-                                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='invocation_delivery'").fetchone():
+                        if name=='automation_action':
                             parents = db.execute("SELECT action FROM invocation_delivery WHERE automation=? "
                                 "AND epoch=? AND state='preparing'",(runtime,args['epoch'])).fetchall()
                             if len(parents)>1 or (matches and not parents):

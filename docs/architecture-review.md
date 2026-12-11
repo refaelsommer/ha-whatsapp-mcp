@@ -52,6 +52,7 @@ Selected paths from the maintenance branch. The HA app packages Python modules d
 │   ├── watch_registry.py         Watch alias validation, persistence and restore
 │   ├── http_response.py          Bounded HTTP response reads
 │   ├── accounts.py               Account registry
+│   ├── invocation_feedback.py   Per-chat typing and receipt workers
 │   ├── finish_repository.py      Queued reply storage and recovery
 │   ├── transcript_cache.py       Voice transcript cache
 │   ├── whisper_client.py         Wyoming transcription client
@@ -328,6 +329,8 @@ The permission decisions and bounded archive request modules no longer render HT
 
 ## Invocation presence and receipts
 
+Typing and receipt reactions serialize independently per chat. An offline fixture held one provider's typing call open and observed that the old account-wide lock also stalled a second chat. The second chat can now start and stop typing while the first waits. Feedback and transcript caching share a weakly held per-key lock implementation. Both owner and approval reaction workers use the same bounded launch helper. Failure to start a thread releases its slot for the next source.
+
 The synchronous finish path used to propagate a typing-off timeout after saving a confirmed message receipt and completing its journal action. The public-tool fixture reproduced the lost response. Presence cleanup now logs the failure without chat data and the caller receives the saved receipt. A repeated finish in the fixture reads the same receipt and the worker sees one text dispatch. A superseded refresh loop now checks its own stop event before clearing presence for a replacement loop on the same action. A failed ownership check ends its refresh and clears its own indicator. The two interleavings have deterministic fixtures. A separate fixture verifies that typing-on failure still stops preparation and retains the original error if cleanup also fails. Invocation timing policy now names the typing refresh interval and lifetime, reaction proof lifetime, route activation retry and the ready-reaction gap. The maintenance branch follows the 300 ms release setting from 0.0.196.
 
 ## Drive administration
@@ -396,6 +399,8 @@ At `40f304c` the Go maintenance download and call fixtures passed in the candida
 The maintenance-gate migration, invocation daemon and standby transport fixtures now explicitly close their SQLite connections after committing or rolling back. All 50 tests across those three fixture files passed locally. The saved-plan verifier, SQLite integrity reader, media review, resume reader and standby consent reader already close their databases in cleanup blocks.
 
 ## Verification history
+
+At `a95946c`, all 1,300 tests in local Python discovery completed with 88 macOS skips. The separately run hosted catalog, session and queue suites passed. The [atomic admission CI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48827186611) passed on both packaged architectures. The [scheduled dispatch](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48826814461) and [responder overview](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48826989512) changes also passed their worker and packaging checks.
 
 The 14 queue fixtures at `a8f5643` cover a foreign journal entry sharing an action name, an expired global reservation, and an administrative reset across two lease epochs. The worker and both packaged architectures passed. [Queue recovery CI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48826005289)
 

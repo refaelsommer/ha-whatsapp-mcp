@@ -4,6 +4,8 @@ from dataclasses import dataclass
 import time
 from typing import Optional
 
+from invocation_identity import QUEUE_ACTION_MATCH
+
 ACTION_HISTORY_LIMIT = 500
 STALE_CONFIRMATION = 'Confirmation expired or backup changed. Review the backup again.'
 
@@ -89,15 +91,12 @@ class BackupRepository:
             LIMIT 1""", (key, key)).fetchone()
         if finishing:
             raise BackupConflict('Wait for the queued reply to finish before deleting this backup.')
-        waiting = db.execute("""
+        waiting = db.execute(f"""
             SELECT 1 FROM invocation_queue q
             JOIN accounts s ON s.ref=q.account AND s.request_key=q.generation
             WHERE q.responder=? AND q.deadline>=unixepoch()
               AND NOT EXISTS(SELECT 1 FROM deleting WHERE ref=q.account)
-              AND NOT EXISTS(SELECT 1 FROM automation_actions a WHERE a.action=q.action
-                  AND a.state='complete' AND (a.key=q.responder OR a.key IN (
-                      SELECT lane FROM invocation_lanes WHERE responder=q.responder
-                      AND account=q.account AND generation=q.generation AND chat=q.chat)))
+              AND NOT EXISTS(SELECT 1 FROM automation_actions a WHERE {QUEUE_ACTION_MATCH} AND a.state='complete')
             LIMIT 1""", (key,)).fetchone()
         if waiting:
             raise BackupConflict('An invocation is waiting. Finish or clear its queue before deleting this backup.')

@@ -2,12 +2,13 @@
 from chat_payloads import MAX_TEXT_LENGTH
 from chat_alias import alias_for_chat
 from finish_repository import JOB_ID_HEX_LENGTH, enqueue as enqueue_finish
-from invocation_timing import FINISH_STATUS_WAIT_MAX_SECONDS, INVOCATION_WINDOW_SECONDS, ROUTE_ACTIVATION_REWAKE_SECONDS
+from invocation_feedback import start_receipt_worker
+from invocation_timing import APPROVAL_RECEIPT_WORKERS, FINISH_STATUS_WAIT_MAX_SECONDS, INVOCATION_WINDOW_SECONDS, ROUTE_ACTIVATION_REWAKE_SECONDS
 from account_delegation import delegations
 from contextlib import closing
 from hashlib import sha256
 import json
-from threading import BoundedSemaphore, Thread
+from threading import BoundedSemaphore
 import re
 import secrets
 import subprocess
@@ -175,7 +176,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
     from approval_notices import ApprovalNotices
     notices = ApprovalNotices(approvals.accounts, approvals.root/'workers'/ref, uid)
 
-    receipt_slots = BoundedSemaphore(4)
+    receipt_slots = BoundedSemaphore(APPROVAL_RECEIPT_WORKERS)
 
     def mark_unapproved_receipt(chat, mid):
         try:
@@ -186,14 +187,11 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                 notices.mark(ref,generation,chat,mid,event,'eyes')
         except (ValueError, OSError, subprocess.TimeoutExpired):
             print('Approval receipt unavailable', flush=True)
-        finally:
-            receipt_slots.release()
 
     if source_handlers is not None:
         def receive(chat, mid, failed=False):
             if chat not in scope and not failed and profile.get('token'):
-                if receipt_slots.acquire(blocking=False):
-                    Thread(target=mark_unapproved_receipt,args=(chat,mid),daemon=True).start()
+                start_receipt_worker(receipt_slots, mark_unapproved_receipt, chat, mid)
                 return
             if chat in scope and session.provider.reactions:
                 event, verify = source_verifier(chat, mid)

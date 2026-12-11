@@ -13,7 +13,7 @@ COPY accounts.py account_admin.py account_delegation.py account_detail.py accoun
      cloud_listener.py codex_sends.py config.yaml config_json.py dashboard.css \
      dashboard.py dashboard_confirmations.py dashboard_controls.py dashboard_forms.py dashboard_language.py dashboard_layout.py dashboard_members.py dashboard_permissions.py dashboard_queues.py dashboard_responder.py dashboard_views.py drive_admin.py drive_jobs.py \
      finish_repository.py grok_runtime.py grok_trial.py icon.png invocation_outbox.py invocation_provider.py \
-     invocation_identity.py invocation_queue.py invocation_session.py invocation_timing.py invoked_approval.py \
+     invocation_feedback.py invocation_identity.py invocation_queue.py invocation_session.py invocation_timing.py invoked_approval.py keyed_locks.py \
      legacy_permissions.py media_restore.py member_admission.py member_context.py member_contract.py member_directory.py member_grok.py \
      member_picker.py member_roster.py member_policy.py member_responder.py member_review.py member_runtime.py \
      member_wakes.py named_archive.py named_chat_catalog.py named_chat_reads.py named_chat_writes.py named_chats.py policy_restore.py \

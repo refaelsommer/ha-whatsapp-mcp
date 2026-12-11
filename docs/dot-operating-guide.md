@@ -969,6 +969,8 @@ When installing a new agent, discover `automation_list` in the shared catalog be
 
 [PDF delivery with a shared Write grant, admission errors and safe recovery](2gb-file-send.md#send-a-pdf-with-an-approved-chat-write-permission)
 
+On the maintenance branch, a local Drive fetch startup failure retains the existing job and upload session. Check its status using the original job ID after a commit error.
+
 ### Drive fetch progress
 
 From shared app 0.0.20, drive_status may include ha_fetch_bytes and ha_fetch_percent. These are bytes accepted on the Pi from Drive, reported at five-percent thresholds. Older jobs can omit both. Only media_state=succeeded with a WhatsApp receipt confirms a send.

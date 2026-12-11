@@ -1,5 +1,7 @@
 ## Unreleased
 
+Drive retains the original upload session if the local fetch worker cannot start. The job status remains `awaiting_upload` until a commit starts successfully.
+
 Alias registration and backup staging now reject the same ambiguous mappings. A valid manual rename for the same chat remains supported.
 
 A failed activity notification no longer adds a 15-second wait before the next invocation can be processed. Queue polling continues after an invalid webhook status line. Slack wake delivery requires a complete acknowledgement.

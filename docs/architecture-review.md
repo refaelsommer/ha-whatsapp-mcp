@@ -299,6 +299,8 @@ The synchronous finish path used to propagate a typing-off timeout after saving 
 
 ## Drive administration
 
+A fetch thread that failed to start previously left the Drive job in `fetching` without a worker until the next process restart. The coordinator now starts the worker behind the existing commit lock and lets it fetch only after the database transition succeeds. Separate fixtures force a thread launch failure and a journal write failure, verify that each retains the same upload session, then commit the existing job twice and observe one fetch. The in-flight progress fixture still records a single final media commit.
+
 The hosted upload, progress and cancellation adapters share a job-ID validator. The admin cancellation listener now validates the entire bounded worker response before recognizing a confirmed cancellation. A valid JSON response with a non-object result previously stopped the stdin listener. A fixture feeds invalid and oversized responses followed by a valid response, verifies the three uncertain outcomes and confirms the fourth command succeeds. Each input command makes exactly one local cancellation call.
 
 The runtime now owns the Supervisor stdin listener as a monitored service. Its descriptor reader observes shutdown even with a partially written command and an open pipe. It checks shutdown between complete commands in the same read. EOF still ends the last valid command without a newline. A cancellation already dispatched to the media worker retains its existing timeout and receipt checks. A real pipe and a multiple-command fixture exercise these boundaries. The services provider now injects approvals and signal lists when constructing the worker supervisor.

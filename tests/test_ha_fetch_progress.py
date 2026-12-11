@@ -3,6 +3,7 @@ import hashlib
 import io
 from pathlib import Path
 import sys
+import sqlite3
 import threading
 import unittest
 from tempfile import TemporaryDirectory
@@ -14,6 +15,55 @@ from media_drive import DriveJobs
 
 
 class FetchProgressTests(unittest.TestCase):
+    def test_fetch_launch_failure_retains_the_existing_upload_for_retry(self):
+        controller = Mock()
+        controller.begin.return_value = {'job': 'fixture', 'state': 'receiving'}
+        controller.status.return_value = {'state': 'receiving'}
+        data = b'fixture'
+        args = {'size': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'drive.json').write_text('{"folder_id":"fixture"}')
+            jobs = DriveJobs(root, controller)
+            self.addCleanup(jobs.db.close)
+            self.addCleanup(jobs.close)
+            with patch('media_drive.begin_upload', return_value=(None, 'file', 'session')) as begin, patch(
+                    'media_drive.StagedFile') as source:
+                initial = jobs.begin(args)
+                with patch.object(threading.Thread, 'start', side_effect=RuntimeError('unavailable')):
+                    with self.assertRaises(RuntimeError):
+                        jobs.commit(initial['job'])
+                self.assertEqual(jobs.status(initial['job'])['drive_state'], 'awaiting_upload')
+                self.assertEqual(jobs.begin(args), initial)
+                source.return_value.open.assert_not_called()
+                controller.commit.assert_not_called()
+                begin.assert_called_once()
+
+                threads = []
+                real_thread = threading.Thread
+                def capture_thread(**kwargs):
+                    thread = real_thread(**kwargs)
+                    threads.append(thread)
+                    return thread
+                with patch('media_drive.threading.Thread', side_effect=capture_thread), patch.object(
+                        jobs, '_state', side_effect=sqlite3.OperationalError('busy')), patch.object(jobs, '_fetch') as fetch:
+                    with self.assertRaises(sqlite3.OperationalError):
+                        jobs.commit(initial['job'])
+                    threads.pop().join(2)
+                    fetch.assert_not_called()
+                self.assertEqual(jobs.begin(args), initial)
+
+                finished = threading.Event()
+                def fetch(job, arguments, staged):
+                    threads.append(threading.current_thread())
+                    finished.set()
+                with patch.object(jobs, '_fetch', side_effect=fetch) as fetched:
+                    jobs.commit(initial['job'])
+                    self.assertTrue(finished.wait(2))
+                    threads[0].join(2)
+                    jobs.commit(initial['job'])
+                    fetched.assert_called_once_with(initial['job'], args, source.return_value)
+
     def test_status_while_second_chunk_is_in_flight(self):
         data = b"a" * (2 * CHUNK)
         digest = hashlib.sha256(data).hexdigest()

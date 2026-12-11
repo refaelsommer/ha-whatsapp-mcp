@@ -395,9 +395,9 @@ The Queues toolbar badge counts distinct account/chat/responder queues and label
 
 Expired child bookings with a recorded creation time leave the Queues list and its counts 24 hours after booking. The bell keeps the evidence for manual review and the journal continues to prevent replay. A legacy booking with unknown age stays visible.
 
-### Open acceptance item — switching the designated responder
+### Dashboard switch acceptance
 
-Verify a Grok-to-Dot dashboard switch end to end on one genuine owner SELF invocation. The assignment publisher sends the Slack or webhook notice and records transport acceptance. Native responder activation, an accepted invocation start, a WhatsApp receipt and standby of the previous owner each require separate evidence. Preserve pinned routines. A paused designated responder needs an independent assignment listener or an enabled subscription guarded by the current HA assignment. Repeat in the reverse direction when authorized.
+The Dot SELF check passed. The deployment evidence below tracks the remaining reverse-direction and acknowledgement checks.
 
 ### Administrative closure in 0.0.182
 
@@ -414,3 +414,7 @@ Deployment check, 2026-12-11: HA reported 0.0.184 installed. The operational con
 Native cutover evidence, 2026-12-11: Dot independently read revision 1, reconciled the 11 eligible routines to active, and preserved the three pinned entries. Its independent assignment controller was enabled with the authenticated publisher/channel filter. A genuine SELF owner invocation completed with an accepted start, WhatsApp receipt, terminal checkmark and released lease. HA logged the authenticated finish on the Dot listener. The older cleared request stayed closed. Client discovery of automation_assignment_ack and a subsequent automatic change to the other host still need separate confirmation.
 
 Dot subsequently verified the independent controller processed a real repeated revision-1 notice. Its authenticated snapshots matched before and after reconciliation; all 11 eligible routines were active, pins were preserved, and the repeated notice caused zero native changes. The controller’s standalone backup was independently exported and matched its saved definition, with zero WhatsApp routes and exclusion from assignment inventory. Hosted tool refresh remains required for the new acknowledgement operation.
+
+The owner independently confirmed a Dot reply in SELF. Grok refreshed its hosted connection, reported 93 tools, verified its ten shared workers paused, and received an authenticated acknowledgement for revision 1. Dot’s formal acknowledgement and cessation of five-minute notices remain unverified. The next two-way acceptance check starts from Dot, selects Grok and verifies one fresh SELF reply, then selects Dot and verifies a second fresh reply. Check each host’s acknowledgement for each new revision and preserve pinned jobs throughout.
+
+At revision 2 the owner selected Grok. Grok read the new assignment, resumed its ten paused shared workers, verified all eleven eligible routines enabled, and received acknowledged=true for revision 2 from its own connector. Its combined receiver stayed enabled. Its owner backup revision 50 and inactive rollback revision 8 were independently read back by Grok. The eligible-worker counts and acknowledgement do not themselves establish a fresh SELF delivery or the other host’s acknowledgement.

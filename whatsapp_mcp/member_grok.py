@@ -1,8 +1,11 @@
 """Stateless, tool-free xAI calls for approved members. Never forward executor credentials."""
 import json
 from http.client import HTTPSConnection
-from member_review import SYSTEM
+from member_review import MAX_MODEL_RESPONSE_BYTES, SYSTEM, confirmed_verdict
 from member_policy import DEFAULTS
+
+
+XAI_REQUEST_TIMEOUT_SECONDS = 45
 
 
 class GrokMember:
@@ -22,26 +25,32 @@ class GrokMember:
             {'role':'system','content':instruction+'\nOwner policy: '+json.dumps(rules,ensure_ascii=False)},
             {'role':'user','content':json.dumps(data,ensure_ascii=False)}],
             'response_format':{'type':'json_object'}}
-        conn = HTTPSConnection('api.x.ai',timeout=45)
+        conn = HTTPSConnection('api.x.ai',timeout=XAI_REQUEST_TIMEOUT_SECONDS)
         try:
             conn.request('POST','/v1/chat/completions',json.dumps(body),
                          {'Authorization':'Bearer '+self.key,'Content-Type':'application/json'})
             response = conn.getresponse()
             if response.status != 200:
                 raise ValueError('Member model unavailable')
-            raw = response.read(65537)
-            if len(raw)>65536:
+            raw = response.read(MAX_MODEL_RESPONSE_BYTES + 1)
+            if len(raw)>MAX_MODEL_RESPONSE_BYTES:
                 raise ValueError('Oversized member model response')
-            choice = json.loads(raw)['choices'][0]
-            if choice['finish_reason']!='stop' or choice['message'].get('tool_calls'):
-                raise ValueError('Incomplete member model response')
-            return json.loads(choice['message']['content'])
+            try:
+                choice = json.loads(raw)['choices'][0]
+                message = choice['message']
+                if (choice['finish_reason'] != 'stop' or message['role'] != 'assistant'
+                        or message.get('tool_calls') or not isinstance(message['content'], str)):
+                    raise ValueError('Incomplete member model response')
+                return json.loads(message['content'])
+            except (KeyError, IndexError, TypeError, RecursionError) as error:
+                raise ValueError('Invalid member model response') from error
         finally:
             conn.close()
 
     def review(self, policy, source, answer):
-        return self.ask(SYSTEM+' Return JSON {"allow":true} only if all checks pass, otherwise {"allow":false}.',
-                        policy,source,answer) == {'allow':True}
+        verdict = self.ask(SYSTEM+' Return JSON {"allow":true} only if all checks pass, otherwise {"allow":false}.',
+                        policy,source,answer)
+        return confirmed_verdict(verdict, ('allow',))
 
     def run(self, responder, event):
         args = dict(event_ref=event)

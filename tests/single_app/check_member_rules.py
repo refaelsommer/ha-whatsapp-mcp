@@ -132,8 +132,20 @@ class RulesTests(unittest.TestCase):
             conn = transport.return_value
             response = conn.getresponse.return_value
             response.status = 200
-            response.read.return_value = json.dumps(dict(choices=[dict(finish_reason='stop',message=dict(content='{"allow":false}'))])).encode()
-            self.assertFalse(model.review(policy,'Private question','Private answer'))
+            def reply(verdict):
+                message = dict(role='assistant', content=json.dumps(verdict))
+                response.read.return_value = json.dumps(dict(choices=[dict(finish_reason='stop',message=message)])).encode()
+                return model.review(policy, 'Question', 'Answer')
+            self.assertTrue(reply({'allow': True}))
+            for malformed in ({'allow': 1}, {'allow': 1.0}, {'allow': 'true'}, {'allow': False},
+                              {'allow': True, 'extra': True}, [], None):
+                with self.subTest(malformed=malformed):
+                    self.assertFalse(reply(malformed))
+            for message in (None, {'role': 'user', 'content':'{"allow":true}'},
+                            {'role':'assistant','tool_calls':[{}],'content':'{"allow":true}'}):
+                response.read.return_value = json.dumps(dict(choices=[dict(finish_reason='stop',message=message)])).encode()
+                with self.assertRaises(ValueError):
+                    model.review(policy, 'Question', 'Answer')
             body = json.loads(conn.request.call_args.args[2])
             self.assertEqual(set(body),{'model','messages','response_format'})
             self.assertNotIn('never-forward',str(body))

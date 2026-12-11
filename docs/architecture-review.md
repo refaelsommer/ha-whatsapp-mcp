@@ -132,6 +132,8 @@ Member admission now commits a source before the optional WhatsApp eyes reaction
 
 The member rules and finish endpoints also read the archived question outside the registry write transaction. After that read, the rules endpoint verifies the current grant before issuing a policy token. Finish checks the latest grant, owner, policy revisions and source digest in the same transaction that reserves dispatch. Offline public-tool fixtures edit the rules during a context read and revoke the grant during the last source read before finish. Both refuse the operation; the successful control sends once.
 
+Both optional model review adapters now share a strict verdict check and a bounded response size. In a mocked hosted-model response, Python previously accepted JSON numbers 1 and 1.0 as approval. A malformed message could also raise an exception outside the member wake loop’s failure handling. Fixtures now exercise the exact JSON boolean, missing or extra fields, malformed messages, role and tool-call handling without contacting a model.
+
 The member policy module owns normalization and length/count limits for both legacy topics and the flat rules list. The default-rules editor previously compared untrimmed input with trimmed stored text. Saving the same policy with surrounding whitespace advanced its revision and expired pending member events. A regression fixture verifies that a whitespace-only save preserves both the policy revision and event expiry, and that a substantive rule change still invalidates pending events.
 
 ## Worker process recovery

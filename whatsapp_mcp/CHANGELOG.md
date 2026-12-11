@@ -1,5 +1,7 @@
 ## Unreleased
 
+The optional stateless member reviewer requires an explicit boolean approval from a completed assistant response. Malformed replies leave the answer unauthorized.
+
 Accept a member invocation before contacting WhatsApp for 👀. Other accounts can continue updating while the worker responds. The same separation covers member source reads, with a fresh policy check before context is returned or a reply is reserved.
 
 Account settings use side navigation on desktop and a compact selector on phones. Names, reactions and chat IDs have distinct Add actions and entry instructions.

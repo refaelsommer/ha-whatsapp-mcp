@@ -194,6 +194,8 @@ The native worker now compiles derived archive and identity permissions with one
 
 ## Worker process recovery
 
+When a native worker exited first, its media coordinator could hold the shared supervisor lock for the entire 35-second drain period. Both children now share a polled recovery path. The surviving child receives its normal shutdown interval while the supervisor continues to poll other accounts. The affected slot starts its restart backoff after both children exit. A two-account fixture starts a peer during the drain and covers graceful media exit and forced termination at the deadline.
+
 Previously, if the media coordinator exited while its native account worker stayed alive, each supervisor poll sent the worker another termination signal. A worker ignoring that signal could keep a broken media pipeline alive indefinitely. The supervisor now gives that process the normal shutdown interval and then kills it if needed. Other accounts continue polling during the interval. A two-account regression verifies one termination signal, escalation, entry into normal restart backoff and continued operation of the healthy peer. Tunnel and media shutdown share the bounded wait/reap helper; the existing media drain and policy reload timeouts are named separately.
 
 The coordinator's ten-second startup deadline now covers delivery of its private configuration and receipt of the complete readiness line. Two child-process fixtures demonstrated that a stalled configuration reader or a partial readiness line could hold the supervisor past that deadline. Startup uses an anonymous socket pair and closes its write direction once the profile has been sent. A timeout kills and reaps the child. Configuration stays on the child's standard input.

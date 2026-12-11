@@ -132,6 +132,43 @@ class RuntimeTests(TestCase):
             healthy.terminate.assert_not_called()
             healthy.kill.assert_not_called()
 
+    def test_native_exit_drains_media_without_delaying_another_accounts_start(self):
+        from accounts import Accounts
+        from runtime_config import MEDIA_DRAIN_SECONDS
+        from workers import Worker, Workers
+
+        for exits_gracefully in (True, False):
+            with self.subTest(graceful=exits_gracefully), TemporaryDirectory() as directory:
+                root = Path(directory)
+                accounts = Accounts(root / 'registry')
+                ref = accounts.add('First', 'first')
+                peer = accounts.add('Second', 'second')
+                workers = Workers(accounts, root / 'workers')
+                native, media, peer_native = Mock(), Mock(), Mock()
+                native.poll.return_value = 1
+                media.poll.return_value = peer_native.poll.return_value = None
+                media.wait.side_effect = AssertionError('media drain blocked the supervisor poll')
+                workers.running[ref] = Worker(native, 'fixture', 0, 0, media)
+                with patch('workers.time.monotonic', return_value=100) as clock, \
+                     patch.object(workers, '_start', return_value=Worker(peer_native, 'peer', 0, 100)) as start:
+                    workers.reconcile()
+                    start.assert_called_once_with(peer)
+                    clock.return_value += MEDIA_DRAIN_SECONDS - 1
+                    workers.reconcile()
+                    media.terminate.assert_called_once_with()
+                    media.kill.assert_not_called()
+                    self.assertIn(ref, workers.running)
+                    if not exits_gracefully:
+                        clock.return_value += 1
+                        workers.reconcile()
+                        media.kill.assert_called_once_with()
+                    media.poll.return_value = 0 if exits_gracefully else -9
+                    workers.reconcile()
+                    start.assert_called_once_with(peer)
+                    self.assertNotIn(ref, workers.running)
+                    self.assertIn(ref, workers.retry_at)
+                    peer_native.terminate.assert_not_called()
+
     def test_media_startup_deadline_covers_stalled_profile_and_partial_reply(self):
         import os
         from worker_media import launch

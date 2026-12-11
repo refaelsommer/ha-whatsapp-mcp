@@ -39,6 +39,22 @@ class Worker:
     media: subprocess.Popen | None = None
     stop_deadline: float | None = None
 
+    def poll_children(self, now):
+        """Return true while either child is alive. Drain the survivor without waiting."""
+        native_alive = self.process.poll() is None
+        if self.media is None:
+            return native_alive
+        media_alive = self.media.poll() is None
+        if native_alive == media_alive:
+            return native_alive
+        survivor = self.process if native_alive else self.media
+        if self.stop_deadline is None:
+            survivor.terminate()
+            self.stop_deadline = now + (PROCESS_SHUTDOWN_SECONDS if native_alive else MEDIA_DRAIN_SECONDS)
+        elif now >= self.stop_deadline:
+            survivor.kill()
+        return True
+
 
 class Workers:
     """One supervisor owns the children. Call reconcile from its main loop."""
@@ -232,22 +248,15 @@ class Workers:
                         raise
                 continue
             worker = self.running.get(ref)
-            if worker and worker.media and worker.media.poll() is not None and worker.process.poll() is None:
-                # Poll every account while this process drains. An unresponsive
-                # worker must not keep a broken media pipeline alive indefinitely.
-                if worker.stop_deadline is None:
-                    worker.process.terminate()
-                    worker.stop_deadline = now + PROCESS_SHUTDOWN_SECONDS
-                elif now >= worker.stop_deadline:
-                    worker.process.kill()
-            if worker and worker.process.poll() is None:
+            if worker and worker.poll_children(now):
+                if worker.stop_deadline is not None:
+                    continue
                 if self.signal_lists and ref in self.signal_lists.base:
                     self.refresh_invocation_reactions(ref)
                 if now - worker.started > PROCESS_STABLE_SECONDS:
                     self.failures.pop(ref, None)
                 continue
             if worker:
-                self._stop_media(worker.media)
                 del self.running[ref]
                 self._backoff(ref, now)
             if now >= self.retry_at.get(ref, 0):

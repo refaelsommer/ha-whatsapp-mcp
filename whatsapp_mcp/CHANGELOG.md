@@ -1,3 +1,7 @@
+## 0.0.190
+
+Reduce the ready-reaction delay to 500 ms after the 800 ms phone preview test passed.
+
 ## 0.0.189
 
 Reduce the ready-reaction delay from 1,000 ms to 800 ms for phone preview testing.

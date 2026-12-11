@@ -6,7 +6,17 @@ The baseline is release 0.0.194 at commit 7c99539. The initial inventory contain
 
 The final handoff will include a tree of the resulting project structure, a short summary of verified bug fixes, and any known unresolved bugs. Live acceptance still pending will be listed separately.
 
-### Current project structure
+## Review coverage
+
+| Area | Completed in branch | Remaining |
+| --- | --- | --- |
+| Startup and network | Shared account service construction, dashboard and connector listener ports, policy refresh and worker polling intervals, stable worker slot-to-UID/port mapping; corrected a function-local import that could break transient-error handling; lifecycle now closes bound sockets and stops started servers on late startup failures | Review remaining worker transports. Separate-account recovery and process shutdown are covered in [Worker process recovery](#worker-process-recovery) |
+| Dashboard | Seven-screen bilingual design review, shared list cells and navigation, account overview/detail and action-history views, consistent assignment snapshot, common form parsing, fenced account and approval forms, generation-bound pairing reads, shared account/backup removal confirmations, member directory and picker | Review cross-screen links and response messages in remaining workflows. Physical-device and production acceptance are pending |
+| Storage and domain services | Whisper transport, decoder and transcript cache are separate. Incomplete frames cannot enter the cache. The finish repository checks leases, fingerprints and receipt consistency before recovery. | Review remaining journal writes. A standing write still holds the supervisor lock until its receipt arrives and can delay other worker operations |
+| Workers, candidates, operator scripts, legacy apps, clients | Tracked-file inventory, local client, maintenance and observation decoder, and legacy account comparison. The candidate builders share staged publication and explicit inputs; six output manifests were compared | Review remaining components; retain historical deployment and rollback contracts |
+| Documentation and tests | This review record and reference-project survey | Review remaining architecture documents, test helpers and CI workflows; record verified behavior by component |
+
+## Current project structure
 
 Selected paths from the maintenance branch. The HA app packages Python modules directly from `whatsapp_mcp/`.
 
@@ -31,6 +41,7 @@ Selected paths from the maintenance branch. The HA app packages Python modules d
 ├── candidates/                   Worker and integration candidates
 ├── clients/                      Client-side integration
 ├── scripts/                      Operator and build tools
+│   └── cloud_maintenance_protocol.py  Private participant route and transport limits
 ├── tests/                        Regression and integration tests
 ├── .github/workflows/            CI and image builds
 └── docs/                         Architecture, operations and acceptance
@@ -296,7 +307,7 @@ At `40f304c` the Go maintenance download and call fixtures passed in the candida
 
 The maintenance-gate migration, invocation daemon and standby transport fixtures now explicitly close their SQLite connections after committing or rolling back. All 50 tests across those three fixture files passed locally. The saved-plan verifier, SQLite integrity reader, media review, resume reader and standby consent reader already close their databases in cleanup blocks.
 
-## Review coverage
+## Verification history
 
 The standing-read guide had retained the older 20-message and 24-hour instructions. A disposable account returned 502 distinct archived message IDs across two pages of 500 and two, including records ten days old. The revised instructions use the limits returned by the applicable standing or bounded grant.
 
@@ -329,14 +340,6 @@ Queue and booking POST forms now share a dashboard action handler. Recovery on a
 The account-wide permission confirmation includes the role the administrator reviewed. The shared permission service compares it with the current role inside the same transaction as the write. An HTTP fixture opens both Read-to-Write and revoke confirmations, revokes access, then submits the old upgrade. Previously it restored account-wide Write. The stale upgrade now returns a conflict and the account retains individual access. Earlier dashboard forms require a refresh. Browser checks granted and revoked access from a filtered Approved tab in English and Hebrew at 320 and 1280 px and verified the return URL and scroll position.
 
 The hosted finish/status fixture reproduced a missing receipt when one job spent more than seven days in the outbox and a second account queued a reply after the first finished. Retention now starts when the outcome is recorded. The automation library installs its tables and migrates existing receipts in one write transaction. Legacy terminal rows receive a full window on upgrade, pending rows keep their original order, and subsequent starts preserve the timestamps. A forced mid-upgrade exception and a second startup exercise rollback and idempotence. The consumer also drains ready jobs between idle polls, checking shutdown and reacquiring the account lock for each job. An offline fixture recovers an orphan and completes the next reply in one poll cycle.
-
-| Area | Completed in branch | Remaining |
-| --- | --- | --- |
-| Startup and network | Shared account service construction, dashboard and connector listener ports, policy refresh and worker polling intervals, stable worker slot-to-UID/port mapping; corrected a function-local import that could break transient-error handling; lifecycle now closes bound sockets and stops started servers on late startup failures | Remaining worker/transport configurations and isolated subprocess shutdown |
-| Dashboard | Seven-screen bilingual design review, shared list cells and navigation, account overview/detail and action-history views, consistent assignment snapshot, common form parsing, fenced account and approval forms, generation-bound pairing reads, shared account/backup removal confirmations, member directory and picker | Review cross-screen links and response messages in remaining workflows. Physical-device and production acceptance are pending |
-| Storage and domain services | Whisper transport, decoder and transcript cache are separate. Incomplete frames cannot enter the cache. The finish repository checks leases, fingerprints and receipt consistency before recovery. | Review remaining journal writes and supervisor-wide serialization while awaiting a standing write receipt. Registry migration, staged restore, backup/history and chat snapshot reads have dedicated coverage |
-| Workers, candidates, operator scripts, legacy apps, clients | Tracked-file inventory, local client, maintenance and observation decoder, and legacy account comparison. The candidate builders share staged publication and explicit inputs; six output manifests were compared | Review remaining components; retain historical deployment and rollback contracts |
-| Documentation and tests | This review record and reference-project survey | Review remaining architecture documents, test helpers and CI workflows; record verified behavior by component |
 
 At commit `250b8e6`, the full local discovery suite again completed 1,285 tests with 88 platform skips, and 25 JavaScript tests passed. At `2f41cd5` the offline HA admin bridge passed on Linux amd64 and arm64. At `c3cf691` the offline hosted-catalog fixture exercised the two missing-evidence cases and the Linux worker and add-on packaging checks passed.
 

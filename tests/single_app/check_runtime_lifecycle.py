@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from threading import Event
 from types import SimpleNamespace
 from unittest import TestCase, main
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
 import run
@@ -52,6 +52,41 @@ class RuntimeTests(TestCase):
             self.assertEqual(len(sockets), 2)
             self.assertTrue(all(sock.fileno() == -1 for sock in sockets))
             return refresh.call_count
+
+    def test_dead_media_child_cannot_stall_recovery_of_its_account(self):
+        from accounts import Accounts
+        from runtime_config import PROCESS_SHUTDOWN_SECONDS
+        from workers import Worker, Workers
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            accounts = Accounts(root / 'registry')
+            ref = accounts.add('First', 'first')
+            peer = accounts.add('Second', 'second')
+            workers = Workers(accounts, root / 'workers')
+            child = Mock()
+            child.poll.return_value = None
+            media = Mock()
+            media.poll.return_value = 1
+            healthy = Mock()
+            healthy.poll.return_value = None
+            workers.running[ref] = Worker(child, 'first', 0, 0, media)
+            workers.running[peer] = Worker(healthy, 'second', 0, 0)
+            with patch('workers.time.monotonic', return_value=100) as clock:
+                workers.reconcile()
+                workers.reconcile()
+                child.terminate.assert_called_once_with()
+                child.kill.assert_not_called()
+                clock.return_value += PROCESS_SHUTDOWN_SECONDS
+                workers.reconcile()
+                child.kill.assert_called_once_with()
+                child.poll.return_value = -9
+                workers.reconcile()
+            self.assertNotIn(ref, workers.running)
+            self.assertIn(ref, workers.retry_at)
+            self.assertIs(workers.running[peer].process, healthy)
+            healthy.terminate.assert_not_called()
+            healthy.kill.assert_not_called()
 
     def test_cleanup_after_late_configuration_error(self):
         self.assertEqual(self.run_fixture(dict(shared_cloud_enabled=True, shared_cloud_routes='[]',

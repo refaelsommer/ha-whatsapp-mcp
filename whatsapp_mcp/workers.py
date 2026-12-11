@@ -12,7 +12,12 @@ import sys
 import time
 
 from accounts import SLOTS
-from runtime_config import worker_port, worker_uid
+from runtime_config import (
+    MEDIA_DRAIN_SECONDS, POLICY_RELOAD_SHUTDOWN_SECONDS, PROCESS_SHUTDOWN_SECONDS,
+    PROCESS_STABLE_SECONDS, UNPAIRED_CHECK_SECONDS, WORKER_MAX_BACKOFF_EXPONENT,
+    worker_port, worker_uid,
+)
+from runtime_lifecycle import wait_or_kill
 from worker_policy import provision
 from worker_signals import SignalPublisher
 from worker_media import launch as launch_media
@@ -25,6 +30,7 @@ class Worker:
     port: int
     started: float
     media: subprocess.Popen | None = None
+    stop_deadline: float | None = None
 
 
 class Workers:
@@ -133,11 +139,7 @@ class Workers:
     def _stop_media(child):
         if child and child.poll() is None:
             child.terminate()
-            try:
-                child.wait(timeout=35)
-            except subprocess.TimeoutExpired:
-                child.kill()
-                child.wait()
+            wait_or_kill(child, MEDIA_DRAIN_SECONDS)
 
     def removable(self, ref):
         return (ref in SLOTS and ref not in self.profiles and ref not in self.bound_routes
@@ -150,7 +152,7 @@ class Workers:
             worker = self.running.get(ref)
             if worker and worker.process.poll() is None:
                 worker.process.terminate()
-                worker.process.wait(timeout=10)
+                worker.process.wait(timeout=PROCESS_SHUTDOWN_SECONDS)
             self.running.pop(ref, None)
             if unpaired:
                 store = self.storage / ref
@@ -160,7 +162,7 @@ class Workers:
                     result = subprocess.run([sys.executable, '-I', str(script), '--check-unpaired'],
                         cwd=store, user=uid, group=uid, extra_groups=[], env={},
                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                        stderr=subprocess.DEVNULL, timeout=5)
+                        stderr=subprocess.DEVNULL, timeout=UNPAIRED_CHECK_SECONDS)
                     if result.returncode:
                         raise ValueError('Pairing state changed or could not be verified')
             self.accounts.begin_delete(ref, generation)
@@ -182,7 +184,7 @@ class Workers:
         if worker:
             if worker.process.poll() is None:
                 worker.process.terminate()
-                worker.process.wait(timeout=15)
+                worker.process.wait(timeout=POLICY_RELOAD_SHUTDOWN_SECONDS)
             self._stop_media(worker.media)
             del self.running[ref]
         publisher = self.publishers.pop(ref, None)
@@ -223,11 +225,17 @@ class Workers:
                 continue
             worker = self.running.get(ref)
             if worker and worker.media and worker.media.poll() is not None and worker.process.poll() is None:
-                worker.process.terminate()
+                # Poll every account while this process drains. An unresponsive
+                # worker must not keep a broken media pipeline alive indefinitely.
+                if worker.stop_deadline is None:
+                    worker.process.terminate()
+                    worker.stop_deadline = now + PROCESS_SHUTDOWN_SECONDS
+                elif now >= worker.stop_deadline:
+                    worker.process.kill()
             if worker and worker.process.poll() is None:
                 if self.signal_lists and ref in self.signal_lists.base:
                     self.refresh_invocation_reactions(ref)
-                if now - worker.started > 60:
+                if now - worker.started > PROCESS_STABLE_SECONDS:
                     self.failures.pop(ref, None)
                 continue
             if worker:
@@ -241,7 +249,7 @@ class Workers:
                     self._backoff(ref, now)
 
     def _backoff(self, ref, now):
-        self.failures[ref] = min(self.failures.get(ref, 0) + 1, 6)
+        self.failures[ref] = min(self.failures.get(ref, 0) + 1, WORKER_MAX_BACKOFF_EXPONENT)
         self.retry_at[ref] = now + 2 ** self.failures[ref]
 
     def close(self):
@@ -250,13 +258,9 @@ class Workers:
         children = [w.process for w in self.running.values()]
         for child in children:
             child.terminate()
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + PROCESS_SHUTDOWN_SECONDS
         for child in children:
-            try:
-                child.wait(timeout=max(0, deadline - time.monotonic()))
-            except subprocess.TimeoutExpired:
-                child.kill()
-                child.wait()
+            wait_or_kill(child, max(0, deadline - time.monotonic()))
         self.running.clear()
         for publisher in self.publishers.values():
             publisher.close()

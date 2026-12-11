@@ -5,7 +5,9 @@ import socket
 import struct
 import time
 
-from runtime_config import worker_port, worker_uid
+from runtime_config import (
+    WORKER_IDENTITY_POLL_SECONDS, WORKER_IDENTITY_TIMEOUT_SECONDS, worker_port, worker_uid,
+)
 
 
 def socket_address(address):
@@ -27,7 +29,7 @@ class WorkerConnection(HTTPConnection):
             # on the same port owned by another account must receive no headers.
             local = socket_address(self.sock.getpeername())
             remote = socket_address(self.sock.getsockname())
-            deadline = time.monotonic() + .5
+            deadline = time.monotonic() + WORKER_IDENTITY_TIMEOUT_SECONDS
             while True:
                 rows = Path('/proc/net/tcp').read_text().splitlines()[1:]
                 for row in rows:
@@ -36,7 +38,7 @@ class WorkerConnection(HTTPConnection):
                         return
                 if time.monotonic() >= deadline:
                     raise ConnectionError('Account worker identity unavailable')
-                time.sleep(.02)
+                time.sleep(WORKER_IDENTITY_POLL_SECONDS)
         except BaseException:
             self.close()
             raise

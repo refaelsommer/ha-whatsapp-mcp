@@ -1,8 +1,18 @@
 """Own acquired services until normal shutdown or a partial startup failure."""
 from contextlib import ExitStack
+from subprocess import TimeoutExpired
 from threading import Thread
 
 MONITOR_JOIN_SECONDS = 2
+
+
+def wait_or_kill(child, timeout):
+    """Reap a terminating child, enforcing the caller’s remaining grace period."""
+    try:
+        child.wait(timeout=timeout)
+    except TimeoutExpired:
+        child.kill()
+        child.wait()
 
 
 class RuntimeLifecycle(ExitStack):

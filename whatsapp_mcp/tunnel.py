@@ -3,7 +3,11 @@ import re
 import subprocess
 import time
 
-from runtime_config import SHARED_MCP_PORT, TUNNEL_UID
+from runtime_config import (
+    PROCESS_SHUTDOWN_SECONDS, PROCESS_STABLE_SECONDS, SHARED_MCP_PORT,
+    TUNNEL_INITIAL_RETRY_SECONDS, TUNNEL_MAX_RETRY_SECONDS, TUNNEL_UID,
+)
+from runtime_lifecycle import wait_or_kill
 
 
 class Tunnel:
@@ -27,19 +31,19 @@ class Tunnel:
             del self.env['MCP_UPSTREAM_AUTHORIZATION']
         self.process = None
         self.retry_at = 0
-        self.delay = 1
+        self.delay = TUNNEL_INITIAL_RETRY_SECONDS
         self.started = 0
 
     def reconcile(self):
         now = time.monotonic()
         if self.process is not None:
             if self.process.poll() is None:
-                if now - self.started >= 60:
-                    self.delay = 1
+                if now - self.started >= PROCESS_STABLE_SECONDS:
+                    self.delay = TUNNEL_INITIAL_RETRY_SECONDS
                 return
             self.process = None
             self.retry_at = now + self.delay
-            self.delay = min(60, self.delay * 2)
+            self.delay = min(TUNNEL_MAX_RETRY_SECONDS, self.delay * 2)
         if now < self.retry_at:
             return
         try:
@@ -49,7 +53,7 @@ class Tunnel:
             self.started = now
         except OSError:
             self.retry_at = now + self.delay
-            self.delay = min(60, self.delay * 2)
+            self.delay = min(TUNNEL_MAX_RETRY_SECONDS, self.delay * 2)
 
     def status(self):
         return 'Tunnel client running' if self.process and self.process.poll() is None else 'Tunnel client restarting'
@@ -57,8 +61,4 @@ class Tunnel:
     def close(self):
         if self.process:
             self.process.terminate()
-            try:
-                self.process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                self.process.kill()
-                self.process.wait()
+            wait_or_kill(self.process, PROCESS_SHUTDOWN_SECONDS)

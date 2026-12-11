@@ -32,9 +32,13 @@ The optional local media client and its guide were reviewed together. Its 16 MiB
 
 A fixture reproduced a cross-account stall on the shared Dot route. The oldest pending member event belonged to an account without a Slack destination. Its repeated selection prevented a second, fully configured account from waking. Selection now takes the oldest eligible event among accounts with configured destinations. The original event becomes eligible when its own account is configured. The fixture verifies both wake references. Assignment, rule revision and membership checks remain in the selection transaction.
 
+## Worker process recovery
+
+Previously, if the media coordinator exited while its native account worker stayed alive, each supervisor poll sent the worker another termination signal. A worker ignoring that signal could keep a broken media pipeline alive indefinitely. The supervisor now gives that process the normal shutdown interval and then kills it if needed. Other accounts continue polling during the interval. A two-account regression verifies one termination signal, escalation, entry into normal restart backoff and continued operation of the healthy peer. Tunnel and media shutdown share the bounded wait/reap helper; the existing media drain and policy reload timeouts are named separately.
+
 ## Repository-wide checks
 
-At maintenance commit `e672243`, all 488 tracked Python files compiled and the syntax-tree scan found no shadowed top-level definitions or class methods. Relative file targets in standard inline Markdown links outside fenced blocks resolved across all 69 tracked Markdown files. This check does not establish anchor validity, historical accuracy, or component test coverage.
+At maintenance commit `e672243`, all 488 tracked Python files compiled and the syntax-tree scan found no shadowed top-level definitions or class methods. Relative file targets in standard inline Markdown links outside fenced blocks resolved across all 69 tracked Markdown files. The 11 tracked YAML files parsed, and all 25 JavaScript setup and supervisor adapter tests passed. The file link check does not establish anchor validity, historical accuracy, or component test coverage.
 
 ## Review coverage
 

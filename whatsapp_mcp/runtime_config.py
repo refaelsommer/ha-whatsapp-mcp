@@ -1,4 +1,4 @@
-"""Listener ports and polling intervals for the single-app runtime."""
+"""Process, routing and timing configuration for the single-app runtime."""
 
 DASHBOARD_PORT = 8100
 SHARED_MCP_PORT = 18120
@@ -7,6 +7,17 @@ GROK_MCP_PORT = 18122
 
 POLICY_REFRESH_SECONDS = 5
 WORKER_POLL_SECONDS = 0.5
+PROCESS_SHUTDOWN_SECONDS = 10
+MEDIA_DRAIN_SECONDS = 35
+POLICY_RELOAD_SHUTDOWN_SECONDS = 15
+UNPAIRED_CHECK_SECONDS = 5
+PROCESS_STABLE_SECONDS = 60
+WORKER_MAX_BACKOFF_EXPONENT = 6
+TUNNEL_INITIAL_RETRY_SECONDS = 1
+TUNNEL_MAX_RETRY_SECONDS = 60
+
+WORKER_IDENTITY_TIMEOUT_SECONDS = 0.5
+WORKER_IDENTITY_POLL_SECONDS = 0.02
 
 
 # Slot order is persistent: both process isolation and worker routing depend on it.

@@ -2,6 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, ExitStack
 from pathlib import Path
+import json
 import sqlite3
 import subprocess
 import sys
@@ -431,6 +432,47 @@ class RuntimeTests(TestCase):
                 child.terminate.assert_called_once_with()
                 child.kill.assert_called_once_with()
                 self.assertNotIn(ref, workers.running)
+
+    def test_member_runtime_preserves_execution_modes_and_restricted_discovery(self):
+        from member_runtime import configure_member_runtime
+        from member_responder import MemberResponder
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            services = ServicesProvider.create(root, root / 'workers', {})
+            def configure(options):
+                cloud = SimpleNamespace(catalog=object(), principals={})
+                result = configure_member_runtime(root, options, services, cloud)
+                return result, cloud
+            empty, _ = configure({})
+            self.assertFalse(empty.wake_bots)
+            self.assertFalse(empty.review_configured)
+            (root / 'grok-runtime.sha256').write_text('f' * 64)
+            hosted, _ = configure({})
+            self.assertEqual(hosted.wake_bots, {'grok'})
+            self.assertIsInstance(hosted.hosted, MemberResponder)
+            self.assertFalse(hosted.discovery_principals)
+            self.assertIsNone(hosted.local_run)
+            options = dict(member_xai_key='fixture', member_xai_model='fixture')
+            model, _ = configure(options)
+            self.assertIsNone(model.hosted)
+            self.assertIsNotNone(model.local_run)
+            self.assertEqual(model.wake_bots, {'grok'})
+            self.assertTrue(model.review_configured)
+            selected, _ = configure(dict(options, member_grok_webhook_grant='prior-fixture-grant'))
+            self.assertIsNone(selected.local_run)
+            self.assertIsInstance(selected.hosted, MemberResponder)
+
+            credentials = {'dot': 'd' * 40, 'grok': 'g' * 40}
+            restricted, cloud = configure(dict(member_responder_credentials=json.dumps(credentials)))
+            self.assertEqual(restricted.wake_bots, {'grok', 'dot'})
+            self.assertIsNone(restricted.hosted)
+            self.assertIsNone(restricted.local_run)
+            self.assertFalse(restricted.review_configured)
+            principal = ('Bearer ' + credentials['grok']).encode()
+            self.assertEqual(set(restricted.discovery_principals), {principal})
+            self.assertIs(restricted.discovery_principals[principal], cloud.principals[principal])
+            self.assertIsInstance(cloud.principals[principal], MemberResponder)
+            self.assertNotIn(credentials['grok'], repr(restricted))
 
     def test_cleanup_after_late_configuration_error(self):
         self.assertEqual(self.run_fixture(dict(shared_cloud_enabled=True, shared_cloud_routes='[]',

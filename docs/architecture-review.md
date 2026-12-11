@@ -69,6 +69,8 @@ Selected paths from the maintenance branch. The HA app packages Python modules d
 
 ## Hosted responder adapters
 
+Startup builds a member runtime from the account services, configured cloud listener and member settings. It passes the resulting routes, reviewer and executor to the dashboard, publisher and discovery listener. Offline configuration fixtures cover disabled, hosted, dedicated and stateless modes, including the existing hosted override. Only the restricted Grok principal is copied to discovery when a dedicated credential is configured.
+
 The production Grok catalog and the legacy SELF trial now live in separate modules. Both use the same request-scoped caller and verified-source flags. A fixture exercises a failed start followed by a normal read and checks restoration of the original caller. Production dispatch uses the fixed names of the three member tools, so an owner read no longer rebuilds their discovery schemas. Member authorization still runs inside each member operation.
 
 ## Automation library validation
@@ -345,7 +347,7 @@ A simulated Whisper connection returned syntactically valid transcript text befo
 
 ## Repository-wide checks
 
-At `c79cf19`, a temporary Python 3.14 function-entry probe ran the 22 host-compatible single-app test scripts in separate processes. It observed 541 of 633 named function definitions in the app directory execute. Eight modules with functions received zero entries from those specific scripts. Drive, tunnel, transport, transcription and queue rendering also have standalone, packaged or browser checks. This measurement excludes the six Linux identity/container scripts and the separate main test suite. The queue page and its live fragment subsequently gained a regression through the HTTP listener that checks the same cards in both languages. The subsequent Drive and media RPC shutdown checks are recorded below. Tunnel recovery is covered by the fake-clock checks in the worker recovery section.
+At `c79cf19`, a temporary Python 3.14 function-entry probe ran the 22 host-compatible single-app test scripts in separate processes. It observed 541 of 633 named function definitions in the app directory execute. Eight modules with functions received zero entries from those specific scripts. Drive, tunnel, transport, transcription and queue rendering also have standalone, packaged or browser checks. This measurement excludes the six Linux identity/container scripts and the separate main test suite. The queue page and its live fragment subsequently gained a regression through the HTTP listener that checks the same cards in both languages. The subsequent Drive and media RPC shutdown checks are recorded in the [coordinator section](#media-coordinator-shutdown). Tunnel recovery is covered by the fake-clock checks in the worker recovery section.
 
 The local discovery run at `2bb0913` ran 1,291 tests with 88 skips and exposed unclosed HTTP error responses in the pilot's loopback transfer fixture. Its 400 and 413 cases now close each response after reading the status. The [worker and add-on packaging checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48796943001) passed on the approval notice change. Seven dashboard routes passed the current desktop/phone and English/Hebrew matrix.
 

@@ -14,6 +14,7 @@ from automation_library import AutomationLibrary
 from cloud_listener import CloudServer
 from scoped_endpoint import configured_catalog
 from dashboard import Dashboard
+from member_runtime import configure_member_runtime
 from runtime_lifecycle import RuntimeLifecycle
 from services_provider import ServicesProvider
 from runtime_config import (DASHBOARD_PORT, SHARED_MCP_PORT, CODEX_MCP_PORT, GROK_MCP_PORT,
@@ -75,7 +76,7 @@ def main():
         run_services(root, storage, options, services, lifecycle)
 
 
-def start_cloud_monitors(lifecycle, services, catalog, member_wakes, shared_members, local_grok, hosted):
+def start_cloud_monitors(lifecycle, services, catalog, members):
     from assignments import notify
     from invocation_outbox import consume
     from member_wakes import publish
@@ -87,8 +88,9 @@ def start_cloud_monitors(lifecycle, services, catalog, member_wakes, shared_memb
             if ref in profiles and catalog.name(ref,'invocation_finish_status') in catalog.routes:
                 lifecycle.monitor(consume, accounts, catalog, ref, profiles[ref]['token'], stop)
         lifecycle.monitor(notify, accounts, profiles, stop)
-    if shared_members or local_grok:
-        lifecycle.monitor(publish, accounts, member_wakes, stop, shared_members, local_grok, hosted)
+    if members.wake_bots:
+        lifecycle.monitor(publish, accounts, members.routes, stop, members.shared_signals,
+                          members.local_run, members.hosted)
     for endpoint in catalog.endpoints.values():
         if {BEGIN, SYNC} <= endpoint.allowed_tools:
             lifecycle.monitor(poll_notices, accounts, endpoint, stop)
@@ -133,40 +135,9 @@ def run_services(root, storage, options, services, lifecycle):
                                 json.loads(options.get('requester_credentials','{}'))))
         except (KeyError, TypeError, ValueError, OSError):
             raise SystemExit('Invalid private shared cloud configuration') from None
-        from member_responder import bind_member_credentials
-        from functools import partial
-        from member_review import MemberReview
-        review_config = json.loads(options.get('member_policy_review','{}'))
-        review_answer = MemberReview(review_config) if review_config else None
-        member_credentials = json.loads(options.get('member_responder_credentials','{}'))
-        forbidden = {options.get('codex_cloud_token'),options.get('grok_discovery_token'),
-                     *(profile.get('token') for profile in profiles.values())}
-        verifier_hashes = [p.read_text().strip() for p in (root/'grok-runtime.sha256',root/'grok-self-trial.sha256')
-                           if p.exists()]
-        bind_member_credentials(cloud,accounts,member_credentials,services.member_roster.archive,review_answer,
-                                forbidden=forbidden,verifier_hashes=verifier_hashes)
-        from member_wakes import configure as configure_member_wakes
-        personal_hooks = [p.get('signal',{}).get('webhook') for p in profiles.values()]
-        member_wakes = configure_member_wakes(json.loads(options.get('member_wake_routes','{}')),
-                                              member_credentials,personal_hooks)
-        shared_members = {bot: {ref: profile.get('signal',{})
-                                for ref,profile in profiles.items()} for bot in member_credentials}
-        hosted = None
-        dedicated_grok = 'grok' in member_credentials or (options.get('member_xai_key') and options.get('member_xai_model'))
-        if (root/'grok-runtime.sha256').exists() and (options.get('member_grok_webhook_grant') or not dedicated_grok):
-            from member_responder import MemberResponder
-            # In hosted mode the bot judges answer scope; HA still fences source and destination.
-            hosted = MemberResponder(accounts,'grok',catalog,services.member_roster.archive,lambda policy,source,text: True)
-            shared_members['grok'] = {}
-        local_grok = None
-        if not hosted and options.get('member_xai_key') and options.get('member_xai_model'):
-            from member_grok import GrokMember
-            from member_responder import MemberResponder
-            model = GrokMember(options['member_xai_key'],options['member_xai_model'])
-            executor = MemberResponder(accounts,'grok',catalog,services.member_roster.archive,model.review)
-            local_grok = partial(model.run,executor)
-        server.member_wake_bots = frozenset(shared_members) | ({'grok'} if local_grok else set())
-        server.member_review_configured = review_answer is not None or local_grok is not None or hosted is not None
+        members = configure_member_runtime(root, options, services, cloud)
+        server.member_wake_bots = members.wake_bots
+        server.member_review_configured = members.review_configured
     codex_cloud = codex_tunnel = None
     if options.get('codex_send_grants'):
         from codex_sends import CodexSends
@@ -201,7 +172,7 @@ def run_services(root, storage, options, services, lifecycle):
         if runtime_verifier.exists():
             from grok_runtime import GrokRuntime
             server.grok_runtime_configured = True
-            discovery.extra_principal = (runtime_verifier.read_text().strip(), GrokRuntime(catalog,hosted))
+            discovery.extra_principal = (runtime_verifier.read_text().strip(), GrokRuntime(catalog,members.hosted))
         elif verifier.exists():
             from grok_trial import GrokTrial, KEY
             from worker_policy import invocation_routes
@@ -209,14 +180,12 @@ def run_services(root, storage, options, services, lifecycle):
             chat = paired_identity(storage, 'person-a')
             if chat and invocation_routes(profile).get(chat,{}).get('automation') == KEY:
                 discovery.extra_principal = (verifier.read_text().strip(), GrokTrial(catalog, chat, accounts.generation('person-a')))
-        if 'grok' in member_credentials:
-            bearer = ('Bearer '+member_credentials['grok']).encode()
-            discovery.principals[bearer] = cloud.principals[bearer]
+        discovery.principals.update(members.discovery_principals)
     # All listeners are bound and all optional configuration has been validated.
     # Only now may a consumer retire old events or notify an external responder.
     if stop.is_set():
         return
-    if cloud and hosted is not None:
+    if cloud and members.hosted is not None:
         from member_wakes import start_dashboard_routing
         start_dashboard_routing(accounts, options.get('member_grok_webhook_grant'), options.get('member_grok_webhook_event'))
     server.tunnel = tunnel
@@ -224,7 +193,7 @@ def run_services(root, storage, options, services, lifecycle):
         if listener is not None:
             lifecycle.serve(listener)
     if cloud:
-        start_cloud_monitors(lifecycle, services, catalog, member_wakes, shared_members, local_grok, hosted)
+        start_cloud_monitors(lifecycle, services, catalog, members)
     from drive_admin import listen
     lifecycle.monitor(listen, stop)
     next_policy_check = time.monotonic() + POLICY_REFRESH_SECONDS

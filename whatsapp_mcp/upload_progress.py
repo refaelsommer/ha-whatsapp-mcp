@@ -1,17 +1,17 @@
 """Account-qualified upload acknowledgements for an existing private Drive job."""
 from contextlib import closing
 import json
-import re
 
 from cloud_catalog import AccountEndpoint
+from drive_jobs import JOB_SCHEMA_PATTERN, MAX_UPLOAD_BYTES, valid_job
 
 
 NAME = 'drive_report_upload'
 TOOL = {'name': NAME, 'description': 'Record the cumulative byte offset acknowledged by Google for this account and Drive job. Retrying an older offset is safe. Returns the saved upload offset and the observed HA media and Drive states. Stop uploading if HA reports a terminal media state.',
         'inputSchema': {'type': 'object', 'additionalProperties': False,
                         'required': ['job', 'acknowledged_bytes'], 'properties': {
-                            'job': {'type': 'string', 'pattern': '^media_[a-f0-9]{32}$'},
-                            'acknowledged_bytes': {'type': 'integer', 'minimum': 0, 'maximum': 2000000000}}}}
+                            'job': {'type': 'string', 'pattern': JOB_SCHEMA_PATTERN},
+                            'acknowledged_bytes': {'type': 'integer', 'minimum': 0, 'maximum': MAX_UPLOAD_BYTES}}}}
 
 
 class UploadProgress:
@@ -57,8 +57,8 @@ class UploadProgress:
             if set(args) != {'job','acknowledged_bytes'}:
                 raise ValueError('Invalid upload report')
             job, received = args['job'], args['acknowledged_bytes']
-            if (not isinstance(job,str) or not re.fullmatch(r'media_[a-f0-9]{32}',job)
-                    or type(received) is not int or not 0 <= received <= 2_000_000_000):
+            if (not valid_job(job)
+                    or type(received) is not int or not 0 <= received <= MAX_UPLOAD_BYTES):
                 raise ValueError('Invalid upload report')
             generation = self.accounts.generation(endpoint.ref)
             if not generation:
@@ -67,7 +67,7 @@ class UploadProgress:
             status = result.get('structuredContent') or {}
             size = status.get('declared_bytes')
             if (result.get('isError') or status.get('job') != job or type(size) is not int
-                    or not 0 < size <= 2_000_000_000 or received > size):
+                    or not 0 < size <= MAX_UPLOAD_BYTES or received > size):
                 raise ValueError('Upload report denied')
             with closing(self.accounts.connect()) as db, db:
                 db.execute('BEGIN IMMEDIATE')

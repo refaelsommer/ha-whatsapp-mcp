@@ -74,6 +74,10 @@ Checkpoint reads, backups and restore previews use the same snapshot reader insi
 
 An offline hosted-API fixture reproduced a consumer exception when an outstanding finish job lost its action journal. A missing delivery row could also leave a job waiting indefinitely. The consumer now places either job in `needs_reconciliation`, discards its pending text and avoids a send attempt. Public status remains scoped to the original account, generation and token. Backup deletion also waits for a queued or processing reply, including the interval between recording delivery and publishing its final status. Receipt retention, consumer polling and long-poll limits are named in the invocation timing configuration.
 
+## Drive administration
+
+The hosted upload, progress and cancellation adapters share a job-ID validator. The admin cancellation listener now validates the entire bounded worker response before recognizing a confirmed cancellation. A valid JSON response with a non-object result previously stopped the stdin listener. A fixture feeds invalid and oversized responses followed by a valid response, verifies the three uncertain outcomes and confirms the fourth command succeeds. Each input command makes exactly one local cancellation call.
+
 ## Repository-wide checks
 
 At maintenance commit `e672243`, all 488 tracked Python files compiled and the syntax-tree scan found no shadowed top-level definitions or class methods. Relative file targets in standard inline Markdown links outside fenced blocks resolved across all 69 tracked Markdown files. The 11 tracked YAML files parsed, and all 25 JavaScript setup and supervisor adapter tests passed. The full local Python discovery suite ran 1,285 tests with 88 skipped on macOS. A separate scan of 166 local Markdown heading references found a stale direct-client approval link in the legacy media guide. Its corrected target is the historical approval section, with a separate link to current hosted transfer instructions.

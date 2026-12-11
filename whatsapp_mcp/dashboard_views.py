@@ -1,12 +1,27 @@
 """Server-rendered ingress navigation, language preference and searchable Dot views."""
 from contextlib import closing
+from datetime import datetime, timezone
+from accounts import MEMBER_REQUEST_TTL
 from html import escape
 from http.cookies import SimpleCookie, CookieError
 from urllib.parse import parse_qs, urlencode
 import sqlite3
 import json
 
+def event_time(value, tr):
+    try:
+        stamp = (datetime.fromtimestamp(value, timezone.utc) if isinstance(value,(float,int))
+                 else datetime.fromisoformat(value.replace("Z","+00:00")))
+        if stamp.tzinfo is None:
+            raise ValueError()
+        iso = stamp.astimezone(timezone.utc).isoformat(timespec='seconds')
+    except (ValueError, AttributeError, OverflowError, OSError, TypeError):
+        return f'<small class="event-time">{tr("Time unavailable")}</small>'
+    return f'<time class="event-time" datetime="{iso}">{iso}</time>'
+
+
 HE = {
+    'Time unavailable':'זמן לא ידוע',
     'Approvals and bookings':'אישורים ופעולות שמורות','Stale bookings':'פעולות שמורות שלא הסתיימו',
     'Clear booking':'סגירת פעולה','Confirm closure':'אישור סגירה','Uncertain':'מצב לא ידוע','Reserved':'שמורה',
     'Booking changed. Refresh before continuing.':'מצב הפעולה השתנה. יש לרענן לפני ההמשך.',
@@ -179,7 +194,7 @@ def authorized_rows(server, tr, ref=None, pending=True, inbox=False, root=False,
     with closing(server.accounts.connect()) as db:
         table = 'invocation_permission_requests' if pending else 'invocation_participants'
         action = 'r.action' if pending else "'grant'"
-        rows = db.execute(f"""SELECT r.id,a.ref,a.name,r.group_name,r.participant_name,r.chat,{action},t.topics,t.revision,coalesce(m.rules,'[]'),coalesce(m.revision,0)
+        rows = db.execute(f"""SELECT r.id,a.ref,a.name,r.group_name,r.participant_name,r.chat,{action},t.topics,t.revision,coalesce(m.rules,'[]'),coalesce(m.revision,0),{"r.expires-"+str(MEMBER_REQUEST_TTL) if pending else "NULL"}
             FROM {table} r JOIN accounts a ON a.request_key=r.generation
             LEFT JOIN invocation_topics t ON t.generation=r.generation AND t.chat=r.chat
             LEFT JOIN invocation_member_rules m ON m.grant_id={"r.prior" if pending else "r.id"}
@@ -187,7 +202,7 @@ def authorized_rows(server, tr, ref=None, pending=True, inbox=False, root=False,
             {"AND r.expires>unixepoch()" if pending else ""}
             ORDER BY a.name,r.group_name,r.participant_name""", (ref,ref)).fetchall()
     cards = []
-    for key,account,label,chat,person,jid,operation,topics,revision,encoded,rule_revision in rows:
+    for key,account,label,chat,person,jid,operation,topics,revision,encoded,rule_revision,created in rows:
         if not matches(query,label,chat,person):
             continue
         target = '' if root else '?inbox=1' if inbox else f'?account={account}&amp;view={"pending" if pending else "approved"}'
@@ -208,7 +223,7 @@ def authorized_rows(server, tr, ref=None, pending=True, inbox=False, root=False,
         rules = json.loads(encoded)
         context = tr('Group')+' · '+escape(chat) if jid.endswith('@g.us') else tr('Private chat')
         if pending:
-            cards.append(f'<article class="panel"><strong dir="auto">{escape(person)}</strong><p>{context} · {escape(label)}</p>'+''.join(forms)+'</article>')
+            cards.append(f'<article class="panel"><strong dir="auto">{escape(person)}</strong>{event_time(created,tr) if inbox else ""}<p>{context} · {escape(label)}</p>'+''.join(forms)+'</article>')
             continue
         from member_policy import cells, defaults, editor, hidden as field, popup, FLAT, SCOPE
         with closing(server.accounts.connect()) as db:
@@ -384,6 +399,31 @@ if (memberDialog && !memberDialog.classList.contains('rule-dialog')) {
 }
 """
 
+EVENT_TIMES = """
+function formatEventTimes(root) {
+  const lang = document.documentElement.lang;
+  const now = new Date();
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate()-1);
+  for (const el of root.querySelectorAll('time.event-time')) {
+    const date = new Date(el.dateTime);
+    const age = now - date;
+    const clock = date.toLocaleTimeString(lang,{hour:'2-digit',minute:'2-digit'});
+    const full = date.toLocaleString(lang,{dateStyle:'full',timeStyle:'short'});
+    const day = date.toDateString();
+    if (age >= 0 && age < 60000) el.textContent = lang === 'he' ? 'עכשיו' : 'Now';
+    else if (day === now.toDateString()) el.textContent = clock;
+    else if (day === yesterday.toDateString()) el.textContent = (lang === 'he' ? 'אתמול' : 'Yesterday') + ' · ' + clock;
+    else el.textContent = date.toLocaleDateString(lang,{day:'numeric',month:'short',
+      year:date.getFullYear()===now.getFullYear()?undefined:'numeric'});
+    el.title = full;
+    el.setAttribute('aria-label',full);
+  }
+}
+formatEventTimes(document);
+setInterval(()=>formatEventTimes(document),15000);
+"""
+
 APPROVAL_REFRESH = """
 const bell = document.querySelector('.approval-bell');
 const inbox = document.querySelector('#approval-inbox');
@@ -398,6 +438,7 @@ async function refreshInbox(opening = false) {
     const button = fragment.querySelector('.approval-bell');
     const panel = fragment.querySelector('#approval-inbox');
     if (!button || !panel || seq !== refreshSequence) return;
+    formatEventTimes(panel);
     bell.replaceChildren(...button.childNodes);
     bell.title = button.title;
     bell.setAttribute('aria-label', button.getAttribute('aria-label'));

@@ -2,6 +2,7 @@
 from contextlib import closing
 from hashlib import sha256
 from html import escape
+from dashboard_views import event_time
 import json
 
 
@@ -9,10 +10,10 @@ def _rows(db, lane=None, action=None):
     required = {'invocation_lanes', 'automation_actions', 'automation_runtime'}
     if not required <= {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}:
         return []
-    return db.execute("""SELECT l.lane,a.action,a.state,a.evidence,r.epoch,s.name,l.chat,l.responder
+    return db.execute("""SELECT l.lane,a.action,a.state,a.evidence,r.epoch,s.name,l.chat,l.responder,t.created
         FROM automation_actions a JOIN invocation_lanes l ON l.lane=a.key
         JOIN accounts s ON s.ref=l.account AND s.request_key=l.generation
-        JOIN automation_runtime r ON r.key=l.lane
+        JOIN automation_runtime r ON r.key=l.lane LEFT JOIN invocation_booking_times t ON t.key=a.key AND t.action=a.action
         WHERE a.state IN ('uncertain','reserved') AND length(a.action)=68
           AND substr(a.action,1,4)='sub.' AND substr(a.action,5) NOT GLOB '*[^0-9a-f]*'
           AND r.expires<=unixepoch() AND l.account NOT IN (SELECT ref FROM deleting)
@@ -47,8 +48,9 @@ def panel(server,tr):
                 JOIN named_read_labels n USING (account,generation,alias) WHERE n.label<>a.alias GROUP BY l.lane"""))
     cards = []
     for row in rows:
-        lane,action,state,_,_,account,chat,responder = row
-        cards.append(f'<li><div><strong><bdi>{escape(labels.get(lane,chat))}</bdi></strong>'
+        lane,action,state,evidence,_,account,chat,responder,created = row
+        stamp = event_time(created or json.loads(evidence or "{}").get("call_utc"),tr)
+        cards.append(f'<li><div><strong><bdi>{escape(labels.get(lane,chat))}</bdi></strong>{stamp}'
                      f'<p><bdi>{escape(account)}</bdi> · <bdi>{escape(responder)}</bdi></p>'
                      f'<p>{tr("Uncertain" if state=="uncertain" else "Reserved")} · <bdi>{action[:16]}…</bdi></p>'
                      f'<details class="booking-confirm"><summary>{tr("Clear booking")}</summary>'

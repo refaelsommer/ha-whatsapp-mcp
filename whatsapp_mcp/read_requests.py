@@ -136,7 +136,7 @@ def panel(server, selected=None, query="", tr=str, account_ref=None):
         wide_button = (scope_button(tr,'grant-wide-'+key,tr('Grant read access to all chats'),account,
             'Includes current and future chats in this account.','chat-access-approve-all',dict(grant=key,token=server.form_token))
             if state=='pending' else '')
-        blocks.append(f'<article class="panel">{heading}<p>{escape(account)} · {escape(alias)}</p>'
+        blocks.append(f'<article class="panel">{heading}{views.event_time(created,tr)}<p>{escape(account)} · {escape(alias)}</p>'
             +(f'<p>History from {utc(start)} through {utc(end)}. Expires {utc(expiry)}.</p>' if state!='pending' else '')
             +(f'<p>{remaining} of {quota} messages available · {escape(state)}</p>' if state!='pending' else f'<p>{tr("Standing read access")}</p>')
             +(button('approve-chat',tr('Approve this chat')) + wide_button if state=='pending' else '')

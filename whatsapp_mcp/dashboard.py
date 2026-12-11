@@ -89,6 +89,8 @@ class Handler(BaseHTTPRequestHandler):
             if status == 200 and self.command == 'GET' and (
                     route in ('', 'settings', 'dot', 'grok', 'queues', 'approvals') or route in {f'setup/{ref}' for ref in SLOTS}):
                 script_nonce = script_nonce or secrets.token_urlsafe(16)
+                if route in ('','queues','approvals','dot','grok') or route.startswith('setup/'):
+                    data = data.replace('</main>', f'<script nonce="{script_nonce}">{views.EVENT_TIMES}</script></main>',1)
                 if route == '':
                     data = data.replace('</main>', f'<script nonce="{script_nonce}">{views.APPROVAL_REFRESH}</script></main>',1)
                 if 'data-editor' in data or 'data-popup' in data or (route.startswith('setup/') and self.params.get('add') == '1'):

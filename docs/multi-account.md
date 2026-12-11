@@ -380,3 +380,5 @@ In 0.0.176, pass optional integer `wait_seconds` (0–15) to the account’s `in
 An administrator can open the dashboard bell or Queues, expand **Clear booking** for a stale child action, and confirm closure. The list includes reserved and uncertain child actions after their chat lease expires, even when the parent queue is empty. Closure preserves the evidence and blocks replay of the same action. Only a provider receipt establishes delivery. An active or changed booking requires a fresh review.
 
 Dashboard 0.0.178 outlines each list row in the bell, Queues, account lists, member lists and rule dialogs. Empty queue and permission messages use plain text.
+
+Dashboard 0.0.179 shows bell event times in the viewer’s local timezone. The full date and time are available on hover or to a screen reader. Legacy bookings without a recorded time display “Time unavailable”.

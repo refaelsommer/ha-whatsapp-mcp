@@ -1,3 +1,7 @@
+## 0.0.179
+
+Bell entries show localized event times, with Now, today’s time, yesterday, or a date. Older bookings use their recorded call time where available.
+
 ## 0.0.178
 
 Dashboard list rows have individual borders, including in the approvals bell and Queues. Empty permission and queue lists show plain status text.

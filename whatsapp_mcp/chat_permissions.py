@@ -252,7 +252,7 @@ def panel(server, tr, selected='pending', base='?', query='', pending_only=False
     if selected not in ('pending','approved'):
         selected = 'pending'
     with closing(server.accounts.connect()) as db:
-        rows = db.execute('''SELECT p.id,a.name,p.label,p.operation,p.state FROM shared_chat_permissions p
+        rows = db.execute('''SELECT p.id,a.name,p.label,p.operation,p.state,p.updated FROM shared_chat_permissions p
             JOIN accounts a ON a.ref=p.account AND a.request_key=p.generation
             WHERE a.ref NOT IN (SELECT ref FROM deleting)
             AND (? IS NULL OR a.ref=?) ORDER BY CASE state WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END, updated DESC''',(account_ref,account_ref)).fetchall()
@@ -264,7 +264,7 @@ def panel(server, tr, selected='pending', base='?', query='', pending_only=False
                    for state in ('pending','approved'))
     cards = []
     previous = []
-    for key, account, label, operation, status in rows:
+    for key, account, label, operation, status, updated in rows:
         if not views.matches(query, account, label, operation, tr(LABELS[operation])):
             continue
         if status in ('pending','approved') and status != selected:
@@ -284,7 +284,7 @@ def panel(server, tr, selected='pending', base='?', query='', pending_only=False
         section = previous if status in ('declined','revoked') else cards
         heading = (views.permission_heading(label,account,tr(LABELS[operation]),'chat-access-revoke',key,server.form_token,tr)
                    if status=='approved' else f'<h2>{escape(label)}</h2>')
-        section.append(f'<article class="panel">{heading}<p>{escape(account)} · {tr("Shared connection · Dot and Codex")}</p>'
+        section.append(f'<article class="panel">{heading}{views.event_time(updated,tr) if popup else ""}<p>{escape(account)} · {tr("Shared connection · Dot and Codex")}</p>'
                      f'<strong>{tr(LABELS[operation])}</strong>{detail}<p>{tr(status.capitalize())}</p><div class="scope-actions">{buttons}</div></article>')
     if selected == 'approved':
         for key,(scope,account,label) in sorted(legacy.items(),key=lambda item:(item[1][1],item[1][2],item[1][0])):

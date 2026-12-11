@@ -33,6 +33,13 @@ class StateStore:
         db.execute('CREATE TABLE IF NOT EXISTS automation_actions '
                    '(key TEXT, action TEXT, state TEXT, evidence TEXT, PRIMARY KEY(key,action))')
 
+        db.execute("CREATE TABLE IF NOT EXISTS invocation_booking_times (key TEXT,action TEXT,created INTEGER,PRIMARY KEY(key,action))")
+        db.execute("""CREATE TRIGGER IF NOT EXISTS booking_time_insert AFTER INSERT ON automation_actions
+            WHEN NEW.action LIKE 'sub.%' BEGIN
+            INSERT OR REPLACE INTO invocation_booking_times VALUES(NEW.key,NEW.action,unixepoch()); END""")
+        db.execute("""CREATE TRIGGER IF NOT EXISTS booking_time_delete AFTER DELETE ON automation_actions
+            BEGIN DELETE FROM invocation_booking_times WHERE key=OLD.key AND action=OLD.action; END""")
+
     def call(self, db, name, key, args, definition_row, *, invocation_parent=None, independent_uncertain=()):
         read = name in ('automation_backup','automation_restore','checkpoint_get')
         if not read:

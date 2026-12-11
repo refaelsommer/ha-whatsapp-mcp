@@ -5,6 +5,8 @@ from pathlib import Path
 import sqlite3
 import secrets
 
+MEMBER_REQUEST_TTL = 600
+
 SLOTS = tuple('person-' + key for key in 'abcdefghij')
 
 
@@ -179,9 +181,9 @@ class Accounts:
             if (action == 'grant') == bool(existing):
                 return 'granted' if existing else 'revoked'
             db.execute('DELETE FROM invocation_permission_requests WHERE expires<=unixepoch()')
-            db.execute('INSERT OR IGNORE INTO invocation_permission_requests VALUES (?,?,?,?,?,?,?,?,unixepoch()+600)',
+            db.execute('INSERT OR IGNORE INTO invocation_permission_requests VALUES (?,?,?,?,?,?,?,?,unixepoch()+?)',
                        (secrets.token_hex(16),generation,chat,participant,group_name,participant_name,
-                        action,existing[0] if existing else None))
+                        action,existing[0] if existing else None,MEMBER_REQUEST_TTL))
             return 'awaiting_owner'
 
     def _grant_member(self, db, identity, rules, flat=False):

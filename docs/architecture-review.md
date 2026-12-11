@@ -14,9 +14,9 @@ In this Python app, construct shared services once at startup and pass dependenc
 
 | Area | Completed in branch | Remaining |
 | --- | --- | --- |
-| Startup and network | Shared account service construction, dashboard and connector listener ports, policy refresh and worker polling intervals; corrected a function-local import that could break transient-error handling | Listener lifecycle and shutdown, worker and transport configurations |
+| Startup and network | Shared account service construction, dashboard and connector listener ports, policy refresh and worker polling intervals, stable worker slot-to-UID/port mapping; corrected a function-local import that could break transient-error handling | Listener lifecycle and shutdown, worker and transport configurations |
 | Dashboard | Shared segmented navigation and search controls; action-history entry model, repository and searchable view model for both responders | Route handlers, form/confirmation controls, models and view models, render parity in English and Hebrew |
-| Storage and domain services | Initial map of account and signal-list dependencies | SQL ownership, schema upgrades, concurrency, cache boundaries, permission and journal behavior |
+| Storage and domain services | Transcription cache extracted from the decoder; damaged entries load again via the normal authorized API. Whisper network client separated from decoding and storage. | SQL ownership, schema upgrades, concurrency, cache boundaries, permission and journal behavior |
 | Workers, candidates, operator scripts, legacy apps, clients | Tracked-file inventory | Review by component; retain historical deployment and rollback contracts |
 | Documentation and tests | This review record and reference-project survey | Review remaining architecture documents, test helpers and CI workflows; record verified behavior by component |
 

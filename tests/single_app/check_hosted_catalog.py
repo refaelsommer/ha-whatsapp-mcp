@@ -392,6 +392,11 @@ class HostedCatalog(unittest.TestCase):
             self.assertEqual(call('transcribe_message',chat_jid=alias,message_id='source',language='he')['transcript'],'בדיקה')
             self.assertLessEqual(decoder.call_count,1)
             with self.accounts.connect() as db:
+                db.execute("UPDATE voice_transcripts SET result='invalid-json'")
+            previous = decoder.call_count
+            self.assertEqual(call('transcribe_message',chat_jid=alias,message_id='source',language='he')['transcript'],'בדיקה')
+            self.assertEqual(decoder.call_count, previous+1)
+            with self.accounts.connect() as db:
                 db.execute('UPDATE voice_transcripts SET expires=0')
             previous = decoder.call_count
             call('transcribe_message',chat_jid=alias,message_id='source',language='he')

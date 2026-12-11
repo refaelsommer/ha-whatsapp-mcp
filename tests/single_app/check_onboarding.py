@@ -1,4 +1,5 @@
 """Exercise the admin form and pairing page using disposable worker health."""
+from contextlib import closing
 from http.client import HTTPConnection
 from html import unescape
 from pathlib import Path
@@ -192,7 +193,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert 'class="approval-count">1' in request('GET','/')[2]
         approved = request('GET','/setup/person-c?list=permissions&view=approved')[2]
         assert 'Approved (1)' in approved and 'Fixture chat' in approved and 'Other account chat' not in approved
-        with registry.connect() as db:
+        with closing(registry.connect()) as db, db:
             target_key = db.execute("SELECT id FROM shared_chat_permissions WHERE account=?",(other,)).fetchone()[0]
         chat_permissions.decide(registry,target_key,'approve')
         for role,visible in [('read',False),('write',True),('none',False)]:
@@ -203,7 +204,7 @@ with tempfile.TemporaryDirectory() as tmp:
         chat_permissions.request(registry,(*binding[:2],'CHAT_WIDE'),'Wide fixture',['read'])
         scoped = request('GET','/setup/person-c?list=permissions')[2]
         assert 'Grant read access to all chats' in scoped and '../chat-access-approve-all?' in scoped
-        with registry.connect() as db:
+        with closing(registry.connect()) as db, db:
             key = db.execute("SELECT id FROM shared_chat_permissions WHERE alias='CHAT_WIDE'").fetchone()[0]
         assert request('POST','/chat-access-approve-all?inbox=1',urlencode(dict(token=server.form_token,grant=key)))[0]==303
         filters = urlencode({'view':'approved','q':'Wide & test'})
@@ -341,7 +342,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert ('Hosted responder connector' in page)==(bot=='grok')
         from automation_library import AutomationLibrary
         server.library = AutomationLibrary(registry,['person-c'])
-        with registry.connect() as db:
+        with closing(registry.connect()) as db, db:
             db.execute("INSERT INTO dot_automations VALUES ('alpha',1,'{}',?)", ('{"name":"Alpha automation"}',))
             db.execute("INSERT INTO automation_actions VALUES ('alpha','action','reserved','{}')")
             db.execute("UPDATE automation_actions SET state='complete' WHERE key='alpha'")
@@ -365,7 +366,7 @@ with tempfile.TemporaryDirectory() as tmp:
             return urlencode(ticket_form(final))
 
         final = final_backup_form()
-        with registry.connect() as db:
+        with closing(registry.connect()) as db, db:
             db.execute("INSERT INTO invocation_lanes VALUES (':fixture','alpha','person-c',?,'fixture-chat')",
                        (registry.generation('person-c'),))
             db.execute("INSERT INTO automation_actions VALUES (':fixture','child-action','complete','{}')")
@@ -375,14 +376,14 @@ with tempfile.TemporaryDirectory() as tmp:
         assert request('POST', backup_route, final)[0] == 409
         assert 'Alpha automation' in request('GET', '/grok?tab=backups&list=other')[2]
         final = final_backup_form()
-        with registry.connect() as db:
+        with closing(registry.connect()) as db, db:
             db.execute("INSERT INTO automation_runtime(key,expires) VALUES(':fixture',unixepoch()+300)")
         assert request('POST', backup_route, final)[0] == 409
-        with registry.connect() as db:
+        with closing(registry.connect()) as db, db:
             db.execute("UPDATE automation_runtime SET expires=0 WHERE key=':fixture'")
         final = final_backup_form()
         generation = registry.generation('person-c')
-        with registry.connect() as db:
+        with closing(registry.connect()) as db, db:
             db.execute('''INSERT INTO invocation_queue(responder,account,generation,chat,action,event_ref,deadline)
                           VALUES('alpha','person-c',?,'fixture-chat','new-source','new-event',unixepoch()+300)''',
                        (generation,))
@@ -396,20 +397,20 @@ with tempfile.TemporaryDirectory() as tmp:
             assert status == 200 and fragment in full and '<html' not in fragment
             assert fragment.count('action="resend-trigger"') == 2
         assert request('POST', backup_route, final)[0] == 409
-        with registry.connect() as db:
+        with closing(registry.connect()) as db, db:
             assert db.execute("SELECT count(*) FROM invocation_queue WHERE action='new-source'").fetchone() == (1,)
             db.execute("INSERT INTO automation_actions VALUES(':fixture','new-source','complete','{}')")
         final = final_backup_form()
-        with registry.connect() as db:
+        with closing(registry.connect()) as db, db:
             db.execute("""INSERT INTO invocation_outbox(job,runtime,state,action)
                           VALUES('test-job',':fixture','processing','new-source')""")
         assert request('POST', backup_route, final)[0] == 409
-        with registry.connect() as db:
+        with closing(registry.connect()) as db, db:
             db.execute("UPDATE invocation_outbox SET state='sent',receipt='example' WHERE job='test-job'")
         code, headers, _ = request('POST', backup_route, final)
         assert code == 303 and headers['Location'] == '../grok?tab=backups'
         assert request('GET', backup_route)[0] == 404
-        with registry.connect() as db:
+        with closing(registry.connect()) as db, db:
             assert db.execute("SELECT count(*) FROM invocation_queue WHERE action='other-source'").fetchone() == (1,)
             assert db.execute("SELECT count(*) FROM invocation_queue WHERE responder='alpha'").fetchone() == (0,)
             assert db.execute("SELECT count(*) FROM automation_actions WHERE key IN ('alpha',':fixture')").fetchone() == (0,)
@@ -430,7 +431,7 @@ with tempfile.TemporaryDirectory() as tmp:
         local = server.workers.storage / 'person-c'
         local.mkdir()
         (local / 'archive-fixture').touch()
-        with registry.connect() as writer:
+        with closing(registry.connect()) as writer, writer:
             writer.execute('BEGIN IMMEDIATE')
             with patch.object(registry, 'connect', lambda: sqlite3.connect(registry.database, timeout=0)):
                 code, _, detail = request('POST', '/delete/person-c', urlencode(final))

@@ -2,7 +2,6 @@
 from pathlib import Path
 import hmac
 import json
-import re
 import secrets
 import sqlite3
 from html import escape
@@ -28,7 +27,6 @@ import queue_views
 import invocation_queue
 import chat_permission_views
 import assignments
-import responder
 import responder_settings_views
 import backup_dashboard
 import dashboard_confirmations as confirmations
@@ -37,7 +35,6 @@ import dashboard_layout
 import dashboard_permissions
 import dashboard_queues
 import dashboard_responder
-import dashboard_views as views
 
 
 SIMPLE_ACTIONS = dashboard_queues.PATHS | {
@@ -182,46 +179,8 @@ class Handler(BaseHTTPRequestHandler):
             panels = responder_settings_views.panels(self.server, tr, expanded=expanded)
             title = tr("Settings")
             return self.reply(200, dashboard_layout.document(f'{title} · WhatsApp MCP', THEME, page_heading(title) + panels, 'chat-permissions'))
-        if path in ('/dot','/grok'):
-            grok = path == '/grok'
-            name = 'GrokBot' if grok else 'Dot'
-            origin = path[1:]
-            tab = self.params.get('tab','history')
-            tabs = {'history':'Action history','backups':'Automation backups','invokers':'Authorized Users','reads':'Chat permissions'}
-            if tab not in tabs:
-                tab = 'history'
-            navigation = views.segmented_links(
-                (f'?tab={key}', tr(label), key == tab) for key, label in tabs.items()
-            )
-            if tab == 'reads':
-                from chat_permission_views import panel as shared_panel
-                body = shared_panel(self.server,tr,self.params.get("view"),"?tab=reads&amp;",self.params.get("q",""))
-            elif tab == 'invokers':
-                body = views.invocation_people(self.server,self.params,tr)
-            elif tab == 'history':
-                body = views.history(self.server,self.params,tr)
-            else:
-                body = backup_dashboard.panel(self.server,self.params,tr,origin)
-            if tab in ('reads','invokers'):
-                suffix = urlencode({'origin':origin,'view':self.params.get('view','pending')})
-                body = re.sub(r'action="((?:chat-access-|named-read-)[a-z-]+|confirm-invoker|decline-invoker|revoke-invoker|member-rules)"',
-                              rf'action="\1?{escape(suffix)}"',body)
-            with closing(self.server.accounts.connect()) as db:
-                status = responder.ResponderStatus.read(db)
-            metrics = [('Default responder','GrokBot' if status.mode=='grok' else 'Dot')]
-            if grok:
-                metrics.extend([('Webhook','Configured' if status.configured else 'Not configured'),
-                                ('Hosted responder connector','Configured' if getattr(self.server,'grok_runtime_configured',False) else 'Not configured')])
-            else:
-                metrics.extend([('Shared tunnel',self.server.tunnel.status() if self.server.tunnel else 'Disabled'),
-                                ('Shared plugin','Configured' if self.server.catalog else 'Disabled')])
-            metrics.append(('Automation library','Configured' if getattr(self.server,'library',None) else 'Disabled'))
-            connection = (f'<details class="connection-details"><summary>{tr("Connection details")}</summary>'
-                          '<dl class="metrics responder-metrics">' + ''.join(
-                              f'<div><dt>{tr(label)}</dt><dd>{tr(value)}</dd></div>' for label,value in metrics)
-                          + '</dl></details>')
-            content = f'{page_heading(name)}{connection}<nav class="segments">{navigation}</nav>{body}'
-            return self.reply(200, dashboard_layout.document(f'{name} · WhatsApp MCP', THEME, content, 'dot-dashboard'))
+        if path in ('/dot', '/grok'):
+            return self.reply(200, dashboard_responder.overview(self.server, path[1:], self.params, tr, THEME))
         if path == '/':
             overview = account_overview.AccountOverview.load(
                 self.server.accounts, self.server.worker_sessions, self.params.get('q', ''), tr)

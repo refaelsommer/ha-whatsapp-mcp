@@ -1,7 +1,61 @@
-"""Apply responder settings reviewed through HA ingress."""
+"""Responder dashboards and their ingress settings actions."""
+from contextlib import closing
+from html import escape
+import re
+from urllib.parse import urlencode
+
+import backup_dashboard
+import chat_permission_views
+from dashboard_controls import page_heading, segmented_links
+import dashboard_views as views
 from dashboard_layout import document
 import responder
 import responder_settings_views
+
+
+TABS = {'history': 'Action history', 'backups': 'Automation backups',
+        'invokers': 'Authorized Users', 'reads': 'Chat permissions'}
+PERMISSION_ACTION = re.compile(r'action="((?:chat-access-|named-read-)[a-z-]+|confirm-invoker|decline-invoker|revoke-invoker|member-rules)"')
+
+
+def connection_metrics(server, origin):
+    with closing(server.accounts.connect()) as db:
+        status = responder.ResponderStatus.read(db)
+    metrics = [('Default responder', 'GrokBot' if status.mode == 'grok' else 'Dot')]
+    if origin == 'grok':
+        metrics.extend([('Webhook', 'Configured' if status.configured else 'Not configured'),
+                        ('Hosted responder connector', 'Configured' if getattr(server, 'grok_runtime_configured', False)
+                         else 'Not configured')])
+    else:
+        metrics.extend([('Shared tunnel', server.tunnel.status() if server.tunnel else 'Disabled'),
+                        ('Shared plugin', 'Configured' if server.catalog else 'Disabled')])
+    metrics.append(('Automation library', 'Configured' if getattr(server, 'library', None) else 'Disabled'))
+    return metrics
+
+
+def overview(server, origin, params, tr, theme):
+    name = 'GrokBot' if origin == 'grok' else 'Dot'
+    tab = params.get('tab', 'history')
+    if tab not in TABS:
+        tab = 'history'
+    navigation = segmented_links((f'?tab={key}', tr(label), key == tab) for key, label in TABS.items())
+    if tab == 'reads':
+        body = chat_permission_views.panel(server, tr, params.get('view'), '?tab=reads&amp;', params.get('q', ''))
+    elif tab == 'invokers':
+        body = views.invocation_people(server, params, tr)
+    elif tab == 'history':
+        body = views.history(server, params, tr)
+    else:
+        body = backup_dashboard.panel(server, params, tr, origin)
+    if tab in ('reads', 'invokers'):
+        suffix = escape(urlencode({'origin': origin, 'view': params.get('view', 'pending')}))
+        body = PERMISSION_ACTION.sub(lambda match: f'action="{match[1]}?{suffix}"', body)
+    metrics = ''.join(f'<div><dt>{tr(label)}</dt><dd>{tr(value)}</dd></div>'
+                      for label, value in connection_metrics(server, origin))
+    connection = (f'<details class="connection-details"><summary>{tr("Connection details")}</summary>'
+                  f'<dl class="metrics responder-metrics">{metrics}</dl></details>')
+    content = f'{page_heading(name)}{connection}<nav class="segments">{navigation}</nav>{body}'
+    return document(f'{name} · WhatsApp MCP', theme, content, 'dot-dashboard')
 
 
 def update(handler, form, theme):

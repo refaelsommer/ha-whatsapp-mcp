@@ -3,7 +3,7 @@ from contextlib import closing
 from html import escape
 
 import assignments
-from dashboard_controls import dismiss_button, hidden_input, hidden_inputs
+from dashboard_controls import dismiss_button, hidden_inputs
 from responder import ResponderStatus
 
 
@@ -26,7 +26,7 @@ def responder_panel(status, state, form_token, tr, error, selected, expanded):
     alert = f'<p role="alert">{escape(tr(str(error)))}</p>' if error else ''
     impact = preview(state, tr)
     opened = " open" if error or expanded else ""
-    token = hidden_input('token', form_token)
+    reviewed = hidden_inputs(dict(token=form_token, reviewed=status.review_stamp))
     if configured:
         status_label = ('Accepted and active' if mode=='grok' and accepted else
                   'Webhook configured' if mode=='grok' else 'Webhook saved · inactive')
@@ -38,7 +38,7 @@ def responder_panel(status, state, form_token, tr, error, selected, expanded):
             f'<div popover id="revoke-webhook" role="dialog" aria-labelledby="revoke-webhook-title">'
             f'<h2 id="revoke-webhook-title">{tr("Revoke Grok webhook?")}</h2>'
             f'<p>{tr("Home Assistant will remove the saved credentials and route future triggers to Dot.")}</p>'
-            f'<form action="responder-revoke" method="post">{token}<div class="actions">'
+            f'<form action="responder-revoke" method="post">{reviewed}<div class="actions">'
             f'{dismiss_button("revoke-webhook", tr("Cancel"))}'
             f'<button class="remove" name="confirm" value="yes">{tr("Confirm revocation")}</button></div></form></div>')
     else:
@@ -46,7 +46,7 @@ def responder_panel(status, state, form_token, tr, error, selected, expanded):
                   f'<label>{tr("Webhook bearer key")}<input type="password" name="secret" autocomplete="new-password"></label>')
         revoke_control = ''
     return (f'<details id="responder-settings" class="panel responder-settings"{opened}><summary>{tr("WhatsApp responder")} · {active}</summary>'
-            f'<form action="responder" method="post" class="responder-form">{token}{alert}<div class="page-actions">{choices}</div>{impact}'
+            f'<form action="responder" method="post" class="responder-form">{reviewed}{alert}<div class="page-actions">{choices}</div>{impact}'
             f'<div class="grok-credentials">{fields}</div><button>{tr("Save")}</button></form>{revoke_control}</details>')
 
 

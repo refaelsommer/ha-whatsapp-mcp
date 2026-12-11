@@ -229,11 +229,15 @@ with tempfile.TemporaryDirectory() as tmp:
         assert settings(registry) == ('dot','','')
         assert 'href="grok"' in request('GET','/')[2]
         assert 'Shared automation backups' in request('GET','/grok?tab=backups')[2]
+        def settings_form(action):
+            page = request('GET', '/settings')[2]
+            body = re.search(rf'<form action="{action}"[^>]*>(.*?)</form>', page, re.S)[1]
+            return dict(re.findall(r'type="hidden" name="([^"]+)" value="([^"]*)"', body))
         def configure(**fields):
-            return request('POST','/responder',urlencode(dict(token=server.form_token,**fields)))[0]
+            return request('POST','/responder',urlencode(dict(settings_form('responder'),**fields)))[0]
         assert configure(mode='grok') == 400
         with patch('responder.post_webhook') as send_check:
-            args=dict(token=server.form_token,mode='grok',url='https://api2.cursor.sh/routine',secret='fixture')
+            args=dict(settings_form('responder'),mode='grok',url='https://api2.cursor.sh/routine',secret='fixture')
             args['secret']='Authorization: Bearer fixture'
             with patch('responder.post_webhook',side_effect=OSError):
                 assert request('POST','/responder',urlencode(args))[0]==400
@@ -246,13 +250,20 @@ with tempfile.TemporaryDirectory() as tmp:
             assert configure(mode='grok')==303
             send_check.assert_called_once()
             assert request('POST','/responder-revoke',urlencode(dict(token=server.form_token)))[0]==403
-            assert request('POST','/responder-revoke',urlencode(dict(token=server.form_token,confirm='yes')))[0]==303
+            first_revoke = urlencode(dict(settings_form('responder-revoke'),confirm='yes'))
+            assert request('POST','/responder-revoke',first_revoke)[0]==303
             assert settings(registry)==('dot','','')
+            args.update(settings_form('responder'))
             args['url']='https://other.cursor.sh/routine'
             status,_,body=request('POST','/responder',urlencode(args))
             assert status==400 and 'Unsupported webhook host' in body and 'fixture' not in body
             args['url']='https://api2.cursor.sh/routine'
             assert request('POST','/responder',urlencode(args))[0]==303
+            code, _, detail = request('POST','/responder-revoke',first_revoke,headers={'X-Responder-Panel':'1'})
+            assert code==409 and 'Review the current selection' in detail and 'role="alert"' in detail
+            assert 'Bearer fixture' not in detail
+            assert settings(registry)[0]=='grok'
+            assert request('POST','/responder-revoke',urlencode(dict(token=server.form_token,confirm='yes')))[0]==409
             assert configure(mode='dot')==303
             slack=Mock()
             publish(registry,'person-a','DOT-HA-TEST',None,slack)

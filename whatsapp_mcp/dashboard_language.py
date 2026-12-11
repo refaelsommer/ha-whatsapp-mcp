@@ -6,6 +6,7 @@ COOKIE_NAME = 'wa_dashboard_lang'
 COOKIE_LIFETIME_SECONDS = 365 * 24 * 60 * 60
 
 HE = {
+    'Responder settings or assignments changed. Review the current selection before saving.':'הגדרות העוזר או שיוכי המשימות השתנו. יש לבדוק את הבחירה העדכנית לפני השמירה.',
     'This invocation is unavailable for recovery. Check its current status.':'לא ניתן לבצע שחזור לפנייה הזו. יש לבדוק את מצבה הנוכחי.',
     'The recovery journal is unavailable. Check the invocation status.':'יומן השחזור אינו זמין. יש לבדוק את מצב הפנייה.',
     'Account or role changed. Reload the dashboard.':'החשבון או הרשאת הגישה השתנו. יש לרענן את לוח הבקרה.',

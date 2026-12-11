@@ -8,6 +8,7 @@ MAX_STANDARD_FORM_BYTES = 2 * 1024
 MAX_POLICY_FIELDS = 8
 MAX_STANDARD_FIELDS = 4
 MAX_ACCOUNT_ROLE_FIELDS = 5
+MAX_RESPONDER_FIELDS = 5
 
 POLICY_ROUTES = frozenset(('/member-defaults', '/member-rules', '/confirm-invoker', '/add-invoker'))
 RESPONDER_ROUTES = frozenset(('/responder', '/responder-revoke'))
@@ -36,6 +37,8 @@ def read_form(path, headers, stream):
     fields = MAX_POLICY_FIELDS if policy else MAX_STANDARD_FIELDS
     if path == '/account-chat-access' or path.startswith('/permissions/'):
         fields = MAX_ACCOUNT_ROLE_FIELDS
+    elif path in RESPONDER_ROUTES:
+        fields = MAX_RESPONDER_FIELDS
     return parse_qs(raw.decode(), strict_parsing=True, keep_blank_values=policy, max_num_fields=fields)
 
 

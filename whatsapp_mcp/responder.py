@@ -15,11 +15,22 @@ class ResponderStatus:
     mode: str
     configured: bool
     accepted: str
+    assignment_revision: int
 
     @classmethod
     def read(cls, db):
-        row = db.execute("SELECT mode,url!='',accepted_id FROM responder WHERE id=1").fetchone()
-        return cls(row[0], bool(row[1]), row[2]) if row else cls('dot', False, '')
+        row = db.execute("""SELECT r.mode,r.url!='',r.accepted_id,w.revision
+            FROM (SELECT max(revision) AS revision FROM assignment_wakes) w
+            LEFT JOIN responder r ON r.id=1""").fetchone()
+        return cls(row[0] or 'dot', bool(row[1]), row[2] or '', row[3])
+
+    @property
+    def review_stamp(self):
+        return f'{self.assignment_revision}.{self.mode}.{int(self.configured)}.{self.accepted}'
+
+    def check_review(self, stamp):
+        if stamp is not None and stamp != self.review_stamp:
+            raise SettingsChanged()
 
 
 def settings(accounts):
@@ -29,6 +40,11 @@ def settings(accounts):
 
 class FormError(ValueError):
     """Safe, field-specific message suitable for display."""
+
+
+class SettingsChanged(FormError):
+    def __init__(self):
+        super().__init__('Responder settings or assignments changed. Review the current selection before saving.')
 
 
 def validate(mode, url, secret):
@@ -60,9 +76,12 @@ def validate(mode, url, secret):
 _settings_lock = Lock()
 
 
-def save(accounts, mode, url, secret):
+def save(accounts, mode, url, secret, *, expected=None):
     url,secret = validate(mode,url,secret)
     with _settings_lock, closing(accounts.connect()) as db, db:
+        db.execute('BEGIN IMMEDIATE')
+        status = ResponderStatus.read(db)
+        status.check_review(expected)
         current,stored_url,stored_key,accepted = db.execute(
             'SELECT mode,url,secret,accepted_id FROM responder WHERE id=1').fetchone() or ('dot','','','')
         if stored_url and url:
@@ -74,11 +93,16 @@ def save(accounts, mode, url, secret):
             if not url:
                 raise FormError('Enter the webhook URL and key before activation.')
             if current != 'grok' or not accepted:
+                # Release SQLite before the hosted connectivity check. A pin or
+                # another process may change the selection while it is running.
+                db.commit()
                 accepted = 'ha-'+secrets.token_hex(12)
                 try:
                     post_webhook(url,secret,dict(kind='connectivity_check',test_id=accepted))
                 except (OSError,HTTPException):
                     raise FormError('Webhook acceptance unconfirmed') from None
+                db.execute('BEGIN IMMEDIATE')
+                ResponderStatus.read(db).check_review(status.review_stamp)
         if current!=mode:
             from assignments import changed
             changed(db)
@@ -86,9 +110,11 @@ def save(accounts, mode, url, secret):
                    (mode,url,secret,accepted))
 
 
-def revoke(accounts):
+def revoke(accounts, *, expected=None):
     with _settings_lock, closing(accounts.connect()) as db, db:
         from assignments import RESPONDER
+        db.execute('BEGIN IMMEDIATE')
+        ResponderStatus.read(db).check_review(expected)
         removed = db.execute("DELETE FROM automation_assignments WHERE key=? AND selection='grok'",(RESPONDER,)).rowcount
         if removed or db.execute("SELECT 1 FROM responder WHERE id=1 AND mode='grok'").fetchone():
             from assignments import changed

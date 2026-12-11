@@ -76,6 +76,27 @@ class Ownership(unittest.TestCase):
         snapshot=self.result(self.dot,'automation_assignments',{})
         self.assertEqual(next(r for r in snapshot['automations'] if r['key']=='personal-whatsapp-assistant')['desired_native_state'],'enabled')
 
+    def test_pin_changed_during_webhook_check_keeps_default_and_new_pin(self):
+        from responder import ResponderStatus, SettingsChanged, settings
+        from unittest.mock import patch
+        with closing(self.accounts.connect()) as db:
+            reviewed = ResponderStatus.read(db).review_stamp
+
+        def change_pin(*args):
+            select(self.accounts, self.shared, 'grok', '0')
+
+        with patch('responder.post_webhook', side_effect=change_pin) as probe:
+            with self.assertRaises(SettingsChanged):
+                save(self.accounts, 'grok', 'https://grok.com/example', 'fixture', expected=reviewed)
+            probe.assert_called_once()
+            with self.assertRaises(SettingsChanged):
+                save(self.accounts, 'grok', 'https://grok.com/example', 'fixture', expected=reviewed)
+            probe.assert_called_once()
+        self.assertEqual(settings(self.accounts), ('dot','',''))
+        snapshot = self.result(self.dot, 'automation_assignments', {})
+        self.assertEqual(snapshot['revision'], 1)
+        self.assertEqual(next(r['owner'] for r in snapshot['automations'] if r['key']==self.shared), 'grok')
+
     def test_retry_until_native_readback_acknowledges_current_revision(self):
         from assignments import notify
         from unittest.mock import Mock, patch

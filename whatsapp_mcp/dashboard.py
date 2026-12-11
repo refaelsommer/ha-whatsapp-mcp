@@ -34,6 +34,7 @@ import dashboard_language
 import dashboard_layout
 import dashboard_permissions
 import dashboard_queues
+import dashboard_responder
 import dashboard_views as views
 
 
@@ -333,24 +334,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(409,escape(str(error)))
                 return self.redirect('settings?assignments=open#assignments')
             if self.path in ('/responder','/responder-revoke'):
-                if (form.keys() - ({'token','confirm'} if self.path=='/responder-revoke' else {'mode','url','secret','token'}) or any(len(v)!=1 for v in form.values())
-                        or not self.valid_form_token(form.get('token',[''])[0])):
-                    return self.reply(403,'Invalid settings form')
-                try:
-                    if self.path == '/responder-revoke':
-                        if set(form) != {'token','confirm'} or form['confirm'] != ['yes']:
-                            return self.reply(403,'Confirmation required')
-                        responder.revoke(self.server.accounts)
-                    else:
-                        responder.save(self.server.accounts,form.get('mode',[''])[0],form.get('url',[''])[0],form.get('secret',[''])[0])
-                    if self.headers.get('X-Responder-Panel') == '1':
-                        return self.reply(200,responder_settings_views.panels(self.server,self.tr,responder_only=True))
-                except responder.FormError as error:
-                    editor = responder_settings_views.panels(self.server,self.tr,error=error,selected=form.get('mode',['grok'])[0],responder_only=True)
-                    if self.headers.get('X-Responder-Panel') == '1':
-                        return self.reply(400,editor)
-                    return self.reply(400,f'<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{self.tr("Settings")}</title>{THEME}<main><a class="back-button" href="settings">{self.tr("Settings")}</a>{editor}</main></html>')
-                return self.redirect('settings?responder=open#responder-settings')
+                return dashboard_responder.update(self, form, THEME)
             if self.path in dashboard_permissions.DECISION_PATHS:
                 if not self.valid_form(form, 'grant'):
                     return self.reply(403, 'Invalid permission request')

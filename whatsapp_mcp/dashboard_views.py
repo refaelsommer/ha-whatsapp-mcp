@@ -225,6 +225,12 @@ document.addEventListener('submit', async event => {
     if (!next) throw new Error();
     next.open = true;
     panel.replaceWith(next);
+    const assignments = document.querySelector('#assignments');
+    const freshAssignments = doc.querySelector('#assignments');
+    if (assignments && freshAssignments) {
+      freshAssignments.open = assignments.open;
+      assignments.replaceWith(freshAssignments);
+    }
     if (response.ok && document.querySelector('#assignments')) { location.assign('settings?responder=open#responder-settings'); return; }
     next.querySelector('summary').focus({preventScroll:true});
   } catch {

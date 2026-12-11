@@ -1,5 +1,7 @@
 ## Unreleased
 
+Settings detects a responder or assignment change made in another tab before switching responders or revoking a webhook. Review the refreshed selection and assignments before saving again.
+
 Keep an approval notice uncertain when its account worker returns an incomplete or malformed acknowledgement. Rechecking the notice reads the original outcome.
 
 Member invocation diagnostics now reject ambiguous source IDs and stop returning status when account removal begins.

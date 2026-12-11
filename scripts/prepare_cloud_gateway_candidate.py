@@ -3,15 +3,17 @@ import argparse
 from pathlib import Path
 import shutil
 
+from candidate_context import GATEWAY_FILES, candidate_context
 from prepare_cloud_account_candidate import replace_once, ensure_config_fields, wire_standby_owner, wire_recovery_owner, OBSERVATION_SCRIPTS, RECOVERY_SCRIPTS
 
 
 def prepare_gateway(repo, output, *, setup_panel=False):
     if type(setup_panel) is not bool:raise ValueError("Invalid setup panel build selection")
-    if output.exists():
-        raise ValueError('Candidate output must not already exist')
-    shutil.copytree(repo / 'whatsapp_mcp_gateway', output,
-                    ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+    with candidate_context(repo / 'whatsapp_mcp_gateway', output, GATEWAY_FILES) as staged:
+        _assemble_gateway(repo, staged, setup_panel)
+
+
+def _assemble_gateway(repo, output, setup_panel):
     for name in ('direct_tunnel.py', 'gateway_routes.py'):
         shutil.copy(repo / 'candidates' / name, output / name)
     dockerfile = (output / 'Dockerfile').read_text()

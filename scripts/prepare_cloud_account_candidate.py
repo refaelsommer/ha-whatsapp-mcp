@@ -9,6 +9,7 @@ import re
 import shutil
 
 
+
 OBSERVATION_SCRIPTS = (
     'cloud_protocol_json.py',
     'cloud_consent_callback.py',
@@ -173,28 +174,29 @@ def write_invocation_timing(repo, destination):
 
 
 def prepare(repo, output, account, revision, *, reactions=False):
-    if account not in ('a', 'b') or not re.fullmatch(r'[a-f0-9]{40}', revision):
+    if account not in ('a', 'b') or not isinstance(revision, str) or not re.fullmatch(r'[a-f0-9]{40}', revision):
         raise ValueError('Invalid candidate build identity')
+    if type(reactions) is not bool:
+        raise ValueError('Invalid reaction build selection')
     source = repo / ('whatsapp_mcp_refael' if account == 'a' else 'whatsapp_mcp_ortal')
-    if output.exists():
-        raise ValueError('Candidate output must not already exist')
-    shutil.copytree(source, output, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+    from candidate_context import ACCOUNT_FILES, candidate_context
+    with candidate_context(source, output, ACCOUNT_FILES) as staged:
+        _assemble_account(repo, staged, account, revision, reactions)
+
+
+def _assemble_account(repo, output, account, revision, reactions):
+    from candidate_context import CLOUD_SCOPE_GO, MEDIA_BRIDGE_GO, MEDIA_MODULES, copy_inputs
     candidate = repo / 'candidates' / 'cloud-scope'
     go_dir = output / 'cloud_scope'
     go_dir.mkdir()
     write_invocation_timing(repo, output / "invocation_timing.go")
-    for path in candidate.glob('*.go'):
-        if not path.name.endswith('_test.go'):
-            shutil.copy(path, go_dir / path.name)
-    for path in (repo / 'candidates/media-bridge').glob('*.go'):
-        if not path.name.endswith('_test.go'):
-            shutil.copy(path, go_dir / path.name)
+    copy_inputs(candidate, go_dir, CLOUD_SCOPE_GO)
+    copy_inputs(repo / 'candidates/media-bridge', go_dir, MEDIA_BRIDGE_GO)
     media_dir = output / 'cloud_media'
     media_dir.mkdir()
     for name in ("drive_staging.py", "drive_delivery.py", "drive_jobs.py"):
         shutil.copy(repo / "whatsapp_mcp_gateway" / name, media_dir / name)
-    for path in (repo / 'candidates').glob('media_*.py'):
-        shutil.copy(path, media_dir / path.name)
+    copy_inputs(repo / 'candidates', media_dir, MEDIA_MODULES)
     for name in ('managed_runtime.py', 'private_child.py', 'invocation_supervisor.py', 'invocation_daemon.py', 'invocation_registry.py', 'invocation_queue.py', 'invocation_dispatch.py', 'invocation_lifecycle.py', 'maintenance_daemon.py', 'maintenance_supervisor.py'):
         shutil.copy(repo / 'candidates' / name, media_dir / name)
     for name in OBSERVATION_SCRIPTS + (
@@ -219,12 +221,11 @@ def prepare(repo, output, account, revision, *, reactions=False):
         reaction_root = repo / 'candidates' / 'reactions'
         shutil.copy(reaction_root / 'reaction_provision.py', output / 'reaction_provision.py')
         dockerfile = replace_once(dockerfile, 'COPY run.py /run.py', 'COPY reaction_provision.py /reaction_provision.py\nCOPY run.py /run.py')
-        for component, source_subdir in [('store', ''), ('wa', 'wa'), ('mcpserver', 'mcpserver')]:
+        for component, path in (('store', 'reactions.go'), ('wa', 'wa/reaction_events.go'),
+                                ('mcpserver', 'mcpserver/reactions_read.go')):
             destination = output / 'reaction_source' / component
             destination.mkdir(parents=True)
-            for path in (reaction_root / source_subdir).glob('*.go'):
-                if not path.name.endswith('_test.go'):
-                    shutil.copy(path, destination / path.name)
+            shutil.copy(reaction_root / path, destination)
         for name in ('store', 'events', 'cloud'):
             shutil.copy(reaction_root / (name + '.patch'), output / ('reaction-' + name + '.patch'))
         dockerfile = replace_once(dockerfile, 'COPY cloud_scope/ /src/internal/mcpserver/',

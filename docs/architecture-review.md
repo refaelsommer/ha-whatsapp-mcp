@@ -198,6 +198,8 @@ The maintenance-gate migration, invocation daemon and standby transport fixtures
 
 ## Review coverage
 
+The fixed chat-approval notice journal now delegates worker socket I/O to a dedicated client. It checks the worker UID, bounded newline-delimited reply, boolean acknowledgement and notice receipt. Six disposable cases repeated each phase with the same source. An invalid acknowledgement previously counted as accepted or raised an exception. It now stays uncertain and the repeated call observes the saved outcome after one socket write.
+
 Account delegation has one registry query and typed model for the account form, delegated permission list and the fenced MCP `account_permissions` result. Writes check the same model inside the account registry transaction. The public-tool fixture reads all five dashboard selections, checks the exact role and chat scope, and verifies that a retiring target disappears from both views.
 
 MemberDirectory now owns the member invocation status query alongside dashboard grant reads. The ingress handler validates the lookup and formats its HTTP response. A fixture reproduced status remaining visible during account removal. The query now excludes retiring accounts and distinguishes an active grant with no matching event from a missing grant. HTTP tests cover a revoked grant and empty or repeated source IDs.

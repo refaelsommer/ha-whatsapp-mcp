@@ -1,10 +1,8 @@
 """A verified owner source can receive a fixed notice but no general write grant."""
 from contextlib import closing
-import json
-import socket
-import struct
 from threading import Lock
 
+from approval_notice_client import post_notice
 from automation_library import invocation_action_key
 
 
@@ -30,19 +28,10 @@ class ApprovalNotices:
                                       (action,phase)).fetchone()[0]
             outcome = 'uncertain'
             try:
-                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
-                    client.settimeout(15)
-                    client.connect(str(self.path))
-                    _, peer, _ = struct.unpack('3i',client.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))
-                    if peer != self.uid:
-                        return 'uncertain'
-                    payload = dict(Chat=chat,Source=source,Stamp=seconds,Kind=kind,Phase=phase,Language=language)
-                    client.sendall(json.dumps(payload).encode()+b'\n')
-                    with client.makefile('rb') as stream:
-                        reply = json.loads(stream.readline(2048))
-                    if reply.get('accepted') and (phase!='notice' or reply.get('receipt')):
-                        outcome = 'accepted'
-            except (OSError, ValueError):
+                payload = dict(Chat=chat,Source=source,Stamp=seconds,Kind=kind,Phase=phase,Language=language)
+                if post_notice(self.path, self.uid, payload):
+                    outcome = 'accepted'
+            except (OSError, ValueError, RecursionError):
                 pass
             with closing(self.accounts.connect()) as db, db:
                 db.execute("UPDATE invocation_approval_notices SET outcome=? WHERE action=? AND phase=?",

@@ -10,6 +10,36 @@ from invocation_provider import InvocationProvider, mark_reply_ready
 
 
 class InvocationProviderTests(unittest.TestCase):
+    def test_fixed_approval_notice_requires_worker_confirmation_once(self):
+        from io import BytesIO
+        import struct
+        from tempfile import TemporaryDirectory
+        from unittest.mock import MagicMock
+        from accounts import Accounts
+        from approval_notices import ApprovalNotices
+
+        with TemporaryDirectory() as root:
+            notices = ApprovalNotices(Accounts(root), Path(root), 501)
+            cases = [
+                ('eyes', b'{"accepted":true,"receipt":""}\n', 'accepted'),
+                ('notice', b'{"accepted":true,"receipt":"example-id"}\n', 'accepted'),
+                ('notice', b'{"accepted":"false","receipt":"example-id"}\n', 'uncertain'),
+                ('notice', b'{"accepted":true,"receipt":17}\n', 'uncertain'),
+                ('notice', b'[]\n', 'uncertain'),
+                ('notice', b'{"accepted":true,"receipt":"example-id"}' + b' ' * 3000 + b'\n', 'uncertain'),
+            ]
+            for index, (phase, reply, expected) in enumerate(cases):
+                with self.subTest(index=index), patch('approval_notice_client.socket.SO_PEERCRED', 17, create=True), \
+                        patch('approval_notice_client.socket.socket') as transport:
+                    client = MagicMock()
+                    transport.return_value.__enter__.return_value = client
+                    client.getsockopt.return_value = struct.pack('3i', 1, 501, 1)
+                    client.makefile.return_value = BytesIO(reply)
+                    args = ('person-a', 'fixture', 'chat', str(index), ('new','stamp',1), phase)
+                    self.assertEqual(notices.mark(*args), expected)
+                    self.assertEqual(notices.mark(*args), expected)
+                    client.sendall.assert_called_once()
+
     def test_ready_reaction_separates_text_dispatch_only_when_reaction_attempted(self):
         for result in ('accepted', 'unconfirmed', 'disabled'):
             with self.subTest(result=result), patch('invocation_provider.time.sleep') as pause:

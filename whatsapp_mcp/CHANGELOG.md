@@ -1,5 +1,7 @@
 ## Unreleased
 
+Keep an approval notice uncertain when its account worker returns an incomplete or malformed acknowledgement. Rechecking the notice reads the original outcome.
+
 Member invocation diagnostics now reject ambiguous source IDs and stop returning status when account removal begins.
 
 Preserve the selected list, search and scroll position when saving access to another account. Stale forms can no longer regrant a revoked delegation. Permission dialogs show one role per row and use the shared Close and Cancel controls.

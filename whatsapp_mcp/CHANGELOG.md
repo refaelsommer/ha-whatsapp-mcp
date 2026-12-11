@@ -1,3 +1,7 @@
+## 0.0.188
+
+Separate the ready reaction and final text dispatch by one second on reaction-enabled routes so they carry distinct timestamps.
+
 ## 0.0.187
 
 Owner and member text replies now follow the configured ✅ reaction so the reply can remain the chat preview. Delivery still requires a receipt.

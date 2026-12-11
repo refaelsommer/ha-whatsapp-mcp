@@ -2,13 +2,25 @@ import json
 from pathlib import Path
 import sys
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
-from invocation_provider import InvocationProvider
+from invocation_provider import InvocationProvider, mark_reply_ready
 
 
 class InvocationProviderTests(unittest.TestCase):
+    def test_ready_reaction_separates_text_dispatch_only_when_reaction_attempted(self):
+        for result in ('accepted', 'unconfirmed', 'disabled'):
+            with self.subTest(result=result), patch('invocation_provider.time.sleep') as pause:
+                provider = Mock()
+                provider.reaction.return_value = result
+                self.assertEqual(mark_reply_ready(provider, 'chat', 'source'), result)
+                provider.reaction.assert_called_once_with('chat', 'source', '✅')
+                if result == 'disabled':
+                    pause.assert_not_called()
+                else:
+                    pause.assert_called_once_with(1)
+
     def test_permission_request_requires_exact_owner_source(self):
         from scoped_invocation import verify_owner_request
         group = '123@g.us'

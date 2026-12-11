@@ -1444,4 +1444,4 @@ In 0.0.186 a newly accepted owner invocation returns `owner_name`, the display n
 
 For a question about an earlier transfer code, check permitted history in the originating group, the relevant replies, and any available authorized usage records. Report the last confirmed status when coverage is incomplete. A saved code can have been used or expired since it was saved. Keep the code out of status replies and logs.
 
-From 0.0.187, HA attempts the configured ✅ on the invocation source immediately before dispatching an owner or member text reply. The marker means the reply is ready. Use the final receipt to confirm delivery; the responder should not add another reaction after sending.
+From 0.0.187, HA attempts the configured ✅ on the invocation source immediately before dispatching an owner or member text reply. The marker means the reply is ready. Use the final receipt to confirm delivery; the responder should not add another reaction after sending. Release 0.0.188 waits one full second after the ready reaction attempt before dispatching text to avoid same-second chat preview ordering. Disabled reactions incur no delay.

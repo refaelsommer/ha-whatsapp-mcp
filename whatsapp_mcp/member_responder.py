@@ -7,7 +7,7 @@ import secrets
 import re
 
 from assignments import RESPONDER, effective_owner
-from invocation_provider import InvocationProvider
+from invocation_provider import InvocationProvider, mark_reply_ready
 
 REF = {'type':'string','pattern':'^[a-f0-9]{32}$'}
 RULES = {'name':'member_invocation_rules',
@@ -201,7 +201,7 @@ class MemberResponder:
         # A crash or transport error after reservation stays fenced. No fallback send.
         status_provider = getattr(self.catalog,'invocation_providers',{}).get(account)
         if status_provider:
-            status_provider.reaction(chat,message,'✅')
+            mark_reply_ready(status_provider,chat,message)
         receipt = provider.send(chat,'🤖 '+text,message)
         with closing(self.accounts.connect()) as db, db:
             db.execute("UPDATE member_invocations SET state='sent',receipt=? WHERE ref=? AND state='dispatching'",

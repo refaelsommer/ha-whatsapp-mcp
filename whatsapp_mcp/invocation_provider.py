@@ -8,6 +8,15 @@ import time
 MESSAGE_ID = re.compile(r'[A-Za-z0-9_-]{1,128}')
 
 
+def mark_reply_ready(provider, chat, source_id):
+    """Keep the ready reaction and the outgoing text in different timestamp seconds."""
+    result = provider.reaction(chat, source_id, '✅')
+    if result in ('accepted', 'unconfirmed'):
+        # An unconfirmed reaction can still reach WhatsApp. Do not retry it.
+        time.sleep(1)
+    return result
+
+
 class InvocationProvider:
     def __init__(self, endpoint, reactions=False, reaction_key=None):
         self.endpoint = endpoint

@@ -4,6 +4,7 @@ from hashlib import sha256
 from threading import BoundedSemaphore, Event, Lock, Thread
 import time
 
+from invocation_provider import mark_reply_ready
 from automation_library import fenced_action, invocation_action_key
 
 
@@ -230,7 +231,7 @@ class InvocationSession:
             if state == 'preparing':
                 # Person B's worker requires an explicit quote even for adjacent replies.
                 quote = source_id if self.ref == 'person-b' or verified.get('later_message') is not False else None
-                reactions["✅"] = self.provider.reaction(chat, source_id, "✅")
+                reactions["✅"] = mark_reply_ready(self.provider, chat, source_id)
                 receipt = (self.provider.edit(chat,ack,text) if ack else
                            self.provider.send(chat,text,quote))
                 timings['final_accepted_utc_ms'] = time.time_ns() // 1_000_000

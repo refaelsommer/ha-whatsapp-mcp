@@ -192,6 +192,41 @@ class HostedCatalog(unittest.TestCase):
         check = dict(job_id=queued['job_id'],executor_token=fields['executor_token'])
         return args, check
 
+    def test_overlapping_consumers_cannot_retire_an_active_reply(self):
+        from invocation_outbox import process_one
+
+        _, check = self.enqueue_fixture_reply()
+        catalog = self.runtime.catalog
+        finish = catalog.call_tool
+        second = Mock()
+        second.call_tool.side_effect = TimeoutError
+        observed = []
+        def overlap(name, args):
+            # A second consumer wakes after claim but before the provider handoff.
+            process_one(self.accounts, second, 'person-a', '1' * 48)
+            with closing(self.accounts.connect()) as db:
+                observed.append(db.execute("SELECT state FROM invocation_outbox WHERE job=?",
+                                           (check['job_id'],)).fetchone()[0])
+            return finish(name, args)
+
+        with patch.object(catalog, 'call_tool', side_effect=overlap) as dispatch:
+            process_one(self.accounts, catalog, 'person-a', '1' * 48)
+        self.assertEqual(observed, ['processing'])
+        dispatch.assert_called_once()
+        second.call_tool.assert_not_called()
+        self.assertEqual(self.invoke('person_a__invocation_finish_status', **check),
+                         dict(job_id=check['job_id'], state='sent', receipt='receipt'))
+
+    def test_new_consumer_recovers_a_processing_reply_before_dispatch(self):
+        from invocation_outbox import process_one
+
+        _, check = self.enqueue_fixture_reply()
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("UPDATE invocation_outbox SET state='processing' WHERE job=?", (check['job_id'],))
+        process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
+        self.assertEqual(self.invoke('person_a__invocation_finish_status', **check),
+                         dict(job_id=check['job_id'], state='sent', receipt='receipt'))
+
     def test_queue_without_journal_remains_inspectable(self):
         self.check_missing_finish_evidence('automation_actions')
 

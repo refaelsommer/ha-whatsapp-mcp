@@ -1,11 +1,14 @@
 """Opt-in owner reply jobs. The original executor token never enters the outbox."""
 from contextlib import closing
+import fcntl
 import hmac
 import json
 import secrets
 import sqlite3
 import time
 
+from accounts import account_is_current
+from runtime_config import SLOTS
 from invocation_timing import (
     FINISH_RECEIPT_RETENTION_SECONDS, FINISH_STATUS_POLL_SECONDS,
     FINISH_STATUS_WAIT_MAX_SECONDS, FINISH_WORKER_POLL_SECONDS,
@@ -58,8 +61,7 @@ def enqueue(library, ref, generation, key, args, secret):
     fingerprint = digest(payload)
     with closing(library.accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
-        if not db.execute('SELECT 1 FROM accounts WHERE ref=? AND request_key=? AND ref NOT IN (SELECT ref FROM deleting)',
-                          (ref,generation)).fetchone():
+        if not account_is_current(db, ref, generation):
             raise ValueError('Account unavailable')
         old = db.execute("""SELECT job,state,receipt,fingerprint FROM invocation_outbox WHERE account=?
             AND generation=? AND chat=? AND message=? AND holder=? AND epoch=?""",
@@ -90,7 +92,20 @@ def enqueue(library, ref, generation, key, args, secret):
 
 
 def process_one(accounts, catalog, ref, secret):
-    """One consumer per account. Re-enter only the existing fenced finish path."""
+    """Serialize claim, provider handoff and receipt reconciliation per account."""
+    if ref not in SLOTS:
+        raise ValueError('Unknown account slot')
+    # SQLite transactions remain short while the provider is working. A separate
+    # descriptor for each consumer lets the kernel release ownership on exit.
+    with (accounts.root / f'finish-{ref}.lock').open('ab') as owner:
+        try:
+            fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        _process_owned(accounts, catalog, ref, secret)
+
+
+def _process_owned(accounts, catalog, ref, secret):
     with closing(accounts.connect()) as db, db:
         row = db.execute("""SELECT job,generation,chat,message,j.epoch,j.action,runtime,payload,d.state,d.receipt,a.state
             FROM invocation_outbox j
@@ -137,5 +152,5 @@ def consume(accounts,catalog,ref,secret,stop):
     while not stop.wait(FINISH_WORKER_POLL_SECONDS):
         try:
             process_one(accounts,catalog,ref,secret)
-        except sqlite3.Error:
+        except (sqlite3.Error, OSError):
             print('Invocation finish journal unavailable',flush=True)

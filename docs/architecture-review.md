@@ -16,6 +16,19 @@ The final handoff will include a tree of the resulting project structure, a shor
 | Workers, candidates, operator scripts, legacy apps, clients | Tracked-file inventory, local client, maintenance and observation decoder, and legacy account comparison. The candidate builders share staged publication and explicit inputs; six output manifests were compared | Review remaining components; retain historical deployment and rollback contracts |
 | Documentation and tests | This review record and reference-project survey | Review remaining architecture documents, test helpers and CI workflows; record verified behavior by component |
 
+## Bug summary for the handoff
+
+| Reproduced problem | Verified correction on the maintenance branch |
+| --- | --- |
+| A slow poll or Drive reservation on one account stalled a write on the second account. | The peer receives its receipt while the first worker waits. Removal still waits for its own account. |
+| A malformed executor token or epoch could terminate a library request without a usable response. | The authenticated listener returns an invalid-arguments error. Subsequent reads work and the original journal and lease survive. |
+| Presence cleanup could hide an already confirmed reply from its caller. | The caller receives the recorded receipt, including when it checks the same action again. |
+| A stale dashboard form could restore a cross-account permission that had been revoked. | The update checks both current generations and the reviewed role in the database transaction. |
+| An incomplete worker response could confirm cancellation or put a partial transcript into the cache. | The respective transport checks the complete declared response before reporting success. |
+| On a narrow phone the account badge broke across lines and the assignment selector clipped the selected name. | Responsive layout and shared controls were exercised in both English and Hebrew. |
+
+These are representative fixes. The sections below record the fixtures and the other resolved defects. The outstanding review areas are in the coverage table. Deployment and physical-device acceptance are pending. The final report should identify any confirmed defects still open at that point and distinguish them from untested cases.
+
 ## Current project structure
 
 Selected paths from the maintenance branch. The HA app packages Python modules directly from `whatsapp_mcp/`.

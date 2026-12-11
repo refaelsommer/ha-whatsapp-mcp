@@ -52,6 +52,32 @@ class Ownership(unittest.TestCase):
         snapshot=self.result(self.dot,'automation_assignments',{})
         self.assertEqual(next(r for r in snapshot['automations'] if r['key']=='personal-whatsapp-assistant')['desired_native_state'],'enabled')
 
+    def test_retry_until_native_readback_acknowledges_current_revision(self):
+        from assignments import notify
+        from unittest.mock import Mock, patch
+        with patch('responder.post_webhook'):
+            save(self.accounts,'grok','https://grok.com/example','example')
+        profiles={'example':{'signal':{'webhook':'fixture'}}}
+        def cycle():
+            stop=Mock()
+            stop.is_set.side_effect=[False,True]
+            notify(self.accounts,profiles,stop)
+        with patch('slack_signal.post_signal') as slack, patch('responder.post_webhook') as grok:
+            cycle()
+            cycle()
+            self.assertEqual(slack.call_count,1)
+            self.assertEqual(grok.call_count,1)
+            self.result(self.grok,'automation_assignment_ack',{'revision':1})
+            with closing(self.accounts.connect()) as db, db:
+                db.execute('UPDATE assignment_sync SET next_notice=0')
+            cycle()
+            self.assertEqual(slack.call_count,2)
+            self.assertEqual(grok.call_count,1)
+            save(self.accounts,'dot','','')
+            cycle()
+            self.assertEqual(slack.call_args.kwargs['assignment_revision'],2)
+            self.assertEqual(grok.call_args.args[2]['direct_replies']['role'],'standby')
+
     def test_pin_and_drain(self):
         lease=self.result(self.dot,'automation_lease',self.lease)
         select(self.accounts,self.shared,'grok','0')

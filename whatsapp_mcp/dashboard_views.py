@@ -1,13 +1,12 @@
 """Server-rendered ingress navigation, language preference and searchable Dot views."""
-from contextlib import closing
 from datetime import datetime, timezone
-from accounts import MEMBER_REQUEST_TTL
 from html import escape
 from dashboard_controls import search, segmented_links
 from http.cookies import SimpleCookie, CookieError
 from urllib.parse import parse_qs, urlencode
 from action_history import ActionHistoryViewModel
-import json
+from member_policy import FLAT
+from rule_controls import cells, editor, hidden as field, popup
 
 def event_time(value, tr):
     try:
@@ -178,49 +177,32 @@ def invocation_people(server, params, tr):
 
 def authorized_rows(server, tr, ref=None, pending=True, inbox=False, root=False, query=''):
     from member_picker import policy_fields
-    with closing(server.accounts.connect()) as db:
-        table = 'invocation_permission_requests' if pending else 'invocation_participants'
-        action = 'r.action' if pending else "'grant'"
-        rows = db.execute(f"""SELECT r.id,a.ref,a.name,r.group_name,r.participant_name,r.chat,{action},t.topics,t.revision,coalesce(m.rules,'[]'),coalesce(m.revision,0),{"r.expires-"+str(MEMBER_REQUEST_TTL) if pending else "NULL"}
-            FROM {table} r JOIN accounts a ON a.request_key=r.generation
-            LEFT JOIN invocation_topics t ON t.generation=r.generation AND t.chat=r.chat
-            LEFT JOIN invocation_member_rules m ON m.grant_id={"r.prior" if pending else "r.id"}
-            WHERE a.ref NOT IN (SELECT ref FROM deleting) AND (? IS NULL OR a.ref=?)
-            {"AND r.expires>unixepoch()" if pending else ""}
-            ORDER BY a.name,r.group_name,r.participant_name""", (ref,ref)).fetchall()
     cards = []
-    for key,account,label,chat,person,jid,operation,topics,revision,encoded,rule_revision,created in rows:
-        if not matches(query,label,chat,person):
+    for row in server.member_directory.list(ref, pending):
+        if not matches(query,row.account_label,row.chat,row.person):
             continue
-        target = '' if root else '?inbox=1' if inbox else f'?account={account}&amp;view={"pending" if pending else "approved"}'
+        target = '' if root else '?inbox=1' if inbox else f'?account={row.account}&amp;view={"pending" if pending else "approved"}'
         prefix = '' if inbox or root else '../'
-        choices = [('confirm-invoker','Approve' if operation=='grant' else 'Confirm revocation'),
+        choices = [('confirm-invoker','Approve' if row.operation=='grant' else 'Confirm revocation'),
                    ('decline-invoker','Decline')] if pending else [('revoke-invoker','Revoke access')]
-        policy = escape(topics or '')
-        hidden = (f'<input type="hidden" name="grant" value="{escape(key,quote=True)}">'
+        hidden = (f'<input type="hidden" name="grant" value="{escape(row.key,quote=True)}">'
                   f'<input type="hidden" name="token" value="{escape(server.form_token,quote=True)}">')
         forms = []
         for route,title in choices:
             fields = ''
-            if pending and operation=='grant' and route=='confirm-invoker':
-                fields = (f'<input type="hidden" name="revision" value="{revision or 0}">'
-                          + policy_fields(topics or '',tr))
+            if pending and row.operation=='grant' and route=='confirm-invoker':
+                fields = (f'<input type="hidden" name="revision" value="{row.topic_revision}">'
+                          + policy_fields(row.topics,tr))
             forms.append(f'<form method="post" action="{prefix}{route}{target}">{hidden}{fields}'
                          f'<button>{tr(title)}</button></form>')
-        rules = json.loads(encoded)
-        context = tr('Group')+' · '+escape(chat) if jid.endswith('@g.us') else tr('Private chat')
+        context = tr('Group')+' · '+escape(row.chat) if row.jid.endswith('@g.us') else tr('Private chat')
         if pending:
-            cards.append(f'<article class="panel"><strong dir="auto">{escape(person)}</strong>{event_time(created,tr) if inbox else ""}<p>{context} · {escape(label)}</p>'+''.join(forms)+'</article>')
+            cards.append(f'<article class="panel"><strong dir="auto">{escape(row.person)}</strong>{event_time(row.created,tr) if inbox else ""}<p>{context} · {escape(row.account_label)}</p>'+''.join(forms)+'</article>')
             continue
-        from member_policy import cells, defaults, editor, hidden as field, popup, FLAT, SCOPE
-        with closing(server.accounts.connect()) as db:
-            generation,flat=db.execute('SELECT generation,id IN (SELECT grant_id FROM flat_member_grants) FROM invocation_participants WHERE id=?',(key,)).fetchone()
-            _,base=defaults(db,generation)
-        items=([topics] if topics and topics!=SCOPE and not flat else [])+rules
-        view=popup('view-'+key,tr('View rules'),f'<h4>{tr("Default Rules")}</h4>'+cells(base)+f'<h4>{tr("Allowed rules/topics")}</h4>'+cells(items),tr)
-        fields=hidden+field('topics',FLAT)+field('account',account)+field('revision',rule_revision)+field('topic_revision',revision or 0)
-        edit=popup('edit-'+key,tr('Edit rules'),f'<form method="post" action="{prefix}member-rules">'+fields+editor(items,tr)+f'<button>{tr("Save rules")}</button></form>'+''.join(forms),tr)
-        cards.append(f'<article class="member-row"><div><strong dir="auto">{escape(person)}</strong><small>{context} · {escape(label)}</small></div><div class="member-actions">{view}{edit}</div></article>')
+        view=popup('view-'+row.key,tr('View rules'),f'<h4>{tr("Default Rules")}</h4>'+cells(row.defaults)+f'<h4>{tr("Allowed rules/topics")}</h4>'+cells(row.allowed),tr)
+        fields=hidden+field('topics',FLAT)+field('account',row.account)+field('revision',row.rule_revision)+field('topic_revision',row.topic_revision)
+        edit=popup('edit-'+row.key,tr('Edit rules'),f'<form method="post" action="{prefix}member-rules">'+fields+editor(row.allowed,tr)+f'<button>{tr("Save rules")}</button></form>'+''.join(forms),tr)
+        cards.append(f'<article class="member-row"><div><strong dir="auto">{escape(row.person)}</strong><small>{context} · {escape(row.account_label)}</small></div><div class="member-actions">{view}{edit}</div></article>')
     return cards
 
 

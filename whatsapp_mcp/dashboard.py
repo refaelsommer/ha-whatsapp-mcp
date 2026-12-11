@@ -14,6 +14,7 @@ from http.client import HTTPException
 from worker_http import WorkerConnection
 
 from concurrent.futures import ThreadPoolExecutor
+from member_directory import MemberDirectory
 from action_history import ActionHistoryRepository
 from accounts import SLOTS
 import member_picker
@@ -67,6 +68,7 @@ class Dashboard(ThreadingHTTPServer):
         self.catalog = None
         self.accounts = accounts
         self.action_history = ActionHistoryRepository(accounts)
+        self.member_directory = MemberDirectory(accounts)
         self.workers = workers
         self.member_wake_bots = frozenset()
         self.member_review_configured = False

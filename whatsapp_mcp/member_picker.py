@@ -63,13 +63,15 @@ def confirm_request(server, request, policy):
 
 
 def policy_fields(topics, tr, rules=()):
-    from member_policy import editor, hidden, FLAT, SCOPE
+    from member_policy import FLAT, SCOPE
+    from rule_controls import editor, hidden
     return hidden('topics',FLAT)+editor(([topics] if topics and topics!=SCOPE else [])+list(rules),tr)
 
 
 def picker(server,ref,params,tr):
     link = '<a class="open" href="?list=users&amp;add=1">＋ '+tr('Add')+'</a>'
-    from member_policy import defaults, editor, hidden, popup
+    from member_policy import defaults
+    from rule_controls import editor, hidden, popup
     generation = server.accounts.generation(ref)
     with closing(server.accounts.connect()) as db:
         rev,items = defaults(db,generation)

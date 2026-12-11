@@ -10,6 +10,10 @@ DishApp's Flutter MVVM guide assigns presentation state to view models and persi
 
 In this Python app, construct shared services once at startup and pass dependencies to their consumers. Keep HTTP authentication and transport in adapters, SQLite reads and transactions in storage modules, presentation decisions in view models, and HTML in views and controls. Reuse the existing account registry and transcription cache. Add caches only for demonstrated repeated reads with a defined lifetime, invalidation rule and scope. Read grants, leases and journal state from their authoritative sources. Keep protocol field names and intrinsically meaningful numbers readable. Give repeated policy limits, ports and timings names at their owning boundary.
 
+## Verified member-directory behavior
+
+The account, bell and responder screens now load member approvals from the same directory repository. One SQLite statement reads a grant and the exact topic, rule and default-policy revisions used to build its row. Previously the approved list reopened the database for each row; a concurrent revoke could remove the grant before its second read and break rendering. Writes still check the current grant and revisions. Fixtures cover both legacy topics and flat rules. Baseline and branch list/popup screenshots were pixel-identical in English and Hebrew at 320 and 1280 px.
+
 ## Review coverage
 
 | Area | Completed in branch | Remaining |

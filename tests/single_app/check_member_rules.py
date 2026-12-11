@@ -10,6 +10,29 @@ from member_responder import MemberResponder
 
 
 class RulesTests(unittest.TestCase):
+    def test_member_directory_reads_policy_in_one_snapshot(self):
+        from member_directory import MemberDirectory
+        from member_policy import FLAT
+        from unittest.mock import patch
+
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            ref = accounts.add('Account', 'generation')
+            accounts.save_defaults(ref, 'generation', 0, ['Public information only'])
+            accounts.approve_member(ref, 'generation', '123@g.us', '11@lid', 'Team', 'Alice',
+                                    'Release dates', 0, ['Answer briefly'])
+            second = accounts.approve_member(ref, 'generation', '123@g.us', '22@lid', 'Team', 'Bob',
+                                             FLAT, 1, ['List approved rules'])
+            directory = MemberDirectory(accounts)
+            with patch.object(accounts, 'connect', wraps=accounts.connect) as connect:
+                alice, bob = directory.list(ref, pending=False)
+                connect.assert_called_once_with()
+            self.assertEqual(alice.allowed, ('Release dates', 'Answer briefly'))
+            self.assertEqual(bob.allowed, ('List approved rules',))
+            self.assertEqual(bob.defaults, ('Public information only',))
+            accounts.revoke_participant(second)
+            self.assertEqual([r.key for r in directory.list(ref, pending=False)], [alice.key])
+
     def test_exact_quoted_context(self):
         from unittest.mock import Mock
         endpoint = Mock()

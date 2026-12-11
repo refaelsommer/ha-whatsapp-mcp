@@ -1,5 +1,7 @@
 ## Unreleased
 
+Standing chat reads of group details, message context, message lists and reactions check permission again after retrieval. A slow read allows a concurrent permission change. Approved chat writes also verify that the bound account still occupies its original slot before handing off a Drive request.
+
 Account removal waits for the native worker, media worker and signal publisher to stop before deleting files or reusing the slot. A busy registry retries cleanup on the next supervisor poll.
 
 Dashboard actions report a database outage and ask the administrator to check current state before retrying. Previously a locked registry during account removal could close the HTTP connection without a response.

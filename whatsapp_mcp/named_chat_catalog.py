@@ -11,6 +11,8 @@ CHAT_MEDIA = 'get_approved_chat_media'
 PROFILE_PICTURE = 'get_approved_chat_profile_picture'
 CHAT_WRITE = 'write_approved_chat'
 REACTIONS = 'message_reactions'
+DEFAULT_REACTION_LIMIT = 100
+MAX_REACTION_LIMIT = 500
 RANK = 'rank_outgoing_chats'
 RANK_SCHEMA = dict(since=dict(type='integer',minimum=0),until=dict(type='integer',minimum=1))
 RESOLVE = 'resolve_chat_by_name'
@@ -74,7 +76,7 @@ def shared_schemas(allowed_tools, writes):
             'Use the exact account-local chat_jid or CHAT_ alias and message_id. Empty observed_only '
             'results cannot establish historical absence. Named list_messages includes these counts in bulk.',
             ['chat_jid','message_id'], dict(chat_jid=dict(type='string'),message_id=dict(type='string',minLength=1,maxLength=MAX_MESSAGE_ID_LENGTH),
-                                            limit=dict(type='integer',minimum=1,maximum=500)))
+                                            limit=dict(type='integer',minimum=1,maximum=MAX_REACTION_LIMIT)))
         entry['annotations'] = {'readOnlyHint': True}
         shared_tools.append(entry)
 

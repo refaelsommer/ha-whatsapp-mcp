@@ -1,0 +1,116 @@
+"""Dispatch writes to a destination selected by an approved account-local chat binding."""
+from contextlib import closing, contextmanager
+import json
+
+from accounts import account_is_current
+from chat_payloads import NATIVE_FIELDS, validate_native_fields
+import chat_permissions
+from codex_sends import WorkerTextClient
+import legacy_permissions
+
+
+TARGET_FIELDS = {
+    'send_message': 'recipient', 'send_poll': 'recipient', 'send_media': 'recipient',
+    'send_contact': 'recipient', 'send_location': 'recipient', 'forward_message': 'recipient',
+    'drive_begin': 'recipient', 'react': 'chat_jid', 'typing': 'chat_jid',
+    'edit_message': 'chat_jid', 'delete_message': 'chat_jid', 'mark_read': 'chat_jid',
+    'set_chat_state': 'chat_jid', 'set_disappearing_timer': 'chat_jid',
+}
+
+
+class ApprovedChatWrites:
+    def __init__(self, accounts, workers, endpoint, generation, profile, all_access, chat_alias):
+        self.accounts = accounts
+        self.workers = workers
+        self.endpoint = endpoint
+        self.ref = endpoint.ref
+        self.generation = generation
+        self.profile = profile
+        self.all_access = all_access
+        self.chat_alias = chat_alias
+        self.operations = TARGET_FIELDS.keys() & endpoint.allowed_tools
+        if self.ref == 'person-a' and 'send_message' in self.operations:
+            self.operations.update(('react', 'delete_message'))
+
+    @contextmanager
+    def _authorized_dispatch(self, binding):
+        # A revocation and a write must have a defined order at the worker handoff.
+        with self.workers.lock, closing(self.accounts.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            if binding[:2] != (self.ref, self.generation) or not account_is_current(db, *binding[:2]):
+                raise ValueError('Account unavailable')
+            yield db
+
+    @staticmethod
+    def _require_quoted_reply(fields):
+        if not (fields.get('reply_to') and isinstance(fields.get('text'), str) and fields['text'].startswith('🤖')):
+            raise ValueError('This route requires an AI-identified quoted reply')
+
+    def _worker_call(self, operation, payload):
+        worker = self.workers.running.get(self.ref)
+        if worker is None or worker.process.poll() is not None:
+            raise ValueError('Account unavailable')
+        return WorkerTextClient(self.ref, worker.token).request('tools/call', dict(name=operation, arguments=payload))
+
+    def _standing_worker_call(self, db, operation, jid, fields):
+        # Caller holds the dispatch fence through the account worker call.
+        target_field = TARGET_FIELDS[operation]
+        if legacy_permissions.blocked(db, self.ref, self.generation, operation, target_field, jid):
+            raise ValueError('This account operation was revoked for this chat')
+        if operation == 'send_media':
+            # Older SDK clients send both unused source selectors as empty strings.
+            fields = {k: v for k, v in fields.items() if not (k in ('path', 'source_url') and v == '')}
+        validate_native_fields(operation, fields)
+        return self._worker_call(operation, {**fields, target_field: jid})
+
+    def write_native(self, operation, binding, jid, fields):
+        with self._authorized_dispatch(binding) as db:
+            if self.all_access(db, self.generation, True) or chat_permissions.state(db, binding, 'write') == 'approved':
+                if operation == 'send_message' and self.ref == 'person-b':
+                    self._require_quoted_reply(fields)
+                return self._standing_worker_call(db, operation, jid, fields)
+        return self.endpoint.call_tool(operation, {**fields, TARGET_FIELDS[operation]: jid})
+
+    def write(self, binding, jid, args):
+        op, fields = args.get('operation'), args.get('arguments')
+        if (set(args) != {'alias', 'operation', 'arguments'} or not isinstance(op, str)
+                or op not in self.operations or not isinstance(fields, dict)
+                or any(not isinstance(k, str) or k != k.lower() for k in fields)
+                or fields.keys() & {'alias', 'account', 'account_ref', 'chat_jid', 'recipient'}
+                or ('path' in fields and not (op == 'send_media' and 'data' in fields and fields['path'] == ''))):
+            raise ValueError('Invalid shared write')
+        if op == 'send_message':
+            return self.send_text(binding, jid, fields, text_roles=('write',))
+        with self._authorized_dispatch(binding) as db:
+            if not self.all_access(db, self.generation, True) and chat_permissions.state(db, binding, 'write') != 'approved':
+                raise ValueError('Shared Write permission required')
+            if op == 'forward_message' and fields.get('from_chat_jid') != jid:
+                source = fields.get('from_chat_jid')
+                if not isinstance(source, str):
+                    raise ValueError('Source chat requires independent read permission')
+                source_binding = (self.ref, self.generation, self.chat_alias(self.generation, source))
+                if not self.all_access(db, self.generation) and chat_permissions.state(db, source_binding, 'read') != 'approved':
+                    raise ValueError('Source chat requires independent read permission')
+            if op in NATIVE_FIELDS and (op != 'send_media' or 'data' in fields):
+                return self._standing_worker_call(db, op, jid, fields)
+            return self.endpoint.call_tool(op, {**fields, TARGET_FIELDS[op]: jid})
+
+    def send_text(self, binding, jid, fields, text_roles=('write', 'send_text')):
+        validate_native_fields('send_message', fields)
+        with self._authorized_dispatch(binding) as db:
+            wide = self.all_access(db, self.generation, True)
+            if not wide and not any(chat_permissions.state(db, binding, role) == 'approved' for role in text_roles):
+                raise ValueError('Shared text permission required')
+            if wide or chat_permissions.state(db, binding, 'write') == 'approved':
+                if self.ref == 'person-b' and not wide:
+                    self._require_quoted_reply(fields)
+                return self._standing_worker_call(db, 'send_message', jid, fields)
+            if legacy_permissions.blocked(db, self.ref, self.generation, 'send_message', 'recipient', jid):
+                raise ValueError('This account operation was revoked for this chat')
+            if jid not in self.profile.get('send_recipients', []):
+                raise ValueError('Worker recipient unavailable')
+            payload = {**fields, 'recipient': jid}
+            base_sends = [g for g in json.loads(self.profile['policy'])['grants'] if g['tool'] == 'send_message']
+            if self.ref != 'person-a' or any(jid in g.get('arguments', {}).get('recipient', []) for g in base_sends):
+                return self.endpoint.call_tool('send_message', payload)
+            return self._worker_call('send_message', payload)

@@ -6,7 +6,8 @@ import re
 import subprocess
 import time
 
-from named_chat_media import ApprovedMediaReads
+from named_chat_reads import ApprovedChatReads
+from named_chat_writes import ApprovedChatWrites, TARGET_FIELDS
 import named_chat_catalog as catalog
 from named_chat_catalog import RANK, REQUEST, RESOLVE, STATUS
 
@@ -16,7 +17,7 @@ import legacy_permissions
 import read_requests
 import chat_permissions
 
-from chat_payloads import result, MAX_MESSAGE_ID_LENGTH, NATIVE_FIELDS, NATIVE_READS, validate_native_fields
+from chat_payloads import result, MAX_MESSAGE_ID_LENGTH, NATIVE_FIELDS, NATIVE_READS
 from chat_alias import ALIAS, alias_for_chat
 from cloud_catalog import AccountEndpoint, all_chats_binding
 
@@ -55,18 +56,6 @@ def bind(endpoint, profile, approvals, workers=None):
         return alias_for_chat(profile['token'], ref, generation, jid)
 
     shared = workers is not None and RESOLVE in endpoint.allowed_tools
-    # The destination always comes from the approved binding. Other operations
-    # (job IDs, account settings, or group administration) have different scopes.
-    targets = {op:'recipient' for op in ('send_message','send_poll','send_media','send_contact','send_location','forward_message','drive_begin')}
-    targets.update({op:'chat_jid' for op in ('react','typing','edit_message','delete_message','mark_read','set_chat_state','set_disappearing_timer')})
-    writes = set(targets).intersection(endpoint.allowed_tools)
-    if ref == 'person-a' and 'send_message' in writes:
-        writes.update(('react', 'delete_message'))
-    can_rank = 'list_messages' in endpoint.allowed_tools
-    dashboard_reactions = shared and can_rank
-    shared_tools = catalog.shared_schemas(endpoint.allowed_tools, writes) if shared else []
-    shared_names = frozenset(tool['name'] for tool in shared_tools)
-
     def all_access(db, generation, write=False):
         local_role = chat_permissions.account_role(db,ref,generation) if shared else 'individual'
         if local_role == 'write' or (local_role == 'read' and not write):
@@ -77,26 +66,15 @@ def bind(endpoint, profile, approvals, workers=None):
         row = db.execute("SELECT role FROM account_permissions WHERE source=? AND target=? AND chat_scope='all'",pair[2:]).fetchone()
         return bool(row and (not write or row[0]=='write'))
 
-    media_reads = ApprovedMediaReads(accounts, workers, ref, bound_generation, all_access, archive) if shared else None
+    chat_reads = ApprovedChatReads(accounts, workers, ref, bound_generation, all_access, archive, chat_alias) if shared else None
 
-    def standing_worker_call(db, op, jid, generation, fields):
-        field = targets.get(op, 'chat_jid')
-        if bound_generation != generation or accounts.generation(ref) != generation or ref in accounts.deleting():
-            raise ValueError('Account unavailable')
-        if legacy_permissions.blocked(db, ref, generation, op, field, jid):
-            raise ValueError('This account operation was revoked for this chat')
-        if op == 'send_media':
-            # Older SDK clients serialize the two unused source selectors as empty strings.
-            fields = {k:v for k,v in fields.items() if not (k in ('path','source_url') and v == '')}
-        validate_native_fields(op, fields)
-        worker = workers.running.get(ref)
-        if worker is None or worker.process.poll() is not None:
-            raise ValueError('Account unavailable')
-        from codex_sends import WorkerTextClient
-        return WorkerTextClient(ref, worker.token).request('tools/call', dict(
-            name=op, arguments={**fields, field: jid}))
+    write_service = ApprovedChatWrites(accounts, workers, endpoint, bound_generation, profile, all_access, chat_alias) if shared else None
+    can_rank = 'list_messages' in endpoint.allowed_tools
+    dashboard_reactions = shared and can_rank
+    shared_tools = catalog.shared_schemas(endpoint.allowed_tools, write_service.operations) if shared else []
+    shared_names = frozenset(tool['name'] for tool in shared_tools)
 
-    def shared_call(name,args,generation, text_roles=('write','send_text')):
+    def shared_call(name, args, generation):
         alias = args.get('alias')
         if not isinstance(alias,str) or not re.fullmatch(ALIAS,alias):
             raise ValueError('Invalid chat alias')
@@ -108,7 +86,7 @@ def bind(endpoint, profile, approvals, workers=None):
             raise ValueError('Resolve the exact chat first')
         jid,label = row
         if name in (catalog.CHAT_MEDIA, catalog.PROFILE_PICTURE):
-            return media_reads.read(name, args, binding, jid)
+            return chat_reads.read_media(name, args, binding, jid)
         if name == catalog.PERMISSION_REQUEST:
             if set(args) != {'alias','operations'}:
                 raise ValueError('Invalid request')
@@ -130,52 +108,9 @@ def bind(endpoint, profile, approvals, workers=None):
                 response['worker_recipient_status'] = 'NOT_CONFIGURED'
             return result(response)
         if name == catalog.CHAT_WRITE:
-            op, fields = args.get('operation'), args.get('arguments')
-            if (set(args)!={'alias','operation','arguments'} or not isinstance(op,str) or op not in writes
-                    or not isinstance(fields,dict) or any(key != key.lower() for key in fields)
-                    or set(fields).intersection({'alias','account','account_ref','chat_jid','recipient'})
-                    or ('path' in fields and not (op == 'send_media' and 'data' in fields and fields['path'] == ''))):
-                raise ValueError('Invalid shared write')
-            if op == 'send_message':
-                return shared_call(catalog.TEXT_SEND,dict(fields,alias=alias),generation,('write',))
-            with workers.lock, closing(accounts.connect()) as db, db:
-                db.execute('BEGIN IMMEDIATE')
-                if (accounts.generation(ref)!=generation or ref in accounts.deleting()
-                        or (not all_access(db,generation,True) and chat_permissions.state(db,binding,'write')!='approved')):
-                    raise ValueError('Shared Write permission required')
-                payload = {**fields,targets[op]:jid}
-                if op == 'forward_message' and fields.get('from_chat_jid') != jid:
-                    source = fields.get('from_chat_jid')
-                    if not isinstance(source,str) or (not all_access(db,generation) and chat_permissions.state(db,(ref,generation,chat_alias(generation,source)),'read') != 'approved'):
-                        raise ValueError('Source chat requires independent read permission')
-                if op in NATIVE_FIELDS and (op != 'send_media' or 'data' in fields):
-                    return standing_worker_call(db, op, jid, generation, fields)
-                return endpoint.call_tool(op,payload)
+            return write_service.write(binding, jid, args)
         fields = {key: value for key, value in args.items() if key != 'alias'}
-        validate_native_fields('send_message', fields)
-        with workers.lock, closing(accounts.connect()) as db, db:
-            db.execute('BEGIN IMMEDIATE')
-            if (accounts.generation(ref)!=generation or ref in accounts.deleting()
-                    or (not all_access(db,generation,True) and not any(chat_permissions.state(db,binding,role)=='approved' for role in text_roles))):
-                raise ValueError('Shared text permission required')
-            wide = all_access(db,generation,True)
-            if wide or chat_permissions.state(db,binding,'write')=='approved':
-                if ref == 'person-b' and not wide and not (fields.get('reply_to') and fields['text'].startswith('🤖')):
-                    raise ValueError('This route requires an AI-identified quoted reply')
-                return standing_worker_call(db, 'send_message', jid, generation, fields)
-            send = {**fields, 'recipient': jid}
-            if legacy_permissions.blocked(db, ref, generation, 'send_message', 'recipient', jid):
-                raise ValueError('This account operation was revoked for this chat')
-            if jid not in profile.get('send_recipients', []):
-                raise ValueError('Worker recipient unavailable')
-            base_sends = [g for g in json.loads(profile['policy'])['grants'] if g['tool']=='send_message']
-            if ref != 'person-a' or any(jid in g.get('arguments',{}).get('recipient',[]) for g in base_sends):
-                return endpoint.call_tool('send_message',send)
-            from codex_sends import WorkerTextClient
-            worker = workers.running.get(ref)
-            if worker is None or worker.process.poll() is not None:
-                raise ValueError('Account unavailable')
-            return WorkerTextClient(ref,worker.token).request('tools/call',dict(name='send_message',arguments=send))
+        return write_service.send_text(binding, jid, fields)
 
     def call(name, args):
         if shared and can_rank and name == 'transcribe_message':
@@ -227,9 +162,9 @@ def bind(endpoint, profile, approvals, workers=None):
             error = check_access()
             return result(dict(error_code=error),True) if error else result(dict(value,message_id=mid))
         if dashboard_reactions and name == catalog.REACTIONS:
-            target, mid, limit = args.get('chat_jid'), args.get('message_id'), args.get('limit',100)
+            target, mid, limit = args.get('chat_jid'), args.get('message_id'), args.get('limit', catalog.DEFAULT_REACTION_LIMIT)
             if (set(args)-{'chat_jid','message_id','limit'} or not isinstance(target,str)
-                    or not isinstance(mid,str) or not 1<=len(mid)<=MAX_MESSAGE_ID_LENGTH or type(limit) is not int or not 1<=limit<=500):
+                    or not isinstance(mid,str) or not 1<=len(mid)<=MAX_MESSAGE_ID_LENGTH or type(limit) is not int or not 1<=limit<=catalog.MAX_REACTION_LIMIT):
                 return result(dict(error_code='INVALID_ARGUMENT'),True)
             if catalog.REACTIONS in endpoint.allowed_tools and not re.fullmatch(ALIAS,target):
                 # A route can still name an expired pilot that the worker no longer publishes.
@@ -241,48 +176,22 @@ def bind(endpoint, profile, approvals, workers=None):
                                      for g in json.loads(profile['policy']).get('grants', [])))
                 if pilot_chat and any(t['name'] == catalog.REACTIONS for t in endpoint.list_tools()):
                     return endpoint.call_tool(name,args)
-            with closing(accounts.connect()) as db, db:
-                db.execute('BEGIN IMMEDIATE')
-                if accounts.generation(ref)!=bound_generation or ref in accounts.deleting():
-                    return result(dict(error_code='ACCOUNT_UNAVAILABLE'),True)
-                if re.fullmatch(ALIAS,target):
-                    alias = target
-                    row = db.execute('SELECT jid FROM named_aliases WHERE account=? AND generation=? AND alias=?',
-                                     (ref,bound_generation,alias)).fetchone()
-                    jid = row[0] if row else ''
-                else:
-                    jid = target
-                    alias = chat_alias(bound_generation,jid)
-                binding = (ref,bound_generation,alias)
-                if (not legacy_permissions.CHAT.fullmatch(jid) or alias != chat_alias(bound_generation,jid)
-                        or legacy_permissions.blocked(db,ref,bound_generation,catalog.REACTIONS,'chat_jid',jid)
-                        or not (all_access(db,bound_generation) or any(
-                            chat_permissions.state(db,binding,op)=='approved' for op in ('read','write')))):
-                    return result(dict(error_code='READ_NOT_GRANTED'),True)
-                value = archive(dict(operation=catalog.REACTIONS,jid=jid,message_id=mid,limit=limit))
-                return result(value,'error_code' in value)
+            return chat_reads.read_reactions(target, mid, limit)
         if name in shared_names:
             generation = accounts.generation(ref)
             if not generation or ref in accounts.deleting():
                 raise ValueError('Account unavailable')
             return shared_call(name,args,generation)
         if shared and name in endpoint.allowed_tools and name in NATIVE_FIELDS:
-            field = targets.get(name, 'chat_jid')
+            field = TARGET_FIELDS.get(name, 'chat_jid')
             target = args.get(field)
             if (isinstance(target, str) and legacy_permissions.CHAT.fullmatch(target)
                     and (name != 'send_media' or ('data' in args and not args.get('path') and not args.get('source_url')))):
-                with workers.lock, closing(accounts.connect()) as db, db:
-                    db.execute('BEGIN IMMEDIATE')
-                    generation = accounts.generation(ref)
-                    binding = (ref, generation, chat_alias(generation, target))
-                    roles = ('read', 'write') if name in NATIVE_READS else ('write',)
-                    if all_access(db, generation, name not in NATIVE_READS) or any(
-                            chat_permissions.state(db, binding, role) == 'approved' for role in roles):
-                        if name == 'send_message' and ref == 'person-b' and not (
-                                args.get('reply_to') and isinstance(args.get('text'), str) and args['text'].startswith('🤖')):
-                            raise ValueError('This route requires an AI-identified quoted reply')
-                        return standing_worker_call(db, name, target, generation,
-                                                   {k: v for k, v in args.items() if k != field})
+                binding = (ref, bound_generation, chat_alias(bound_generation, target))
+                fields = {k: v for k, v in args.items() if k != field}
+                if name in NATIVE_READS:
+                    return chat_reads.read_native(name, binding, target, fields, endpoint.call_tool)
+                return write_service.write_native(name, binding, target, fields)
         alias = args.get('chat_jid')
         named_read = name == 'list_messages' and isinstance(alias,str) and alias.startswith('CHAT_')
         if name not in (RANK,RESOLVE,STATUS,REQUEST,'list_chats','search_contacts') and not named_read:
@@ -305,7 +214,7 @@ def bind(endpoint, profile, approvals, workers=None):
             if broad:
                 permitted_chats = archive(dict(operation='all_chat_ids'))
                 end = float('inf')
-                scope = {'limit':[500]}
+                scope = {'limit':[STANDING_PAGE_SIZE]}
             else:
                 sources = [g for g in json.loads(profile['policy'])['grants'] if g['tool'] == 'list_messages']
                 if len(sources) != 1:
@@ -330,7 +239,7 @@ def bind(endpoint, profile, approvals, workers=None):
                     revoked = legacy_permissions.revoked_targets(db, ref, generation, 'list_messages', 'chat_jid')
                     return revoked.isdisjoint(permitted_chats)
             if name == RANK:
-                limits = [n for n in scope['limit'] if type(n) is int and 1 <= n <= 500]
+                limits = [n for n in scope['limit'] if type(n) is int and 1 <= n <= STANDING_PAGE_SIZE]
                 if not limits:
                     return result(dict(error_code='READ_NOT_GRANTED'), True)
                 rows = archive(dict(operation=RANK, permitted_jids=permitted_chats, limit=max(limits), **args))

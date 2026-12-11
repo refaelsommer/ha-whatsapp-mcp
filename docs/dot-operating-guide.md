@@ -16,6 +16,8 @@ When the user invokes the responder by replying to a message, follow the [two ex
 
 For a list marked by emoji reactions, read the resolved chat alias with `list_messages` under the current standing Read or Write grant. Inspect the returned emoji counts. For one source message use the qualified `message_reactions`. Discover both tools and their fields on the actual connection. [Dashboard reaction reads](message-fidelity.md#dashboard-reaction-reads)
 
+On the maintenance branch, a standing group, context, message-list or reaction read can return `READ_NOT_GRANTED` if permission changes during retrieval. Honor that result for the current request. A standing write through an obsolete account binding reports that the account is unavailable. Verify the current account and its alias before preparing another action.
+
 For a standing dashboard Write grant, use the resolved chat alias with `write_approved_chat`. For a poll, set `operation=send_poll` and supply the question, 2–12 distinct options and optional boolean `multiple` inside `arguments`. HA supplies the destination. Each new question is covered by that Write grant. Record the poll receipt. For Person B’s reply-only route, preserve the source quote even when the answer is adjacent. [All hosted tools, nested operations and permission checks](hosted-permission-checks.md)
 
 From 0.0.125, journal a requested media send during preparation using the public responder key and the exact token and epoch returned by start. Reuse one stable action key per send. Proceed only on a new reservation, record the receipt, then finish and release. A failed connector authentication alone does not establish whether the journal request reached HA.

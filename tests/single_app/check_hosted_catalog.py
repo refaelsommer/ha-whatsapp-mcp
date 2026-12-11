@@ -665,6 +665,44 @@ class HostedCatalog(unittest.TestCase):
         self.assertNotIn('fixture-image', str(value))
         worker.assert_called_once()
 
+    def test_native_chat_reads_drop_inflight_result_after_revocation(self):
+        ref = 'person-a'
+        for op, fields in [('group_info', {}), ('message_context', {'message_id': 'source'}),
+                           ('list_messages', {'limit': 1})]:
+            with self.subTest(operation=op):
+                chat_permissions.set_account_role(self.accounts, ref, ref, 'read')
+
+                def revoke(*args):
+                    with closing(self.accounts.connect()) as db, db:
+                        db.execute('PRAGMA busy_timeout=0')
+                        db.execute('BEGIN IMMEDIATE')
+                        chat_permissions.store_account_role(db, ref, 'individual')
+                    return {'structuredContent': {'data': 'fixture-private-result'}}
+
+                with patch.object(WorkerTextClient, 'request', side_effect=revoke) as worker:
+                    reply = self.runtime.call_tool('person_a__' + op, dict(fields, chat_jid=CHAT[ref]))
+                self.assertEqual(reply['structuredContent']['error_code'], 'READ_NOT_GRANTED')
+                self.assertNotIn('fixture-private-result', str(reply))
+                worker.assert_called_once()
+
+    def test_replaced_slot_requires_a_fresh_endpoint_for_approved_drive_write(self):
+        from chat_alias import alias_for_chat
+
+        ref, replacement = 'person-a', 'replacement'
+        self.accounts.begin_delete(ref, ref)
+        self.accounts.finish_delete(ref)
+        self.assertEqual(self.accounts.add('Replacement', replacement), ref)
+        alias = alias_for_chat('1' * 48, ref, replacement, CHAT[ref])
+        with closing(self.accounts.connect()) as db, db:
+            db.execute('INSERT INTO named_aliases VALUES(?,?,?,?)', (ref, replacement, alias, CHAT[ref]))
+            db.execute('INSERT INTO named_read_labels VALUES(?,?,?,?)', (ref, replacement, alias, 'Fixture'))
+        chat_permissions.set_account_role(self.accounts, ref, replacement, 'write')
+        with patch.object(NativeScopedClient, 'request') as dispatch:
+            with self.assertRaisesRegex(ValueError, 'Account unavailable'):
+                self.runtime.call_tool('person_a__write_approved_chat',
+                    dict(alias=alias, operation='drive_begin', arguments=DRIVE))
+        dispatch.assert_not_called()
+
     def test_attachment_read_checks_message_and_worker_again_before_returning(self):
         ref = 'person-a'
         alias = self.invoke('person_a__resolve_chat_by_name', name='Fixture')['alias']
@@ -690,6 +728,27 @@ class HostedCatalog(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Account unavailable'):
                 self.runtime.call_tool('person_a__get_approved_chat_media', args)
         worker.assert_called_once()
+
+    def test_reaction_read_rechecks_permission_after_archive_returns(self):
+        ref = 'person-a'
+        alias = self.invoke('person_a__resolve_chat_by_name', name='Fixture')['alias']
+        for target in (alias, CHAT[ref]):
+            with self.subTest(target=target):
+                chat_permissions.set_account_role(self.accounts, ref, ref, 'read')
+
+                def read(*args):
+                    with closing(self.accounts.connect()) as db, db:
+                        db.execute('PRAGMA busy_timeout=0')
+                        db.execute('BEGIN IMMEDIATE')
+                        chat_permissions.store_account_role(db, ref, 'individual')
+                    return {'reactions': [{'emoji': 'fixture-reaction', 'count': 1}]}
+
+                with patch('archive_client.query', side_effect=read) as archive:
+                    response = self.runtime.call_tool('person_a__message_reactions',
+                        dict(chat_jid=target, message_id='source'))
+                self.assertEqual(response['structuredContent']['error_code'], 'READ_NOT_GRANTED')
+                self.assertNotIn('fixture-reaction', str(response))
+                archive.assert_called_once()
 
     def test_reaction_read_grants_and_visibility(self):
         from reaction_scope import observation_scope

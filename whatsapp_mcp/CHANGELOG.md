@@ -1,5 +1,7 @@
 ## Unreleased
 
+A standing write can wait for its WhatsApp receipt while another account sends or starts its worker. Writes and removal for the same slot remain ordered.
+
 Other accounts can start and recover while a crashed account's media coordinator drains.
 
 Incomplete worker responses no longer confirm a dashboard login, return a partial pairing image, or confirm Drive cancellation.

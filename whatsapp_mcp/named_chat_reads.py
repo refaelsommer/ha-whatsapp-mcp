@@ -56,7 +56,7 @@ class ApprovedChatReads:
         return result(value, 'error_code' in value)
 
     def _authorized_worker(self, binding, jid, operation, field, expected=None, *, native=False):
-        with self.workers.lock, closing(self.accounts.connect()) as db:
+        with self.workers.account_locks[self.ref], closing(self.accounts.connect()) as db:
             db.execute('BEGIN')
             if binding[:2] != (self.ref, self.generation) or not account_is_current(db, *binding[:2]):
                 raise ValueError('Account unavailable')

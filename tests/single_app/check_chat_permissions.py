@@ -194,7 +194,7 @@ class SharedPermissions(unittest.TestCase):
             worker = SimpleNamespace(token='fixture',process=SimpleNamespace(poll=lambda:None))
             profile = dict(token='fixture',send_recipients=[],policy='{"grants":[]}')
             endpoint = bind(AccountEndpoint(b,{RESOLVE,STATUS,'list_messages','send_message'},lambda:[],Mock()),
-                profile,SimpleNamespace(root=root,accounts=accounts),SimpleNamespace(lock=RLock(),running={b:worker}))
+                profile,SimpleNamespace(root=root,accounts=accounts),SimpleNamespace(account_locks={b:RLock()},running={b:worker}))
             catalog = CloudCatalog([AccountEndpoint(a,{'account_permissions'},lambda:[],permissions),endpoint],accounts,[a,b])
             def paired(op,**args):
                 return catalog.call_tool('person_a_on_person_b__'+op,dict(chat_jid='origin',message_id='src',
@@ -224,7 +224,7 @@ class SharedPermissions(unittest.TestCase):
             grants.initialize(accounts)
             native = AccountEndpoint(ref,{RESOLVE,STATUS,'send_message','send_media','list_messages'},lambda:[],Mock())
             worker = SimpleNamespace(token='fixture',process=SimpleNamespace(poll=lambda:None))
-            workers = SimpleNamespace(lock=RLock(),running={ref:worker})
+            workers = SimpleNamespace(account_locks={ref:RLock()},running={ref:worker})
             profile = {'token':'fixture','send_recipients':['1@g.us'],'policy':'{"grants":[]}'}
             endpoint = bind(native,profile,SimpleNamespace(root=root,accounts=accounts),workers)
             def call(tool,**args):

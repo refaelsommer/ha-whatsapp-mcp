@@ -36,7 +36,7 @@ class ApprovedChatWrites:
     @contextmanager
     def _authorized_dispatch(self, binding):
         # A revocation and a write must have a defined order at the worker handoff.
-        with self.workers.lock, closing(self.accounts.connect()) as db, db:
+        with self.workers.account_locks[self.ref], closing(self.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
             if binding[:2] != (self.ref, self.generation) or not account_is_current(db, *binding[:2]):
                 raise ValueError('Account unavailable')
@@ -48,7 +48,7 @@ class ApprovedChatWrites:
             raise ValueError('This route requires an AI-identified quoted reply')
 
     def _dispatch(self, db, operation, payload, *, native):
-        # Hold the registry writer up to handoff. The supervisor lock still
+        # Hold the registry writer up to handoff. The account lock still
         # protects the worker lifetime and existing send ordering until return.
         with after_worker_write(self.ref, operation, payload, db.commit):
             if not native:

@@ -169,6 +169,71 @@ class RuntimeTests(TestCase):
                     self.assertIn(ref, workers.retry_at)
                     peer_native.terminate.assert_not_called()
 
+    def test_active_account_write_fences_removal_while_a_peer_starts(self):
+        from accounts import Accounts
+        from workers import Worker, Workers
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            registry = Accounts(root / 'registry')
+            ref = registry.add('First', 'first')
+            peer = registry.add('Second', 'second')
+            workers = Workers(registry, root / 'workers')
+            first_child, peer_child = Mock(), Mock()
+            first_child.poll.return_value = peer_child.poll.return_value = None
+            workers.running[ref] = Worker(first_child, 'first', 0, 0)
+            removing = Event()
+
+            def remove_account():
+                removing.set()
+                workers.remove(ref, 'first', unpaired=False)
+
+            with patch.object(workers, '_start', return_value=Worker(peer_child, 'peer', 0, 0)) as start, \
+                 ThreadPoolExecutor(max_workers=2) as pool:
+                with workers.account_locks[ref]:
+                    removal = pool.submit(remove_account)
+                    self.assertTrue(removing.wait(2))
+                    pool.submit(workers.reconcile).result(timeout=2)
+                    start.assert_called_once_with(peer)
+                    self.assertFalse(removal.done())
+                    self.assertEqual(registry.generation(ref), 'first')
+                    first_child.terminate.assert_not_called()
+                removal.result(timeout=2)
+            self.assertIsNone(registry.generation(ref))
+            first_child.terminate.assert_called_once_with()
+            self.assertIs(workers.running[peer].process, peer_child)
+
+    def test_policy_refresh_rechecks_grants_after_a_write_releases_its_slot(self):
+        from accounts import Accounts
+        from workers import Workers
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            registry = Accounts(root / 'registry')
+            ref = registry.add('First', 'first')
+            approvals = SimpleNamespace(write_bindings={ref: {}})
+            workers = Workers(registry, root / 'workers', approvals=approvals)
+            observed = Event()
+
+            def read_grants(*_):
+                if observed.is_set():
+                    return {}  # Dashboard revoked the grant during the write.
+                observed.set()
+                return {'fixture-chat': 'fixture-alias'}
+
+            with patch('chat_permissions.invocation_write_bindings', side_effect=read_grants) as reads, \
+                 patch.object(workers, 'stop_for_policy_reload') as stop, \
+                 ThreadPoolExecutor(max_workers=1) as pool:
+                with workers.account_locks[ref]:
+                    refresh = pool.submit(run.refresh_write_routes, registry, workers,
+                        [{'ref': ref}], {ref: {}}, None, None, None)
+                    self.assertTrue(observed.wait(2))
+                    self.assertFalse(refresh.done())
+                refresh.result(timeout=2)
+                self.assertEqual(reads.call_count, 2)
+                stop.assert_not_called()
+            self.assertEqual(approvals.write_bindings[ref], {})
+
     def test_media_startup_deadline_covers_stalled_profile_and_partial_reply(self):
         import os
         from worker_media import launch

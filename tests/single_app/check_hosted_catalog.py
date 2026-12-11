@@ -8,7 +8,6 @@ from pathlib import Path
 import sqlite3
 import sys
 from tempfile import TemporaryDirectory
-from threading import RLock
 import time
 from types import SimpleNamespace
 import unittest
@@ -25,6 +24,7 @@ from invoked_approval import InvokedApprovals
 from named_archive import query
 from scoped_endpoint import NativeScopedClient, configured_catalog
 from worker_signals import InvocationSourceSocket
+from workers import Workers
 
 
 CHAT = {'person-a': '101@g.us', 'person-b': '202@g.us'}
@@ -125,7 +125,8 @@ class HostedCatalog(unittest.TestCase):
         library = AutomationLibrary(self.accounts, CHAT)
         with closing(self.accounts.connect()) as db, db:
             db.execute("INSERT INTO responder(id,mode,url,secret) VALUES(1,'grok','','')")
-        workers = self.workers = SimpleNamespace(lock=RLock(), running=sessions)
+        workers = self.workers = Workers(self.accounts, root/'workers')
+        workers.running.update(sessions)
         def archive_call(argv, **kw):
             ref = list(CHAT)[kw['user']-63000]
             return SimpleNamespace(returncode=0,stdout=json.dumps(query(self.archives[ref], json.loads(kw['input']))))
@@ -706,13 +707,17 @@ class HostedCatalog(unittest.TestCase):
     def test_registry_available_while_worker_returns_a_standing_write_receipt(self):
         from http.client import HTTPConnection
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-        from threading import Thread
+        from threading import Event, Thread
+        from concurrent.futures import ThreadPoolExecutor
         from scoped_client import ScopedClient
 
         ref = 'person-a'
         alias = self.invoke('person_a__resolve_chat_by_name', name='Fixture')['alias']
         accounts = self.accounts
         seen = []
+        peer_alias = self.invoke('person_b__resolve_chat_by_name', name='Fixture')['alias']
+        chat_permissions.set_account_role(accounts, 'person-b', 'person-b', 'write')
+        awaiting_receipt, allow_receipt = Event(), Event()
 
         class FixtureWorker(BaseHTTPRequestHandler):
             def log_message(self, *args):
@@ -721,18 +726,22 @@ class HostedCatalog(unittest.TestCase):
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
                 method = body['method']
-                # A second SQLite connection represents a concurrent dashboard request.
-                with closing(accounts.connect()) as db, db:
-                    db.execute('PRAGMA busy_timeout=500' if method == 'tools/call' else 'PRAGMA busy_timeout=0')
-                    try:
-                        db.execute('BEGIN IMMEDIATE')
-                    except sqlite3.OperationalError as exc:
-                        status = str(exc)
-                    else:
-                        status = 'available'
-                        if method == 'tools/call':
-                            chat_permissions.store_account_role(db, ref, 'individual')
-                seen.append((method, status))
+                is_first = self.headers['Authorization'] in ('Bearer ' + ref*8, 'Bearer ' + '1'*48)
+                if is_first:
+                    with closing(accounts.connect()) as db, db:
+                        db.execute('PRAGMA busy_timeout=500' if method == 'tools/call' else 'PRAGMA busy_timeout=0')
+                        try:
+                            db.execute('BEGIN IMMEDIATE')
+                        except sqlite3.OperationalError as exc:
+                            status = str(exc)
+                        else:
+                            status = 'available'
+                            if method == 'tools/call':
+                                chat_permissions.store_account_role(db, ref, 'individual')
+                    seen.append((method, status))
+                    if method == 'tools/call':
+                        awaiting_receipt.set()
+                        allow_receipt.wait(5)
                 data = json.dumps({'jsonrpc': '2.0', 'id': body.get('id'), 'result': {
                     'structuredContent': {'id': 'fixture-receipt'}}}).encode()
                 self.send_response(200)
@@ -752,7 +761,18 @@ class HostedCatalog(unittest.TestCase):
                             seen.clear()
                             chat_permissions.set_account_role(accounts, ref, ref, 'write')
                             args = dict(alias=alias, operation=op, arguments=fields)
-                            reply = self.runtime.call_tool('person_a__write_approved_chat', args)
+                            awaiting_receipt.clear()
+                            allow_receipt.clear()
+                            with ThreadPoolExecutor(max_workers=2) as pool:
+                                first = pool.submit(self.runtime.call_tool, 'person_a__write_approved_chat', args)
+                                try:
+                                    self.assertTrue(awaiting_receipt.wait(2))
+                                    peer = pool.submit(self.runtime.call_tool, 'person_b__write_approved_chat',
+                                        dict(alias=peer_alias, operation='send_poll', arguments=POLL))
+                                    self.assertEqual(peer.result(timeout=2)['structuredContent']['id'], 'fixture-receipt')
+                                finally:
+                                    allow_receipt.set()
+                                reply = first.result(timeout=2)
                             self.assertEqual(reply['structuredContent']['id'], 'fixture-receipt')
                             self.assertEqual(seen, [('initialize', 'database is locked'),
                                 ('notifications/initialized', 'database is locked'), ('tools/call', 'available')])

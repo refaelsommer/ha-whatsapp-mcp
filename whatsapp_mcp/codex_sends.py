@@ -45,7 +45,7 @@ class CodexSends:
         ref, generation, recipients = self.routes[name]
         if args['recipient'] not in recipients or not isinstance(args['text'],str) or not args['text'].strip() or len(args['text']) > MAX_TEXT_LENGTH:
             raise ValueError('Codex send outside approved scope')
-        with self.workers.lock:
+        with self.workers.account_locks[ref]:
             worker = self.workers.running.get(ref)
             if not self.active(ref,generation) or worker is None or worker.process.poll() is not None:
                 raise ValueError('Codex account unavailable')

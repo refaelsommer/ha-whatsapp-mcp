@@ -67,7 +67,10 @@ class Workers:
         self.profiles = profiles or {}
         self.approvals = approvals
         self.binary = binary
-        self.lock = RLock()
+        self.account_locks = {ref: RLock() for ref in SLOTS}
+        # Keep the inventory snapshot and slot deletion ordered. Network calls
+        # never take this lock. A poll only tries account locks without waiting.
+        self._inventory_lock = RLock()
         self.bound_routes = set()
         self.publishers = {}
         self.source_handlers = {}
@@ -184,7 +187,9 @@ class Workers:
                 and not (self.accounts.reserve_legacy and ref in LEGACY_SLOTS))
 
     def remove(self, ref, generation, unpaired):
-        with self.lock:
+        if ref not in self.account_locks:
+            raise ValueError('Account is protected or has changed')
+        with self.account_locks[ref], self._inventory_lock:
             if not self.removable(ref) or generation != self.accounts.generation(ref):
                 raise ValueError('Account is protected or has changed')
             if unpaired:
@@ -225,7 +230,7 @@ class Workers:
         return path
 
     def reconcile(self):
-        with self.lock:
+        with self._inventory_lock:
             self._reconcile()
 
     def _reconcile(self):
@@ -238,41 +243,51 @@ class Workers:
                 return
             raise
         for ref, removing in accounts:
-            if removing:
-                try:
-                    self._finish_delete(ref)
-                except OSError:
-                    pass
-                except sqlite3.OperationalError as exc:
-                    if not _registry_busy(exc):
-                        raise
+            lock = self.account_locks[ref]
+            if not lock.acquire(blocking=False):
                 continue
-            worker = self.running.get(ref)
-            if worker and worker.poll_children(now):
-                if worker.stop_deadline is not None:
-                    continue
-                if self.signal_lists and ref in self.signal_lists.base:
-                    self.refresh_invocation_reactions(ref)
-                if now - worker.started > PROCESS_STABLE_SECONDS:
-                    self.failures.pop(ref, None)
-                continue
-            if worker:
-                del self.running[ref]
+            try:
+                self._reconcile_account(ref, removing, now)
+            finally:
+                lock.release()
+
+    def _reconcile_account(self, ref, removing, now):
+        if removing:
+            try:
+                self._finish_delete(ref)
+            except OSError:
+                pass
+            except sqlite3.OperationalError as exc:
+                if not _registry_busy(exc):
+                    raise
+            return
+        worker = self.running.get(ref)
+        if worker and worker.poll_children(now):
+            if worker.stop_deadline is not None:
+                return
+            if self.signal_lists and ref in self.signal_lists.base:
+                self.refresh_invocation_reactions(ref)
+            if now - worker.started > PROCESS_STABLE_SECONDS:
+                self.failures.pop(ref, None)
+            return
+        if worker:
+            del self.running[ref]
+            self._backoff(ref, now)
+        if now >= self.retry_at.get(ref, 0):
+            try:
+                self.running[ref] = self._start(ref)
+            except OSError:
                 self._backoff(ref, now)
-            if now >= self.retry_at.get(ref, 0):
-                try:
-                    self.running[ref] = self._start(ref)
-                except OSError:
-                    self._backoff(ref, now)
 
     def _backoff(self, ref, now):
         self.failures[ref] = min(self.failures.get(ref, 0) + 1, WORKER_MAX_BACKOFF_EXPONENT)
         self.retry_at[ref] = now + 2 ** self.failures[ref]
 
     def close(self):
-        stop_processes((w.media for w in self.running.values()), MEDIA_DRAIN_SECONDS)
-        stop_processes((w.process for w in self.running.values()), PROCESS_SHUTDOWN_SECONDS)
-        self.running.clear()
-        for publisher in self.publishers.values():
-            publisher.close()
-        self.publishers.clear()
+        with self._inventory_lock:
+            stop_processes((w.media for w in self.running.values()), MEDIA_DRAIN_SECONDS)
+            stop_processes((w.process for w in self.running.values()), PROCESS_SHUTDOWN_SECONDS)
+            self.running.clear()
+            for publisher in self.publishers.values():
+                publisher.close()
+            self.publishers.clear()

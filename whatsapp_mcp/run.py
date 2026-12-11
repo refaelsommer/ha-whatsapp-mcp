@@ -28,7 +28,12 @@ def refresh_write_routes(accounts, workers, routes, profiles, catalog, library, 
         if 'url' in route or ref not in profiles:
             continue
         bindings = invocation_write_bindings(accounts, ref, profiles[ref])
-        with workers.lock:
+        if bindings == workers.approvals.write_bindings.get(ref, {}):
+            continue
+        # Wait only for an actual manifest change, then re-read approvals in
+        # case the dashboard changed them while this account was sending.
+        with workers.account_locks[ref]:
+            bindings = invocation_write_bindings(accounts, ref, profiles[ref])
             previous = workers.approvals.write_bindings.get(ref, {})
             if bindings == previous:
                 continue

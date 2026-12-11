@@ -150,7 +150,7 @@ class InvocationSession:
             from cloud_catalog import requesting_only
             if runtime != key or not requesting_only.get():
                 source.update(checkpoint=result['checkpoint'], checkpoint_revision=result['checkpoint_revision'])
-            return dict(**source,action=action,epoch=epoch,state='preparing',ack=None,reactions=reactions,timings=timings,accepted_at_ms=time.time_ns()//1000000)
+            return dict(**source,action=action,epoch=epoch,state='preparing',lease_expires=result['lease']['expires'],ack=None,reactions=reactions,timings=timings,accepted_at_ms=time.time_ns()//1000000)
         except Exception:
             self.indicator.finish(chat, action)
             raise

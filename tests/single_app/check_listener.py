@@ -46,10 +46,10 @@ class CloudListener(unittest.TestCase):
             with redirect_stdout(logs):
                 self.assertEqual(post('tools/list',{},'private-test-bearer')[0],401)
                 status,reply = post('tools/call',{'name':'person_a__invocation_finish','arguments':{'text':'private-test-message'}})
-                self.assertEqual((status,reply['error']['code']),(200,-32602))
+                self.assertEqual((status,reply['result']['structuredContent']['error_code']),(200,'SCOPE_OR_INPUT_REJECTED'))
             denied, dispatch, response = map(json.loads,logs.getvalue().splitlines())
             self.assertEqual((denied['authentication'],denied['http_status'],denied['operation']),('invalid',401,'unknown'))
-            self.assertEqual((dispatch['stage'],response['rpc_code']),('dispatch',-32602))
+            self.assertEqual((dispatch['stage'],response['category']),('dispatch','SCOPE_OR_INPUT_REJECTED'))
             self.assertEqual(dispatch['request_id'],response['request_id'])
             self.assertNotIn('private-test',logs.getvalue())
             self.assertNotIn(token,logs.getvalue())

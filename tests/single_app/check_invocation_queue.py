@@ -231,6 +231,30 @@ class ConcurrentRequests(unittest.TestCase):
                 states = dict(db.execute('SELECT key,state FROM automation_actions'))
                 self.assertEqual(states,dict(expired='complete',live='reserved',uncertain='reserved',confirmed='reserved'))
 
+    def test_expired_media_child_allows_next_fresh_wake_without_replaying_child(self):
+        from invocation_queue import enqueue, lane_key
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            ref = accounts.add('A','gen')
+            lib = AutomationLibrary(accounts,[ref])
+            InvocationSession(lib,Mock())
+            lane = lane_key('responder',ref,'gen','one')
+            child = 'sub.'+'a'*64
+            with closing(accounts.connect()) as db, db:
+                deadline, = db.execute('SELECT unixepoch()+600').fetchone()
+                db.execute("INSERT INTO invocation_lanes VALUES(?,?,?,?,?)",(lane,'responder',ref,'gen','one'))
+                db.execute("INSERT INTO automation_runtime(key,epoch,expires) VALUES(?,2,0)",(lane,))
+                db.execute("INSERT INTO invocation_delivery(action,automation,epoch,state) VALUES('old',?,2,'preparing')",(lane,))
+                for action in ('old',child):
+                    db.execute("INSERT INTO automation_actions VALUES(?,?,'reserved','{}')",(lane,action))
+                for action in ('old','next'):
+                    enqueue(db,'responder',ref,'gen','one',action,action,deadline)
+            self.assertEqual(next_wake(accounts,'responder',ref,'gen'),('one','next'))
+            with closing(accounts.connect()) as db:
+                self.assertEqual(dict(db.execute('SELECT action,state FROM automation_actions')),
+                                 {'old':'complete',child:'uncertain'})
+            self.assertIsNone(next_wake(accounts,'responder',ref,'gen'))
+
     def test_two_accounts_restart_and_duplicate_wakes(self):
         with TemporaryDirectory() as root:
             accounts = Accounts(root)

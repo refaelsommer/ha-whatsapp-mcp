@@ -135,17 +135,28 @@ def head(db, responder):
         WHERE responder=? ORDER BY seq LIMIT 1""", (responder,)).fetchone()
 
 
-def cancel_expired_preparations(db, responder):
+def cancel_expired_preparations(db, responder, only_action=None):
     """Called within the queue write transaction. A final dispatch first commits finishing."""
     if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='invocation_delivery'").fetchone():
         return
-    rows = db.execute("""SELECT d.action,d.automation FROM invocation_delivery d
+    rows = db.execute("""SELECT d.action,d.automation,d.epoch FROM invocation_delivery d
         JOIN automation_runtime r ON r.key=d.automation
         JOIN automation_actions a ON a.key=d.automation AND a.action=d.action
-        WHERE (d.automation=? OR d.automation IN (SELECT lane FROM invocation_lanes WHERE responder=?)) AND d.state='preparing' AND d.final_hash IS NULL
-        AND d.receipt IS NULL AND d.ack IS NULL AND a.state='reserved'
-        AND (d.epoch<r.epoch OR (d.epoch=r.epoch AND r.expires<=unixepoch()))""", (responder,responder)).fetchall()
-    for action, runtime in rows:
+        WHERE (d.automation=? OR d.automation IN (SELECT lane FROM invocation_lanes WHERE responder=?)) AND d.state IN ('starting','preparing') AND d.final_hash IS NULL
+        AND NOT EXISTS(SELECT 1 FROM invocation_outbox j WHERE j.action=d.action AND j.state IN ('queued','processing'))
+        AND (? IS NULL OR d.action=?) AND d.receipt IS NULL AND d.ack IS NULL AND a.state='reserved'
+        AND (d.epoch<r.epoch OR (d.epoch=r.epoch AND r.expires<=unixepoch()))""", (responder,responder,only_action,only_action)).fetchall()
+    for action, runtime, epoch in rows:
+        # Expiry ends execution authority. Preserve reservations as delivery unknown
+        # so another source can start, but a child send cannot be replayed.
+        if runtime.startswith(':'):
+            db.execute("""UPDATE automation_actions SET state='uncertain'
+                WHERE key=? AND state='reserved' AND length(action)=68 AND substr(action,1,4)='sub.'
+                AND substr(action,5) NOT GLOB '*[^0-9a-f]*'
+                AND EXISTS (SELECT 1 FROM automation_runtime WHERE key=? AND epoch=? AND expires<=unixepoch())""",
+                (runtime,runtime,epoch))
+        db.execute("UPDATE automation_runtime SET owner='',expires=0 WHERE key=? AND epoch=? AND expires<=unixepoch()",
+                   (runtime,epoch))
         db.execute("UPDATE invocation_delivery SET state='cancelled' WHERE action=?", (action,))
         db.execute("""UPDATE automation_actions SET state='complete',
             evidence='{"outcome":"cancelled","reason":"lease expired before final dispatch"}'
@@ -249,6 +260,15 @@ def close_uncertain(accounts, account, event_ref, message, interrupted):
         prior=json.loads(evidence or '{}')
         if state=='cancelled' and journal=='complete' and prior.get('outcome')=='admin_cancelled_delivery_unknown':
             return dict(result,lease_expires=expires if current==epoch else 0)
+        if (state in ('starting','preparing') and journal=='reserved' and not receipt and not fingerprint
+                and current==epoch and not prior.get('receipt') and not db.execute(
+                    'SELECT 1 FROM invocation_outbox WHERE action=?',(action,)).fetchone()):
+            db.execute("UPDATE automation_runtime SET expires=0 WHERE key=? AND epoch=?",(key,epoch))
+            parent = db.execute("SELECT responder FROM invocation_lanes WHERE lane=?",(key,)).fetchone()
+            cancel_expired_preparations(db,parent[0] if parent else key,only_action=action)
+            if db.execute("SELECT state FROM invocation_delivery WHERE action=?",(action,)).fetchone()!=('cancelled',):
+                raise ValueError('Preparation cannot be closed')
+            return dict(result,lease_expires=0)
         if not (state=='interrupted' or (state=='finishing' and (action,epoch) in interrupted)):
             raise ValueError('Dispatch is not interrupted')
         if receipt or not fingerprint or journal not in ('reserved','uncertain') or prior.get('receipt'):

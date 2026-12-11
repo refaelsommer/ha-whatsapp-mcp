@@ -92,6 +92,9 @@ class Handler(BaseHTTPRequestHandler):
         if isinstance(body,dict) and isinstance(body.get('result'),dict) and body['result'].get('isError'):
             details['tool_error'] = True
             reason = body['result'].get('structuredContent', {}).get('reason')
+            category = body['result'].get('structuredContent', {}).get('error_code')
+            if category in ('INVALID_ARGUMENT','WRITE_NOT_GRANTED','SCOPE_OR_INPUT_REJECTED','FINISH_INPUT_INVALID','REQUEST_DENIED','ACCOUNT_SERVICE_UNAVAILABLE'):
+                details['category'] = category
             if isinstance(reason, str) and reason in FINISH_VALIDATION_ERRORS:
                 details['reason'] = reason
         self.trace('response',http_status=status,**details)
@@ -150,9 +153,11 @@ class Handler(BaseHTTPRequestHandler):
         elif method == 'tools/call':
             self.trace_operation = 'tools/call'
             for prefix in ('person_a__','person_b__'):
-                for name in ('invocation_start','invocation_finish','account_permissions'):
+                for name in ('invocation_start','invocation_finish','account_permissions','write_approved_chat','invocation_finish_status'):
                     if params.get('name') == prefix + name:
                         self.trace_operation = prefix + name
+            if params.get('name') in ('automation_action','automation_lease'):
+                self.trace_operation = params['name']
             if self.trace_operation.endswith('__invocation_finish'):
                 self.trace('dispatch')
         try:
@@ -216,6 +221,10 @@ class Handler(BaseHTTPRequestHandler):
                 'Account binding is immutable; use a new key','Revision conflict or library full','Unavailable automation'
             }:
                 return error(-32602, str(exc))
+            if self.trace_operation.endswith(('__write_approved_chat','__invocation_finish')) or self.trace_operation == 'automation_action':
+                value = dict(error_code='SCOPE_OR_INPUT_REJECTED',reason='The authenticated request failed operation, scope or input validation.')
+                return self.respond(200, {'jsonrpc':'2.0','id':identifier,'result':{'isError':True,
+                    'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}})
             return error(-32602, 'Unknown or unauthorized account operation')
         except (OSError, RuntimeError):
             return error(-32603, 'Account service unavailable. Check status before retrying a write.')

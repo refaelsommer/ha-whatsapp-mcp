@@ -1,3 +1,7 @@
+## 0.0.180
+
+Queues refreshes every three seconds while visible and preserves open confirmations. Per-chat owner executions use a five-minute renewable lease. Expired unsent preparations retire while media reservations remain uncertain. Authenticated media validation errors have categorized responses and sanitized operation logs.
+
 ## 0.0.179
 
 Bell entries show localized event times, with Now, today’s time, yesterday, or a date. Older bookings use their recorded call time where available.

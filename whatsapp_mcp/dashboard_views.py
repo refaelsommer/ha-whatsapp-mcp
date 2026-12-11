@@ -455,3 +455,27 @@ inbox.addEventListener('toggle', e => {
 document.addEventListener('visibilitychange', () => refreshInbox());
 setInterval(() => refreshInbox(), 5000);
 """
+
+QUEUE_REFRESH = """
+const queueList = document.querySelector('.queue-list');
+let refreshingQueue = false;
+function reviewingQueue() {
+  return queueList.querySelector(':popover-open, details[open]');
+}
+async function refreshQueue() {
+  if (document.hidden || refreshingQueue || reviewingQueue()) return;
+  refreshingQueue = true;
+  try {
+    const response = await fetch('queue-list',{cache:'no-store'});
+    if (!response.ok) return;
+    const next = new DOMParser().parseFromString(await response.text(),'text/html').querySelector('.queue-list');
+    if (!next || reviewingQueue()) return;
+    formatEventTimes(next);
+    if (next.innerHTML !== queueList.innerHTML) queueList.replaceChildren(...next.childNodes);
+  } catch { /* Keep the last successful snapshot until connectivity returns. */ }
+  finally { refreshingQueue = false; }
+}
+document.addEventListener('visibilitychange',refreshQueue);
+queueList.addEventListener('toggle',event=>{if(event.newState==='closed') refreshQueue();},true);
+setInterval(refreshQueue,3000);
+"""

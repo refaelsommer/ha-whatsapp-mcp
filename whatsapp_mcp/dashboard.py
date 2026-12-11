@@ -95,6 +95,8 @@ class Handler(BaseHTTPRequestHandler):
                     data = data.replace('</main>', f'<script nonce="{script_nonce}">{views.APPROVAL_REFRESH}</script></main>',1)
                 if 'data-editor' in data or 'data-popup' in data or (route.startswith('setup/') and self.params.get('add') == '1'):
                     data = data.replace('</main>', f'<script nonce="{script_nonce}">{views.MEMBER_DIALOG}</script></main>',1)
+                if route == 'queues':
+                    data = data.replace('</main>', f'<script nonce="{script_nonce}">{views.QUEUE_REFRESH}</script></main>',1)
                 if route == 'settings':
                     data = data.replace('</main>', f'<script nonce="{script_nonce}">{views.RESPONDER_FORM}</script></main>',1)
                 refresh = ''
@@ -270,7 +272,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             body = chat_permissions.panel(self.server,tr,query=self.params.get('q',''),pending_only=True)
             return self.reply(200,f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                               f'<title>{tr("Pending chat approvals")}</title>{THEME}<main class="chat-permissions"><h1>{tr("Pending chat approvals")}</h1>{body}</main></html>')
-        if path == '/queues':
+        if path in ('/queues','/queue-list'):
             rows = []
             for responder_key, account, chat, waiting, total, seq in invocation_queue.active_queues(self.server.accounts):
                 button = ''
@@ -297,8 +299,11 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                             f'<p>{tr("Waiting")}: {waiting} · {tr("Started or awaiting reconciliation")}: {total-waiting}</p></div>{button}</li>')
             body = '<ul class="settings-list">' + ''.join(rows) + '</ul>' if rows else f'<p>{tr("No active queues.")}</p>'
             body += booking_review.panel(self.server,tr)[1]
+            section = f'<section class="queue-list">{body}</section>'
+            if path == '/queue-list':
+                return self.reply(200,section)
             return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-                              f'<title>{tr("Queues")}</title>{THEME}<main class="account-detail queue-page"><h1>{tr("Queues")}</h1><section class="queue-list">{body}</section></main></html>')
+                              f'<title>{tr("Queues")}</title>{THEME}<main class="account-detail queue-page"><h1>{tr("Queues")}</h1>{section}</main></html>')
         if path == '/settings':
             return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                 f'<title>{tr("Settings")} · WhatsApp MCP</title>{THEME}<main class="chat-permissions">'

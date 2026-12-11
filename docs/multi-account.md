@@ -382,3 +382,9 @@ An administrator can open the dashboard bell or Queues, expand **Clear booking**
 Dashboard 0.0.178 outlines each list row in the bell, Queues, account lists, member lists and rule dialogs. Empty queue and permission messages use plain text.
 
 Dashboard 0.0.179 shows bell event times in the viewer’s local timezone. The full date and time are available on hover or to a screen reader. Legacy bookings without a recorded time display “Time unavailable”.
+
+### Owner execution recovery in 0.0.180
+
+A per-chat owner start returns lease_expires (Unix seconds). The chat lease lasts five minutes. For slow work renew before expiry using automation_lease, operation renew, the same responder key, token and epoch. The source freshness window remains 30 minutes. Never reclaim an expired execution to send again. HA retires expired starting/preparing replies before final dispatch and wakes the next eligible fresh source. Reserved child bookings retain unknown delivery and can be reviewed individually. Queued finish jobs and in-progress final sends use the existing receipt/reconciliation paths.
+
+The ingress administrator may cancel one exact pre-dispatch preparation through close-uncertain-invocation using account, event_ref, source message and form token. This keeps later queued requests. Reset queue deliberately clears the displayed snapshot, including waiting requests. Queues refreshes every three seconds while visible, pausing during a confirmation. Authenticated action errors are distinct from HTTP 401. A hosted reconnect banner without a corresponding HA 401 is insufficient evidence of credential expiry.

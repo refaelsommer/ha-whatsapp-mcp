@@ -1417,3 +1417,9 @@ In 0.0.176, pass optional integer `wait_seconds` (0–15) to the account’s `in
 ### Stale invocation bookings in 0.0.177
 
 An administrator can open the dashboard bell or Queues, expand **Clear booking** for a stale child action, and confirm closure. The list includes reserved and uncertain child actions after their chat lease expires, even when the parent queue is empty. Closure preserves the evidence and blocks replay of the same action. Only a provider receipt establishes delivery. An active or changed booking requires a fresh review.
+
+### Owner execution recovery in 0.0.180
+
+A per-chat owner start returns lease_expires (Unix seconds). The chat lease lasts five minutes. For slow work renew before expiry using automation_lease, operation renew, the same responder key, token and epoch. The source freshness window remains 30 minutes. Never reclaim an expired execution to send again. HA retires expired starting/preparing replies before final dispatch and wakes the next eligible fresh source. Reserved child bookings retain unknown delivery and can be reviewed individually. Queued finish jobs and in-progress final sends use the existing receipt/reconciliation paths.
+
+The ingress administrator may cancel one exact pre-dispatch preparation through close-uncertain-invocation using account, event_ref, source message and form token. This keeps later queued requests. Reset queue deliberately clears the displayed snapshot, including waiting requests. Queues refreshes every three seconds while visible, pausing during a confirmation. Authenticated action errors are distinct from HTTP 401. A hosted reconnect banner without a corresponding HA 401 is insufficient evidence of credential expiry.

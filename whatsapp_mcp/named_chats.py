@@ -108,7 +108,10 @@ def validate_native_fields(op, fields):
         if 'file_name' in fields and (fields['file_name'] in ('', '.', '..')
                 or re.search(r'[/\\\x00-\x1f]', fields['file_name'])):
             raise ValueError('Invalid inline filename')
-        decoded = base64.b64decode(data, validate=True)
+        try:
+            decoded = base64.b64decode(data, validate=True)
+        except ValueError as exc:
+            raise ValueError('Invalid media base64') from exc
         if fields['kind'] == 'image' and (fields.get('mime_type') not in (None, 'image/jpeg', 'image/png')
                 or not decoded.startswith((b'\xff\xd8\xff', b'\x89PNG\r\n\x1a\n'))):
             raise ValueError('Expected JPEG or PNG')

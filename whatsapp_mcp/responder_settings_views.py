@@ -3,7 +3,7 @@ from contextlib import closing
 from html import escape
 
 import assignments
-from dashboard_controls import hidden_input, hidden_inputs
+from dashboard_controls import dismiss_button, hidden_input, hidden_inputs
 from responder import ResponderStatus
 
 
@@ -39,7 +39,7 @@ def responder_panel(status, state, form_token, tr, error, selected, expanded):
             f'<h2 id="revoke-webhook-title">{tr("Revoke Grok webhook?")}</h2>'
             f'<p>{tr("Home Assistant will remove the saved credentials and route future triggers to Dot.")}</p>'
             f'<form action="responder-revoke" method="post">{token}<div class="actions">'
-            f'<button type="button" popovertarget="revoke-webhook" popovertargetaction="hide">{tr("Cancel")}</button>'
+            f'{dismiss_button("revoke-webhook", tr("Cancel"))}'
             f'<button class="remove" name="confirm" value="yes">{tr("Confirm revocation")}</button></div></form></div>')
     else:
         fields = (f'<label>{tr("Routine webhook URL")}<input type="url" name="url" autocomplete="off"></label>'

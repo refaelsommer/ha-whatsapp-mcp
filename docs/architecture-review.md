@@ -198,6 +198,8 @@ The maintenance-gate migration, invocation daemon and standby transport fixtures
 
 ## Review coverage
 
+Cross-account delegation now compares both account generations and the reviewed role within the write transaction. The dashboard and mutation use the same registry query to distinguish approved chats from all chats. The offline HTTP fixture reproduces a stale tab granting Write after a separate revocation. The corrected request returns a conflict and the grant stays revoked. The dialog lists roles vertically and uses the common dismissal button shared with queue, responder and account confirmations. Browser tests granted and revoked delegation at 320 and 1280 CSS pixels in English and Hebrew, including filter and scroll restoration.
+
 The bell and Queues now read bookings, ages and labels from one snapshot and render the booking confirmation with the shared hidden-field control. A legacy fixture reproduced a page failure when the action journal existed before the booking-time table. The same booking is now visible on both screens, has an unknown age and can be closed through its current confirmation.
 
 Queue and booking POST forms now share a dashboard action handler. Recovery on an empty or stale invocation returns a conflict. Storage failure returns a service error. Previously these cases could drop the connection or display an account-creation error. The queue service also records administrative closure independently of its optional terminal reaction. Fixtures force a marker failure after a simulated uncertain send and after a reset. Both retain the committed fence and repeating recovery leaves the provider untouched.

@@ -291,7 +291,7 @@ class Handler(BaseHTTPRequestHandler):
         account_ref = query.get('account',[''])[0]
         view = query.get('view',['pending'])[0]
         account_return = None
-        if path == '/account-chat-access' and view in ('pending','approved'):
+        if (path == '/account-chat-access' or path.startswith('/permissions/')) and view in ('pending','approved'):
             self.path = path
         if account_ref in SLOTS and view in ('pending','approved') and path.startswith(('/chat-access-','/named-read-')):
             account_return = f'setup/{account_ref}?list=permissions&view={view}'
@@ -369,16 +369,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(409, 'Request unavailable')
                 return self.redirect('./?home=1' if from_inbox else account_return or 'dot?tab=reads')
             if permissions:
-                parts = self.path.split('/')
-                if (len(parts) != 4 or parts[2] not in SLOTS or parts[3] not in SLOTS
-                        or not self.valid_form(form, 'source', 'target', 'role')):
-                    return self.reply(403, 'Invalid permission request')
-                try:
-                    self.server.accounts.set_permission(parts[2], parts[3], form['source'][0],
-                                                        form['target'][0], form['role'][0])
-                except ValueError:
-                    return self.reply(409, 'Account or role changed. Reload the dashboard.')
-                return self.redirect(f'../../setup/{parts[2]}?list=permissions')
+                return dashboard_permissions.update_delegation(self, form, query)
             if backup:
                 return backup_dashboard.deletion(self,self.path.removeprefix('/backup-delete/'),form,THEME,'grok' if origin=='grok' else 'dot')
             if signals:

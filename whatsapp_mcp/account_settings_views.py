@@ -2,13 +2,15 @@
 from html import escape
 
 import dashboard_views as views
-from dashboard_controls import hidden_input, hidden_inputs
+from dashboard_controls import dismiss_button, hidden_input, hidden_inputs
+from dashboard_forms import permission_list_query
 from signal_lists import MAX_SIGNAL_VALUE_CHARS
 
 
-def permissions_panel(ref, name, targets, token, tr):
+def permissions_panel(ref, name, targets, token, tr, params):
     rows = []
     grants = []
+    query = escape(permission_list_query(params.get('view'), params.get('q')), quote=True)
     for target, label, source_key, target_key, role in targets:
         choices = {
             'none': 'No access',
@@ -24,9 +26,9 @@ def permissions_panel(ref, name, targets, token, tr):
             f'<label><input type="radio" name="role" value="{value}"'
             f'{" checked" if role == value else ""}> {tr(title)}</label>'
             for value, title in choices.items())
-        rows.append(f'<form method="post" action="../permissions/{ref}/{target}"><fieldset>'
+        rows.append(f'<form method="post" action="../permissions/{ref}/{target}?{query}" data-restore-list-scroll><fieldset>'
                     f'<legend>{escape(label)}</legend>{options}'
-                    f'{hidden_inputs(dict(source=source_key, target=target_key, token=token))}'
+                    f'{hidden_inputs(dict(source=source_key, target=target_key, expected_role=role, token=token))}'
                     f'<button>{tr("Save")}</button></fieldset></form>')
     summary = ('<ul class="access-list">' + ''.join(grants) + '</ul>' if grants else
                f'<p>{tr("This account has no access to other WhatsApp accounts.")}</p>')
@@ -37,7 +39,7 @@ def permissions_panel(ref, name, targets, token, tr):
             f'<h2 id="permission-title">{escape(name)} · {tr("Account permissions")}</h2>'
             f'<p>{tr("Read allows lookup. Write also allows sending and deleting as the selected account.")}</p>'
             + (''.join(rows) or tr("No other accounts.")) +
-            f'<button popovertarget="permissions" popovertargetaction="hide">{tr("Close")}</button></div></section>')
+            f'{dismiss_button("permissions", tr("Close"))}</div></section>')
 
 
 def signal_panel(ref, name, kind, generation, rows, params, token, tr):
@@ -55,7 +57,7 @@ def signal_panel(ref, name, kind, generation, rows, params, token, tr):
                      f'{escape(name)}?</p>'
                      f'<form method="post" action="../signals/{ref}/{kind}/delete">{hidden}'
                      f'{hidden_input("value", value)}<div class="actions">'
-                     f'<button type="button" popovertarget="del{idx}" popovertargetaction="hide" class="open">{tr("Cancel")}</button>'
+                     f'{dismiss_button("del"+str(idx), tr("Cancel"))}'
                      f'<button class="remove">{tr("Confirm delete")}</button></div></form></div></li>')
     return (f'<section class="panel"><div class="listhead"><h2>{tr("Invocation settings")}</h2>'
             f'<button popovertarget="add" aria-label="{tr("Add")} · {tr(label)}">＋</button></div>'
@@ -66,5 +68,5 @@ def signal_panel(ref, name, kind, generation, rows, params, token, tr):
             f'<div popover id="add" role="dialog" aria-label="{tr("Add")} · {tr(label)}"><h2>{tr("Add")} · {tr(label)}</h2>'
             f'<form method="post" action="../signals/{ref}/{kind}/add">{hidden}'
             f'<label>{tr(label)}<input name="value" required maxlength="{MAX_SIGNAL_VALUE_CHARS}" autocomplete="off"></label>'
-            f'<div class="actions"><button type="button" class="open" popovertarget="add" popovertargetaction="hide">{tr("Cancel")}</button>'
+            f'<div class="actions">{dismiss_button("add", tr("Cancel"))}'
             f'<button>{tr("Add")}</button></div></form></div></section>')

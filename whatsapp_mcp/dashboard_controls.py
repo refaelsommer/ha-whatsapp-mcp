@@ -25,6 +25,11 @@ def hidden_inputs(fields):
     return ''.join(hidden_input(name, value) for name, value in fields.items())
 
 
+def dismiss_button(popup, label):
+    return (f'<button type="button" class="open" popovertarget="{escape(popup, quote=True)}" '
+            f'popovertargetaction="hide">{escape(label)}</button>')
+
+
 def post_button(action, label, fields, *, editor_html=''):
     return (f'<form method="post" action="{escape(action, quote=True)}">{hidden_inputs(fields)}{editor_html}'
             f'<button>{escape(label)}</button></form>')
@@ -51,6 +56,6 @@ def scope_button(tr, popup, label, account, text, action, fields, *, revoke=Fals
             f'<div popover id="{popup}" role="dialog" aria-labelledby="{popup}-title">'
             f'<h2 id="{popup}-title">{label}</h2><p><bdi>{escape(account)}</bdi> · {tr(text)}</p>'
             f'<form method="post" action="{escape(action, quote=True)}">{hidden}<div class="actions">'
-            f'<button type="button" class="open" popovertarget="{popup}" popovertargetaction="hide">{tr("Cancel")}</button>'
+            f'{dismiss_button(popup, tr("Cancel"))}'
             f'<button class="{"remove" if revoke else ""}">{tr("Confirm revocation") if revoke else tr("Confirm approval")}</button>'
             '</div></form></div>')

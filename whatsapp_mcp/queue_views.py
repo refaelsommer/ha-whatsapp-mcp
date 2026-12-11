@@ -1,7 +1,7 @@
 """Render the queue list and its snapshot-bound confirmation forms."""
 from html import escape
 
-from dashboard_controls import hidden_inputs, list_cell
+from dashboard_controls import dismiss_button, hidden_inputs, list_cell
 
 
 def _confirmation(popup, heading, label, chat, explanation, action, fields, tr, *, danger=False):
@@ -10,7 +10,7 @@ def _confirmation(popup, heading, label, chat, explanation, action, fields, tr, 
             f'<div popover id="{popup}" role="dialog" aria-labelledby="{heading}">'
             f'<h2 id="{heading}">{label} · <bdi>{escape(chat)}</bdi>?</h2><p>{explanation}</p>'
             f'<form class="actions" action="{action}" method="post">{hidden_inputs(fields)}'
-            f'<button class="open" type="button" popovertarget="{popup}" popovertargetaction="hide">{tr("Cancel")}</button> '
+            f'{dismiss_button(popup, tr("Cancel"))} '
             f'<button{style}>{label}</button></form></div>')
 
 

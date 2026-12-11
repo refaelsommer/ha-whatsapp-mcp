@@ -11,16 +11,14 @@ import legacy_permissions
 import permission_directory as directory
 from chat_permissions import LABELS, account_role
 from dashboard_controls import post_button, scope_button
+from dashboard_forms import permission_list_query
 
 
 def account_controls(server, ref, account, generation, tr, params):
     with closing(server.accounts.connect()) as db:
         role = account_role(db,ref,generation)
     fields = dict(token=server.form_token,ref=ref,generation=generation,expected_role=role)
-    return_params = {'view': 'approved' if params.get('view') == 'approved' else 'pending'}
-    if params.get('q'):
-        return_params['q'] = params['q']
-    action = '../account-chat-access?' + urlencode(return_params)
+    action = '../account-chat-access?' + permission_list_query(params.get('view'), params.get('q'))
     text = 'Includes current and future chats in this account.'
     controls = []
     for choice,title in [('read','Grant read access to all chats'),('write','Grant read and write access to all chats')]:

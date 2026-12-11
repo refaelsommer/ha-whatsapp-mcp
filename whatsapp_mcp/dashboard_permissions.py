@@ -1,9 +1,9 @@
 """Map ingress permission decisions to their account or archive service."""
-from urllib.parse import urlencode
-
 import chat_permissions
 import legacy_permissions
 import read_requests
+from runtime_config import SLOTS
+from dashboard_forms import permission_list_query
 
 CHAT_DECISIONS = {
     '/chat-access-approve': 'approve',
@@ -52,7 +52,28 @@ def update_account_role(handler, form, query):
                                           form['role'][0], expected_role=form['expected_role'][0])
     except ValueError:
         return handler.reply(409, handler.tr(conflict))
-    back = {'list':'permissions','view':query.get('view', ['pending'])[0]}
-    if query.get('q'):
-        back['q'] = query['q'][0][:160]
-    return handler.redirect(f'setup/{ref}?' + urlencode(back))
+    return _return_to_permissions(handler, ref, query)
+
+
+def update_delegation(handler, form, query):
+    parts = handler.path.split('/')
+    if len(parts) != 4 or parts[2] not in SLOTS or parts[3] not in SLOTS:
+        return handler.reply(403, 'Invalid permission request')
+    conflict = handler.tr('Account or role changed. Reload the dashboard.')
+    if handler.valid_form(form, 'source', 'target', 'role'):
+        return handler.reply(409, conflict)
+    if not handler.valid_form(form, 'source', 'target', 'role', 'expected_role'):
+        return handler.reply(403, 'Invalid permission request')
+    source, target = parts[2:]
+    try:
+        handler.server.accounts.set_permission(
+            source, target, form['source'][0], form['target'][0], form['role'][0],
+            expected_role=form['expected_role'][0])
+    except ValueError:
+        return handler.reply(409, conflict)
+    return _return_to_permissions(handler, source, query, prefix='../../')
+
+
+def _return_to_permissions(handler, ref, query, *, prefix=''):
+    filters = permission_list_query(query.get('view', ['pending'])[0], query.get('q', [''])[0][:160])
+    return handler.redirect(f'{prefix}setup/{ref}?list=permissions&{filters}')

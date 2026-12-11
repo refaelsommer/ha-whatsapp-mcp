@@ -194,6 +194,28 @@ with tempfile.TemporaryDirectory() as tmp:
         assert code==303 and headers['Location']=='setup/person-c?list=permissions&'+filters
         assert request('POST',path,urlencode(upgrade))[0]==409
         assert 'Revoke all-chat access' not in request('GET','/setup/person-c?list=permissions')[2]
+        # Another admin tab can revoke a delegation while a broader grant is open.
+        def delegation_form():
+            with patch.object(server.worker_sessions, 'health', return_value='Logged in'):
+                html = request('GET', '/setup/person-c?list=permissions&'+filters)[2]
+            form = re.search(rf'<form method="post" action="\.\.(/permissions/person-c/{other}[^"]*)"[^>]*>(.*?)</form>', html, re.S)
+            assert unescape(form[1]) == route
+            return dict(re.findall(r'type="hidden" name="([^"]+)" value="([^"]*)"', form[2]))
+        route = f'/permissions/person-c/{other}?'+filters
+        def save_delegation(fields, role):
+            status, headers, _ = request('POST', route, urlencode(dict(fields, role=role)))
+            if status == 303:
+                assert headers['Location'] == '../../setup/person-c?list=permissions&'+filters
+            return status
+        assert save_delegation(delegation_form(), 'read_all') == 303
+        reviewed = delegation_form()
+        assert save_delegation(reviewed, 'none') == 303
+        assert save_delegation(reviewed, 'write_all') == 409
+        assert delegation_form()['expected_role'] == 'none'
+        legacy = dict(reviewed)
+        del legacy['expected_role']
+        assert save_delegation(legacy, 'write_all') == 409
+        assert save_delegation(dict(legacy, token='invalid'), 'write_all') == 403
         registry.begin_delete(other,registry.generation(other))
         registry.finish_delete(other)
         assert 'href="dot"' in request('GET','/')[2]

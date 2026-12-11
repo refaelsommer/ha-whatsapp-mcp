@@ -1,7 +1,7 @@
 """Server-rendered ingress navigation, language preference and searchable Dot views."""
 from datetime import datetime, timezone
 from html import escape
-from dashboard_controls import hidden_input as field, hidden_inputs, list_cell, post_button, search, segmented_links
+from dashboard_controls import dismiss_button, hidden_input as field, hidden_inputs, list_cell, post_button, search, segmented_links
 from urllib.parse import urlencode
 from dashboard_language import HE
 from action_history import ActionHistoryViewModel
@@ -125,7 +125,8 @@ def list_navigation(route, params, nonce):
           const form = event.target;
           if (form.method !== 'post') return;
           const action = new URL(form.action).pathname.split('/').pop();
-          if (['account-chat-access','chat-access-revoke','chat-access-revoke-policy','named-read-revoke','named-read-stop','revoke-invoker'].includes(action))
+          if (form.hasAttribute('data-restore-list-scroll') ||
+              ['account-chat-access','chat-access-revoke','chat-access-revoke-policy','named-read-revoke','named-read-stop','revoke-invoker'].includes(action))
             sessionStorage.setItem(scrollKey, JSON.stringify({{list:listIdentity(),y:window.scrollY}}));
         }});
 
@@ -205,7 +206,7 @@ def permission_heading(label, account, permission, action, key, token, tr):
             f'<p><bdi>{escape(account)}</bdi> · <bdi>{escape(label)}</bdi> · <bdi>{escape(permission)}</bdi></p>'
             f'<form method="post" action="{escape(action)}"><input type="hidden" name="grant" value="{escape(key)}">'
             f'<input type="hidden" name="token" value="{escape(token)}"><div class="actions">'
-            f'<button type="button" class="open" popovertarget="{popup}" popovertargetaction="hide">{tr("Cancel")}</button>'
+            f'{dismiss_button(popup, tr("Cancel"))}'
             f'<button class="remove">{tr("Confirm revocation")}</button></div></form></div>')
 
 RESPONDER_FORM = """

@@ -1,6 +1,6 @@
 """Ingress form parsing and exact-field validation at the HTTP boundary."""
 import hmac
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlencode
 
 MAX_POLICY_FORM_BYTES = 500_000
 MAX_RESPONDER_FORM_BYTES = 32 * 1024
@@ -11,6 +11,13 @@ MAX_ACCOUNT_ROLE_FIELDS = 5
 
 POLICY_ROUTES = frozenset(('/member-defaults', '/member-rules', '/confirm-invoker', '/add-invoker'))
 RESPONDER_ROUTES = frozenset(('/responder', '/responder-revoke'))
+
+
+def permission_list_query(view, search):
+    params = {'view': 'approved' if view == 'approved' else 'pending'}
+    if search:
+        params['q'] = search
+    return urlencode(params)
 
 
 def read_form(path, headers, stream):
@@ -27,7 +34,7 @@ def read_form(path, headers, stream):
     if len(raw) != size:
         raise ValueError('Incomplete form')
     fields = MAX_POLICY_FIELDS if policy else MAX_STANDARD_FIELDS
-    if path == '/account-chat-access':
+    if path == '/account-chat-access' or path.startswith('/permissions/'):
         fields = MAX_ACCOUNT_ROLE_FIELDS
     return parse_qs(raw.decode(), strict_parsing=True, keep_blank_values=policy, max_num_fields=fields)
 

@@ -1324,6 +1324,8 @@ Assistants always request the missing operation on the exact resolved chat. In t
 
 Manage this standing choice in **Accounts → selected account → Chat permissions → Account-wide chat access**. **Revoke all-chat access** asks for confirmation and restores individual chat rules. On the maintenance branch, the dashboard checks that the reviewed account and role still match before saving, then returns to the same tab, search and scroll position. Refresh a stale confirmation to review the current role. Account-wide grants cover supported shared chat operations. Separate account-to-account delegation is still required and its role limits cross-account calls. A Read delegate cannot write by using a target account’s broader grant.
 
+On the maintenance branch, **Access to other accounts** also checks the source account, target account and previously displayed delegation role when you save. If another tab changed the grant, reopen the current list before choosing a role.
+
 A source used to request dashboard approval is terminal. Repeated delivery of its event reference may return `state=already_handled`, `reason=approval_requested`. Stop without calling finish, cancel or release. A new invocation after approval receives its own reference.
 
 From 0.0.129 the dashboard reaction reader is discoverable on accounts with a prior native pilot. Prefer the verified chat alias to read observed emoji counts.

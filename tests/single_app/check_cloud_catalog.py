@@ -10,6 +10,51 @@ from cloud_catalog import AccountEndpoint, CloudCatalog
 
 
 class Routing(unittest.TestCase):
+    def test_conflicting_worker_outcomes_cannot_confirm_an_operation(self):
+        from http.client import HTTPConnection
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        from threading import Thread
+        from scoped_client import NativeScopedClient
+        class Worker(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_POST(self):
+                request = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                if request['method'] == 'tools/call':
+                    body = self.server.frame
+                    mime = self.server.mime
+                    if mime == 'text/event-stream':
+                        body = b'data: ' + body + b'\n\n'
+                else:
+                    body = json.dumps({'jsonrpc':'2.0', 'id':request.get('id'), 'result':{}}).encode()
+                    mime = 'application/json'
+                self.send_response(200)
+                self.send_header('Content-Type', mime)
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        client = NativeScopedClient('person-a', 'fixture')
+        with HTTPServer(('127.0.0.1', 0), Worker) as server:
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                client.connection = lambda: HTTPConnection(*server.server_address, timeout=2)
+                for server.mime in ('application/json', 'text/event-stream'):
+                    for server.frame in (
+                        b'{"jsonrpc":"2.0","id":2,"error":{"code":1},"result":{"ok":true}}',
+                        b'{"jsonrpc":"2.0","id":2,"result":{"ok":false,"ok":true}}',
+                    ):
+                        with self.subTest(mime=server.mime, frame=server.frame), self.assertRaisesRegex(
+                                RuntimeError, 'Scoped account response unavailable'):
+                            client.request('tools/call', {'name':'fixture'})
+                    server.frame = b'{"jsonrpc":"2.0","id":2,"result":{"ok":true}}'
+                    self.assertEqual(client.request('tools/call', {'name':'fixture'}), {'ok':True})
+            finally:
+                server.shutdown()
+                thread.join()
+
     def test_native_handoff_only_fires_once_after_complete_matching_post(self):
         from scoped_client import NativeScopedClient, after_worker_write
         client = NativeScopedClient('person-a', 'fixture')

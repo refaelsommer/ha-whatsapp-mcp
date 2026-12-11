@@ -13,6 +13,7 @@ import time
 from urllib.parse import urlsplit
 
 from cloud_catalog import AccountEndpoint
+from config_json import unique_fields
 from http_response import ResponseBodyError, read_bounded_body
 from worker_http import WorkerConnection
 
@@ -68,15 +69,15 @@ def _rpc_result(raw, mime, request_id):
             for event in raw.decode().replace('\r\n', '\n').split('\n\n'):
                 lines = [line[5:].lstrip(' ') for line in event.splitlines() if line.startswith('data:')]
                 if lines:
-                    items.append(json.loads('\n'.join(lines)))
+                    items.append(json.loads('\n'.join(lines), object_pairs_hook=unique_fields))
         else:
-            items = [json.loads(raw)]
+            items = [json.loads(raw, object_pairs_hook=unique_fields)]
     except (ValueError, RecursionError):
         # Upstream bytes are neither caller input nor proof of delivery.
         raise RuntimeError('Scoped account response unavailable') from None
     matches = [item for item in items if isinstance(item, dict) and item.get('jsonrpc') == '2.0'
                and type(item.get('id')) is int and item['id'] == request_id]
-    if len(matches) != 1 or not isinstance(matches[0].get('result'), dict):
+    if len(matches) != 1 or 'error' in matches[0] or not isinstance(matches[0].get('result'), dict):
         raise RuntimeError('Scoped account response unavailable')
     return matches[0]['result']
 

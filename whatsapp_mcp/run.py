@@ -73,7 +73,8 @@ def run_services(root, storage, options, services, lifecycle):
     stop = lifecycle.stop
     accounts, profiles = services.accounts, services.profiles
     workers, lists = services.workers, services.signal_lists
-    server = lifecycle.own_listener(Dashboard(('0.0.0.0', DASHBOARD_PORT), accounts, workers))
+    server = lifecycle.own_listener(Dashboard(('0.0.0.0', DASHBOARD_PORT), accounts, workers,
+                                              worker_sessions=services.worker_sessions))
     from chat_permissions import initialize, invocation_write_bindings
     initialize(accounts)
     workers.approvals.write_bindings = {ref: invocation_write_bindings(accounts,ref,profile)

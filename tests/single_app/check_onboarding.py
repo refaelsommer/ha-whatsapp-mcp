@@ -2,7 +2,7 @@
 from http.client import HTTPConnection
 from pathlib import Path
 from threading import Thread
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from urllib.parse import urlencode
 import re
 import sys
@@ -48,12 +48,38 @@ with tempfile.TemporaryDirectory() as tmp:
             assert code == 303 and headers['Location'] == 'setup/person-c'
         assert registry.list() == [('person-c', 'Test & phone')]
         for state in ('Worker starting', 'Awaiting QR scan', 'Logged in'):
-            with patch('dashboard.account_health', return_value=state):
+            with patch.object(server.worker_sessions, 'health', return_value=state):
                 code, headers, page = request('GET', '/setup/person-c?v=1')
                 assert code == 200 and headers['Cache-Control'] == 'no-store'
                 assert 'Test &amp; phone' in page
                 assert ('../pair/person-c' in page) == (state == 'Awaiting QR scan')
                 assert ('http-equiv="refresh"' in page) == (state != 'Logged in')
+        # Exercise the real dashboard routes with an injected worker transport.
+        assert request('GET', '/pair/person-c')[0] == 503
+        child = MagicMock()
+        child.token = 'fixture'
+        child.process.poll.return_value = None
+        conn = MagicMock()
+        response = conn.getresponse.return_value.__enter__.return_value
+        with patch.dict(server.workers.running, {'person-c': child}), \
+                patch.object(server.worker_sessions, 'connection', return_value=conn) as connect:
+            response.status = 200
+            response.read.return_value = b'ok'
+            assert 'Logged in' in request('GET', '/')[2]
+            conn.request.assert_called_with('GET', '/healthz', headers={'Authorization': 'Bearer fixture'})
+            response.read.return_value = b'fixture-image'
+            response.headers.get_content_type.return_value = 'image/png'
+            code, headers, image = request('GET', '/pair/person-c')
+            assert (code, headers['Content-Type'], image) == (200, 'image/png', 'fixture-image')
+            assert connect.call_args.args == ('person-c',)
+            conn.request.assert_called_with('GET', '/pair', headers={'Authorization': 'Bearer fixture'})
+            response.headers.get_content_type.return_value = 'text/html'
+            assert request('GET', '/pair/person-c')[0] == 502
+            response.status = 503
+            assert request('GET', '/pair/person-c')[0] == 503
+            conn.request.side_effect = OSError()
+            assert request('GET', '/pair/person-c')[0] == 503
+            assert conn.close.call_count == 5
         assert 'class="approval-count"' not in request('GET','/')[2]
         binding = ('person-c',registry.generation('person-c'),'CHAT_TEST')
         chat_permissions.request(registry,binding,'Fixture chat',['write'])
@@ -181,7 +207,7 @@ with tempfile.TemporaryDirectory() as tmp:
         def ticket_form(page):
             return dict(re.findall(r'name="(stage|mode|ticket)" value="([^"]+)"', page))
 
-        with patch('dashboard.account_health', return_value='Awaiting QR scan'):
+        with patch.object(server.worker_sessions, 'health', return_value='Awaiting QR scan'):
             assert 'Danger zone' in request('GET', '/setup/person-c')[2]
             first = ticket_form(request('GET', '/delete/person-c')[2])
         assert first['mode'] == 'full'

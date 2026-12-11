@@ -11,9 +11,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode
 from contextlib import closing
 from http.client import HTTPException
-from worker_http import WorkerConnection
+from worker_sessions import WorkerSessions
 
-from concurrent.futures import ThreadPoolExecutor
 from member_directory import MemberDirectory
 from action_history import ActionHistoryRepository
 from accounts import SLOTS
@@ -30,26 +29,6 @@ import dashboard_views as views
 THEME = '<meta name="color-scheme" content="light dark"><style>' + Path(__file__).with_name('dashboard.css').read_text() + '</style>'
 
 
-def account_health(ref, worker):
-    if not worker or worker.process.poll() is not None:
-        return 'Worker starting'
-    conn = WorkerConnection(ref, timeout=2)
-    try:
-        conn.request('GET', '/healthz', headers={'Authorization': 'Bearer ' + worker.token})
-        with conn.getresponse() as response:
-            if response.status == 503:
-                return 'Signed out'
-            if response.status != 200:
-                return 'Health check unavailable'
-            state = response.read(32).strip()
-            return {b'ok': 'Logged in', b'pairing': 'Awaiting QR scan'}.get(state, 'Unknown session state')
-    except (OSError, HTTPException):
-        return 'Worker starting'
-    finally:
-        conn.close()
-
-
-
 class Dashboard(ThreadingHTTPServer):
     def recovery_reaction(self, account, generation, chat, event_ref, emoji):
         provider = getattr(self.workers,'member_providers',{}).get(account)
@@ -64,7 +43,8 @@ class Dashboard(ThreadingHTTPServer):
                 (account,generation,chat,event_ref)).fetchone()
         return provider.reaction(chat,source[0],emoji) if source else 'source_unavailable'
 
-    def __init__(self, address, accounts, workers):
+    def __init__(self, address, accounts, workers, *, worker_sessions=None):
+        self.worker_sessions = worker_sessions if worker_sessions is not None else WorkerSessions(workers)
         self.catalog = None
         self.accounts = accounts
         self.action_history = ActionHistoryRepository(accounts)
@@ -384,10 +364,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                               f'{connection}<nav class="segments">{navigation}</nav>{body}</main></html>')
         if path == '/':
             accounts = self.server.accounts.list()
-            with ThreadPoolExecutor(max_workers=10) as pool:
-                statuses = dict(zip((ref for ref, _ in accounts),
-                                    pool.map(account_health, (ref for ref, _ in accounts),
-                                             (self.server.workers.running.get(ref) for ref, _ in accounts))))
+            statuses = self.server.worker_sessions.health_by_account(ref for ref, _ in accounts)
             rows = []
             for ref, name in accounts:
                 state = statuses[ref]
@@ -424,7 +401,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             name = dict(self.server.accounts.list()).get(ref)
             if ref not in SLOTS or name is None:
                 return self.reply(404, 'Unknown account')
-            state = account_health(ref, self.server.workers.running.get(ref))
+            state = self.server.worker_sessions.health(ref)
             refresh = '<meta http-equiv="refresh" content="5">'
             if state == 'Logged in':
                 refresh = ''
@@ -479,23 +456,8 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         ref = path[len(prefix):] if path.startswith(prefix) else None
         if ref not in SLOTS or ref not in dict(self.server.accounts.list()):
             return self.reply(404, 'Unknown account')
-        worker = self.server.workers.running.get(ref)
-        if not worker or worker.process.poll() is not None:
-            return self.reply(503, 'Worker starting. Refresh in a moment.')
-        conn = WorkerConnection(ref, timeout=3)
-        try:
-            conn.request('GET', '/pair', headers={'Authorization': 'Bearer ' + worker.token})
-            with conn.getresponse() as response:
-                if response.status != 200:
-                    return self.reply(503, 'Pairing QR unavailable. Return to accounts or refresh.')
-                payload = response.read(512 * 1024 + 1)
-                if response.headers.get_content_type() != 'image/png' or len(payload) > 512 * 1024:
-                    return self.reply(502, 'Unexpected pairing response')
-                return self.reply(200, payload, 'image/png')
-        except (OSError, HTTPException):
-            return self.reply(503, 'Pairing service starting. Refresh in a moment.')
-        finally:
-            conn.close()
+        result = self.server.worker_sessions.pairing_qr(ref)
+        return self.reply(result.status, result.body, result.content_type)
 
     def do_POST(self):
         from_inbox = self.path in {f'/{action}?inbox=1' for action in (

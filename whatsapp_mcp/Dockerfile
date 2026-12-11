@@ -7,8 +7,24 @@ RUN apk add --no-cache ffmpeg
 WORKDIR /app/single
 COPY media_rpc.py media_drive.py drive_delivery.py drive_staging.py /
 RUN cp /cloud_provision.py /media_*.py ./
-COPY booking_review.py member_responder.py member_policy.py member_picker.py drive_admin.py ./
-COPY config.yaml ./config.yaml
-COPY member_grok.py member_wakes.py member_review.py member_policy.py member_picker.py member_responder.py assignments.py schedule_dispatch.py invocation_timing.py voice_transcription.py whisper_client.py transcript_cache.py reaction_scope.py approval_notices.py grok_trial.py responder.py invocation_queue.py legacy_permissions.py chat_permissions.py read_requests.py codex_sends.py slack_signal.py slack_transport.py scoped_invocation.py invocation_session.py invocation_outbox.py invocation_provider.py scoped_progress.py transfer_notice.py named_archive.py named_chats.py upload_progress.py backup_dashboard.py icon.png invoked_approval.py automation_library.py automation_state.py accounts.py workers.py worker_entry.py worker_policy.py worker_signals.py worker_media.py worker_http.py signal_lists.py member_directory.py rule_controls.py action_history.py dashboard_controls.py dashboard_views.py dashboard.css dashboard.py cloud_catalog.py cloud_listener.py scoped_endpoint.py session_restore.py session_snapshot.py stage_account.py alias_restore.py register_restore.py media_restore.py profile_import.py policy_restore.py tunnel.py runtime_config.py runtime_lifecycle.py services_provider.py run.py ./
+COPY accounts.py action_history.py alias_restore.py \
+     approval_notices.py assignments.py automation_library.py automation_state.py \
+     backup_dashboard.py booking_review.py chat_permissions.py cloud_catalog.py \
+     cloud_listener.py codex_sends.py config.yaml dashboard.css \
+     dashboard.py dashboard_controls.py dashboard_views.py drive_admin.py \
+     grok_trial.py icon.png invocation_outbox.py invocation_provider.py \
+     invocation_queue.py invocation_session.py invocation_timing.py invoked_approval.py \
+     legacy_permissions.py media_restore.py member_directory.py member_grok.py \
+     member_picker.py member_policy.py member_responder.py member_review.py \
+     member_wakes.py named_archive.py named_chats.py policy_restore.py \
+     profile_import.py reaction_scope.py read_requests.py register_restore.py \
+     responder.py rule_controls.py run.py runtime_config.py \
+     runtime_lifecycle.py schedule_dispatch.py scoped_endpoint.py scoped_invocation.py \
+     scoped_progress.py services_provider.py session_restore.py session_snapshot.py \
+     signal_lists.py slack_signal.py slack_transport.py stage_account.py \
+     transcript_cache.py transfer_notice.py tunnel.py upload_progress.py \
+     voice_transcription.py whisper_client.py worker_entry.py worker_http.py \
+     worker_media.py worker_policy.py worker_sessions.py worker_signals.py \
+     workers.py ./
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 ENTRYPOINT ["python3", "/app/single/run.py"]

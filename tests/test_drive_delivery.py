@@ -196,13 +196,17 @@ class DeliveryTests(unittest.TestCase):
         source = StagedFile('file', 'folder', len(self.data), self.source.digest, lambda: 'fixture')
         metadata = dict(parents=['folder'], trashed=False, ownedByMe=True,
                         size=str(source.size), sha256Checksum=source.digest)
-        response = io.BytesIO(json.dumps(metadata).encode().ljust(8192) + b'extra')
-        source.opener = Mock()
-        source.opener.open.side_effect = [response, AssertionError('Unexpected deletion')]
-        with self.assertRaises(ValueError):
-            source.delete()
-        self.assertTrue(response.closed)
-        self.assertEqual(source.opener.open.call_count, 1)
+        body = json.dumps(metadata).encode()
+        for payload, declared_length in ((body.ljust(8192) + b'extra', 8197), (body, len(body) + 1)):
+            with self.subTest(declared_length=declared_length):
+                response = io.BytesIO(payload)
+                response.length = declared_length
+                source.opener = Mock()
+                source.opener.open.side_effect = [response, AssertionError('Unexpected deletion')]
+                with self.assertRaises(ValueError):
+                    source.delete()
+                self.assertTrue(response.closed)
+                self.assertEqual(source.opener.open.call_count, 1)
 
     def test_new_session_can_be_cancelled_using_the_same_validated_location(self):
         from email.message import Message

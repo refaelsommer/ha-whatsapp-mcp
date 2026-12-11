@@ -9,7 +9,7 @@ class ResponseBodyError(OSError):
 def read_bounded_body(response, limit):
     # HTTPResponse.read(size) can silently return short bytes at EOF.
     # Its length attribute is the remaining length and changes during read().
-    declared = response.length
+    declared = getattr(response, 'length', None)
     try:
         body = response.read(limit + 1)
     except HTTPException:

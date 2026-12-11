@@ -5,7 +5,7 @@ COPY --from=tunnel /usr/local/bin/tunnel-client /usr/local/bin/tunnel-client
 RUN /usr/local/bin/tunnel-client run --help >/dev/null
 RUN apk add --no-cache ffmpeg
 WORKDIR /app/single
-COPY media_rpc.py media_service.py media_workers.py media_drive.py drive_delivery.py drive_staging.py drive_jobs.py /
+COPY media_rpc.py media_service.py media_workers.py media_drive.py drive_delivery.py drive_staging.py drive_jobs.py http_response.py /
 RUN cp /cloud_provision.py /media_*.py ./
 COPY accounts.py account_admin.py account_delegation.py account_detail.py account_overview.py account_settings_views.py action_history.py alias_restore.py archive_client.py \
      approval_notice_client.py approval_notices.py assignment_notices.py assignments.py automation_library.py automation_schema.py automation_snapshot.py automation_state.py \

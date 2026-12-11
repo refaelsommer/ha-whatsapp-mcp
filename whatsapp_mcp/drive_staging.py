@@ -6,6 +6,7 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from drive_jobs import MAX_UPLOAD_BYTES
+from http_response import ResponseBodyError, read_bounded_body
 
 
 API = "https://www.googleapis.com/drive/v3/files/"
@@ -24,9 +25,10 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def read_object(response, limit):
-    body = response.read(limit + 1)
-    if len(body) > limit:
-        raise ValueError('Drive response too large')
+    try:
+        body = read_bounded_body(response, limit)
+    except ResponseBodyError as error:
+        raise ValueError(str(error)) from None
     data = json.loads(body)
     if not isinstance(data, dict):
         raise ValueError('Invalid Drive response')

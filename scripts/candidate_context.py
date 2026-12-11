@@ -16,7 +16,7 @@ ACCOUNT_FILES = (
 
 GATEWAY_FILES = (
     'CHANGELOG.md', 'DOCS.md', 'Dockerfile', 'config.yaml', 'dashboard.py', 'drive_delivery.py',
-    'drive_jobs.py', 'drive_staging.py', 'file_send.py', 'pilot.py', 'read_config.py',
+    'drive_jobs.py', 'drive_staging.py', 'file_send.py', 'http_response.py', 'pilot.py', 'read_config.py',
     'read_policy.py', 'run.py', 'send_ledger.py', 'synthetic.py', 'upstream.py', 'write_config.py',
     'write_policy.py', 'write_worker.py',
 )

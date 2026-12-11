@@ -195,7 +195,7 @@ def _assemble_account(repo, output, account, revision, reactions):
     copy_inputs(repo / 'candidates/media-bridge', go_dir, MEDIA_BRIDGE_GO)
     media_dir = output / 'cloud_media'
     media_dir.mkdir()
-    for name in ("drive_staging.py", "drive_delivery.py", "drive_jobs.py"):
+    for name in ("drive_staging.py", "drive_delivery.py", "drive_jobs.py", "http_response.py"):
         shutil.copy(repo / "whatsapp_mcp_gateway" / name, media_dir / name)
     copy_inputs(repo / 'candidates', media_dir, MEDIA_MODULES)
     for name in ('managed_runtime.py', 'private_child.py', 'invocation_supervisor.py', 'invocation_daemon.py', 'invocation_registry.py', 'invocation_queue.py', 'invocation_dispatch.py', 'invocation_lifecycle.py', 'maintenance_daemon.py', 'maintenance_supervisor.py'):

@@ -49,6 +49,9 @@ finish_schema = TOOLS[1]['inputSchema']
 finish_schema['required'].remove('text')
 finish_schema['properties']['queued'] = {'type':'boolean','description':'Durably enqueue a text reply. Poll invocation_finish_status with the job_id and original token. HA releases on completion.'}
 STATUS_TOOL = tool('invocation_finish_status','Read a queued reply outcome and WhatsApp receipt.',{'job_id':{'type':'string','minLength':48,'maxLength':48},'executor_token':FENCE['executor_token']})
+STATUS_TOOL['inputSchema']['properties']['wait_seconds'] = {
+    'type':'integer','minimum':0,'maximum':15,'default':0,
+    'description':'Wait up to this many seconds for a terminal outcome. At timeout the current state is returned.'}
 STATUS_TOOL['annotations'] = {'readOnlyHint':True}
 finish_schema['properties']['release_lease'] = {'type':'boolean','description':'Release this executor in the checkpoint transaction on completion.'}
 finish_schema['properties']['cancel'] = {'type':'boolean', 'enum':[True]}
@@ -233,7 +236,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
         if name==STATUS_TOOL['name']:
             validate(args,STATUS_TOOL['inputSchema'],'finish_status')
             from invocation_outbox import status
-            value = status(library.accounts,ref,generation,args['job_id'],args['executor_token'])
+            value = status(library.accounts,ref,generation,args['job_id'],args['executor_token'],args.get('wait_seconds',0))
             return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value))])
         if name not in (START,FINISH,PERMISSIONS):
             return endpoint.call_tool(name,args)

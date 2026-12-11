@@ -4,6 +4,7 @@ import hmac
 import json
 import secrets
 import sqlite3
+import time
 
 from automation_library import fenced_action
 from automation_state import AUTOMATION_RECORD_BYTES, digest, encode
@@ -25,15 +26,22 @@ def summary(job, state, receipt):
     return dict(job_id=job,state=state,receipt=receipt)
 
 
-def status(accounts, account, generation, job, token):
-    with closing(accounts.connect()) as db:
-        row = db.execute("""SELECT j.state,j.receipt FROM invocation_outbox j JOIN accounts a
-            ON a.ref=j.account AND a.request_key=j.generation WHERE j.job=? AND j.account=?
-            AND j.generation=? AND j.holder=? AND a.ref NOT IN (SELECT ref FROM deleting)""",
-            (job,account,generation,digest(token))).fetchone()
-    if not row:
-        raise ValueError('Finish job unavailable')
-    return summary(job,*row)
+def status(accounts, account, generation, job, token, wait_seconds=0):
+    if type(wait_seconds) is not int or not 0 <= wait_seconds <= 15:
+        raise ValueError('wait_seconds must be an integer from 0 to 15')
+    deadline = time.monotonic() + wait_seconds
+    while True:
+        with closing(accounts.connect()) as db:
+            row = db.execute("""SELECT j.state,j.receipt FROM invocation_outbox j JOIN accounts a
+                ON a.ref=j.account AND a.request_key=j.generation WHERE j.job=? AND j.account=?
+                AND j.generation=? AND j.holder=? AND a.ref NOT IN (SELECT ref FROM deleting)""",
+                (job,account,generation,digest(token))).fetchone()
+        if not row:
+            raise ValueError('Finish job unavailable')
+        remaining = deadline - time.monotonic()
+        if row[0] not in ('queued','processing') or remaining <= 0:
+            return summary(job,*row)
+        time.sleep(min(0.25,remaining))
 
 
 def enqueue(library, ref, generation, key, args, secret):

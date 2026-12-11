@@ -276,8 +276,15 @@ class HostedCatalog(unittest.TestCase):
             self.assertEqual(queued['state'],'queued')
             check = dict(job_id=queued['job_id'],executor_token=fields['executor_token'])
             self.assertEqual(call(prefix+'invocation_finish_status',**check),queued)
-            process_one(self.accounts,self.runtime.catalog,ref,('1' if ref=='person-a' else '2')*48)
-            end = call(prefix+'invocation_finish_status',**check)
+            from concurrent.futures import ThreadPoolExecutor
+            for invalid in (-1,16):
+                with self.assertRaises(ValueError):
+                    self.runtime.call_tool(prefix+'invocation_finish_status',dict(check,wait_seconds=invalid))
+            self.assertEqual(call(prefix+'invocation_finish_status',**check,wait_seconds=1),queued)
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                waiting = pool.submit(self.runtime.call_tool,prefix+'invocation_finish_status',dict(check,wait_seconds=3))
+                process_one(self.accounts,self.runtime.catalog,ref,('1' if ref=='person-a' else '2')*48)
+                end = waiting.result()['structuredContent']
             self.assertEqual(end['state'],'sent')
             self.assertEqual(end['receipt'],'receipt')
             with closing(self.accounts.connect()) as db:

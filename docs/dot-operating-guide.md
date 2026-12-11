@@ -1411,3 +1411,5 @@ For small library reads, automation_get accepts if_revision_matches (integer), r
 ### Responder dashboard in 0.0.175
 
 Open Dot or GrokBot to view the same action history, shared automation backups, authorized users and chat permissions. Edits apply to the shared account policy. Both pages identify the default responder. Dot shows tunnel and shared plugin configuration. GrokBot shows webhook and hosted connector configuration. A configured indicator describes server setup. Verify access with a call from the actual responder.
+
+In 0.0.176, pass optional integer `wait_seconds` (0–15) to the account’s `invocation_finish_status` with the original job ID and executor token. Omit it for an immediate read. A timeout returns the current state. If still queued or processing, check the same job again. Confirm delivery only on `sent` with a receipt.

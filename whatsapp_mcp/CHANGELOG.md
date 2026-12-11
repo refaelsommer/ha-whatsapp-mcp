@@ -1,3 +1,7 @@
+## 0.0.176
+
+Queued reply status checks can wait up to 15 seconds for a receipt.
+
 ## 0.0.175
 
 Dot and GrokBot now show the same action history, automation backups, authorized users and chat permissions. Each page shows its own connection indicators.

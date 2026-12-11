@@ -282,6 +282,12 @@ The maintenance-gate migration, invocation daemon and standby transport fixtures
 
 ## Review coverage
 
+The standing-read guide had retained the older 20-message and 24-hour instructions. A disposable account returned 502 distinct archived message IDs across two pages of 500 and two, including records ten days old. The revised instructions use the limits returned by the applicable standing or bounded grant.
+
+At `307fc7f`, 32 hosted-catalog and adapter fixtures passed, and all 535 tracked Python files compiled. All 89 published tool schemas, including their ordering, matched the pre-extraction fixture at `90f6c8c`. Local Python discovery at the dispatch extraction ran 1,295 tests with 88 macOS platform skips. [Linux worker and dual-architecture package checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48812836224)
+
+An AST comparison across the 535 tracked Python paths excluded symlinks and compared non-test-function bodies spanning at least five lines, ignoring docstrings. Seven identical bodies in the active app also occurred elsewhere, all in the historical Slack publishers. None was duplicated between active app modules under that comparison. Keep the legacy publishers independently buildable for rollback. Partial or structurally similar functions require separate review.
+
 At `97e3163`, all 11 lifecycle fixtures and the [Linux worker and AMD64/ARM64 package checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48810881529) passed. Local Python discovery ran 1,295 tests with 88 platform skips. An additional dashboard HTTP fixture at `757bfa8` confirms that a writer lock during the final account removal form produces a service-unavailable response and preserves the account until the administrator retries. The [worker and both package checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48811129859) passed for this change.
 
 On December 11, the account-form and approval, member roster, archive policy, media read and discovery changes passed the [single-app worker and Linux AMD64/ARM64 package checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48809988357) at `3603afd`. The hosted-tool and adapter suite ran 28 tests. Local Python discovery ran 1,295 tests at `7aa57f4` with 88 platform skips; it excludes the separately run single-app fixtures. All 25 JavaScript tests passed, all 534 tracked Python files compiled, all 111 app modules were present in the Dockerfile and 395 relative file links in 69 Markdown files resolved.

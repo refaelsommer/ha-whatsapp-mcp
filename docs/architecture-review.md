@@ -6,6 +6,36 @@ The baseline is release 0.0.194 at commit 7c99539. The initial inventory contain
 
 The final handoff will include a tree of the resulting project structure, a short summary of verified bug fixes, and any known unresolved bugs. Live acceptance still pending will be listed separately.
 
+### Current project structure
+
+Selected paths from the maintenance branch. The HA app packages Python modules directly from `whatsapp_mcp/`.
+
+```text
+.
+├── whatsapp_mcp/                 Home Assistant app
+│   ├── run.py                    Startup and shutdown
+│   ├── services_provider.py      Shared service construction
+│   ├── runtime_config.py         Runtime policy and timings
+│   ├── dashboard.py              Ingress request routing
+│   ├── account_overview.py       Account list view model
+│   ├── account_settings_views.py Account settings views
+│   ├── dashboard_controls.py     Shared HTML controls and list cells
+│   ├── accounts.py               Account registry
+│   ├── finish_repository.py      Queued reply storage and recovery
+│   ├── transcript_cache.py       Voice transcript cache
+│   ├── whisper_client.py         Transcription HTTP client
+│   └── workers.py                Account worker supervision
+├── whatsapp_mcp_gateway/         Legacy gateway
+├── whatsapp_mcp_refael/          Legacy account app
+├── whatsapp_mcp_ortal/           Legacy account app
+├── candidates/                   Worker and integration candidates
+├── clients/                      Client-side integration
+├── scripts/                      Operator and build tools
+├── tests/                        Regression and integration tests
+├── .github/workflows/            CI and image builds
+└── docs/                         Architecture, operations and acceptance
+```
+
 ## Dashboard design and usability
 
 The active maintenance goal includes a product-design review of the dashboard, shared controls and list cells, and rendered English/Hebrew checks on desktop and phone. The review covers navigation, responder selection, account setup, permissions, approvals, queues, backups and administrative confirmations.
@@ -246,7 +276,7 @@ The maintenance-gate migration, invocation daemon and standby transport fixtures
 
 ## Review coverage
 
-At `97e3163`, all 11 lifecycle fixtures and the [Linux worker and AMD64/ARM64 package checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48810881529) passed. An additional dashboard HTTP fixture confirms that a writer lock during the final account removal form produces a service-unavailable response and preserves the account until the administrator retries.
+At `97e3163`, all 11 lifecycle fixtures and the [Linux worker and AMD64/ARM64 package checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48810881529) passed. Local Python discovery ran 1,295 tests with 88 platform skips. An additional dashboard HTTP fixture at `757bfa8` confirms that a writer lock during the final account removal form produces a service-unavailable response and preserves the account until the administrator retries. The [worker and both package checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48811129859) passed for this change.
 
 On December 11, the account-form and approval, member roster, archive policy, media read and discovery changes passed the [single-app worker and Linux AMD64/ARM64 package checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48809988357) at `3603afd`. The hosted-tool and adapter suite ran 28 tests. Local Python discovery ran 1,295 tests at `7aa57f4` with 88 platform skips; it excludes the separately run single-app fixtures. All 25 JavaScript tests passed, all 534 tracked Python files compiled, all 111 app modules were present in the Dockerfile and 395 relative file links in 69 Markdown files resolved.
 

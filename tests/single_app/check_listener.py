@@ -13,6 +13,56 @@ from cloud_listener import CloudServer
 
 
 class CloudListener(unittest.TestCase):
+    def test_malformed_worker_receipt_reports_service_failure(self):
+        from http.client import IncompleteRead
+        from unittest.mock import MagicMock
+        from scoped_client import NativeScopedClient
+
+        token = secrets.token_hex(32)
+        client = NativeScopedClient('person-a', 'worker-fixture')
+        conn = MagicMock()
+        client.connection = lambda: conn
+        endpoint = client.endpoint('person-a', {'write_approved_chat'})
+        operation = 'person_a__write_approved_chat'
+        server = CloudServer(0, token, CloudCatalog([endpoint]))
+        thread = Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            for mime, raw, missing in [
+                    ('application/json', b'{private-fixture', 0),
+                    ('text/event-stream', b'data: \xff\n\n', 0),
+                    ('application/json', b'{"jsonrpc":"2.0","id":2,"result":{}}', 8),
+                    ('application/json', IncompleteRead(b'private-fixture'), 0)]:
+                with self.subTest(mime=mime, raw=raw):
+                    def response(data, content_type, remaining=0):
+                        item = MagicMock(status=200)
+                        item.__enter__.return_value = item
+                        item.getheader.side_effect = lambda key, default=None: content_type if key == 'Content-Type' else default
+                        if isinstance(data, bytes):
+                            item.read.return_value = data
+                            item.length = len(data) + remaining
+                        else:
+                            item.read.side_effect = data
+                        return item
+                    conn.reset_mock()
+                    conn.getresponse.side_effect = [
+                        response(b'{"jsonrpc":"2.0","id":1,"result":{}}', 'application/json'),
+                        response(b'', 'application/json'), response(raw, mime, missing)]
+                    request = dict(jsonrpc='2.0', id=1, method='tools/call', params=dict(name=operation, arguments={}))
+                    with closing(HTTPConnection(*server.server_address, timeout=3)) as http:
+                        http.request('POST', '/mcp', json.dumps(request), {'Authorization': 'Bearer ' + token,
+                                                                          'Content-Type': 'application/json'})
+                        reply = json.load(http.getresponse())
+                    self.assertEqual(reply['error']['code'], -32603)
+                    self.assertIn('Check status', reply['error']['message'])
+                    self.assertNotIn('private-fixture', str(reply))
+                    self.assertEqual([json.loads(c.args[2])['method'] for c in conn.request.call_args_list],
+                                     ['initialize', 'notifications/initialized', 'tools/call'])
+        finally:
+            server.shutdown()
+            thread.join()
+            server.server_close()
+
     def test_end_to_end_http(self):
         calls = []
         def endpoint(ref):

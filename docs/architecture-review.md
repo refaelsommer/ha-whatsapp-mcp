@@ -148,6 +148,8 @@ The candidate maintenance panel now uses its coordinator's fixed command list, r
 
 ## Dashboard and worker boundary
 
+The scoped transport decodes JSON and event-stream RPC replies separately from caller argument validation. A malformed result previously appeared as an invalid request, and an incomplete HTTP response could end the client connection without a status. A response truncated exactly after a valid JSON object could also pass despite missing declared bytes. Four fixture responses through the public HTTP listener now produce the existing sanitized account-service error after one operation POST each.
+
 Startup now binds and validates the optional listeners before serving requests, starting delivery monitors or applying the hosted member-routing cutover. Previously an invalid discovery credential could be rejected after the shared listener and assignment notifier started. Disposable startup fixtures verify that late rejection closes the sockets, starts zero threads and leaves the routing migration unapplied. A valid configuration starts both the assignment and member publishers and applies the migration.
 
 `WorkerSessions` owns the dashboard's account health and pairing reads. The startup service provider injects it into the dashboard. Health and QR requests retain the account-bound UID check in `WorkerConnection`, separate timeouts and bounded reads. A dashboard route fixture verifies the credential and worker selection, image content type, upstream failure responses and connection cleanup. The add-on Dockerfile has one explicit list of files for its Python entry point.

@@ -60,6 +60,26 @@ def audio_document_response(result):
     return {**result, 'content': content}
 
 
+def _rpc_result(raw, mime, request_id):
+    try:
+        if mime == 'text/event-stream':
+            items = []
+            for event in raw.decode().replace('\r\n', '\n').split('\n\n'):
+                lines = [line[5:].lstrip(' ') for line in event.splitlines() if line.startswith('data:')]
+                if lines:
+                    items.append(json.loads('\n'.join(lines)))
+        else:
+            items = [json.loads(raw)]
+    except (ValueError, RecursionError):
+        # Upstream bytes are neither caller input nor proof of delivery.
+        raise RuntimeError('Scoped account response unavailable') from None
+    matches = [item for item in items if isinstance(item, dict) and item.get('jsonrpc') == '2.0'
+               and type(item.get('id')) is int and item['id'] == request_id]
+    if len(matches) != 1 or not isinstance(matches[0].get('result'), dict):
+        raise RuntimeError('Scoped account response unavailable')
+    return matches[0]['result']
+
+
 class ScopedClient:
     path = "/cloud/mcp"
     def __init__(self, url, token, ca_pem):
@@ -94,27 +114,21 @@ class ScopedClient:
             with conn.getresponse() as response:
                 if response.status not in (200, 202, 204):
                     raise RuntimeError('Scoped account endpoint rejected request')
+                declared = response.length
                 raw = response.read(MAX_RESPONSE_BYTES + 1)
                 if len(raw) > MAX_RESPONSE_BYTES:
                     raise RuntimeError('Scoped result too large')
+                if declared is not None and len(raw) != declared:
+                    raise RuntimeError('Incomplete scoped account response')
                 session = response.getheader('Mcp-Session-Id', session)
                 if session is not None and not re.fullmatch(r'[!-~]{1,256}', session):
                     raise RuntimeError('Invalid account session')
                 if not body or 'id' not in body:
                     return None, session
-                if response.getheader('Content-Type','').split(';')[0].strip() == 'text/event-stream':
-                    items = []
-                    for event in raw.decode().replace('\r\n','\n').split('\n\n'):
-                        lines = [line[5:].lstrip(' ') for line in event.splitlines() if line.startswith('data:')]
-                        if lines:
-                            items.append(json.loads('\n'.join(lines)))
-                else:
-                    items = [json.loads(raw)]
-                matches = [item for item in items if isinstance(item, dict) and item.get('jsonrpc') == '2.0'
-                           and type(item.get('id')) is int and item['id'] == body['id']]
-                if len(matches) != 1 or not isinstance(matches[0].get('result'),dict):
-                    raise RuntimeError('Scoped account response unavailable')
-                return matches[0]['result'], session
+                mime = response.getheader('Content-Type', '').partition(';')[0].strip().lower()
+                return _rpc_result(raw, mime, body['id']), session
+        except http.client.HTTPException:
+            raise RuntimeError('Scoped account response unavailable') from None
         finally:
             conn.close()
 

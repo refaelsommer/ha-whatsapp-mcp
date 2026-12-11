@@ -5,7 +5,6 @@ import json
 import re
 import secrets
 import subprocess
-import time
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode
@@ -18,7 +17,7 @@ from member_directory import MemberDirectory
 from action_history import ActionHistoryRepository
 from accounts import SLOTS
 from dashboard_controls import page_heading
-from dashboard_forms import authenticated_fields, read_form
+from dashboard_forms import authenticated_fields, read_form, single_fields
 import account_overview
 import account_detail
 import member_picker
@@ -31,11 +30,19 @@ import assignments
 import responder
 import responder_settings_views
 import backup_dashboard
+import dashboard_confirmations as confirmations
 import dashboard_layout
+import dashboard_permissions
 import dashboard_views as views
 
 
-ACCOUNT_DELETE_CONFIRMATION_SECONDS = 10 * 60
+SIMPLE_ACTIONS = {
+    '/resend-trigger', '/close-booking', '/reset-queue', '/close-uncertain-invocation',
+    '/member-defaults', '/member-rules', '/add-invoker', '/automation-assignment',
+    '/empty-queue', '/account-chat-access', '/responder-revoke', '/responder',
+    '/accounts', '/decline-invoker', '/revoke-invoker', '/confirm-invoker',
+}
+
 THEME = '<meta name="color-scheme" content="light dark"><style>' + Path(__file__).with_name('dashboard.css').read_text() + '</style>'
 
 
@@ -106,25 +113,17 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != 'HEAD':
             self.wfile.write(data)
 
-    def delete_page(self, ref, stage, mode, ticket):
+    def delete_page(self, ref, name, stage, ticket):
         tr = self.tr
-        name = dict(self.server.accounts.list()).get(ref)
-        if name is None:
-            return self.reply(404, 'Unknown account')
-        button = 'Continue to final confirmation' if stage == 'review' else 'Permanently delete account'
-        title = 'Delete account?' if stage == 'review' else 'Final confirmation'
-        return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>{tr(title)}</title>
-{THEME}<main class="detail"><div class="panel danger"><a class="back-button" href="../setup/{ref}">{tr("Cancel and return to account")}</a><h1>{tr(title)}</h1>
-<p><strong>{escape(name)}</strong> · {tr("Deletion permanently removes the linked session, archived messages, reactions and temporary files from this app and frees its slot. This cannot be undone. Pairing again starts a new local archive.")}</p>
-<p>{tr("Chats on your phone, delivered files and existing backups remain. Review the device under Linked devices in WhatsApp.")}</p>
-<form method="post"><input type="hidden" name="stage" value="{stage}"><input type="hidden"
-name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
-<button>{tr(button)}</button></form></div></main></html>''')
-
-    def delete_ticket(self, ref, generation, stage, mode, expires):
-        data = repr((ref, generation, stage, mode, expires)).encode()
-        return str(expires) + '.' + hmac.digest(self.server.form_token.encode(), data, 'sha256').hex()
+        review = stage == 'review'
+        title = tr('Delete account?' if review else 'Final confirmation')
+        details = [
+            tr('Deletion permanently removes the linked session, archived messages, reactions and temporary files from this app and frees its slot. This cannot be undone. Pairing again starts a new local archive.'),
+            tr('Chats on your phone, delivered files and existing backups remain. Review the device under Linked devices in WhatsApp.'),
+        ]
+        return self.reply(200, confirmations.page(THEME, title, name, details, f'../setup/{ref}',
+            tr('Cancel and return to account'), f'../delete/{ref}', dict(stage=stage, mode='full', ticket=ticket),
+            tr('Continue to final confirmation' if review else 'Permanently delete account')))
 
     def do_HEAD(self):
         self.do_GET()
@@ -238,14 +237,15 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 tunnel.status() if tunnel else 'Disabled', chat_permission_views.queue_and_bell(self.server, tr)))
         if path.startswith('/delete/'):
             ref = path.removeprefix('/delete/')
-            generation = self.server.accounts.generation(ref)
-            if generation is None or not self.server.workers.removable(ref):
+            identity = self.server.accounts.dashboard_identity(ref)
+            if identity is None or not self.server.workers.removable(ref):
                 return self.reply(404, 'Account unavailable for removal')
             # QR status can follow a logout while the slot still holds an archive.
             # Both confirmation pages explicitly authorize full local removal.
-            mode = 'full'
-            ticket = self.delete_ticket(ref, generation, 'review', mode, int(time.time()) + ACCOUNT_DELETE_CONFIRMATION_SECONDS)
-            return self.delete_page(ref, 'review', mode, ticket)
+            name, generation = identity
+            deadline = confirmations.deadline_after(confirmations.ACCOUNT_DELETE_SECONDS)
+            ticket = confirmations.sign(self.server.form_token, ref, generation, 'review', 'full', deadline)
+            return self.delete_page(ref, name, 'review', ticket)
         if path.startswith('/setup/'):
             ref = path.removeprefix('/setup/')
             model = account_detail.AccountDetail.load(self.server.accounts, self.server.worker_sessions,
@@ -315,7 +315,8 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         signals = self.path.startswith('/signals/')
         backup = self.path.startswith("/backup-delete/")
         permissions = self.path.startswith('/permissions/')
-        if not permissions and not backup and self.path not in ('/resend-trigger','/close-booking','/reset-queue','/close-uncertain-invocation','/member-defaults','/member-rules','/add-invoker','/automation-assignment','/empty-queue','/account-chat-access','/responder-revoke','/responder','/accounts','/decline-invoker','/revoke-invoker','/confirm-invoker','/named-read-decline','/named-read-approve-chat','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop','/chat-access-approve-all','/chat-access-approve','/chat-access-decline','/chat-access-revoke','/chat-access-reopen','/chat-access-reconsider','/chat-access-upgrade','/chat-access-revoke-policy') and not deleting and not approving and not signals:
+        if (self.path not in SIMPLE_ACTIONS and self.path not in dashboard_permissions.DECISION_PATHS
+                and not any((permissions, backup, deleting, approving, signals))):
             return self.reply(404, 'Unknown operation')
         try:
             form = read_form(self.path, self.headers, self.rfile)
@@ -393,7 +394,10 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 if not self.valid_form(form, 'ref', 'generation', 'role'):
                     return self.reply(403,'Invalid permission change')
                 ref = form['ref'][0]
-                chat_permissions.set_account_role(self.server.accounts,ref,form['generation'][0],form['role'][0])
+                try:
+                    chat_permissions.set_account_role(self.server.accounts,ref,form['generation'][0],form['role'][0])
+                except ValueError:
+                    return self.reply(409, 'Account or role changed. Reload the dashboard.')
                 return self.redirect(f'setup/{ref}?list=permissions')
             if self.path == '/automation-assignment':
                 if not self.valid_form(form, 'key', 'selection', 'revision'):
@@ -422,30 +426,13 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                         return self.reply(400,editor)
                     return self.reply(400,f'<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{self.tr("Settings")}</title>{THEME}<main><a class="back-button" href="settings">{self.tr("Settings")}</a>{editor}</main></html>')
                 return self.redirect('settings?responder=open#responder-settings')
-            if self.path.startswith('/chat-access-'):
-                from chat_permissions import decide
+            if self.path in dashboard_permissions.DECISION_PATHS:
                 if not self.valid_form(form, 'grant'):
-                    return self.reply(403,'Invalid permission request')
+                    return self.reply(403, 'Invalid permission request')
                 try:
-                    if self.path == '/chat-access-approve-all':
-                        chat_permissions.approve_all_for_request(self.server.accounts,form['grant'][0])
-                    elif self.path == '/chat-access-revoke-policy':
-                        from legacy_permissions import revoke
-                        revoke(self.server,form['grant'][0])
-                    else:
-                        decide(self.server.accounts,form['grant'][0],self.path.removeprefix('/chat-access-'))
+                    dashboard_permissions.apply_decision(self.server, self.path, form['grant'][0])
                 except ValueError:
-                    return self.reply(409,'Request unavailable')
-                return self.redirect('./?home=1' if from_inbox else account_return or 'dot?tab=reads')
-            if self.path in ('/named-read-decline','/named-read-approve-chat','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop'):
-                import read_requests
-                if not self.valid_form(form, 'grant'):
-                    return self.reply(403,'Invalid approval request')
-                try:
-                    read_requests.decide(self.server.accounts,form['grant'][0],
-                        {'decline':'decline','chat':'approve_chat','approve':'approved','revoke':'revoked','standing':'standing','stop':'stop'}[self.path.split('-')[-1]])
-                except ValueError:
-                    return self.reply(409,'Request unavailable')
+                    return self.reply(409, 'Request unavailable')
                 return self.redirect('./?home=1' if from_inbox else account_return or 'dot?tab=reads')
             if self.path in ('/decline-invoker','/revoke-invoker','/confirm-invoker'):
                 with_policy = self.path == '/confirm-invoker' and set(form) == {'token','grant','topics','revision','rules'}
@@ -504,18 +491,19 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                     f'<p><a class="back-button" href="../setup/{ref}">Return to account</a></p></section></main>')
             if deleting:
                 ref = self.path.removeprefix('/delete/')
+                if not single_fields(form, 'stage', 'mode', 'ticket'):
+                    return self.reply(403, 'Invalid confirmation')
                 stage, mode, ticket = (form[key][0] for key in ('stage', 'mode', 'ticket'))
-                generation = self.server.accounts.generation(ref)
-                expires = int(ticket.partition('.')[0])
-                if (generation is None or not self.server.workers.removable(ref)
-                        or stage not in ('review', 'confirm') or mode != 'full'
-                        or expires < time.time()
-                        or not hmac.compare_digest(ticket.encode(), self.delete_ticket(
-                            ref, generation, stage, mode, expires).encode())):
+                identity = self.server.accounts.dashboard_identity(ref)
+                if identity is None or stage not in ('review', 'confirm') or mode != 'full':
+                    return self.reply(403, 'Confirmation expired. Return to the account and try again.')
+                name, generation = identity
+                expires = confirmations.verified_deadline(self.server.form_token, ticket, ref, generation, stage, mode)
+                if expires is None or not self.server.workers.removable(ref):
                     return self.reply(403, 'Confirmation expired. Return to the account and try again.')
                 if stage == 'review':
-                    return self.delete_page(ref, 'confirm', mode,
-                        self.delete_ticket(ref, generation, 'confirm', mode, expires))
+                    ticket = confirmations.sign(self.server.form_token, ref, generation, 'confirm', mode, expires)
+                    return self.delete_page(ref, name, 'confirm', ticket)
                 try:
                     self.server.workers.remove(ref, generation, False)
                 except (OSError, ValueError, subprocess.TimeoutExpired):

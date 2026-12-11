@@ -1,5 +1,7 @@
 ## Unreleased
 
+Unify account and backup deletion confirmations in English and Hebrew. Report stale permission changes and malformed confirmation tickets on the relevant action.
+
 Account setup and pairing now discard stale results if the account is removed or its slot is reused during a read.
 
 Reorganize Accounts around the selected responder, account list and live queue counts. Use shared list cells, page headings and navigation across account and responder screens. Give queue reset a distinct destructive confirmation.

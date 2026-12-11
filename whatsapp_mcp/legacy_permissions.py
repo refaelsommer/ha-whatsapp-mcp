@@ -6,6 +6,7 @@ import json
 import re
 import time
 
+from accounts import account_is_current
 from worker_policy import native_policy
 
 CHAT = re.compile(r'(?:[0-9]+(?:-[0-9]+)?@g\.us|[0-9]+@(?:lid|s\.whatsapp\.net))')
@@ -47,16 +48,15 @@ def inventory(server, account_ref=None):
         return entries
     now = time.time()
     with closing(server.accounts.connect()) as db:
-        for ref, account in server.accounts.list():
-            if account_ref and ref != account_ref:
-                continue
+        rows = db.execute('SELECT ref,name,request_key FROM accounts WHERE ref NOT IN (SELECT ref FROM deleting) '
+                          'AND (? IS NULL OR ref=?) ORDER BY ref', (account_ref, account_ref)).fetchall()
+        for ref, account, generation in rows:
             endpoint = server.catalog.endpoints.get(ref)
-            if not endpoint or ref in server.accounts.deleting():
+            if not endpoint:
                 continue
             profile = approvals.profile(ref)
-            if profile is None:
+            if profile is None or not account_is_current(db, ref, generation):
                 continue
-            generation = server.accounts.generation(ref)
             labels = {jid:alias for alias,jid in profile.get("signal",{}).get("watches",{}).items()}
             if db.execute("SELECT 1 FROM sqlite_master WHERE name='named_aliases'").fetchone():
                 for alias,jid,label in db.execute('SELECT n.alias,n.jid,l.label FROM named_aliases n '
@@ -89,5 +89,11 @@ def revoke(server,key):
     entry = inventory(server).get(key)
     if not entry:
         raise ValueError('Permission unavailable')
+    scope = entry[0]
     with closing(server.accounts.connect()) as db, db:
-        db.execute('INSERT INTO revoked_legacy_scopes VALUES(?,?,?,?,?)',entry[0])
+        db.execute('BEGIN IMMEDIATE')
+        if not account_is_current(db, *scope[:2]):
+            raise ValueError('Permission unavailable')
+        changed = db.execute('INSERT INTO revoked_legacy_scopes VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING', scope)
+        if changed.rowcount != 1:
+            raise ValueError('Permission unavailable')

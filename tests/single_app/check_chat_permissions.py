@@ -130,10 +130,21 @@ class SharedPermissions(unittest.TestCase):
             key = next(k for k,v in entries.items() if v[0][-1]=='1@g.us')
             revoke(server,key)
             self.assertEqual(len(inventory(server)),1)
+            # Another dashboard may have just committed the same decision.
+            with patch('legacy_permissions.inventory', return_value=entries):
+                with self.assertRaisesRegex(ValueError, 'Permission unavailable'):
+                    revoke(server,key)
             with self.assertRaises(ValueError):
                 guard(accounts,ref,'send_message',{'recipient':'1@g.us'})
             guard(accounts,ref,'send_message',{'recipient':'2@g.us'})
             guard(accounts,ref,'list_messages',{'chat_jid':'1@g.us'})
+            remaining = inventory(server)
+            accounts.begin_delete(ref, 'generation')
+            with patch('legacy_permissions.inventory', return_value=remaining):
+                with self.assertRaisesRegex(ValueError, 'Permission unavailable'):
+                    revoke(server, next(iter(remaining)))
+            with closing(accounts.connect()) as db:
+                self.assertEqual(db.execute('SELECT count(*) FROM revoked_legacy_scopes').fetchone(), (1,))
 
     def test_bootstrap_compound_route_from_exact_write_approval(self):
         import json

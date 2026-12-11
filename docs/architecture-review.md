@@ -20,6 +20,12 @@ DishApp's Flutter MVVM guide assigns presentation state to view models and persi
 
 In this Python app, construct shared services once at startup and pass dependencies to their consumers. Keep HTTP authentication and transport in adapters, SQLite reads and transactions in storage modules, presentation decisions in view models, and HTML in views and controls. Reuse the existing account registry and transcription cache. Add caches only for demonstrated repeated reads with a defined lifetime, invalidation rule and scope. Read grants, leases and journal state from their authoritative sources. Keep protocol field names and intrinsically meaningful numbers readable. Give repeated policy limits, ports and timings names at their owning boundary.
 
+## Dashboard confirmations and permission changes
+
+Account and backup removal now share a two-stage confirmation view, signed ticket validation and exact-field checks. The existing ticket formats and deadlines are preserved. The account title and generation come from the same registry read. Browser checks followed both flows through their final review without submitting a deletion, covering both languages at 320 and 1280 px. Offline HTTP tests still exercise actual removal with disposable data. The regression fixtures include ambiguous stage fields, malformed deadlines, and a language query on the review link.
+
+Dashboard permission actions now use one explicit route-to-decision mapping for shared chats, bounded archive reads and legacy grants. Concurrent attempts to revoke the same existing policy return a conflict to the second form. A second check inside the write transaction prevents recording a revocation for an account already being removed. The tests exercise both conditions.
+
 ## Responder configuration and assignment views
 
 The settings page reads the configured responder, switch preview and table of pinned and default-following jobs in one SQLite snapshot. Both panels share the same assignment inventory. A concurrent-switch fixture changes the default between the status read and the inventory read. The response consistently shows the previous selection and the next request shows the new one. Responder dashboard metrics read only the mode, configuration indicator and acceptance ID. The private webhook URL and credential are read only by consumers that need them. Settings render comparisons for the expanded assignment editor matched at 320 and 1280 px in both languages.

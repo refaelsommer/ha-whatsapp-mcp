@@ -63,6 +63,8 @@ with tempfile.TemporaryDirectory() as tmp:
         assert registry.list() == [('person-c', 'Test & phone')]
         invalid = urlencode(dict(token='שגוי', ref='person-c', generation=registry.generation('person-c'), role='read'))
         assert request('POST', '/account-chat-access', invalid)[0] == 403
+        stale = urlencode(dict(token=server.form_token, ref='person-c', generation='old-slot', role='read'))
+        assert request('POST', '/account-chat-access', stale)[0] == 409
         for state in ('Worker starting', 'Awaiting QR scan', 'Logged in'):
             with patch.object(server.worker_sessions, 'health', return_value=state):
                 code, headers, page = request('GET', '/setup/person-c?v=1')
@@ -258,6 +260,7 @@ with tempfile.TemporaryDirectory() as tmp:
             return dict(re.findall(r'name="(stage|mode|ticket)" value="([^"]+)"', page))
 
         backup_route = '/backup-delete/alpha?origin=grok'
+        assert request('POST', backup_route, urlencode(dict(stage='review', ticket='expired')))[0] == 409
         def final_backup_form():
             code, _, review = request('GET', backup_route)
             assert code == 200
@@ -311,8 +314,12 @@ with tempfile.TemporaryDirectory() as tmp:
 
         with patch.object(server.worker_sessions, 'health', return_value='Awaiting QR scan'):
             assert 'Danger zone' in request('GET', '/setup/person-c')[2]
-            first = ticket_form(request('GET', '/delete/person-c')[2])
+            review = request('GET', '/delete/person-c?lang=he')[2]
+            assert 'dir="rtl"' in review and 'action="../delete/person-c"' in review
+            first = ticket_form(review)
         assert first['mode'] == 'full'
+        assert request('POST', '/delete/person-c', urlencode(first) + '&stage=confirm')[0] == 403
+        assert request('POST', '/delete/person-c', urlencode(dict(first, ticket='expired')))[0] == 403
         forged = dict(first, stage='confirm')
         assert request('POST', '/delete/person-c', urlencode(forged))[0] == 403
         code, _, page = request('POST', '/delete/person-c', urlencode(first))

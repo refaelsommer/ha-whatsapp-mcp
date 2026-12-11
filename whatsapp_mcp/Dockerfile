@@ -11,7 +11,7 @@ COPY accounts.py account_detail.py account_overview.py account_settings_views.py
      approval_notices.py assignments.py automation_library.py automation_snapshot.py automation_state.py \
      backup_dashboard.py backup_files.py backup_repository.py booking_review.py chat_alias.py chat_permissions.py chat_permission_views.py permission_directory.py cloud_catalog.py \
      cloud_listener.py codex_sends.py config.yaml dashboard.css \
-     dashboard.py dashboard_controls.py dashboard_forms.py dashboard_layout.py dashboard_views.py drive_admin.py drive_jobs.py \
+     dashboard.py dashboard_confirmations.py dashboard_controls.py dashboard_forms.py dashboard_layout.py dashboard_permissions.py dashboard_views.py drive_admin.py drive_jobs.py \
      grok_trial.py icon.png invocation_outbox.py invocation_provider.py \
      invocation_queue.py invocation_session.py invocation_timing.py invoked_approval.py \
      legacy_permissions.py media_restore.py member_directory.py member_grok.py \

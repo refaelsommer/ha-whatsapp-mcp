@@ -29,7 +29,10 @@ def read_form(path, headers, stream):
                     max_num_fields=MAX_POLICY_FIELDS if policy else MAX_STANDARD_FIELDS)
 
 
+def single_fields(form, *fields):
+    return form.keys() == set(fields) and all(len(values) == 1 for values in form.values())
+
+
 def authenticated_fields(form, token, *fields):
-    return (form.keys() == {'token', *fields}
-            and all(len(values) == 1 for values in form.values())
+    return (single_fields(form, 'token', *fields)
             and hmac.compare_digest(form['token'][0].encode(), token.encode()))

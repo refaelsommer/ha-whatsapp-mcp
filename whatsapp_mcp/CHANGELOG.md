@@ -38,6 +38,10 @@ Account setup and pairing now discard stale results if the account is removed or
 
 Reorganize Accounts around the selected responder, account list and live queue counts. Use shared list cells, page headings and navigation across account and responder screens. Give queue reset a distinct destructive confirmation.
 
+## 0.0.196
+
+Wait 300 ms between the ready reaction and text dispatch after the phone preview still showed the reaction last at 200 ms.
+
 ## 0.0.195
 
 Wait 200 ms between attempting the ready reaction and dispatching a text reply. The chat preview could still end with ✅ at 120 ms.

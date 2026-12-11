@@ -437,4 +437,4 @@ Release 0.0.188 was verified installed and started after CI passed. Worker timin
 
 The short-text phone preview passed at 1,000, 800, 500, 300 and 100 ms. At 50 ms (0.0.193), the reaction again displaced the reply in the chat list. The owner selected 120 ms for 0.0.194, a 20 ms margin above the lowest observed pass.
 
-On December 11 the owner observed another short-text preview ending with ✅ at 120 ms. Version 0.0.195 raises the HA-managed interval to 200 ms for owner and member text replies. Phone preview verification at 200 ms is pending.
+On December 11 the owner observed another short-text preview ending with ✅ at 120 ms. Version 0.0.195 raises the HA-managed interval to 200 ms for owner and member text replies. The owner observed the same ordering issue at 200 ms. Version 0.0.196 uses 300 ms. Phone preview verification on this release is pending.

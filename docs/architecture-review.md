@@ -247,6 +247,8 @@ The native worker now compiles derived archive and identity permissions with one
 
 ## Worker process recovery
 
+Both shared tunnel header modes use one recovery schedule after failed startup or process exit. A monotonic-clock fixture checks backoff through the maximum, recovery after the stable interval, child reaping and the configured process identity. The dashboard reads status from one process reference while the supervisor replaces failed children.
+
 When a native worker exited first, its media coordinator could hold the shared supervisor lock for the entire 35-second drain period. Both children now share a polled recovery path. The surviving child receives its normal shutdown interval while the supervisor continues to poll other accounts. The affected slot starts its restart backoff after both children exit. A two-account fixture starts a peer during the drain and covers graceful media exit and forced termination at the deadline.
 
 Twelve lifecycle tests passed locally for this change at `0a97184`. The [Linux worker and AMD64/ARM64 package checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48814715387) passed.
@@ -343,7 +345,7 @@ A simulated Whisper connection returned syntactically valid transcript text befo
 
 ## Repository-wide checks
 
-At `c79cf19`, a temporary Python 3.14 function-entry probe ran the 22 host-compatible single-app test scripts in separate processes. It observed 541 of 633 named function definitions in the app directory execute. Eight modules with functions received zero entries from those specific scripts. Drive, tunnel, transport, transcription and queue rendering also have standalone, packaged or browser checks. This measurement excludes the six Linux identity/container scripts and the separate main test suite. The queue page and its live fragment subsequently gained a regression through the HTTP listener that checks the same cards in both languages. The subsequent Drive and media RPC shutdown checks are recorded below. Tunnel process recovery remains in review.
+At `c79cf19`, a temporary Python 3.14 function-entry probe ran the 22 host-compatible single-app test scripts in separate processes. It observed 541 of 633 named function definitions in the app directory execute. Eight modules with functions received zero entries from those specific scripts. Drive, tunnel, transport, transcription and queue rendering also have standalone, packaged or browser checks. This measurement excludes the six Linux identity/container scripts and the separate main test suite. The queue page and its live fragment subsequently gained a regression through the HTTP listener that checks the same cards in both languages. The subsequent Drive and media RPC shutdown checks are recorded below. Tunnel recovery is covered by the fake-clock checks in the worker recovery section.
 
 The local discovery run at `2bb0913` ran 1,291 tests with 88 skips and exposed unclosed HTTP error responses in the pilot's loopback transfer fixture. Its 400 and 413 cases now close each response after reading the status. The [worker and add-on packaging checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48796943001) passed on the approval notice change. Seven dashboard routes passed the current desktop/phone and English/Hebrew matrix.
 

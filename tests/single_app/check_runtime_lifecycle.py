@@ -97,6 +97,54 @@ class RuntimeTests(TestCase):
                     self.assertEqual(db.execute('SELECT mode,accepted_id FROM responder').fetchone(), ('dot', ''))
                     self.assertEqual(db.execute('SELECT count(*) FROM assignment_sync').fetchone(), (2,))
 
+    def test_shared_tunnel_restarts_with_bounded_backoff_and_resets_after_stability(self):
+        from runtime_config import (TUNNEL_INITIAL_RETRY_SECONDS, TUNNEL_MAX_RETRY_SECONDS,
+                                    PROCESS_STABLE_SECONDS, TUNNEL_UID)
+        from tunnel import Tunnel
+        options = dict(shared_tunnel_id='tunnel_' + 'a' * 32, shared_tunnel_runtime_key='k' * 32,
+                       shared_cloud_token='b' * 32)
+        for forwarded in (False, True):
+            tunnel = Tunnel(dict(options, forward_client_authorization=forwarded))
+            with patch('tunnel.time.monotonic', return_value=0) as clock, patch('tunnel.subprocess.Popen') as launch:
+                launch.side_effect = OSError('fixture unavailable')
+                delay = TUNNEL_INITIAL_RETRY_SECONDS
+                while True:
+                    before = launch.call_count
+                    tunnel.reconcile()
+                    self.assertEqual(launch.call_count, before + 1)
+                    clock.return_value += delay - 0.1
+                    tunnel.reconcile()
+                    self.assertEqual(launch.call_count, before + 1)
+                    clock.return_value += 0.1
+                    if delay == TUNNEL_MAX_RETRY_SECONDS:
+                        break
+                    delay = min(delay * 2, TUNNEL_MAX_RETRY_SECONDS)
+                child = Mock()
+                child.poll.return_value = None
+                launch.side_effect = None
+                launch.return_value = child
+                tunnel.reconcile()
+                self.assertEqual(tunnel.status(), 'Tunnel client running')
+                argv, = launch.call_args.args
+                arguments = launch.call_args.kwargs
+                self.assertEqual((arguments['user'], arguments['group']), (TUNNEL_UID, TUNNEL_UID))
+                self.assertEqual('--mcp.extra-headers' in argv, not forwarded)
+                self.assertEqual('MCP_UPSTREAM_AUTHORIZATION' in arguments['env'], not forwarded)
+                self.assertNotIn(options['shared_cloud_token'], ' '.join(argv))
+                clock.return_value += PROCESS_STABLE_SECONDS
+                tunnel.reconcile()
+                child.poll.return_value = 1
+                tunnel.reconcile()
+                self.assertEqual(tunnel.status(), 'Tunnel client restarting')
+                before = launch.call_count
+                clock.return_value += TUNNEL_INITIAL_RETRY_SECONDS
+                child.poll.return_value = None
+                tunnel.reconcile()
+                self.assertEqual(launch.call_count, before + 1)
+                tunnel.close()
+                child.terminate.assert_called_once()
+                child.wait.assert_called_once()
+
     def test_dead_media_child_cannot_stall_recovery_of_its_account(self):
         from accounts import Accounts
         from runtime_config import PROCESS_SHUTDOWN_SECONDS

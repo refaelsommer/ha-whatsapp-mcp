@@ -15,7 +15,7 @@ class Tunnel:
         tunnel_id = options.get('shared_tunnel_id', '')
         key = options.get('shared_tunnel_runtime_key', '')
         bearer = options.get('shared_cloud_token', '')
-        if (not re.fullmatch('tunnel_[a-z0-9]{32}', tunnel_id)
+        if (not isinstance(tunnel_id, str) or not re.fullmatch('tunnel_[a-z0-9]{32}', tunnel_id)
                 or not all(isinstance(v, str) and re.fullmatch('[!-~]{32,512}', v) for v in (key, bearer))
                 or key == bearer):
             raise ValueError('Invalid shared tunnel configuration')
@@ -36,27 +36,29 @@ class Tunnel:
 
     def reconcile(self):
         now = time.monotonic()
-        if self.process is not None:
-            if self.process.poll() is None:
-                if now - self.started >= PROCESS_STABLE_SECONDS:
-                    self.delay = TUNNEL_INITIAL_RETRY_SECONDS
+        if self.process is None:
+            if now < self.retry_at:
                 return
-            self.process = None
-            self.retry_at = now + self.delay
-            self.delay = min(TUNNEL_MAX_RETRY_SECONDS, self.delay * 2)
-        if now < self.retry_at:
+            try:
+                self.process = subprocess.Popen(self.argv, env=self.env, cwd='/tmp', user=TUNNEL_UID,
+                    group=TUNNEL_UID, extra_groups=[], umask=0o077, stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except OSError:
+                pass
+            else:
+                self.started = now
+                return
+        elif self.process.poll() is None:
+            if now - self.started >= PROCESS_STABLE_SECONDS:
+                self.delay = TUNNEL_INITIAL_RETRY_SECONDS
             return
-        try:
-            self.process = subprocess.Popen(self.argv, env=self.env, cwd='/tmp', user=TUNNEL_UID,
-                group=TUNNEL_UID, extra_groups=[], umask=0o077, stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            self.started = now
-        except OSError:
-            self.retry_at = now + self.delay
-            self.delay = min(TUNNEL_MAX_RETRY_SECONDS, self.delay * 2)
+        self.process = None
+        self.retry_at = now + self.delay
+        self.delay = min(TUNNEL_MAX_RETRY_SECONDS, self.delay * 2)
 
     def status(self):
-        return 'Tunnel client running' if self.process and self.process.poll() is None else 'Tunnel client restarting'
+        process = self.process
+        return 'Tunnel client running' if process is not None and process.poll() is None else 'Tunnel client restarting'
 
     def close(self):
         if self.process:

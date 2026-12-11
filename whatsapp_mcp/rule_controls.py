@@ -2,8 +2,7 @@
 import json
 from html import escape
 
-def hidden(name,value):
-    return f'<input type="hidden" name="{name}" value="{escape(str(value),quote=True)}">'
+from dashboard_controls import hidden_input as hidden
 
 def cells(items):
     return '<ol class="policy-cells">'+''.join(f'<li dir="auto">{escape(item)}</li>' for item in items)+'</ol>'

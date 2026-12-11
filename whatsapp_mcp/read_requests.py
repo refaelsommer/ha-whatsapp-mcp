@@ -2,6 +2,7 @@
 from contextlib import closing
 from datetime import datetime, timezone
 from html import escape
+from dashboard_controls import post_button
 import dashboard_views as views
 import secrets
 import time
@@ -127,9 +128,7 @@ def panel(server, selected=None, query="", tr=str, account_ref=None):
     for key,account,label,alias,start,end,expiry,quota,remaining,state,created in rows:
         if not views.matches(query, account,label,alias,'read',tr('Read recent messages')) or (selected and state != selected):
             continue
-        def button(action,title):
-            return (f'<form method="post" action="named-read-{action}"><input type="hidden" name="grant" value="{escape(key)}">'
-                    f'<input type="hidden" name="token" value="{escape(server.form_token)}"><button>{title}</button></form>')
+        fields = dict(grant=key, token=server.form_token)
         heading = (views.permission_heading(label,account,tr('Read recent messages'),'named-read-revoke',key,server.form_token,tr)
                    if state=='approved' else f'<h2>{escape(label)}</h2>')
         from chat_permissions import scope_button
@@ -139,8 +138,8 @@ def panel(server, selected=None, query="", tr=str, account_ref=None):
         blocks.append(f'<article class="panel">{heading}{views.event_time(created,tr)}<p>{escape(account)} · {escape(alias)}</p>'
             +(f'<p>History from {utc(start)} through {utc(end)}. Expires {utc(expiry)}.</p>' if state!='pending' else '')
             +(f'<p>{remaining} of {quota} messages available · {escape(state)}</p>' if state!='pending' else f'<p>{tr("Standing read access")}</p>')
-            +(button('approve-chat',tr('Approve this chat')) + wide_button if state=='pending' else '')
-            +(button('decline',tr('Decline')) if state=='pending' else '')+'</article>')
+            +(post_button('named-read-approve-chat', tr('Approve this chat'), fields) + wide_button if state=='pending' else '')
+            +(post_button('named-read-decline', tr('Decline'), fields) if state=='pending' else '')+'</article>')
     for key,account,label,lookback,quota in standing if selected != 'pending' else []:
         if not views.matches(query, account,label,'standing read',tr('Read recent messages')):
             continue

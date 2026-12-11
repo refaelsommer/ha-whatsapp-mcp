@@ -12,6 +12,8 @@ In this Python app, construct shared services once at startup and pass dependenc
 
 ## Verified member-directory behavior
 
+Permission requests, member approvals and bounded archive requests now share the same POST button and hidden-field rendering. The fixtures compared the bilingual lists and member popups at 320 and 1280 px, including pending and approved member operations.
+
 The account, bell and responder screens now load member approvals from the same directory repository. One SQLite statement reads a grant and the exact topic, rule and default-policy revisions used to build its row. Previously the approved list reopened the database for each row; a concurrent revoke could remove the grant before its second read and break rendering. Writes still check the current grant and revisions. Fixtures cover both legacy topics and flat rules. Baseline and branch list/popup screenshots were pixel-identical in English and Hebrew at 320 and 1280 px.
 
 ## Signal transport and static checks
@@ -77,6 +79,8 @@ At maintenance commit `e672243`, all 488 tracked Python files compiled and the s
 | Storage and domain services | Transcription cache extracted from the decoder; damaged entries load again via the normal authorized API. Whisper network client separated from decoding and storage. | Remaining permission and journal writes, outbox concurrency and worker-specific policies. Registry migration, staged restore, backup/history and chat snapshot reads have dedicated coverage |
 | Workers, candidates, operator scripts, legacy apps, clients | Tracked-file inventory, optional local client, private maintenance/observation decoder and packaging boundaries | Review remaining components; retain historical deployment and rollback contracts |
 | Documentation and tests | This review record and reference-project survey | Review remaining architecture documents, test helpers and CI workflows; record verified behavior by component |
+
+At commit `250b8e6`, the full local discovery suite again completed 1,285 tests with 88 platform skips, and 25 JavaScript tests passed. At `2f41cd5` the offline HA admin bridge passed on Linux amd64 and arm64. At `c3cf691` the offline hosted-catalog fixture exercised the two missing-evidence cases and the Linux worker and add-on packaging checks passed.
 
 The offline candidate workflow at commit `2ea5e1d` passed on Linux amd64 and arm64, including account and gateway builds and the PostgreSQL/SQLite reaction archive jobs.
 

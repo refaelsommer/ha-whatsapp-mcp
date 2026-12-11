@@ -1,12 +1,12 @@
 """Server-rendered ingress navigation, language preference and searchable Dot views."""
 from datetime import datetime, timezone
 from html import escape
-from dashboard_controls import search, segmented_links
+from dashboard_controls import hidden_input as field, hidden_inputs, post_button, search, segmented_links
 from http.cookies import SimpleCookie, CookieError
 from urllib.parse import parse_qs, urlencode
 from action_history import ActionHistoryViewModel
 from member_policy import FLAT
-from rule_controls import cells, editor, hidden as field, popup
+from rule_controls import cells, editor, popup
 
 def event_time(value, tr):
     try:
@@ -181,26 +181,25 @@ def authorized_rows(server, tr, ref=None, pending=True, inbox=False, root=False,
     for row in server.member_directory.list(ref, pending):
         if not matches(query,row.account_label,row.chat,row.person):
             continue
-        target = '' if root else '?inbox=1' if inbox else f'?account={row.account}&amp;view={"pending" if pending else "approved"}'
+        target = '' if root else '?inbox=1' if inbox else f'?account={row.account}&view={"pending" if pending else "approved"}'
         prefix = '' if inbox or root else '../'
         choices = [('confirm-invoker','Approve' if row.operation=='grant' else 'Confirm revocation'),
                    ('decline-invoker','Decline')] if pending else [('revoke-invoker','Revoke access')]
-        hidden = (f'<input type="hidden" name="grant" value="{escape(row.key,quote=True)}">'
-                  f'<input type="hidden" name="token" value="{escape(server.form_token,quote=True)}">')
+        grant_fields = dict(grant=row.key, token=server.form_token)
         forms = []
-        for route,title in choices:
-            fields = ''
-            if pending and row.operation=='grant' and route=='confirm-invoker':
-                fields = (f'<input type="hidden" name="revision" value="{row.topic_revision}">'
-                          + policy_fields(row.topics,tr))
-            forms.append(f'<form method="post" action="{prefix}{route}{target}">{hidden}{fields}'
-                         f'<button>{tr(title)}</button></form>')
+        for route, title in choices:
+            fields = grant_fields
+            policy_editor = ''
+            if pending and row.operation == 'grant' and route == 'confirm-invoker':
+                fields = dict(grant_fields, revision=row.topic_revision)
+                policy_editor = policy_fields(row.topics, tr)
+            forms.append(post_button(prefix + route + target, tr(title), fields, editor_html=policy_editor))
         context = tr('Group')+' · '+escape(row.chat) if row.jid.endswith('@g.us') else tr('Private chat')
         if pending:
             cards.append(f'<article class="panel"><strong dir="auto">{escape(row.person)}</strong>{event_time(row.created,tr) if inbox else ""}<p>{context} · {escape(row.account_label)}</p>'+''.join(forms)+'</article>')
             continue
         view=popup('view-'+row.key,tr('View rules'),f'<h4>{tr("Default Rules")}</h4>'+cells(row.defaults)+f'<h4>{tr("Allowed rules/topics")}</h4>'+cells(row.allowed),tr)
-        fields=hidden+field('topics',FLAT)+field('account',row.account)+field('revision',row.rule_revision)+field('topic_revision',row.topic_revision)
+        fields=hidden_inputs(grant_fields)+field('topics',FLAT)+field('account',row.account)+field('revision',row.rule_revision)+field('topic_revision',row.topic_revision)
         edit=popup('edit-'+row.key,tr('Edit rules'),f'<form method="post" action="{prefix}member-rules">'+fields+editor(row.allowed,tr)+f'<button>{tr("Save rules")}</button></form>'+''.join(forms),tr)
         cards.append(f'<article class="member-row"><div><strong dir="auto">{escape(row.person)}</strong><small>{context} · {escape(row.account_label)}</small></div><div class="member-actions">{view}{edit}</div></article>')
     return cards

@@ -6,6 +6,7 @@ import invocation_queue
 import secrets
 import legacy_permissions
 import read_requests
+from dashboard_controls import hidden_inputs, post_button
 import dashboard_views as views
 from urllib.parse import urlencode
 
@@ -77,7 +78,7 @@ def approve_all_for_request(accounts, key):
 
 
 def scope_button(tr, popup, label, account, text, action, fields, *, revoke=False):
-    hidden = ''.join(f'<input type="hidden" name="{name}" value="{escape(value,quote=True)}">' for name,value in fields.items())
+    hidden = hidden_inputs(fields)
     style = 'remove' if revoke else 'open'
     return (f'<button type="button" class="{style}" popovertarget="{popup}">{label}</button>'
             f'<div popover id="{popup}" role="dialog" aria-labelledby="{popup}-title">'
@@ -281,9 +282,8 @@ def panel(server, tr, selected='pending', base='?', query='', pending_only=False
                    'declined':[('reconsider','Review again')], 'revoked':[('reopen','Review again')]}[status]
         if operation=='send_text' and status=='approved':
             actions = [('upgrade','Grant Write permission'),*actions]
-        buttons = ''.join(f'<form method="post" action="chat-access-{action}"><input type="hidden" name="grant" value="{escape(key)}">'
-                          f'<input type="hidden" name="token" value="{escape(server.form_token)}"><button>{tr(title)}</button></form>'
-                          for action,title in actions)
+        fields = dict(grant=key, token=server.form_token)
+        buttons = ''.join(post_button('chat-access-' + action, tr(title), fields) for action, title in actions)
         if status == 'pending' and operation in ('read','write'):
             title = tr('Grant read access to all chats' if operation=='read' else 'Grant read and write access to all chats')
             buttons += scope_button(tr,'grant-wide-'+key,title,account,'Includes current and future chats in this account.',

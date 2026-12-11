@@ -1,7 +1,7 @@
 """Stateless, tool-free xAI calls for approved members. Never forward executor credentials."""
 import json
 from http.client import HTTPSConnection
-from member_review import MAX_MODEL_RESPONSE_BYTES, SYSTEM, confirmed_verdict
+from member_review import SYSTEM, confirmed_verdict, decode_model_json, read_model_response
 from member_policy import DEFAULTS
 
 
@@ -32,16 +32,13 @@ class GrokMember:
             response = conn.getresponse()
             if response.status != 200:
                 raise ValueError('Member model unavailable')
-            raw = response.read(MAX_MODEL_RESPONSE_BYTES + 1)
-            if len(raw)>MAX_MODEL_RESPONSE_BYTES:
-                raise ValueError('Oversized member model response')
             try:
-                choice = json.loads(raw)['choices'][0]
+                choice = read_model_response(response)['choices'][0]
                 message = choice['message']
                 if (choice['finish_reason'] != 'stop' or message['role'] != 'assistant'
                         or message.get('tool_calls') or not isinstance(message['content'], str)):
                     raise ValueError('Incomplete member model response')
-                return json.loads(message['content'])
+                return decode_model_json(message['content'])
             except (KeyError, IndexError, TypeError, RecursionError) as error:
                 raise ValueError('Invalid member model response') from error
         finally:

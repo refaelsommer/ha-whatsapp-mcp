@@ -227,6 +227,8 @@ An approved chat attachment or profile-picture read used to hold the database wr
 
 ## Member wake selection
 
+The optional model-based reviewers use the common bounded HTTP reader. A fixture returned valid approval JSON and then closed before its declared body length. Previously both model transports could accept it. The local and xAI review tests now check incomplete framing and duplicate verdict fields, with a normal complete response as the control. These fixtures exercise the model-review configurations only.
+
 A fixture reproduced a cross-account stall on the shared Dot route. The oldest pending member event belonged to an account without a Slack destination. Its repeated selection prevented a second, fully configured account from waking. Selection now takes the oldest eligible event among accounts with configured destinations. The original event becomes eligible when its own account is configured. The fixture verifies both wake references. Assignment, rule revision and membership checks remain in the selection transaction.
 
 Member admission now commits a source before the optional WhatsApp eyes reaction. A second account can write while that call is outstanding. The member publisher and rules reader both honor a bounded feedback deadline. A stalled worker can delay its own wake by up to one minute. A disposable fixture reproduced the original writer lock and verifies reaction timeout, duplicate new envelopes, concurrent grant revocation, and recovery after a stopped publisher and registry upgrade.

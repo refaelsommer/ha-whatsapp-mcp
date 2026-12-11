@@ -1,7 +1,7 @@
 """Server-rendered ingress navigation, language preference and searchable Dot views."""
 from datetime import datetime, timezone
 from html import escape
-from dashboard_controls import hidden_input as field, hidden_inputs, post_button, search, segmented_links
+from dashboard_controls import hidden_input as field, hidden_inputs, list_cell, post_button, search, segmented_links
 from http.cookies import SimpleCookie, CookieError
 from urllib.parse import parse_qs, urlencode
 from action_history import ActionHistoryViewModel
@@ -21,6 +21,7 @@ def event_time(value, tr):
 
 
 HE = {
+    'Connection details':'פרטי חיבור',
     'Messages':'הודעות',
     'Time unavailable':'זמן לא ידוע',
     'Approvals and bookings':'אישורים ופעולות שמורות','Stale bookings':'פעולות שמורות שלא הסתיימו',
@@ -161,9 +162,10 @@ def history(server, params, tr):
                                         params.get('q',''), tr)
     if not model.show_search:
         return f'<p>{tr(model.message)}</p>'
-    items = ''.join(f'<article class="account"><div><strong dir="auto">{escape(entry.name)}</strong>'
-                    f'<span class="ref">{escape(entry.key)}</span></div><span class="state">{escape(tr(entry.state))}</span>'
-                    f'<time dir="ltr">{escape(str(entry.stamp))}</time></article>' for entry in model.entries)
+    items = ''.join(list_cell(entry.name, details_html=f'<bdi class="ref">{escape(entry.key)}</bdi>',
+                              status_html=f'<span class="state">{escape(tr(entry.state))}</span>',
+                              actions_html=f'<time dir="ltr">{escape(str(entry.stamp))}</time>')
+                    for entry in model.entries)
     return (f'<section class="panel"><h2>{tr("Action history")}</h2><p>{tr("Recent changes to automation action state, newest first.")}</p>'
             + search('Search actions',params,tr) + (items or '<p>'+tr(model.message)+'</p>')+'</section>')
 
@@ -194,14 +196,15 @@ def authorized_rows(server, tr, ref=None, pending=True, inbox=False, root=False,
                 fields = dict(grant_fields, revision=row.topic_revision)
                 policy_editor = policy_fields(row.topics, tr)
             forms.append(post_button(prefix + route + target, tr(title), fields, editor_html=policy_editor))
-        context = tr('Group')+' · '+escape(row.chat) if row.jid.endswith('@g.us') else tr('Private chat')
+        context = tr('Group')+f' · <bdi>{escape(row.chat)}</bdi>' if row.jid.endswith('@g.us') else tr('Private chat')
         if pending:
             cards.append(f'<article class="panel"><strong dir="auto">{escape(row.person)}</strong>{event_time(row.created,tr) if inbox else ""}<p>{context} · {escape(row.account_label)}</p>'+''.join(forms)+'</article>')
             continue
-        view=popup('view-'+row.key,tr('View rules'),f'<h4>{tr("Default Rules")}</h4>'+cells(row.defaults)+f'<h4>{tr("Allowed rules/topics")}</h4>'+cells(row.allowed),tr)
+        view=popup('view-'+row.key,tr('View rules'),f'<h4>{tr("Default Rules")}</h4>'+cells(row.defaults)+f'<h4>{tr("Allowed rules/topics")}</h4>'+cells(row.allowed),tr,secondary=True)
         fields=hidden_inputs(grant_fields)+field('topics',FLAT)+field('account',row.account)+field('revision',row.rule_revision)+field('topic_revision',row.topic_revision)
         edit=popup('edit-'+row.key,tr('Edit rules'),f'<form method="post" action="{prefix}member-rules">'+fields+editor(row.allowed,tr)+f'<button>{tr("Save rules")}</button></form>'+''.join(forms),tr)
-        cards.append(f'<article class="member-row"><div><strong dir="auto">{escape(row.person)}</strong><small>{context} · {escape(row.account_label)}</small></div><div class="member-actions">{view}{edit}</div></article>')
+        cards.append(list_cell(row.person, details_html=f'<small>{context} · <bdi>{escape(row.account_label)}</bdi></small>',
+                               actions_html=view+edit))
     return cards
 
 

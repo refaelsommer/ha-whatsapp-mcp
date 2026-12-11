@@ -1,3 +1,7 @@
+## Unreleased
+
+Reorganize Accounts around the selected responder, account list and live queue counts. Use shared list cells, page headings and navigation across account and responder screens. Give queue reset a distinct destructive confirmation.
+
 ## 0.0.194
 
 Set the ready-reaction delay to 120 ms after the phone preview passed at 100 ms and regressed at 50 ms.

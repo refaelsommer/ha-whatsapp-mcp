@@ -2,6 +2,21 @@
 from html import escape
 
 
+def page_heading(title, *, home=False):
+    style = 'accounts-heading' if home else 'page-heading'
+    logo = '<img src="icon.png" alt="" width="48" height="48">' if home else ''
+    return (f'<header class="{style}">{logo}<h1>{escape(title)}</h1><!--page-controls--></header>'
+            + ('' if home else '<!--page-toolbar-->'))
+
+
+def list_cell(title, *, details_html='', status_html='', actions_html=''):
+    """A titled result with optional metadata, state and controls in reading order."""
+    body = f'<div class="cell-body"><strong><bdi>{escape(title)}</bdi></strong>{details_html}</div>'
+    status = f'<div class="cell-state">{status_html}</div>' if status_html else ''
+    actions = f'<div class="cell-actions">{actions_html}</div>' if actions_html else ''
+    return f'<article class="list-cell">{body}{status}{actions}</article>'
+
+
 def hidden_input(name, value):
     return f'<input type="hidden" name="{escape(name, quote=True)}" value="{escape(str(value), quote=True)}">'
 

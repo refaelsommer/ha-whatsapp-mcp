@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 
 from automation_library import KEY
 from backup_repository import BackupConflict, BackupUnavailable, STALE_CONFIRMATION
-from dashboard_controls import segmented_links
+from dashboard_controls import list_cell, segmented_links
 import dashboard_views as views
 
 CONFIRMATION_SECONDS = 5 * 60
@@ -40,10 +40,10 @@ def panel(server, params=None, tr=str, origin='dot'):
         health = (f'{row.pending} {tr("action(s) need reconciliation")}' if row.pending else
                   'Checkpoint saved' if row.checkpoint else 'Awaiting checkpoint')
         description = f'<p dir="auto">{escape(row.description)}</p>' if row.description else ''
-        items.append(f'<article class="account"><div><strong>{escape(row.name)}</strong>{description}'
-                     f'<span class="ref">{escape(row.key)} · {tr("Definition")} v{row.revision} · {tr("Checkpoint")} v{row.checkpoint}</span>'
-                     f'<span class="ref">{tr("Last change")}: {row.updated or tr("Date unavailable")}</span></div>'
-                     f'<span class="state">{tr(health)}</span><a href="backup-delete/{row.key}?origin={origin}">{tr("Review deletion")}</a></article>')
+        details = (f'{description}<span class="ref"><bdi>{escape(row.key)}</bdi> · {tr("Definition")} v{row.revision} · {tr("Checkpoint")} v{row.checkpoint}</span>'
+                   f'<span class="ref">{tr("Last change")}: {escape(str(row.updated or tr("Date unavailable")))}</span>')
+        items.append(list_cell(row.name, details_html=details, status_html=f'<span class="state">{tr(health)}</span>',
+                               actions_html=f'<a href="backup-delete/{row.key}?origin={origin}">{tr("Review deletion")}</a>'))
     return (f'<section class="panel"><h2>{tr(title)}</h2>'
             '<nav class="segments" aria-label="'+tr('Automation categories')+'">'+tabs+'</nav>' + views.search('Search automations',params,tr)
             + (''.join(items) or '<p>'+tr('No matches.' if counts[selected] else 'No backups in this category.')+'</p>') + '</section>')

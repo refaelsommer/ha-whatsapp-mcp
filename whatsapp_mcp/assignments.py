@@ -28,13 +28,17 @@ def changed(db):
     db.execute('UPDATE assignment_wakes SET revision=revision+1')
 
 
+def default_responder(db):
+    return (db.execute('SELECT mode FROM responder WHERE id=1').fetchone() or ('dot',))[0]
+
+
 def effective_owner(db,key,default):
     pin = db.execute('SELECT selection FROM automation_assignments WHERE key=?',(key,)).fetchone()
     return pin[0] if pin and pin[0] in ('dot','grok') else default
 
 
 def inventory(db,visible_routes=None):
-    default = (db.execute('SELECT mode FROM responder WHERE id=1').fetchone() or ('dot',))[0]
+    default = default_responder(db)
     current = dict(db.execute('SELECT ref,request_key FROM accounts WHERE ref NOT IN (SELECT ref FROM deleting)'))
     saved = {key:name for key,name,bindings in db.execute("SELECT key,json_extract(definition,'$.name'),bindings FROM dot_automations")
              if all(current.get(ref)==gen and (visible_routes is None or ref in visible_routes)
@@ -157,7 +161,7 @@ def notify(accounts,profiles,stop):
             with closing(accounts.connect()) as db:
                 db.execute('BEGIN')
                 pending = db.execute('SELECT w.bot,w.revision FROM assignment_wakes w JOIN assignment_sync s USING(bot) WHERE delivered<revision OR (revision>0 AND ack_revision<revision AND next_notice<=unixepoch())').fetchall()
-                mode = (db.execute('SELECT mode FROM responder WHERE id=1').fetchone() or ('dot',))[0]
+                mode = default_responder(db)
                 direct_owner = effective_owner(db,RESPONDER,mode)
             for bot,revision in pending:
                 try:

@@ -8,7 +8,7 @@ An assistant with standing Read or Write can retrieve observed emoji on messages
 
 Install this app for a dashboard with up to ten isolated WhatsApp accounts. Before starting an existing two-account installation, enable **Reserve existing accounts** in Configuration. This keeps the first two account references available for their original sessions. A new installation can leave this option off.
 
-Choose **Open Web UI**, enter a display name and select **＋ Add account**. Open WhatsApp on the test phone, choose **Linked devices → Link a device**, and scan that worker’s QR code. The account page refreshes while the worker starts, displays the current QR and confirms when the account is linked. Select **All accounts** to return to the dashboard. Each account keeps a separate database in the app’s persistent data volume.
+Choose **Open Web UI**. Under **Accounts**, expand **Add account**, enter a display name and select **Add account**. The form is already open on an empty installation. Open WhatsApp on the test phone, choose **Linked devices → Link a device**, and scan that worker’s QR code. The account page refreshes while the worker starts, displays the current QR and confirms when the account is linked. Select **All accounts** to return to the dashboard. Each account keeps a separate database in the app’s persistent data volume.
 
 Fresh accounts start read-only. Cloud access requires an account-specific policy and an explicit route through the shared tunnel. The migrated two-account installation serves both accounts through one plugin. Account tools use the prefix reported by `list_accounts`. Use `write_approved_chat` with operation `send_poll` for a poll in a Write-approved chat. Enter the question and options under `arguments`.
 
@@ -31,7 +31,7 @@ Enable **automation_library_enabled** to store portable automation definitions a
 
 ### Account permissions
 
-Open a linked account and select **Add permissions**. For each other account, choose **No access**, **Read**, or **Write**, then save that account’s row. Read describes information lookup. Write additionally describes sending and deleting as the selected account. Permissions apply in one direction and a newly linked account starts with no grants. Selecting No access revokes the stored grant. These preferences are staged for source-authenticated agent access. Saving a preference currently leaves live MCP permissions unchanged.
+Open a linked account and select **Chat permissions → Access to other accounts → Add permissions**. For each other account, choose **No access**, **Read**, or **Write**, then save that account’s row. Read describes information lookup. Write additionally describes sending and deleting as the selected account. Permissions apply in one direction and a newly linked account starts with no grants. Selecting No access revokes the stored grant. These preferences are staged for source-authenticated agent access. Saving a preference currently leaves live MCP permissions unchanged.
 
 ### Shared chat permissions
 

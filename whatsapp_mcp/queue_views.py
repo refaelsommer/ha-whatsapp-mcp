@@ -1,7 +1,7 @@
 """Render the queue list and its snapshot-bound confirmation forms."""
 from html import escape
 
-from dashboard_controls import hidden_inputs
+from dashboard_controls import hidden_inputs, list_cell
 
 
 def _confirmation(popup, heading, label, chat, explanation, action, fields, tr, *, danger=False):
@@ -31,8 +31,8 @@ def queue_list(cards, token, tr):
         buttons.append(_confirmation(f'reset-{seq}', f'reset-title-{seq}', tr('Reset queue'), card.chat_name,
             tr('Discard waiting requests and close outstanding invocations in this chat? This cannot be undone.'),
             'reset-queue', dict(token=token, through=seq), tr, danger=True))
-        rows.append(f'<li><div><strong><bdi>{escape(card.chat_name)}</bdi></strong>'
-                    f'<p>{escape(card.account_name)} · {escape(card.responder)}</p>'
-                    f'<p>{tr("Waiting")}: {card.waiting} · {tr("Started or awaiting reconciliation")}: '
-                    f'{card.total-card.waiting}</p></div>{"".join(buttons)}</li>')
-    return '<ul class="settings-list">' + ''.join(rows) + '</ul>' if rows else f'<p>{tr("No active queues.")}</p>'
+        details = (f'<small><bdi>{escape(card.account_name)}</bdi> · <bdi>{escape(card.responder)}</bdi></small>'
+                   f'<dl class="queue-counts"><div><dt>{tr("Waiting")}</dt><dd>{card.waiting}</dd></div>'
+                   f'<div><dt>{tr("Started or awaiting reconciliation")}</dt><dd>{card.total-card.waiting}</dd></div></dl>')
+        rows.append(list_cell(card.chat_name, details_html=details, actions_html=''.join(buttons)))
+    return ''.join(rows) if rows else f'<p>{tr("No active queues.")}</p>'

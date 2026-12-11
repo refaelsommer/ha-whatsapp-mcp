@@ -17,6 +17,7 @@ from backup_repository import BackupRepository
 from member_directory import MemberDirectory
 from action_history import ActionHistoryRepository
 from accounts import SLOTS
+from dashboard_controls import page_heading
 import account_overview
 import account_settings_views
 import member_picker
@@ -175,7 +176,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         if path == '/approvals':
             body = chat_permission_views.panel(self.server,tr,query=self.params.get('q',''),pending_only=True)
             return self.reply(200,f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-                              f'<title>{tr("Pending chat approvals")}</title>{THEME}<main class="chat-permissions"><h1>{tr("Pending chat approvals")}</h1>{body}</main></html>')
+                              f'<title>{tr("Pending chat approvals")}</title>{THEME}<main class="chat-permissions">{page_heading(tr("Pending chat approvals"))}{body}</main></html>')
         if path in ('/queues','/queue-list'):
             body = queue_views.queue_list(invocation_queue.queue_cards(self.server.accounts), self.server.form_token, tr)
             body += booking_review.panel(self.server,tr,queue_only=True)[1]
@@ -183,11 +184,11 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             if path == '/queue-list':
                 return self.reply(200,section)
             return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-                              f'<title>{tr("Queues")}</title>{THEME}<main class="account-detail queue-page"><h1>{tr("Queues")}</h1>{section}</main></html>')
+                              f'<title>{tr("Queues")}</title>{THEME}<main class="account-detail queue-page">{page_heading(tr("Queues"))}{section}</main></html>')
         if path == '/settings':
             return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                 f'<title>{tr("Settings")} · WhatsApp MCP</title>{THEME}<main class="chat-permissions">'
-                f'<h1>{tr("Settings")}</h1>{responder.panel(self.server,tr).replace("<details ", "<details open ",1) if "responder=open" in self.path else responder.panel(self.server,tr)}{assignments.panel(self.server,tr).replace("<details ", "<details open ",1) if "assignments=open" in self.path else assignments.panel(self.server,tr)}</main></html>')
+                f'{page_heading(tr("Settings"))}{responder.panel(self.server,tr).replace("<details ", "<details open ",1) if "responder=open" in self.path else responder.panel(self.server,tr)}{assignments.panel(self.server,tr).replace("<details ", "<details open ",1) if "assignments=open" in self.path else assignments.panel(self.server,tr)}</main></html>')
         if path in ('/dot','/grok'):
             grok = path == '/grok'
             name = 'GrokBot' if grok else 'Dot'
@@ -221,10 +222,12 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 metrics.extend([('Shared tunnel',self.server.tunnel.status() if self.server.tunnel else 'Disabled'),
                                 ('Shared plugin','Configured' if self.server.catalog else 'Disabled')])
             metrics.append(('Automation library','Configured' if getattr(self.server,'library',None) else 'Disabled'))
-            connection = '<dl class="metrics responder-metrics">'+''.join(f'<div><dt>{tr(label)}</dt><dd>{tr(value)}</dd></div>'
-                                                   for label,value in metrics)+'</dl>'
+            connection = (f'<details class="connection-details"><summary>{tr("Connection details")}</summary>'
+                          '<dl class="metrics responder-metrics">' + ''.join(
+                              f'<div><dt>{tr(label)}</dt><dd>{tr(value)}</dd></div>' for label,value in metrics)
+                          + '</dl></details>')
             return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-                              f'<title>{name} · WhatsApp MCP</title>{THEME}<main class="dot-dashboard"><h1>{name}</h1>'
+                              f'<title>{name} · WhatsApp MCP</title>{THEME}<main class="dot-dashboard">{page_heading(name)}'
                               f'{connection}<nav class="segments">{navigation}</nav>{body}</main></html>')
         if path == '/':
             overview = account_overview.AccountOverview.load(
@@ -261,9 +264,6 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 content = f'<p>{tr("WhatsApp has ended the pairing session.")}</p>'
             else:
                 content = f'<p>{tr("Waiting for WhatsApp. This page checks again automatically.")}</p>'
-            if state == 'Logged in':
-                targets = self.server.accounts.permission_targets(ref, generation)
-                content += account_settings_views.permissions_panel(ref, name, targets, self.server.form_token, tr)
             lists = getattr(self.server, 'signal_lists', None)
             choices = {'names':'Invocation Names','reactions':'Invocation reactions','chats':'Verified WhatsApp chat IDs'} if lists and ref in lists.base else {}
             choices['permissions'] = 'Chat permissions'
@@ -271,17 +271,17 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             selected = self.params.get('list')
             if selected not in choices:
                 selected = next(iter(choices))
-            tabs = ''.join(f'<a aria-current="{str(k == selected).lower()}" href="?list={k}">{tr(v)}</a>' for k,v in choices.items())
+            tabs = views.segmented_links((f'?list={key}', tr(label), key == selected)
+                                         for key,label in choices.items())
             content += f'<nav class="segments account-tabs" aria-label="{tr("Settings")}">{tabs}</nav>'
             if selected == 'users':
                 pending = self.params.get('view','pending') != 'approved'
-                nav = ''.join(f'<a aria-current="{str(active).lower()}" href="?list=users&amp;view={view}">{tr(title)}</a>'
-                              for view,title,active in [('pending','Pending',pending),('approved','Approved',not pending)])
+                nav = views.segmented_links((f'?list=users&view={view}', tr(title), active)
+                                            for view,title,active in [('pending','Pending',pending),('approved','Approved',not pending)])
                 cards = views.authorized_rows(self.server,tr,ref,pending)
                 with closing(self.server.accounts.connect()) as db:
                     from assignments import RESPONDER, effective_owner
-                    default, = db.execute('SELECT mode FROM responder WHERE id=1').fetchone() or ('dot',)
-                    owner = effective_owner(db,RESPONDER,default)
+                    owner = effective_owner(db,RESPONDER,assignments.default_responder(db))
                 status = ''
                 if owner not in self.server.member_wake_bots:
                     notice = tr('Member replies are awaiting a dedicated responder connection.')
@@ -290,6 +290,9 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                     status = f'<p class="note" role="status">{tr("Free-text member replies are awaiting policy review setup.")}</p>'
                 content += f'<section class="panel"><h2>{tr("Authorized Users")}</h2>{status}{member_picker.picker(self.server,ref,self.params,tr)}<nav class="segments">{nav}</nav>'+(''.join(cards) or f'<p>{tr("No matches.")}</p>')+'</section>'
             elif selected == 'permissions':
+                if state == 'Logged in':
+                    targets = self.server.accounts.permission_targets(ref, generation)
+                    content += account_settings_views.permissions_panel(ref, name, targets, self.server.form_token, tr)
                 content += chat_permission_views.account_controls(self.server, ref, name, generation, tr)
                 content += chat_permission_views.panel(self.server,tr,self.params.get('view'),'?list=permissions&amp;',self.params.get('q',''),account_ref=ref)
             else:
@@ -304,7 +307,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">{refresh}
 <title>{escape(name)} · WhatsApp accounts</title>{THEME}<main class="account-detail">
-<h1>{escape(name)}</h1><p class="ref">{ref} · {tr(state)}</p>{content}</main></html>''')
+{page_heading(name)}<p class="ref">{ref} · {tr(state)}</p>{content}</main></html>''')
         prefix = '/pair/'
         ref = path[len(prefix):] if path.startswith(prefix) else None
         if ref not in SLOTS or ref not in dict(self.server.accounts.list()):
@@ -527,7 +530,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                                                         form['target'][0], form['role'][0])
                 except ValueError:
                     return self.reply(409, 'Account or role changed. Reload the dashboard.')
-                return self.redirect('../../setup/' + parts[2])
+                return self.redirect(f'../../setup/{parts[2]}?list=permissions')
             if backup:
                 return backup_dashboard.deletion(self,self.path.removeprefix('/backup-delete/'),form,THEME,'grok' if origin=='grok' else 'dot')
             if signals:

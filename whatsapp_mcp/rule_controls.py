@@ -17,7 +17,8 @@ def editor(items,tr):
             + hidden('rules',json.dumps(items,ensure_ascii=False))
             + '<div data-items>'+''.join(cell(v) for v in items)+'</div></section>')
 
-def popup(key,title,body,tr):
-    return (f'<button type="button" data-popup="{key}">{escape(title)}</button>'
+def popup(key,title,body,tr, *, secondary=False):
+    style = ' class="secondary"' if secondary else ''
+    return (f'<button{style} type="button" data-popup="{key}">{escape(title)}</button>'
             f'<dialog class="member-dialog rule-dialog" id="{key}" aria-labelledby="{key}-title">'
             f'<header><h3 id="{key}-title">{escape(title)}</h3><button type="button" data-dismiss>{tr("Close")}</button></header>{body}</dialog>')

@@ -30,8 +30,8 @@ def lane_key(responder, account, generation, chat):
 
 
 def grok_enabled(db):
-    from assignments import effective_owner, RESPONDER
-    mode = (db.execute('SELECT mode FROM responder WHERE id=1').fetchone() or ('dot',))[0]
+    from assignments import default_responder, effective_owner, RESPONDER
+    mode = default_responder(db)
     return effective_owner(db,RESPONDER,mode)=='grok'
 
 

@@ -10,7 +10,7 @@ WhatsApp reactions on existing messages are available on standing chat reads. As
 
 One Home Assistant app manages up to ten isolated WhatsApp accounts. The two migrated accounts share one tunnel. Dot independently discovered both account catalogs through one plugin. The [dashboard migration plan](docs/multi-account.md) records cutover and remaining acceptance checks.
 
-Open **WhatsApp MCP → Open Web UI → Dot** for connection details, automation action history and searchable backups. The dashboard remembers English or Hebrew in the current browser. [Dashboard guide](docs/multi-account.md#dot-screen)
+Open **WhatsApp MCP → Open Web UI** to see your accounts and default responder. Select **Dot** or **GrokBot** for connection details, action history and searchable backups. The dashboard remembers English or Hebrew in the current browser. [Dashboard guide](docs/multi-account.md#dot-screen)
 
 Fresh Grok install or migration: [setup sequence, live findings and backup verification](docs/grok-bot-install.md#start-here-on-a-new-grok-account).
 

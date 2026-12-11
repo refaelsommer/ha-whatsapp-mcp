@@ -46,11 +46,11 @@ def render(data, path, params, lang, tr, interactive, script_nonce):
 
         data = REVOKE_ACTION.sub(retain_filter, data)
     controls = views.controls(path, params, lang)
-    if route:
+    if '<!--page-controls-->' in data:
+        data = data.replace('<!--page-controls-->', controls, 1)
+    else:
         main = data.index('>', data.index('<main')) + 1
         data = data[:main] + controls + data[main:]
-    else:
-        data = data.replace('</header>', controls + '</header>', 1)
     if not interactive or route not in INTERACTIVE_PAGES:
         return data, script_nonce
 
@@ -68,10 +68,7 @@ def render(data, path, params, lang, tr, interactive, script_nonce):
         scripts.append(views.RESPONDER_FORM)
 
     actions = toolbar(route, params, tr)
-    if route:
-        data = data.replace('</nav>', '</nav>' + actions, 1)
-    else:
-        data = data.replace('<!--accounts-refresh-->', actions, 1)
+    data = data.replace('<!--page-toolbar-->', actions, 1)
     footer = ''.join(f'<script nonce="{script_nonce}">{script}</script>' for script in scripts)
     footer += views.list_navigation(route, params, script_nonce)
     return data.replace('</main>', footer + '</main>', 1), script_nonce

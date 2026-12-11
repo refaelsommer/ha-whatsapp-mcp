@@ -4,6 +4,16 @@
 
 The baseline is release 0.0.194 at commit 7c99539. The initial inventory contains 699 tracked files, including 69 entries in the production app directory, 235 in tests, 154 in candidates, 119 in operator scripts, and 50 across the three legacy app directories. Inventory counts do not imply manual review.
 
+## Dashboard design and usability
+
+The active maintenance goal includes a product-design review of the dashboard, shared controls and list cells, and rendered English/Hebrew checks on desktop and phone. The review covers navigation, responder selection, account setup, permissions, approvals, queues, backups and administrative confirmations.
+
+The branch replaces the three status tiles on Accounts with the configured default on the responder link, slot count beside Accounts, and a compact tunnel status. Account setup is expanded on an empty installation. Existing installations can open Add account below their list. Secondary pages share a heading and navigation layout. Dot and Grok have the same tab order and a disclosure for connection details.
+
+Accounts, history, backups, approved members and queues use the same titled cell with optional metadata, state and actions. Search, segmented links, form fields, borders and direction-aware spacing are shared. Reset queue now has distinct destructive styling. The queue list obtains counts and the eligible resend target in one database snapshot. The action still validates the selected event and version on submission.
+
+Acceptance uses disposable data: the seven main views at 320 and 1280 CSS pixels in English and Hebrew, including mixed-direction names, queue counters, the member rule viewer, assignment selector and reset confirmation. The design reviewer inspected the first render. At 320 px, the account badge fragmented and the assignment selector clipped its selected label. Stacking the account actions and assignment rows corrected both issues in the second render. The full seven-view matrix passed again. Cross-account access is now in the Chat permissions tab. Production installation and physical-device acceptance are separate from these browser checks.
+
 ## Design decisions
 
 DishApp's Flutter MVVM guide assigns presentation state to view models and persistent entity ownership to repositories. Its contributor guide requires shared controls and a separate network layer. SimplyInfra's mobile guide wires shared services through ServicesProvider, routes network calls through transport services, and treats damaged optional caches as misses. OpenWeb's iOS demo contributor guide groups tuning values by feature, factors independent functions and verifies bug hypotheses before changing behavior.

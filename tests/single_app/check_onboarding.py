@@ -40,6 +40,8 @@ with tempfile.TemporaryDirectory() as tmp:
         assert status == 200 and 'Add account' in page and headers['Cache-Control'] == 'no-store'
         status, headers, body = request('HEAD', '/?first=open')
         assert status == 200 and int(headers['Content-Length']) > 0 and body == ''
+        assert '<bdi>Dot</bdi><small>Default responder</small>' in page
+        assert '<details class="add-account" open>' in page
         fields = dict(re.findall(r'type="hidden" name="([^"]+)" value="([^"]+)"', page))
         assert '<textarea name="display_label"' in page and 'autocomplete="off"' in page
         form = urlencode(dict(fields, display_label='Test & phone'))
@@ -156,6 +158,9 @@ with tempfile.TemporaryDirectory() as tmp:
             slack.assert_called_once()
             assert configure(mode='grok')==303
         assert settings(Accounts(Path(tmp)))[0] == 'grok'
+        home = request('GET','/?home=1')[2]
+        assert '<bdi>GrokBot</bdi><small>Default responder</small>' in home
+        assert '<details class="add-account">' in home and 'Bearer fixture' not in home
         with patch('responder.HTTPSConnection') as connect:
             conn = connect.return_value
             conn.getresponse.return_value.status = 200

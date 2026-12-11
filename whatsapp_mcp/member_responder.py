@@ -6,7 +6,7 @@ import hmac
 import secrets
 import re
 
-from assignments import RESPONDER, effective_owner
+from assignments import RESPONDER, default_responder, effective_owner
 from invocation_provider import InvocationProvider, mark_reply_ready
 
 REF = {'type':'string','pattern':'^[a-f0-9]{32}$'}
@@ -46,7 +46,7 @@ class MemberResponder:
         return [RULES, CONTEXT, FINISH]
 
     def lookup(self, db, event_ref):
-        default = (db.execute('SELECT mode FROM responder WHERE id=1').fetchone() or ('dot',))[0]
+        default = default_responder(db)
         if effective_owner(db,RESPONDER,default) != self.bot:
             raise ValueError('Member invocation unavailable')
         row = db.execute("""SELECT t.topics,t.revision,coalesce(r.rules,'[]'),coalesce(r.revision,0),i.chat,p.participant_name,p.group_name

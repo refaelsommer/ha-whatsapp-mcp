@@ -31,6 +31,8 @@ account's token, aliases or approvals.
 
 For an inventory of available account and chat discovery operations and the planned permission queries, see [Agent discovery](agent-discovery.md).
 
+In the redesigned dashboard, Accounts labels the default responder. Open **Dot → Connection details** to inspect the shared tunnel and plugin configuration. Effective ownership of an individual routine is shown in **Settings → Automation assignments**.
+
 **Before enabling Dot’s Slack responder**, complete the [capability review and responder readiness check](agent-discovery.md#before-taking-over-as-responder). Match the live tools to the saved routine and verify its HA backup.
 
 Load the relevant [account-local alias dictionary](agent-discovery.md#account-local-chat-alias-backups) for user-language chat names. Exclude these reference records when restoring executable routines.

@@ -18,6 +18,12 @@ The account, bell and responder screens now load member approvals from the same 
 
 A static pass over all tracked Python files checked undefined and shadowed names, duplicate keys, illegal control flow and exception-masking returns. Review of a flagged duplicate import in the native signal loop identified two retry-path defects: an empty optional account label produced an invalid marker, and an invalid label could advance a queued wake and stop the publisher. The initial and queued paths now use the same marker formatter; invalid labels skip invocation polling. A disposable-socket regression exercises omitted, invalid and valid labels. Slack HTTP posting is isolated from the durable publisher and account watch registry. This scan supplements the component-by-component review.
 
+## Operator distribution and local clients
+
+The maintenance client, server, participant config and account observation protocol share one UTF-8 JSON decoder. Each caller still owns its body size, schema and error handling. The decoder rejects duplicate fields at any depth and invalid JSON constants. Both account candidate builders and the gateway builder now use one manifest for shared observation modules. The operator ZIP discovers its dependencies at build time. Local validation covered the packaged operator, both account candidates, the gateway and the four protocol entry points.
+
+The optional local media client and its guide were reviewed together. Its 16 MiB legacy inline limit belongs to that adapter. The current hosted connector uses a separate transport limit. The four existing client tests passed. Production, offline candidate and rollback add-ons have independent Docker build contexts and version histories. Identical copies of Drive and legacy notifier modules in those contexts cannot be replaced by imports from a sibling checkout.
+
 ## Review coverage
 
 | Area | Completed in branch | Remaining |

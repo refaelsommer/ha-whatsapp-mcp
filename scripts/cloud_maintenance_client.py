@@ -14,15 +14,8 @@ import stat
 import threading
 import time
 
+from cloud_protocol_json import decode_protocol_json
 from cloud_maintenance_gate import MaintenanceError, MaintenanceGate, _id
-
-
-def _pairs(items):
-    result={}
-    for key,value in items:
-        if key in result:raise ValueError()
-        result[key]=value
-    return result
 
 
 class MaintenanceClient:
@@ -75,8 +68,7 @@ class MaintenanceClient:
                     or values('content-encoding') not in ([],['identity'])):raise ValueError()
             raw=response.read(4097)
             if len(raw)!=int(lengths[0]) or time.monotonic()>=deadline:raise ValueError()
-            result=json.loads(raw.decode('utf-8'),object_pairs_hook=_pairs,
-                parse_constant=lambda _:(_ for _ in ()).throw(ValueError()))
+            result=decode_protocol_json(raw)
             if (type(result) is not dict or set(result)!={'result'} or type(result['result']) is not dict
                     or set(result['result'])!={result_key} or result['result'][result_key] is not True):raise ValueError()
         except Exception:

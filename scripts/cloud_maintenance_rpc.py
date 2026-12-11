@@ -17,6 +17,7 @@ import socketserver
 import stat
 import threading
 
+from cloud_protocol_json import decode_protocol_json
 from cloud_maintenance_gate import MaintenanceError, MaintenanceGate, _id
 
 
@@ -58,14 +59,6 @@ class ParticipantRPC:
         return {'outcome_recorded':True}
 
 
-def _pairs(items):
-    result={}
-    for key,value in items:
-        if key in result:raise ValueError()
-        result[key]=value
-    return result
-
-
 class _Server(socketserver.UnixStreamServer):
     allow_reuse_address=False
     def handle_error(self,*args):pass
@@ -94,7 +87,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             if not 0<size<=4096:return self.respond(413,{'error':'Maintenance request denied'})
             raw=self.rfile.read(size)
             if len(raw)!=size or self.path!='/participant' or len(auth)!=1 or not auth[0].startswith('Bearer '):raise ValueError()
-            value=json.loads(raw.decode('utf-8'),object_pairs_hook=_pairs,parse_constant=lambda _:(_ for _ in ()).throw(ValueError()))
+            value=decode_protocol_json(raw)
             result=self.server.rpc.call(auth[0][7:],value)
             self.respond(200,{'result':result})
         except (ValueError,TypeError,RecursionError):self.respond(400,{'error':'Maintenance request denied'})

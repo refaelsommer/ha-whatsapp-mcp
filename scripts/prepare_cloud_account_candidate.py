@@ -9,6 +9,33 @@ import re
 import shutil
 
 
+OBSERVATION_SCRIPTS = (
+    'cloud_protocol_json.py',
+    'cloud_maintenance_gate.py',
+    'cloud_maintenance_client.py',
+    'cloud_maintenance_config.py',
+    'cloud_maintenance_rpc.py',
+    'cloud_maintenance_controller.py',
+    'cloud_maintenance_provision.py',
+    'cloud_maintenance_status.py',
+    'cloud_maintenance_status_config.py',
+    'cloud_standby_request.py',
+    'cloud_standby_transport.py',
+    'cloud_standby_service.py',
+    'cloud_standby_authorization.py',
+    'cloud_standby_callback_config.py',
+    'cloud_observation_provision.py',
+    'cloud_account_observation.py',
+    'cloud_observation_server.py',
+    'cloud_observation_transport.py',
+    'cloud_observation_service.py',
+    'cloud_observation_startup.py',
+    'cloud_account_state_reader.py',
+    'cloud_protected_inventory.py',
+    'cloud_protected_files.py',
+)
+
+
 def replace_once(text, old, new):
     if text.count(old) != 1:
         raise ValueError('Candidate source anchor changed; review integration')
@@ -168,13 +195,9 @@ def prepare(repo, output, account, revision, *, reactions=False):
         shutil.copy(path, media_dir / path.name)
     for name in ('managed_runtime.py', 'private_child.py', 'invocation_supervisor.py', 'invocation_daemon.py', 'invocation_registry.py', 'invocation_queue.py', 'invocation_dispatch.py', 'invocation_lifecycle.py', 'maintenance_daemon.py', 'maintenance_supervisor.py'):
         shutil.copy(repo / 'candidates' / name, media_dir / name)
-    for name in ('cloud_maintenance_gate.py', 'cloud_maintenance_client.py', 'cloud_maintenance_config.py',
-                 'cloud_maintenance_rpc.py', 'cloud_maintenance_controller.py', 'cloud_maintenance_provision.py',
-                 'cloud_maintenance_status.py', 'cloud_maintenance_status_config.py',
-                 'cloud_parent_resume.py', 'cloud_resume_transport.py', 'cloud_resume_authorization.py',
-                 'cloud_standby_request.py', 'cloud_standby_transport.py', 'cloud_standby_service.py', 'cloud_standby_authorization.py', 'cloud_standby_callback_config.py', 'cloud_observation_provision.py', 'cloud_account_observation.py', 'cloud_observation_server.py', 'cloud_observation_transport.py',
-                 'cloud_observation_service.py', 'cloud_observation_startup.py', 'cloud_backend_health_startup.py', 'cloud_account_state_reader.py',
-                 'cloud_protected_inventory.py', 'cloud_protected_files.py'):
+    for name in OBSERVATION_SCRIPTS + (
+            'cloud_parent_resume.py', 'cloud_resume_transport.py',
+            'cloud_resume_authorization.py', 'cloud_backend_health_startup.py'):
         shutil.copy(repo / 'scripts' / name, media_dir / name)
     for name in RECOVERY_SCRIPTS:
         shutil.copy(repo / 'scripts' / name, media_dir / name)

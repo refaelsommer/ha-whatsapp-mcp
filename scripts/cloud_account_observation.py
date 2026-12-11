@@ -11,6 +11,8 @@ import re
 import secrets
 import time
 
+from cloud_protocol_json import decode_protocol_json
+
 ROLES=('person-a','person-b','gateway')
 
 
@@ -26,18 +28,9 @@ def _token(value):
     return type(value) is str and re.fullmatch(r'[\x21-\x7e]{32,256}',value) is not None
 
 
-def _pairs(items):
-    result={}
-    for key,value in items:
-        if key in result:raise ValueError()
-        result[key]=value
-    return result
-
-
 def _decode(raw):
     if type(raw) is not bytes or not 0<len(raw)<=16384:raise ValueError()
-    return json.loads(raw.decode('utf-8'),object_pairs_hook=_pairs,
-        parse_constant=lambda _:(_ for _ in ()).throw(ValueError()))
+    return decode_protocol_json(raw)
 
 
 def _maintenance(state):

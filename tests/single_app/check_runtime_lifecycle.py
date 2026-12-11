@@ -6,7 +6,7 @@ import sqlite3
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-from threading import Event
+from threading import Event, Thread
 from types import SimpleNamespace
 from unittest import TestCase, main
 from unittest.mock import Mock, patch
@@ -18,12 +18,14 @@ from services_provider import ServicesProvider
 
 
 class RuntimeTests(TestCase):
-    def run_fixture(self, options, *, failure=None):
+    def run_fixture(self, options, *, failure=None, hosted=False):
         with ExitStack() as stack:
             root = Path(stack.enter_context(TemporaryDirectory()))
             storage = root / 'workers'
             stop = Event()
             services = ServicesProvider.create(root, storage, options)
+            if hosted:
+                (root / 'grok-runtime.sha256').write_text('f'*64)
             sockets = []
             run_dashboard = run.Dashboard
             for name in ('Dashboard', 'CloudServer'):
@@ -40,6 +42,7 @@ class RuntimeTests(TestCase):
             stack.enter_context(patch.object(run, 'configured_catalog',
                 return_value=SimpleNamespace(endpoints={}, invocation_providers={})))
             stack.enter_context(patch('drive_admin.listen'))
+            threads = stack.enter_context(patch('runtime_lifecycle.Thread', wraps=Thread))
             stack.enter_context(patch.object(services.workers, 'reconcile', side_effect=stop.set))
             stack.enter_context(patch.object(run, 'POLICY_REFRESH_SECONDS', 0))
             refresh = stack.enter_context(patch.object(run, 'refresh_write_routes',
@@ -53,6 +56,17 @@ class RuntimeTests(TestCase):
             self.assertTrue(stop.is_set())
             self.assertEqual(len(sockets), 2)
             self.assertTrue(all(sock.fileno() == -1 for sock in sockets))
+            if failure:
+                threads.assert_not_called()
+            if hosted:
+                with closing(services.accounts.connect()) as db:
+                    installed = db.execute("SELECT count(*) FROM sqlite_master WHERE name='member_routing_migrations'").fetchone()[0]
+                    self.assertEqual(installed, int(not failure))
+                if not failure:
+                    targets = [call.kwargs['target'].__name__ for call in threads.call_args_list
+                               if hasattr(call.kwargs['target'], '__name__')]
+                    self.assertIn('notify', targets)
+                    self.assertIn('publish', targets)
             return refresh.call_count
 
     def test_interrupted_legacy_registry_upgrade_rolls_back_and_can_be_reopened(self):
@@ -194,6 +208,15 @@ class RuntimeTests(TestCase):
         self.assertEqual(self.run_fixture(dict(shared_cloud_enabled=True, shared_cloud_routes='[]',
             shared_cloud_token='x'*32, grok_discovery_token='y'*32),
             failure='Grok discovery requires the shared catalog and library'), 0)
+
+    def test_late_credential_error_never_activates_configured_monitors(self):
+        self.assertEqual(self.run_fixture(dict(shared_cloud_enabled=True, shared_cloud_routes='[]',
+            automation_library_enabled=True, shared_cloud_token='x'*32, grok_discovery_token='x'*32),
+            failure='Grok discovery requires an independent credential', hosted=True), 0)
+
+    def test_valid_configuration_starts_member_routing_and_assignment_monitor(self):
+        self.assertEqual(self.run_fixture(dict(shared_cloud_enabled=True, shared_cloud_routes='[]',
+            automation_library_enabled=True, shared_cloud_token='x'*32), hosted=True), 1)
 
     def test_transient_refresh_error_allows_worker_poll_and_shutdown(self):
         self.assertEqual(self.run_fixture(dict(shared_cloud_enabled=True, shared_cloud_routes='[]',

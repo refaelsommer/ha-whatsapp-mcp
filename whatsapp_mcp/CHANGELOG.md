@@ -1,5 +1,7 @@
 ## Unreleased
 
+Validate optional listener configuration before activating delivery monitors and the one-time member-routing cutover.
+
 Assignment notices pick up intervening switches before contacting the next responder and skip a revision the responder already acknowledged.
 
 Settings detects a responder or assignment change made in another tab before switching responders or revoking a webhook. Review the refreshed selection and assignments before saving again.

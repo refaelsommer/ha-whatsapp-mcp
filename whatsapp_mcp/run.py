@@ -70,6 +70,25 @@ def main():
         run_services(root, storage, options, services, lifecycle)
 
 
+def start_cloud_monitors(lifecycle, services, catalog, member_wakes, shared_members, local_grok, hosted):
+    from assignments import notify
+    from invocation_outbox import consume
+    from member_wakes import publish
+    from scoped_progress import BEGIN, SYNC, poll_notices
+
+    accounts, profiles, stop = services.accounts, services.profiles, lifecycle.stop
+    if catalog.library:
+        for ref in catalog.endpoints:
+            if ref in profiles and catalog.name(ref,'invocation_finish_status') in catalog.routes:
+                lifecycle.monitor(consume, accounts, catalog, ref, profiles[ref]['token'], stop)
+        lifecycle.monitor(notify, accounts, profiles, stop)
+    if shared_members or local_grok:
+        lifecycle.monitor(publish, accounts, member_wakes, stop, shared_members, local_grok, hosted)
+    for endpoint in catalog.endpoints.values():
+        if {BEGIN, SYNC} <= endpoint.allowed_tools:
+            lifecycle.monitor(poll_notices, accounts, endpoint, stop)
+
+
 def run_services(root, storage, options, services, lifecycle):
     stop = lifecycle.stop
     accounts, profiles = services.accounts, services.profiles
@@ -95,13 +114,6 @@ def run_services(root, storage, options, services, lifecycle):
                     post_policy=json.loads(options.get('scheduled_post_changes', '{}')))
             catalog = configured_catalog(routes, profiles, workers.approvals, library, lists, workers.source_handlers, workers)
             workers.member_providers = catalog.invocation_providers
-            if library:
-                from invocation_outbox import consume
-                for ref in catalog.endpoints:
-                    if ref in profiles and catalog.name(ref,'invocation_finish_status') in catalog.routes:
-                        lifecycle.monitor(consume, accounts, catalog, ref, profiles[ref]['token'], stop)
-                from assignments import notify
-                lifecycle.monitor(notify, accounts, profiles, stop)
             server.library = catalog.library = library
             workers.bound_routes = set(catalog.endpoints)
             workers.reaction_observers = {route['ref'] for route in routes if 'url' not in route
@@ -129,7 +141,7 @@ def run_services(root, storage, options, services, lifecycle):
                            if p.exists()]
         bind_member_credentials(cloud,accounts,member_credentials,partial(archive,server),review_answer,
                                 forbidden=forbidden,verifier_hashes=verifier_hashes)
-        from member_wakes import configure as configure_member_wakes, publish as publish_member_wakes
+        from member_wakes import configure as configure_member_wakes
         personal_hooks = [p.get('signal',{}).get('webhook') for p in profiles.values()]
         member_wakes = configure_member_wakes(json.loads(options.get('member_wake_routes','{}')),
                                               member_credentials,personal_hooks)
@@ -138,8 +150,6 @@ def run_services(root, storage, options, services, lifecycle):
         hosted = None
         dedicated_grok = 'grok' in member_credentials or (options.get('member_xai_key') and options.get('member_xai_model'))
         if (root/'grok-runtime.sha256').exists() and (options.get('member_grok_webhook_grant') or not dedicated_grok):
-            from member_wakes import start_dashboard_routing
-            start_dashboard_routing(accounts,options.get('member_grok_webhook_grant'),options.get('member_grok_webhook_event'))
             from member_responder import MemberResponder
             # In hosted mode the bot judges answer scope; HA still fences source and destination.
             hosted = MemberResponder(accounts,'grok',catalog,partial(archive,server),lambda policy,source,text: True)
@@ -153,13 +163,6 @@ def run_services(root, storage, options, services, lifecycle):
             local_grok = partial(model.run,executor)
         server.member_wake_bots = frozenset(shared_members) | ({'grok'} if local_grok else set())
         server.member_review_configured = review_answer is not None or local_grok is not None or hosted is not None
-        if shared_members or local_grok:
-            lifecycle.monitor(publish_member_wakes, accounts, member_wakes, stop, shared_members, local_grok, hosted)
-        lifecycle.serve(cloud)
-        from scoped_progress import BEGIN, SYNC, poll_notices
-        for endpoint in catalog.endpoints.values():
-            if {BEGIN, SYNC} <= endpoint.allowed_tools:
-                lifecycle.monitor(poll_notices, accounts, endpoint, stop)
     codex_cloud = codex_tunnel = None
     if options.get('codex_send_grants'):
         from codex_sends import CodexSends
@@ -175,7 +178,6 @@ def run_services(root, storage, options, services, lifecycle):
                                        shared_tunnel_runtime_key=options['codex_tunnel_runtime_key']), port=CODEX_MCP_PORT)
             lifecycle.callback(codex_tunnel.close)
         codex_cloud = lifecycle.own_listener(CloudServer(CODEX_MCP_PORT, token, CodexSends(workers, grants)))
-        lifecycle.serve(codex_cloud)
     discovery = None
     discovery_key = options.get('grok_discovery_token')
     if discovery_key:
@@ -206,11 +208,21 @@ def run_services(root, storage, options, services, lifecycle):
         if 'grok' in member_credentials:
             bearer = ('Bearer '+member_credentials['grok']).encode()
             discovery.principals[bearer] = cloud.principals[bearer]
-        lifecycle.serve(discovery)
+    # All listeners are bound and all optional configuration has been validated.
+    # Only now may a consumer retire old events or notify an external responder.
+    if stop.is_set():
+        return
+    if cloud and hosted is not None:
+        from member_wakes import start_dashboard_routing
+        start_dashboard_routing(accounts, options.get('member_grok_webhook_grant'), options.get('member_grok_webhook_event'))
+    server.tunnel = tunnel
+    for listener in (cloud, codex_cloud, discovery, server):
+        if listener is not None:
+            lifecycle.serve(listener)
+    if cloud:
+        start_cloud_monitors(lifecycle, services, catalog, member_wakes, shared_members, local_grok, hosted)
     from drive_admin import listen
     lifecycle.monitor(listen, stop)
-    server.tunnel = tunnel
-    lifecycle.serve(server)
     next_policy_check = time.monotonic() + POLICY_REFRESH_SECONDS
     while not stop.is_set():
         if cloud and time.monotonic() >= next_policy_check:

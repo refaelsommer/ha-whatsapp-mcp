@@ -25,6 +25,8 @@ The final handoff will include a tree of the resulting project structure, a shor
 | Presence cleanup could hide an already confirmed reply from its caller. | The caller receives the recorded receipt, including when it checks the same action again. |
 | A stale dashboard form could restore a cross-account permission that had been revoked. | The update checks both current generations and the reviewed role in the database transaction. |
 | An incomplete worker response could confirm cancellation or put a partial transcript into the cache. | The respective transport checks the complete declared response before reporting success. |
+| A failed Slack activity notification delayed an unrelated invocation by the full 15-second retry interval. | The publisher continues taking invocation signals while the activity retry waits. |
+| A failed Drive fetch launch could strand an existing upload. | Both thread-start and journal-write failure fixtures recover the original job and upload session, with one eventual fetch. |
 | On a narrow phone the account badge broke across lines and the assignment selector clipped the selected name. | Responsive layout and shared controls were exercised in both English and Hebrew. |
 
 These are representative fixes. The sections below record the fixtures and the other resolved defects. The outstanding review areas are in the coverage table. Deployment and physical-device acceptance are pending. The final report should identify any confirmed defects still open at that point and distinguish them from untested cases.
@@ -40,10 +42,14 @@ Selected paths from the maintenance branch. The HA app packages Python modules d
 │   ├── services_provider.py      Shared service construction
 │   ├── runtime_config.py         Runtime policy and timings
 │   ├── dashboard.py              Ingress request routing
+│   ├── dashboard_layout.py       Shared document shell and page direction
 │   ├── account_overview.py       Account list view model
 │   ├── account_settings_views.py Account settings views
 │   ├── dashboard_controls.py     Shared HTML controls and list cells
 │   ├── automation_schema.py      Portable tool contracts and input validation
+│   ├── grok_runtime.py           Production responder adapter
+│   ├── watch_registry.py         Watch alias validation, persistence and restore
+│   ├── http_response.py          Bounded HTTP response reads
 │   ├── accounts.py               Account registry
 │   ├── finish_repository.py      Queued reply storage and recovery
 │   ├── transcript_cache.py       Voice transcript cache
@@ -344,6 +350,8 @@ At `40f304c` the Go maintenance download and call fixtures passed in the candida
 The maintenance-gate migration, invocation daemon and standby transport fixtures now explicitly close their SQLite connections after committing or rolling back. All 50 tests across those three fixture files passed locally. The saved-plan verifier, SQLite integrity reader, media review, resume reader and standby consent reader already close their databases in cleanup blocks.
 
 ## Verification history
+
+At `3b4efe8`, the single-app CI passed on AMD64 and ARM64. The seven dashboard screens rendered identically to their pre-extraction baselines across 28 combinations of language and viewport. All four invalid-settings page checks used standards mode. The separate candidate integration run at `bf2387c` exercised the native worker and MCP on both architectures. [Dashboard and package checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48820883837) · [Candidate integration](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48819770595)
 
 The standing-read guide had retained the older 20-message and 24-hour instructions. A disposable account returned 502 distinct archived message IDs across two pages of 500 and two, including records ten days old. The revised instructions use the limits returned by the applicable standing or bounded grant.
 

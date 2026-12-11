@@ -8,7 +8,7 @@ import subprocess
 import time
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlencode
 from contextlib import closing
 from http.client import HTTPException
 from worker_http import WorkerConnection
@@ -81,6 +81,11 @@ class Handler(BaseHTTPRequestHandler):
             data = data.replace('<html lang="en">', f'<html lang="{lang}" dir="{"rtl" if lang == "he" else "ltr"}">', 1)
             main = data.index('>', data.index('<main')) + 1
             route = self.path.partition('?')[0].lstrip('/')
+            if self.params.get('q'):
+                def retain_filter(match):
+                    url = match.group(1)
+                    return 'action="'+url+('&amp;' if '?' in url else '?')+escape(urlencode({'q':self.params['q']}))+'"'
+                data = re.sub(r'action="((?:\.\./)?(?:chat-access-revoke(?:-policy)?|named-read-revoke|named-read-stop|revoke-invoker)(?:\?[^"]*)?)"',retain_filter,data)
             controls = views.controls(self.path, self.params, lang)
             if route == '':
                 data = data.replace('</header>', controls + '</header>', 1)
@@ -328,8 +333,9 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             else:
                 body = backup_dashboard.panel(self.server,self.params,tr,origin)
             if tab in ('reads','invokers'):
+                suffix = urlencode({'origin':origin,'view':self.params.get('view','pending')})
                 body = re.sub(r'action="((?:chat-access-|named-read-)[a-z-]+|confirm-invoker|decline-invoker|revoke-invoker|member-rules)"',
-                              rf'action="\1?origin={origin}"',body)
+                              rf'action="\1?{escape(suffix)}"',body)
             mode,url,_ = responder.settings(self.server.accounts)
             metrics = [('Default responder','GrokBot' if mode=='grok' else 'Dot')]
             if grok:
@@ -475,13 +481,15 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         origin = parse_qs(query).get('origin',[''])[0]
         if origin in ('dot','grok'):
             if path.startswith(('/chat-access-','/named-read-')):
-                account_return = origin+'?tab=reads'
+                account_return = origin+'?tab=reads&'+urlencode({'view':view if view in ('approved','pending') else 'pending'})
                 self.path = path
             elif path in ('/member-rules','/confirm-invoker','/decline-invoker','/revoke-invoker'):
                 account_return = origin+'?tab=invokers'
                 self.path = path
             elif path.startswith('/backup-delete/'):
                 self.path = path
+        if account_return and parse_qs(query).get('q'):
+            account_return += '&'+urlencode({'q':parse_qs(query)['q'][0]})
         if from_inbox:
             self.path = self.path.partition('?')[0]
         deleting = self.path.startswith('/delete/')

@@ -261,6 +261,25 @@ def list_navigation(route, params, nonce):
           }}
         }}
         sessionStorage.setItem(key, current);
+        const scrollKey = key + '.revocation-scroll';
+        const savedScroll = JSON.parse(sessionStorage.getItem(scrollKey) || 'null');
+        sessionStorage.removeItem(scrollKey);
+        const listIdentity = () => {{
+          const u = new URL(location.href);
+          return [u.pathname, u.searchParams.get('list'), u.searchParams.get('tab'),
+                  u.searchParams.get('view') || 'pending', u.searchParams.get('q') || ''].join('|');
+        }};
+        if (savedScroll && savedScroll.list === listIdentity()) {{
+          requestAnimationFrame(() => window.scrollTo(0,savedScroll.y));
+        }}
+        document.addEventListener('submit', event => {{
+          const form = event.target;
+          if (form.method !== 'post') return;
+          const action = new URL(form.action).pathname.split('/').pop();
+          if (['chat-access-revoke','chat-access-revoke-policy','named-read-revoke','named-read-stop','revoke-invoker'].includes(action))
+            sessionStorage.setItem(scrollKey, JSON.stringify({{list:listIdentity(),y:window.scrollY}}));
+        }});
+
       }} catch {{ /* Storage may be disabled in embedded browsers. */ }}
     }})();
     </script>""" + f'<script nonce="{nonce}">' + LIVE_SEARCH + '</script>'

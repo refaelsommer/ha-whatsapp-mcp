@@ -1,6 +1,6 @@
 ## 0.0.180
 
-Queues refreshes every three seconds while visible and preserves open confirmations. Per-chat owner executions use a five-minute renewable lease. Expired unsent preparations retire while media reservations remain uncertain. Authenticated media validation errors have categorized responses and sanitized operation logs.
+Revoking a permission keeps the current list, search and scroll position. Queues refreshes every three seconds while visible and preserves open confirmations. Per-chat owner executions use a five-minute renewable lease. Expired unsent preparations retire while media reservations remain uncertain. Authenticated media validation errors have categorized responses and sanitized operation logs.
 
 ## 0.0.179
 

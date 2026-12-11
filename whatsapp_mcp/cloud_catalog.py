@@ -336,7 +336,6 @@ class CloudCatalog:
                 'Invalid media base64': 'The data field must contain valid base64.',
                 'Expected JPEG or PNG': 'The image bytes must be JPEG or PNG and match the declared media kind.',
                 'Invalid inline filename': 'Use a display filename without path separators or control characters.',
-                'Invalid shared write': 'Check the alias, operation and nested arguments against write_approved_chat.',
                 'Invalid inline media': 'Supply inline base64 data, a supported kind and the matching file metadata.',
                 'Unexpected chat operation fields': 'Use the exact field names in the account operation schema.',
                 'This route requires an AI-identified quoted reply': 'Supply reply_to and begin the reply text with 🤖.',

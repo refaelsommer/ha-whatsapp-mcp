@@ -5,6 +5,7 @@ on:
     paths:
       - 'whatsapp_mcp/**'
       - 'tests/single_app/**'
+      - 'tests/test_drive_delivery.py'
       - 'tests/test_invoked_approval.py'
       - 'tests/test_ha_fetch_progress.py'
       - '.github/workflows/single-app.yml'

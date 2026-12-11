@@ -363,6 +363,8 @@ The maintenance-gate migration, invocation daemon and standby transport fixtures
 
 ## Verification history
 
+At `323e6d7`, the worker suite and both packaged architectures passed the Drive shutdown and listener failure fixtures. At `d05ea14`, both member-model tests rejected truncated approval responses. At `22ada8a`, both tunnel header modes passed the restart schedule checks. The authorized-member and Dot operating guides now distinguish current grant editing, owner and member reactions, receipt confirmation and the chat-lane child-action boundary. [Packaged coordinator checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48821805527) · [Member decision checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48822165327) · [Tunnel checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48822293362)
+
 At `3b4efe8`, the single-app CI passed on AMD64 and ARM64. The seven dashboard screens rendered identically to their pre-extraction baselines across 28 combinations of language and viewport. All four invalid-settings page checks used standards mode. The separate candidate integration run at `bf2387c` exercised the native worker and MCP on both architectures. [Dashboard and package checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48820883837) · [Candidate integration](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48819770595)
 
 The standing-read guide had retained the older 20-message and 24-hour instructions. A disposable account returned 502 distinct archived message IDs across two pages of 500 and two, including records ten days old. The revised instructions use the limits returned by the applicable standing or bounded grant.

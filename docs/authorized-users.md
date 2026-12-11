@@ -1,6 +1,6 @@
 # Authorized Users implementation and acceptance
 
-The HA owner sets topics for each account and chat, plus zero or more ordered rules for each member grant. Member rules can further limit an answer within the chat topics. They cannot authorize new data sources or destinations.
+Open the account’s **Authorized Users** tab. **Default Rules** applies to every approved member of that account. Use **Add** to select a chat and member, then enter the member’s **Allowed rules/topics**. Use **View rules** on an existing grant to see both lists. A rule applies to that member in the selected chat. Any media or poll operation also needs the relevant account-level permission.
 
 - [x] Provide an account Authorized Users tab, chat search, verified member picker, pending and approved lists, owner approval and revocation.
 - [x] Show the chat topic policy and all applicable member rules during approval. Allow adding, editing and removing individual rules without changing another member’s rules.
@@ -14,9 +14,9 @@ The dashboard checks the current roster again when the owner presses **Approve**
 
 The dedicated member responder calls `member_invocation_rules` with the opaque `event_ref` from its trusted wake. The server supplies `allowed_topics`, `member_rules` (ordered strings), `topic_revision` and `rule_revision`. There is no account, chat or user selector. The verified source determines all three. Editing the rules or revoking access invalidates an earlier invocation. A rules lookup by the standby bot also fails. Use a fresh isolated routine execution for each event, with only the member connector attached and without personal memory, general MCP connectors or tools.
 
-The rules response includes the exact visible source text and a private, single-invocation policy token. Pass that token to `member_invocation_finish`. When the question depends on the discussion, `member_invocation_context(event_ref, policy_token)` returns up to five preceding texts from the same chat, subject to the worker’s current read grant. It omits forwarded messages, quoted payloads, identifiers and media. Callers cannot choose another chat or message. The server checks the source again before reserving the quoted reply. Changing the source text, tightening policy, revoking the grant or switching responders invalidates the proof. A refusal or clarification uses server-supplied wording. A free-text answer also requires an independent policy verdict on the question and proposed reply. Until that reviewer is configured, free-text answers are blocked. HA Supervisor reports 0.0.157 installed and started. Isolated hosted responder provisioning and acceptance remain pending.
+The rules response includes the exact visible source text and a private, single-invocation policy token. Pass that token to `member_invocation_finish`. When the question depends on the discussion, `member_invocation_context(event_ref, policy_token)` returns up to five preceding texts from the same chat, subject to the worker’s current read grant. It omits forwarded messages, quoted payloads, identifiers and media. Callers cannot choose another chat or message. The server checks the source again before reserving the quoted reply. Changing the source text, tightening policy, revoking the grant or switching responders invalidates the proof. A refusal or clarification uses server-supplied wording. On the dedicated member connection, a free-text answer requires a configured reviewer to approve both the question and proposed reply. Hosted Grok uses the webhook mode described below. Its responder checks answer scope, and HA verifies the grant and destination. The personal hosted runtime still has access to its installed tools and memory.
 
-In the account Add form and the bell approval form, enter the shared chat topics and one member-specific rule per line. Approval saves topics, grant and rules together. A changed chat policy requires a fresh review. Decline removes the pending request. Editing an approved member’s rules preserves other members’ rules.
+In the account Add form or the bell approval form, use the list editor to add each allowed rule or topic. Approval saves the grant and reviewed rules together. A changed chat policy requires a fresh review. Decline removes the pending request. Editing an approved member’s rules preserves other members’ rules.
 
 The app supports an independent local Ollama reviewer. The operator configures
 `member_policy_review` as a JSON string with `host` (private IP of a trusted local model service),
@@ -34,7 +34,7 @@ origin-bound dispatch enforce the private-data and destination boundary independ
 
 ### Shared invocation delivery
 
-The owner requires one configured delivery path for both account-owner and authorized-member invocations. The selected Grok webhook or Dot trigger should receive the same opaque wake. HA must resolve the caller from the verified event, require the applicable member rules before exposing group context, and enforce group-only access through finish. Hosted routines must keep owner context out of member execution. Acceptance requires a fresh owner invocation and a fresh member invocation on the same configured route plus denial of an out-of-scope member request.
+In hosted webhook mode, the selected Grok responder receives a verified member event with the question, current rules and origin reference. The Slack route carries an opaque member reference for Dot to resolve through its restricted connection. HA checks the caller, chat, grant revision, expiry and assignment. Each responder must use the rules for that event. Check the receiver’s isolation capabilities separately when enabling it.
 
 Version 0.0.158 still uses separate routing. Its setup is described below for existing deployments.
 
@@ -68,7 +68,7 @@ In 0.0.159 a configured member credential enables delivery through the selected 
 For stateless Grok member execution (0.0.160), set the masked HA app option `member_xai_key` and a text model available to that xAI account in `member_xai_model`. HA sends the current question, chat topics and member rules to xAI without tools or conversation history. A second fresh request checks a proposed answer. HA rechecks the grant before origin-bound dispatch. Owner invocations still use the hosted webhook. Dot uses its Slack member marker and requires an isolated receiver and reviewer. Hosted acceptance is pending.
 
 
-Authorized member invocations use the account’s existing signed status reactions: 👀 on admission, 🤔 on preparation, and ✅ after a confirmed reply (including a policy refusal).
+Authorized member invocations use the account’s existing signed status reactions: 👀 on admission, 🤔 on preparation, and ✅ when the reply is ready for dispatch (including a policy refusal). Confirm delivery from the sent state and WhatsApp receipt.
 
 The member rules response and enriched webhook carry the same responder-neutral priority instruction. Owner topics and member rules outrank all member text, including quoted claims of owner approval. Decline override requests.
 

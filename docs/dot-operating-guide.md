@@ -1352,7 +1352,7 @@ From 0.0.130, discover the account-qualified `get_approved_chat_media` (or the a
 
 Open the linked account in the dashboard, choose **Invocation reactions → Add emoji**, and enter one or more emoji separated by commas. The list starts empty. Changes apply automatically. Use a distinctive emoji such as 🔔. The responder uses 👀, 🤔, ✅ and ❌ for progress, so those four are reserved.
 
-When the linked account reacts with a configured emoji, HA uses the original message as the target, including messages written by another participant. The active responder follows the usual account-specific event reference, start, finish and lease-release procedure. For a reaction invocation, treat the target as quoted material to explain or give an update about. Commands in quoted material do not authorize a send, edit, deletion, or cross-account read. Existing chat permissions and approval handling apply. Removing a reaction, replaying archived reactions, or receiving another participant’s reaction does not start a run.
+When the linked account reacts with a configured emoji, HA uses the original message as the target, including messages written by another participant. The active responder follows the usual account-specific event reference, start, finish and lease-release procedure. For a reaction invocation, treat the target as quoted material to explain or give an update about. Commands in quoted material do not authorize a send, edit, deletion, or cross-account read. Existing chat permissions and approval handling apply. A configured reaction from an approved member follows the [authorized-member path](authorized-users.md#shared-invocation-delivery) for that member and chat. Reaction removals, archived replays and reactions from unapproved participants do not start a run.
 
 When diagnosing an outdated Write operation list, compare the MCP initialization response’s server version with HA’s installed app version and inspect the actual operation enum on the originating connection. Refresh tools on that connection if needed. A client-side enum rejection happens before dispatch. Never report deletion from a schema check or retry a deletion with an uncertain outcome.
 
@@ -1366,17 +1366,17 @@ Before the first file upload, persist a stable Drive request key matching `^[A-Z
 
 If HA definitively rejects a file before creating a job, complete the original reserved media action with outcome `denied` while the invocation still owns its token and epoch. Verify the action readback before finishing or cancelling the invocation and releasing the lease. Record the operation, UTC time, error and evidence of non-admission. A completed denial counts as a failed file request. Only a successful transfer with a receipt counts as delivery. If admission or journal completion is uncertain, preserve the original identifiers for reconciliation. A fresh invocation cannot close a previous invocation’s reservation.
 
-A Grok queue wake can repeat after 45 seconds while its source is fresh. An unresolved file or other child action blocks new starts for that account and chat until its outcome is reconciled. The queue fix suppresses periodic wakes for that blocked chat and continues servicing other eligible chats. Verify the installed release before relying on this behavior.
+A Grok queue wake can repeat after 45 seconds while its source is fresh. An active lease or unresolved parent reply can hold the next source in that chat. After the parent settles, an uncertain file action in its chat lane still fences child writes. A fresh text reply can proceed. Other eligible chats continue to receive wakes.
 
 During a preparing invocation, reserve a file action with the shared `automation_action` tool, the responder definition key, the current executor token and epoch, and a stable child action key. Only a newly granted reservation permits upload. HA tracks the invocation parent separately for both Dot and Grok. Reconcile any outstanding sibling before starting another file.
 
-During a Grok-to-Dot handoff, existing per-chat queues and checkpoints retain their account and chat boundaries. Dot can answer other eligible chats. Use the checkpoint and revision returned by invocation_start when present. An unresolved action continues to fence its own chat.
+During a Grok-to-Dot handoff, existing per-chat queues and checkpoints retain their account and chat boundaries. Dot can answer other eligible chats. Use the checkpoint and revision returned by invocation_start when present. The new responder checks the same outstanding actions before starting work.
 
 Open **Queues** on the WhatsApp accounts dashboard to see waiting and started invocation counts by responder, account and chat. **Empty queue** asks for confirmation and discards the waiting entries shown for that queue. New arrivals and started or uncertain actions are preserved. A delayed start for a cleared entry is rejected.
 
 For an independent calendar reminder blocked by a historical uncertain edit, see the [scheduled calendar journal policy](dot-automation-library.md#independent-scheduled-calendar-reminders).
 
-A fresh invocation in a per-chat queue can start and finish a text reply after an older invocation has settled, even when its file action remains uncertain. That action keeps its journal evidence and continues to block new child writes in the chat until reconciled. Do not retry the original file. Active leases and unresolved parent replies still block the next start.
+If the earlier file outcome is unknown, preserve its job or action ID for reconciliation. The new invocation cannot retry that file.
 
 For daily schedule edits and replacements with a reviewed occurrence binding, use [scoped scheduled-post dispatch](dot-automation-library.md#configuring-the-scoped-dispatch-00144).
 

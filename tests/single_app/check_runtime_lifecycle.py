@@ -118,6 +118,31 @@ class RuntimeTests(TestCase):
             healthy.terminate.assert_not_called()
             healthy.kill.assert_not_called()
 
+    def test_media_startup_deadline_covers_stalled_profile_and_partial_reply(self):
+        import os
+        from worker_media import launch
+
+        # Both stalled children eventually report ready. A timeout must reap the
+        # child rather than accept that late success or freeze account polling.
+        cases = {
+            'blocked-profile': "time.sleep(0.8); sys.stdin.read(); print('ready', flush=True)",
+            'partial-reply': "sys.stdin.read(); print('re', end='', flush=True); time.sleep(0.8); print('ady', flush=True)",
+        }
+        spawn = subprocess.Popen
+        for name, code in cases.items():
+            with self.subTest(name=name), TemporaryDirectory() as directory:
+                children = []
+                def fixture(argv, **options):
+                    child = spawn([sys.executable, '-c', 'import sys,time; ' + code],
+                                  stdin=options['stdin'], stdout=options['stdout'], stderr=subprocess.DEVNULL)
+                    children.append(child)
+                    return child
+                with patch('worker_media.subprocess.Popen', side_effect=fixture), patch('worker_media.os.fchown'), \
+                     patch('worker_media.MEDIA_STARTUP_SECONDS', 0.25):
+                    with self.assertRaises(OSError):
+                        launch(Path(directory), 'person-a', os.getuid(), {'sample': 'a' * (2 * 1024 * 1024)})
+                self.assertIsNotNone(children[0].returncode)
+
     def test_cleanup_after_late_configuration_error(self):
         self.assertEqual(self.run_fixture(dict(shared_cloud_enabled=True, shared_cloud_routes='[]',
             shared_cloud_token='x'*32, grok_discovery_token='y'*32),

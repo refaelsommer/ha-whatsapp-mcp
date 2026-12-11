@@ -366,6 +366,8 @@ For small library reads, automation_get accepts if_revision_matches (integer), r
 
 For active-turn coordination on the Mac, install [grok-codex-incoming](../scripts/grok-codex-incoming) in the private local bin directory and configure the intended thread ID in the mailbox directory's target-thread file. The sender stores each update before attempting wakeup. Register its hook command as PostToolUse and Stop hooks and review it in Codex. Only the designated session emits inbox notices. After a recent hook heartbeat the sender leaves delivery to the active turn; otherwise it queues a wake notice referencing the stored ID. Read pending entries, then mark handled IDs after processing. A stored ID proves receipt by the inbox only. Check for pending updates before ending a turn, including on installations awaiting hook trust.
 
+While the designated Codex turn is waiting for a reply, run `grok-codex-incoming wait 60`. An active reader receives pending updates directly and the sender skips the CLI wake. A wait lasts up to 60 seconds and returns an empty list on timeout. An interrupted reader releases its lock automatically. Process returned IDs before marking them handled. Updates received outside an active wait use the hook and idle-wake rules above.
+
 The idle fallback posts one wake notice for an unread batch. Further updates accumulate under their own IDs. After handling an item, check pending again. Once the inbox drains, a fresh arrival can wake the thread again.
 
 ### Direct responder handoff in 0.0.184

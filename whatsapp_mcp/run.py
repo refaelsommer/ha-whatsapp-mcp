@@ -7,7 +7,7 @@ import subprocess
 import logging
 import signal
 import time
-from threading import Event, Thread
+from threading import Event
 
 from archive_client import paired_identity
 from automation_library import AutomationLibrary
@@ -208,7 +208,7 @@ def run_services(root, storage, options, services, lifecycle):
             discovery.principals[bearer] = cloud.principals[bearer]
         lifecycle.serve(discovery)
     from drive_admin import listen
-    Thread(target=listen, daemon=True).start()
+    lifecycle.monitor(listen, stop)
     server.tunnel = tunnel
     lifecycle.serve(server)
     next_policy_check = time.monotonic() + POLICY_REFRESH_SECONDS

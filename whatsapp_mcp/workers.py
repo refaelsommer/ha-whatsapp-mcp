@@ -36,12 +36,13 @@ class Worker:
 class Workers:
     """One supervisor owns the children. Call reconcile from its main loop."""
 
-    def __init__(self, accounts, storage, binary='/usr/local/bin/whatsapp-mcp', profiles=None):
+    def __init__(self, accounts, storage, binary='/usr/local/bin/whatsapp-mcp', profiles=None,
+                 *, approvals=None, signal_lists=None):
         self.accounts = accounts
         self.storage = Path(storage).resolve()
         self.storage.mkdir(mode=0o711, parents=True, exist_ok=True)
         self.profiles = profiles or {}
-        self.approvals = None
+        self.approvals = approvals
         self.binary = binary
         self.lock = RLock()
         self.bound_routes = set()
@@ -51,7 +52,7 @@ class Workers:
         self.running = {}
         self.reaction_observers = set()
         self.reaction_snapshots = {}
-        self.signal_lists = None
+        self.signal_lists = signal_lists
         self.trigger_snapshots = {}
         self.retry_at = {}
         self.failures = {}

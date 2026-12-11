@@ -1,5 +1,7 @@
 ## Unreleased
 
+Stop accepting Supervisor Drive cancellation commands when app shutdown begins, including when the input pipe holds a partial command.
+
 Reject an old Add account form once removal begins. A new form can register another account in the freed slot.
 
 Keep the language preference scoped to the dashboard with Home Assistant’s current or legacy ingress header.

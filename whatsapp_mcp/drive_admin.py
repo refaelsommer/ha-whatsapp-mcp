@@ -1,21 +1,48 @@
 """Handle the administrator-only Supervisor stdin cancellation command."""
 import http.client
 import json
+import os
+import select
 import socket
 import sys
+from io import DEFAULT_BUFFER_SIZE
 
 from accounts import SLOTS
 from cloud_catalog import AccountEndpoint
 from drive_jobs import JOB_SCHEMA_PATTERN, valid_job
+from runtime_config import ADMIN_STDIN_STOP_POLL_SECONDS
 
 CANCEL_TIMEOUT_SECONDS = 180
 MAX_RESPONSE_BYTES = 8192
 
 
-def listen():
-    for line in sys.stdin:
+def _commands(fd, stop):
+    # A descriptor can be readable after only part of a line arrives. Reading
+    # through TextIOWrapper here could still block shutdown awaiting the rest.
+    pending = bytearray()
+    while not stop.is_set():
+        if not select.select([fd], [], [], ADMIN_STDIN_STOP_POLL_SECONDS)[0]:
+            continue
+        chunk = os.read(fd, DEFAULT_BUFFER_SIZE)
+        if not chunk:
+            if pending and not stop.is_set():
+                yield pending
+            return
+        lines = chunk.split(b'\n')
+        for fragment in lines[:-1]:
+            if stop.is_set():
+                return
+            pending.extend(fragment)
+            yield pending
+            pending.clear()
+        pending.extend(lines[-1])
+
+
+def listen(stop, stream=None):
+    fd = (sys.stdin if stream is None else stream).fileno()
+    for line in _commands(fd, stop):
         try:
-            command = json.loads(line)
+            command = json.loads(line.decode('utf-8'))
             if not isinstance(command, dict) or set(command) != {'operation','account','job'}:
                 continue
             ref, job = command['account'], command['job']
@@ -23,7 +50,7 @@ def listen():
                 continue
             result = cancel(ref, job)
             print(json.dumps({'operation':'drive_cancel','account':ref,**result}),flush=True)
-        except (ValueError,TypeError,OSError,http.client.HTTPException):
+        except (ValueError,TypeError,RecursionError,OSError,http.client.HTTPException):
             print('Drive cancellation unconfirmed; inspect job status.',flush=True)
 
 

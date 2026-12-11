@@ -28,8 +28,7 @@ class ServicesProvider:
         lists = SignalLists(accounts, profiles)
         for ref in lists.base:
             profiles[ref]['signal'] = lists.signal(ref)
-        workers = Workers(accounts, storage, profiles=profiles)
-        workers.signal_lists = lists
-        workers.approvals = InvokedApprovals(accounts, root, profiles,
+        approvals = InvokedApprovals(accounts, root, profiles,
             json.loads(options.get('invocation_approval_records', '{}')))
+        workers = Workers(accounts, storage, profiles=profiles, approvals=approvals, signal_lists=lists)
         return cls(accounts, profiles, lists, workers, WorkerSessions(workers))

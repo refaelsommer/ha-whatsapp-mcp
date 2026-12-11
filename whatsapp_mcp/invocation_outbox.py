@@ -92,17 +92,17 @@ def enqueue(library, ref, generation, key, args, secret):
 def process_one(accounts, catalog, ref, secret):
     """One consumer per account. Re-enter only the existing fenced finish path."""
     with closing(accounts.connect()) as db, db:
-        row = db.execute("""SELECT job,generation,chat,message,j.epoch,j.action,runtime,payload,d.state,a.state
+        row = db.execute("""SELECT job,generation,chat,message,j.epoch,j.action,runtime,payload,d.state,d.receipt,a.state
             FROM invocation_outbox j
             LEFT JOIN invocation_delivery d ON d.action=j.action AND d.automation=j.runtime AND d.epoch=j.epoch
             LEFT JOIN automation_actions a ON a.key=j.runtime AND a.action=j.action WHERE j.account=?
             AND j.state IN ('queued','processing') ORDER BY created,j.rowid LIMIT 1""",(ref,)).fetchone()
         if not row:
             return
-        job,generation,chat,mid,epoch,action,runtime,payload,phase,journal = row
+        job,generation,chat,mid,epoch,action,runtime,payload,phase,receipt,journal = row
         db.execute("UPDATE invocation_outbox SET state='processing' WHERE job=?",(job,))
     token = worker_token(secret,job)
-    if (phase == 'preparing' and journal == 'reserved' and accounts.generation(ref) == generation
+    if (phase == 'preparing' and not receipt and journal == 'reserved' and accounts.generation(ref) == generation
             and ref not in accounts.deleting()):
         try:
             catalog.call_tool(catalog.name(ref,'invocation_finish'),dict(json.loads(payload),
@@ -114,12 +114,14 @@ def process_one(accounts, catalog, ref, secret):
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
         evidence = db.execute("""SELECT d.state,d.receipt,a.state FROM invocation_delivery d
-            JOIN automation_actions a ON a.key=d.automation AND a.action=d.action
+            LEFT JOIN automation_actions a ON a.key=d.automation AND a.action=d.action
             WHERE d.action=? AND d.automation=? AND d.epoch=?""", (action, runtime, epoch)).fetchone()
         phase, receipt, journal = evidence or (None, None, None)
-        if journal=='complete':
-            state = 'sent' if receipt else 'cancelled'
-        elif phase == 'preparing' and journal == 'reserved':
+        if journal == 'complete' and phase == 'confirmed' and receipt:
+            state = 'sent'
+        elif journal == 'complete' and phase == 'cancelled' and not receipt:
+            state = 'cancelled'
+        elif phase == 'preparing' and journal == 'reserved' and not receipt:
             state = 'failed_before_dispatch'
             db.execute("UPDATE invocation_delivery SET state='cancelled' WHERE action=?",(action,))
             db.execute("UPDATE automation_actions SET state='complete',evidence=? WHERE key=? AND action=?",

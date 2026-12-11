@@ -198,6 +198,43 @@ class HostedCatalog(unittest.TestCase):
     def test_queue_without_delivery_record_remains_inspectable(self):
         self.check_missing_finish_evidence('invocation_delivery')
 
+    def test_queue_keeps_confirmed_worker_receipt_if_journal_is_missing(self):
+        from invocation_outbox import process_one
+        _, check = self.enqueue_fixture_reply()
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("UPDATE invocation_delivery SET state='confirmed', receipt='fixture-receipt' "
+                       "WHERE action IN (SELECT action FROM invocation_outbox)")
+            db.execute("DELETE FROM automation_actions WHERE action IN (SELECT action FROM invocation_outbox)")
+        with patch.object(self.runtime.catalog, 'call_tool') as dispatch:
+            process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
+            dispatch.assert_not_called()
+        self.assertEqual(self.invoke('person_a__invocation_finish_status', **check),
+                         dict(job_id=check['job_id'], state='needs_reconciliation', receipt='fixture-receipt'))
+
+    def test_completed_journal_without_terminal_delivery_does_not_prove_cancellation(self):
+        from invocation_outbox import process_one
+        _, check = self.enqueue_fixture_reply()
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("UPDATE automation_actions SET state='complete' "
+                       "WHERE action IN (SELECT action FROM invocation_outbox)")
+        with patch.object(self.runtime.catalog, 'call_tool') as dispatch:
+            process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
+            dispatch.assert_not_called()
+        self.assertEqual(self.invoke('person_a__invocation_finish_status', **check),
+                         dict(job_id=check['job_id'], state='needs_reconciliation', receipt=None))
+
+    def test_preparing_job_with_existing_receipt_is_not_dispatched(self):
+        from invocation_outbox import process_one
+        _, check = self.enqueue_fixture_reply()
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("UPDATE invocation_delivery SET receipt='fixture-receipt' "
+                       "WHERE action IN (SELECT action FROM invocation_outbox)")
+        with patch.object(self.runtime.catalog, 'call_tool') as dispatch:
+            process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
+            dispatch.assert_not_called()
+        self.assertEqual(self.invoke('person_a__invocation_finish_status', **check),
+                         dict(job_id=check['job_id'], state='needs_reconciliation', receipt='fixture-receipt'))
+
     def check_missing_finish_evidence(self, table):
         from invocation_outbox import process_one
 

@@ -78,7 +78,7 @@ Checkpoint reads, backups and restore previews use the same snapshot reader insi
 
 ## Queued reply recovery
 
-An offline hosted-API fixture reproduced a consumer exception when an outstanding finish job lost its action journal. A missing delivery row could also leave a job waiting indefinitely. The consumer now places either job in `needs_reconciliation`, discards its pending text and avoids a send attempt. Public status remains scoped to the original account, generation and token. Backup deletion also waits for a queued or processing reply, including the interval between recording delivery and publishing its final status. Receipt retention, consumer polling and long-poll limits are named in the invocation timing configuration.
+An offline hosted-API fixture reproduced a consumer exception when an outstanding finish job lost its action journal. A missing delivery row could also leave a job waiting indefinitely. The consumer now places either job in `needs_reconciliation`, discards its pending text and avoids a send attempt. Public status remains scoped to the original account, generation and token. Backup deletion also waits for a queued or processing reply, including the interval between recording delivery and publishing its final status. Two more hosted fixtures reproduce a lost receipt when only the journal disappears and an incorrect cancellation when only the journal is complete. The consumer now retains the recorded receipt for reconciliation and requires agreement between delivery state and journal before returning a terminal send or cancellation. Receipt retention, consumer polling and long-poll limits are named in the invocation timing configuration.
 
 ## Invocation presence and receipts
 
@@ -104,7 +104,7 @@ At maintenance commit `e672243`, all 488 tracked Python files compiled and the s
 
 At commit `250b8e6`, the full local discovery suite again completed 1,285 tests with 88 platform skips, and 25 JavaScript tests passed. At `2f41cd5` the offline HA admin bridge passed on Linux amd64 and arm64. At `c3cf691` the offline hosted-catalog fixture exercised the two missing-evidence cases and the Linux worker and add-on packaging checks passed.
 
-The offline candidate workflow at commit `2ea5e1d` passed on Linux amd64 and arm64, including account and gateway builds and the PostgreSQL/SQLite reaction archive jobs.
+The offline candidate workflow at commits `2ea5e1d` and `a3f93fb` passed on Linux amd64 and arm64, including account and gateway builds and the PostgreSQL/SQLite reaction archive jobs.
 
 The repository has six workflows. The release and candidate-image publication workflows are separate from the four test workflows. The single-app workflow runs all 28 scripts under `tests/single_app` and three test files from the parent directory. Its push filter missed changes confined to `test_drive_delivery.py`; it now covers each of the three files it runs. The HA setup UI matrix passed on both architectures at `af0bcae`, including actual HA config entry setup, panel lifecycle and offline provisioning.
 

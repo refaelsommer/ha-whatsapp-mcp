@@ -172,6 +172,8 @@ The hosted upload, progress and cancellation adapters share a job-ID validator. 
 
 The runtime now owns the Supervisor stdin listener as a monitored service. Its descriptor reader observes shutdown even with a partially written command and an open pipe. It checks shutdown between complete commands in the same read. EOF still ends the last valid command without a newline. A cancellation already dispatched to the media worker retains its existing timeout and receipt checks. A real pipe and a multiple-command fixture exercise these boundaries. The services provider now injects approvals and signal lists when constructing the worker supervisor.
 
+A separate subprocess comparison delivered SIGTERM with the input pipe still open. At `55b26f6` the listener was still alive after a 900 ms join. At `fa3736e` it exited within the same interval. The [worker and Linux amd64/arm64 packaging jobs](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48791138959) passed.
+
 The Drive network adapter uses the same redirect-blocking HTTP opener and upload-session validation for creation and cancellation. Previously creation could return a location that cancellation refused. Bounded JSON replies must contain one complete object within the limit. A regression fixture reproduced deletion proceeding after reading only the valid prefix of an oversized metadata response. The shared transfer policy now supplies file size, five-percent progress increments and message receipt validation to the worker and hosted progress tools. Existing progress step ordinals are preserved. A malformed receipt leaves the staged object intact and the notice reports unconfirmed delivery. All transfer tests use disposable objects or mock transports.
 
 ## Go worker maintenance tickets

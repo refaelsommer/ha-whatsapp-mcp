@@ -7,6 +7,7 @@ from chat_payloads import NATIVE_FIELDS, validate_native_fields
 import chat_permissions
 from codex_sends import WorkerTextClient
 import legacy_permissions
+from scoped_client import after_worker_write
 
 
 TARGET_FIELDS = {
@@ -46,14 +47,18 @@ class ApprovedChatWrites:
         if not (fields.get('reply_to') and isinstance(fields.get('text'), str) and fields['text'].startswith('🤖')):
             raise ValueError('This route requires an AI-identified quoted reply')
 
-    def _worker_call(self, operation, payload):
-        worker = self.workers.running.get(self.ref)
-        if worker is None or worker.process.poll() is not None:
-            raise ValueError('Account unavailable')
-        return WorkerTextClient(self.ref, worker.token).request('tools/call', dict(name=operation, arguments=payload))
+    def _dispatch(self, db, operation, payload, *, native):
+        # Hold the registry writer up to handoff. The supervisor lock still
+        # protects the worker lifetime and existing send ordering until return.
+        with after_worker_write(self.ref, operation, payload, db.commit):
+            if not native:
+                return self.endpoint.call_tool(operation, payload)
+            worker = self.workers.running.get(self.ref)
+            if worker is None or worker.process.poll() is not None:
+                raise ValueError('Account unavailable')
+            return WorkerTextClient(self.ref, worker.token).request('tools/call', dict(name=operation, arguments=payload))
 
     def _standing_worker_call(self, db, operation, jid, fields):
-        # Caller holds the dispatch fence through the account worker call.
         target_field = TARGET_FIELDS[operation]
         if legacy_permissions.blocked(db, self.ref, self.generation, operation, target_field, jid):
             raise ValueError('This account operation was revoked for this chat')
@@ -61,7 +66,7 @@ class ApprovedChatWrites:
             # Older SDK clients send both unused source selectors as empty strings.
             fields = {k: v for k, v in fields.items() if not (k in ('path', 'source_url') and v == '')}
         validate_native_fields(operation, fields)
-        return self._worker_call(operation, {**fields, target_field: jid})
+        return self._dispatch(db, operation, {**fields, target_field: jid}, native=True)
 
     def write_native(self, operation, binding, jid, fields):
         with self._authorized_dispatch(binding) as db:
@@ -93,7 +98,7 @@ class ApprovedChatWrites:
                     raise ValueError('Source chat requires independent read permission')
             if op in NATIVE_FIELDS and (op != 'send_media' or 'data' in fields):
                 return self._standing_worker_call(db, op, jid, fields)
-            return self.endpoint.call_tool(op, {**fields, TARGET_FIELDS[op]: jid})
+            return self._dispatch(db, op, {**fields, TARGET_FIELDS[op]: jid}, native=False)
 
     def send_text(self, binding, jid, fields, text_roles=('write', 'send_text')):
         validate_native_fields('send_message', fields)
@@ -111,6 +116,5 @@ class ApprovedChatWrites:
                 raise ValueError('Worker recipient unavailable')
             payload = {**fields, 'recipient': jid}
             base_sends = [g for g in json.loads(self.profile['policy'])['grants'] if g['tool'] == 'send_message']
-            if self.ref != 'person-a' or any(jid in g.get('arguments', {}).get('recipient', []) for g in base_sends):
-                return self.endpoint.call_tool('send_message', payload)
-            return self._worker_call('send_message', payload)
+            scoped = self.ref != 'person-a' or any(jid in g.get('arguments', {}).get('recipient', []) for g in base_sends)
+            return self._dispatch(db, 'send_message', payload, native=not scoped)

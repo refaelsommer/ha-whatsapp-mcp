@@ -1,5 +1,7 @@
 ## Unreleased
 
+The dashboard can save registry changes while a standing chat write waits for its worker receipt. A permission change applies to subsequent writes. The existing receipt check still determines the outcome of the dispatched request.
+
 Inline image sends reject a JPEG/PNG label that conflicts with the supplied bytes. The MIME field remains optional.
 
 Standing chat reads of group details, message context, message lists and reactions check permission again after retrieval. A slow read allows a concurrent permission change. Approved chat writes also verify that the bound account still occupies its original slot before handing off a Drive request.

@@ -1,6 +1,8 @@
 """Transport for account-qualified MCP calls over verified loopback or pinned HTTPS."""
 import base64
 import binascii
+from contextlib import contextmanager
+from contextvars import ContextVar
 import hashlib
 import http.client
 from ipaddress import ip_address
@@ -19,6 +21,19 @@ MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 PROTOCOL_VERSION = '2025-03-26'
 MAX_INLINE_AUDIO_BYTES = 64 * 1024
 MAX_ENCODED_AUDIO_CHARS = 4 * ((MAX_INLINE_AUDIO_BYTES + 2) // 3)
+
+# Scoped wrappers may perform other RPCs on the way to the authorized write.
+_worker_handoff = ContextVar('worker_write_handoff', default=None)
+
+
+@contextmanager
+def after_worker_write(ref, operation, arguments, callback):
+    """Notify the caller once the exact native operation POST is fully written."""
+    token = _worker_handoff.set((ref, {'name': operation, 'arguments': arguments}, callback))
+    try:
+        yield
+    finally:
+        _worker_handoff.reset(token)
 
 
 def audio_document_response(result):
@@ -71,6 +86,11 @@ class ScopedClient:
         conn = self.connection()
         try:
             conn.request(method, self.path, json.dumps(body).encode() if body else None, headers)
+            handoff = _worker_handoff.get()
+            if (handoff and isinstance(self, NativeScopedClient) and self.ref == handoff[0]
+                    and method == 'POST' and body.get('method') == 'tools/call' and body['params'] == handoff[1]):
+                _worker_handoff.set(None)
+                handoff[2]()
             with conn.getresponse() as response:
                 if response.status not in (200, 202, 204):
                     raise RuntimeError('Scoped account endpoint rejected request')

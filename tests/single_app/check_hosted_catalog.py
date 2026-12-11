@@ -703,6 +703,66 @@ class HostedCatalog(unittest.TestCase):
                     dict(alias=alias, operation='drive_begin', arguments=DRIVE))
         dispatch.assert_not_called()
 
+    def test_registry_available_while_worker_returns_a_standing_write_receipt(self):
+        from http.client import HTTPConnection
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from threading import Thread
+        from scoped_client import ScopedClient
+
+        ref = 'person-a'
+        alias = self.invoke('person_a__resolve_chat_by_name', name='Fixture')['alias']
+        accounts = self.accounts
+        seen = []
+
+        class FixtureWorker(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                method = body['method']
+                # A second SQLite connection represents a concurrent dashboard request.
+                with closing(accounts.connect()) as db, db:
+                    db.execute('PRAGMA busy_timeout=500' if method == 'tools/call' else 'PRAGMA busy_timeout=0')
+                    try:
+                        db.execute('BEGIN IMMEDIATE')
+                    except sqlite3.OperationalError as exc:
+                        status = str(exc)
+                    else:
+                        status = 'available'
+                        if method == 'tools/call':
+                            chat_permissions.store_account_role(db, ref, 'individual')
+                seen.append((method, status))
+                data = json.dumps({'jsonrpc': '2.0', 'id': body.get('id'), 'result': {
+                    'structuredContent': {'id': 'fixture-receipt'}}}).encode()
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.send_header('Content-Length', str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+        with ThreadingHTTPServer(('127.0.0.1', 0), FixtureWorker) as server:
+            listener = Thread(target=server.serve_forever)
+            listener.start()
+            try:
+                with patch.object(NativeScopedClient, 'request', ScopedClient.request), patch.object(
+                        NativeScopedClient, 'connection', lambda _: HTTPConnection(*server.server_address, timeout=4)):
+                    for op, fields in [('send_poll', POLL), ('drive_begin', DRIVE)]:
+                        with self.subTest(operation=op):
+                            seen.clear()
+                            chat_permissions.set_account_role(accounts, ref, ref, 'write')
+                            args = dict(alias=alias, operation=op, arguments=fields)
+                            reply = self.runtime.call_tool('person_a__write_approved_chat', args)
+                            self.assertEqual(reply['structuredContent']['id'], 'fixture-receipt')
+                            self.assertEqual(seen, [('initialize', 'database is locked'),
+                                ('notifications/initialized', 'database is locked'), ('tools/call', 'available')])
+                            next_call = self.runtime.call_tool('person_a__write_approved_chat', args)
+                            self.assertEqual(next_call['structuredContent']['error_code'], 'WRITE_NOT_GRANTED')
+                            self.assertEqual(len(seen), 3)
+            finally:
+                server.shutdown()
+                listener.join()
+
     def test_inline_image_checks_declared_type_against_bytes_before_dispatch(self):
         ref = 'person-a'
         alias = self.invoke('person_a__resolve_chat_by_name', name='Fixture')['alias']

@@ -10,6 +10,35 @@ from cloud_catalog import AccountEndpoint, CloudCatalog
 
 
 class Routing(unittest.TestCase):
+    def test_native_handoff_only_fires_once_after_complete_matching_post(self):
+        from scoped_client import NativeScopedClient, after_worker_write
+        client = NativeScopedClient('person-a', 'fixture')
+        peer = NativeScopedClient('person-b', 'peer')
+        connection = Mock()
+        client.connection = peer.connection = Mock(return_value=connection)
+        connection.getresponse.side_effect = ConnectionResetError('fixture response lost')
+        callback = Mock()
+        payload = dict(recipient='fixture', text='fixture')
+
+        def post(account, method, operation, args):
+            with self.assertRaises(ConnectionResetError):
+                account._exchange('POST', dict(method=method, params=dict(name=operation, arguments=args)))
+
+        with after_worker_write('person-a', 'send_message', payload, callback):
+            post(peer, 'tools/call', 'send_message', payload)
+            post(client, 'initialize', 'send_message', payload)
+            post(client, 'tools/call', 'get_message', payload)
+            post(client, 'tools/call', 'send_message', dict(payload, recipient='other'))
+            connection.request.side_effect = ConnectionResetError('fixture post incomplete')
+            post(client, 'tools/call', 'send_message', payload)
+            callback.assert_not_called()
+            connection.request.side_effect = None
+            post(client, 'tools/call', 'send_message', payload)
+            callback.assert_called_once_with()
+            post(client, 'tools/call', 'send_message', payload)
+        post(client, 'tools/call', 'send_message', payload)
+        callback.assert_called_once_with()
+
     def test_rejected_initialize_closes_response_and_connection(self):
         from scoped_endpoint import NativeScopedClient
         client = NativeScopedClient('person-a', 'fixture')

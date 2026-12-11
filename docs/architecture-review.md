@@ -38,6 +38,8 @@ The candidate maintenance panel now uses its coordinator's fixed command list, r
 
 The shared page layout now renders direction, navigation, filtered revocation links, toolbars and nonce-bound scripts independently of the ingress HTTP handler. Eight route templates produced byte-identical output in both languages and matching browser captures in all 32 combinations of route, language and desktop/phone width. The onboarding fixture also exercised the real HTTP routes, headers and body handling.
 
+The account overview view model reads the registry and worker health, filters rows by label, reference or translated status, and computes available slots independently of the search filter. Its view renders the list and add form using the same display-name limit as the registry. The full list, filtered list and empty search had matching baseline captures at both widths in English and Hebrew.
+
 ## Account archive reads
 
 The member picker, owner invocation verifier and named chat tools use one subprocess adapter for archive queries. It selects the account's worker directory, UID and GID, runs the reader in isolated Python with a minimal environment, and applies the caller's existing timeout. Each route retains its own authorization and error response. A catalog fixture also reproduced an exact chat-name lookup failure when another archived chat lacked a display name. Unnamed records now produce no match while Unicode-normalized names and ambiguity checks retain their behavior.
@@ -87,7 +89,7 @@ At maintenance commit `e672243`, all 488 tracked Python files compiled and the s
 | Area | Completed in branch | Remaining |
 | --- | --- | --- |
 | Startup and network | Shared account service construction, dashboard and connector listener ports, policy refresh and worker polling intervals, stable worker slot-to-UID/port mapping; corrected a function-local import that could break transient-error handling; lifecycle now closes bound sockets and stops started servers on late startup failures | Remaining worker/transport configurations and isolated subprocess shutdown |
-| Dashboard | Shared segmented navigation and search controls; action-history entry model, repository and searchable view model for both responders | Remaining account and permission route handlers and form/confirmation controls. Shared layout and member and backup lists have bilingual render comparisons |
+| Dashboard | Shared segmented navigation and search controls; account overview and action-history models and views; common permission forms and HTML shell | Remaining account detail and permission route handlers and confirmation controls. The account overview, shared layout, member and backup lists have bilingual render comparisons |
 | Storage and domain services | Transcription cache extracted from the decoder; damaged entries load again via the normal authorized API. Whisper network client separated from decoding and storage. | Remaining permission and journal writes, outbox concurrency and worker-specific policies. Registry migration, staged restore, backup/history and chat snapshot reads have dedicated coverage |
 | Workers, candidates, operator scripts, legacy apps, clients | Tracked-file inventory, optional local client, private maintenance/observation decoder and packaging boundaries | Review remaining components; retain historical deployment and rollback contracts |
 | Documentation and tests | This review record and reference-project survey | Review remaining architecture documents, test helpers and CI workflows; record verified behavior by component |

@@ -10,6 +10,8 @@ from registry_schema import install as install_registry_schema
 from runtime_config import LEGACY_SLOTS, SLOTS
 
 MEMBER_REQUEST_TTL = 600
+MAX_ACCOUNT_NAME_CHARS = 64
+MAX_ACCOUNT_REQUEST_KEY_CHARS = 128
 
 
 class Accounts:
@@ -218,9 +220,9 @@ class Accounts:
         return SLOTS
 
     def add(self, name, request_key):
-        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 64:
-            raise ValueError('Enter a display name of 1 to 64 characters')
-        if not isinstance(request_key, str) or not 1 <= len(request_key) <= 128:
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= MAX_ACCOUNT_NAME_CHARS:
+            raise ValueError(f'Enter a display name of 1 to {MAX_ACCOUNT_NAME_CHARS} characters')
+        if not isinstance(request_key, str) or not 1 <= len(request_key) <= MAX_ACCOUNT_REQUEST_KEY_CHARS:
             raise ValueError('Invalid request key')
         name = name.strip()
         with closing(self.connect()) as db, db:

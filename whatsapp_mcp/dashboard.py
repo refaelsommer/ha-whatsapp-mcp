@@ -17,6 +17,7 @@ from backup_repository import BackupRepository
 from member_directory import MemberDirectory
 from action_history import ActionHistoryRepository
 from accounts import SLOTS
+import account_overview
 import member_picker
 import booking_review
 import invocation_queue
@@ -323,29 +324,12 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                               f'<title>{name} · WhatsApp MCP</title>{THEME}<main class="dot-dashboard"><h1>{name}</h1>'
                               f'{connection}<nav class="segments">{navigation}</nav>{body}</main></html>')
         if path == '/':
-            accounts = self.server.accounts.list()
-            statuses = self.server.worker_sessions.health_by_account(ref for ref, _ in accounts)
-            rows = []
-            for ref, name in accounts:
-                state = statuses[ref]
-                if not views.matches(self.params.get('q',''),ref,name,state,tr(state)):
-                    continue
-                style = 'state online' if state == 'Logged in' else 'state'
-                rows.append(f'<article class="account"><div><strong>{escape(name)}</strong>'
-                            f'<span class="ref">{ref}</span></div><span class="{style}">{tr(state)}</span>'
-                            f'<a class="open" href="setup/{ref}" aria-label="View account: {escape(name, quote=True)}">{tr("View account")}</a></article>')
-            form = ''
-            used = {ref for ref, _ in accounts}
-            available = self.server.accounts.allocatable_slots
-            if any(ref not in used for ref in available):
-                form = f'''<section class="panel"><h2>{tr("Add account")}</h2><form class="add" method="post" action="accounts" autocomplete="off"><label>{tr("Display label")}
-<textarea name="display_label" rows="1" cols="24" maxlength="64" required autocomplete="off" placeholder="{tr("e.g. Personal")}"></textarea></label><input type="hidden" name="token" value="{self.server.form_token}">
-<input type="hidden" name="request" value="{secrets.token_hex(16)}"><button>＋ {tr("Add account")}</button></form></section>'''
-            return self.reply(200, f'''<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>{tr("WhatsApp accounts")}</title>
-{THEME}<main><header class="accounts-heading"><img src="icon.png" alt="" width="52" height="52"><h1>{tr("WhatsApp accounts")}</h1></header><nav class="dashboard-toolbar" aria-label="{tr("Dashboard navigation")}"><a class="open" href="dot">Dot</a><a class="open" href="grok">GrokBot</a>{chat_permissions.queue_and_bell(self.server,tr)}</nav>
-<dl class="metrics"><div><dt>{tr("Dashboard")}</dt><dd>{tr("Running")}</dd></div><div><dt>{tr("Shared tunnel")}</dt><dd>{tr(self.server.tunnel.status() if self.server.tunnel else "Disabled")}</dd></div><div><dt>{tr("Account slots")}</dt><dd>{len(accounts)} / {len(SLOTS)}</dd></div></dl>
-<section class="panel"><h2>{tr("Accounts")}</h2><!--accounts-refresh-->{views.search('Search accounts',self.params,tr)}{''.join(rows) or '<p>'+tr('No matches.' if accounts else 'No accounts added yet.')+'</p>'}</section>{form}</main></html>''')
+            overview = account_overview.AccountOverview.load(
+                self.server.accounts, self.server.worker_sessions, self.params.get('q', ''), tr)
+            tunnel = self.server.tunnel
+            return self.reply(200, account_overview.page(
+                overview, self.params, tr, THEME, self.server.form_token,
+                tunnel.status() if tunnel else 'Disabled', chat_permissions.queue_and_bell(self.server, tr)))
         if path.startswith('/delete/'):
             ref = path.removeprefix('/delete/')
             generation = self.server.accounts.generation(ref)

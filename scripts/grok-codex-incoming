@@ -21,6 +21,7 @@ if operation == "hook":
 with sqlite3.connect(directory / "incoming.sqlite") as db:
     db.execute("CREATE TABLE IF NOT EXISTS entries(id TEXT PRIMARY KEY,body TEXT,handled INTEGER DEFAULT 0)")
     db.execute("CREATE TABLE IF NOT EXISTS heartbeat(id INTEGER PRIMARY KEY,seen INTEGER)")
+    db.execute("CREATE TABLE IF NOT EXISTS wake_notice(id INTEGER PRIMARY KEY CHECK(id=1),entry TEXT NOT NULL)")
     if operation == "hook" and event.get("hook_event_name") == "Stop":
         db.execute("INSERT OR REPLACE INTO heartbeat VALUES(1,0)")
         if db.execute("SELECT 1 FROM entries WHERE handled=0 LIMIT 1").fetchone():
@@ -36,20 +37,31 @@ with sqlite3.connect(directory / "incoming.sqlite") as db:
     elif operation == "handled":
         if db.execute("UPDATE entries SET handled=1,body='' WHERE id=?", (sys.argv[2],)).rowcount != 1:
             sys.exit("Unknown ID")
+        db.execute("DELETE FROM wake_notice WHERE NOT EXISTS (SELECT 1 FROM entries WHERE handled=0)")
     elif operation == "send":
         body = sys.stdin.read(16001)
         if not body.strip() or len(body)>16000:
             sys.exit("Expected 1 to 16000 characters")
         key = hashlib.sha256(body.encode()).hexdigest()
         db.execute("BEGIN IMMEDIATE")
-        new = db.execute("INSERT OR IGNORE INTO entries(id,body) VALUES(?,?)",(key,body)).rowcount
+        db.execute("INSERT OR IGNORE INTO entries(id,body) VALUES(?,?)",(key,body))
         pulse = db.execute("SELECT seen FROM heartbeat WHERE id=1").fetchone()
+        needs_wake = False
+        if not (pulse and time.time()-pulse[0]<45):
+            needs_wake = db.execute("""INSERT OR IGNORE INTO wake_notice
+                SELECT 1,id FROM entries WHERE id=? AND handled=0""", (key,)).rowcount == 1
         db.commit()
-        if new and not (pulse and time.time()-pulse[0]<45):
+        if needs_wake:
             # Wake an idle thread with a pointer; detailed coordination stays in the inbox.
             cli = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
-            subprocess.run([cli,"queue","--thread",thread,"--resume","--message",
+            try:
+                subprocess.run([cli,"queue","--thread",thread,"--resume","--message",
                 "Private Grok update "+key+". Read ~/.local/bin/grok-codex-incoming pending and process unhandled IDs."],check=True)
+            except OSError:
+                # The process could not start; a subsequent submission may wake this batch.
+                db.execute("DELETE FROM wake_notice WHERE entry=?", (key,))
+                db.commit()
+                raise
         print("stored "+key)
     else:
         sys.exit("Unknown operation")

@@ -5,10 +5,10 @@ import sqlite3
 import secrets
 
 from member_policy import FLAT, SCOPE, defaults
+from registry_schema import install as install_registry_schema
 from runtime_config import SLOTS
 
 MEMBER_REQUEST_TTL = 600
-
 
 
 class Accounts:
@@ -18,93 +18,8 @@ class Accounts:
         self.database = self.root / 'accounts.sqlite'
         self.reserve_legacy = reserve_legacy
         with closing(self.connect()) as db, db:
-            db.execute('CREATE TABLE IF NOT EXISTS accounts '
-                       '(ref TEXT PRIMARY KEY, name TEXT NOT NULL, request_key TEXT UNIQUE NOT NULL)')
-
-            db.execute('CREATE TABLE IF NOT EXISTS responder(id INTEGER PRIMARY KEY CHECK(id=1), mode TEXT NOT NULL,url TEXT NOT NULL,secret TEXT NOT NULL)')
-            from assignments import install as install_assignments
-            install_assignments(db)
-            if 'accepted_id' not in {r[1] for r in db.execute('PRAGMA table_info(responder)')}:
-                db.execute("ALTER TABLE responder ADD COLUMN accepted_id TEXT NOT NULL DEFAULT ''")
-
-            db.execute('''CREATE TABLE IF NOT EXISTS account_chat_access (generation TEXT PRIMARY KEY REFERENCES accounts(request_key) ON DELETE CASCADE, role TEXT NOT NULL CHECK(role IN ('read','write')))''')
-            db.execute("""CREATE TABLE IF NOT EXISTS voice_transcripts (
-                generation TEXT NOT NULL REFERENCES accounts(request_key) ON DELETE CASCADE,
-                chat TEXT NOT NULL, message TEXT NOT NULL, language TEXT NOT NULL,
-                expires INTEGER NOT NULL, result TEXT NOT NULL,
-                PRIMARY KEY(generation, chat, message, language))""")
-            db.execute('CREATE INDEX IF NOT EXISTS voice_transcript_expiry ON voice_transcripts(expires)')
-            db.execute('CREATE TABLE IF NOT EXISTS deleting (ref TEXT PRIMARY KEY)')
-
-            db.execute("CREATE TABLE IF NOT EXISTS account_permissions ("
-                       "source TEXT REFERENCES accounts(request_key) ON DELETE CASCADE, "
-                       "target TEXT REFERENCES accounts(request_key) ON DELETE CASCADE, "
-                       "role TEXT NOT NULL CHECK(role IN ('read','write')), "
-                       "PRIMARY KEY(source,target), CHECK(source<>target))")
-
-            if 'chat_scope' not in {r[1] for r in db.execute('PRAGMA table_info(account_permissions)')}:
-                db.execute("ALTER TABLE account_permissions ADD COLUMN chat_scope TEXT NOT NULL DEFAULT 'approved' CHECK(chat_scope IN ('all','approved'))")
-
-            db.execute("""CREATE TABLE IF NOT EXISTS invocation_participants (
-                id TEXT PRIMARY KEY, generation TEXT NOT NULL REFERENCES accounts(request_key) ON DELETE CASCADE,
-                chat TEXT NOT NULL, participant TEXT NOT NULL, group_name TEXT NOT NULL,
-                participant_name TEXT NOT NULL, UNIQUE(generation,chat,participant))""")
-
-            if 'created_at' not in {r[1] for r in db.execute('PRAGMA table_info(invocation_participants)')}:
-                db.execute('ALTER TABLE invocation_participants ADD COLUMN created_at INTEGER NOT NULL DEFAULT 0')
-                db.execute('UPDATE invocation_participants SET created_at=unixepoch()')
-
-            db.execute("""CREATE TABLE IF NOT EXISTS invocation_topics (
-                generation TEXT NOT NULL REFERENCES accounts(request_key) ON DELETE CASCADE,
-                chat TEXT NOT NULL, topics TEXT NOT NULL, revision INTEGER NOT NULL,
-                PRIMARY KEY(generation,chat))""")
-
-            db.execute('CREATE TABLE IF NOT EXISTS member_defaults (generation TEXT PRIMARY KEY REFERENCES accounts(request_key) ON DELETE CASCADE, revision INTEGER NOT NULL,rules TEXT NOT NULL)')
-            db.execute('CREATE TABLE IF NOT EXISTS flat_member_grants (grant_id TEXT PRIMARY KEY REFERENCES invocation_participants(id) ON DELETE CASCADE)')
-            db.execute("""CREATE TABLE IF NOT EXISTS invocation_member_rules (
-                grant_id TEXT PRIMARY KEY REFERENCES invocation_participants(id) ON DELETE CASCADE,
-                revision INTEGER NOT NULL, rules TEXT NOT NULL)""")
-            db.execute("""CREATE TABLE IF NOT EXISTS member_invocations (
-                ref TEXT PRIMARY KEY, generation TEXT NOT NULL REFERENCES accounts(request_key) ON DELETE CASCADE,
-                chat TEXT NOT NULL, participant TEXT NOT NULL, grant_id TEXT NOT NULL, topic_revision INTEGER NOT NULL,
-                message TEXT NOT NULL, kind TEXT NOT NULL, source_time TEXT NOT NULL, expires INTEGER NOT NULL,
-                state TEXT NOT NULL DEFAULT 'pending',
-                UNIQUE(generation,chat,participant,message,kind,source_time))""")
-            columns = {r[1] for r in db.execute('PRAGMA table_info(member_invocations)')}
-            if 'next_wake' not in columns:
-                db.execute('ALTER TABLE member_invocations ADD COLUMN next_wake INTEGER NOT NULL DEFAULT 0')
-            if 'wake_bot' not in columns:
-                db.execute("ALTER TABLE member_invocations ADD COLUMN wake_bot TEXT NOT NULL DEFAULT ''")
-            if 'receipt' not in columns:
-                db.execute('ALTER TABLE member_invocations ADD COLUMN receipt TEXT')
-            if 'rule_revision' not in {r[1] for r in db.execute('PRAGMA table_info(member_invocations)')}:
-                db.execute('ALTER TABLE member_invocations ADD COLUMN rule_revision INTEGER NOT NULL DEFAULT 0')
-            db.execute("""CREATE TABLE IF NOT EXISTS member_policy_reads (
-                event_ref TEXT PRIMARY KEY REFERENCES member_invocations(ref) ON DELETE CASCADE,
-                owner TEXT NOT NULL, grant_id TEXT NOT NULL, topic_revision INTEGER NOT NULL,
-                rule_revision INTEGER NOT NULL, proof_hash TEXT NOT NULL)""")
-            # Pin/default changes also cover saved credentials and responder switches made
-            # between wakes. A prepared (unsent) job can transfer; a dispatched one cannot.
-            owner_sql = """coalesce((SELECT selection FROM automation_assignments
-                WHERE key='personal-whatsapp-assistant' AND selection IN ('dot','grok')),
-                (SELECT mode FROM responder WHERE id=1),'dot')"""
-            for table in ('responder','automation_assignments'):
-                for change in ('INSERT','UPDATE','DELETE'):
-                    key = 'OLD' if change=='DELETE' else 'NEW'
-                    when = f"WHEN {key}.key='personal-whatsapp-assistant'" if table=='automation_assignments' else ''
-                    db.execute(f"""CREATE TRIGGER IF NOT EXISTS member_handoff_{table}_{change} AFTER {change} ON {table}
-                        {when} BEGIN
-                        UPDATE member_invocations SET state='pending',wake_bot='',next_wake=0
-                        WHERE state='preparing' AND ref IN (SELECT event_ref FROM member_policy_reads WHERE owner<>{owner_sql});
-                        DELETE FROM member_policy_reads WHERE owner<>{owner_sql};
-                        END""")
-            db.execute('CREATE INDEX IF NOT EXISTS member_invocation_expiry ON member_invocations(expires)')
-
-            db.execute("""CREATE TABLE IF NOT EXISTS invocation_permission_requests (
-                id TEXT PRIMARY KEY,generation TEXT NOT NULL REFERENCES accounts(request_key) ON DELETE CASCADE,
-                chat TEXT NOT NULL,participant TEXT NOT NULL,group_name TEXT NOT NULL,participant_name TEXT NOT NULL,
-                action TEXT NOT NULL,prior TEXT,expires INTEGER NOT NULL,
-                UNIQUE(generation,chat,participant,action))""")
+            db.execute('BEGIN IMMEDIATE')
+            install_registry_schema(db)
 
     def save_invocation_topics(self, ref, generation, chat, topics, previous):
         with closing(self.connect()) as db, db:

@@ -36,9 +36,13 @@ A fixture reproduced a cross-account stall on the shared Dot route. The oldest p
 
 Previously, if the media coordinator exited while its native account worker stayed alive, each supervisor poll sent the worker another termination signal. A worker ignoring that signal could keep a broken media pipeline alive indefinitely. The supervisor now gives that process the normal shutdown interval and then kills it if needed. Other accounts continue polling during the interval. A two-account regression verifies one termination signal, escalation, entry into normal restart backoff and continued operation of the healthy peer. Tunnel and media shutdown share the bounded wait/reap helper; the existing media drain and policy reload timeouts are named separately.
 
+## Registry upgrade and recovery
+
+Account registry DDL and historical column migrations are in `registry_schema.py`. Opening a registry takes the write transaction before applying any DDL, so a failed migration rolls back as a unit. A legacy database fixture checks rollback, concurrent reopening, account retention and assignment initialization. All 45 SQLite schema objects in a fresh registry matched the previous schema byte-for-byte when sorted by type and name.
+
 ## Repository-wide checks
 
-At maintenance commit `e672243`, all 488 tracked Python files compiled and the syntax-tree scan found no shadowed top-level definitions or class methods. Relative file targets in standard inline Markdown links outside fenced blocks resolved across all 69 tracked Markdown files. The 11 tracked YAML files parsed, and all 25 JavaScript setup and supervisor adapter tests passed. The file link check does not establish anchor validity, historical accuracy, or component test coverage.
+At maintenance commit `e672243`, all 488 tracked Python files compiled and the syntax-tree scan found no shadowed top-level definitions or class methods. Relative file targets in standard inline Markdown links outside fenced blocks resolved across all 69 tracked Markdown files. The 11 tracked YAML files parsed, and all 25 JavaScript setup and supervisor adapter tests passed. The full local Python discovery suite ran 1,285 tests with 88 skipped on macOS. The file link check does not establish anchor validity, historical accuracy, or component test coverage.
 
 ## Review coverage
 

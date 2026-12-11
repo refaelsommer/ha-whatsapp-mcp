@@ -1,6 +1,8 @@
 """Exercise real bound listeners without production workers, routes or credentials."""
-from contextlib import ExitStack
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing, ExitStack
 from pathlib import Path
+import sqlite3
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -52,6 +54,34 @@ class RuntimeTests(TestCase):
             self.assertEqual(len(sockets), 2)
             self.assertTrue(all(sock.fileno() == -1 for sock in sockets))
             return refresh.call_count
+
+    def test_interrupted_legacy_registry_upgrade_rolls_back_and_can_be_reopened(self):
+        from accounts import Accounts
+
+        with TemporaryDirectory() as root:
+            path = Path(root) / 'accounts.sqlite'
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute('CREATE TABLE accounts (ref TEXT PRIMARY KEY, name TEXT NOT NULL, request_key TEXT UNIQUE NOT NULL)')
+                db.execute("INSERT INTO accounts VALUES ('person-a', 'Original', 'generation')")
+                db.execute('CREATE TABLE responder(id INTEGER PRIMARY KEY, mode TEXT NOT NULL, url TEXT NOT NULL, secret TEXT NOT NULL)')
+                db.execute("INSERT INTO responder VALUES(1, 'dot', '', '')")
+                before = db.execute('SELECT name,sql FROM sqlite_master ORDER BY name').fetchall()
+            from registry_schema import install_assignments
+            def interrupted(db):
+                install_assignments(db)
+                raise RuntimeError('interrupted upgrade')
+            with patch('registry_schema.install_assignments', side_effect=interrupted):
+                with self.assertRaisesRegex(RuntimeError, 'interrupted upgrade'):
+                    Accounts(root)
+            with closing(sqlite3.connect(path)) as db:
+                self.assertEqual(db.execute('SELECT name,sql FROM sqlite_master ORDER BY name').fetchall(), before)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                restored = list(pool.map(Accounts, (root, root)))
+            for registry in restored:
+                self.assertEqual(registry.list(), [('person-a', 'Original')])
+                with closing(registry.connect()) as db:
+                    self.assertEqual(db.execute('SELECT mode,accepted_id FROM responder').fetchone(), ('dot', ''))
+                    self.assertEqual(db.execute('SELECT count(*) FROM assignment_sync').fetchone(), (2,))
 
     def test_dead_media_child_cannot_stall_recovery_of_its_account(self):
         from accounts import Accounts

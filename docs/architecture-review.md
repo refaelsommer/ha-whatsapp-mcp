@@ -4,17 +4,17 @@
 
 The baseline is release 0.0.194 at commit 7c99539. The initial inventory contains 699 tracked files, including 69 entries in the production app directory, 235 in tests, 154 in candidates, 119 in operator scripts, and 50 across the three legacy app directories. Inventory counts do not imply manual review.
 
-The final handoff will include a tree of the resulting project structure, a short summary of verified bug fixes, and any known unresolved bugs. Live acceptance still pending will be listed separately.
+The maintenance branch is prepared for review against the 0.0.196 release. The tree and bug summary below describe branch code. Deployment, physical-device checks and genuine responder acceptance are separate from offline verification.
 
 ## Review coverage
 
 | Area | Completed in branch | Remaining |
 | --- | --- | --- |
 | Startup and network | Shared account service construction, dashboard and connector listener ports, policy refresh and worker polling intervals, stable worker slot-to-UID/port mapping; corrected a function-local import that could break transient-error handling; lifecycle now closes bound sockets and stops started servers on late startup failures | Scoped worker transport now rejects conflicting JSON and event-stream outcomes. Separate-account recovery and process shutdown are covered in [Worker process recovery](#worker-process-recovery). Production rollout is pending |
-| Dashboard | Seven-screen bilingual design review, shared list cells and navigation, account overview/detail and action-history views, consistent assignment snapshot, common form parsing, fenced account and approval forms, generation-bound pairing reads, shared account/backup removal confirmations, member directory and picker | Review cross-screen links and response messages in remaining workflows. Physical-device and production acceptance are pending |
-| Storage and domain services | Whisper transport, decoder and transcript cache are separate. Incomplete frames cannot enter the cache. The finish repository checks leases, fingerprints and receipt consistency before recovery. | Queue recovery now checks the responder, exact chat and executor epoch. Remaining audit covers the other journal writers and legacy rollback paths. |
-| Workers, candidates, operator scripts, legacy apps, clients | Tracked-file inventory, local client, maintenance and observation decoder, and legacy account comparison. The candidate builders share staged publication and explicit inputs; six output manifests were compared | Review the operator and legacy paths still absent from the host function-entry probe. Native worker, PostgreSQL and 2 GB storage integration have separate Linux evidence below |
-| Documentation and tests | This review record and reference-project survey | File syntax and internal links checked across the tree. Review remaining test helpers and workflow behavior by component |
+| Dashboard | Seven-screen bilingual design review, shared list cells and navigation, account overview/detail and action-history views, consistent assignment snapshot, common form parsing, fenced account and approval forms, generation-bound pairing reads, shared account/backup removal confirmations, member directory and picker | The populated ingress fixture resolved all 51 reachable page URLs per language. Physical-device and production acceptance are pending |
+| Storage and domain services | Whisper transport, decoder and transcript cache are separate. Incomplete frames cannot enter the cache. The finish repository checks leases, fingerprints and receipt consistency before recovery. | Reviewed all five modules that write the action journal. Fixtures cover reserve, finish, administrative closure, occurrence-bound receipt reads and reset under a newer lease. Historical records without evidence still need operator reconciliation. |
+| Workers, candidates, operator scripts, legacy apps, clients | Tracked-file inventory, local client, maintenance and observation decoder, and legacy account comparison. The candidate builders share staged publication and explicit inputs; six output manifests were compared | Operator and legacy test boundaries are recorded below. Rollback TLS certificate renewal remains an operational limitation. |
+| Documentation and tests | This review record and reference-project survey | Checked the source inventory, fixture entry points, relative links and the six workflow definitions. Production publication and privileged commissioning remain separate release operations. |
 
 ## Bug summary for the handoff
 
@@ -28,8 +28,13 @@ The final handoff will include a tree of the resulting project structure, a shor
 | A failed Slack activity notification delayed an unrelated invocation by the full 15-second retry interval. | The publisher continues taking invocation signals while the activity retry waits. |
 | A failed Drive fetch launch could strand an existing upload. | Both thread-start and journal-write failure fixtures recover the original job and upload session, with one eventual fetch. |
 | On a narrow phone the account badge broke across lines and the assignment selector clipped the selected name. | Responsive layout and shared controls were exercised in both English and Hebrew. |
+| An interrupted invocation start could leave a lease and reservation blocking its chat. | The lease, reservation and delivery record commit in one transaction. The forced-failure fixture then starts and finishes the original request once. |
+| Queue reset could leave a reserved media child blocking the next message, or the dashboard could hide an expired blocker. | Reset and expiry preserve uncertain delivery evidence, release the correct epoch and leave the blocker visible for review. |
+| A new schedule text could receive an older post’s receipt. | The stored occurrence and content hash must match before HA returns the receipt. |
 
-These are representative fixes. The sections below record the fixtures and the other resolved defects. The outstanding review areas are in the coverage table. Deployment and physical-device acceptance are pending. The final report should identify any confirmed defects still open at that point and distinguish them from untested cases.
+**Known open issue.** Both stopped legacy account launchers reuse an expired TLS certificate when the configured IP stays the same. An offline startup fixture supplied each launcher an expired certificate, stubbed the worker and nginx, and verified that neither requested renewal. Before rollback, check the certificate expiry and renew client trust together with the certificate if required. Automatically rotating the pinned identity would change client trust. This finding concerns the optional TLS route on those legacy packages.
+
+**Release acceptance still pending.** Install the maintenance build through the normal release process, check the dashboard on a physical phone and verify a genuine responder invocation on the installed build. The branch was exercised with disposable registries, generated fixtures and packaged CI. Production remains at 0.0.196.
 
 ## Current project structure
 
@@ -52,7 +57,8 @@ Selected paths from the maintenance branch. The HA app packages Python modules d
 │   ├── watch_registry.py         Watch alias validation, persistence and restore
 │   ├── http_response.py          Bounded HTTP response reads
 │   ├── accounts.py               Account registry
-│   ├── invocation_feedback.py   Per-chat typing and receipt workers
+│   ├── dashboard_responder.py    Dot and Grok overview views
+│   ├── invocation_feedback.py    Per-chat typing and receipt workers
 │   ├── finish_repository.py      Queued reply storage and recovery
 │   ├── transcript_cache.py       Voice transcript cache
 │   ├── whisper_client.py         Wyoming transcription client
@@ -83,7 +89,7 @@ The queue, signal publisher, approval notices and finish worker now import the s
 
 ## Dashboard design and usability
 
-The active maintenance goal includes a product-design review of the dashboard, shared controls and list cells, and rendered English/Hebrew checks on desktop and phone. The review covers navigation, responder selection, account setup, permissions, approvals, queues, backups and administrative confirmations.
+The product-design pass covered navigation, responder selection, account setup, permissions, approvals, queues, backups and administrative confirmations. Shared list cells and controls were rendered in English and Hebrew at desktop and narrow phone widths.
 
 The branch replaces the three status tiles on Accounts with the configured default on the responder link, slot count beside Accounts, and a compact tunnel status. Account setup is expanded on an empty installation. Existing installations can open Add account below their list. Secondary pages share a heading and navigation layout. Dot and Grok have the same tab order and a disclosure for connection details.
 
@@ -371,16 +377,24 @@ The decoder now returns the existing `AUDIO_UNAVAILABLE` result for invalid work
 
 ## Repository-wide checks
 
-The function-entry probe at `e0efbb7` combined the main host suite and 22 single-app scripts, resolving symlinks to physical files. Together they entered 1,504 of 1,727 named Python functions. Counts describe observed calls and cannot establish branch coverage. Linux identity checks, packaged workers, generated candidates and top-level CLI statements require separate evidence.
+At code revision `63b1ae7` the repository-wide inventory contained 776 tracked paths. All 552 Python-source paths compiled, eight internal symlinks resolved, and 404 relative links and 167 heading references resolved across 69 Markdown files. The POSIX staging script passed shell syntax checking and all 25 JavaScript tests passed. The final README index brings the link checks to 405 relative links and 169 heading references.
+
+The main Python suite and 23 compatible single-app fixture scripts completed on macOS. Together they entered 1,514 of 1,736 named functions in physical Python source files outside the test tree. This measures observed calls. Imports, module-level programs, branch coverage and tests executed in other images need separate interpretation.
 
 | Source area | Functions entered / defined |
 | --- | ---: |
-| HA app | 599 / 649 |
-| Operator scripts | 594 / 668 |
-| Candidates | 223 / 291 |
+| HA app | 609 / 658 |
+| Operator scripts | 593 / 668 |
+| Candidates | 224 / 291 |
 | Clients | 2 / 2 |
 | Legacy gateway | 72 / 85 |
 | Legacy account apps | 14 / 32 |
+
+The 124 HA Python modules have 340 internal top-level imports with no cycles between them. The Linux worker and both packaged app jobs passed for this revision. They cover worker UID verification, which depends on Linux socket ownership. The native HA bridge and setup panel use the pinned HA container. The desktop Drive authorization and policy-model command require external services to exercise their real success paths. Those commissioning procedures were reviewed offline. The candidate workflows, fixtures and operator guides provide separate validation from the host measurement. [Packaged app and worker tests](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48827909184) · [HA bridge tests](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48824091481) · [HA panel tests](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48824091682)
+
+The complete candidate integration at the same code revision passed on Linux AMD64 and ARM64, including the 2 GB storage round trip, native MCP through a TLS tunnel, both account images, the gateway, and PostgreSQL reaction concurrency. No image publication or live WhatsApp call was part of the run. [Final candidate integration](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48828876314)
+
+The populated two-account fixture also followed internal GET links under a simulated HA ingress prefix, starting at Accounts. All 51 distinct reachable URLs returned HTTP 200 in each language. All 28 distinct form destinations resolved inside ingress. Mutating form behavior is covered separately by the existing submission and confirmation fixtures.
 
 The synthetic pinned MCP reference also regenerated byte-for-byte from its checked-in JSON catalog. At `9772ffc` the real Opus decoder fixture passed inside both packaged images. [Decoder and worker CI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48824592207)
 

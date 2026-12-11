@@ -1,6 +1,7 @@
 """Owner-only chat and roster picker for the ingress dashboard."""
 from contextlib import closing
 from html import escape
+from http.client import HTTPException
 from urllib.parse import urlencode
 import re
 import subprocess
@@ -11,6 +12,9 @@ PERSON = re.compile(r'[0-9]+@(?:s\.whatsapp\.net|lid)')
 GROUP = re.compile(r'[0-9]+(?:-[0-9]+)?@g\.us')
 
 
+ROSTER_TRANSPORT_ERRORS = (OSError, RuntimeError, HTTPException, subprocess.SubprocessError)
+
+
 def archive(server, ref, **args):
     return archive_client.query(server.workers.storage, ref, args, timeout=archive_client.PICKER_TIMEOUT_SECONDS)
 
@@ -19,20 +23,36 @@ def roster(server, ref, chat):
     if not (GROUP.fullmatch(chat) or PERSON.fullmatch(chat)):
         raise ValueError('Invalid chat')
     identity = archive(server,ref,operation='member_picker_identity',jid=chat)
-    if not identity or chat in identity['owners'] or not identity['label']:
+    if not isinstance(identity, dict):
         raise ValueError('Chat unavailable')
-    label = identity['label']
+    label, owners = identity.get('label'), identity.get('owners')
+    if not isinstance(label, str) or not label or not isinstance(owners, list) or not owners or chat in owners:
+        raise ValueError('Chat unavailable')
+    if not all(isinstance(owner, str) and PERSON.fullmatch(owner) for owner in owners):
+        raise ValueError('Chat unavailable')
     if PERSON.fullmatch(chat):
         return label, {chat:label}
     endpoint = server.catalog.endpoints.get(ref) if server.catalog else None
     if endpoint is None or 'group_info' not in endpoint.allowed_tools:
         raise ValueError('Group roster unavailable')
     response = endpoint.call_tool('group_info', {'chat_jid':chat})
-    group = response.get('structuredContent',{}).get('group',{})
-    if response.get('isError') or group.get('jid') != chat:
+    content = response.get('structuredContent') if isinstance(response, dict) else None
+    group = content.get('group') if isinstance(content, dict) else None
+    if not isinstance(group, dict) or response.get('isError') or group.get('jid') != chat:
         raise ValueError('Group roster unavailable')
-    members = {m['jid']:m.get('name') or m['jid'] for m in group.get('members',[])
-               if PERSON.fullmatch(m.get('jid','')) and m['jid'] not in identity['owners']}
+    entries = group.get('members')
+    if not isinstance(entries, list):
+        raise ValueError('Group roster unavailable')
+    members = {}
+    for entry in entries:
+        jid = entry.get('jid') if isinstance(entry, dict) else None
+        if not isinstance(jid, str):
+            raise ValueError('Group roster unavailable')
+        if PERSON.fullmatch(jid) and jid not in owners:
+            label_or_jid = entry.get('name') or jid
+            if not isinstance(label_or_jid, str):
+                raise ValueError('Group roster unavailable')
+            members[jid] = label_or_jid
     if not members:
         raise ValueError('Group roster unavailable')
     return label,members
@@ -103,6 +123,6 @@ def picker(server,ref,generation,params,tr):
                 options = ''.join(f'<option value="{escape(j,quote=True)}">{escape(n)}</option>' for j,n in sorted(members.items(),key=lambda item:item[1].casefold()))
                 content += f'<label>{tr("Member")}<select required name="person"><option value=""></option>{options}</select></label>'
             content += policy_fields(topics, tr) + f'<button>{tr("Approve")}</button></form>'
-    except (ValueError,RuntimeError,OSError,subprocess.SubprocessError):
+    except (ValueError, *ROSTER_TRANSPORT_ERRORS):
         content += '<p>'+tr('Chat or roster unavailable.')+'</p>'
     return link+f'<dialog class="member-dialog" aria-labelledby="member-title"><header><h2 id="member-title">{tr("Authorize a user")}</h2><a data-close href="?list=users">{tr("Close")}</a></header>{content}</dialog>'

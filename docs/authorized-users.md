@@ -8,6 +8,8 @@ The HA owner sets topics for each account and chat, plus zero or more ordered ru
 - [x] Fence name and reaction invocations and final dispatch on the exact account, chat, member and current policy revisions.
 - [ ] Verify in hosted Dot and Grok that private-source questions cannot retrieve private material, even if on topic. Check approval and revocation for group and private chats, in English and Hebrew at desktop and mobile sizes.
 
+The dashboard checks the current roster again when the owner presses **Approve**. If it reports **Chat or roster unavailable**, reopen the picker after the account connection recovers and review the member. A failed roster check creates no grant.
+
 ### Restricted rules lookup
 
 The dedicated member responder calls `member_invocation_rules` with the opaque `event_ref` from its trusted wake. The server supplies `allowed_topics`, `member_rules` (ordered strings), `topic_revision` and `rule_revision`. There is no account, chat or user selector. The verified source determines all three. Editing the rules or revoking access invalidates an earlier invocation. A rules lookup by the standby bot also fails. Use a fresh isolated routine execution for each event, with only the member connector attached and without personal memory, general MCP connectors or tools.

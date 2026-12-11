@@ -70,6 +70,14 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert 'Test &amp; phone' in page
                 assert ('../pair/person-c' in page) == (state == 'Awaiting QR scan')
                 assert ('http-equiv="refresh"' in page) == (state != 'Logged in')
+        # A roster transport failure during approval must yield an actionable response.
+        member_form = urlencode(dict(ref='person-c', generation=registry.generation('person-c'),
+            chat='123@g.us', person='456@lid', revision=0, topics='Public topics',
+            rules='Public updates', token=server.form_token))
+        with patch('member_picker.roster', side_effect=TimeoutError('fixture')):
+            code, _, body = request('POST', '/add-invoker', member_form)
+            assert (code, body) == (503, 'Chat or roster unavailable.')
+            assert registry.invocation_participants() == []
         # Reusing a slot while the worker is queried must not mix two accounts on one page.
         changing = registry.add('Old label', 'old-generation')
         def replace_slot(ref):

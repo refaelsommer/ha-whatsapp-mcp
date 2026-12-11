@@ -155,6 +155,13 @@ class RulesTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     roster(server,'person-a','444@lid')
 
+                for invalid in (None, {'structuredContent': None},
+                                {'structuredContent': {'group': {'jid': '99@g.us', 'members': [None]}}}):
+                    with self.subTest(invalid=invalid):
+                        endpoint.call_tool.return_value = invalid
+                        with self.assertRaisesRegex(ValueError, 'Group roster unavailable'):
+                            roster(server, 'person-a', '99@g.us')
+
     def test_archive_verifies_member_text_on_new_edit_and_reaction(self):
         import sqlite3
         from named_archive import query

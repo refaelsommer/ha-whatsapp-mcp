@@ -356,7 +356,12 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 ref,gen,chat,person = (form[k][0] for k in ('ref','generation','chat','person'))
                 if ref not in SLOTS or gen != self.server.accounts.generation(ref):
                     return self.reply(409,'Account changed')
-                label,members = member_picker.roster(self.server,ref,chat)
+                try:
+                    label,members = member_picker.roster(self.server,ref,chat)
+                except member_picker.ROSTER_TRANSPORT_ERRORS:
+                    return self.reply(503, self.tr('Chat or roster unavailable.'))
+                except ValueError:
+                    return self.reply(409, self.tr('Chat or roster unavailable.'))
                 if person not in members:
                     return self.reply(409,'Member unavailable')
                 rules = decode(form)
@@ -452,7 +457,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                         policy = (form['topics'][0],int(form['revision'][0]),
                                   decode(form)) if with_policy else None
                         member_picker.confirm_request(self.server,form['grant'][0],policy)
-                    except (OSError,ValueError,RuntimeError,subprocess.SubprocessError):
+                    except (ValueError, *member_picker.ROSTER_TRANSPORT_ERRORS):
                         return self.reply(409, 'Check the current member, request and rules before approving.')
                 elif self.path == '/decline-invoker':
                     with closing(self.server.accounts.connect()) as db, db:

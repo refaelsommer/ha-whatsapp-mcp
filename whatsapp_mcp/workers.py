@@ -13,7 +13,7 @@ import time
 
 from accounts import SLOTS
 from runtime_config import (
-    MEDIA_DRAIN_SECONDS, POLICY_RELOAD_SHUTDOWN_SECONDS, PROCESS_SHUTDOWN_SECONDS,
+    LEGACY_SLOTS, MEDIA_DRAIN_SECONDS, POLICY_RELOAD_SHUTDOWN_SECONDS, PROCESS_SHUTDOWN_SECONDS,
     PROCESS_STABLE_SECONDS, UNPAIRED_CHECK_SECONDS, WORKER_MAX_BACKOFF_EXPONENT,
     worker_port, worker_uid,
 )
@@ -143,7 +143,7 @@ class Workers:
 
     def removable(self, ref):
         return (ref in SLOTS and ref not in self.profiles and ref not in self.bound_routes
-                and not (self.accounts.reserve_legacy and ref in SLOTS[:2]))
+                and not (self.accounts.reserve_legacy and ref in LEGACY_SLOTS))
 
     def remove(self, ref, generation, unpaired):
         with self.lock:

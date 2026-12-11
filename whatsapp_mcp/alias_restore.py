@@ -1,10 +1,11 @@
 """Stage a reviewed legacy watch registry before activating its replacement."""
+from runtime_config import LEGACY_SLOTS
 import argparse
 import hashlib
 import json
 import os
 from pathlib import Path
-import stat
+from backup_files import open_regular_backup, sync_directory
 import sys
 import tempfile
 
@@ -19,13 +20,11 @@ def unique(pairs):
 
 
 def stage_aliases(source, staging, reference, manifest):
-    if (reference not in ('person-a', 'person-b') or not isinstance(manifest, dict)
+    if (reference not in LEGACY_SLOTS or not isinstance(manifest, dict)
             or set(manifest) != {'reference', 'sha256', 'watches'}
             or manifest['reference'] != reference or not isinstance(manifest['watches'], dict)):
         raise ValueError('Invalid alias migration manifest')
-    with os.fdopen(os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as original:
-        if not stat.S_ISREG(os.fstat(original.fileno()).st_mode):
-            raise ValueError('Regular backup file required')
+    with open_regular_backup(source) as original:
         raw = original.read()
     if hashlib.sha256(raw).hexdigest() != manifest['sha256']:
         raise ValueError('Registry digest mismatch')
@@ -45,19 +44,15 @@ def stage_aliases(source, staging, reference, manifest):
         temporary.flush()
         os.fsync(temporary.fileno())
         os.link(temporary.name, destination)
-        fd = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW)
-        try:
-            os.fsync(fd)
-        finally:
-            os.close(fd)
+        sync_directory(directory)
     return destination
 
 
 def prepare_aliases(root, reference, manifest):
-    from accounts import Accounts, SLOTS
+    from accounts import Accounts
     from runtime_config import worker_uid
 
-    if reference not in SLOTS[:2] or manifest.get('reference') != reference:
+    if reference not in LEGACY_SLOTS or manifest.get('reference') != reference:
         raise ValueError('Expected matching migration slot')
     if json.loads((root / 'options.json').read_text()).get('reserve_existing_accounts') is not True:
         raise ValueError('Migration slots must be reserved')
@@ -77,17 +72,13 @@ def prepare_aliases(root, reference, manifest):
         verified = stage_aliases(source, scratch, reference, manifest)
         os.chown(verified, uid, uid)
         os.link(verified, slot / filename)
-        fd = os.open(slot, os.O_DIRECTORY | os.O_NOFOLLOW)
-        try:
-            os.fsync(fd)
-        finally:
-            os.close(fd)
+        sync_directory(slot)
     return slot / filename
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('reference', choices=('person-a', 'person-b'))
+    parser.add_argument('reference', choices=LEGACY_SLOTS)
     parser.add_argument('source', type=Path)
     parser.add_argument('--prepare-worker', action='store_true')
     args = parser.parse_args()

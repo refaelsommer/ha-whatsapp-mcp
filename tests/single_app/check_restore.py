@@ -40,6 +40,42 @@ class SessionRestore(unittest.TestCase):
             with closing(sqlite3.connect(restored)) as db:
                 self.assertEqual(db.execute('SELECT id FROM messages').fetchall(), [(123,)])
 
+    def test_stage_account_cli_publishes_only_a_complete_reviewed_set(self):
+        import json
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / 'legacy'
+            store = source / 'store'
+            store.mkdir(parents=True)
+            (source / 'options.json').write_text(json.dumps({
+                'cloud_endpoint_policy': json.dumps({'account': 'person-a'})}))
+            with closing(sqlite3.connect(store / 'whatsapp.db')) as db, db:
+                for table in ('chats', 'messages', 'receipts', 'poll_votes'):
+                    db.execute(f'CREATE TABLE {table}(id)')
+                db.execute('CREATE TABLE whatsmeow_device(jid)')
+                db.execute("INSERT INTO whatsmeow_device VALUES ('fixture')")
+            aliases = source / 'slack-watch-chats.json'
+            raw = b'{"AUTO_FIXTURE":"123@g.us"}'
+            aliases.write_bytes(raw)
+            staging = root / 'staging'
+            cmd = [sys.executable, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp/stage_account.py'),
+                   'person-a', str(source), str(staging)]
+
+            wrong_device = subprocess.run(cmd, input='other', capture_output=True, text=True, timeout=10)
+            self.assertNotEqual(wrong_device.returncode, 0)
+            self.assertEqual(list(staging.iterdir()), [])
+            staged = subprocess.run(cmd, input='fixture', capture_output=True, text=True, timeout=10, check=True)
+            target = staging / 'person-a'
+            expected = dict(reference='person-a', aliases_sha256=hashlib.sha256(raw).hexdigest(),
+                            session_sha256=hashlib.sha256((target / 'whatsapp.db').read_bytes()).hexdigest())
+            self.assertEqual(json.loads(staged.stdout), expected)
+            self.assertEqual((target / aliases.name).read_bytes(), raw)
+            repeated = subprocess.run(cmd, input='fixture', capture_output=True, text=True, timeout=10)
+            self.assertNotEqual(repeated.returncode, 0)
+            self.assertEqual(list(staging.iterdir()), [target])
+
     def test_media_ledger_pair(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -7,7 +7,7 @@ import secrets
 
 from member_policy import FLAT, MAX_TOPIC_CHARS, SCOPE, defaults, normalize_rules
 from registry_schema import install as install_registry_schema
-from runtime_config import SLOTS
+from runtime_config import LEGACY_SLOTS, SLOTS
 
 MEMBER_REQUEST_TTL = 600
 
@@ -211,6 +211,12 @@ class Accounts:
         with closing(self.connect()) as db:
             return db.execute('SELECT ref, name FROM accounts ORDER BY ref').fetchall()
 
+    @property
+    def allocatable_slots(self):
+        if self.reserve_legacy:
+            return tuple(ref for ref in SLOTS if ref not in LEGACY_SLOTS)
+        return SLOTS
+
     def add(self, name, request_key):
         if not isinstance(name, str) or not 1 <= len(name.strip()) <= 64:
             raise ValueError('Enter a display name of 1 to 64 characters')
@@ -226,7 +232,7 @@ class Accounts:
                     raise ValueError('Request key already used for another name')
                 return previous[0]
             used = {row[0] for row in db.execute('SELECT ref FROM accounts')}
-            available = SLOTS[2:] if self.reserve_legacy else SLOTS
+            available = self.allocatable_slots
             ref = next((slot for slot in available if slot not in used), None)
             if ref is None:
                 raise ValueError('All ten account slots are in use')

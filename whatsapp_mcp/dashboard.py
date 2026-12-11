@@ -336,7 +336,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                             f'<a class="open" href="setup/{ref}" aria-label="View account: {escape(name, quote=True)}">{tr("View account")}</a></article>')
             form = ''
             used = {ref for ref, _ in accounts}
-            available = SLOTS[2:] if self.server.accounts.reserve_legacy else SLOTS
+            available = self.server.accounts.allocatable_slots
             if any(ref not in used for ref in available):
                 form = f'''<section class="panel"><h2>{tr("Add account")}</h2><form class="add" method="post" action="accounts" autocomplete="off"><label>{tr("Display label")}
 <textarea name="display_label" rows="1" cols="24" maxlength="64" required autocomplete="off" placeholder="{tr("e.g. Personal")}"></textarea></label><input type="hidden" name="token" value="{self.server.form_token}">

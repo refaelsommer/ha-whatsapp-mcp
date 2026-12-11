@@ -1,4 +1,5 @@
 """Register a prepared account at cutover, after its legacy worker has stopped."""
+from runtime_config import LEGACY_SLOTS
 import argparse
 from contextlib import closing
 import hashlib
@@ -7,29 +8,24 @@ import os
 from pathlib import Path
 import re
 import sqlite3
-import stat
+from backup_files import open_regular_backup, stream_digest
 import sys
 
-from accounts import Accounts, SLOTS
+from accounts import Accounts
 from runtime_config import worker_uid
 
 
 def verify_file(path, digest, uid):
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(fd, 'rb') as stream:
-        info = os.fstat(fd)
-        if (not stat.S_ISREG(info.st_mode) or info.st_uid != uid
-                or info.st_mode & 0o077):
+    with open_regular_backup(path) as stream:
+        info = os.fstat(stream.fileno())
+        if info.st_uid != uid or info.st_mode & 0o077:
             raise ValueError('Invalid worker file ownership or permissions')
-        checksum = hashlib.sha256()
-        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
-            checksum.update(chunk)
-        if checksum.hexdigest() != digest:
+        if stream_digest(stream) != digest:
             raise ValueError('Prepared file differs from reviewed backup')
 
 
 def register(root, ref, name, manifest):
-    if (ref not in SLOTS[:2] or not isinstance(manifest, dict)
+    if (ref not in LEGACY_SLOTS or not isinstance(manifest, dict)
             or set(manifest) != {'reference', 'session_sha256', 'aliases_sha256'}
             or manifest['reference'] != ref or not isinstance(name, str)
             or not 1 <= len(name.strip()) <= 64):
@@ -62,7 +58,7 @@ def register(root, ref, name, manifest):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('reference', choices=SLOTS[:2])
+    parser.add_argument('reference', choices=LEGACY_SLOTS)
     parser.add_argument('name')
     args = parser.parse_args()
     try:

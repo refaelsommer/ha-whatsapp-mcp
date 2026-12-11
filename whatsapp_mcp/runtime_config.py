@@ -22,6 +22,7 @@ WORKER_IDENTITY_POLL_SECONDS = 0.02
 
 # Slot order is persistent: both process isolation and worker routing depend on it.
 SLOTS = tuple('person-' + key for key in 'abcdefghij')
+LEGACY_SLOTS = SLOTS[:2]
 FIRST_WORKER_PORT = 18100
 FIRST_WORKER_UID = 63000
 TUNNEL_UID = 62999

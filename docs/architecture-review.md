@@ -44,6 +44,10 @@ The member policy module owns normalization and length/count limits for both leg
 
 Previously, if the media coordinator exited while its native account worker stayed alive, each supervisor poll sent the worker another termination signal. A worker ignoring that signal could keep a broken media pipeline alive indefinitely. The supervisor now gives that process the normal shutdown interval and then kills it if needed. Other accounts continue polling during the interval. A two-account regression verifies one termination signal, escalation, entry into normal restart backoff and continued operation of the healthy peer. Tunnel and media shutdown share the bounded wait/reap helper; the existing media drain and policy reload timeouts are named separately.
 
+## Offline migration and staging
+
+Reviewed the session, WAL snapshot, alias registry, Drive/media ledgers, profile import, policy rebinding, slot registration and combined staging command. The registry, dashboard, supervisor and restore commands now use the same reserved-slot configuration. The staging and registration tools share bounded streaming digests and regular-file reads, including the initial alias and media checksums. The combined CLI fixture stages a disposable account, verifies the two manifest digests and checks that a wrong device publishes nothing and a repeated staging attempt preserves the first result. The WAL, policy and ledger rejection fixtures continue to pass.
+
 ## Registry upgrade and recovery
 
 Account registry DDL and historical column migrations are in `registry_schema.py`. Opening a registry takes the write transaction before applying any DDL, so a failed migration rolls back as a unit. A legacy database fixture checks rollback, concurrent reopening, account retention and assignment initialization. All 45 SQLite schema objects in a fresh registry matched the previous schema byte-for-byte when sorted by type and name.

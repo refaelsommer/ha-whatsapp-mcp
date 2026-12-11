@@ -1,7 +1,8 @@
 """Normalize a stopped legacy worker's SQLite session before private staging."""
+from runtime_config import LEGACY_SLOTS
 import argparse
 from contextlib import closing
-import hashlib
+from backup_files import stream_digest
 import os
 from pathlib import Path
 import sqlite3
@@ -29,17 +30,14 @@ def snapshot_session(source, staging, reference, device):
         # Only move the closed, committed backup database into the review step.
         standalone = destination.rename(Path(tmp) / 'standalone')
         with standalone.open('rb') as stream:
-            checksum = hashlib.sha256()
-            for chunk in iter(lambda: stream.read(1024 * 1024), b''):
-                checksum.update(chunk)
-            digest = checksum.hexdigest()
+            digest = stream_digest(stream)
         stage_session(standalone, staging, reference, digest, device)
         return digest
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('reference', choices=('person-a', 'person-b'))
+    parser.add_argument('reference', choices=LEGACY_SLOTS)
     parser.add_argument('source', type=Path)
     parser.add_argument('staging', type=Path)
     args = parser.parse_args()

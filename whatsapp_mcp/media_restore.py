@@ -1,13 +1,13 @@
 """Copy reviewed, settled Drive and media ledgers from an offline account backup."""
+from runtime_config import LEGACY_SLOTS
 import argparse
 from contextlib import closing
-import hashlib
+from backup_files import open_regular_backup, stream_digest
 import json
 import os
 from pathlib import Path
 import shutil
 import sqlite3
-import stat
 import sys
 import tempfile
 
@@ -17,24 +17,18 @@ def copy_database(source, destination, digest):
         if any(os.path.lexists(str(source) + suffix) for suffix in ('-wal', '-shm', '-journal')):
             raise ValueError('Checkpointed offline ledger required')
     offline()
-    checksum = hashlib.sha256()
-    fd = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(fd, 'rb') as original, destination.open('xb') as copy:
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
-            raise ValueError('Regular ledger required')
+    with open_regular_backup(source) as original, destination.open('xb') as copy:
         os.fchmod(copy.fileno(), 0o600)
-        for chunk in iter(lambda: original.read(1024 * 1024), b''):
-            checksum.update(chunk)
-            copy.write(chunk)
+        checksum = stream_digest(original, copy_to=copy)
         copy.flush()
         os.fsync(copy.fileno())
     offline()
-    if checksum.hexdigest() != digest:
+    if checksum != digest:
         raise ValueError('Ledger digest mismatch')
 
 
 def stage(root, source, reference, manifest):
-    if (reference not in ('person-a', 'person-b') or not isinstance(manifest, dict)
+    if (reference not in LEGACY_SLOTS or not isinstance(manifest, dict)
             or set(manifest) != {'reference', 'drive_sha256', 'media_sha256'}
             or manifest['reference'] != reference):
         raise ValueError('Invalid ledger manifest')
@@ -71,10 +65,10 @@ def stage(root, source, reference, manifest):
 
 
 def prepare_worker(root, ref, manifest):
-    from accounts import Accounts, SLOTS
+    from accounts import Accounts
     from runtime_config import worker_uid
 
-    if ref not in SLOTS[:2] or json.loads((root / 'options.json').read_text()).get('reserve_existing_accounts') is not True:
+    if ref not in LEGACY_SLOTS or json.loads((root / 'options.json').read_text()).get('reserve_existing_accounts') is not True:
         raise ValueError('Expected reserved migration slot')
     accounts = Accounts(root / 'registry', reserve_legacy=True)
     if accounts.generation(ref) is not None or ref in accounts.deleting():
@@ -98,7 +92,7 @@ def prepare_worker(root, ref, manifest):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('reference', choices=('person-a', 'person-b'))
+    parser.add_argument('reference', choices=LEGACY_SLOTS)
     parser.add_argument('source', type=Path)
     parser.add_argument('--prepare-worker', action='store_true')
     args = parser.parse_args()

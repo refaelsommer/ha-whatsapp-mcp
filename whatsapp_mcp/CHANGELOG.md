@@ -1,5 +1,7 @@
 ## Unreleased
 
+Accept a member invocation before contacting WhatsApp for 👀. Other accounts can continue updating while the worker responds.
+
 Account settings use side navigation on desktop and a compact selector on phones. Names, reactions and chat IDs have distinct Add actions and entry instructions.
 
 Validate optional listener configuration before activating delivery monitors and the one-time member-routing cutover.

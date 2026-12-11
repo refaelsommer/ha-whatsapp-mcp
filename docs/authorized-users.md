@@ -83,3 +83,5 @@ For explicitly authorized member media and polls, use the existing account deliv
 Hosted Grok now selects fresh invocations for every current dashboard member grant. The former single-grant and one-event options only preserve existing work during migration; they are no longer runtime allowlists. Account, chat, sender, roster, policy revision, expiry and responder assignment still apply. A new grant requires no webhook edits or restarts. The bot should evaluate each verified event using its attached rules, without a saved list of pilot groups.
 
 On the dashboard review branch, a stale rule edit, grant revocation or declined request returns a conflict. Refresh the current list before making a new decision. A roster lookup failure leaves the grant unchanged.
+
+On the maintenance branch, HA records an authorized member event before attempting 👀. Its wake normally follows that attempt. If the publisher stops during the reaction, the event becomes eligible after one minute under the current grant, policy, responder assignment and original expiry. A repeated envelope for the same new message does not repeat the reaction.

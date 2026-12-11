@@ -101,6 +101,99 @@ class InvocationProviderTests(unittest.TestCase):
             accounts.revoke_participant(accounts.invocation_participants()[0][0])
             self.assertEqual(wake(), b'')
 
+    def test_member_feedback_does_not_hold_registry_writer_or_publish_early(self):
+        from datetime import datetime, timezone
+        from tempfile import TemporaryDirectory
+        from accounts import Accounts
+        from member_wakes import next_wake
+        from worker_signals import InvocationSourceSocket
+
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            ref = accounts.add('First', 'first')
+            other = accounts.add('Second', 'second')
+            grant = accounts.approve_member(ref, 'first', '111@g.us', '22@lid', 'Team',
+                                            'Member', 'Updates', 0, ['Answer briefly'])
+            routes = {'dot': ('fixture', '')}
+            observations = []
+
+            def feedback(chat, message, emoji):
+                with closing(accounts.connect()) as db, db:
+                    db.execute('PRAGMA busy_timeout=0')
+                    db.execute('UPDATE accounts SET name=? WHERE ref=?', ('Updated', other))
+                observations.append(next_wake(accounts, routes))
+                if message == 'revoked':
+                    accounts.revoke_participant(grant)
+                raise TimeoutError('unconfirmed fixture reaction')
+
+            provider, sock = Mock(), Mock()
+            provider.reaction.side_effect = feedback
+            gate = InvocationSourceSocket(sock, accounts, ref, 'first', member_provider=provider)
+
+            def receive(message):
+                stamp = datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
+                sock.recv.return_value = f'SOURCE2 new {stamp} {message} 111@g.us 22@lid'.encode()
+                self.assertEqual(gate.recv(256), b'')
+
+            receive('first')
+            self.assertEqual(observations, [None])
+            wake = next_wake(accounts, routes)
+            self.assertEqual(wake[0], 'dot')
+            receive('first')  # A repeated new envelope may have a different timestamp.
+            self.assertIsNone(next_wake(accounts, routes))
+            provider.reaction.assert_called_once_with('111@g.us', 'first', '👀')
+            receive('revoked')
+            self.assertEqual(observations, [None, None])
+            self.assertIsNone(next_wake(accounts, routes))
+
+    def test_member_feedback_recovers_after_stopped_publisher_and_registry_upgrade(self):
+        from datetime import datetime, timezone
+        from tempfile import TemporaryDirectory
+        from accounts import Accounts
+        from invocation_timing import MEMBER_FEEDBACK_WAIT_SECONDS
+        from member_directory import MemberDirectory
+        from member_responder import MemberResponder
+        from member_wakes import next_wake
+        from worker_signals import InvocationSourceSocket
+
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            ref = accounts.add('First', 'first')
+            grant = accounts.approve_member(ref, 'first', '111@g.us', '22@lid', 'Team',
+                                            'Member', 'Updates', 0, ['Answer briefly'])
+            provider = Mock()
+            provider.reaction.side_effect = SystemExit('simulated stop')
+            sock = Mock()
+            stamp = datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
+            sock.recv.return_value = f'SOURCE2 new {stamp} source 111@g.us 22@lid'.encode()
+            gate = InvocationSourceSocket(sock, accounts, ref, 'first', member_provider=provider)
+            with self.assertRaises(SystemExit):
+                gate.recv(256)
+            accounts = Accounts(root)
+            routes = {'dot': ('fixture', '')}
+            self.assertIsNone(next_wake(accounts, routes))
+            status = MemberDirectory(accounts).invocation_status(ref, grant, 'source')['latest']
+            self.assertFalse(status['wake_selected'])
+            event = status['event_ref']
+            responder = MemberResponder(accounts, 'dot')
+            with closing(accounts.connect()) as db, db:
+                with self.assertRaisesRegex(ValueError, 'unavailable'):
+                    responder.lookup(db, event)
+                delay, = db.execute('SELECT feedback_until-unixepoch() FROM member_invocations').fetchone()
+                self.assertTrue(0 < delay <= MEMBER_FEEDBACK_WAIT_SECONDS)
+                db.execute('UPDATE member_invocations SET feedback_until=unixepoch()-1')
+            self.assertEqual(next_wake(accounts, routes), ('dot', event))
+            with closing(accounts.connect()) as db, db:
+                self.assertEqual(responder.lookup(db, event)['member_name'], 'Member')
+                # Reopen a pre-upgrade registry containing the existing selected event.
+                db.execute('ALTER TABLE member_invocations DROP COLUMN feedback_until')
+            upgraded = Accounts(root)
+            self.assertIsNone(next_wake(upgraded, routes))
+            with closing(upgraded.connect()) as db:
+                self.assertEqual(db.execute('SELECT ref,feedback_until,wake_bot FROM member_invocations').fetchall(),
+                                 [(event, 0, 'dot')])
+            provider.reaction.assert_called_once_with('111@g.us', 'source', '👀')
+
     def test_owner_reaction_is_account_local_fresh_and_deduplicated(self):
         from accounts import Accounts
         from datetime import datetime, timedelta, timezone

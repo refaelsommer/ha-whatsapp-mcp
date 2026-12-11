@@ -128,6 +128,8 @@ Named-chat resolution, verified owner invocation handling and standing Write bin
 
 A fixture reproduced a cross-account stall on the shared Dot route. The oldest pending member event belonged to an account without a Slack destination. Its repeated selection prevented a second, fully configured account from waking. Selection now takes the oldest eligible event among accounts with configured destinations. The original event becomes eligible when its own account is configured. The fixture verifies both wake references. Assignment, rule revision and membership checks remain in the selection transaction.
 
+Member admission now commits a source before the optional WhatsApp eyes reaction. A second account can write while that call is outstanding. The member publisher and rules reader both honor a bounded feedback deadline. A stalled worker can delay its own wake by up to one minute. A disposable fixture reproduced the original writer lock and verifies reaction timeout, duplicate new envelopes, concurrent grant revocation, and recovery after a stopped publisher and registry upgrade.
+
 The member policy module owns normalization and length/count limits for both legacy topics and the flat rules list. The default-rules editor previously compared untrimmed input with trimmed stored text. Saving the same policy with surrounding whitespace advanced its revision and expired pending member events. A regression fixture verifies that a whitespace-only save preserves both the policy revision and event expiry, and that a substantive rule change still invalidates pending events.
 
 ## Worker process recovery

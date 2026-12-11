@@ -70,6 +70,8 @@ def _install_member_invocations(db):
                 state TEXT NOT NULL DEFAULT 'pending',
                 UNIQUE(generation,chat,participant,message,kind,source_time))""")
     columns = {r[1] for r in db.execute('PRAGMA table_info(member_invocations)')}
+    if 'feedback_until' not in columns:
+        db.execute('ALTER TABLE member_invocations ADD COLUMN feedback_until INTEGER NOT NULL DEFAULT 0')
     if 'next_wake' not in columns:
         db.execute('ALTER TABLE member_invocations ADD COLUMN next_wake INTEGER NOT NULL DEFAULT 0')
     if 'wake_bot' not in columns:

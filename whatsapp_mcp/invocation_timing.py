@@ -21,6 +21,8 @@ READY_REACTION_GAP_SECONDS = 0.12
 # Independent retry schedule for member delivery.
 MEMBER_REWAKE_SECONDS = 60
 MEMBER_WAKE_POLL_SECONDS = 1
+# A stopped publisher must not hold a fresh event waiting for its eyes reaction.
+MEMBER_FEEDBACK_WAIT_SECONDS = 60
 
 # Queued owner replies and their private receipt lookup.
 FINISH_STATUS_WAIT_MAX_SECONDS = 15

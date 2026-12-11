@@ -55,7 +55,7 @@ class MemberResponder:
                 AND p.chat=i.chat AND p.participant=i.participant
             JOIN invocation_topics t ON t.generation=i.generation AND t.chat=i.chat AND t.revision=i.topic_revision
             LEFT JOIN invocation_member_rules r ON r.grant_id=p.id
-            WHERE i.ref=? AND i.expires>unixepoch() AND i.state IN ('pending','preparing')
+            WHERE i.ref=? AND i.feedback_until<=unixepoch() AND i.expires>unixepoch() AND i.state IN ('pending','preparing')
                 AND coalesce(r.revision,0)=i.rule_revision AND a.ref NOT IN (SELECT ref FROM deleting)""",
                          (event_ref,)).fetchone()
         if not row:

@@ -69,6 +69,7 @@ def next_wake(accounts,routes,shared=None,local_grok=False):
             LEFT JOIN invocation_member_rules r ON r.grant_id=p.id
             JOIN accounts a ON a.request_key=i.generation WHERE a.ref NOT IN (SELECT ref FROM deleting)
             AND coalesce(r.revision,0)=i.rule_revision AND i.state='pending' AND i.expires>unixepoch()
+            AND i.feedback_until<=unixepoch()
             AND (i.next_wake<=unixepoch() OR i.wake_bot<>?)""" + account_clause + ' ORDER BY i.rowid LIMIT 1',
             (bot, *route_accounts)).fetchone()
         if not event:

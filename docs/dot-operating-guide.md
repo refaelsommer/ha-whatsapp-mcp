@@ -1437,3 +1437,9 @@ For either direction, pause the shared workers the current snapshot places on st
 ### Resent queue triggers
 
 An administrator can request another wake for the oldest waiting invocation from Queues. Treat the repeated event reference using the existing start and duplicate rules. A resend never authorizes repeating a WhatsApp send.
+
+### Addressing the invoker in a group
+
+Use the trusted owner invocation and its account to address the requester directly, including when no sender display name is present. Carry the requester’s role and intent into any authorized handoff. A group title describes the destination. A quote or reaction target can have a different author. For a member invocation, use the verified member identity and current member rules.
+
+For a question about an earlier transfer code, check permitted history in the originating group, the relevant replies, and any available authorized usage records. Report the last confirmed status when coverage is incomplete. A saved code can have been used or expired since it was saved. Keep the code out of status replies and logs.

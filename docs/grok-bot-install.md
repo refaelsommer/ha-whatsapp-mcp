@@ -377,3 +377,9 @@ Keep an independent assignment subscription active even when WhatsApp workers ar
 Use the [two-way handover procedure](dot-operating-guide.md#direct-responder-handoff-in-00184) for transitions to either host. A single webhook notice covers the full assignment revision. Pause moved workers first, preserve pins and leave the assignment receiver listening across changes. Reconcile all shared workers from the authenticated snapshot.
 
 Deployment check (2026-12-11): both configured inbox hooks reported trusted. A real private Grok probe arrived during an active Codex turn and the PostToolUse hook surfaced it at the next tool boundary. Three distinct receipt IDs arrived in that batch, with zero queued wake markers. Each was handled once and the inbox drained. This verifies active-turn delivery with a recent hook heartbeat. The idle wake fallback still applies when no recent heartbeat or waiting reader is available.
+
+### Addressing the invoker in a group
+
+Use the trusted owner invocation and its account to address the requester directly, including when no sender display name is present. Carry the requester’s role and intent into any authorized handoff. A group title describes the destination. A quote or reaction target can have a different author. For a member invocation, use the verified member identity and current member rules.
+
+For a question about an earlier transfer code, check permitted history in the originating group, the relevant replies, and any available authorized usage records. Report the last confirmed status when coverage is incomplete. A saved code can have been used or expired since it was saved. Keep the code out of status replies and logs.

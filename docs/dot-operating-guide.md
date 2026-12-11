@@ -1378,7 +1378,7 @@ For an independent calendar reminder blocked by a historical uncertain edit, see
 
 If the earlier file outcome is unknown, preserve its job or action ID for reconciliation. The new invocation cannot retry that file.
 
-For daily schedule edits and replacements with a reviewed occurrence binding, use [scoped scheduled-post dispatch](dot-automation-library.md#configuring-the-scoped-dispatch-00144).
+A saved receipt belongs to its exact scheduled occurrence. If HA reports a binding mismatch, review the original occurrence and proposed text before reporting delivery. For daily schedule edits and replacements with a reviewed occurrence binding, use [scoped scheduled-post dispatch](dot-automation-library.md#configuring-the-scoped-dispatch-00144).
 
 For a lost historical schedule-edit receipt, see the administrator-reviewed prior-day replacement option in [the automation library](dot-automation-library.md).
 

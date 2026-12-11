@@ -304,6 +304,8 @@ The queue joins each source to the responder journal and its exact account, gene
 
 A queue reset during media preparation could also leave a reserved child blocking every later request in that chat. Reset, expiry and interrupted-dispatch closure share the same executor retirement check. It changes an unresolved child of the retired lease to delivery-unknown and preserves the original evidence. A newer epoch keeps its reservations and lease. Fixtures check the next fresh wake, preserved evidence and independent journal records. All cases use disposable registries.
 
+The scheduled-post API also used to return a previous receipt when an administrator changed the text bound to the same action key, or when the journal entry belonged to an unrelated operation with no recorded occurrence. It now compares the stored occurrence and content digest before returning its receipt. Both regressions passed through the public tool with the real journal. Reopening a matching job still returns the original receipt.
+
 ## Operator consent journal
 
 The Python maintenance client and server use `cloud_maintenance_protocol.py` for the participant route, deadlines, body limit and token format. The configuration loader and controller use the same socket name. The candidate builder includes the module in the isolated account package. Oversized integer timeouts now raise the same configuration error as other invalid timeouts.
@@ -390,6 +392,8 @@ At `40f304c` the Go maintenance download and call fixtures passed in the candida
 The maintenance-gate migration, invocation daemon and standby transport fixtures now explicitly close their SQLite connections after committing or rolling back. All 50 tests across those three fixture files passed locally. The saved-plan verifier, SQLite integrity reader, media review, resume reader and standby consent reader already close their databases in cleanup blocks.
 
 ## Verification history
+
+The 14 queue fixtures at `a8f5643` cover a foreign journal entry sharing an action name, an expired global reservation, and an administrative reset across two lease epochs. The worker and both packaged architectures passed. [Queue recovery CI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48826005289)
 
 At `8c4e7d8` all 12 Drive delivery tests passed, including premature EOF with otherwise valid metadata. The generated Person A, Person B and gateway candidate directories each imported the Drive adapter and its shared HTTP reader in isolation. The add-on worker suite and both packaged architectures passed. The operator preflight timing change at `beff057` also passed the admin bridge and setup UI workflows. [Drive and add-on packaging](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48824938668) · [Admin bridge](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48824091481) · [Setup UI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48824091682)
 

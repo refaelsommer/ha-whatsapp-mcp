@@ -66,6 +66,7 @@ def dispatch(catalog, args):
     if (catalog.local_generations.get(ref)!=gen or not endpoint or not required <= endpoint.allowed_tools):
         raise ValueError('Scheduled post route unavailable')
     zone = ZoneInfo(rule['timezone'])
+    occurrence = (gen, chat, post, rule['day'], rule['change_id'], rule['text_sha256'])
     with closing(lib.accounts.connect()) as db, db:
         def binding():
             row = db.execute('SELECT revision,bindings,definition FROM dot_automations WHERE key=?',(key,)).fetchone()
@@ -80,14 +81,18 @@ def dispatch(catalog, args):
                                (key,digest(args['executor_token']),args['epoch'])).fetchone()
             if not owner:
                 raise ValueError('Expired or stale executor')
-            existing = db.execute('SELECT state,evidence FROM automation_actions WHERE key=? AND action=?',(key,action)).fetchone()
+            existing = db.execute("""SELECT a.state,a.evidence,c.generation,c.chat,c.post,c.day,c.change_id,c.text_hash
+                FROM automation_actions a LEFT JOIN scheduled_post_changes c ON c.automation=a.key AND c.action=a.action
+                WHERE a.key=? AND a.action=?""", (key, action)).fetchone()
             if existing:
-                return row, result(existing[0],json.loads(existing[1]).get('receipt'))
+                if existing[2:] != occurrence:
+                    raise ValueError('Scheduled action belongs to another occurrence')
+                return result(existing[0], json.loads(existing[1]).get('receipt'))
             if datetime.now(zone).date().isoformat()!=rule['day']:
                 raise ValueError('Scheduled occurrence expired')
-            return row, None
+            return None
 
-        row, prior = binding()
+        prior = binding()
         if prior:
             return prior
         # Read through the native scoped worker. Never trust a caller checkpoint as provenance.
@@ -107,7 +112,7 @@ def dispatch(catalog, args):
         if stamp.tzinfo is None or stamp.astimezone(zone).date().isoformat()!=rule['day']:
             raise ValueError('Scheduled source date mismatch')
         db.execute('BEGIN IMMEDIATE')
-        row, prior = binding()
+        prior = binding()
         if prior:
             return prior
         collision = db.execute('SELECT 1 FROM scheduled_post_changes WHERE generation=? AND chat=? AND ((post=? AND text_hash=?) OR (day=? AND change_id=?))',
@@ -124,7 +129,7 @@ def dispatch(catalog, args):
         lib.state.call(db,'automation_action',key,dict(fence,operation='reserve',action_key=action,evidence={}),
                        independent_uncertain=independent)
         db.execute('INSERT INTO scheduled_post_changes VALUES(?,?,?,?,?,?,?,?)',
-                   (key,action,gen,chat,post,rule['day'],rule['change_id'],rule['text_sha256']))
+                   (key, action, *occurrence))
         # Commit possible dispatch BEFORE external I/O. A crash or lost response is never replayed.
         db.execute("UPDATE automation_actions SET state='uncertain' WHERE key=? AND action=?",(key,action))
     fields = {'text':args['text'], 'message_id' if rule['method']=='edit_message' else 'reply_to':post}

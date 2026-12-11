@@ -23,6 +23,19 @@ class AttachmentPolicy(unittest.TestCase):
         self.assertEqual(grants, [self.source, dict(self.source,tool='get_media',arguments=dict(chat_jid=['two']))])
         self.assertEqual(json.loads(self.profile['policy'])['grants'], [self.source])
 
+    def test_archive_extensions_require_well_formed_parent_chat_and_limit_lists(self):
+        extensions = [
+            {'attachment_chats': ['one']},
+            {'identity_reads': {'resolve_chat_reference': ['one']}},
+            {'archive_queries': {'search_messages': {'chat_jid': ['one'], 'limit': [1], 'query': ['meeting']}}},
+        ]
+        for scope in ({'chat_jid': ['one'], 'limit': [True]},
+                      {'chat_jid': ['one'], 'limit': []}, {'chat_jid': 'one', 'limit': [1]}):
+            policy = json.dumps({'grants': [dict(self.source, arguments=scope)]})
+            for extra in extensions:
+                with self.subTest(scope=scope, extra=extra), self.assertRaises(ValueError):
+                    native_policy(dict(policy=policy, **extra))
+
     def test_attachment_window_compares_absolute_times_and_includes_its_upper_bound(self):
         source = dict(self.source, starts_at='2026-12-06T09:00:00Z', expires_at='2026-12-06T10:01:00Z')
         profile = dict(policy=json.dumps(dict(grants=[source])))

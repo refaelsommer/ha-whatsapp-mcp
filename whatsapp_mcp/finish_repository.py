@@ -7,7 +7,7 @@ import secrets
 from typing import Optional
 
 from accounts import account_is_current
-from automation_library import fenced_action
+from invocation_identity import fenced_action
 from automation_state import AUTOMATION_RECORD_BYTES, digest, encode
 from invocation_timing import FINISH_RECEIPT_RETENTION_SECONDS
 

@@ -16,7 +16,7 @@ import time
 import archive_client
 from runtime_config import worker_uid
 from worker_policy import invocation_routes
-from automation_library import fenced_action, invocation_action_key
+from invocation_identity import fenced_action, invocation_action_key
 from automation_schema import FENCE, OBJECT, REVISION, tool, valid_key, validate
 from cloud_catalog import AccountEndpoint
 from invocation_provider import InvocationProvider

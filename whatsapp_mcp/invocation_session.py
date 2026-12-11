@@ -6,7 +6,7 @@ import time
 
 from invocation_provider import mark_reply_ready
 from invocation_timing import TYPING_LIFETIME_SECONDS, TYPING_REFRESH_SECONDS
-from automation_library import fenced_action, invocation_action_key
+from invocation_identity import fenced_action, invocation_action_key
 
 
 class InvocationTyping:

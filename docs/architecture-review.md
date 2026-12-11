@@ -52,6 +52,8 @@ Selected paths from the maintenance branch. The HA app packages Python modules d
 
 The library and its consumers share one definition of the twelve portable automation tool schemas. Previously, some malformed lease tokens, action keys and large epoch values reached hashing or SQLite and raised uncaught exceptions. A negative conditional revision also passed validation. The library now checks argument types and stored counter bounds before opening a transaction. Catalog fixtures verify the original checkpoint and lease survive rejection. An HTTP listener fixture checks the field-level invalid-arguments response, omission of the supplied value and a successful subsequent read.
 
+The queue, signal publisher, approval notices and finish worker now import the same action-key and executor-fence lookup directly. A fixture compares keys from before the extraction for original messages, edits and reactions, including a non-ASCII chat identity. Existing stored keys require no migration.
+
 ## Dashboard design and usability
 
 The active maintenance goal includes a product-design review of the dashboard, shared controls and list cells, and rendered English/Hebrew checks on desktop and phone. The review covers navigation, responder selection, account setup, permissions, approvals, queues, backups and administrative confirmations.

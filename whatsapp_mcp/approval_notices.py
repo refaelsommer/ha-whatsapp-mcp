@@ -3,7 +3,7 @@ from contextlib import closing
 from threading import Lock
 
 from approval_notice_client import post_notice
-from automation_library import invocation_action_key
+from invocation_identity import invocation_action_key
 
 
 class ApprovalNotices:

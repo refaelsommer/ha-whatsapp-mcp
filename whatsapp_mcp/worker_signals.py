@@ -1,5 +1,6 @@
 """Keep each account's invocation socket, alias registry and Slack credentials together."""
 import member_admission
+from invocation_identity import invocation_action_key
 from invocation_timing import INVOCATION_WINDOW_SECONDS
 from contextlib import closing
 from datetime import datetime, timezone
@@ -107,7 +108,6 @@ class InvocationSourceSocket:
                         db.execute('INSERT INTO invocation_event_refs VALUES(?,?,?,?,?,?,?,?)',
                                    (event_ref,self.ref,self.generation,chat,message_id,kind,stamp,now))
                         if chat in self.queue_routes:
-                            from automation_library import invocation_action_key
                             from invocation_queue import enqueue
                             action = invocation_action_key(self.ref,self.generation,chat,message_id,(kind,stamp))
                             if kind == 'edit':

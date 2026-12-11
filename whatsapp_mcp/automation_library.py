@@ -1,4 +1,5 @@
 """Portable Dot definitions, scoped to the current shared routes and account generations."""
+from invocation_identity import fenced_action, invocation_action_key
 from invocation_queue import lane_work_pending, was_emptied
 from invocation_timing import INVOCATION_WINDOW_SECONDS
 from contextlib import closing
@@ -11,20 +12,6 @@ import re
 
 MAX_AUTOMATIONS = 512
 MAX_CALENDAR_ACTION_KEYS = 100
-
-
-def invocation_action_key(ref, generation, chat, source_id, event=None):
-    identity = [ref,generation,chat,source_id]
-    if event and event[0] in ('edit','reaction'):
-        identity.extend(event)
-    return 'invoke.' + digest(json.dumps(identity, separators=(',', ':')))
-
-
-def fenced_action(db, ref, generation, chat, source_id, token, epoch):
-    base = invocation_action_key(ref,generation,chat,source_id)
-    row = db.execute('SELECT action FROM invocation_edit_fences WHERE source=? AND owner=? AND epoch=?',
-                     (base,digest(token),epoch)).fetchone()
-    return row[0] if row else base
 
 
 class AutomationLibrary:

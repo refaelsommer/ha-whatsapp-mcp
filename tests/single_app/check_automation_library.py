@@ -32,6 +32,19 @@ class Handoff(unittest.TestCase):
             return json.loads(response['content'][0]['text'])
         return call
 
+    def test_persisted_invocation_keys_remain_compatible(self):
+        from invocation_identity import invocation_action_key
+        original = 'invoke.43f74b195c25744425687cd6ead472fe862d7e2192089bd48c604cd1d27f3b9f'
+        cases = [
+            (None, original),
+            (('new', '2026-01-01T00:00:00Z'), original),
+            (('edit', '2026-01-01T00:00:01Z'), 'invoke.21e7f9a19dd7de087b6fa64bc88bfd71a465a23bfc8073acd373610976f29812'),
+            (('reaction', '2026-01-01T00:00:01Z'), 'invoke.5a5ce8f427ddb2f64fbb1bb9f5272847191fc2e73cb474f5d4c0865576573fe6'),
+        ]
+        for event, expected in cases:
+            with self.subTest(event=event):
+                self.assertEqual(invocation_action_key('person-a', 'fixture', 'קבוצה', 'MESSAGE_1', event), expected)
+
     def test_invalid_journal_arguments_leave_checkpoint_and_lease_unchanged(self):
         call = self.client(self.ref)
         key, token = 'fixture', 't' * 40

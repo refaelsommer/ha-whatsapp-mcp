@@ -5,6 +5,7 @@ import json
 import logging
 from typing import NamedTuple, Optional, Tuple
 
+from invocation_identity import invocation_action_key
 from invocation_timing import QUEUE_REWAKE_SECONDS
 
 
@@ -333,7 +334,6 @@ def close_uncertain(accounts, account, event_ref, message, interrupted, terminal
 
 def _close_uncertain(accounts, account, event_ref, message, interrupted):
     """Ingress admin abandonment after a failed final dispatch. No provider call."""
-    from automation_library import invocation_action_key
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
         if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='invocation_event_refs'").fetchone():

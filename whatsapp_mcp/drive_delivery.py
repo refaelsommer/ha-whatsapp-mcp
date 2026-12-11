@@ -1,6 +1,7 @@
 """Copy one validated Drive object into an account-local media job."""
 import hashlib
-import re
+
+from drive_jobs import PROGRESS_BUCKETS, valid_receipt
 
 CHUNK = 256 * 1024
 
@@ -28,7 +29,7 @@ def stage_and_commit(source, controller, arguments, on_fetch=None):
             digest.update(chunk)
             controller.upload(job_id, offset, chunk, hashlib.sha256(chunk).hexdigest())
             offset += len(chunk)
-            bucket = offset * 20 // source.size
+            bucket = offset * PROGRESS_BUCKETS // source.size
             if on_fetch and bucket > last_bucket and offset < source.size:
                 on_fetch(offset)
                 last_bucket = bucket
@@ -42,8 +43,7 @@ def stage_and_commit(source, controller, arguments, on_fetch=None):
 def finish_cleanup(source, controller, job_id, *, delete_accepted=False, record_acceptance=None):
     """Cleanup is separate from dispatch so a cleanup retry cannot send again."""
     job = controller.status(job_id)
-    if (job.get('state') != 'succeeded' or
-            not re.fullmatch('[A-Za-z0-9_-]{1,128}', job.get('receipt') or '')):
+    if job.get('state') != 'succeeded' or not valid_receipt(job.get('receipt')):
         return {**job, 'drive_cleanup': 'awaiting_receipt'}
     try:
         if not delete_accepted:

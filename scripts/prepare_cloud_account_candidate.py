@@ -189,7 +189,7 @@ def prepare(repo, output, account, revision, *, reactions=False):
             shutil.copy(path, go_dir / path.name)
     media_dir = output / 'cloud_media'
     media_dir.mkdir()
-    for name in ("drive_staging.py", "drive_delivery.py"):
+    for name in ("drive_staging.py", "drive_delivery.py", "drive_jobs.py"):
         shutil.copy(repo / "whatsapp_mcp_gateway" / name, media_dir / name)
     for path in (repo / 'candidates').glob('media_*.py'):
         shutil.copy(path, media_dir / path.name)

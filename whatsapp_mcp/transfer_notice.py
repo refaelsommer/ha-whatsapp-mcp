@@ -1,11 +1,23 @@
 """Durable single-message progress for an opted-in account-local transfer."""
 from contextlib import closing
-import re
+from enum import IntEnum
 import sqlite3
+
+from drive_jobs import PROGRESS_BUCKETS, PROGRESS_INCREMENT_PERCENT, valid_receipt
 
 
 class EditWindowClosed(Exception):
     """The provider definitively rejected the edit because the window closed."""
+
+
+class TransferPhase(IntEnum):
+    # These ordinals are part of the durable step in existing notice rows.
+    UPLOAD = 0
+    FETCH = 1
+    DISPATCH = 2
+    UNKNOWN = 3
+    STOPPED = 4
+    DELIVERED = 5
 
 
 TEXT = {
@@ -41,27 +53,27 @@ class TransferNotices:
     def update(self, job, status):
         if status.get('job') != job:
             raise ValueError('Progress status belongs to another job')
-        delivered = status.get('media_state')=='succeeded' and bool(
-            re.fullmatch(r'[a-zA-Z0-9_-]{1,128}', status.get('receipt') or ''))
         media_state = status.get('media_state')
-        if delivered:
-            phase = 5
+        if media_state == 'succeeded' and valid_receipt(status.get('receipt')):
+            phase = TransferPhase.DELIVERED
         elif media_state in ('cancelled','expired','interrupted'):
-            phase = 4
-        elif media_state == 'unknown_outcome':
-            phase = 3
+            phase = TransferPhase.STOPPED
+        elif media_state in ('unknown_outcome', 'succeeded'):
+            # A success flag alone cannot confirm a WhatsApp delivery.
+            phase = TransferPhase.UNKNOWN
         elif status.get('ha_fetch_percent') == 100:
-            phase = 2
+            phase = TransferPhase.DISPATCH
         else:
-            phase = 1 if 'ha_fetch_percent' in status else 0
-        terminal = phase in (4,5)
+            phase = TransferPhase.FETCH if 'ha_fetch_percent' in status else TransferPhase.UPLOAD
+        terminal = phase in (TransferPhase.STOPPED, TransferPhase.DELIVERED)
         bucket = 0
-        if phase < 2:
-            percent = status.get(('upload_percent','ha_fetch_percent')[phase])
+        progress_field = {TransferPhase.UPLOAD: 'upload_percent', TransferPhase.FETCH: 'ha_fetch_percent'}.get(phase)
+        if progress_field:
+            percent = status.get(progress_field)
             if type(percent) is not int or not 0 <= percent <= 100:
                 return
-            bucket = percent // 5
-        step = phase*21 + bucket
+            bucket = percent // PROGRESS_INCREMENT_PERCENT
+        step = phase * (PROGRESS_BUCKETS + 1) + bucket
         with closing(sqlite3.connect(self.database)) as db, db:
             db.execute('BEGIN IMMEDIATE')
             row = db.execute('SELECT language,receipt,step,state FROM transfer_notices WHERE job=?',(job,)).fetchone()
@@ -78,14 +90,14 @@ class TransferNotices:
                 and status.get('drive_state') == 'review_required' and not status.get('receipt')):
             text = {'en': '🤖 Uploaded to Drive. WhatsApp delivery is unconfirmed.',
                     'he': '🤖 הקובץ הועלה ל-Drive. טרם התקבל אישור מסירה מ-WhatsApp.'}[language]
-        if phase < 2:
-            text += '… ' + str(bucket*5) + '%'
+        if progress_field:
+            text += '… ' + str(bucket * PROGRESS_INCREMENT_PERCENT) + '%'
         try:
             if receipt and state!='window_closed':
                 self.provider.edit(job, receipt, text)
             else:
                 receipt = self.provider.send(job, text)
-                if not isinstance(receipt,str) or not re.fullmatch(r'[a-zA-Z0-9_-]{1,128}',receipt):
+                if not valid_receipt(receipt):
                     raise ValueError('Missing progress receipt')
         except EditWindowClosed:
             if not receipt or state=='window_closed':

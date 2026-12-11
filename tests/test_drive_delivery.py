@@ -180,3 +180,47 @@ class DeliveryTests(unittest.TestCase):
         result = finish_cleanup(self.source,self.controller,'j')
         self.assertEqual((result['receipt'],result['drive_cleanup']), ('msg1','unconfirmed'))
         self.controller.commit.assert_not_called()
+
+    def test_non_text_receipt_cannot_delete_staging_object(self):
+        self.controller.status.return_value = dict(state='succeeded', receipt={'id': 'unconfirmed'})
+        result = finish_cleanup(self.source, self.controller, 'j')
+        self.assertEqual(result['drive_cleanup'], 'awaiting_receipt')
+        self.source.delete.assert_not_called()
+
+    def test_staging_rejects_incomplete_metadata_before_deletion(self):
+        import json
+        from drive_staging import StagedFile
+        source = StagedFile('file', 'folder', len(self.data), self.source.digest, lambda: 'fixture')
+        metadata = dict(parents=['folder'], trashed=False, ownedByMe=True,
+                        size=str(source.size), sha256Checksum=source.digest)
+        response = io.BytesIO(json.dumps(metadata).encode().ljust(8192) + b'extra')
+        source.opener = Mock()
+        source.opener.open.side_effect = [response, AssertionError('Unexpected deletion')]
+        with self.assertRaises(ValueError):
+            source.delete()
+        self.assertTrue(response.closed)
+        self.assertEqual(source.opener.open.call_count, 1)
+
+    def test_new_session_can_be_cancelled_using_the_same_validated_location(self):
+        from email.message import Message
+        from unittest.mock import MagicMock
+        from drive_staging import begin_upload
+        location = 'https://www.googleapis.com/upload/drive/v3/files?upload_id=fixture'
+        for url in (location, location.replace('/upload/drive/v3/files', '/drive/v3/files')):
+            with self.subTest(url=url), patch('drive_staging.build_opener') as build:
+                response = MagicMock()
+                response.headers = Message()
+                response.headers['Location'] = url
+                response.__enter__.return_value = response
+                cancelled = MagicMock()
+                cancelled.__enter__.return_value.status = 204
+                build.return_value.open.side_effect = [io.BytesIO(b'{"ids":["file"]}'), response, cancelled]
+                args = ('folder', len(self.data), self.source.digest, lambda: 'fixture')
+                if url != location:
+                    with self.assertRaises(ValueError):
+                        begin_upload(*args)
+                    continue
+                source, _, session = begin_upload(*args)
+                source.close_upload(session)
+                request = build.return_value.open.call_args.args[0]
+                self.assertEqual((request.full_url, request.get_method()), (location, 'DELETE'))

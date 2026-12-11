@@ -7,6 +7,11 @@ import os
 import tempfile
 import time
 
+MAX_SIGNAL_VALUE_CHARS = 128
+MAX_SIGNAL_LIST_ENTRIES = 200
+MAX_EMOJIS_PER_EDIT = 32
+MAX_EMOJI_SEQUENCE_CHARS = 32
+
 
 # One emoji sequence, including skin tones, joined emoji, flags and keycaps.
 _atom = r'[🀀-🫿⌀-➿⬀-⯿©®™‼⁉]️?[🏻-🏿]?'
@@ -43,6 +48,18 @@ class SignalLists:
                 values.pop(value, None)
         return values
 
+    def saved_values(self, ref, generation, kind):
+        with closing(self.accounts.connect()) as db:
+            db.execute('BEGIN')
+            if not self._current_account(db, ref, generation):
+                return None
+            return self.values(ref, kind, db)
+
+    @staticmethod
+    def _current_account(db, ref, generation):
+        return db.execute('SELECT 1 FROM accounts WHERE ref=? AND request_key=? '
+                          'AND ref NOT IN (SELECT ref FROM deleting)', (ref, generation)).fetchone() is not None
+
     def signal(self, ref):
         with closing(self.accounts.connect()) as db:
             db.execute('BEGIN')
@@ -69,9 +86,7 @@ class SignalLists:
                 raise ValueError('list_invocation_names takes no arguments')
             with closing(self.accounts.connect()) as db:
                 db.execute('BEGIN')
-                current = db.execute('SELECT request_key FROM accounts WHERE ref=? AND ref NOT IN '
-                                     '(SELECT ref FROM deleting)', (ref,)).fetchone()
-                if generation is None or current != (generation,):
+                if not self._current_account(db, ref, generation):
                     raise ValueError('Account discovery unavailable')
                 saved = self.values(ref, 'names', db) if ref in self.base else {}
             result = dict(account_ref=ref, names=list(active), signal_configured=bool(running_signal),
@@ -84,15 +99,15 @@ class SignalLists:
     def edit(self, ref, generation, kind, value, add):
         if kind == 'reactions':
             values = list(dict.fromkeys(item.strip() for item in value.split(',')))
-            if (not values or len(values)>32 or (not add and len(values)!=1) or any(
-                    not _emoji.fullmatch(item) or len(item)>32 or item.replace('️','') in _lifecycle for item in values)):
+            if (not values or len(values)>MAX_EMOJIS_PER_EDIT or (not add and len(values)!=1) or any(
+                    not _emoji.fullmatch(item) or len(item)>MAX_EMOJI_SEQUENCE_CHARS or item.replace('️','') in _lifecycle for item in values)):
                 raise ValueError('Enter individual emoji separated by commas. Lifecycle reactions are reserved.')
             with closing(self.accounts.connect()) as db, db:
                 db.execute('BEGIN IMMEDIATE')
-                if ref not in self.base or db.execute('SELECT request_key FROM accounts WHERE ref=?',(ref,)).fetchone()!=(generation,):
+                if ref not in self.base or not self._current_account(db, ref, generation):
                     raise ValueError('Account changed. Reload this page.')
                 current = self.values(ref,kind,db)
-                if add and len(set(current).union(values))>200:
+                if add and len(set(current).union(values))>MAX_SIGNAL_LIST_ENTRIES:
                     raise ValueError('List is full.')
                 for item in values:
                     if add and item in current:
@@ -101,16 +116,16 @@ class SignalLists:
                                (ref,generation,kind,item,time.time_ns()//1000000 if add else 0))
             return
         value = value.strip()
-        if (ref not in self.base or not value or len(value) > 128 or not value.isprintable()
+        if (ref not in self.base or not value or len(value) > MAX_SIGNAL_VALUE_CHARS or not value.isprintable()
                 or (kind == 'names' and ',' in value)
                 or (kind == 'chats' and not re.fullmatch(r'(?:\d+(?:-\d+)?@g\.us|\d+@s\.whatsapp\.net)', value, re.ASCII))):
             raise ValueError('Enter one valid list item.')
         with closing(self.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
-            if db.execute('SELECT request_key FROM accounts WHERE ref=?', (ref,)).fetchone() != (generation,):
+            if not self._current_account(db, ref, generation):
                 raise ValueError('Account changed. Reload this page.')
             items = self.values(ref, kind, db)
-            if add and value not in items and len(items) >= 200:
+            if add and value not in items and len(items) >= MAX_SIGNAL_LIST_ENTRIES:
                 raise ValueError('List is full.')
             if add and kind == 'chats':
                 alias = 'CHAT_' + hashlib.sha256(value.encode()).hexdigest()[:24].upper()

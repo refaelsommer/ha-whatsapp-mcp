@@ -102,6 +102,26 @@ class InvocationProviderTests(unittest.TestCase):
             with accounts.connect() as db:
                 self.assertEqual(set(lists.values(a, 'reactions', db)), {'🧑‍💻'})
 
+    def test_signal_settings_cannot_follow_a_reused_or_deleting_account_slot(self):
+        from tempfile import TemporaryDirectory
+        from accounts import Accounts
+        from signal_lists import SignalLists
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            ref = accounts.add('Same name', 'first')
+            accounts.add('Peer', 'peer')
+            lists = SignalLists(accounts, {ref: {'signal': {'invocation_names':'Hello', 'watches':{}}}})
+            accounts.begin_delete(ref, 'first')
+            for kind, value in [('names', 'Test'), ('chats', '111@g.us'), ('reactions', '🔔')]:
+                with self.assertRaisesRegex(ValueError, 'Account changed'):
+                    lists.edit(ref, 'first', kind, value, True)
+            accounts.finish_delete(ref)
+            self.assertEqual(accounts.add('Same name', 'second'), ref)
+            self.assertIsNone(lists.saved_values(ref, 'first', 'names'))
+            self.assertEqual(accounts.permission_targets(ref, 'first'), [])
+            self.assertEqual(lists.saved_values(ref, 'second', 'names'), {'Hello':''})
+            self.assertEqual(len(accounts.permission_targets(ref, 'second')), 1)
+
     def setUp(self):
         self.endpoint = Mock(allowed_tools={'send_message', 'typing', 'edit_message'})
         self.endpoint.call_tool.return_value = {'structuredContent': {'chat_jid': 'chat', 'id': 'ack', 'from_me': True}}

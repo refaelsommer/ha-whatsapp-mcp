@@ -152,15 +152,19 @@ class Accounts:
         with closing(self.connect()) as db, db:
             db.execute('DELETE FROM invocation_participants WHERE id=?', (grant_id,))
 
-    def permission_targets(self, ref):
+    def permission_targets(self, ref, generation=None):
         with closing(self.connect()) as db:
             return db.execute("""
                 SELECT t.ref,t.name,s.request_key,t.request_key,CASE WHEN p.chat_scope='all' THEN p.role || '_all' ELSE coalesce(p.role,'none') END
                 FROM accounts s JOIN accounts t ON t.ref<>s.ref
                 LEFT JOIN account_permissions p ON p.source=s.request_key AND p.target=t.request_key
-                WHERE s.ref=? AND s.ref NOT IN (SELECT ref FROM deleting)
+                WHERE s.ref=? AND (? IS NULL OR s.request_key=?) AND s.ref NOT IN (SELECT ref FROM deleting)
                 AND t.ref NOT IN (SELECT ref FROM deleting) ORDER BY t.ref
-            """, (ref,)).fetchall()
+            """, (ref,generation,generation)).fetchall()
+
+    def dashboard_identity(self, ref):
+        with closing(self.connect()) as db:
+            return db.execute('SELECT name,request_key FROM accounts WHERE ref=?', (ref,)).fetchone()
 
     def set_permission(self, ref, target, generation, target_generation, role):
         if ref == target or role not in ('none','read','write','read_all','write_all'):

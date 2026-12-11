@@ -18,6 +18,7 @@ from member_directory import MemberDirectory
 from action_history import ActionHistoryRepository
 from accounts import SLOTS
 import account_overview
+import account_settings_views
 import member_picker
 import booking_review
 import invocation_queue
@@ -105,75 +106,6 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         if self.command != 'HEAD':
             self.wfile.write(data)
-
-    def permissions_panel(self, ref, name):
-        tr = self.tr
-        rows = []
-        grants = []
-        for target, label, source_key, target_key, role in self.server.accounts.permission_targets(ref):
-            choices = {'none':'No access','read_all':'Read · All chats','write':'Write · Approved chats only','write_all':'Write · All chats'}
-            if role == 'read':
-                choices['read'] = 'Read · Approved chats only'
-            if role != 'none':
-                grants.append(f'<li><bdi>{escape(label)}</bdi><span class="state">{tr(choices[role])}</span></li>')
-            options = ''.join(
-                f'<label><input type="radio" name="role" value="{value}"'
-                f'{" checked" if role == value else ""}> {tr(title)}</label>'
-                for value, title in choices.items())
-            rows.append(f'<form method="post" action="../permissions/{ref}/{target}"><fieldset>'
-                        f'<legend>{escape(label)}</legend>{options}'
-                        f'<input type="hidden" name="source" value="{escape(source_key, quote=True)}">'
-                        f'<input type="hidden" name="target" value="{escape(target_key, quote=True)}">'
-                        f'<input type="hidden" name="token" value="{self.server.form_token}">'
-                        f'<button>{tr("Save")}</button></fieldset></form>')
-        summary = ('<ul class="access-list">' + ''.join(grants) + '</ul>' if grants else
-                   f'<p>{tr("This account has no access to other WhatsApp accounts.")}</p>')
-        action = 'Manage permissions' if grants else 'Add permissions'
-        return (f'<section class="panel access-panel"><h2>{tr("Access to other accounts")}</h2>{summary}'
-                f'<button popovertarget="permissions">{tr(action)}</button>'
-                f'<div popover id="permissions" role="dialog" aria-labelledby="permission-title">'
-                f'<h2 id="permission-title">{escape(name)} · {tr("Account permissions")}</h2>'
-                f'<p>{tr("Read allows lookup. Write also allows sending and deleting as the selected account.")}</p>'
-
-                + (''.join(rows) or tr("No other accounts.")) +
-                f'<button popovertarget="permissions" popovertargetaction="hide">{tr("Close")}</button></div></section>')
-
-    def signal_panel(self, ref, name, kind):
-        tr = self.tr
-        lists = self.server.signal_lists
-        generation = self.server.accounts.generation(ref)
-        key = escape(generation, quote=True)
-        token = self.server.form_token
-        label = {'names':'Invocation name','reactions':'Invocation emoji','chats':'WhatsApp chat ID'}[kind]
-        hidden = (f'<input type="hidden" name="token" value="{token}">'
-                  f'<input type="hidden" name="generation" value="{key}">')
-        with closing(self.server.accounts.connect()) as db:
-            rows = lists.values(ref, kind, db)
-        items = []
-        for idx, (value, alias) in enumerate(rows.items()):
-            if not views.matches(self.params.get('q',''),value,alias):
-                continue
-            val = escape(value, quote=True)
-            items.append(f'<li><span dir="auto">{val}<small>{escape(alias)}</small></span>'
-                         f'<button popovertarget="del{idx}" class="remove">{tr("Delete")}</button>'
-                         f'<div popover id="del{idx}" role="dialog" aria-label="{tr("Confirm deletion")}">'
-                         f'<h2>{tr("Delete")} · {tr(label)}?</h2><p><bdi>{val}</bdi> · '
-                         f'{escape(name)}?</p>'
-                         f'<form method="post" action="../signals/{ref}/{kind}/delete">{hidden}'
-                         f'<input type="hidden" name="value" value="{val}"><div class="actions">'
-                         f'<button type="button" popovertarget="del{idx}" popovertargetaction="hide" class="open">{tr("Cancel")}</button>'
-                         f'<button class="remove">{tr("Confirm delete")}</button></div></form></div></li>')
-        return (f'<section class="panel"><div class="listhead"><h2>{tr("Invocation settings")}</h2>'
-                f'<button popovertarget="add" aria-label="{tr("Add")} · {tr(label)}">＋</button></div>'
-                + views.search({'names':'Search invocation names','reactions':'Search reactions','chats':'Search chat IDs or aliases'}[kind], self.params, tr)
-                + f'<ul class="settings-list">{"".join(items)}</ul>'
-                + ('' if items else '<p>'+tr('No matches.' if rows else 'No entries yet.')+'</p>')
-                + f'<p>{tr("Separate emoji with commas. Changes apply automatically." if kind=="reactions" else "Changes take effect at the next app restart. Chat IDs here configure signal routing.")}</p>'
-                f'<div popover id="add" role="dialog" aria-label="{tr("Add")} · {tr(label)}"><h2>{tr("Add")} · {tr(label)}</h2>'
-                f'<form method="post" action="../signals/{ref}/{kind}/add">{hidden}'
-                f'<label>{tr(label)}<input name="value" required maxlength="128" autocomplete="off"></label>'
-                f'<div class="actions"><button type="button" class="open" popovertarget="add" popovertargetaction="hide">{tr("Cancel")}</button>'
-                f'<button>{tr("Add")}</button></div></form></div></section>')
 
     def delete_page(self, ref, stage, mode, ticket):
         tr = self.tr
@@ -349,9 +281,10 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             return self.delete_page(ref, 'review', mode, ticket)
         if path.startswith('/setup/'):
             ref = path.removeprefix('/setup/')
-            name = dict(self.server.accounts.list()).get(ref)
-            if ref not in SLOTS or name is None:
+            identity = self.server.accounts.dashboard_identity(ref)
+            if ref not in SLOTS or identity is None:
                 return self.reply(404, 'Unknown account')
+            name, generation = identity
             state = self.server.worker_sessions.health(ref)
             refresh = '<meta http-equiv="refresh" content="5">'
             if state == 'Logged in':
@@ -365,7 +298,8 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             else:
                 content = f'<p>{tr("Waiting for WhatsApp. This page checks again automatically.")}</p>'
             if state == 'Logged in':
-                content += self.permissions_panel(ref, name)
+                targets = self.server.accounts.permission_targets(ref, generation)
+                content += account_settings_views.permissions_panel(ref, name, targets, self.server.form_token, tr)
             lists = getattr(self.server, 'signal_lists', None)
             choices = {'names':'Invocation Names','reactions':'Invocation reactions','chats':'Verified WhatsApp chat IDs'} if lists and ref in lists.base else {}
             choices['permissions'] = 'Chat permissions'
@@ -395,7 +329,11 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 content += chat_permissions.account_controls(self.server,ref,tr)
                 content += chat_permissions.panel(self.server,tr,self.params.get('view'),'?list=permissions&amp;',self.params.get('q',''),account_ref=ref)
             else:
-                content += self.signal_panel(ref,name,selected)
+                rows = lists.saved_values(ref, generation, selected)
+                if rows is None:
+                    return self.reply(404, 'Account changed')
+                content += account_settings_views.signal_panel(ref, name, selected, generation, rows,
+                                                              self.params, self.server.form_token, tr)
             if self.server.workers.removable(ref):
                 content += (f'<section class="panel danger"><h2>{tr("Danger zone")}</h2><a href="../delete/{ref}">{tr("Delete account")}</a>'
                             f'<p>{tr("Permanently remove this account and its local data from this app.")}</p></section>')

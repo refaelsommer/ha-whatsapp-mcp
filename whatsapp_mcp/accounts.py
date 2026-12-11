@@ -1,6 +1,7 @@
 """Persistent account registry for the single-app candidate."""
 from contextlib import closing
 from pathlib import Path
+from hashlib import sha256
 import json
 import sqlite3
 import secrets
@@ -12,6 +13,10 @@ from runtime_config import LEGACY_SLOTS, SLOTS
 MEMBER_REQUEST_TTL = 600
 MAX_ACCOUNT_NAME_CHARS = 64
 MAX_ACCOUNT_REQUEST_KEY_CHARS = 128
+
+
+class RetiredAccountRequest(ValueError):
+    pass
 
 
 def account_is_current(db, ref, generation):
@@ -217,6 +222,11 @@ class Accounts:
     def finish_delete(self, ref):
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
+            removed = db.execute('SELECT request_key FROM accounts JOIN deleting USING(ref) WHERE ref=?',
+                                 (ref,)).fetchone()
+            if removed:
+                digest = sha256(removed[0].encode()).digest()
+                db.execute('INSERT OR IGNORE INTO retired_account_requests VALUES (?)', (digest,))
             if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='named_aliases'").fetchone():
                 db.execute('DELETE FROM named_aliases WHERE account=? AND account IN (SELECT ref FROM deleting)', (ref,))
             db.execute('DELETE FROM accounts WHERE ref=? AND ref IN (SELECT ref FROM deleting)', (ref,))
@@ -245,9 +255,14 @@ class Accounts:
         name = name.strip()
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
-            previous = db.execute('SELECT ref, name FROM accounts WHERE request_key=?',
+            if db.execute('SELECT 1 FROM retired_account_requests WHERE digest=?',
+                          (sha256(request_key.encode()).digest(),)).fetchone():
+                raise RetiredAccountRequest('Account creation request has been retired')
+            previous = db.execute('SELECT a.ref, a.name, d.ref FROM accounts a LEFT JOIN deleting d USING(ref) WHERE a.request_key=?',
                                   (request_key,)).fetchone()
             if previous:
+                if previous[2] is not None:
+                    raise RetiredAccountRequest('Account is being removed')
                 if previous[1] != name:
                     raise ValueError('Request key already used for another name')
                 return previous[0]

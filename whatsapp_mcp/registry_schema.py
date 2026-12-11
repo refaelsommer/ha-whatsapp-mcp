@@ -6,6 +6,7 @@ def install(db):
     """Apply the registry schema within the caller's transaction."""
     db.execute('CREATE TABLE IF NOT EXISTS accounts '
                '(ref TEXT PRIMARY KEY, name TEXT NOT NULL, request_key TEXT UNIQUE NOT NULL)')
+    db.execute('CREATE TABLE IF NOT EXISTS retired_account_requests (digest BLOB PRIMARY KEY NOT NULL)')
 
     db.execute('CREATE TABLE IF NOT EXISTS responder(id INTEGER PRIMARY KEY CHECK(id=1), mode TEXT NOT NULL,url TEXT NOT NULL,secret TEXT NOT NULL)')
     install_assignments(db)

@@ -9,7 +9,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp'))
-from accounts import Accounts
+from accounts import Accounts, RetiredAccountRequest
 from dashboard import Dashboard
 from workers import Workers
 
@@ -96,6 +96,8 @@ with tempfile.TemporaryDirectory() as tmp:
         def replace_slot(ref):
             assert ref == changing
             registry.begin_delete(ref, 'old-generation')
+            removing = urlencode(dict(token=server.form_token, request='old-generation', display_label='Old label'))
+            assert request('POST', '/accounts', removing)[0] == 409
             registry.finish_delete(ref)
             assert registry.add('Replacement label', 'new-generation') == ref
             return 'Logged in'
@@ -349,7 +351,21 @@ with tempfile.TemporaryDirectory() as tmp:
         (local / 'archive-fixture').touch()
         assert request('POST', '/delete/person-c', urlencode(final))[0] == 303
         assert not local.exists() and not registry.list()
-        assert registry.add('New account', 'fresh-key') == 'person-c'
+        # Resubmitting the original Add form must not recreate a deleted account.
+        assert request('POST', '/accounts', form)[0] == 409
+        assert not registry.list()
+        reopened = Accounts(Path(tmp), reserve_legacy=True)
+        try:
+            reopened.add('Test & phone', fields['request'])
+        except RetiredAccountRequest:
+            pass
+        else:
+            raise AssertionError('Retired account creation request accepted after restart')
+        fresh_page = request('GET', '/')[2]
+        fresh = dict(re.findall(r'type="hidden" name="([^"]+)" value="([^"]+)"', fresh_page))
+        assert fresh['request'] != fields['request']
+        status, headers, _ = request('POST', '/accounts', urlencode(dict(fresh, display_label='New account')))
+        assert status == 303 and headers['Location'] == 'setup/person-c'
         assert request('POST', '/delete/person-c', urlencode(final))[0] == 403
         assert request('GET', '/setup/person-a')[0] == 404
     finally:

@@ -6,6 +6,7 @@ COOKIE_NAME = 'wa_dashboard_lang'
 COOKIE_LIFETIME_SECONDS = 365 * 24 * 60 * 60
 
 HE = {
+    'This account was removed or is being removed. Open Add account for a new request.':'החשבון נמחק או נמצא בתהליך מחיקה. יש לפתוח את ״הוספת חשבון״ לבקשה חדשה.',
     'Connection details':'פרטי חיבור',
     'Messages':'הודעות',
     'Time unavailable':'זמן לא ידוע',

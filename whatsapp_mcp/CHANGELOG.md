@@ -1,5 +1,7 @@
 ## Unreleased
 
+Reject an old Add account form once removal begins. A new form can register another account in the freed slot.
+
 Keep the language preference scoped to the dashboard with Home Assistant’s current or legacy ingress header.
 
 Unify account and backup deletion confirmations in English and Hebrew. Report stale permission changes and malformed confirmation tickets on the relevant action.

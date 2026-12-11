@@ -15,7 +15,7 @@ from worker_sessions import WorkerSessions
 from backup_repository import BackupRepository
 from member_directory import MemberDirectory
 from action_history import ActionHistoryRepository
-from accounts import SLOTS
+from accounts import RetiredAccountRequest, SLOTS
 from dashboard_controls import page_heading
 from dashboard_forms import authenticated_fields, read_form, single_fields
 import account_overview
@@ -469,6 +469,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(403, 'Reload the dashboard and try again')
             label = form['display_label'][0] if 'display_label' in form else form['name'][0]
             ref = self.server.accounts.add(' '.join(label.splitlines()), form['request'][0])
+        except RetiredAccountRequest:
+            return self.reply(409, self.tr('This account was removed or is being removed. Open Add account for a new request.'))
         except (KeyError, ValueError):
             return self.reply(400, 'Unable to add account. Reload and check available slots.')
         return self.redirect('setup/' + ref, no_store=True)

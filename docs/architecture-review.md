@@ -20,11 +20,31 @@ DishApp's Flutter MVVM guide assigns presentation state to view models and persi
 
 In this Python app, construct shared services once at startup and pass dependencies to their consumers. Keep HTTP authentication and transport in adapters, SQLite reads and transactions in storage modules, presentation decisions in view models, and HTML in views and controls. Reuse the existing account registry and transcription cache. Add caches only for demonstrated repeated reads with a defined lifetime, invalidation rule and scope. Read grants, leases and journal state from their authoritative sources. Keep protocol field names and intrinsically meaningful numbers readable. Give repeated policy limits, ports and timings names at their owning boundary.
 
+```mermaid
+flowchart TD
+    Boot["run.py"] --> Services["ServicesProvider"]
+    Services --> Accounts["Account registry"]
+    Services --> Workers["Workers and worker sessions"]
+    Boot --> UI["Ingress dashboard"]
+    UI --> Models["Account, history and queue view models"]
+    Models --> Views["Views and shared controls"]
+    UI --> Actions["Permission and confirmation handlers"]
+    Actions --> Accounts
+    Boot --> API["Scoped MCP catalog"]
+    API --> Named["Named-chat operations"]
+    Named --> Accounts
+    Named --> Workers
+```
+
 Dashboard translations and language preferences live in `dashboard_language.py`. Each HTTP request selects its language once. The language cookie uses the current ingress prefix header and falls back to the older header on earlier installations. Using only the current header previously produced a site-wide cookie path. The seven-screen bilingual render comparison remained pixel-identical at both widths. [Home Assistant ingress migration](https://contributors.home-assistant.io/blog/2026/12/09/ingress-path-deprecation/)
 
 ## Named-chat discovery and message limits
 
 The named-chat endpoint delegates tool discovery to `named_chat_catalog.py` and worker payload validation to `chat_payloads.py`. Discovery returns independent schema objects so one consumer can annotate its copy without changing the next response. The 4,096-character message limit is shared by named-chat sends, the Codex sender, invocation finish and scheduled posts. A before/after comparison across twenty combinations of account, connector and granted operations produced identical tool names, ordering, schemas and descriptions.
+
+## Account creation and deletion
+
+A retry of the same Add form returns the original active account. During removal the form returns a conflict. On completion the registry records a SHA-256 digest of the creation key in the deletion transaction. Later submissions of that form cannot recreate the deleted generation, including after reopening the registry. A new Add form can reuse the freed slot. The digest stores no account label or chat data. Offline HTTP tests exercise the active, removing, deleted and newly registered cases. The table starts recording retirements when the schema is installed.
 
 ## Dashboard confirmations and permission changes
 

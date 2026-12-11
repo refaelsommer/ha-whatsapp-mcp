@@ -143,6 +143,53 @@ class RuntimeTests(TestCase):
                         launch(Path(directory), 'person-a', os.getuid(), {'sample': 'a' * (2 * 1024 * 1024)})
                 self.assertIsNotNone(children[0].returncode)
 
+    def test_close_gives_all_media_workers_a_shared_drain_interval(self):
+        from accounts import Accounts
+        from workers import Worker, Workers
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            workers = Workers(Accounts(root / 'registry'), root / 'workers')
+            native = [Mock(), Mock()]
+            media = [Mock(), Mock()]
+            order = []
+            for index, ref in enumerate(('person-a', 'person-b')):
+                for kind, child in [('native', native[index]), ('media', media[index])]:
+                    child.poll.return_value = None
+                    child.terminate.side_effect = lambda k=kind, i=index: order.append(('stop', k, i))
+                    child.wait.side_effect = lambda *args, k=kind, i=index, **kw: order.append(('wait', k, i))
+                workers.running[ref] = Worker(native[index], 'fixture', 0, 0, media[index])
+            workers.close()
+            self.assertEqual(order, [
+                ('stop', 'media', 0), ('stop', 'media', 1), ('wait', 'media', 0), ('wait', 'media', 1),
+                ('stop', 'native', 0), ('stop', 'native', 1), ('wait', 'native', 0), ('wait', 'native', 1),
+            ])
+            self.assertFalse(workers.running)
+
+    def test_unresponsive_worker_is_reaped_before_policy_reload_or_account_removal(self):
+        from accounts import Accounts
+        from workers import Worker, Workers
+
+        for operation in ('reload', 'remove'):
+            with self.subTest(operation=operation), TemporaryDirectory() as directory:
+                root = Path(directory)
+                registry = Accounts(root / 'registry')
+                ref = registry.add('Fixture', 'generation')
+                workers = Workers(registry, root / 'workers')
+                child = Mock()
+                child.poll.return_value = None
+                child.wait.side_effect = [subprocess.TimeoutExpired('worker', 1), -9]
+                workers.running[ref] = Worker(child, 'fixture', 0, 0)
+                if operation == 'reload':
+                    workers.stop_for_policy_reload(ref)
+                    self.assertEqual(registry.generation(ref), 'generation')
+                else:
+                    workers.remove(ref, 'generation', unpaired=False)
+                    self.assertFalse(registry.list())
+                child.terminate.assert_called_once_with()
+                child.kill.assert_called_once_with()
+                self.assertNotIn(ref, workers.running)
+
     def test_cleanup_after_late_configuration_error(self):
         self.assertEqual(self.run_fixture(dict(shared_cloud_enabled=True, shared_cloud_routes='[]',
             shared_cloud_token='x'*32, grok_discovery_token='y'*32),

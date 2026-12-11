@@ -17,7 +17,7 @@ from runtime_config import (
     PROCESS_STABLE_SECONDS, UNPAIRED_CHECK_SECONDS, WORKER_MAX_BACKOFF_EXPONENT,
     worker_port, worker_uid,
 )
-from runtime_lifecycle import wait_or_kill
+from runtime_lifecycle import stop_processes
 from worker_policy import provision
 from worker_signals import SignalPublisher
 from worker_media import launch as launch_media
@@ -123,7 +123,7 @@ class Workers:
                                        user=uid, group=uid, extra_groups=[], umask=0o077,
                                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                        stderr=subprocess.DEVNULL)
-        except OSError:
+        except BaseException:
             self._stop_media(media)
             raise
         return Worker(process, token, port, time.monotonic(), media)
@@ -137,9 +137,18 @@ class Workers:
 
     @staticmethod
     def _stop_media(child):
-        if child and child.poll() is None:
-            child.terminate()
-            wait_or_kill(child, MEDIA_DRAIN_SECONDS)
+        stop_processes((child,), MEDIA_DRAIN_SECONDS)
+
+    def _stop_account(self, ref, timeout):
+        worker = self.running.get(ref)
+        if worker:
+            stop_processes((worker.process,), timeout)
+            self._stop_media(worker.media)
+            del self.running[ref]
+        publisher = self.publishers.pop(ref, None)
+        if publisher:
+            publisher.close()
+        self.retry_at.pop(ref, None)
 
     def removable(self, ref):
         return (ref in SLOTS and ref not in self.profiles and ref not in self.bound_routes
@@ -149,11 +158,7 @@ class Workers:
         with self.lock:
             if not self.removable(ref) or generation != self.accounts.generation(ref):
                 raise ValueError('Account is protected or has changed')
-            worker = self.running.get(ref)
-            if worker and worker.process.poll() is None:
-                worker.process.terminate()
-                worker.process.wait(timeout=PROCESS_SHUTDOWN_SECONDS)
-            self.running.pop(ref, None)
+            self._stop_account(ref, PROCESS_SHUTDOWN_SECONDS)
             if unpaired:
                 store = self.storage / ref
                 uid = worker_uid(ref)
@@ -180,17 +185,7 @@ class Workers:
 
     def stop_for_policy_reload(self, ref):
         """Stop this account before replacing its immutable native manifest."""
-        worker = self.running.get(ref)
-        if worker:
-            if worker.process.poll() is None:
-                worker.process.terminate()
-                worker.process.wait(timeout=POLICY_RELOAD_SHUTDOWN_SECONDS)
-            self._stop_media(worker.media)
-            del self.running[ref]
-        publisher = self.publishers.pop(ref, None)
-        if publisher:
-            publisher.close()
-        self.retry_at.pop(ref, None)
+        self._stop_account(ref, POLICY_RELOAD_SHUTDOWN_SECONDS)
 
     def refresh_invocation_reactions(self, ref):
         path = self.storage.parent / 'account-config' / ref / 'invocation-reactions.json'
@@ -253,14 +248,8 @@ class Workers:
         self.retry_at[ref] = now + 2 ** self.failures[ref]
 
     def close(self):
-        for worker in self.running.values():
-            self._stop_media(worker.media)
-        children = [w.process for w in self.running.values()]
-        for child in children:
-            child.terminate()
-        deadline = time.monotonic() + PROCESS_SHUTDOWN_SECONDS
-        for child in children:
-            wait_or_kill(child, max(0, deadline - time.monotonic()))
+        stop_processes((w.media for w in self.running.values()), MEDIA_DRAIN_SECONDS)
+        stop_processes((w.process for w in self.running.values()), PROCESS_SHUTDOWN_SECONDS)
         self.running.clear()
         for publisher in self.publishers.values():
             publisher.close()

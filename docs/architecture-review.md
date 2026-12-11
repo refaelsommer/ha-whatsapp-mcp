@@ -66,6 +66,8 @@ Previously, if the media coordinator exited while its native account worker stay
 
 The coordinator's ten-second startup deadline now covers delivery of its private configuration and receipt of the complete readiness line. Two child-process fixtures demonstrated that a stalled configuration reader or a partial readiness line could hold the supervisor past that deadline. Startup uses an anonymous socket pair and closes its write direction once the profile has been sent. A timeout kills and reaps the child. Configuration stays on the child's standard input.
 
+Account removal and policy reload now share a termination and reaping routine. Fixtures previously saw both operations time out while retaining the old worker. After the existing grace period the supervisor reaps that worker before completing removal or allowing a new policy to start. During app shutdown all media coordinators receive the drain signal before the supervisor waits for individual exits. Native workers keep running during that media drain, then receive their own shared shutdown interval.
+
 ## Offline migration and staging
 
 Reviewed the session, WAL snapshot, alias registry, Drive/media ledgers, profile import, policy rebinding, slot registration and combined staging command. The registry, dashboard, supervisor and restore commands now use the same reserved-slot configuration. The staging and registration tools share bounded streaming digests and regular-file reads, including the initial alias and media checksums. The combined CLI fixture stages a disposable account, verifies the two manifest digests and checks that a wrong device publishes nothing and a repeated staging attempt preserves the first result. The WAL, policy and ledger rejection fixtures continue to pass.

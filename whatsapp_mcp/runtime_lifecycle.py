@@ -2,6 +2,7 @@
 from contextlib import ExitStack
 from subprocess import TimeoutExpired
 from threading import Thread
+import time
 
 MONITOR_JOIN_SECONDS = 2
 
@@ -13,6 +14,16 @@ def wait_or_kill(child, timeout):
     except TimeoutExpired:
         child.kill()
         child.wait()
+
+
+def stop_processes(children, grace_seconds):
+    """Signal the group before waiting, then reap each child within one grace interval."""
+    active = [child for child in children if child is not None and child.poll() is None]
+    deadline = time.monotonic() + grace_seconds
+    for child in active:
+        child.terminate()
+    for child in active:
+        wait_or_kill(child, max(0, deadline - time.monotonic()))
 
 
 class RuntimeLifecycle(ExitStack):

@@ -7,7 +7,7 @@ from runtime_config import (
     PROCESS_SHUTDOWN_SECONDS, PROCESS_STABLE_SECONDS, SHARED_MCP_PORT,
     TUNNEL_INITIAL_RETRY_SECONDS, TUNNEL_MAX_RETRY_SECONDS, TUNNEL_UID,
 )
-from runtime_lifecycle import wait_or_kill
+from runtime_lifecycle import stop_processes
 
 
 class Tunnel:
@@ -60,5 +60,4 @@ class Tunnel:
 
     def close(self):
         if self.process:
-            self.process.terminate()
-            wait_or_kill(self.process, PROCESS_SHUTDOWN_SECONDS)
+            stop_processes((self.process,), PROCESS_SHUTDOWN_SECONDS)

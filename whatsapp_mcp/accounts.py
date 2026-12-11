@@ -19,6 +19,16 @@ def account_is_current(db, ref, generation):
                       'AND ref NOT IN (SELECT ref FROM deleting)', (ref, generation)).fetchone() is not None
 
 
+def permission_targets(db, ref, generation=None):
+    return db.execute("""
+        SELECT t.ref,t.name,s.request_key,t.request_key,CASE WHEN p.chat_scope='all' THEN p.role || '_all' ELSE coalesce(p.role,'none') END
+        FROM accounts s JOIN accounts t ON t.ref<>s.ref
+        LEFT JOIN account_permissions p ON p.source=s.request_key AND p.target=t.request_key
+        WHERE s.ref=? AND (? IS NULL OR s.request_key=?) AND s.ref NOT IN (SELECT ref FROM deleting)
+        AND t.ref NOT IN (SELECT ref FROM deleting) ORDER BY t.ref
+    """, (ref,generation,generation)).fetchall()
+
+
 class Accounts:
     def __init__(self, root, reserve_legacy=False):
         self.root = Path(root)
@@ -156,13 +166,7 @@ class Accounts:
 
     def permission_targets(self, ref, generation=None):
         with closing(self.connect()) as db:
-            return db.execute("""
-                SELECT t.ref,t.name,s.request_key,t.request_key,CASE WHEN p.chat_scope='all' THEN p.role || '_all' ELSE coalesce(p.role,'none') END
-                FROM accounts s JOIN accounts t ON t.ref<>s.ref
-                LEFT JOIN account_permissions p ON p.source=s.request_key AND p.target=t.request_key
-                WHERE s.ref=? AND (? IS NULL OR s.request_key=?) AND s.ref NOT IN (SELECT ref FROM deleting)
-                AND t.ref NOT IN (SELECT ref FROM deleting) ORDER BY t.ref
-            """, (ref,generation,generation)).fetchall()
+            return permission_targets(db, ref, generation)
 
     def dashboard_identity(self, ref):
         with closing(self.connect()) as db:

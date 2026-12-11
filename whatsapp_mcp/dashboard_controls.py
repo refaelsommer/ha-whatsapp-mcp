@@ -27,3 +27,15 @@ def segmented_links(entries):
         f'<a href="{escape(url, quote=True)}" aria-current="{str(active).lower()}">{escape(label)}</a>'
         for url, label, active in entries
     )
+
+
+def scope_button(tr, popup, label, account, text, action, fields, *, revoke=False):
+    hidden = hidden_inputs(fields)
+    style = 'remove' if revoke else 'open'
+    return (f'<button type="button" class="{style}" popovertarget="{popup}">{label}</button>'
+            f'<div popover id="{popup}" role="dialog" aria-labelledby="{popup}-title">'
+            f'<h2 id="{popup}-title">{label}</h2><p><bdi>{escape(account)}</bdi> · {tr(text)}</p>'
+            f'<form method="post" action="{action}">{hidden}<div class="actions">'
+            f'<button type="button" class="open" popovertarget="{popup}" popovertargetaction="hide">{tr("Cancel")}</button>'
+            f'<button class="{"remove" if revoke else ""}">{tr("Confirm revocation") if revoke else tr("Confirm approval")}</button>'
+            '</div></form></div>')

@@ -23,6 +23,7 @@ import member_picker
 import booking_review
 import invocation_queue
 import chat_permissions
+import chat_permission_views
 import assignments
 import responder
 import backup_dashboard
@@ -169,9 +170,9 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         if path == '/icon.png':
             return self.reply(200, Path(__file__).with_name('icon.png').read_bytes(), 'image/png')
         if path == '/approval-bell':
-            return self.reply(200,chat_permissions.queue_and_bell(self.server,tr))
+            return self.reply(200,chat_permission_views.queue_and_bell(self.server,tr))
         if path == '/approvals':
-            body = chat_permissions.panel(self.server,tr,query=self.params.get('q',''),pending_only=True)
+            body = chat_permission_views.panel(self.server,tr,query=self.params.get('q',''),pending_only=True)
             return self.reply(200,f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                               f'<title>{tr("Pending chat approvals")}</title>{THEME}<main class="chat-permissions"><h1>{tr("Pending chat approvals")}</h1>{body}</main></html>')
         if path in ('/queues','/queue-list'):
@@ -236,7 +237,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 (f'?tab={key}', tr(label), key == tab) for key, label in tabs.items()
             )
             if tab == 'reads':
-                from chat_permissions import panel as shared_panel
+                from chat_permission_views import panel as shared_panel
                 body = shared_panel(self.server,tr,self.params.get("view"),"?tab=reads&amp;",self.params.get("q",""))
             elif tab == 'invokers':
                 body = views.invocation_people(self.server,self.params,tr)
@@ -268,7 +269,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             tunnel = self.server.tunnel
             return self.reply(200, account_overview.page(
                 overview, self.params, tr, THEME, self.server.form_token,
-                tunnel.status() if tunnel else 'Disabled', chat_permissions.queue_and_bell(self.server, tr)))
+                tunnel.status() if tunnel else 'Disabled', chat_permission_views.queue_and_bell(self.server, tr)))
         if path.startswith('/delete/'):
             ref = path.removeprefix('/delete/')
             generation = self.server.accounts.generation(ref)
@@ -326,8 +327,8 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                     status = f'<p class="note" role="status">{tr("Free-text member replies are awaiting policy review setup.")}</p>'
                 content += f'<section class="panel"><h2>{tr("Authorized Users")}</h2>{status}{member_picker.picker(self.server,ref,self.params,tr)}<nav class="segments">{nav}</nav>'+(''.join(cards) or f'<p>{tr("No matches.")}</p>')+'</section>'
             elif selected == 'permissions':
-                content += chat_permissions.account_controls(self.server,ref,tr)
-                content += chat_permissions.panel(self.server,tr,self.params.get('view'),'?list=permissions&amp;',self.params.get('q',''),account_ref=ref)
+                content += chat_permission_views.account_controls(self.server, ref, name, generation, tr)
+                content += chat_permission_views.panel(self.server,tr,self.params.get('view'),'?list=permissions&amp;',self.params.get('q',''),account_ref=ref)
             else:
                 rows = lists.saved_values(ref, generation, selected)
                 if rows is None:

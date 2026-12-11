@@ -1,9 +1,5 @@
 """Private operator decisions for account-generation-bound named archive reads."""
 from contextlib import closing
-from datetime import datetime, timezone
-from html import escape
-from dashboard_controls import post_button
-import dashboard_views as views
 import secrets
 import time
 
@@ -122,42 +118,3 @@ def active(db,ref,generation,alias):
         remaining=min(row[4],standing[0]-used)
         return (*row[:4],remaining) if remaining>0 else None
     return row
-
-
-def panel(server, selected=None, query="", tr=str, account_ref=None):
-    with closing(server.accounts.connect()) as db:
-        tables(db)
-        rows=db.execute('SELECT r.id,a.name,r.label,r.alias,r.since,r.until,r.expires,r.quota,r.remaining,r.state,r.created '
-            'FROM named_read_requests r JOIN accounts a ON a.ref=r.account AND a.request_key=r.generation '
-            "WHERE r.state IN ('pending','approved') AND r.expires>unixepoch() AND r.remaining>0 "
-            'AND a.ref NOT IN (SELECT ref FROM deleting) AND (? IS NULL OR a.ref=?) ORDER BY r.created DESC',(account_ref,account_ref)).fetchall()
-        standing=db.execute('SELECT s.source_id,a.name,s.label,s.lookback,s.quota FROM named_read_standing s JOIN accounts a ON a.ref=s.account AND a.request_key=s.generation AND s.account NOT IN (SELECT ref FROM deleting) AND (? IS NULL OR a.ref=?)',(account_ref,account_ref)).fetchall()
-    def utc(v):
-        return datetime.fromtimestamp(v,timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')
-    counts = {state: sum(row[9] == state for row in rows) for state in ("pending","approved")}
-    counts["approved"] += len(standing)
-    blocks=[]
-    for key,account,label,alias,start,end,expiry,quota,remaining,state,created in rows:
-        if not views.matches(query, account,label,alias,'read',tr('Read recent messages')) or (selected and state != selected):
-            continue
-        fields = dict(grant=key, token=server.form_token)
-        heading = (views.permission_heading(label,account,tr('Read recent messages'),'named-read-revoke',key,server.form_token,tr)
-                   if state=='approved' else f'<h2>{escape(label)}</h2>')
-        from chat_permissions import scope_button
-        wide_button = (scope_button(tr,'grant-wide-'+key,tr('Grant read access to all chats'),account,
-            'Includes current and future chats in this account.','chat-access-approve-all',dict(grant=key,token=server.form_token))
-            if state=='pending' else '')
-        blocks.append(f'<article class="panel">{heading}{views.event_time(created,tr)}<p>{escape(account)} · {escape(alias)}</p>'
-            +(f'<p>History from {utc(start)} through {utc(end)}. Expires {utc(expiry)}.</p>' if state!='pending' else '')
-            +(f'<p>{remaining} of {quota} messages available · {escape(state)}</p>' if state!='pending' else f'<p>{tr("Standing read access")}</p>')
-            +(post_button('named-read-approve-chat', tr('Approve this chat'), fields) + wide_button if state=='pending' else '')
-            +(post_button('named-read-decline', tr('Decline'), fields) if state=='pending' else '')+'</article>')
-    for key,account,label,lookback,quota in standing if selected != 'pending' else []:
-        if not views.matches(query, account,label,'standing read',tr('Read recent messages')):
-            continue
-        heading = views.permission_heading(label,account,tr('Standing read access'),'named-read-stop',key,server.form_token,tr)
-        blocks.append(f'<article class="panel">{heading}<p>{escape(account)} · Standing read access for the shared connection. '
-            f'Lookback {lookback} seconds · {quota} messages per rolling 24 hours</p></article>')
-    if selected:
-        return blocks, counts
-    return ''.join(blocks) or '<p>No pending or active named-chat read requests.</p>'

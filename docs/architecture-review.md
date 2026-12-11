@@ -28,6 +28,8 @@ The optional local media client and its guide were reviewed together. Its 16 MiB
 
 The running-image and stopped-container collectors now use the same injected clock for their 30-second observation window, monotonic progression and UTC nanosecond bounds. A pass over duplicate Python function bodies identified this repeated clock and separate copies across the independent rollback/candidate build contexts. The running/stopped collection, exit, CLI, installation inspection, rollout review and operator package fixtures pass locally.
 
+The offline panel, operator and integration builders share one reproducible ZIP writer with sorted entries, fixed timestamps, file modes and exclusive output creation. Frontend packaging and installed-asset verification now calculate the revision from the same module manifest. The panel ZIP produced the same SHA-256 before and after extraction of the writer. The seven builder and six installed-asset tests passed.
+
 ## Dashboard and worker boundary
 
 `WorkerSessions` owns the dashboard's account health and pairing reads. The startup service provider injects it into the dashboard. Health and QR requests retain the account-bound UID check in `WorkerConnection`, separate timeouts and bounded reads. A dashboard route fixture verifies the credential and worker selection, image content type, upstream failure responses and connection cleanup. The add-on Dockerfile has one explicit list of files for its Python entry point.

@@ -212,6 +212,10 @@ The candidate worker's MCP middleware and direct HTTP download handler now share
 
 The two parent clients share one callback exchange. The operation-specific request validator is injected, with separate server readers, routes and tokens. The client checks the nonce, digest, account, profile, expiry, wall-clock age and elapsed time on each call. The parent build includes the shared client without importing the operator journal. Twenty authorization tests passed, including generated-parent imports. An exact function-body scan of tracked production Python found the other repeated functions of ten or more lines in the separately packaged legacy Slack and ingress apps; those apps are retained for rollback.
 
+## Transcription response integrity
+
+A simulated Whisper connection returned syntactically valid transcript text before the complete Wyoming event had arrived. One fixture cuts off the header before its newline and another omits the last byte promised by the body length. Both previously returned success. The network adapter now requires the complete frame before returning a transcript to the cache. Complete inline and length-prefixed Hebrew transcripts still work. The 25 hosted-catalog and adapter tests passed offline.
+
 ## Repository-wide checks
 
 The local discovery run at `2bb0913` ran 1,291 tests with 88 skips and exposed unclosed HTTP error responses in the pilot's loopback transfer fixture. Its 400 and 413 cases now close each response after reading the status. The [worker and add-on packaging checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48796943001) passed on the approval notice change. Seven dashboard routes passed the current desktop/phone and English/Hebrew matrix.

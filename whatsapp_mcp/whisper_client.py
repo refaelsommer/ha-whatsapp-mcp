@@ -34,7 +34,7 @@ def recognize(pcm, language):
             with sock.makefile('rb') as reader:
                 for _ in range(MAX_RESPONSE_EVENTS):
                     line = reader.readline(MAX_HEADER_BYTES + 1)
-                    if not line or len(line)>MAX_HEADER_BYTES:
+                    if not line.endswith(b'\n') or len(line) > MAX_HEADER_BYTES:
                         break
                     event = json.loads(line)
                     size = event.get('data_length',0)
@@ -42,7 +42,10 @@ def recognize(pcm, language):
                         break
                     data = event.get('data',{})
                     if size:
-                        data.update(json.loads(reader.read(size)))
+                        body = reader.read(size)
+                        if len(body) != size:
+                            break
+                        data.update(json.loads(body))
                     if event['type']=='error':
                         raise TranscriptionError('WHISPER_FAILED')
                     if event['type']=='transcript':

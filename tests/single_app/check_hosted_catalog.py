@@ -1,6 +1,7 @@
 """Exercise each published hosted tool through HA with isolated accounts and simulated providers."""
 from contextlib import closing
 from datetime import datetime, timezone
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -35,6 +36,30 @@ DRIVE = dict(request_key='fixture-document', filename='Meeting notes (final).pdf
              caption='Fixture', size=12, sha256='a'*64)
 NATIVE = set('drive_begin drive_commit drive_status group_info list_messages message_context '
              'send_media send_message send_poll typing'.split())
+
+
+class WhisperResponseTest(unittest.TestCase):
+    def recognize(self, response):
+        from whisper_client import recognize
+        with patch('whisper_client.socket.create_connection') as connect:
+            sock = connect.return_value.__enter__.return_value
+            sock.makefile.return_value = BytesIO(response)
+            return recognize(b'pcm', 'he')
+
+    def test_complete_inline_and_split_replies(self):
+        body = json.dumps({'text': ' שלום '}, ensure_ascii=False).encode('utf-8')
+        header = json.dumps({'type': 'transcript', 'data_length': len(body)}).encode()
+        for frame in (header + b'\n' + body, b'{"type":"transcript","data":' + body + b'}\n'):
+            with self.subTest(frame=frame):
+                self.assertEqual(self.recognize(frame), {'language': 'he', 'transcript': 'שלום'})
+
+    def test_incomplete_reply_cannot_supply_a_transcript(self):
+        from whisper_client import TranscriptionError
+        body = b'{"text":"hello"}'
+        header = json.dumps({'type': 'transcript', 'data_length': len(body) + 1}).encode()
+        for frame in (header + b'\n' + body, b'{"type":"transcript","data":' + body + b'}'):
+            with self.subTest(frame=frame), self.assertRaisesRegex(TranscriptionError, 'WHISPER_RESPONSE_UNAVAILABLE'):
+                self.recognize(frame)
 
 
 class HostedCatalog(unittest.TestCase):

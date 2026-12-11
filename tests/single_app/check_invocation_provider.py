@@ -19,7 +19,7 @@ class InvocationProviderTests(unittest.TestCase):
                 if result == 'disabled':
                     pause.assert_not_called()
                 else:
-                    pause.assert_called_once_with(0.3)
+                    pause.assert_called_once_with(0.1)
 
     def test_permission_request_requires_exact_owner_source(self):
         from scoped_invocation import verify_owner_request

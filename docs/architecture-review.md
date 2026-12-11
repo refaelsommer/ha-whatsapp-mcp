@@ -104,6 +104,10 @@ The hosted upload, progress and cancellation adapters share a job-ID validator. 
 
 The Drive network adapter uses the same redirect-blocking HTTP opener and upload-session validation for creation and cancellation. Previously creation could return a location that cancellation refused. Bounded JSON replies must contain one complete object within the limit. A regression fixture reproduced deletion proceeding after reading only the valid prefix of an oversized metadata response. The shared transfer policy now supplies file size, five-percent progress increments and message receipt validation to the worker and hosted progress tools. Existing progress step ordinals are preserved. A malformed receipt leaves the staged object intact and the notice reports unconfirmed delivery. All transfer tests use disposable objects or mock transports.
 
+## Go worker maintenance tickets
+
+The candidate worker's MCP middleware and direct HTTP download handler now share ticket admission, nonce generation and bounded outcome recording. Each handler still determines whether its operation completed. The completion call has its own deadline so a disconnected caller cannot cancel it. The download handler records the declared byte count when the response headers are committed. Its regression cases cover changes to the handler's header map after streaming starts, for both truncated and complete responses.
+
 ## Repository-wide checks
 
 At maintenance commit `e672243`, all 488 tracked Python files compiled and the syntax-tree scan found no shadowed top-level definitions or class methods. Relative file targets in standard inline Markdown links outside fenced blocks resolved across all 69 tracked Markdown files. The 11 tracked YAML files parsed, and all 25 JavaScript setup and supervisor adapter tests passed. The full local Python discovery suite ran 1,285 tests with 88 skipped on macOS. A separate scan of 166 local Markdown heading references found a stale direct-client approval link in the legacy media guide. Its corrected target is the historical approval section, with a separate link to current hosted transfer instructions.

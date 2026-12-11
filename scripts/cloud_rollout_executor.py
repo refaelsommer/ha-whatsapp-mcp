@@ -10,6 +10,7 @@ import math
 import re
 import time
 
+from cloud_consent_policy import valid_window
 from cloud_rollout_journal import identifier
 
 
@@ -26,9 +27,7 @@ class MaintenanceApproval:
         if (not identifier(self.approval_id) or not identifier(self.recovery_reference)
                 or type(self.plan_fingerprint) is not str
                 or re.fullmatch(r'[a-f0-9]{64}', self.plan_fingerprint) is None
-                or type(self.starts) is not int or type(self.expires) is not int
-                or not 0 <= self.starts < self.expires <= 253402300799
-                or self.expires-self.starts > 3600 or type(self.enabled) is not bool):
+                or not valid_window(self.starts, self.expires) or type(self.enabled) is not bool):
             raise ValueError('Invalid maintenance approval')
 
 

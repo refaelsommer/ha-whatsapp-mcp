@@ -26,6 +26,21 @@ class ResumeConsentTests(unittest.TestCase):
         self.assertTrue(store.is_active(proposal));self.assertFalse(self.consent.is_active(proposal))
         self.assertEqual(self.adapter.calls,[])
 
+    def test_partial_revocation_and_out_of_window_records_deny_both_operations(self):
+        for store, approval, table in (
+                (self.consent, self.approval, 'maintenance_consents'),
+                (self.store(), self.proposal(), 'resume_consents')):
+            store.record(approval, actor_id='admin')
+            for recorded, revoked_by in ((self.now[0], 'admin'), (approval.starts - 1, None)):
+                with self.subTest(table=table, recorded=recorded, revoked_by=revoked_by):
+                    with self.journal.db:
+                        self.journal.db.execute(
+                            f'UPDATE {table} SET recorded_at=?, revoked_by=? WHERE approval_id=?',
+                            (recorded, revoked_by, approval.approval_id))
+                    self.assertFalse(store.is_active(approval))
+                    with self.assertRaises(RolloutError):
+                        store.record(approval, actor_id='admin')
+
     def test_exact_account_runtime_cycle_evidence_and_window_survive_restart(self):
         for account in ('person-a','person-b','gateway'):
             store=self.store();proposal=self.proposal(account)

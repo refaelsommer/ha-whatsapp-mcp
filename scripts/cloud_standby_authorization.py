@@ -59,14 +59,8 @@ class StandbyAuthorizationRPC:
 
     def replace_reader(self, expected_runtime, reader):
         """Trusted handoff within one account, journal and existing approval."""
-        from cloud_standby_consent import StandbyConsentReader
         with self._reader_lock:
-            old=self._reader
-            if (self._closed.is_set() or type(reader) is not StandbyConsentReader
-                    or expected_runtime!=old._runtime or reader._runtime==old._runtime
-                    or reader._account!=old._account or reader._directory!=old._directory
-                    or reader._identity!=old._identity or reader._approval!=old._approval
-                    or reader._owner!=old._owner):
+            if self._closed.is_set() or not self._reader.allows_replacement(expected_runtime, reader):
                 raise StandbyAuthorizationError('Callback handoff binding mismatch')
             self._reader=reader
 

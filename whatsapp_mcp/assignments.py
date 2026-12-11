@@ -18,7 +18,9 @@ DOT_JOBS = frozenset(('bizu-project-assistant','codex-whatsapp-answer-relay','co
 def install(db):
     db.execute('CREATE TABLE IF NOT EXISTS automation_assignments (key TEXT PRIMARY KEY, selection TEXT NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS assignment_wakes (bot TEXT PRIMARY KEY, revision INTEGER NOT NULL, delivered INTEGER NOT NULL)')
+    db.execute('CREATE TABLE IF NOT EXISTS assignment_sync(bot TEXT PRIMARY KEY,ack_revision INTEGER DEFAULT -1,next_notice INTEGER DEFAULT 0)')
     for bot in ('dot','grok'):
+        db.execute('INSERT OR IGNORE INTO assignment_sync(bot) VALUES(?)',(bot,))
         db.execute('INSERT OR IGNORE INTO assignment_wakes VALUES (?,0,0)', (bot,))
 
 
@@ -49,6 +51,33 @@ def inventory(db,visible_routes=None):
                           name=RESPONDER_TITLE if key==RESPONDER else saved.get(key) or saved[PREFIX+key],available=bots,selection=selection,
                           owner=owner,ready=owner in bots or key==RESPONDER))
     return dict(default=default,revision=db.execute('SELECT max(revision) FROM assignment_wakes').fetchone()[0],automations=items)
+
+
+def snapshot(db, routes):
+    state = inventory(db,routes)
+    bot = caller.get()
+    for row in state['automations']:
+        pinned = row['selection'] != 'default'
+        row['pinned'] = pinned
+        if pinned or bot not in row['available']:
+            row['desired_native_state'] = 'preserve'
+        elif row['owner'] != bot:
+            row['desired_native_state'] = 'paused'
+        else:
+            definition = db.execute("SELECT json_extract(definition,'$.intended_enabled') FROM dot_automations WHERE key=?",
+                                    (row['execution_key'],)).fetchone()
+            row['desired_native_state'] = 'enabled' if row['key']==RESPONDER or (definition and definition[0]) else 'paused'
+    state.update(caller=bot,unlisted_native_state='preserve')
+    return state
+
+
+def acknowledge(db,revision):
+    bot = caller.get()
+    row = db.execute('SELECT revision FROM assignment_wakes WHERE bot=?',(bot,)).fetchone()
+    if type(revision) is not int or not row or revision != row[0]:
+        raise ValueError('Assignment revision changed. Read the current snapshot.')
+    db.execute('UPDATE assignment_sync SET ack_revision=? WHERE bot=?',(revision,bot))
+    return dict(caller=bot,revision=revision,acknowledged=True)
 
 
 def require_owner(db,key):
@@ -127,7 +156,7 @@ def notify(accounts,profiles,stop):
         try:
             with closing(accounts.connect()) as db:
                 db.execute('BEGIN')
-                pending = db.execute('SELECT bot,revision FROM assignment_wakes WHERE delivered<revision').fetchall()
+                pending = db.execute('SELECT w.bot,w.revision FROM assignment_wakes w JOIN assignment_sync s USING(bot) WHERE delivered<revision OR (revision>0 AND ack_revision<revision AND next_notice<=unixepoch())').fetchall()
                 mode = (db.execute('SELECT mode FROM responder WHERE id=1').fetchone() or ('dot',))[0]
                 direct_owner = effective_owner(db,RESPONDER,mode)
             for bot,revision in pending:
@@ -144,8 +173,9 @@ def notify(accounts,profiles,stop):
                                        or p.get('signal',{}).get('bot_token')),None)
                         if not signal:
                             continue
-                        post_signal(signal.get('webhook',''),'DOT-HA-ASSIGNMENTS',signal.get('bot_token',''),signal.get('channel',''), assignment=(revision,direct_owner))
+                        post_signal(signal.get('webhook',''),'DOT-HA-ASSIGNMENTS',signal.get('bot_token',''),signal.get('channel',''), assignment_revision=revision)
                     with closing(accounts.connect()) as db, db:
+                        db.execute('UPDATE assignment_sync SET next_notice=unixepoch()+300 WHERE bot=?',(bot,))
                         db.execute('UPDATE assignment_wakes SET delivered=? WHERE bot=? AND delivered<?',(revision,bot,revision))
                 except (OSError,HTTPException,ValueError,RuntimeError,SlackRejected):
                     continue

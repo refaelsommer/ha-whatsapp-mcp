@@ -35,6 +35,23 @@ class Ownership(unittest.TestCase):
     def result(self,bot,name,args):
         return json.loads(bot.call_tool(name,args)['content'][0]['text'])
 
+    def test_snapshot_and_ack_on_default_switch(self):
+        from unittest.mock import patch
+        with patch('responder.post_webhook'):
+            save(self.accounts,'grok','https://grok.com/example','example')
+        for bot, desired in ((self.dot,'paused'),(self.grok,'enabled')):
+            snapshot=self.result(bot,'automation_list',{})['assignment_snapshot']
+            self.assertEqual(snapshot,self.result(bot,'automation_assignments',{}))
+            by_key={r['key']:r for r in snapshot['automations']}
+            self.assertEqual(by_key['personal-whatsapp-assistant']['desired_native_state'],desired)
+            self.assertEqual(by_key['codex-whatsapp-answer-relay']['desired_native_state'],'preserve')
+        self.assertTrue(self.result(self.grok,'automation_assignment_ack',{'revision':1})['acknowledged'])
+        save(self.accounts,'dot','','')
+        with self.assertRaisesRegex(ValueError,'revision changed'):
+            self.dot.call_tool('automation_assignment_ack',{'revision':1})
+        snapshot=self.result(self.dot,'automation_assignments',{})
+        self.assertEqual(next(r for r in snapshot['automations'] if r['key']=='personal-whatsapp-assistant')['desired_native_state'],'enabled')
+
     def test_pin_and_drain(self):
         lease=self.result(self.dot,'automation_lease',self.lease)
         select(self.accounts,self.shared,'grok','0')
@@ -89,7 +106,7 @@ class Ownership(unittest.TestCase):
         with patch('slack_signal.post_signal') as slack, patch('responder.post_webhook',side_effect=OSError()):
             notify(self.accounts,{'example':{'signal':{'webhook':'fixture'}}},stop)
             self.assertEqual(slack.call_args.args[1],'DOT-HA-ASSIGNMENTS')
-            self.assertEqual(slack.call_args.kwargs['assignment'],(1,'grok'))
+            self.assertEqual(slack.call_args.kwargs['assignment_revision'],1)
         with closing(self.accounts.connect()) as db:
             self.assertEqual(dict(db.execute('SELECT bot,delivered FROM assignment_wakes')),{'dot':1,'grok':0})
         stop.is_set.side_effect = [False,True]

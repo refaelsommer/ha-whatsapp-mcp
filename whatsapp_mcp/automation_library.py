@@ -50,6 +50,7 @@ REVISION_TOOL['outputSchema'] = {
 
 TOOLS = [
     REVISION_TOOL,
+    tool('automation_assignment_ack','Acknowledge the current assignment revision after native state readback. Scoped to the authenticated responder.',{'revision':REVISION}),
     tool('automation_assignments', 'Read the active responder, pins, available backups and canonical execution keys. Check ownership before scheduled work.', {}),
     tool('automation_list', 'Discover saved Dot automations for this shared connection.', {}),
     tool('automation_get', 'Download one saved automation for review or disabled restore.', {'key': KEY}),
@@ -320,11 +321,14 @@ class AutomationLibrary:
         if 'key' in args and (not isinstance(key, str) or not re.fullmatch(KEY['pattern'], key)):
             raise ValueError('Invalid automation key')
         with closing(self.accounts.connect()) as db, db:
-            db.execute('BEGIN IMMEDIATE' if name in ('automation_save','checkpoint_save','automation_lease','automation_action') else 'BEGIN')
+            db.execute('BEGIN IMMEDIATE' if name in ('automation_assignment_ack','automation_save','checkpoint_save','automation_lease','automation_action') else 'BEGIN')
             current = dict(db.execute('SELECT ref,request_key FROM accounts WHERE ref NOT IN (SELECT ref FROM deleting)'))
             if name == 'automation_assignments':
-                from assignments import inventory
-                result = inventory(db,self.routes)
+                from assignments import snapshot
+                result = snapshot(db,self.routes)
+            elif name == 'automation_assignment_ack':
+                from assignments import acknowledge
+                result = acknowledge(db,args['revision'])
             elif name == 'automation_revision':
                 row = db.execute("""SELECT d.bindings,d.revision,h.instructions,h.definition,h.updated_at
                     FROM dot_automations d JOIN automation_digests h USING(key,revision)
@@ -348,6 +352,9 @@ class AutomationLibrary:
                                 item['description'] = details[1]
                         items.append(item)
                 result = {'automations':items}
+                if not args:
+                    from assignments import snapshot
+                    result['assignment_snapshot'] = snapshot(db,self.routes)
             else:
                 if name=='automation_get' and 'if_revision_matches' in args:
                     row = db.execute('SELECT revision,bindings,CASE WHEN revision!=? THEN definition END '

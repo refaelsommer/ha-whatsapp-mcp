@@ -28,16 +28,15 @@ def valid_webhook(url):
             and re.fullmatch(r"/services/[A-Za-z0-9]+/[A-Za-z0-9]+/[A-Za-z0-9_-]+", u.path)
             and not u.query and not u.fragment)
 
-def post_signal(url, text, bot_token="", channel="", event_ref=None, *, assignment=None):
+def post_signal(url, text, bot_token="", channel="", event_ref=None, *, assignment_revision=None):
     if text not in ("DOT-HA-TEST", "DOT-HA-ASSIGNMENTS", "DOT-WA-ACTIVITY","DOT-WA-MEMBER") and not re.fullmatch(r"DOT-WA-(?:ACTIVITY |INVOKE (?:[A-Z][A-Z0-9_-]{0,31} )?)[A-Z][A-Z0-9_-]{0,31}(?:,[A-Z][A-Z0-9_-]{0,31}){0,199}", text):
         raise ValueError("Signal text not permitted")
     payload = {"text": text}
-    if assignment is not None:
-        revision, owner = assignment
-        if text != "DOT-HA-ASSIGNMENTS" or type(revision) is not int or revision < 0 or owner not in ("dot","grok"):
+    if assignment_revision is not None:
+        revision = assignment_revision
+        if text != "DOT-HA-ASSIGNMENTS" or type(revision) is not int or revision < 0:
             raise ValueError("Invalid assignment notice")
-        role = "active" if owner == "dot" else "standby"
-        payload["text"] += (f"\nrevision={revision} key=personal-whatsapp-assistant owner={owner} role={role}")
+        payload["text"] += f"\nrevision={revision}"
     if event_ref is not None:
         if (text != "DOT-WA-MEMBER" and not text.startswith("DOT-WA-INVOKE ")) or not re.fullmatch(r'[a-f0-9]{32}', event_ref):
             raise ValueError("Invalid invocation reference")

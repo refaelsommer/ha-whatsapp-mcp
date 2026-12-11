@@ -209,7 +209,9 @@ class HostedCatalog(unittest.TestCase):
         call = self.invoke
         doc = dict(schema_version=1,name='Fixture',instructions='Respond to fixture.',intended_enabled=True,
                    accounts=list(CHAT),dependencies=[],routes=[],extensions={},triggers=[])
-        self.assertIn('automations',call('automation_assignments'))
+        assignments = call('automation_assignments')
+        self.assertIn('automations',assignments)
+        self.assertTrue(call('automation_assignment_ack',revision=assignments['revision'])['acknowledged'])
         call('automation_save',key='fixture',revision=0,definition=doc)
         self.assertEqual(call('automation_list',keys=['fixture'],summary=True)['automations'],[dict(key='fixture',revision=1)])
         self.assertTrue(call('automation_get',key='fixture',if_revision_matches=1)['unchanged'])

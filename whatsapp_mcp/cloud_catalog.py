@@ -89,7 +89,11 @@ class DiscoveryCatalog:
             return self.catalog.library.whatsapp_inventory(self.catalog.name)
         if arguments != {} or name not in ('list_accounts','automation_list'):
             raise ValueError('Discovery operation unavailable')
-        return self.catalog.call_tool(name, {})
+        result = self.catalog.call_tool(name, {})
+        if name=='automation_list':
+            value = json.loads(result['content'][0]['text'])
+            return {'content':[{'type':'text','text':json.dumps({'automations':value['automations']})}]}
+        return result
 
 
 # Server-only context scoped to a single verified paired dispatch.

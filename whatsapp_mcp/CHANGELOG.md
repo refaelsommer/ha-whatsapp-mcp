@@ -1,3 +1,7 @@
+## 0.0.184
+
+Both operational connectors return a revisioned native assignment snapshot through automation_assignments and the unfiltered automation_list response. Revision-only Slack notices and per-host acknowledgement support automatic reconciliation of paused native routines.
+
 ## 0.0.183
 
 Assignment notifications identify the effective owner and role of the direct WhatsApp responder on Slack and the Grok webhook.

@@ -2,6 +2,8 @@
 
 Other accounts can start and recover while a crashed account's media coordinator drains.
 
+Incomplete worker responses no longer confirm a dashboard login, return a partial pairing image, or confirm Drive cancellation.
+
 Malformed or incomplete worker replies report an account-service error. For an attempted write, check its status before retrying.
 
 The dashboard can save registry changes while a standing chat write waits for its worker receipt. A permission change applies to subsequent writes. The existing receipt check still determines the outcome of the dispatched request.

@@ -152,22 +152,29 @@ with tempfile.TemporaryDirectory() as tmp:
         with patch.dict(server.workers.running, {'person-c': child}), \
                 patch.object(server.worker_sessions, 'connection', return_value=conn) as connect:
             response.status = 200
+            response.length = None
             response.read.return_value = b'ok'
             assert 'Logged in' in request('GET', '/')[2]
             conn.request.assert_called_with('GET', '/healthz', headers={'Authorization': 'Bearer fixture'})
+            response.length = len(b'ok') + 1
+            assert 'Health check unavailable' in request('GET', '/')[2]
             response.read.return_value = b'fixture-image'
+            response.length = len(b'fixture-image')
             response.headers.get_content_type.return_value = 'image/png'
             code, headers, image = request('GET', '/pair/person-c')
             assert (code, headers['Content-Type'], image) == (200, 'image/png', 'fixture-image')
             assert connect.call_args.args == ('person-c',)
             conn.request.assert_called_with('GET', '/pair', headers={'Authorization': 'Bearer fixture'})
+            response.length += 1
+            assert request('GET', '/pair/person-c')[0] == 502
+            response.length = None
             response.headers.get_content_type.return_value = 'text/html'
             assert request('GET', '/pair/person-c')[0] == 502
             response.status = 503
             assert request('GET', '/pair/person-c')[0] == 503
             conn.request.side_effect = OSError()
             assert request('GET', '/pair/person-c')[0] == 503
-            assert conn.close.call_count == 5
+            assert conn.close.call_count == 7
         assert 'class="approval-count"' not in request('GET','/')[2]
         binding = ('person-c',registry.generation('person-c'),'CHAT_TEST')
         chat_permissions.request(registry,binding,'Fixture chat',['write'])

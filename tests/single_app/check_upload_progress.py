@@ -22,9 +22,13 @@ class ProgressTest(unittest.TestCase):
         command = json.dumps(dict(operation='drive_cancel', account='person-a', job=job))
         receipt = dict(job=job, drive_state='cancelled_deleted', media_state='cancelled', receipt=None)
         result = json.dumps(dict(result=receipt)).encode()
-        bodies = [b'null', b'{"result":[]}', result.ljust(drive_admin.MAX_RESPONSE_BYTES + 1), result]
-        response = MagicMock(status=200)
-        response.read.side_effect = bodies
+        bodies = [b'null', b'{"result":[]}', result.ljust(drive_admin.MAX_RESPONSE_BYTES + 1), result, result]
+        replies = []
+        for body, declared in zip(bodies, [None, None, None, len(result) + 1, len(result)]):
+            response = MagicMock(status=200, length=declared)
+            response.__enter__.return_value = response
+            response.read.return_value = body
+            replies.append(response)
         output = io.StringIO()
         with patch('drive_admin.socket.socket'), patch('drive_admin.http.client.HTTPConnection') as connection, \
                 TemporaryFile() as commands, redirect_stdout(output):
@@ -32,10 +36,10 @@ class ProgressTest(unittest.TestCase):
             malformed = '[' * (sys.getrecursionlimit() + 1)
             commands.write('\n'.join([malformed, *([command] * len(bodies))]).encode())
             commands.seek(0)
-            connection.return_value.getresponse.return_value.__enter__.return_value = response
+            connection.return_value.getresponse.side_effect = replies
             drive_admin.listen(Event(), commands)
         lines = output.getvalue().splitlines()
-        self.assertEqual(lines[:-1], ['Drive cancellation unconfirmed; inspect job status.'] * 4)
+        self.assertEqual(lines[:-1], ['Drive cancellation unconfirmed; inspect job status.'] * 5)
         self.assertEqual(json.loads(lines[-1]), dict(operation='drive_cancel', account='person-a', **receipt))
         self.assertEqual(connection.return_value.request.call_count, len(bodies))
 

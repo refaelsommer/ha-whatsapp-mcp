@@ -1,5 +1,5 @@
-"""Loopback HTTP connections bound to a native worker's Linux UID."""
-from http.client import HTTPConnection
+"""HTTP response framing and UID-bound loopback connections for account workers."""
+from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 import socket
 import struct
@@ -8,6 +8,25 @@ import time
 from runtime_config import (
     WORKER_IDENTITY_POLL_SECONDS, WORKER_IDENTITY_TIMEOUT_SECONDS, worker_port, worker_uid,
 )
+
+
+class WorkerBodyError(OSError):
+    """The worker response body cannot be used as a complete result."""
+
+
+def read_worker_body(response, limit):
+    # HTTPResponse.read(size) can silently return short bytes at EOF.
+    # Its length attribute is the remaining length and changes during read().
+    declared = response.length
+    try:
+        body = response.read(limit + 1)
+    except HTTPException:
+        raise WorkerBodyError('Incomplete worker response') from None
+    if len(body) > limit:
+        raise WorkerBodyError('Worker response too large')
+    if declared is not None and len(body) != declared:
+        raise WorkerBodyError('Incomplete worker response')
+    return body
 
 
 def socket_address(address):

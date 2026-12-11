@@ -11,6 +11,7 @@ from accounts import SLOTS
 from cloud_catalog import AccountEndpoint
 from drive_jobs import JOB_SCHEMA_PATTERN, valid_job
 from runtime_config import ADMIN_STDIN_STOP_POLL_SECONDS
+from worker_http import read_worker_body
 
 CANCEL_TIMEOUT_SECONDS = 180
 MAX_RESPONSE_BYTES = 8192
@@ -65,10 +66,9 @@ def cancel(ref, job):
         conn.request('POST','/v2/call',json.dumps({'tool':'drive_cancel','arguments':{'job':job}}),
                      {'Content-Type':'application/json'})
         with conn.getresponse() as response:
-            raw = response.read(MAX_RESPONSE_BYTES + 1)
-            if response.status != 200 or len(raw) > MAX_RESPONSE_BYTES:
+            if response.status != 200:
                 raise ValueError('Drive cancellation unconfirmed. Check drive_status for this job.')
-            envelope = json.loads(raw)
+            envelope = json.loads(read_worker_body(response, MAX_RESPONSE_BYTES))
             result = envelope.get('result') if isinstance(envelope, dict) else None
             if not isinstance(result, dict) or result.get('job') != job or result.get('drive_state') != 'cancelled_deleted':
                 raise ValueError('Drive cancellation unconfirmed. Check drive_status for this job.')

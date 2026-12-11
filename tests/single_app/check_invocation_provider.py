@@ -376,9 +376,15 @@ class InvocationProviderTests(unittest.TestCase):
                 read = dict(args,epoch=start['epoch'])
                 def read_roles():
                     return catalog.call_tool('person_a__account_permissions',read)['structuredContent']['accounts']
-                for role in ('none','read','write','none'):
-                    accounts.set_permission(ref,other,'generation','second-generation',role)
-                    self.assertEqual(read_roles(),[dict(account_ref=other,display_name='Second',granted=role!='none',role=role,chat_scope='approved')])
+                for selection, role, scope in [('none','none','approved'),('read','read','approved'),
+                                                ('write','write','approved'),('read_all','read','all'),
+                                                ('write_all','write','all'),('none','none','approved')]:
+                    accounts.set_permission(ref,other,'generation','second-generation',selection)
+                    self.assertEqual(read_roles(),[dict(account_ref=other,display_name='Second',granted=role!='none',role=role,chat_scope=scope)])
+                    self.assertEqual(accounts.permission_targets(ref)[0][-1], selection)
+                accounts.begin_delete(other, 'second-generation')
+                self.assertEqual(read_roles(), [])
+                self.assertEqual(accounts.permission_targets(ref), [])
                 with self.assertRaises(ValueError):
                     catalog.call_tool('person_a__account_permissions',dict(read,executor_token='z'*40))
                 final = dict(args,epoch=start['epoch'],text='🤖 Final',checkpoint_revision=0,checkpoint={'source':'source'})

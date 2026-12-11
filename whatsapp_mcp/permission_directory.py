@@ -2,7 +2,7 @@
 from contextlib import closing
 from dataclasses import dataclass
 
-from accounts import permission_targets
+from account_delegation import delegations
 from chat_permissions import account_role
 import read_requests
 
@@ -51,11 +51,11 @@ def delegated_permissions(accounts, source):
     items = []
     with closing(accounts.connect()) as db:
         db.execute('BEGIN')
-        for target, label, _, generation, role in permission_targets(db, source):
-            pair_all = role.endswith('_all')
-            role = role.split('_')[0]
-            if role not in ('read','write'):
+        for grant in delegations(db, source):
+            role = grant.role
+            if role not in ('read', 'write'):
                 continue
+            target, generation = grant.account, grant.target_generation
             target_role = account_role(db,target,generation)
             rows = db.execute("""SELECT label,operation,NULL,NULL FROM shared_chat_permissions
                 WHERE account=? AND generation=? AND state='approved' AND (operation='read' OR ?='write')
@@ -64,5 +64,5 @@ def delegated_permissions(accounts, source):
                 UNION ALL SELECT label,'read',NULL,NULL FROM named_read_standing
                 WHERE account=? AND generation=? ORDER BY 1""",
                 (target,generation,role,target,generation,target,generation)).fetchall()
-            items.append(DelegatedAccess(target, label, role, pair_all, target_role, rows))
+            items.append(DelegatedAccess(target, grant.name, role, grant.chat_scope == 'all', target_role, rows))
     return items

@@ -7,7 +7,7 @@ RUN apk add --no-cache ffmpeg
 WORKDIR /app/single
 COPY media_rpc.py media_drive.py drive_delivery.py drive_staging.py drive_jobs.py /
 RUN cp /cloud_provision.py /media_*.py ./
-COPY accounts.py account_detail.py account_overview.py account_settings_views.py action_history.py alias_restore.py archive_client.py \
+COPY accounts.py account_delegation.py account_detail.py account_overview.py account_settings_views.py action_history.py alias_restore.py archive_client.py \
      approval_notices.py assignments.py automation_library.py automation_snapshot.py automation_state.py \
      backup_dashboard.py backup_files.py backup_repository.py booking_review.py chat_alias.py chat_payloads.py chat_permissions.py chat_permission_views.py permission_directory.py cloud_catalog.py \
      cloud_listener.py codex_sends.py config.yaml dashboard.css \

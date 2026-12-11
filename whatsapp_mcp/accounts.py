@@ -6,6 +6,7 @@ import json
 import sqlite3
 import secrets
 
+from account_delegation import permission_targets, set_delegation
 from member_policy import FLAT, MAX_TOPIC_CHARS, SCOPE, defaults, normalize_rules
 from registry_schema import install as install_registry_schema
 from runtime_config import LEGACY_SLOTS, SLOTS
@@ -22,16 +23,6 @@ class RetiredAccountRequest(ValueError):
 def account_is_current(db, ref, generation):
     return db.execute('SELECT 1 FROM accounts WHERE ref=? AND request_key=? '
                       'AND ref NOT IN (SELECT ref FROM deleting)', (ref, generation)).fetchone() is not None
-
-
-def permission_targets(db, ref, generation=None, *, target=None):
-    return db.execute("""
-        SELECT t.ref,t.name,s.request_key,t.request_key,CASE WHEN p.chat_scope='all' THEN p.role || '_all' ELSE coalesce(p.role,'none') END
-        FROM accounts s JOIN accounts t ON t.ref<>s.ref
-        LEFT JOIN account_permissions p ON p.source=s.request_key AND p.target=t.request_key
-        WHERE s.ref=? AND (? IS NULL OR s.request_key=?) AND s.ref NOT IN (SELECT ref FROM deleting)
-        AND t.ref NOT IN (SELECT ref FROM deleting) AND (? IS NULL OR t.ref=?) ORDER BY t.ref
-    """, (ref,generation,generation,target,target)).fetchall()
 
 
 class Accounts:
@@ -187,22 +178,9 @@ class Accounts:
                               'AND ref NOT IN (SELECT ref FROM deleting)', (ref,)).fetchone()
 
     def set_permission(self, ref, target, generation, target_generation, role, *, expected_role=None):
-        if not target or ref == target or role not in ('none','read','write','read_all','write_all'):
-            raise ValueError('Invalid permission')
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
-            rows = permission_targets(db, ref, generation, target=target)
-            if not rows or rows[0][2:4] != (generation, target_generation):
-                raise ValueError('Account changed')
-            if expected_role is not None and rows[0][4] != expected_role:
-                raise ValueError('Delegated role changed')
-            if role == 'none':
-                db.execute('DELETE FROM account_permissions WHERE source=? AND target=?',
-                           (generation,target_generation))
-            else:
-                db.execute('INSERT INTO account_permissions(source,target,role,chat_scope) VALUES (?,?,?,?) '
-                           'ON CONFLICT(source,target) DO UPDATE SET role=excluded.role,chat_scope=excluded.chat_scope',
-                           (generation,target_generation,role.split('_')[0],'all' if role.endswith('_all') else 'approved'))
+            set_delegation(db, ref, target, generation, target_generation, role, expected_role=expected_role)
 
     def generation(self, ref):
         with closing(self.connect()) as db:

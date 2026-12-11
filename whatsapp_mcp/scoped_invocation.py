@@ -2,6 +2,7 @@
 from chat_payloads import MAX_TEXT_LENGTH
 from chat_alias import alias_for_chat
 from invocation_timing import FINISH_STATUS_WAIT_MAX_SECONDS, INVOCATION_WINDOW_SECONDS, ROUTE_ACTIVATION_REWAKE_SECONDS
+from account_delegation import delegations
 from contextlib import closing
 from hashlib import sha256
 import json
@@ -328,14 +329,10 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                     'account=? AND generation=? AND chat=? AND message_id=?',(ref,generation,chat,mid)).fetchone()
                 if not active or participant_source:
                     raise ValueError('Active requesting account required')
-                rows = db.execute("""
-                    SELECT t.ref,t.name,coalesce(p.role,'none'),coalesce(p.chat_scope,'approved') FROM accounts t
-                    LEFT JOIN account_permissions p ON p.source=? AND p.target=t.request_key
-                    WHERE t.ref<>? AND t.ref NOT IN (SELECT ref FROM deleting) ORDER BY t.ref
-                """, (generation,ref))
+                rows = delegations(db, ref, generation)
                 value = dict(requesting_account=ref, accounts=[
-                    dict(account_ref=other, display_name=label, granted=role!='none', role=role,chat_scope=scope)
-                    for other,label,role,scope in rows])
+                    dict(account_ref=row.account, display_name=row.name, granted=row.role!='none',
+                         role=row.role, chat_scope=row.chat_scope) for row in rows])
             return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
         if name == FINISH:
             if ('cancel' in args) == ('text' in args):

@@ -14,6 +14,11 @@ MAX_ACCOUNT_NAME_CHARS = 64
 MAX_ACCOUNT_REQUEST_KEY_CHARS = 128
 
 
+def account_is_current(db, ref, generation):
+    return db.execute('SELECT 1 FROM accounts WHERE ref=? AND request_key=? '
+                      'AND ref NOT IN (SELECT ref FROM deleting)', (ref, generation)).fetchone() is not None
+
+
 class Accounts:
     def __init__(self, root, reserve_legacy=False):
         self.root = Path(root)
@@ -33,9 +38,7 @@ class Accounts:
         topics = topics.strip()
         if not topics or len(topics) > MAX_TOPIC_CHARS or type(previous) is not int or previous < 0:
             raise ValueError(f'Enter allowed topics (up to {MAX_TOPIC_CHARS} characters)')
-        account = db.execute('SELECT request_key FROM accounts WHERE ref=? AND ref NOT IN (SELECT ref FROM deleting)',
-                             (ref,)).fetchone()
-        if account != (generation,):
+        if not account_is_current(db, ref, generation):
             raise ValueError('Account changed')
         current = db.execute('SELECT revision,topics FROM invocation_topics WHERE generation=? AND chat=?',
                              (generation,chat)).fetchone()
@@ -55,7 +58,7 @@ class Accounts:
         normalized = normalize_rules(rules)
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
-            if db.execute('SELECT request_key FROM accounts WHERE ref=? AND ref NOT IN (SELECT ref FROM deleting)',(ref,)).fetchone() != (generation,):
+            if not account_is_current(db, ref, generation):
                 raise ValueError('Account changed')
             rev,old = defaults(db,generation)
             if previous != rev:
@@ -86,8 +89,7 @@ class Accounts:
     def request_participant(self, ref, generation, chat, participant, group_name, participant_name, action):
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
-            if db.execute('SELECT request_key FROM accounts WHERE ref=? AND ref NOT IN (SELECT ref FROM deleting)',
-                          (ref,)).fetchone() != (generation,):
+            if not account_is_current(db, ref, generation):
                 raise ValueError('Account unavailable')
             existing = db.execute('SELECT id FROM invocation_participants WHERE generation=? AND chat=? AND participant=?',
                                   (generation,chat,participant)).fetchone()
@@ -172,8 +174,7 @@ class Accounts:
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
             for slot, key in ((ref,generation),(target,target_generation)):
-                if not db.execute('SELECT 1 FROM accounts WHERE ref=? AND request_key=? '
-                                  'AND ref NOT IN (SELECT ref FROM deleting)', (slot,key)).fetchone():
+                if not account_is_current(db, slot, key):
                     raise ValueError('Account changed')
             if role == 'none':
                 db.execute('DELETE FROM account_permissions WHERE source=? AND target=?',

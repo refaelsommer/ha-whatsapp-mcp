@@ -3,8 +3,6 @@ import base64
 from contextlib import closing
 from copy import deepcopy
 from datetime import datetime
-import hashlib
-import hmac
 import json
 import re
 import subprocess
@@ -16,13 +14,13 @@ import legacy_permissions
 import read_requests
 import chat_permissions
 
+from chat_alias import ALIAS, alias_for_chat
 from cloud_catalog import AccountEndpoint, all_chats_binding
 
 RANK = 'rank_outgoing_chats'
 RANK_SCHEMA = dict(since=dict(type='integer',minimum=0),until=dict(type='integer',minimum=1))
 RESOLVE = 'resolve_chat_by_name'
 STATUS = 'named_chat_read_status'
-ALIAS = r'CHAT_[0-9a-f]{32}'
 STANDING_PAGE_SIZE = 500
 STANDING_READ_WINDOW_SECONDS = 60
 
@@ -116,11 +114,6 @@ def validate_native_fields(op, fields):
         if fields['kind'] == 'image' and (fields.get('mime_type') not in (None, 'image/jpeg', 'image/png')
                 or not decoded.startswith((b'\xff\xd8\xff', b'\x89PNG\r\n\x1a\n'))):
             raise ValueError('Expected JPEG or PNG')
-
-
-def alias_for_chat(token, ref, generation, jid):
-    binding = json.dumps([ref, generation, jid]).encode()
-    return 'CHAT_' + hmac.new(token.encode(), binding, hashlib.sha256).hexdigest()[:32]
 
 
 def bind(endpoint, profile, approvals, workers=None):

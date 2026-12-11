@@ -7,6 +7,8 @@ import os
 import tempfile
 import time
 
+from accounts import account_is_current
+
 MAX_SIGNAL_VALUE_CHARS = 128
 MAX_SIGNAL_LIST_ENTRIES = 200
 MAX_EMOJIS_PER_EDIT = 32
@@ -51,14 +53,9 @@ class SignalLists:
     def saved_values(self, ref, generation, kind):
         with closing(self.accounts.connect()) as db:
             db.execute('BEGIN')
-            if not self._current_account(db, ref, generation):
+            if not account_is_current(db, ref, generation):
                 return None
             return self.values(ref, kind, db)
-
-    @staticmethod
-    def _current_account(db, ref, generation):
-        return db.execute('SELECT 1 FROM accounts WHERE ref=? AND request_key=? '
-                          'AND ref NOT IN (SELECT ref FROM deleting)', (ref, generation)).fetchone() is not None
 
     def signal(self, ref):
         with closing(self.accounts.connect()) as db:
@@ -86,7 +83,7 @@ class SignalLists:
                 raise ValueError('list_invocation_names takes no arguments')
             with closing(self.accounts.connect()) as db:
                 db.execute('BEGIN')
-                if not self._current_account(db, ref, generation):
+                if not account_is_current(db, ref, generation):
                     raise ValueError('Account discovery unavailable')
                 saved = self.values(ref, 'names', db) if ref in self.base else {}
             result = dict(account_ref=ref, names=list(active), signal_configured=bool(running_signal),
@@ -104,7 +101,7 @@ class SignalLists:
                 raise ValueError('Enter individual emoji separated by commas. Lifecycle reactions are reserved.')
             with closing(self.accounts.connect()) as db, db:
                 db.execute('BEGIN IMMEDIATE')
-                if ref not in self.base or not self._current_account(db, ref, generation):
+                if ref not in self.base or not account_is_current(db, ref, generation):
                     raise ValueError('Account changed. Reload this page.')
                 current = self.values(ref,kind,db)
                 if add and len(set(current).union(values))>MAX_SIGNAL_LIST_ENTRIES:
@@ -122,7 +119,7 @@ class SignalLists:
             raise ValueError('Enter one valid list item.')
         with closing(self.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
-            if not self._current_account(db, ref, generation):
+            if not account_is_current(db, ref, generation):
                 raise ValueError('Account changed. Reload this page.')
             items = self.values(ref, kind, db)
             if add and value not in items and len(items) >= MAX_SIGNAL_LIST_ENTRIES:

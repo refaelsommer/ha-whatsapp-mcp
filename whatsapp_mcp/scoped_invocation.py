@@ -1,4 +1,5 @@
 """Expose compound operations only on explicitly configured native invocation routes."""
+from chat_alias import alias_for_chat
 from invocation_timing import FINISH_STATUS_WAIT_MAX_SECONDS, INVOCATION_WINDOW_SECONDS, ROUTE_ACTIVATION_REWAKE_SECONDS
 from contextlib import closing
 from hashlib import sha256
@@ -276,10 +277,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             if (not event[1] and event[0] is not None and 0 <= time.time()-event[0] <= INVOCATION_WINDOW_SECONDS and
                     archive_query(dict(operation='verify_invocation',kind=exact_event[2],source_seconds=event[0],
                                        jid=chat,message_id=mid,names=names)).get('verified')):
-                import hmac
                 import chat_permissions
-                alias = 'CHAT_'+hmac.new(profile['token'].encode(),json.dumps([ref,generation,chat]).encode(),
-                                         sha256).hexdigest()[:32]
+                alias = alias_for_chat(profile['token'], ref, generation, chat)
                 label = archive_query(dict(operation='chat_label',jid=chat)) or alias
                 with closing(approvals.accounts.connect()) as db, db:
                     db.execute("INSERT OR IGNORE INTO named_aliases VALUES(?,?,?,?)",(ref,generation,alias,chat))
@@ -364,7 +363,6 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                 token = secrets.token_urlsafe(32)
             origin_alias = None
             if 'resolve_chat_by_name' in endpoint.allowed_tools and profile.get('token'):
-                from named_chats import alias_for_chat
                 origin_alias = alias_for_chat(profile['token'], ref, generation, chat)
                 with closing(approvals.accounts.connect()) as db, db:
                     db.execute('BEGIN IMMEDIATE')

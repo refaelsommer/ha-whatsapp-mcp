@@ -1,5 +1,8 @@
 """Owner decisions for shared clients, indexed by account generation and exact chat."""
 from contextlib import closing
+from accounts import account_is_current
+from chat_alias import alias_for_chat
+from invocation_timing import INVOCATION_WINDOW_SECONDS
 from html import escape
 import booking_review
 import invocation_queue
@@ -40,8 +43,7 @@ def set_account_role(accounts, ref, generation, role):
         raise ValueError('Invalid all-chat role')
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
-        if not db.execute("""SELECT 1 FROM accounts WHERE ref=? AND request_key=?
-                AND ref NOT IN (SELECT ref FROM deleting)""",(ref,generation)).fetchone():
+        if not account_is_current(db, ref, generation):
             raise ValueError('Account has changed')
         store_account_role(db, generation, role)
 
@@ -116,6 +118,8 @@ def request(accounts, binding, label, operations):
     states = {}
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
+        if not account_is_current(db, *binding[:2]):
+            raise ValueError('Account has changed')
         role = account_role(db,*binding[:2])
         for op in operations:
             if role == 'write' or (role == 'read' and op == 'read'):
@@ -132,6 +136,8 @@ def request_invocation_write(accounts, binding, label, source_seconds, event_ref
     """Only the verified owner invocation path may reopen a revoked request."""
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
+        if not account_is_current(db, *binding[:2]):
+            raise ValueError('Account has changed')
         if event_ref:
             db.execute('DELETE FROM invocation_approval_events WHERE expires<unixepoch()')
             if db.execute('SELECT 1 FROM invocation_approval_events WHERE account=? AND generation=? AND event_ref=?',
@@ -148,7 +154,7 @@ def request_invocation_write(accounts, binding, label, source_seconds, event_ref
         decision = state(db, binding, 'write')
         if event_ref and decision=='pending':
             db.execute('INSERT INTO invocation_approval_events VALUES(?,?,?,?)',
-                       (*binding[:2],event_ref,source_seconds+1200))
+                       (*binding[:2],event_ref,source_seconds + INVOCATION_WINDOW_SECONDS))
             db.execute('DELETE FROM invocation_queue WHERE account=? AND generation=? AND event_ref=?',
                        (*binding[:2],event_ref))
         return {'write':decision}
@@ -334,7 +340,6 @@ def panel(server, tr, selected='pending', base='?', query='', pending_only=False
 
 def invocation_write_bindings(accounts, ref, profile):
     """Snapshot approved Write aliases eligible for the account's existing responder."""
-    import hashlib
     import hmac
     import json
     if not profile.get('invocation_routes') or not profile.get('invocation_source_events'):
@@ -350,20 +355,21 @@ def invocation_write_bindings(accounts, ref, profile):
     with closing(accounts.connect()) as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='named_aliases'").fetchone():
             return {}
+        db.execute('BEGIN')
         rows = db.execute("""SELECT p.generation,p.alias,n.jid FROM shared_chat_permissions p
             JOIN named_aliases n USING(account,generation,alias)
             JOIN accounts a ON a.ref=p.account AND a.request_key=p.generation
             WHERE p.account=? AND p.operation='write' AND p.state='approved'
               AND a.ref NOT IN (SELECT ref FROM deleting)""",(ref,)).fetchall()
-        generation = accounts.generation(ref)
-        if account_role(db,ref,generation) == 'write':
+        account = db.execute('SELECT request_key FROM accounts WHERE ref=?', (ref,)).fetchone()
+        if account and account_role(db, ref, account[0]) == 'write':
+            generation = account[0]
             rows.extend(db.execute('SELECT generation,alias,jid FROM named_aliases WHERE account=? AND generation=?',
                                    (ref,generation)))
     bindings = {}
     for generation, alias, jid in rows:
         if jid not in profile.get('invocation_routes',{}):
-            data = json.dumps([ref,generation,jid]).encode()
-            expected = 'CHAT_'+hmac.new(profile['token'].encode(),data,hashlib.sha256).hexdigest()[:32]
+            expected = alias_for_chat(profile['token'], ref, generation, jid)
             if hmac.compare_digest(alias,expected):
                 bindings[jid] = (ref,generation,alias)
     return bindings

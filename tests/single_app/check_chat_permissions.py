@@ -15,6 +15,36 @@ from named_chats import bind, RESOLVE, STATUS
 
 
 class SharedPermissions(unittest.TestCase):
+    def test_late_invocation_remembers_the_original_approval_request(self):
+        import invocation_queue
+        from invocation_timing import INVOCATION_WINDOW_SECONDS
+        with TemporaryDirectory() as directory:
+            accounts = Accounts(directory)
+            ref = accounts.add('Example', 'generation')
+            grants.initialize(accounts)
+            with closing(accounts.connect()) as db, db:
+                invocation_queue.install(db)
+                now, = db.execute('SELECT unixepoch()').fetchone()
+            binding = (ref, 'generation', 'CHAT_example')
+            stamp = now - INVOCATION_WINDOW_SECONDS + 60
+            args = (accounts, binding, 'Example', stamp, 'a' * 32)
+            self.assertEqual(grants.request_invocation_write(*args), {'write':'pending'})
+            self.assertEqual(grants.request_invocation_write(*args), {'write':'already_handled'})
+
+    def test_deleting_account_does_not_create_new_permission_requests(self):
+        with TemporaryDirectory() as directory:
+            accounts = Accounts(directory)
+            ref = accounts.add('Example', 'generation')
+            grants.initialize(accounts)
+            accounts.begin_delete(ref, 'generation')
+            binding = (ref, 'generation', 'CHAT_example')
+            with self.assertRaisesRegex(ValueError, 'Account'):
+                grants.request(accounts, binding, 'Example', ['write'])
+            with self.assertRaisesRegex(ValueError, 'Account'):
+                grants.request_invocation_write(accounts, binding, 'Example', 0)
+            with closing(accounts.connect()) as db:
+                self.assertEqual(db.execute('SELECT count(*) FROM shared_chat_permissions').fetchone(), (0,))
+
     def test_only_newer_owner_invocation_reopens_revoked_write(self):
         with TemporaryDirectory() as directory:
             accounts = Accounts(Path(directory))

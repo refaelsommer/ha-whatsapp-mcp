@@ -52,6 +52,8 @@ SELF discovery and startup of the legacy trial route now use that adapter for pa
 
 The bounded-read approval path now uses named limits for the history window, expiry, message budget and pending review queue. A full queue previously prevented renewal under an existing operator approval. A fixture fills all 64 slots, renews the approved chat under its remaining rolling budget and verifies a new unapproved request still waits for capacity. Scoped contact and chat lists now use the same post-read revocation check as ranking. Revoked targets are read together for the account generation. A contact-search fixture changes permission during lookup and verifies that the response contains only the denial. Hosted catalog fixtures and the worker's paired-device probes now close SQLite handles explicitly.
 
+Named-chat resolution, verified owner invocation handling and standing Write binding validation now calculate the same durable HMAC alias in one module. Binding discovery reads aliases, generation and account-wide role in one SQLite snapshot. Permission requests and signal edits use the registry’s current-account check in their write transaction. A regression fixture previously created a pending permission for an account already marked for deletion. Another reproduced an owner approval marker expiring after 20 minutes while its source was eligible for 30. New approval markers use the shared invocation window.
+
 ## Member wake selection
 
 A fixture reproduced a cross-account stall on the shared Dot route. The oldest pending member event belonged to an account without a Slack destination. Its repeated selection prevented a second, fully configured account from waking. Selection now takes the oldest eligible event among accounts with configured destinations. The original event becomes eligible when its own account is configured. The fixture verifies both wake references. Assignment, rule revision and membership checks remain in the selection transaction.
@@ -117,6 +119,8 @@ The maintenance-gate migration, invocation daemon and standby transport fixtures
 | Documentation and tests | This review record and reference-project survey | Review remaining architecture documents, test helpers and CI workflows; record verified behavior by component |
 
 At commit `250b8e6`, the full local discovery suite again completed 1,285 tests with 88 platform skips, and 25 JavaScript tests passed. At `2f41cd5` the offline HA admin bridge passed on Linux amd64 and arm64. At `c3cf691` the offline hosted-catalog fixture exercised the two missing-evidence cases and the Linux worker and add-on packaging checks passed.
+
+At `92b6689` the full Python discovery ran 1,290 tests with 88 platform skips. Operator validation at `2cc8818` passed on both Linux architectures. The optional PostgreSQL reaction jobs were disabled for that run.
 
 The offline candidate workflow at commits `2ea5e1d` and `a3f93fb` passed on Linux amd64 and arm64, including account and gateway builds and the PostgreSQL/SQLite reaction archive jobs.
 

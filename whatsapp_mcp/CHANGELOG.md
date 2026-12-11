@@ -1,5 +1,7 @@
 ## Unreleased
 
+A failed activity notification no longer adds a 15-second wait before the next invocation can be processed. Queue polling continues after an invalid webhook status line. Slack wake delivery requires a complete acknowledgement.
+
 Malformed automation requests return an invalid-arguments response before they can affect a lease or checkpoint.
 
 A standing write can wait for its WhatsApp receipt while another account sends or starts its worker. Writes and removal for the same slot remain ordered.

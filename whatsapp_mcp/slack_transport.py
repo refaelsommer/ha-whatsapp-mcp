@@ -6,6 +6,9 @@ import urllib.parse
 import urllib.request
 
 
+from http_response import read_bounded_body
+
+
 POST_TIMEOUT_SECONDS = 8
 MAX_API_RESPONSE_BYTES = 8192
 MAX_WEBHOOK_RESPONSE_BYTES = 32
@@ -50,12 +53,17 @@ def post_signal(url, text, bot_token="", channel="", event_ref=None, *, assignme
             data=json.dumps(dict(payload, channel=channel)).encode(),
             headers={"Content-Type":"application/json", "Authorization":"Bearer "+bot_token})
         with OPENER.open(req, timeout=POST_TIMEOUT_SECONDS) as response:
-            result = json.loads(response.read(MAX_API_RESPONSE_BYTES))
-            if result.get("ok") is False and result.get("error") in {
+            try:
+                result = json.loads(read_bounded_body(response, MAX_API_RESPONSE_BYTES))
+            except (ValueError, RecursionError):
+                raise RuntimeError("Invalid Slack acknowledgement") from None
+            if not isinstance(result, dict):
+                raise RuntimeError("Invalid Slack acknowledgement")
+            if result.get("ok") is False and result.get("error") in (
                     "invalid_auth", "account_inactive", "token_revoked", "channel_not_found",
-                    "not_in_channel", "is_archived", "missing_scope"}:
+                    "not_in_channel", "is_archived", "missing_scope"):
                 raise SlackRejected()
-            if response.status != 200 or not result.get("ok"):
+            if response.status != 200 or result.get("ok") is not True:
                 raise RuntimeError("Slack bot rejected signal")
         return
     if not valid_webhook(url):
@@ -63,5 +71,5 @@ def post_signal(url, text, bot_token="", channel="", event_ref=None, *, assignme
     req = urllib.request.Request(url, data=json.dumps(payload).encode(),
                                  headers={"Content-Type": "application/json"})
     with OPENER.open(req, timeout=POST_TIMEOUT_SECONDS) as response:
-        if response.status != 200 or response.read(MAX_WEBHOOK_RESPONSE_BYTES).strip() != b"ok":
+        if response.status != 200 or read_bounded_body(response, MAX_WEBHOOK_RESPONSE_BYTES).strip() != b"ok":
             raise RuntimeError("Slack rejected signal")

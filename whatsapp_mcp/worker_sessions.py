@@ -6,7 +6,8 @@ from http.client import HTTPException
 from typing import Union
 
 from runtime_config import SLOTS
-from worker_http import WorkerBodyError, WorkerConnection, read_worker_body
+from http_response import ResponseBodyError, read_bounded_body
+from worker_http import WorkerConnection
 
 HEALTH_TIMEOUT_SECONDS = 2
 HEALTH_BODY_BYTES = 32
@@ -43,9 +44,9 @@ class WorkerSessions:
                     return 'Signed out'
                 if response.status != 200:
                     return 'Health check unavailable'
-                state = read_worker_body(response, HEALTH_BODY_BYTES).strip()
+                state = read_bounded_body(response, HEALTH_BODY_BYTES).strip()
                 return {b'ok': 'Logged in', b'pairing': 'Awaiting QR scan'}.get(state, 'Unknown session state')
-        except WorkerBodyError:
+        except ResponseBodyError:
             return 'Health check unavailable'
         except (OSError, HTTPException):
             return 'Worker starting'
@@ -65,9 +66,9 @@ class WorkerSessions:
                     return PairingResponse(503, 'Pairing QR unavailable. Return to accounts or refresh.')
                 if response.headers.get_content_type() != 'image/png':
                     return PairingResponse(502, 'Unexpected pairing response')
-                payload = read_worker_body(response, MAX_PAIRING_IMAGE_BYTES)
+                payload = read_bounded_body(response, MAX_PAIRING_IMAGE_BYTES)
                 return PairingResponse(200, payload, 'image/png')
-        except WorkerBodyError:
+        except ResponseBodyError:
             return PairingResponse(502, 'Unexpected pairing response')
         except (OSError, HTTPException):
             return PairingResponse(503, 'Pairing service starting. Refresh in a moment.')

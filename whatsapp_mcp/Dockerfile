@@ -23,7 +23,7 @@ COPY accounts.py account_admin.py account_delegation.py account_detail.py accoun
      scoped_progress.py services_provider.py session_restore.py session_snapshot.py \
      signal_lists.py slack_signal.py slack_transport.py stage_account.py \
      transcript_cache.py transfer_notice.py tunnel.py upload_progress.py \
-     voice_transcription.py whisper_client.py worker_entry.py worker_http.py \
+     voice_transcription.py whisper_client.py worker_entry.py http_response.py worker_http.py \
      worker_media.py worker_archive_policy.py worker_policy.py worker_sessions.py worker_signals.py worker_snapshots.py \
      workers.py ./
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1

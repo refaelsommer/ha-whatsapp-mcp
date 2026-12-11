@@ -1154,6 +1154,8 @@ Member name and emoji invocations require a dedicated execution environment with
 
 On reaction-enabled routes HA independently verifies the source and send scope when the local invocation signal arrives. It attempts 👀 in parallel with the Slack wake. Start reports 🤔 when Dot begins preparing the answer. Finish attempts ✅ before sending the answer. The WhatsApp receipt confirms dispatch. If Dot cannot answer before final dispatch, call the same account’s invocation_finish with cancel=true, the original chat and source ID, current executor token and epoch, and checkpoint and revision. Omit text. HA attempts ❌ and records cancellation. Reconcile any uncertain final send before reporting failure.
 
+On the maintenance branch, HA keeps listening for invocations while an activity notice awaits retry. A truncated or malformed Slack acknowledgement leaves the wake unconfirmed. HA retains responsibility for queue wake scheduling.
+
 A definitive rejection by Slack can produce ❌ before Dot starts. A network timeout leaves delivery uncertain. These indicators are best effort and require a functioning account worker and WhatsApp connection.
 
 

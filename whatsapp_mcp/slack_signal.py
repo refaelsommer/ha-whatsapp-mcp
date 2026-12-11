@@ -1,4 +1,5 @@
 """Optional private Slack signal publisher. No WhatsApp message content leaves HA."""
+from http.client import HTTPException
 import json
 import time
 import urllib.error
@@ -179,7 +180,7 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
     uncertain = set()
     last_invocation = -float("inf")
     last_queue_poll = -float("inf")
-    last_sent = -float("inf")
+    next_activity = -float("inf")
     event_socket.settimeout(SOCKET_POLL_SECONDS)
     try:
         signal("DOT-HA-TEST")
@@ -217,7 +218,7 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
                     if item:
                         chat, ref = item
                         publish(invocation_marker(account_label, [registry.register(chat)]), ref)
-                except (ValueError, RuntimeError, OSError, SlackRejected, sqlite3.Error):
+                except (ValueError, RuntimeError, OSError, HTTPException, SlackRejected, sqlite3.Error):
                     print("Queued invocation wake pending", flush=True)
         if dispatcher is not None and time.monotonic() - last_invocation >= INVOCATION_POLL_SECONDS:
             try:
@@ -251,17 +252,14 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
                 uncertain.update(batch)
                 print("Invocation delivery pending: registration or Slack delivery failed", flush=True)
                 last_invocation = time.monotonic()
-        if pending and time.monotonic() - last_sent >= ACTIVITY_INTERVAL_SECONDS:
+        if pending and time.monotonic() >= next_activity:
             try:
                 batch = sorted(pending)[:MAX_SIGNAL_BATCH]
                 signal("DOT-WA-ACTIVITY " + ",".join(batch))
                 pending.difference_update(batch)
-                last_sent = time.monotonic()
+                next_activity = time.monotonic() + ACTIVITY_INTERVAL_SECONDS
             except Exception:
-                if dispatcher is not None:
-                    # Keep accepting durable invocations during maintenance;
-                    # throttle only this best-effort activity probe.
-                    last_sent = time.monotonic()
-                else:
-                    stop.wait(ACTIVITY_FAILURE_WAIT_SECONDS)
+                # Throttle only the activity signal. Source and queue wakes share this loop.
+                delay = ACTIVITY_INTERVAL_SECONDS if dispatcher is not None else ACTIVITY_FAILURE_WAIT_SECONDS
+                next_activity = time.monotonic() + delay
     event_socket.close()

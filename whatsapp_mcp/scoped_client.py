@@ -13,7 +13,8 @@ import time
 from urllib.parse import urlsplit
 
 from cloud_catalog import AccountEndpoint
-from worker_http import WorkerBodyError, WorkerConnection, read_worker_body
+from http_response import ResponseBodyError, read_bounded_body
+from worker_http import WorkerConnection
 
 
 REQUEST_TIMEOUT_SECONDS = 30
@@ -114,7 +115,7 @@ class ScopedClient:
             with conn.getresponse() as response:
                 if response.status not in (200, 202, 204):
                     raise RuntimeError('Scoped account endpoint rejected request')
-                raw = read_worker_body(response, MAX_RESPONSE_BYTES)
+                raw = read_bounded_body(response, MAX_RESPONSE_BYTES)
                 session = response.getheader('Mcp-Session-Id', session)
                 if session is not None and not re.fullmatch(r'[!-~]{1,256}', session):
                     raise RuntimeError('Invalid account session')
@@ -122,7 +123,7 @@ class ScopedClient:
                     return None, session
                 mime = response.getheader('Content-Type', '').partition(';')[0].strip().lower()
                 return _rpc_result(raw, mime, body['id']), session
-        except (http.client.HTTPException, WorkerBodyError):
+        except (http.client.HTTPException, ResponseBodyError):
             raise RuntimeError('Scoped account response unavailable') from None
         finally:
             conn.close()

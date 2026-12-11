@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Private local outbox. Grok reads and acknowledges by stable message ID."""
+import argparse
+import hashlib
+import json
+import re
+import os
+import sqlite3
+import sys
+import uuid
+from pathlib import Path
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("operation", choices=["send", "submit", "inbox", "pending", "ack", "status"])
+parser.add_argument("id", nargs="?")
+args = parser.parse_args()
+if (args.operation in {"submit", "ack", "status"}) != bool(args.id):
+    parser.error("submit, ack and status require one message ID")
+if args.operation == "submit" and not re.fullmatch(r"[a-zA-Z0-9_-]{8,96}", args.id):
+    parser.error("use a stable coordination ID of 8 to 96 characters")
+os.umask(0o077)
+folder = Path.home() / ".local/share/codex-grok-mailbox"
+folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+with sqlite3.connect(folder / "outbox.sqlite") as db:
+    db.execute("CREATE TABLE IF NOT EXISTS messages(id TEXT PRIMARY KEY, body TEXT NOT NULL, acknowledged INTEGER NOT NULL DEFAULT 0)")
+    db.execute("CREATE TABLE IF NOT EXISTS handoffs(id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)")
+    if args.operation in {"send", "submit"}:
+        body = sys.stdin.read(16001)
+        if not body.strip() or len(body) > 16000:
+            parser.error("expected 1 to 16000 characters on stdin")
+        key = args.id or uuid.uuid4().hex
+        db.execute("BEGIN IMMEDIATE")
+        fingerprint = hashlib.sha256(body.encode()).hexdigest()
+        old = db.execute("SELECT fingerprint FROM handoffs WHERE id=?", (key,)).fetchone()
+        if old and old[0] != fingerprint:
+            parser.error("message ID already used for different content")
+        if not old:
+            db.execute("INSERT INTO messages(id,body) VALUES(?,?)", (key,body))
+            db.execute("INSERT INTO handoffs VALUES(?,?)", (key,fingerprint))
+        print(key)
+    elif args.operation == "inbox":
+        rows = db.execute("SELECT m.id,m.body FROM messages m JOIN handoffs h ON m.id=h.id WHERE m.acknowledged=0 ORDER BY m.rowid LIMIT 20")
+        print(json.dumps([dict(id=k,message=b) for k,b in rows], ensure_ascii=False))
+    elif args.operation == "pending":
+        print(json.dumps([dict(id=k,message=b) for k,b in db.execute("SELECT id,body FROM messages WHERE acknowledged=0 ORDER BY rowid")], ensure_ascii=False))
+    else:
+        if args.operation == "ack":
+            db.execute("UPDATE messages SET acknowledged=1, body='' WHERE id=?", (args.id,))
+        row = db.execute("SELECT acknowledged FROM messages WHERE id=?", (args.id,)).fetchone()
+        if row is None:
+            sys.exit("unknown message ID")
+        print("acknowledged" if row[0] else "pending")

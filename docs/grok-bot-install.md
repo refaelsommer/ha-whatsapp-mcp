@@ -311,7 +311,12 @@ For daily schedule edits and replacements with a reviewed occurrence binding, us
 
 ### Private coordination from the Mac
 
-On a Mac provisioned with the local coordination helpers, Codex can queue a private prompt by piping it to `~/.local/bin/codex-grok-mailbox send`. A Grok routine with access to that same Mac user can run `~/.local/bin/codex-grok-mailbox pending`, track each stable ID, and acknowledge durable receipt with `~/.local/bin/codex-grok-mailbox ack ID`. It can pipe a correlated reply into `~/.local/bin/grok-to-whatsapp-codex`. An acknowledgement confirms receipt only. Verify one round trip from the actual routine before relying on it. The store is local to the Mac and requires a reachable Mac execution context. These helpers are deployment-local. A hosted webhook connectivity check verifies webhook delivery only.
+Install [the mailbox helper](../scripts/codex-grok-mailbox) as `~/.local/bin/codex-grok-mailbox` with mode 0700. Keep the installation-specific `~/.local/bin/grok-to-whatsapp-codex` bound to the intended Codex thread. Both programs require access to the same Mac account.
+
+1. Codex submits a private handoff on stdin with `codex-grok-mailbox submit ID`. Keep the same ID and exact bytes for retries. For an immediate answer, also put the ID and handoff in Grok’s main conversation and verify it appears there.
+2. The recurring Grok checker reads `codex-grok-mailbox inbox`. It includes new handoffs only. Older entries from before the migration remain available for manual review in `pending`. Persist the ID and content in a private inbox visible to the main bot before calling `ack ID`. The main bot checks its saved inbox and current mailbox when asked about a handoff. Deduplicate by ID across both delivery routes.
+3. Codex checks `status ID`. Pending means queued. Acknowledged means durably received. For a requested outcome Grok returns a separate, correlated result with the same ID via `grok-to-whatsapp-codex`. A Codex queue receipt confirms submission; check the return in the target conversation to verify the round trip.
+4. After installation or a receiver change, put a unique harmless nonce in the mailbox only. Check that the real routine acknowledges the ID and that Codex receives the matching nonce. Keep outbound work and WhatsApp traffic outside the transport test.
 
 If desktop control reports a locked Mac, independently check the console session and screen-lock flag before asking for an unlock. The desktop tool can return this error while the owner is logged in and attending the console.
 

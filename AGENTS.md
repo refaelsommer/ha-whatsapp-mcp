@@ -50,3 +50,7 @@ permissions that Dot cannot supply. See the Dot operating guide.
 ## Hosted capability coverage
 
 When a responder reports a missing capability, compare the live account catalog and its output fields with the actual user task. Exercise a representative result on the worker and through the hosted route. A passing list of advertised tools cannot detect an omitted read or response field. Keep the shared agent handoff and both responder guides in sync, and distinguish observed archive data from historical completeness.
+
+## Private handoffs to Grok
+
+Follow [the Mac coordination procedure](docs/grok-bot-install.md#private-coordination-from-the-mac). Use one stable ID per handoff. For time-sensitive results, deliver directly into the main Grok conversation and verify visibility. Report queued, received and completed from their respective evidence.

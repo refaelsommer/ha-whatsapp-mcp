@@ -10,6 +10,30 @@ from member_responder import MemberResponder
 
 
 class RulesTests(unittest.TestCase):
+    def test_whitespace_only_default_edit_preserves_pending_invocation(self):
+        from member_policy import defaults
+
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            ref = accounts.add('Account', 'generation')
+            accounts.save_defaults(ref, 'generation', 0, ['Public information'])
+            grant = accounts.approve_member(ref, 'generation', '123@g.us', '22@lid', 'Group', 'Member',
+                                            'Announcements', 0, ['Release dates'])
+            with closing(accounts.connect()) as db, db:
+                db.execute("""INSERT INTO member_invocations(ref,generation,chat,participant,grant_id,
+                    topic_revision,rule_revision,message,kind,source_time,expires)
+                    VALUES('event','generation','123@g.us','22@lid',?,1,1,'message','new','stamp',unixepoch()+60)""",
+                           (grant,))
+                expiry, = db.execute('SELECT expires FROM member_invocations').fetchone()
+            accounts.save_defaults(ref, 'generation', 1, [' Public information  '])
+            with closing(accounts.connect()) as db:
+                self.assertEqual(defaults(db, 'generation'), (1, ['Public information']))
+                self.assertEqual(db.execute('SELECT expires FROM member_invocations').fetchone(), (expiry,))
+            accounts.save_defaults(ref, 'generation', 1, ['Updated scope'])
+            with closing(accounts.connect()) as db:
+                self.assertEqual(defaults(db, 'generation'), (2, ['Updated scope']))
+                self.assertEqual(db.execute('SELECT expires FROM member_invocations').fetchone(), (0,))
+
     def test_member_directory_reads_policy_in_one_snapshot(self):
         from member_directory import MemberDirectory
         from member_policy import FLAT

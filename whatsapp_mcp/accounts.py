@@ -1,10 +1,11 @@
 """Persistent account registry for the single-app candidate."""
 from contextlib import closing
 from pathlib import Path
+import json
 import sqlite3
 import secrets
 
-from member_policy import FLAT, SCOPE, defaults
+from member_policy import FLAT, MAX_TOPIC_CHARS, SCOPE, defaults, normalize_rules
 from registry_schema import install as install_registry_schema
 from runtime_config import SLOTS
 
@@ -28,8 +29,8 @@ class Accounts:
 
     def _save_topics(self, db, ref, generation, chat, topics, previous):
         topics = topics.strip()
-        if not topics or len(topics) > 2000 or type(previous) is not int or previous < 0:
-            raise ValueError('Enter allowed topics (up to 2000 characters)')
+        if not topics or len(topics) > MAX_TOPIC_CHARS or type(previous) is not int or previous < 0:
+            raise ValueError(f'Enter allowed topics (up to {MAX_TOPIC_CHARS} characters)')
         account = db.execute('SELECT request_key FROM accounts WHERE ref=? AND ref NOT IN (SELECT ref FROM deleting)',
                              (ref,)).fetchone()
         if account != (generation,):
@@ -48,16 +49,8 @@ class Accounts:
                    (generation,chat,topics,previous+1))
         return previous+1
 
-    @staticmethod
-    def _encode_rules(rules, flat=False):
-        import json
-        if (not isinstance(rules,list) or len(rules)>(33 if flat else 32) or
-                any(not isinstance(rule,str) or not 1<=len(rule.strip())<=(2000 if flat else 1000) for rule in rules)):
-            raise ValueError('Invalid member rules')
-        return json.dumps([r.strip() for r in rules],ensure_ascii=False)
-
     def save_defaults(self,ref,generation,previous,rules):
-        encoded = self._encode_rules(rules)
+        normalized = normalize_rules(rules)
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
             if db.execute('SELECT request_key FROM accounts WHERE ref=? AND ref NOT IN (SELECT ref FROM deleting)',(ref,)).fetchone() != (generation,):
@@ -65,12 +58,14 @@ class Accounts:
             rev,old = defaults(db,generation)
             if previous != rev:
                 raise ValueError('Default rules changed')
-            if old != rules:
+            if old != normalized:
+                encoded = json.dumps(normalized, ensure_ascii=False)
                 db.execute('INSERT OR REPLACE INTO member_defaults VALUES(?,?,?)',(generation,rev+1,encoded))
                 db.execute("UPDATE member_invocations SET expires=0 WHERE generation=? AND state IN ('pending','preparing')",(generation,))
 
     def save_member_rules(self, ref, grant_id, previous, rules, topic_edit=None):
-        encoded = self._encode_rules(rules,flat=bool(topic_edit and topic_edit[0]==FLAT))
+        normalized = normalize_rules(rules, flat=bool(topic_edit and topic_edit[0] == FLAT))
+        encoded = json.dumps(normalized, ensure_ascii=False)
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
             row = db.execute("""SELECT coalesce(r.revision,0),coalesce(r.rules,'[]'),p.generation,p.chat
@@ -105,7 +100,7 @@ class Accounts:
     def _grant_member(self, db, identity, rules, flat=False):
         grant = secrets.token_hex(16)
         db.execute('INSERT INTO invocation_participants VALUES (?,?,?,?,?,?,unixepoch())',(grant,*identity))
-        encoded = self._encode_rules(rules,flat=flat)
+        encoded = json.dumps(normalize_rules(rules, flat=flat), ensure_ascii=False)
         if flat:
             db.execute('INSERT INTO flat_member_grants VALUES(?)',(grant,))
         if rules:

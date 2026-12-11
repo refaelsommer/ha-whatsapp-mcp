@@ -1,5 +1,7 @@
 import json
 from pathlib import Path
+from contextlib import closing
+from dataclasses import replace
 import sqlite3
 import sys
 from tempfile import TemporaryDirectory
@@ -120,6 +122,17 @@ class NamedChatTest(unittest.TestCase):
                 self.assertEqual(response['structuredContent'], {'contacts':[{'jid':'1@lid','name':'Example'}]})
                 self.assertNotIn('unrelated',json.dumps(response))
                 self.assertTrue(gateway.call_tool('search_contacts', {'query':''})['isError'])
+                # The operator can revoke one of the reviewed chats while the worker is busy.
+                def revoke_during_lookup(name, args):
+                    with closing(accounts.connect()) as db, db:
+                        db.execute('INSERT INTO revoked_legacy_scopes VALUES(?,?,?,?,?)',
+                                   (ref, 'generation', 'list_messages', 'chat_jid', '1@lid'))
+                    return {'structuredContent': data}
+                gateway = bind(replace(native, call_tool=revoke_during_lookup),
+                               {'policy': json.dumps({'grants': [source]})}, SimpleNamespace(accounts=accounts))
+                response = gateway.call_tool('search_contacts', {'query': 'Example'})
+                self.assertTrue(response['isError'])
+                self.assertEqual(response['structuredContent'], {'error_code': 'READ_NOT_GRANTED'})
 
     def test_exact_resolution_and_independent_read(self):
         with TemporaryDirectory() as tmp, sqlite3.connect(':memory:') as archive:

@@ -26,6 +26,8 @@ RANK_SCHEMA = dict(since=dict(type='integer',minimum=0),until=dict(type='integer
 RESOLVE = 'resolve_chat_by_name'
 STATUS = 'named_chat_read_status'
 ALIAS = r'CHAT_[0-9a-f]{32}'
+STANDING_PAGE_SIZE = 500
+STANDING_READ_WINDOW_SECONDS = 60
 
 
 def schema(name, description, required, properties):
@@ -42,7 +44,7 @@ TOOLS = [schema(RESOLVE, 'For this account’s own self-chat use name=SELF and c
 REQUEST = 'request_named_chat_read'
 _read_fields = dict(alias=dict(type='string',pattern='^'+ALIAS+'$'),
                     since=dict(type='integer'),until=dict(type='integer'),expires_at=dict(type='integer'),
-                    max_messages=dict(type='integer',minimum=1,maximum=20))
+                    max_messages=dict(type='integer',minimum=1,maximum=read_requests.MAX_MESSAGES))
 TOOLS.append(schema(REQUEST, 'Request HA owner approval for an exact named alias. Unix seconds in UTC. History spans at most 7 days, access expires within one hour, and at most 20 messages may be returned in total. Pending requests confer no access.',list(_read_fields),_read_fields))
 
 
@@ -58,7 +60,7 @@ def validate_grants(grants):
                 or set(grant) != {'since','until','expires_at','max_messages'}
                 or not all(type(v) is int for v in grant.values())
                 or not 0 <= grant['since'] <= grant['until'] <= grant['expires_at']
-                or not 1 <= grant['max_messages'] <= 20):
+                or not 1 <= grant['max_messages'] <= read_requests.MAX_MESSAGES):
             raise ValueError('Invalid named read grant')
 
 
@@ -484,22 +486,23 @@ def bind(endpoint, profile, approvals, workers=None):
                 if not start <= time.time() < end:
                     return result(dict(error_code='READ_NOT_GRANTED'), True)
                 with closing(accounts.connect()) as db:
-                    permitted_chats = [jid for jid in scope['chat_jid'] if not legacy_permissions.blocked(
-                        db,ref,generation,'list_messages','chat_jid',jid)]
+                    revoked = legacy_permissions.revoked_targets(db, ref, generation, 'list_messages', 'chat_jid')
+                    permitted_chats = [jid for jid in scope['chat_jid'] if jid not in revoked]
             def still_allowed():
                 if not current() or time.time() >= end:
                     return False
                 with closing(accounts.connect()) as db:
-                    return not broad or all_access(db,generation)
+                    if broad:
+                        return all_access(db, generation)
+                    revoked = legacy_permissions.revoked_targets(db, ref, generation, 'list_messages', 'chat_jid')
+                    return revoked.isdisjoint(permitted_chats)
             if name == RANK:
                 limits = [n for n in scope['limit'] if type(n) is int and 1 <= n <= 500]
                 if not limits:
                     return result(dict(error_code='READ_NOT_GRANTED'), True)
                 rows = archive(dict(operation=RANK, permitted_jids=permitted_chats, limit=max(limits), **args))
-                with closing(accounts.connect()) as db:
-                    if not still_allowed() or (not broad and any(legacy_permissions.blocked(
-                            db,ref,generation,'list_messages','chat_jid',jid) for jid in permitted_chats)):
-                        return result(dict(error_code='READ_NOT_GRANTED'),True)
+                if not still_allowed():
+                    return result(dict(error_code='READ_NOT_GRANTED'),True)
                 return result(dict(chats=rows,coverage='observed_archive',**args))
             if name == 'search_contacts':
                 if set(args) != {'query'} or not query.strip():
@@ -596,13 +599,11 @@ def bind(endpoint, profile, approvals, workers=None):
             broad_read = all_access(db,generation)
             reaction_allowed = bool(dashboard_reactions and row and (standing or broad_read) and not
                 legacy_permissions.blocked(db,ref,generation,reaction_tool,'chat_jid',row[0]))
-        if broad_read:
-            grant = dict(since=0,until=int(time.time()),expires_at=int(time.time())+60,max_messages=500)
-            dynamic = None
-            standing = False
-        if standing:
+        if broad_read or standing:
+            standing = standing and not broad_read
             now = int(time.time())
-            grant = dict(since=0,until=now,expires_at=now+60,max_messages=500)
+            grant = dict(since=0,until=now,expires_at=now+STANDING_READ_WINDOW_SECONDS,
+                         max_messages=STANDING_PAGE_SIZE)
             dynamic = None
         if dynamic:
             grant = dict(zip(('since','until','expires_at','max_messages'),dynamic[1:]))
@@ -610,7 +611,7 @@ def bind(endpoint, profile, approvals, workers=None):
             return result(dict(error_code='READ_NOT_GRANTED'),True)
         if name==STATUS:
             if standing or broad_read:
-                return result(dict(alias=alias,access='standing',page_size_max=500,since=0,until=grant['until']))
+                return result(dict(alias=alias,access='standing',page_size_max=STANDING_PAGE_SIZE,since=0,until=grant['until']))
             return result(dict(alias=alias,**grant))
         limit=args.get('limit')
         if type(limit) is not int or not 1<=limit<=grant['max_messages']:

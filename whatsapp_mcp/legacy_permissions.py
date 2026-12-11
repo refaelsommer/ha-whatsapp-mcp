@@ -24,6 +24,12 @@ def blocked(db, ref, generation, operation, field, target):
                            (ref,generation,operation,field,target)).fetchone())
 
 
+def revoked_targets(db, ref, generation, operation, field):
+    rows = db.execute('SELECT target FROM revoked_legacy_scopes WHERE account=? AND generation=? '
+                      'AND operation=? AND field=?', (ref, generation, operation, field))
+    return {target for target, in rows}
+
+
 def guard(accounts, ref, operation, args):
     with closing(accounts.connect()) as db:
         generation = accounts.generation(ref)

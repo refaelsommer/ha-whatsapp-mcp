@@ -8,6 +8,13 @@ import secrets
 import time
 
 
+MAX_PENDING_REQUESTS = 64
+MAX_MESSAGES = 20
+MAX_HISTORY_SECONDS = 7 * 24 * 60 * 60
+MAX_REQUEST_LIFETIME_SECONDS = 60 * 60
+STANDING_BUDGET_SECONDS = 24 * 60 * 60
+
+
 def tables(db):
     db.execute('''CREATE TABLE IF NOT EXISTS named_read_requests (
         id TEXT PRIMARY KEY, account TEXT, generation TEXT, alias TEXT, label TEXT,
@@ -27,7 +34,8 @@ def audit(db, key, event, count=0):
 def request(accounts, ref, generation, alias, bounds):
     now = int(time.time())
     since, until, expiry, quota = (bounds[k] for k in ('since','until','expires_at','max_messages'))
-    if not (0 <= since <= until <= now < expiry <= now+3600 and until-since <= 7*86400 and 1 <= quota <= 20):
+    if not (0 <= since <= until <= now < expiry <= now + MAX_REQUEST_LIFETIME_SECONDS
+            and until - since <= MAX_HISTORY_SECONDS and 1 <= quota <= MAX_MESSAGES):
         raise ValueError('Invalid bounded read request')
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
@@ -47,8 +55,11 @@ def request(accounts, ref, generation, alias, bounds):
         standing = db.execute('SELECT lookback,quota FROM named_read_standing WHERE account=? AND generation=? AND alias=?',binding).fetchone()
         recurring = bool(standing and now-since <= standing[0] and quota <= standing[1])
         state = 'approved' if recurring else 'pending'
-        if db.execute("SELECT count(*) FROM named_read_requests WHERE state='pending' AND expires>?",(now,)).fetchone()[0]>=64:
-            raise ValueError('Too many pending requests')
+        if not recurring:
+            pending, = db.execute("SELECT count(*) FROM named_read_requests WHERE state='pending' AND expires>?",
+                                  (now,)).fetchone()
+            if pending >= MAX_PENDING_REQUESTS:
+                raise ValueError('Too many pending requests')
         key=secrets.token_hex(16)
         db.execute('INSERT INTO named_read_requests VALUES (?,?,?,?,?,?,?,?,?,?,?, ?,NULL)',
             (key,*binding,label[0],since,until,expiry,quota,quota,state,now))
@@ -106,7 +117,8 @@ def active(db,ref,generation,alias):
     standing=db.execute('SELECT quota FROM named_read_standing WHERE account=? AND generation=? AND alias=?',binding).fetchone()
     if standing:
         used=db.execute("SELECT coalesce(sum(a.count),0) FROM named_read_audit a JOIN named_read_requests r ON r.id=a.id "
-            "WHERE r.account=? AND r.generation=? AND r.alias=? AND a.event='read' AND a.at>=unixepoch()-86400",binding).fetchone()[0]
+            "WHERE r.account=? AND r.generation=? AND r.alias=? AND a.event='read' AND a.at>=unixepoch()-?",
+            (*binding, STANDING_BUDGET_SECONDS)).fetchone()[0]
         remaining=min(row[4],standing[0]-used)
         return (*row[:4],remaining) if remaining>0 else None
     return row

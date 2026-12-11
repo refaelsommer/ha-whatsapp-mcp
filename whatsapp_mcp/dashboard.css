@@ -31,9 +31,8 @@ a {color:var(--accent);text-underline-offset:3px}
 .metrics div + div {border-inline-start:1px solid var(--line)}
 dt,.ref {font-size:.85rem;color:var(--muted)}
 dd {font-weight:650}
-.account {display:grid;grid-template-columns:minmax(0,1fr) minmax(10em,.65fr) auto;align-items:center;gap:16px;padding:16px 0;border-top:1px solid var(--line)}
+.account {display:grid;grid-template-columns:minmax(0,1fr) minmax(10em,.65fr) auto;align-items:center;gap:16px}
 .account:first-of-type {margin-top:14px}
-.account:last-child {padding-bottom:0}
 .account strong,h1,code {overflow-wrap:anywhere}
 .ref {display:block;font-family:ui-monospace,monospace}
 .state {justify-self:start;color:var(--muted);font-size:.9rem}
@@ -71,7 +70,7 @@ button {justify-self:start;background:var(--action);color:white;border:0;cursor:
 .segments a {flex:1;text-align:center;padding:9px 5px;border-radius:8px;text-decoration:none;color:var(--muted)}
 .segments a[aria-current=true] {background:var(--surface);color:var(--accent);box-shadow:var(--shadow);font-weight:650}
 .settings-list {padding:0;margin:0;list-style:none}
-.settings-list li {padding:8px 0;border-bottom:1px solid var(--line)}
+.settings-list li {flex-wrap:wrap}
 .settings-list span,[popover] bdi {overflow-wrap:anywhere;min-width:0}
 .settings-list small {display:block;color:var(--muted)}
 .remove {background:var(--surface);color:var(--danger);border:1px solid var(--line)}
@@ -102,7 +101,7 @@ a.back-button:hover {background:var(--soft);border-color:var(--accent)}
 input[type="radio"] {width:1.1rem;height:1.1rem;min-height:0;margin:0;padding:0;accent-color:var(--ink)}
 
 .access-list {list-style:none;padding:0;margin:0 0 1rem}
-.access-list li {display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.65rem 0;border-bottom:1px solid var(--line)}
+.access-list li {display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 .access-list bdi {overflow-wrap:anywhere;min-width:0}
 
 .detail > .access-panel {margin-block-start:clamp(28px,5vw,44px)}
@@ -120,7 +119,7 @@ input[type="radio"] {width:1.1rem;height:1.1rem;min-height:0;margin:0;padding:0;
 
 .chat-permissions > h1 {margin-block:clamp(20px,4vw,36px)}
 .permission-browser .segments {margin-block:20px 24px}
-.permission-empty {padding:24px;background:var(--surface);border:1px solid var(--line);border-radius:16px;color:var(--muted)}
+.permission-empty {padding-block:12px;color:var(--muted)}
 .previous-decisions {margin-block-start:24px}
 
 .page-actions {display:flex;flex-wrap:wrap;align-items:stretch;gap:12px;margin-block-end:20px}
@@ -222,14 +221,26 @@ select {font:inherit;color:var(--ink);background-color:var(--surface);border:1px
 .member-dialog form{display:grid;gap:1rem}
 .member-dialog h3{margin:0}
 .member-row,.member-actions,.rule-cell{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
-.member-row{justify-content:space-between;padding:.65rem 0;border-bottom:1px solid var(--line)}
+.member-row{justify-content:space-between}
 .member-row small{display:block}.member-actions{margin-block:.4rem}
 .rule-dialog [data-editor],.rule-dialog [data-items],[data-items]{display:grid;gap:.6rem}
 .rule-cell{align-items:start}.rule-cell textarea{flex:1 1 14rem;min-width:0;min-height:4rem}
-.policy-cells li{white-space:pre-wrap;overflow-wrap:anywhere;padding:.65rem;border-bottom:1px solid var(--line)}
+.policy-cells li{white-space:pre-wrap;overflow-wrap:anywhere}
 .rule-dialog header{margin-bottom:1rem}
 
 @media(min-width:601px){.responder-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:600px){.dot-dashboard > .segments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}}
 
 .booking-confirm > summary {padding: .5rem 14px; min-height: 40px; cursor: pointer;}
+
+/* Use the same cell outline for standalone rows and list items in dialogs. */
+.account, .member-row, .rule-cell, :is(.settings-list,.access-list,.policy-cells) > li {
+  border:1px solid var(--line); border-radius:10px; background:var(--surface);
+  padding:10px 12px; min-width:0; overflow-wrap:anywhere;
+}
+.account + .account, .member-row + .member-row, :is(.settings-list,.access-list,.policy-cells) > li + li {
+  margin-block-start:8px;
+}
+.assignment-group :is(th,td) + :is(th,td) {border-inline-start:1px solid var(--line)}
+.queue-list {margin-block-start:16px}
+.queue-list h2 {margin-block:16px 8px}

@@ -1,3 +1,7 @@
+## 0.0.178
+
+Dashboard list rows have individual borders, including in the approvals bell and Queues. Empty permission and queue lists show plain status text.
+
 ## 0.0.177
 
 The bell and Queues page offer confirmed closure of individual stale invocation child bookings. Existing delivery evidence is retained.

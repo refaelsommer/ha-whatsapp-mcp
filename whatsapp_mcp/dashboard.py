@@ -296,7 +296,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             body = '<ul class="settings-list">' + ''.join(rows) + '</ul>' if rows else f'<p>{tr("No active queues.")}</p>'
             body += booking_review.panel(self.server,tr)[1]
             return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-                              f'<title>{tr("Queues")}</title>{THEME}<main class="account-detail queue-page"><h1>{tr("Queues")}</h1><section class="panel">{body}</section></main></html>')
+                              f'<title>{tr("Queues")}</title>{THEME}<main class="account-detail queue-page"><h1>{tr("Queues")}</h1><section class="queue-list">{body}</section></main></html>')
         if path == '/settings':
             return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                 f'<title>{tr("Settings")} · WhatsApp MCP</title>{THEME}<main class="chat-permissions">'

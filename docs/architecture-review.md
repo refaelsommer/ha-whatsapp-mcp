@@ -50,11 +50,15 @@ The named-chat endpoint delegates tool discovery to `named_chat_catalog.py` and 
 
 A retry of the same Add form returns the original active account. During removal the form returns a conflict. On completion the registry records a SHA-256 digest of the creation key in the deletion transaction. Later submissions of that form cannot recreate the deleted generation, including after reopening the registry. A new Add form can reuse the freed slot. The digest stores no account label or chat data. Offline HTTP tests exercise the active, removing, deleted and newly registered cases. The table starts recording retirements when the schema is installed.
 
+The account form handlers now own creation, removal, signal-list edits and approval receipts. Account creation accepts the current display-label field and the legacy name field separately. An HTTP fixture reproduced a successful write for a form with conflicting labels. Both valid formats continue to share one idempotent creation request; repeated or conflicting fields are rejected before any write.
+
 ## Dashboard confirmations and permission changes
 
 Account and backup removal now share a two-stage confirmation view, signed ticket validation and exact-field checks. The existing ticket formats and deadlines are preserved. The account title and generation come from the same registry read. Browser checks followed both flows through their final review without submitting a deletion, covering both languages at 320 and 1280 px. Offline HTTP tests still exercise actual removal with disposable data. The regression fixtures include ambiguous stage fields, malformed deadlines, and a language query on the review link.
 
 Dashboard permission actions now use one explicit route-to-decision mapping for shared chats, bounded archive reads and legacy grants. Concurrent attempts to revoke the same existing policy return a conflict to the second form. A second check inside the write transaction prevents recording a revocation for an account already being removed. The tests exercise both conditions. Member approval, grant edits and revocation now use a dedicated HTTP handler. Duplicate or stale decisions return a conflict; the successful revocation returns to the same tab and filter.
+
+An invocation approval now rechecks the account generation and removal state in the same write transaction that issues or activates its receipt. Both operations previously returned success if account retirement began just after the alias check. A regression fixture exercises each interleaving and verifies the journal contents. A malformed alias registry now leaves a previously approved destination inactive instead of interrupting profile loading.
 
 ## Responder configuration and assignment views
 

@@ -58,6 +58,12 @@ with tempfile.TemporaryDirectory() as tmp:
             assert registry.list() == []
         finally:
             short.close()
+        # Both current and legacy label names work individually. Ambiguous forms must not write.
+        for extra in ('&name=Other', '&display_label=Other', '&request=another-request', '&token=other'):
+            assert request('POST', '/accounts', form + extra)[0] == 403
+            assert registry.list() == []
+        legacy_form = urlencode(dict(fields, name='Test & phone'))
+        assert request('POST', '/accounts', legacy_form)[0] == 303
         for _ in range(2):
             code, headers, _ = request('POST', '/accounts', form)
             assert code == 303 and headers['Location'] == 'setup/person-c'

@@ -953,6 +953,8 @@ Discover the tools on the selected account each time the plugin configuration ch
 3. The response confirms that HA recorded the approval. The combined app loads it when that worker next starts. If the current worker still denies the request, report that activation is pending. Let the operator schedule activation around ongoing transfers.
 4. After activation use the same account and alias for bounded message reads, quoted context and an ordinary text reply. Preserve all existing reply and authorship rules. An identical approval retry is safe. Media, polls, edits, group discovery and other operations require their own grants.
 
+On the maintenance branch, a receipt request or activation that overlaps account removal can be refused. An owner must review the current account before issuing a fresh reference.
+
 If the account lacks a provisioned reference or the tool is absent, report the missing prerequisite to the owner once. Do not invent a reference or retry with a different chat.
 
 An HA administrator can manage invocation names and manually configured watch destinations from the account dashboard. These edits apply on the next app restart. Dot continues to use the alias from the authenticated event and its existing account-specific grants.

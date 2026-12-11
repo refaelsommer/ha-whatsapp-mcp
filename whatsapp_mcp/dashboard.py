@@ -4,7 +4,6 @@ import hmac
 import json
 import re
 import secrets
-import subprocess
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode
@@ -15,9 +14,10 @@ from worker_sessions import WorkerSessions
 from backup_repository import BackupRepository
 from member_directory import MemberDirectory
 from action_history import ActionHistoryRepository
-from accounts import RetiredAccountRequest, SLOTS
+from accounts import SLOTS
 from dashboard_controls import page_heading
-from dashboard_forms import authenticated_fields, read_form, single_fields
+from dashboard_forms import authenticated_fields, read_form
+import account_admin
 import account_overview
 import account_detail
 import dashboard_members
@@ -348,55 +348,13 @@ class Handler(BaseHTTPRequestHandler):
             if backup:
                 return backup_dashboard.deletion(self,self.path.removeprefix('/backup-delete/'),form,THEME,'grok' if origin=='grok' else 'dot')
             if signals:
-                parts = self.path.strip('/').split('/')
-                if (len(parts) != 4 or parts[2] not in ('names', 'reactions', 'chats') or parts[3] not in ('add', 'delete')
-                        or not self.valid_form(form, 'value', 'generation')):
-                    return self.reply(403, 'Invalid list request.')
-                _, ref, kind, action = parts
-                try:
-                    self.server.signal_lists.edit(ref, form['generation'][0], kind, form['value'][0], action == 'add')
-                except ValueError as error:
-                    return self.reply(400, escape(str(error)))
-                return self.redirect(f'../../../setup/{ref}?list={kind}')
+                return account_admin.edit_signals(self, form)
             if approving:
-                ref = self.path.removeprefix('/approve/')
-                if (ref not in getattr(self.server, 'approval_routes', set())
-                        or not self.valid_form(form, 'generation', 'alias', 'jid')):
-                    return self.reply(403, 'Invalid approval request')
-                try:
-                    receipt = self.server.workers.approvals.issue(ref, form['generation'][0],
-                        form['alias'][0].strip(), form['jid'][0].strip())
-                except (ValueError, OSError):
-                    return self.reply(400, 'The alias and chat ID must match this registered account.')
-                return self.reply(200, f'<meta name="viewport" content="width=device-width,initial-scale=1">{THEME}'
-                    f'<main class="detail"><section class="panel"><h1>Approval reference</h1><p>Give this reference privately to Dot.</p><code>{escape(receipt)}</code>'
-                    f'<p><a class="back-button" href="../setup/{ref}">Return to account</a></p></section></main>')
+                return account_admin.issue_approval(self, form, THEME)
             if deleting:
-                ref = self.path.removeprefix('/delete/')
-                if not single_fields(form, 'stage', 'mode', 'ticket'):
-                    return self.reply(403, 'Invalid confirmation')
-                stage, mode, ticket = (form[key][0] for key in ('stage', 'mode', 'ticket'))
-                identity = self.server.accounts.dashboard_identity(ref)
-                if identity is None or stage not in ('review', 'confirm') or mode != 'full':
-                    return self.reply(403, 'Confirmation expired. Return to the account and try again.')
-                name, generation = identity
-                expires = confirmations.verified_deadline(self.server.form_token, ticket, ref, generation, stage, mode)
-                if expires is None or not self.server.workers.removable(ref):
-                    return self.reply(403, 'Confirmation expired. Return to the account and try again.')
-                if stage == 'review':
-                    ticket = confirmations.sign(self.server.form_token, ref, generation, 'confirm', mode, expires)
-                    return self.delete_page(ref, name, 'confirm', ticket)
-                try:
-                    self.server.workers.remove(ref, generation, False)
-                except (OSError, ValueError, subprocess.TimeoutExpired):
-                    return self.reply(409, 'Deletion could not be confirmed. Return to the dashboard to check the account.')
-                return self.redirect('../', no_store=True)
-            if not self.valid_form_token(form['token'][0]):
-                return self.reply(403, 'Reload the dashboard and try again')
-            label = form['display_label'][0] if 'display_label' in form else form['name'][0]
-            ref = self.server.accounts.add(' '.join(label.splitlines()), form['request'][0])
-        except RetiredAccountRequest:
-            return self.reply(409, self.tr('This account was removed or is being removed. Open Add account for a new request.'))
+                return account_admin.delete(self, form)
+            if self.path == '/accounts':
+                return account_admin.create(self, form)
         except (KeyError, ValueError):
-            return self.reply(400, 'Unable to add account. Reload and check available slots.')
-        return self.redirect('setup/' + ref, no_store=True)
+            return self.reply(400, 'Invalid dashboard operation')
+        return self.reply(404, 'Unknown operation')

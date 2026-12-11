@@ -146,7 +146,7 @@ class AutomationLibrary:
         with closing(accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
             self.state.create_tables(db)
-            from invocation_outbox import install as install_outbox
+            from finish_repository import install as install_outbox
             install_outbox(db)
             schedule_dispatch.install(db)
             from invocation_queue import install as install_queue

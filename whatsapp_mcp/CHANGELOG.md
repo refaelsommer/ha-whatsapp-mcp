@@ -1,5 +1,7 @@
 ## Unreleased
 
+Verify a queued owner reply and its worker lease before dispatch. An unsent job can release its original lease after worker credential rotation. A conflicting receipt or prior dispatch fingerprint keeps the job available for reconciliation.
+
 Keep fresh member events eligible after a refused webhook connection or an archive timeout. Recheck the destination and policy before sending prepared content. A lost response after POST keeps the event claimed.
 
 The optional stateless member reviewer requires an explicit boolean approval from a completed assistant response. Malformed replies leave the answer unauthorized.

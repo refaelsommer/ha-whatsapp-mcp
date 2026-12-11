@@ -1,6 +1,7 @@
 """Expose compound operations only on explicitly configured native invocation routes."""
 from chat_payloads import MAX_TEXT_LENGTH
 from chat_alias import alias_for_chat
+from finish_repository import JOB_ID_HEX_LENGTH, enqueue as enqueue_finish
 from invocation_timing import FINISH_STATUS_WAIT_MAX_SECONDS, INVOCATION_WINDOW_SECONDS, ROUTE_ACTIVATION_REWAKE_SECONDS
 from account_delegation import delegations
 from contextlib import closing
@@ -50,7 +51,7 @@ PERMISSION_TOOL['annotations'] = {'readOnlyHint': True}
 finish_schema = TOOLS[1]['inputSchema']
 finish_schema['required'].remove('text')
 finish_schema['properties']['queued'] = {'type':'boolean','description':'Durably enqueue a text reply. Poll invocation_finish_status with the job_id and original token. HA releases on completion.'}
-STATUS_TOOL = tool('invocation_finish_status','Read a queued reply outcome and WhatsApp receipt.',{'job_id':{'type':'string','minLength':48,'maxLength':48},'executor_token':FENCE['executor_token']})
+STATUS_TOOL = tool('invocation_finish_status','Read a queued reply outcome and WhatsApp receipt.',{'job_id':{'type':'string','minLength':JOB_ID_HEX_LENGTH,'maxLength':JOB_ID_HEX_LENGTH},'executor_token':FENCE['executor_token']})
 STATUS_TOOL['inputSchema']['properties']['wait_seconds'] = {
     'type':'integer','minimum':0,'maximum':FINISH_STATUS_WAIT_MAX_SECONDS,'default':0,
     'description':'Wait up to this many seconds for a terminal outcome. At timeout the current state is returned.'}
@@ -340,7 +341,6 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             if args.get('queued'):
                 if args.get('cancel') or not profile.get('token'):
                     raise ValueError('Queued finish requires a text reply and configured worker')
-                from invocation_outbox import enqueue as enqueue_finish
                 value = enqueue_finish(library,ref,generation,rules['automation'],args,profile['token'])
                 return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value))])
             if args.get('cancel') is True:

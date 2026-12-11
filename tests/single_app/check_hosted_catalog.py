@@ -233,6 +233,81 @@ class HostedCatalog(unittest.TestCase):
         self.assertEqual(self.invoke('person_a__invocation_finish_status', **check),
                          dict(job_id=check['job_id'], state='sent', receipt='receipt'))
 
+    def test_idle_consumer_needs_only_a_read_connection(self):
+        from invocation_outbox import process_one
+        connect = self.accounts.connect
+        def no_wait():
+            db = connect()
+            db.execute('PRAGMA busy_timeout=0')
+            return db
+        with closing(connect()) as writer, writer, patch.object(self.accounts, 'connect', side_effect=no_wait):
+            writer.execute('BEGIN IMMEDIATE')
+            self.assertFalse(process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48))
+
+    def test_old_job_cannot_release_a_newer_lease(self):
+        from invocation_outbox import process_one
+        _, check = self.enqueue_fixture_reply()
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("""UPDATE automation_runtime SET epoch=epoch+1,owner='successor',expires=unixepoch()+500
+                WHERE key=(SELECT runtime FROM invocation_outbox WHERE job=?)""", (check['job_id'],))
+        with patch.object(self.runtime.catalog, 'call_tool') as dispatch:
+            process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
+            dispatch.assert_not_called()
+        with closing(self.accounts.connect()) as db:
+            self.assertEqual(db.execute("""SELECT r.owner,r.expires>unixepoch() FROM automation_runtime r
+                JOIN invocation_outbox j ON r.key=j.runtime WHERE j.job=?""",
+                (check['job_id'],)).fetchone(), ('successor', 1))
+
+    def test_pre_upgrade_job_can_finish_using_its_original_lease(self):
+        from invocation_outbox import process_one
+        _, check = self.enqueue_fixture_reply()
+        with closing(self.accounts.connect()) as db, db:
+            db.execute('UPDATE invocation_outbox SET worker_owner=NULL WHERE job=?', (check['job_id'],))
+        process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
+        self.assertEqual(self.invoke('person_a__invocation_finish_status', **check),
+                         dict(job_id=check['job_id'], state='sent', receipt='receipt'))
+
+    def test_worker_credential_rotation_releases_only_its_undispatched_job(self):
+        from invocation_outbox import process_one
+        _, check = self.enqueue_fixture_reply()
+        with patch.object(self.runtime.catalog, 'call_tool') as dispatch:
+            process_one(self.accounts, self.runtime.catalog, 'person-a', 'rotated fixture credential')
+            dispatch.assert_not_called()
+        status = self.invoke('person_a__invocation_finish_status', **check)
+        self.assertEqual(status, dict(job_id=check['job_id'], state='failed_before_dispatch', receipt=None))
+        with closing(self.accounts.connect()) as db:
+            self.assertEqual(db.execute("""SELECT r.expires FROM invocation_outbox j JOIN automation_runtime r
+                ON r.key=j.runtime WHERE j.job=?""", (check['job_id'],)).fetchone(), (0,))
+
+    def test_changed_queue_payload_is_never_dispatched(self):
+        from invocation_outbox import process_one
+        _, check = self.enqueue_fixture_reply()
+        with closing(self.accounts.connect()) as db, db:
+            payload = json.loads(db.execute('SELECT payload FROM invocation_outbox WHERE job=?',
+                                            (check['job_id'],)).fetchone()[0])
+            payload['text'] = '🤖 replaced text'
+            db.execute('UPDATE invocation_outbox SET payload=? WHERE job=?',
+                       (json.dumps(payload, sort_keys=True), check['job_id']))
+        with patch.object(self.runtime.catalog, 'call_tool') as dispatch:
+            process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
+            dispatch.assert_not_called()
+        self.assertEqual(self.invoke('person_a__invocation_finish_status', **check)['state'], 'failed_before_dispatch')
+
+    def test_preparing_with_a_final_dispatch_fingerprint_remains_fenced(self):
+        from invocation_outbox import process_one
+        _, check = self.enqueue_fixture_reply()
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("""UPDATE invocation_delivery SET final_hash='recorded-dispatch'
+                WHERE action=(SELECT action FROM invocation_outbox WHERE job=?)""", (check['job_id'],))
+        with patch.object(self.runtime.catalog, 'call_tool') as dispatch:
+            process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
+            dispatch.assert_not_called()
+        self.assertEqual(self.invoke('person_a__invocation_finish_status', **check)['state'], 'needs_reconciliation')
+        with closing(self.accounts.connect()) as db:
+            self.assertEqual(db.execute("""SELECT a.state FROM invocation_outbox j JOIN automation_actions a
+                ON a.action=j.action AND a.key=j.runtime WHERE j.job=?""", (check['job_id'],)).fetchone(),
+                ('reserved',))
+
     def test_new_consumer_recovers_a_processing_reply_before_dispatch(self):
         from invocation_outbox import process_one
 
@@ -256,7 +331,8 @@ class HostedCatalog(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'interrupted'):
                 AutomationLibrary(self.accounts, CHAT)
         with closing(self.accounts.connect()) as db:
-            self.assertNotIn('finished_at', {r[1] for r in db.execute('PRAGMA table_info(invocation_outbox)')})
+            columns = {r[1] for r in db.execute('PRAGMA table_info(invocation_outbox)')}
+            self.assertTrue({'finished_at', 'worker_owner'}.isdisjoint(columns))
         AutomationLibrary(self.accounts, CHAT)
         with closing(self.accounts.connect()) as db, db:
             self.assertEqual(dict(db.execute('SELECT job,finished_at IS NULL FROM invocation_outbox')),
@@ -286,6 +362,21 @@ class HostedCatalog(unittest.TestCase):
             dispatch.assert_not_called()
         self.assertEqual(self.invoke('person_a__invocation_finish_status', **check),
                          dict(job_id=check['job_id'], state='needs_reconciliation', receipt='fixture-receipt'))
+
+    def test_disagreeing_receipts_remain_available_for_review(self):
+        from invocation_outbox import process_one
+        _, check = self.enqueue_fixture_reply()
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("""UPDATE invocation_delivery SET state='confirmed',receipt='worker-receipt'
+                WHERE action=(SELECT action FROM invocation_outbox WHERE job=?)""", (check['job_id'],))
+            db.execute("""UPDATE automation_actions SET state='complete',evidence=?
+                WHERE action=(SELECT action FROM invocation_outbox WHERE job=?)""",
+                (json.dumps(dict(receipt='different-receipt')), check['job_id']))
+        with patch.object(self.runtime.catalog, 'call_tool') as dispatch:
+            process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
+            dispatch.assert_not_called()
+        self.assertEqual(self.invoke('person_a__invocation_finish_status', **check),
+                         dict(job_id=check['job_id'], state='needs_reconciliation', receipt='worker-receipt'))
 
     def test_completed_journal_without_terminal_delivery_does_not_prove_cancellation(self):
         from invocation_outbox import process_one

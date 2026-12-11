@@ -18,7 +18,7 @@ COPY accounts.py account_detail.py account_overview.py account_settings_views.py
      member_picker.py member_policy.py member_responder.py member_review.py \
      member_wakes.py named_archive.py named_chats.py policy_restore.py \
      profile_import.py queue_views.py reaction_scope.py read_requests.py register_restore.py registry_schema.py \
-     responder.py rule_controls.py run.py runtime_config.py \
+     responder.py responder_settings_views.py responder_transport.py rule_controls.py run.py runtime_config.py \
      runtime_lifecycle.py schedule_dispatch.py scoped_client.py scoped_endpoint.py scoped_invocation.py \
      scoped_progress.py services_provider.py session_restore.py session_snapshot.py \
      signal_lists.py slack_signal.py slack_transport.py stage_account.py \

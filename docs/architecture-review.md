@@ -20,6 +20,12 @@ DishApp's Flutter MVVM guide assigns presentation state to view models and persi
 
 In this Python app, construct shared services once at startup and pass dependencies to their consumers. Keep HTTP authentication and transport in adapters, SQLite reads and transactions in storage modules, presentation decisions in view models, and HTML in views and controls. Reuse the existing account registry and transcription cache. Add caches only for demonstrated repeated reads with a defined lifetime, invalidation rule and scope. Read grants, leases and journal state from their authoritative sources. Keep protocol field names and intrinsically meaningful numbers readable. Give repeated policy limits, ports and timings names at their owning boundary.
 
+## Responder configuration and assignment views
+
+The settings page reads the configured responder, switch preview and table of pinned and default-following jobs in one SQLite snapshot. Both panels share the same assignment inventory. A concurrent-switch fixture changes the default between the status read and the inventory read. The response consistently shows the previous selection and the next request shows the new one. Responder dashboard metrics read only the mode, configuration indicator and acceptance ID. The private webhook URL and credential are read only by consumers that need them. Settings render comparisons for the expanded assignment editor matched at 320 and 1280 px in both languages.
+
+The webhook POST is isolated in a transport module that closes the response and connection and owns the eight-second timeout. The assignment notifier names its fifteen-second poll and five-minute reminder intervals. Dashboard presentation, assignment decisions and outbound HTTP no longer share the same module.
+
 ## Account detail and pairing
 
 The account detail model selects the account generation, worker state, available tabs and current tab. Its view composes the session, permissions, member and signal panels. The ingress handler checks the account identity again before returning the assembled page. A fixture replaced the account while worker health was being read and reproduced an HTTP 200 with the old account heading and a form for its replacement. The changed account now returns HTTP 409. Accounts already being removed return HTTP 404.

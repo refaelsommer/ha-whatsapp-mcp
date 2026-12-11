@@ -35,6 +35,30 @@ class Ownership(unittest.TestCase):
     def result(self,bot,name,args):
         return json.loads(bot.call_tool(name,args)['content'][0]['text'])
 
+    def test_settings_switch_preview_and_table_share_one_snapshot(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from assignments import inventory
+        from responder_settings_views import panels
+        with closing(self.accounts.connect()) as db:
+            db.execute('PRAGMA journal_mode=WAL')
+        server = SimpleNamespace(accounts=self.accounts, library=self.dot.library, form_token='form-token')
+        def switch_while_reading(reader):
+            with patch('responder.post_webhook'):
+                save(self.accounts, 'grok', 'https://grok.com/example', 'private-credential')
+            return inventory(reader)
+        with patch('assignments.inventory', side_effect=switch_while_reading) as read:
+            html = panels(server, str)
+        read.assert_called_once()
+        self.assertIn('WhatsApp responder · Dot', html)
+        self.assertIn('Follows Default - <bdi>Dot</bdi>', html)
+        self.assertNotIn('Follows Default - <bdi>GrokBot</bdi>', html)
+        current = panels(server, str)
+        self.assertIn('WhatsApp responder · GrokBot', current)
+        self.assertIn('Follows Default - <bdi>GrokBot</bdi>', current)
+        self.assertNotIn('private-credential', current)
+        self.assertNotIn('https://grok.com/example', current)
+
     def test_snapshot_and_ack_on_default_switch(self):
         from unittest.mock import patch
         with patch('responder.post_webhook'):

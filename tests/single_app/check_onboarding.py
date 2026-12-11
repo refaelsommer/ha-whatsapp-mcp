@@ -184,7 +184,7 @@ with tempfile.TemporaryDirectory() as tmp:
         home = request('GET','/?home=1')[2]
         assert '<bdi>GrokBot</bdi><small>Default responder</small>' in home
         assert '<details class="add-account">' in home and 'Bearer fixture' not in home
-        with patch('responder.HTTPSConnection') as connect:
+        with patch('responder_transport.HTTPSConnection') as connect:
             conn = connect.return_value
             conn.getresponse.return_value.status = 200
             publish(registry,'person-a','DOT-WA-INVOKE A SELF','a'*32,slack)

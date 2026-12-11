@@ -1,10 +1,11 @@
 """Owner selection for managed WhatsApp jobs. Backup keys do not create a second lease."""
 from contextlib import closing
 from contextvars import ContextVar
-from html import escape
 import json
 
 caller = ContextVar('whatsapp_responder', default='dot')
+ASSIGNMENT_POLL_SECONDS = 15
+ASSIGNMENT_REMINDER_SECONDS = 5 * 60
 PREFIX = 'grok-routine-'
 RESPONDER = 'personal-whatsapp-assistant'
 RESPONDER_TITLE = 'מענה לפניות ישירות בוואטסאפ'
@@ -114,42 +115,6 @@ def select(accounts,key,value,revision):
             changed(db)
 
 
-def panel(server,tr):
-    if not getattr(server,'library',None):
-        return ''
-    with closing(server.accounts.connect()) as db:
-        state = inventory(db)
-    labels = dict(dot='Dot',grok='GrokBot',default=tr('Follow default'))
-    groups = {'dot':[], 'grok':[]}
-    for row in state['automations']:
-        name = escape(row['name'])
-        reason = (f'{tr("Follows Default")} - <bdi>{labels[row["owner"]]}</bdi>'
-                  if row['selection']=='default' else tr('Pinned'))
-        status = '' if row['ready'] else ' · '+tr('Backup unavailable')
-        cell = reason + status
-        if len(row['available'])==2:
-            choices = ['default', *row['available']]
-            opts = ''.join(f'<option value="{v}" {"selected" if v==row["selection"] else ""}>{labels[v]}</option>' for v in choices)
-            cell = (f'<details class="assignment-editor"><summary aria-label="{tr("Change assignment")} · {name}">{cell}</summary>'
-                    f'<form class="assignment-form" action="automation-assignment" method="post">'
-                    f'<input type="hidden" name="token" value="{server.form_token}">'
-                    f'<input type="hidden" name="key" value="{escape(row["key"],quote=True)}">'
-                    f'<input type="hidden" name="revision" value="{state["revision"]}">'
-                    f'<select name="selection" aria-label="{tr("Assignment")} · {name}">{opts}</select>'
-                    f'<button>{tr("Save")}</button></form></details>')
-        groups[row['owner']].append(f'<tr><th scope="row"><bdi>{name}</bdi></th><td>{cell}</td></tr>')
-    sections = []
-    for owner,rows in groups.items():
-        default = f'<small>{tr("Default responder")}</small>' if owner==state['default'] else ''
-        title = (f'<h2 id="owner-{owner}">{labels[owner]} <span>({len(rows)})</span></h2>')
-        table = (f'<table aria-labelledby="owner-{owner}"><thead><tr><th scope="col">{tr("Automation")}</th>'
-                 f'<th scope="col">{tr("Assignment")}</th></tr></thead><tbody>{"".join(rows)}</tbody></table>'
-                 if rows else f'<p>{tr("No assigned automations.")}</p>')
-        sections.append(f'<section class="assignment-group"><div class="owner-heading">{title}{default}</div>{table}</section>')
-    return (f'<details id="assignments" class="panel assignments"><summary>{tr("Automation assignments")} ({len(state["automations"])})</summary>'
-            + ''.join(sections) + '</details>')
-
-
 def notify(accounts,profiles,stop):
     """Coalesce revisions and retry wake delivery. The API remains authoritative."""
     from http.client import HTTPException
@@ -179,28 +144,11 @@ def notify(accounts,profiles,stop):
                             continue
                         post_signal(signal.get('webhook',''),'DOT-HA-ASSIGNMENTS',signal.get('bot_token',''),signal.get('channel',''), assignment_revision=revision)
                     with closing(accounts.connect()) as db, db:
-                        db.execute('UPDATE assignment_sync SET next_notice=unixepoch()+300 WHERE bot=?',(bot,))
+                        db.execute('UPDATE assignment_sync SET next_notice=unixepoch()+? WHERE bot=?',
+                                   (ASSIGNMENT_REMINDER_SECONDS, bot))
                         db.execute('UPDATE assignment_wakes SET delivered=? WHERE bot=? AND delivered<?',(revision,bot,revision))
                 except (OSError,HTTPException,ValueError,RuntimeError,SlackRejected):
                     continue
         except sqlite3.Error:
             pass
-        stop.wait(15)
-
-
-def preview(server,tr):
-    if not getattr(server,'library',None):
-        return ''
-    with closing(server.accounts.connect()) as db:
-        state = inventory(db)
-    moving, pinned = [], []
-    for row in state['automations']:
-        name = escape(row['name'])
-        if row['selection']=='default':
-            moving.append(name)
-        else:
-            pinned.append(name+' ('+('Dot' if row['owner']=='dot' else 'GrokBot')+')')
-    def group(label,names):
-        return f'<p><strong>{tr(label)}</strong> · '+', '.join(names)+'</p>' if names else ''
-    return ('<details class="switch-preview"><summary>'+tr('What changes when I switch?')+'</summary>'
-            +group('Moves to the selected responder',moving)+group('Stays pinned',pinned)+'</details>')
+        stop.wait(ASSIGNMENT_POLL_SECONDS)

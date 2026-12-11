@@ -28,6 +28,7 @@ import chat_permissions
 import chat_permission_views
 import assignments
 import responder
+import responder_settings_views
 import backup_dashboard
 import dashboard_layout
 import dashboard_views as views
@@ -186,9 +187,12 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                               f'<title>{tr("Queues")}</title>{THEME}<main class="account-detail queue-page">{page_heading(tr("Queues"))}{section}</main></html>')
         if path == '/settings':
+            query = parse_qs(self.path.partition('?')[2])
+            expanded = {name for name in ('responder', 'assignments') if query.get(name) == ['open']}
+            panels = responder_settings_views.panels(self.server, tr, expanded=expanded)
             return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                 f'<title>{tr("Settings")} · WhatsApp MCP</title>{THEME}<main class="chat-permissions">'
-                f'{page_heading(tr("Settings"))}{responder.panel(self.server,tr).replace("<details ", "<details open ",1) if "responder=open" in self.path else responder.panel(self.server,tr)}{assignments.panel(self.server,tr).replace("<details ", "<details open ",1) if "assignments=open" in self.path else assignments.panel(self.server,tr)}</main></html>')
+                f'{page_heading(tr("Settings"))}{panels}</main></html>')
         if path in ('/dot','/grok'):
             grok = path == '/grok'
             name = 'GrokBot' if grok else 'Dot'
@@ -213,10 +217,11 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 suffix = urlencode({'origin':origin,'view':self.params.get('view','pending')})
                 body = re.sub(r'action="((?:chat-access-|named-read-)[a-z-]+|confirm-invoker|decline-invoker|revoke-invoker|member-rules)"',
                               rf'action="\1?{escape(suffix)}"',body)
-            mode,url,_ = responder.settings(self.server.accounts)
-            metrics = [('Default responder','GrokBot' if mode=='grok' else 'Dot')]
+            with closing(self.server.accounts.connect()) as db:
+                status = responder.ResponderStatus.read(db)
+            metrics = [('Default responder','GrokBot' if status.mode=='grok' else 'Dot')]
             if grok:
-                metrics.extend([('Webhook','Configured' if url else 'Not configured'),
+                metrics.extend([('Webhook','Configured' if status.configured else 'Not configured'),
                                 ('Hosted responder connector','Configured' if getattr(self.server,'grok_runtime_configured',False) else 'Not configured')])
             else:
                 metrics.extend([('Shared tunnel',self.server.tunnel.status() if self.server.tunnel else 'Disabled'),
@@ -421,9 +426,9 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                     else:
                         responder.save(self.server.accounts,form.get('mode',[''])[0],form.get('url',[''])[0],form.get('secret',[''])[0])
                     if self.headers.get('X-Responder-Panel') == '1':
-                        return self.reply(200,responder.panel(self.server,self.tr))
+                        return self.reply(200,responder_settings_views.panels(self.server,self.tr,responder_only=True))
                 except responder.FormError as error:
-                    editor = responder.panel(self.server,self.tr,error,form.get('mode',['grok'])[0])
+                    editor = responder_settings_views.panels(self.server,self.tr,error=error,selected=form.get('mode',['grok'])[0],responder_only=True)
                     if self.headers.get('X-Responder-Panel') == '1':
                         return self.reply(400,editor)
                     return self.reply(400,f'<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{self.tr("Settings")}</title>{THEME}<main><a class="back-button" href="settings">{self.tr("Settings")}</a>{editor}</main></html>')

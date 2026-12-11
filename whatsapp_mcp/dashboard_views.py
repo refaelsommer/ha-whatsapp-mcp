@@ -125,7 +125,7 @@ def list_navigation(route, params, nonce):
           const form = event.target;
           if (form.method !== 'post') return;
           const action = new URL(form.action).pathname.split('/').pop();
-          if (['chat-access-revoke','chat-access-revoke-policy','named-read-revoke','named-read-stop','revoke-invoker'].includes(action))
+          if (['account-chat-access','chat-access-revoke','chat-access-revoke-policy','named-read-revoke','named-read-stop','revoke-invoker'].includes(action))
             sessionStorage.setItem(scrollKey, JSON.stringify({{list:listIdentity(),y:window.scrollY}}));
         }});
 

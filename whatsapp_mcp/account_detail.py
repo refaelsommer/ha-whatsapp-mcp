@@ -79,7 +79,7 @@ def _settings(server, model, params, tr):
         if model.state == 'Logged in':
             targets = server.accounts.permission_targets(ref, gen)
             controls = account_settings_views.permissions_panel(ref, model.name, targets, server.form_token, tr)
-        controls += chat_permission_views.account_controls(server, ref, model.name, gen, tr)
+        controls += chat_permission_views.account_controls(server, ref, model.name, gen, tr, params)
         return controls + chat_permission_views.panel(server, tr, params.get('view'), '?list=permissions&amp;',
                                                       params.get('q', ''), account_ref=ref)
     rows = server.signal_lists.saved_values(ref, gen, model.selected)

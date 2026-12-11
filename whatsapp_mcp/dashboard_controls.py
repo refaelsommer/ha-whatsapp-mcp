@@ -50,7 +50,7 @@ def scope_button(tr, popup, label, account, text, action, fields, *, revoke=Fals
     return (f'<button type="button" class="{style}" popovertarget="{popup}">{label}</button>'
             f'<div popover id="{popup}" role="dialog" aria-labelledby="{popup}-title">'
             f'<h2 id="{popup}-title">{label}</h2><p><bdi>{escape(account)}</bdi> · {tr(text)}</p>'
-            f'<form method="post" action="{action}">{hidden}<div class="actions">'
+            f'<form method="post" action="{escape(action, quote=True)}">{hidden}<div class="actions">'
             f'<button type="button" class="open" popovertarget="{popup}" popovertargetaction="hide">{tr("Cancel")}</button>'
             f'<button class="{"remove" if revoke else ""}">{tr("Confirm revocation") if revoke else tr("Confirm approval")}</button>'
             '</div></form></div>')

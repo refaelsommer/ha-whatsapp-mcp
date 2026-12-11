@@ -198,6 +198,8 @@ The maintenance-gate migration, invocation daemon and standby transport fixtures
 
 ## Review coverage
 
+The account-wide permission confirmation includes the role the administrator reviewed. The shared permission service compares it with the current role inside the same transaction as the write. An HTTP fixture opens both Read-to-Write and revoke confirmations, revokes access, then submits the old upgrade. Previously it restored account-wide Write. The stale upgrade now returns a conflict and the account retains individual access. Earlier dashboard forms require a refresh. Browser checks granted and revoked access from a filtered Approved tab in English and Hebrew at 320 and 1280 px and verified the return URL and scroll position.
+
 The hosted finish/status fixture reproduced a missing receipt when one job spent more than seven days in the outbox and a second account queued a reply after the first finished. Retention now starts when the outcome is recorded. The automation library installs its tables and migrates existing receipts in one write transaction. Legacy terminal rows receive a full window on upgrade, pending rows keep their original order, and subsequent starts preserve the timestamps. A forced mid-upgrade exception and a second startup exercise rollback and idempotence. The consumer also drains ready jobs between idle polls, checking shutdown and reacquiring the account lock for each job. An offline fixture recovers an orphan and completes the next reply in one poll cycle.
 
 | Area | Completed in branch | Remaining |

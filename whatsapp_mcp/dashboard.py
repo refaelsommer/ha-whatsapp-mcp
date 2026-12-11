@@ -24,7 +24,6 @@ import dashboard_members
 import booking_review
 import queue_views
 import invocation_queue
-import chat_permissions
 import chat_permission_views
 import assignments
 import responder
@@ -294,6 +293,8 @@ class Handler(BaseHTTPRequestHandler):
         account_ref = query.get('account',[''])[0]
         view = query.get('view',['pending'])[0]
         account_return = None
+        if path == '/account-chat-access' and view in ('pending','approved'):
+            self.path = path
         if account_ref in SLOTS and view in ('pending','approved') and path.startswith(('/chat-access-','/named-read-')):
             account_return = f'setup/{account_ref}?list=permissions&view={view}'
             self.path = path
@@ -365,14 +366,7 @@ class Handler(BaseHTTPRequestHandler):
                     invocation_queue.empty_queue(self.server.accounts, int(form['through'][0]))
                 return self.redirect('queues')
             if self.path == '/account-chat-access':
-                if not self.valid_form(form, 'ref', 'generation', 'role'):
-                    return self.reply(403,'Invalid permission change')
-                ref = form['ref'][0]
-                try:
-                    chat_permissions.set_account_role(self.server.accounts,ref,form['generation'][0],form['role'][0])
-                except ValueError:
-                    return self.reply(409, 'Account or role changed. Reload the dashboard.')
-                return self.redirect(f'setup/{ref}?list=permissions')
+                return dashboard_permissions.update_account_role(self, form, query)
             if self.path == '/automation-assignment':
                 if not self.valid_form(form, 'key', 'selection', 'revision'):
                     return self.reply(403,'Invalid assignment form')

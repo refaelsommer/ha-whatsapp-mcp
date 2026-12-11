@@ -7,6 +7,7 @@ MAX_RESPONDER_FORM_BYTES = 32 * 1024
 MAX_STANDARD_FORM_BYTES = 2 * 1024
 MAX_POLICY_FIELDS = 8
 MAX_STANDARD_FIELDS = 4
+MAX_ACCOUNT_ROLE_FIELDS = 5
 
 POLICY_ROUTES = frozenset(('/member-defaults', '/member-rules', '/confirm-invoker', '/add-invoker'))
 RESPONDER_ROUTES = frozenset(('/responder', '/responder-revoke'))
@@ -25,8 +26,10 @@ def read_form(path, headers, stream):
     raw = stream.read(size)
     if len(raw) != size:
         raise ValueError('Incomplete form')
-    return parse_qs(raw.decode(), strict_parsing=True, keep_blank_values=policy,
-                    max_num_fields=MAX_POLICY_FIELDS if policy else MAX_STANDARD_FIELDS)
+    fields = MAX_POLICY_FIELDS if policy else MAX_STANDARD_FIELDS
+    if path == '/account-chat-access':
+        fields = MAX_ACCOUNT_ROLE_FIELDS
+    return parse_qs(raw.decode(), strict_parsing=True, keep_blank_values=policy, max_num_fields=fields)
 
 
 def single_fields(form, *fields):

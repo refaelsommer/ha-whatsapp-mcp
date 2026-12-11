@@ -1,5 +1,6 @@
 """Exercise the admin form and pairing page using disposable worker health."""
 from http.client import HTTPConnection
+from html import unescape
 from pathlib import Path
 from threading import Thread
 from unittest.mock import MagicMock, patch
@@ -173,10 +174,18 @@ with tempfile.TemporaryDirectory() as tmp:
         with registry.connect() as db:
             key = db.execute("SELECT id FROM shared_chat_permissions WHERE alias='CHAT_WIDE'").fetchone()[0]
         assert request('POST','/chat-access-approve-all?inbox=1',urlencode(dict(token=server.form_token,grant=key)))[0]==303
-        scoped = request('GET','/setup/person-c?list=permissions')[2]
+        filters = urlencode({'view':'approved','q':'Wide & test'})
+        scoped = request('GET','/setup/person-c?list=permissions&'+filters)[2]
         assert 'Revoke all-chat access' in scoped and 'Confirm revocation' in scoped
-        assert request('POST','/account-chat-access',urlencode(dict(token=server.form_token,
-            ref='person-c',generation=binding[1],role='individual')))[0]==303
+        forms = re.findall(r'<form[^>]+action="\.\.(/account-chat-access[^"]*)"[^>]*>(.*?)</form>', scoped, re.S)
+        path = '/account-chat-access?' + filters
+        assert forms and all(unescape(action)==path for action,_ in forms)
+        reviewed = [dict(re.findall(r'type="hidden" name="([^"]+)" value="([^"]*)"', body)) for _,body in forms]
+        revoke = next(fields for fields in reviewed if fields['role']=='individual')
+        upgrade = next(fields for fields in reviewed if fields['role']=='write')
+        code, headers, _ = request('POST',path,urlencode(revoke))
+        assert code==303 and headers['Location']=='setup/person-c?list=permissions&'+filters
+        assert request('POST',path,urlencode(upgrade))[0]==409
         assert 'Revoke all-chat access' not in request('GET','/setup/person-c?list=permissions')[2]
         registry.begin_delete(other,registry.generation(other))
         registry.finish_delete(other)

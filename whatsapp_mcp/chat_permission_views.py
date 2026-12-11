@@ -13,18 +13,22 @@ from chat_permissions import LABELS, account_role
 from dashboard_controls import post_button, scope_button
 
 
-def account_controls(server, ref, account, generation, tr):
+def account_controls(server, ref, account, generation, tr, params):
     with closing(server.accounts.connect()) as db:
         role = account_role(db,ref,generation)
-    fields = dict(token=server.form_token,ref=ref,generation=generation)
+    fields = dict(token=server.form_token,ref=ref,generation=generation,expected_role=role)
+    return_params = {'view': 'approved' if params.get('view') == 'approved' else 'pending'}
+    if params.get('q'):
+        return_params['q'] = params['q']
+    action = '../account-chat-access?' + urlencode(return_params)
     text = 'Includes current and future chats in this account.'
     controls = []
     for choice,title in [('read','Grant read access to all chats'),('write','Grant read and write access to all chats')]:
         if role != choice and role != 'write':
-            controls.append(scope_button(tr,'account-wide-'+choice,tr(title),account,text,'../account-chat-access',dict(fields,role=choice)))
+            controls.append(scope_button(tr,'account-wide-'+choice,tr(title),account,text,action,dict(fields,role=choice)))
     if role != 'individual':
         controls.append(scope_button(tr,'account-wide-revoke',tr('Revoke all-chat access'),account,
-            'Individual chat approvals still apply.','../account-chat-access',dict(fields,role='individual'),revoke=True))
+            'Individual chat approvals still apply.',action,dict(fields,role='individual'),revoke=True))
     status = tr({'individual':'Individual chats','read':'Read all chats','write':'Read and write all chats'}[role])
     return (f'<section class="panel"><h2>{tr("Account-wide chat access")}</h2><p><bdi>{escape(account)}</bdi> · {status}</p>'
             f'<p>{tr("Applies to current and future chats. Cross-account use also requires delegation.")}</p>'

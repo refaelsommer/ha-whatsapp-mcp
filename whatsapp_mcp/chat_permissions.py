@@ -32,13 +32,15 @@ def account_role(db, ref, generation):
     return row[0] if row else 'individual'
 
 
-def set_account_role(accounts, ref, generation, role):
+def set_account_role(accounts, ref, generation, role, *, expected_role=None):
     if role not in ('individual','read','write'):
         raise ValueError('Invalid all-chat role')
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
         if not account_is_current(db, ref, generation):
             raise ValueError('Account has changed')
+        if expected_role is not None and account_role(db, ref, generation) != expected_role:
+            raise ValueError('Account role has changed')
         store_account_role(db, generation, role)
 
 

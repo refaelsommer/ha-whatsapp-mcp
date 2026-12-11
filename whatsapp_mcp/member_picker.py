@@ -2,7 +2,7 @@
 from html import escape
 from urllib.parse import urlencode
 
-from dashboard_controls import hidden_input, hidden_inputs
+from dashboard_controls import hidden_input, hidden_inputs, submit_button
 from rule_controls import editor, policy_fields, popup
 from member_roster import GROUP, PERSON, ROSTER_TRANSPORT_ERRORS
 
@@ -12,7 +12,7 @@ def picker(server,ref,generation,params,tr):
     rev, items = server.member_directory.default_rules(generation)
     fields = hidden_inputs(dict(account=ref, generation=generation, default_revision=rev, token=server.form_token))
     link = '<div class="member-actions">'+link+popup('member-defaults',tr('Default Rules'),
-        '<form method="post" action="../member-defaults">'+fields+editor(items,tr)+f'<button>{tr("Save rules")}</button></form>',tr)+'</div>'
+        '<form method="post" action="../member-defaults">'+fields+editor(items,tr)+f'{submit_button(tr("Save rules"))}</form>',tr)+'</div>'
     if params.get('add') != '1':
         return link
     chat = params.get('chat','')
@@ -22,7 +22,7 @@ def picker(server,ref,generation,params,tr):
         if not chat:
             content = (f'<form method="get">{hidden_inputs(dict(list="users", add="1"))}'
                        f'<label>{tr("Search chats")}<input name="q" value="{escape(query,quote=True)}" autofocus></label>'
-                       f'<button>{tr("Search")}</button></form>')
+                       f'{submit_button(tr("Search"))}</form>')
             if query:
                 rows = server.member_roster.search(ref, query)
                 for jid,label in rows:
@@ -42,7 +42,7 @@ def picker(server,ref,generation,params,tr):
             else:
                 options = ''.join(f'<option value="{escape(j,quote=True)}">{escape(n)}</option>' for j,n in sorted(members.items(),key=lambda item:item[1].casefold()))
                 content += f'<label>{tr("Member")}<select required name="person"><option value=""></option>{options}</select></label>'
-            content += policy_fields(topics, tr) + f'<button>{tr("Approve")}</button></form>'
+            content += policy_fields(topics, tr) + f'{submit_button(tr("Approve"))}</form>'
     except (ValueError, *ROSTER_TRANSPORT_ERRORS):
         content += '<p>'+tr('Chat or roster unavailable.')+'</p>'
     return link+f'<dialog class="member-dialog" aria-labelledby="member-title"><header><h2 id="member-title">{tr("Authorize a user")}</h2><a data-close href="?list=users">{tr("Close")}</a></header>{content}</dialog>'

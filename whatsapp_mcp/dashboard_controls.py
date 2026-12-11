@@ -30,6 +30,11 @@ def hidden_inputs(fields):
     return ''.join(hidden_input(name, value) for name, value in fields.items())
 
 
+def submit_button(label, css_class=''):
+    style = f' class="{escape(css_class, quote=True)}"' if css_class else ''
+    return f'<button{style}>{escape(label)}</button>'
+
+
 def dismiss_button(popup, label):
     return (f'<button type="button" class="open" popovertarget="{escape(popup, quote=True)}" '
             f'popovertargetaction="hide">{escape(label)}</button>')
@@ -37,7 +42,7 @@ def dismiss_button(popup, label):
 
 def post_button(action, label, fields, *, editor_html=''):
     return (f'<form method="post" action="{escape(action, quote=True)}">{hidden_inputs(fields)}{editor_html}'
-            f'<button>{escape(label)}</button></form>')
+            f'{submit_button(label)}</form>')
 
 
 def search(label, params, tr):
@@ -62,5 +67,5 @@ def scope_button(tr, popup, label, account, text, action, fields, *, revoke=Fals
             f'<h2 id="{popup}-title">{label}</h2><p><bdi>{escape(account)}</bdi> · {tr(text)}</p>'
             f'<form method="post" action="{escape(action, quote=True)}">{hidden}<div class="actions">'
             f'{dismiss_button(popup, tr("Cancel"))}'
-            f'<button class="{"remove" if revoke else ""}">{tr("Confirm revocation") if revoke else tr("Confirm approval")}</button>'
+            f'{submit_button(tr("Confirm revocation" if revoke else "Confirm approval"), "remove" if revoke else "")}'
             '</div></form></div>')

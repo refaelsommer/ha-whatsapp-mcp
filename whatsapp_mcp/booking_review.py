@@ -2,7 +2,7 @@
 from contextlib import closing
 from hashlib import sha256
 from html import escape
-from dashboard_controls import hidden_inputs
+from dashboard_controls import hidden_inputs, submit_button
 from dashboard_views import event_time
 from invocation_timing import STALE_QUEUE_DISPLAY_SECONDS
 import json
@@ -72,5 +72,5 @@ def panel(server,tr, *, queue_only=False):
                      f'<details class="booking-confirm"><summary>{tr("Clear booking")}</summary>'
                      f'<p>{tr("Close this booking permanently? Any delivery evidence is kept. The action cannot be retried.")}</p>'
                      f'<form method="post" action="close-booking">{fields}'
-                     f'<button class="danger">{tr("Confirm closure")}</button></form></details></div></li>')
+                     f'{submit_button(tr("Confirm closure"), "danger")}</form></details></div></li>')
     return (len(rows), '<h2>'+tr('Stale bookings')+'</h2><ul class="settings-list">'+''.join(cards)+'</ul>' if rows else '', active_lanes)

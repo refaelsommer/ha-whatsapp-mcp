@@ -6,7 +6,7 @@ import secrets
 
 from accounts import MAX_ACCOUNT_NAME_CHARS, SLOTS
 from assignments import default_responder
-from dashboard_controls import account_status, hidden_input, list_cell, page_heading
+from dashboard_controls import account_status, hidden_input, list_cell, page_heading, submit_button
 import dashboard_views as views
 
 
@@ -49,7 +49,7 @@ def page(overview, params, tr, theme, form_token, tunnel_status, queue_and_bell)
     if overview.can_add:
         form = f'''<details class="add-account"{' open' if not overview.total else ''}><summary>{tr("Add account")}</summary><form class="add" method="post" action="accounts" autocomplete="off"><label>{tr("Display label")}
 <textarea name="display_label" rows="1" cols="24" maxlength="{MAX_ACCOUNT_NAME_CHARS}" required autocomplete="off" placeholder="{tr("e.g. Personal")}"></textarea></label>{hidden_input("token", form_token)}
-{hidden_input("request", secrets.token_hex(16))}<button>{tr("Add account")}</button></form></details>'''
+{hidden_input("request", secrets.token_hex(16))}{submit_button(tr("Add account"))}</form></details>'''
     responders = ''.join(
         f'<a class="responder-link" href="{key}"><bdi>{name}</bdi>'
         + (f'<small>{tr("Default responder")}</small>' if key == overview.default else '') + '</a>'

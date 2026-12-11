@@ -3,7 +3,7 @@ import hmac
 from html import escape
 import time
 
-from dashboard_controls import hidden_inputs
+from dashboard_controls import hidden_inputs, submit_button
 
 ACCOUNT_DELETE_SECONDS = 10 * 60
 BACKUP_DELETE_SECONDS = 5 * 60
@@ -37,4 +37,4 @@ def page(theme, title, name, paragraphs, back_url, back_label, form_action, fiel
             f'{theme}<main class="detail"><a class="back-button" href="{escape(back_url, quote=True)}">'
             f'{escape(back_label)}</a><section class="panel danger"><h1>{escape(title)}</h1>'
             f'<h2><bdi>{escape(name)}</bdi></h2>{copy}<form method="post" action="{escape(form_action, quote=True)}">{hidden_inputs(fields)}'
-            f'<button>{escape(submit_label)}</button></form></section></main></html>')
+            f'{submit_button(submit_label)}</form></section></main></html>')

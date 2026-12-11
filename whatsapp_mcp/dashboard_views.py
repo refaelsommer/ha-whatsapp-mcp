@@ -1,7 +1,7 @@
 """Server-rendered ingress navigation, language preference and searchable Dot views."""
 from datetime import datetime, timezone
 from html import escape
-from dashboard_controls import dismiss_button, hidden_input as field, hidden_inputs, list_cell, post_button, search, segmented_links
+from dashboard_controls import dismiss_button, hidden_input as field, hidden_inputs, list_cell, post_button, search, segmented_links, submit_button
 from urllib.parse import urlencode
 from dashboard_language import HE
 from action_history import ActionHistoryViewModel
@@ -80,7 +80,7 @@ def authorized_rows(server, tr, ref=None, pending=True, inbox=False, root=False,
             continue
         view=popup('view-'+row.key,tr('View rules'),f'<h4>{tr("Default Rules")}</h4>'+cells(row.defaults)+f'<h4>{tr("Allowed rules/topics")}</h4>'+cells(row.allowed),tr,secondary=True)
         fields=hidden_inputs(grant_fields)+field('topics',FLAT)+field('account',row.account)+field('revision',row.rule_revision)+field('topic_revision',row.topic_revision)
-        edit=popup('edit-'+row.key,tr('Edit rules'),f'<form method="post" action="{prefix}member-rules">'+fields+editor(row.allowed,tr)+f'<button>{tr("Save rules")}</button></form>'+''.join(forms),tr)
+        edit=popup('edit-'+row.key,tr('Edit rules'),f'<form method="post" action="{prefix}member-rules">'+fields+editor(row.allowed,tr)+f'{submit_button(tr("Save rules"))}</form>'+''.join(forms),tr)
         cards.append(list_cell(row.person, details_html=f'<small>{context} · <bdi>{escape(row.account_label)}</bdi></small>',
                                actions_html=view+edit))
     return cards
@@ -207,7 +207,7 @@ def permission_heading(label, account, permission, action, key, token, tr):
             f'<form method="post" action="{escape(action)}"><input type="hidden" name="grant" value="{escape(key)}">'
             f'<input type="hidden" name="token" value="{escape(token)}"><div class="actions">'
             f'{dismiss_button(popup, tr("Cancel"))}'
-            f'<button class="remove">{tr("Confirm revocation")}</button></div></form></div>')
+            f'{submit_button(tr("Confirm revocation"), "remove")}</div></form></div>')
 
 RESPONDER_FORM = """
 document.addEventListener('submit', async event => {

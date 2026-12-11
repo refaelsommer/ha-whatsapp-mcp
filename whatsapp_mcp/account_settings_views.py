@@ -2,7 +2,7 @@
 from html import escape
 
 import dashboard_views as views
-from dashboard_controls import dismiss_button, hidden_input, hidden_inputs, list_cell
+from dashboard_controls import dismiss_button, hidden_input, hidden_inputs, list_cell, submit_button
 from dashboard_forms import permission_list_query
 from signal_lists import MAX_SIGNAL_VALUE_CHARS
 
@@ -29,7 +29,7 @@ def permissions_panel(ref, name, targets, token, tr, params):
         rows.append(f'<form method="post" action="../permissions/{ref}/{target}?{query}" data-restore-list-scroll><fieldset>'
                     f'<legend>{escape(label)}</legend>{options}'
                     f'{hidden_inputs(dict(source=source_key, target=target_key, expected_role=role, token=token))}'
-                    f'<button>{tr("Save")}</button></fieldset></form>')
+                    f'{submit_button(tr("Save"))}</fieldset></form>')
     summary = ('<ul class="access-list">' + ''.join(grants) + '</ul>' if grants else
                f'<p>{tr("This account has no access to other WhatsApp accounts.")}</p>')
     action = 'Manage permissions' if grants else 'Add permissions'
@@ -69,7 +69,7 @@ def signal_panel(ref, name, kind, generation, rows, params, token, tr):
                   f'<form method="post" action="../signals/{ref}/{kind}/delete">{hidden}'
                   f'{hidden_input("value", value)}<div class="actions">'
                   f'{dismiss_button(popup, tr("Cancel"))}'
-                  f'<button class="remove">{tr("Confirm delete")}</button></div></form></div>')
+                  f'{submit_button(tr("Confirm delete"), "remove")}</div></form></div>')
         details = f'<small><bdi>{escape(alias)}</bdi></small>' if alias else ''
         items.append(list_cell(value, details_html=details, actions_html=delete))
     timing = ('Changes apply automatically.' if kind == 'reactions' else
@@ -87,4 +87,4 @@ def signal_panel(ref, name, kind, generation, rows, params, token, tr):
             f'autocomplete="off" dir="{direction}" aria-describedby="signal-format"></label>'
             f'<small id="signal-format">{tr(entry_hint)}</small>'
             f'<div class="actions">{dismiss_button("add", tr("Cancel"))}'
-            f'<button>{tr("Add")}</button></div></form></div></section>')
+            f'{submit_button(tr("Add"))}</div></form></div></section>')

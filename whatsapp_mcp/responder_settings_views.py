@@ -3,7 +3,7 @@ from contextlib import closing
 from html import escape
 
 import assignments
-from dashboard_controls import dismiss_button, hidden_inputs
+from dashboard_controls import dismiss_button, hidden_inputs, submit_button
 from responder import ResponderStatus
 
 
@@ -47,7 +47,7 @@ def responder_panel(status, state, form_token, tr, error, selected, expanded):
         revoke_control = ''
     return (f'<details id="responder-settings" class="panel responder-settings"{opened}><summary>{tr("WhatsApp responder")} · {active}</summary>'
             f'<form action="responder" method="post" class="responder-form">{reviewed}{alert}<div class="page-actions">{choices}</div>{impact}'
-            f'<div class="grok-credentials">{fields}</div><button>{tr("Save")}</button></form>{revoke_control}</details>')
+            f'<div class="grok-credentials">{fields}</div>{submit_button(tr("Save"))}</form>{revoke_control}</details>')
 
 
 def assignment_panel(state, form_token, tr, expanded):
@@ -67,7 +67,7 @@ def assignment_panel(state, form_token, tr, expanded):
                     f'<form class="assignment-form" action="automation-assignment" method="post">'
                     f'{hidden_inputs(dict(token=form_token, key=row["key"], revision=state["revision"]))}'
                     f'<select name="selection" aria-label="{tr("Assignment")} · {name}">{opts}</select>'
-                    f'<button>{tr("Save")}</button></form></details>')
+                    f'{submit_button(tr("Save"))}</form></details>')
         groups[row['owner']].append(f'<tr><th scope="row"><bdi>{name}</bdi></th><td>{cell}</td></tr>')
     sections = []
     for owner,rows in groups.items():

@@ -1,5 +1,14 @@
 /** Fixed HA setup commands. No credentials, actor fields, browser storage or retries. */
 const ROLES = ['person-a', 'person-b', 'gateway'];
+const READ_ACTIONS = Object.freeze(['review', 'status', 'inspect', 'standby_status', 'backup_status']);
+const WRITE_ACTIONS = Object.freeze(['approve', 'advance', 'revoke', 'reconcile', 'standby', 'backup_review']);
+export const SETUP_ACTIONS = Object.freeze([...READ_ACTIONS, ...WRITE_ACTIONS]);
+export const isSetupWrite = action => WRITE_ACTIONS.includes(action);
+const REQUEST_TIMEOUT_MS = 30_000;
+const MAX_WINDOW_SECONDS = 60 * 60;
+const MAX_INSPECTION_AGE_SECONDS = 30;
+const LAST_UTC_SECOND = 253402300799; // 9999-12-31 23:59:59 UTC
+
 const STATES = new Set(['pending', 'claimed', 'waiting', 'verify', 'verified', 'unknown', 'failed']);
 const RESULTS = new Set(['consent_recorded', 'consent_revoked', 'maintenance_approval_inactive',
   'maintenance_preconditions_unverified', 'component_verification_unavailable', 'component_verified',
@@ -19,17 +28,17 @@ function validate(value, review = false) {
   const fields = review ? [...STATUS, 'changes', 'fresh_execution_checks_required', 'whatsapp_scope_changed'] : STATUS;
   if (!keys(value, fields) || typeof value.plan_fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(value.plan_fingerprint)
       || !identifier(value.approval_id) || !Number.isSafeInteger(value.starts) || !Number.isSafeInteger(value.expires)
-      || !(0 <= value.starts && value.starts < value.expires && value.expires <= 253402300799 && value.expires - value.starts <= 3600)
+      || !(0 <= value.starts && value.starts < value.expires && value.expires <= LAST_UTC_SECOND && value.expires - value.starts <= MAX_WINDOW_SECONDS)
       || typeof value.maintenance_enabled !== 'boolean' || (!value.maintenance_enabled && value.consent_active === true)
       || typeof value.standby_available !== 'boolean' || typeof value.backup_available !== 'boolean' || typeof value.consent_active !== 'boolean' || typeof value.installation_observations_complete !== 'boolean'
-      || value.cloud_acceptance_verified !== false || !Array.isArray(value.components) || value.components.length !== 3) throw fail();
+      || value.cloud_acceptance_verified !== false || !Array.isArray(value.components) || value.components.length !== ROLES.length) throw fail();
   value.components.forEach((row, i) => {
     if (!keys(row, ['component', 'state']) || row.component !== ROLES[i] || !STATES.has(row.state)) throw fail();
   });
   if (value.installation_observations_complete !== value.components.every(row => row.state === 'verified')) throw fail();
   if (review) {
     if (value.fresh_execution_checks_required !== true || value.whatsapp_scope_changed !== false
-        || !Array.isArray(value.changes) || value.changes.length !== 3) throw fail();
+        || !Array.isArray(value.changes) || value.changes.length !== ROLES.length) throw fail();
     value.changes.forEach((row, i) => {
       if (!keys(row, ['component', 'action', 'installed_version', 'target_version']) || row.component !== ROLES[i]
           || !['install', 'update', 'verify_existing'].includes(row.action) || !version(row.target_version)
@@ -45,7 +54,7 @@ function validateInspection(value, reviewed, clock) {
     'cloud_acceptance_verified', 'fresh_execution_checks_required'])
       || value.result !== 'installation_inspection' || value.plan_fingerprint !== reviewed.plan_fingerprint
       || !Number.isSafeInteger(value.observed_at) || value.observed_at < 0 || !Number.isFinite(clock)
-      || !(0 <= clock - value.observed_at && clock - value.observed_at <= 30)
+      || !(0 <= clock - value.observed_at && clock - value.observed_at <= MAX_INSPECTION_AGE_SECONDS)
       || value.execution_authorized !== false || value.cloud_acceptance_verified !== false
       || value.fresh_execution_checks_required !== true || !Array.isArray(value.components)
       || value.components.length !== ROLES.length) throw fail();
@@ -71,7 +80,7 @@ function validateStandby(value, reviewed) {
   });
   return JSON.parse(JSON.stringify(value));
 }
-const samePlan = (a, b) => ['plan_fingerprint', 'approval_id', 'starts', 'expires', 'maintenance_enabled'].every(k => a[k] === b[k]);
+export const samePlan = (a, b) => ['plan_fingerprint', 'approval_id', 'starts', 'expires', 'maintenance_enabled'].every(k => a[k] === b[k]);
 function validateBackup(value, reviewed) {
   if (!keys(value,['state','execution_authorized','recovery_verified','restart_requires_review','plan_fingerprint','approval_id'])
       || !['idle','running','verified_copy','cancelled','failed'].includes(value.state)
@@ -80,12 +89,12 @@ function validateBackup(value, reviewed) {
   return {...value};
 }
 
-export function createSetupCoordinator(callWS, { canRead, canWrite, now = () => Date.now() / 1000, timeoutMs = 30000 } = {}) {
+export function createSetupCoordinator(callWS, { canRead, canWrite, now = () => Date.now() / 1000, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
   if (typeof callWS !== 'function' || typeof canRead !== 'function' || typeof canWrite !== 'function'
-      || typeof now !== 'function' || !Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > 30000) throw fail();
+      || typeof now !== 'function' || !Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > REQUEST_TIMEOUT_MS) throw fail();
   let reviewed = null, busy = false, uncertain = false, closed = false;
   async function call(action) {
-    const write = !['review', 'status', 'inspect', 'standby_status', 'backup_status'].includes(action);
+    const write = isSetupWrite(action);
     if (action === 'inspect' && !reviewed) throw fail();
     if (['standby','standby_status'].includes(action) && reviewed?.standby_available !== true) throw fail();
     if (['backup_review','backup_status'].includes(action) && reviewed?.backup_available !== true) throw fail();
@@ -135,8 +144,12 @@ export function createSetupCoordinator(callWS, { canRead, canWrite, now = () => 
       throw fail();
     } finally { clearTimeout(timer); busy = false; }
   }
-  return Object.freeze({ review: () => call('review'), status: () => call('status'), inspect: () => call('inspect'),
-    approve: () => call('approve'), revoke: () => call('revoke'), advance: () => call('advance'),
-    reconcile: () => call('reconcile'), standby: () => call('standby'), standby_status: () => call('standby_status'),
-    backup_review: () => call('backup_review'), backup_status: () => call('backup_status'), close: () => { closed = true; reviewed = null; } });
+  const commands = Object.fromEntries(SETUP_ACTIONS.map(action => [action, () => call(action)]));
+  return Object.freeze({
+    ...commands,
+    close() {
+      closed = true;
+      reviewed = null;
+    },
+  });
 }

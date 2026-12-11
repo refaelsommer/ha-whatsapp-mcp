@@ -30,6 +30,8 @@ The running-image and stopped-container collectors now use the same injected clo
 
 The offline panel, operator and integration builders share one reproducible ZIP writer with sorted entries, fixed timestamps, file modes and exclusive output creation. Frontend packaging and installed-asset verification now calculate the revision from the same module manifest. The panel ZIP produced the same SHA-256 before and after extraction of the writer. The seven builder and six installed-asset tests passed.
 
+The candidate maintenance panel now uses its coordinator's fixed command list, read/write classification and plan identity check. The coordinator owns the request timeout, plan window and inspection freshness limits. All 25 JavaScript tests passed. In a disposable browser fixture, reviewing a plan made one read, enabled approval after checking consent and produced identical before/after captures at 320 and 1280 px in both layout directions. This historical candidate has English labels.
+
 ## Dashboard and worker boundary
 
 `WorkerSessions` owns the dashboard's account health and pairing reads. The startup service provider injects it into the dashboard. Health and QR requests retain the account-bound UID check in `WorkerConnection`, separate timeouts and bounded reads. A dashboard route fixture verifies the credential and worker selection, image content type, upstream failure responses and connection cleanup. The add-on Dockerfile has one explicit list of files for its Python entry point.

@@ -1,4 +1,4 @@
-import { createSetupCoordinator } from './coordinator.mjs';
+import { createSetupCoordinator, isSetupWrite, samePlan, SETUP_ACTIONS } from './coordinator.mjs';
 const LABELS = {'person-a':'Person A','person-b':'Person B',gateway:'Cloud gateway'};
 const TEMPLATE = `<style>
 :host{display:block;margin-top:22px;color:#18343d;font:16px/1.5 system-ui,sans-serif}*{box-sizing:border-box}
@@ -37,7 +37,7 @@ export class MaintenanceReview extends HTMLElement {
   _owner(){return this._canRead()&&this._hass?.user?.is_owner===true;}
   _activeWindow(){const n=Date.now()/1000;return this._plan?.maintenance_enabled===true&&this._plan.starts<=n&&n<this._plan.expires;}
   _allowed(action){
-    if(!this._canRead()||this._busy)return false;
+    if(!SETUP_ACTIONS.includes(action)||!this._canRead()||this._busy)return false;
     if(['review','status'].includes(action))return true;
     if(action==='inspect')return !!this._plan;
     if(action==='backup_status')return !!this._plan&&this._status?.backup_available===true;
@@ -57,7 +57,7 @@ export class MaintenanceReview extends HTMLElement {
     if(!this._allowed(action))return;
     if(!this._client){const generation=this._generation;const callWS=this._hass.callWS.bind(this._hass);
       this._client=createSetupCoordinator(callWS,{canRead:()=>generation===this._generation&&this._canRead(),canWrite:()=>generation===this._generation&&this._owner()&&!this._uncertain});}
-    const generation=this._generation,write=!['review','status','inspect','standby_status','backup_status'].includes(action);
+    const generation=this._generation,write=isSetupWrite(action);
     if(action!=='status'&&action!=='standby_status'&&action!=='backup_status')this._inspection=null;
     if(!['status','inspect','standby_status','backup_status'].includes(action))this._standby=null;
     this._busy=true;this._pendingWrite=write;this._notice='Waiting for the server…';this._render();
@@ -69,7 +69,7 @@ export class MaintenanceReview extends HTMLElement {
       if(action==='inspect'){this._inspection=response;this._notice='Inspection snapshot refreshed.';return;}
       const status=write?response.status:response;
       if(action==='review'){if(this._backup&&(this._backup.plan_fingerprint!==response.plan_fingerprint||this._backup.approval_id!==response.approval_id))this._backup=null;this._plan=response;this._confirmed=false;}
-      else if(this._plan&&['plan_fingerprint','approval_id','starts','expires','maintenance_enabled'].some(k=>this._plan[k]!==status[k])){this._plan=null;this._inspection=null;this._standby=null;this._backup=null;this._confirmed=false;}
+      else if(this._plan&&!samePlan(this._plan,status)){this._plan=null;this._inspection=null;this._standby=null;this._backup=null;this._confirmed=false;}
       this._status=status;
       if(action==='backup_review')this._backup={state:response.result.slice('backup_review_'.length),plan_fingerprint:status.plan_fingerprint,approval_id:status.approval_id};
       this._notice=write?response.result.replaceAll('_',' '):'Server state refreshed. No operation was started by this read.';
@@ -84,9 +84,9 @@ export class MaintenanceReview extends HTMLElement {
   _render(){
     if(!this.isConnected)return;
     if(!this.shadowRoot.firstChild){this.shadowRoot.innerHTML=TEMPLATE;
-      for(const action of ['review','status','inspect','approve','advance','revoke','reconcile','standby','standby_status','backup_review','backup_status'])this.shadowRoot.getElementById(action).addEventListener('click',()=>this._act(action));
+      for(const action of SETUP_ACTIONS)this.shadowRoot.getElementById(action).addEventListener('click',()=>this._act(action));
       this.shadowRoot.getElementById('confirm').addEventListener('change',e=>{this._confirmed=e.target.checked;this._render();});}
-    for(const action of ['review','status','inspect','approve','advance','revoke','reconcile','standby','standby_status','backup_review','backup_status'])this.shadowRoot.getElementById(action).disabled=!this._allowed(action);
+    for(const action of SETUP_ACTIONS)this.shadowRoot.getElementById(action).disabled=!this._allowed(action);
     const current=this._status?.components.find(row=>row.state!=='verified');
     this.shadowRoot.getElementById('advance').textContent=current?.state==='waiting'?'Check operation':current?.state==='verify'?'Verify app':this._status?.installation_observations_complete?'Verify installation':'Run next step';
     const plan=this._plan;this.shadowRoot.getElementById('details').hidden=!plan;

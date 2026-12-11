@@ -48,6 +48,9 @@ def account_health(ref, worker):
 
 
 
+from action_history import ActionHistoryRepository
+
+
 class Dashboard(ThreadingHTTPServer):
     def recovery_reaction(self, account, generation, chat, event_ref, emoji):
         provider = getattr(self.workers,'member_providers',{}).get(account)
@@ -65,6 +68,7 @@ class Dashboard(ThreadingHTTPServer):
     def __init__(self, address, accounts, workers):
         self.catalog = None
         self.accounts = accounts
+        self.action_history = ActionHistoryRepository(accounts)
         self.workers = workers
         self.member_wake_bots = frozenset()
         self.member_review_configured = False
@@ -348,8 +352,9 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             tabs = {'history':'Action history','backups':'Automation backups','invokers':'Authorized Users','reads':'Chat permissions'}
             if tab not in tabs:
                 tab = 'history'
-            navigation = ''.join(f'<a href="?tab={k}" aria-current="{str(k==tab).lower()}">{tr(v)}</a>'
-                                 for k,v in tabs.items())
+            navigation = views.segmented_links(
+                (f'?tab={key}', tr(label), key == tab) for key, label in tabs.items()
+            )
             if tab == 'reads':
                 from chat_permissions import panel as shared_panel
                 body = shared_panel(self.server,tr,self.params.get("view"),"?tab=reads&amp;",self.params.get("q",""))

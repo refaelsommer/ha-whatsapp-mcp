@@ -1,0 +1,23 @@
+# Architecture and maintenance review
+
+## Scope and evidence
+
+The baseline is release 0.0.194 at commit 7c99539. The initial inventory contains 699 tracked files, including 69 entries in the production app directory, 235 in tests, 154 in candidates, 119 in operator scripts, and 50 across the three legacy app directories. Inventory counts do not imply manual review.
+
+## Design decisions
+
+DishApp's Flutter MVVM guide assigns presentation state to view models and persistent entity ownership to repositories. Its contributor guide requires shared controls and a separate network layer. SimplyInfra's mobile guide wires shared services through ServicesProvider, routes network calls through transport services, and treats damaged optional caches as misses. OpenWeb's iOS demo contributor guide groups tuning values by feature, factors independent functions and verifies bug hypotheses before changing behavior.
+
+In this Python app, construct shared services once at startup and pass dependencies to their consumers. Keep HTTP authentication and transport in adapters, SQLite reads and transactions in storage modules, presentation decisions in view models, and HTML in views and controls. Reuse the existing account registry and transcription cache. Add caches only for demonstrated repeated reads with a defined lifetime, invalidation rule and scope. Read grants, leases and journal state from their authoritative sources. Keep protocol field names and intrinsically meaningful numbers readable. Give repeated policy limits, ports and timings names at their owning boundary.
+
+## Review coverage
+
+| Area | Completed in branch | Remaining |
+| --- | --- | --- |
+| Startup and network | Shared account service construction, dashboard and connector listener ports, policy refresh and worker polling intervals; corrected a function-local import that could break transient-error handling | Listener lifecycle and shutdown, worker and transport configurations |
+| Dashboard | Shared segmented navigation and search controls; action-history entry model, repository and searchable view model for both responders | Route handlers, form/confirmation controls, models and view models, render parity in English and Hebrew |
+| Storage and domain services | Initial map of account and signal-list dependencies | SQL ownership, schema upgrades, concurrency, cache boundaries, permission and journal behavior |
+| Workers, candidates, operator scripts, legacy apps, clients | Tracked-file inventory | Review by component; retain historical deployment and rollback contracts |
+| Documentation and tests | This review record and reference-project survey | Review remaining architecture documents, test helpers and CI workflows; record verified behavior by component |
+
+Prefer independently testable changes. Preserve names of public tools, HA ingress routes and durable keys. New production Python modules must be included in the add-on image and tested in CI on both packaged architectures.

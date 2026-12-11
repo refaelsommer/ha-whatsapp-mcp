@@ -3,9 +3,11 @@ import re
 import subprocess
 import time
 
+from runtime_config import SHARED_MCP_PORT
+
 
 class Tunnel:
-    def __init__(self, options, port=18120):
+    def __init__(self, options, port=SHARED_MCP_PORT):
         tunnel_id = options.get('shared_tunnel_id', '')
         key = options.get('shared_tunnel_runtime_key', '')
         bearer = options.get('shared_cloud_token', '')

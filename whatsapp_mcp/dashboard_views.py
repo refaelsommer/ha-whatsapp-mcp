@@ -3,9 +3,10 @@ from contextlib import closing
 from datetime import datetime, timezone
 from accounts import MEMBER_REQUEST_TTL
 from html import escape
+from dashboard_controls import search, segmented_links
 from http.cookies import SimpleCookie, CookieError
 from urllib.parse import parse_qs, urlencode
-import sqlite3
+from action_history import ActionHistoryViewModel
 import json
 
 def event_time(value, tr):
@@ -147,20 +148,9 @@ def controls(path, params, language):
     if route != 'settings':
         prefix = '../' * route.count('/')
         return f'<nav class="dashboard-settings"><a class="open settings-entry" href="{prefix}settings"><svg class="settings-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M19.43 12.98a7.8 7.8 0 0 0 0-1.96l2.11-1.65-2-3.46-2.49 1a7.5 7.5 0 0 0-1.7-.98L15 3.27h-4l-.38 2.66a7.5 7.5 0 0 0-1.69.98l-2.49-1-2 3.46 2.11 1.65a7.8 7.8 0 0 0 0 1.96l-2.11 1.65 2 3.46 2.49-1a7.5 7.5 0 0 0 1.69.98l.38 2.66h4l.35-2.66a7.5 7.5 0 0 0 1.7-.98l2.49 1 2-3.46zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg> {tr("Settings")}</a></nav>'
-    def links(entries):
-        return ''.join(f'<a href="{escape(url, quote=True)}" aria-current="{str(active).lower()}">{text}</a>'
-                       for url, text, active in entries)
-    selector = links([('?' + urlencode(dict(params, lang=code)), label, code == language)
+    selector = segmented_links([('?' + urlencode(dict(params, lang=code)), label, code == language)
                       for code, label in [('en','English'), ('he','עברית')]])
     return f'<nav class="languages segments" aria-label="{tr("Language")}">{selector}</nav>'
-
-
-def search(label, params, tr):
-    q = params.get('q','')
-    hidden = ''.join(f'<input type="hidden" name="{k}" value="{escape(params[k],quote=True)}">'
-                     for k in ('tab','list','view') if k in params)
-    return (f'<form role="search" class="filter" method="get">{hidden}<label>{tr(label)}'
-            f'<input type="search" name="q" maxlength="160" dir="auto" value="{escape(q,quote=True)}"></label></form>')
 
 
 def matches(query, *values):
@@ -168,20 +158,15 @@ def matches(query, *values):
 
 
 def history(server, params, tr):
-    if not getattr(server,'library',None):
-        return '<p>' + tr('Library disabled.') + '</p>'
-    try:
-        with closing(server.accounts.connect()) as db:
-            rows = db.execute("""SELECT h.stamp,h.key,h.state,json_extract(d.definition,'$.name')
-                FROM dashboard_action_history h JOIN dot_automations d USING(key) ORDER BY h.id DESC""").fetchall()
-    except sqlite3.Error:
-        return '<p>' + tr('History unavailable.') + '</p>'
-    items = ''.join(f'<article class="account"><div><strong dir="auto">{escape(name)}</strong>'
-                    f'<span class="ref">{escape(key)}</span></div><span class="state">{escape(tr(state))}</span>'
-                    f'<time dir="ltr">{stamp}</time></article>' for stamp,key,state,name in rows
-                    if matches(params.get('q',''),stamp,key,state,tr(state),name))
+    model = ActionHistoryViewModel.load(server.action_history, bool(getattr(server,'library',None)),
+                                        params.get('q',''), tr)
+    if not model.show_search:
+        return f'<p>{tr(model.message)}</p>'
+    items = ''.join(f'<article class="account"><div><strong dir="auto">{escape(entry.name)}</strong>'
+                    f'<span class="ref">{escape(entry.key)}</span></div><span class="state">{escape(tr(entry.state))}</span>'
+                    f'<time dir="ltr">{escape(str(entry.stamp))}</time></article>' for entry in model.entries)
     return (f'<section class="panel"><h2>{tr("Action history")}</h2><p>{tr("Recent changes to automation action state, newest first.")}</p>'
-            + search('Search actions',params,tr) + (items or '<p>'+tr('No matches.' if rows else 'No recorded actions yet.')+'</p>')+'</section>')
+            + search('Search actions',params,tr) + (items or '<p>'+tr(model.message)+'</p>')+'</section>')
 
 def invocation_people(server, params, tr):
     query = params.get('q','')

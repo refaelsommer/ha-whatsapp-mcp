@@ -433,3 +433,5 @@ Hosted Grok now selects fresh invocations for every current dashboard member gra
 Owner responders can check saved rules with the lightweight `automation_revision` tool. See the [automation library](docs/dot-automation-library.md) for cache validation.
 
 0.0.174 adds optional durable queued owner replies with receipt polling, atomic lease release, compact reads and route activation wakes. See the owner invocation round trips section in the Dot and Grok operating guides.
+
+For implementation boundaries and ongoing review coverage, see the [architecture review](docs/architecture-review.md).

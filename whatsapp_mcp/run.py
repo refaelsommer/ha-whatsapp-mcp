@@ -9,15 +9,13 @@ import signal
 import time
 from threading import Event, Thread
 
-from invoked_approval import InvokedApprovals
-from accounts import Accounts
 from automation_library import AutomationLibrary
 from cloud_listener import CloudServer
 from scoped_endpoint import configured_catalog
 from dashboard import Dashboard
-from signal_lists import SignalLists
-from workers import Workers
-from worker_policy import parse_profiles
+from services_provider import ServicesProvider
+from runtime_config import (DASHBOARD_PORT, SHARED_MCP_PORT, CODEX_MCP_PORT, GROK_MCP_PORT,
+                            POLICY_REFRESH_SECONDS, WORKER_POLL_SECONDS)
 from tunnel import Tunnel
 
 
@@ -61,22 +59,13 @@ def main():
     if options_file.exists():
         options_file.chmod(0o600)
     options = json.loads(options_file.read_text()) if options_file.exists() else {}
-    accounts = Accounts(root / 'registry', reserve_legacy=options.get('reserve_existing_accounts') is True)
-    try:
-        profiles = parse_profiles(options.get('worker_cloud_policies', '{}'))
-    except (ValueError, TypeError, RecursionError):
-        raise SystemExit('Invalid private worker cloud policies') from None
-    lists = SignalLists(accounts, profiles)
-    for ref in lists.base:
-        profiles[ref]['signal'] = lists.signal(ref)
-    workers = Workers(accounts, storage, profiles=profiles)
-    workers.signal_lists = lists
-    workers.approvals = InvokedApprovals(accounts, root, profiles,
-        json.loads(options.get('invocation_approval_records', '{}')))
+    services = ServicesProvider.create(root, storage, options)
+    accounts, profiles = services.accounts, services.profiles
+    workers, lists = services.workers, services.signal_lists
     stop = Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())
-    server = Dashboard(('0.0.0.0', 8100), accounts, workers)
+    server = Dashboard(('0.0.0.0', DASHBOARD_PORT), accounts, workers)
     from chat_permissions import initialize, invocation_write_bindings
     initialize(accounts)
     workers.approvals.write_bindings = {ref: invocation_write_bindings(accounts,ref,profile)
@@ -117,7 +106,7 @@ def main():
             if options.get('shared_tunnel_enabled') is True:
                 tunnel = Tunnel(options)
             server.catalog = catalog
-            cloud = CloudServer(18120, options['shared_cloud_token'], catalog,
+            cloud = CloudServer(SHARED_MCP_PORT, options['shared_cloud_token'], catalog,
                                 json.loads(options.get('requester_credentials','{}')))
         except (KeyError, TypeError, ValueError, OSError):
             server.server_close()
@@ -182,8 +171,8 @@ def main():
             if options.get('codex_tunnel_id') == options.get('shared_tunnel_id'):
                 raise ValueError('Codex requires a separate tunnel identity')
             codex_tunnel = Tunnel(dict(shared_cloud_token=token, shared_tunnel_id=options['codex_tunnel_id'],
-                                       shared_tunnel_runtime_key=options['codex_tunnel_runtime_key']), port=18121)
-        codex_cloud = CloudServer(18121, token, CodexSends(workers, grants))
+                                       shared_tunnel_runtime_key=options['codex_tunnel_runtime_key']), port=CODEX_MCP_PORT)
+        codex_cloud = CloudServer(CODEX_MCP_PORT, token, CodexSends(workers, grants))
         Thread(target=codex_cloud.serve_forever, daemon=True).start()
     discovery = None
     discovery_key = options.get('grok_discovery_token')
@@ -198,7 +187,7 @@ def main():
         from worker_policy import invocation_routes
         responders = {ref:{rules['automation'] for rules in invocation_routes(workers.approvals.profile(ref)).values()}
                       for ref in workers.source_handlers}
-        discovery = CloudServer(18122, discovery_key, DiscoveryCatalog(catalog, responders), host='0.0.0.0')
+        discovery = CloudServer(GROK_MCP_PORT, discovery_key, DiscoveryCatalog(catalog, responders), host='0.0.0.0')
         verifier = root / 'grok-self-trial.sha256'
         runtime_verifier = root / 'grok-runtime.sha256'
         if runtime_verifier.exists():
@@ -209,7 +198,6 @@ def main():
             from grok_trial import GrokTrial, KEY
             from worker_policy import invocation_routes
             profile = workers.approvals.profile('person-a')
-            import subprocess
             import sys
             identity = subprocess.run([sys.executable,'-I',str(Path(__file__).with_name('worker_entry.py').resolve()),'--paired-self'],
                                       cwd=storage/'person-a',user=63000,group=63000,extra_groups=[],
@@ -227,7 +215,7 @@ def main():
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        next_policy_check = time.monotonic() + 5
+        next_policy_check = time.monotonic() + POLICY_REFRESH_SECONDS
         while not stop.is_set():
             if cloud and time.monotonic() >= next_policy_check:
                 try:
@@ -236,13 +224,13 @@ def main():
                     refresh_write_routes(accounts, workers, routes, profiles, catalog, library, lists)
                 except (OSError, sqlite3.Error, ValueError, subprocess.TimeoutExpired):
                     logging.warning("Account policy refresh deferred; retrying")
-                next_policy_check = time.monotonic() + 5
+                next_policy_check = time.monotonic() + POLICY_REFRESH_SECONDS
             if tunnel:
                 tunnel.reconcile()
             if codex_tunnel:
                 codex_tunnel.reconcile()
             workers.reconcile()
-            stop.wait(0.5)
+            stop.wait(WORKER_POLL_SECONDS)
     finally:
         stop.set()
         for monitor in progress_threads:

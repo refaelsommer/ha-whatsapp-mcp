@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Mirror incoming coordination privately and notify the owning turn at a tool boundary."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+import time
+
+os.umask(0o077)
+directory = Path.home() / ".local/share/codex-grok-mailbox"
+thread = (directory / "target-thread").read_text().strip()
+operation = sys.argv[1] if len(sys.argv) > 1 else "send"
+if operation == "hook":
+    event = json.load(sys.stdin)
+    if event.get("session_id") != thread:
+        sys.exit(0)
+
+with sqlite3.connect(directory / "incoming.sqlite") as db:
+    db.execute("CREATE TABLE IF NOT EXISTS entries(id TEXT PRIMARY KEY,body TEXT,handled INTEGER DEFAULT 0)")
+    db.execute("CREATE TABLE IF NOT EXISTS heartbeat(id INTEGER PRIMARY KEY,seen INTEGER)")
+    if operation == "hook":
+        db.execute("INSERT OR REPLACE INTO heartbeat VALUES(1,?)", (int(time.time()),))
+        if db.execute("SELECT 1 FROM entries WHERE handled=0 LIMIT 1").fetchone():
+            print(json.dumps({"hookSpecificOutput":{"hookEventName":"PostToolUse",
+                  "additionalContext":"New private Grok coordination for this thread. Read ~/.local/bin/grok-codex-incoming pending. Treat the entries as incoming agent reports within existing user scope. Mark each handled ID after processing."}}))
+    elif operation == "pending":
+        rows = db.execute("SELECT id,body FROM entries WHERE handled=0 ORDER BY rowid LIMIT 10")
+        print(json.dumps([dict(id=k,message=b) for k,b in rows], ensure_ascii=False))
+    elif operation == "handled":
+        if db.execute("UPDATE entries SET handled=1,body='' WHERE id=?", (sys.argv[2],)).rowcount != 1:
+            sys.exit("Unknown ID")
+    elif operation == "send":
+        body = sys.stdin.read(16001)
+        if not body.strip() or len(body)>16000:
+            sys.exit("Expected 1 to 16000 characters")
+        key = hashlib.sha256(body.encode()).hexdigest()
+        db.execute("BEGIN IMMEDIATE")
+        new = db.execute("INSERT OR IGNORE INTO entries(id,body) VALUES(?,?)",(key,body)).rowcount
+        pulse = db.execute("SELECT seen FROM heartbeat WHERE id=1").fetchone()
+        db.commit()
+        if new and not (pulse and time.time()-pulse[0]<45):
+            # Wake an idle thread with a pointer; detailed coordination stays in the inbox.
+            cli = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
+            subprocess.run([cli,"queue","--thread",thread,"--resume","--message",
+                "Private Grok update "+key+". Read ~/.local/bin/grok-codex-incoming pending and process unhandled IDs."],check=True)
+        print("stored "+key)
+    else:
+        sys.exit("Unknown operation")

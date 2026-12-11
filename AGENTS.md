@@ -54,3 +54,7 @@ When a responder reports a missing capability, compare the live account catalog 
 ## Private handoffs to Grok
 
 Follow [the Mac coordination procedure](docs/grok-bot-install.md#private-coordination-from-the-mac). Use one stable ID per handoff. Use the mailbox and correlated return receipt for normal handoffs, including time-sensitive results. Surface a delayed receipt explicitly. Report queued, received and completed from their respective evidence.
+
+## Dot and Grok capability updates
+
+For each released WhatsApp MCP capability or change to responder behavior, send the same verified contract to Dot and Grok using their private coordination routes. Include release, schema or output fields, relevant scope and failure handling. Ask each to check hosted discovery, update its native instructions and MCP backup where applicable, and report readback revision/digest. Track delivery, configuration and live acceptance separately. Preserve pinned assignments and paused routines. Record platform differences explicitly and relay later support when available.

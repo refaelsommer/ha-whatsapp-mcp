@@ -1427,3 +1427,7 @@ The ingress administrator may cancel one exact pre-dispatch preparation through 
 ### Administrative closure in 0.0.182
 
 Closing an interrupted invocation or resetting a started queue entry sets a terminal reaction on the exact source after the journal transaction commits. A confirmed original dispatch receives ✅. An administratively stopped request with unknown delivery receives ❌. Disabled reactions and unavailable or superseded sources are skipped. Repeating closure does not repeat the reaction.
+
+### Direct responder handoff in 0.0.183
+
+Keep the native direct-reply listener subscribed on both hosts. On each dashboard assignment change, HA announces the effective owner of personal-whatsapp-assistant, the revision and the receiving bot’s active or standby role. Dot receives DOT-HA-ASSIGNMENTS as the first line on Slack; Grok receives direct_replies in the assignment webhook. A wake for an older revision must not change ownership. Check current ownership through automation_assignments when available. Only a verified invocation and successful invocation_start authorize execution. Standby keeps listening for the next switch. Preserve pins and independent native schedules.

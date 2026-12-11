@@ -126,20 +126,25 @@ def notify(accounts,profiles,stop):
     while not stop.is_set():
         try:
             with closing(accounts.connect()) as db:
+                db.execute('BEGIN')
                 pending = db.execute('SELECT bot,revision FROM assignment_wakes WHERE delivered<revision').fetchall()
+                mode = (db.execute('SELECT mode FROM responder WHERE id=1').fetchone() or ('dot',))[0]
+                direct_owner = effective_owner(db,RESPONDER,mode)
             for bot,revision in pending:
                 try:
+                    role = 'active' if bot == direct_owner else 'standby'
+                    assignment = dict(key=RESPONDER,owner=direct_owner,role=role)
                     if bot=='grok':
                         _,url,secret = settings(accounts)
                         if not url:
                             continue
-                        post_webhook(url,secret,dict(kind='automation_assignments_changed',revision=revision))
+                        post_webhook(url,secret,dict(kind='automation_assignments_changed',revision=revision,direct_replies=assignment))
                     else:
                         signal = next((p['signal'] for p in profiles.values() if p.get('signal',{}).get('webhook')
                                        or p.get('signal',{}).get('bot_token')),None)
                         if not signal:
                             continue
-                        post_signal(signal.get('webhook',''),'DOT-HA-ASSIGNMENTS',signal.get('bot_token',''),signal.get('channel',''))
+                        post_signal(signal.get('webhook',''),'DOT-HA-ASSIGNMENTS',signal.get('bot_token',''),signal.get('channel',''), assignment=(revision,direct_owner))
                     with closing(accounts.connect()) as db, db:
                         db.execute('UPDATE assignment_wakes SET delivered=? WHERE bot=? AND delivered<?',(revision,bot,revision))
                 except (OSError,HTTPException,ValueError,RuntimeError,SlackRejected):

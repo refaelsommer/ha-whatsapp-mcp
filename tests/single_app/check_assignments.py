@@ -89,13 +89,15 @@ class Ownership(unittest.TestCase):
         with patch('slack_signal.post_signal') as slack, patch('responder.post_webhook',side_effect=OSError()):
             notify(self.accounts,{'example':{'signal':{'webhook':'fixture'}}},stop)
             self.assertEqual(slack.call_args.args[1],'DOT-HA-ASSIGNMENTS')
+            self.assertEqual(slack.call_args.kwargs['assignment'],(1,'grok'))
         with closing(self.accounts.connect()) as db:
             self.assertEqual(dict(db.execute('SELECT bot,delivered FROM assignment_wakes')),{'dot':1,'grok':0})
         stop.is_set.side_effect = [False,True]
         with patch('slack_signal.post_signal') as slack, patch('responder.post_webhook') as webhook:
             notify(self.accounts,{},stop)
             slack.assert_not_called()
-            self.assertEqual(webhook.call_args.args[2],dict(kind='automation_assignments_changed',revision=1))
+            self.assertEqual(webhook.call_args.args[2],dict(kind='automation_assignments_changed',revision=1,
+                direct_replies=dict(key='personal-whatsapp-assistant',owner='grok',role='active')))
 
 
 if __name__=='__main__':

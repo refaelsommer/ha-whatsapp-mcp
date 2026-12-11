@@ -436,3 +436,5 @@ On December 11 Supervisor reported release 0.0.187 installed and started after C
 Release 0.0.188 was verified installed and started after CI passed. Worker timing under 0.0.187 showed a text send beginning within the same second as the preceding reaction. Owner and member text finish now share a one-second separation on reaction-enabled routes. A genuine phone preview remains the acceptance check. The media transfer retains its separate receipt before final text finish.
 
 The short-text phone preview passed at 1,000, 800, 500, 300 and 100 ms. At 50 ms (0.0.193), the reaction again displaced the reply in the chat list. The owner selected 120 ms for 0.0.194, a 20 ms margin above the lowest observed pass.
+
+On December 11 the owner observed another short-text preview ending with ✅ at 120 ms. Version 0.0.195 raises the HA-managed interval to 200 ms for owner and member text replies. Phone preview verification at 200 ms is pending.

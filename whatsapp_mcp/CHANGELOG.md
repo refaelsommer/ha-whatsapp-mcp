@@ -1,3 +1,7 @@
+## 0.0.195
+
+Wait 200 ms between attempting the ready reaction and dispatching a text reply. The chat preview could still end with ✅ at 120 ms.
+
 ## 0.0.194
 
 Set the ready-reaction delay to 120 ms after the phone preview passed at 100 ms and regressed at 50 ms.

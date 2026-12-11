@@ -47,13 +47,14 @@ Selected paths from the maintenance branch. The HA app packages Python modules d
 │   ├── account_settings_views.py Account settings views
 │   ├── dashboard_controls.py     Shared HTML controls and list cells
 │   ├── automation_schema.py      Portable tool contracts and input validation
+│   ├── member_runtime.py         Member reviewer and executor setup
 │   ├── grok_runtime.py           Production responder adapter
 │   ├── watch_registry.py         Watch alias validation, persistence and restore
 │   ├── http_response.py          Bounded HTTP response reads
 │   ├── accounts.py               Account registry
 │   ├── finish_repository.py      Queued reply storage and recovery
 │   ├── transcript_cache.py       Voice transcript cache
-│   ├── whisper_client.py         Transcription HTTP client
+│   ├── whisper_client.py         Wyoming transcription client
 │   └── workers.py                Account worker supervision
 ├── whatsapp_mcp_gateway/         Legacy gateway
 ├── whatsapp_mcp_refael/          Legacy account app
@@ -383,6 +384,8 @@ At `40f304c` the Go maintenance download and call fixtures passed in the candida
 The maintenance-gate migration, invocation daemon and standby transport fixtures now explicitly close their SQLite connections after committing or rolling back. All 50 tests across those three fixture files passed locally. The saved-plan verifier, SQLite integrity reader, media review, resume reader and standby consent reader already close their databases in cleanup blocks.
 
 ## Verification history
+
+At `8c4e7d8` all 12 Drive delivery tests passed, including premature EOF with otherwise valid metadata. The generated Person A, Person B and gateway candidate directories each imported the Drive adapter and its shared HTTP reader in isolation. The add-on worker suite and both packaged architectures passed. The operator preflight timing change at `beff057` also passed the admin bridge and setup UI workflows. [Drive and add-on packaging](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48824938668) · [Admin bridge](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48824091481) · [Setup UI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48824091682)
 
 At `323e6d7`, the worker suite and both packaged architectures passed the Drive shutdown and listener failure fixtures. At `d05ea14`, both member-model tests rejected truncated approval responses. At `22ada8a`, both tunnel header modes passed the restart schedule checks. The authorized-member and Dot operating guides now distinguish current grant editing, owner and member reactions, receipt confirmation and the chat-lane child-action boundary. [Packaged coordinator checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48821805527) · [Member decision checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48822165327) · [Tunnel checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48822293362)
 

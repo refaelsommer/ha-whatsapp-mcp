@@ -1,3 +1,7 @@
+## 0.0.194
+
+Set the ready-reaction delay to 120 ms after the phone preview passed at 100 ms and regressed at 50 ms.
+
 ## 0.0.193
 
 Reduce the ready-reaction delay to 50 ms after the 100 ms phone preview test passed.

@@ -20,6 +20,10 @@ DishApp's Flutter MVVM guide assigns presentation state to view models and persi
 
 In this Python app, construct shared services once at startup and pass dependencies to their consumers. Keep HTTP authentication and transport in adapters, SQLite reads and transactions in storage modules, presentation decisions in view models, and HTML in views and controls. Reuse the existing account registry and transcription cache. Add caches only for demonstrated repeated reads with a defined lifetime, invalidation rule and scope. Read grants, leases and journal state from their authoritative sources. Keep protocol field names and intrinsically meaningful numbers readable. Give repeated policy limits, ports and timings names at their owning boundary.
 
+## Named-chat discovery and message limits
+
+The named-chat endpoint delegates tool discovery to `named_chat_catalog.py` and worker payload validation to `chat_payloads.py`. Discovery returns independent schema objects so one consumer can annotate its copy without changing the next response. The 4,096-character message limit is shared by named-chat sends, the Codex sender, invocation finish and scheduled posts. A before/after comparison across twenty combinations of account, connector and granted operations produced identical tool names, ordering, schemas and descriptions.
+
 ## Dashboard confirmations and permission changes
 
 Account and backup removal now share a two-stage confirmation view, signed ticket validation and exact-field checks. The existing ticket formats and deadlines are preserved. The account title and generation come from the same registry read. Browser checks followed both flows through their final review without submitting a deletion, covering both languages at 320 and 1280 px. Offline HTTP tests still exercise actual removal with disposable data. The regression fixtures include ambiguous stage fields, malformed deadlines, and a language query on the review link.

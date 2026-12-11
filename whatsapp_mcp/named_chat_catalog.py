@@ -1,0 +1,123 @@
+"""Account-scoped tool discovery and schemas for named chats."""
+from copy import deepcopy
+
+from chat_alias import ALIAS
+from chat_payloads import MAX_MESSAGE_ID_LENGTH, MAX_TEXT_LENGTH
+import read_requests
+
+PERMISSION_REQUEST = 'request_chat_permissions'
+TEXT_SEND = 'send_approved_chat_text'
+CHAT_MEDIA = 'get_approved_chat_media'
+PROFILE_PICTURE = 'get_approved_chat_profile_picture'
+CHAT_WRITE = 'write_approved_chat'
+REACTIONS = 'message_reactions'
+RANK = 'rank_outgoing_chats'
+RANK_SCHEMA = dict(since=dict(type='integer',minimum=0),until=dict(type='integer',minimum=1))
+RESOLVE = 'resolve_chat_by_name'
+STATUS = 'named_chat_read_status'
+
+
+def schema(name, description, required, properties):
+    return dict(name=name, description=description, inputSchema=dict(type='object',
+                additionalProperties=False, required=required, properties=properties))
+
+
+TOOLS = [schema(RESOLVE, 'For this account’s own self-chat use name=SELF and chat_type=contact. Otherwise resolve an exact display name. Set match_mode=smart for typos, reordered names and partial names. A clear match returns alias; needs_confirmation returns up to three choices. Ask the user before using a choice.',
+                ['name'], dict(name=dict(type='string', minLength=1, maxLength=256),
+                               chat_type=dict(type='string', enum=['group','contact']),match_mode=dict(type='string',enum=['exact','smart']))),
+         schema(STATUS, 'Check the current owner-issued read window and limit for a named alias.',
+                ['alias'], dict(alias=dict(type='string', pattern='^'+ALIAS+'$')))]
+
+REQUEST = 'request_named_chat_read'
+READ_FIELDS = dict(alias=dict(type='string',pattern='^'+ALIAS+'$'),
+                    since=dict(type='integer'),until=dict(type='integer'),expires_at=dict(type='integer'),
+                    max_messages=dict(type='integer',minimum=1,maximum=read_requests.MAX_MESSAGES))
+TOOLS.append(schema(REQUEST, 'Request HA owner approval for an exact named alias. Unix seconds in UTC. History spans at most 7 days, access expires within one hour, and at most 20 messages may be returned in total. Pending requests confer no access.',list(READ_FIELDS),READ_FIELDS))
+
+
+def shared_schemas(allowed_tools, writes):
+    shared_tools = []
+    alias_field = dict(type='string', pattern='^'+ALIAS+'$')
+    if 'list_messages' in allowed_tools:
+        shared_tools.append(schema('transcribe_message',
+            'Transcribe one archived WhatsApp Ogg/Opus voice note privately on HA. Supply the verified chat JID '
+            'or CHAT_ alias plus its exact message ID. For a quoted recording use the reply_to ID from '
+            'message_context. Language he, en or auto. Returns transcript text under current chat Read or Write.',
+            ['chat_jid','message_id'],dict(chat_jid=dict(type='string',minLength=1,maxLength=256),
+                message_id=dict(type='string',minLength=1,maxLength=MAX_MESSAGE_ID_LENGTH),language=dict(type='string',enum=['he','en','auto']))))
+        shared_tools[-1]['annotations'] = {'readOnlyHint': True}
+        shared_tools.append(schema(CHAT_MEDIA,
+            'Retrieve one incoming attachment by its verified chat alias and exact message ID under standing Read or Write. '
+            'Returns inline audio for a voice note, image or embedded file. For small recordings up to 64 KiB, '
+            'audio_output=base64 supports clients with a separate audio processor. Retrieval does not transcribe.',
+            ['alias','message_id'], dict(alias=alias_field,message_id=dict(type='string',minLength=1,maxLength=MAX_MESSAGE_ID_LENGTH),
+                                        audio_output=dict(type='string',enum=['native','base64']))))
+        shared_tools[-1]['annotations'] = {'readOnlyHint': True}
+    shared_tools.append(schema(PROFILE_PICTURE, 'Retrieve the visible WhatsApp profile picture for a resolved contact or group under current Read or Write permission. Returns image content when available.',
+        ['alias'], dict(alias=alias_field, preview=dict(type='boolean'))))
+    shared_tools[-1]['annotations'] = {'readOnlyHint': True}
+    shared_tools.append(schema(PERMISSION_REQUEST, 'Request standing owner approval for one resolved chat. Existing approvals are reused.',
+        ['alias','operations'], dict(alias=alias_field,operations=dict(type='array',minItems=1,maxItems=2,uniqueItems=True,
+            items=dict(type='string',enum=["read","write"])))))
+    if writes:
+        shared_tools.append(schema(CHAT_WRITE,'Use one standing Write grant for this chat. Supply operation-specific fields in arguments; HA supplies the destination. Where listed, delete_message takes the exact outgoing message_id and deletes it for everyone. There is no local-only deletion mode.',
+            ['alias','operation','arguments'],dict(alias=alias_field,operation=dict(type='string',enum=sorted(writes)),
+            arguments=dict(type='object', properties={'message_id':dict(type='string'), 'emoji':dict(type='string')}, additionalProperties=True))))
+    if 'send_message' in allowed_tools:
+        shared_tools.append(schema(TEXT_SEND, 'Send text under a standing shared chat grant. Preserve account quote and signature rules.',
+            ['alias','text'], dict(alias=alias_field,text=dict(type='string',minLength=1,maxLength=MAX_TEXT_LENGTH),
+                                 reply_to=dict(type='string',minLength=1,maxLength=MAX_MESSAGE_ID_LENGTH))))
+
+    if 'list_messages' in allowed_tools:
+        entry = schema(REACTIONS,
+            'Read observed emoji and counts on one visible message under standing Read or Write. '
+            'Use the exact account-local chat_jid or CHAT_ alias and message_id. Empty observed_only '
+            'results cannot establish historical absence. Named list_messages includes these counts in bulk.',
+            ['chat_jid','message_id'], dict(chat_jid=dict(type='string'),message_id=dict(type='string',minLength=1,maxLength=MAX_MESSAGE_ID_LENGTH),
+                                            limit=dict(type='integer',minimum=1,maximum=500)))
+        entry['annotations'] = {'readOnlyHint': True}
+        shared_tools.append(entry)
+
+    return shared_tools
+
+
+def discover(endpoint, shared, shared_tools):
+    can_rank = 'list_messages' in endpoint.allowed_tools
+    tools = deepcopy(endpoint.list_tools())
+    if shared and can_rank:
+        tools = [t for t in tools if t['name'] != REACTIONS]
+    for tool in tools:
+        if tool['name'] != 'list_messages':
+            continue
+        tool['description'] = tool.get('description', '') + (
+            ' For a CHAT_ alias use chat_jid and limit; continue a standing read with before_cursor=next_cursor.'
+            ' With standing Read or Write, a CHAT_ alias returns per-message message_id, reactions (emoji and count), reactions_truncated and reaction_coverage. Use the alias path for emoji-marked lists. Empty observed_only is incomplete historical evidence. Named reads return the alias and messages containing Unix timestamp, text, from_me relative to this target account and sender_name when available. since/until bound the observed archive; missing names must not be guessed.')
+        properties = tool.get('inputSchema',{}).get('properties',{})
+        if 'chat_jid' in properties:
+            properties['before_cursor'] = dict(type='string',description='For a standing named-chat read, use the previous next_cursor to fetch older messages.')
+        native = tool.get('outputSchema')
+        if native:
+            named = {'type': 'object', 'additionalProperties': False, 'required': ['alias','messages'],
+                     'properties': {'alias': {'type':'string','pattern':'^'+ALIAS+'$'},
+                                    'since':{'type':'integer'},'until':{'type':'integer'},'next_cursor':{'type':['string','null']},
+                                    'messages': {'type':'array','items': {
+                                        'type':'object','additionalProperties':False,
+                                        'required':['timestamp','text'], 'properties': {
+                                            'from_me':{'type':'boolean'},'sender_name':{'type':'string'},
+                                            'message_id':{'type':'string'}, 'media_type':{'type':'string'}, 'reaction_coverage':{'type':'string','enum':['observed_only','unavailable']},
+                                            'reactions_truncated':{'type':'boolean'},'reactions':{'type':'array','items':{
+                                                'type':'object','required':['emoji','count'],'properties':{
+                                                    'emoji':{'type':'string'},'count':{'type':'integer','minimum':1}}}},
+                                            'timestamp':{'type':'integer'},'text':{'type':'string'}}}}}}
+            # Keep root-relative native references valid when nesting the original schema.
+            root = {key:native.pop(key) for key in ('$schema','$defs','definitions') if key in native}
+            tool['outputSchema'] = {**root, 'type':'object', 'anyOf':[native,named]}
+    if 'list_chats' in endpoint.allowed_tools:
+        tools = [tool for tool in tools if tool['name'] != 'list_chats']
+        tools.append(schema('list_chats', 'List names and IDs of account-local chats within the active archive read grant.',
+                            [], dict(query=dict(type='string', maxLength=256),
+                                     limit=dict(type='integer', minimum=1, maximum=50))))
+    if can_rank:
+        tools.append(schema(RANK,'Rank outgoing messages among chats in the active archive read scope. UTC Unix seconds [since,until). Counts include automated sends. Rows with limited coverage are lower bounds.',list(RANK_SCHEMA),deepcopy(RANK_SCHEMA)))
+    extras = [tool for tool in TOOLS if not shared or tool['name'] != REQUEST]
+    return [*tools, *deepcopy(extras + shared_tools)]

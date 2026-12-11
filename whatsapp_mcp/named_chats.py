@@ -1,12 +1,13 @@
 """Exact-name discovery and separate operator-issued, time-bounded archive reads."""
-import base64
 from contextlib import closing
-from copy import deepcopy
 from datetime import datetime
 import json
 import re
 import subprocess
 import time
+
+import named_chat_catalog as catalog
+from named_chat_catalog import RANK, REQUEST, RESOLVE, STATUS
 
 import archive_client
 import voice_transcription
@@ -14,33 +15,12 @@ import legacy_permissions
 import read_requests
 import chat_permissions
 
+from chat_payloads import MAX_MESSAGE_ID_LENGTH, NATIVE_FIELDS, NATIVE_READS, validate_native_fields
 from chat_alias import ALIAS, alias_for_chat
 from cloud_catalog import AccountEndpoint, all_chats_binding
 
-RANK = 'rank_outgoing_chats'
-RANK_SCHEMA = dict(since=dict(type='integer',minimum=0),until=dict(type='integer',minimum=1))
-RESOLVE = 'resolve_chat_by_name'
-STATUS = 'named_chat_read_status'
 STANDING_PAGE_SIZE = 500
 STANDING_READ_WINDOW_SECONDS = 60
-
-
-def schema(name, description, required, properties):
-    return dict(name=name, description=description, inputSchema=dict(type='object',
-                additionalProperties=False, required=required, properties=properties))
-
-
-TOOLS = [schema(RESOLVE, 'For this account’s own self-chat use name=SELF and chat_type=contact. Otherwise resolve an exact display name. Set match_mode=smart for typos, reordered names and partial names. A clear match returns alias; needs_confirmation returns up to three choices. Ask the user before using a choice.',
-                ['name'], dict(name=dict(type='string', minLength=1, maxLength=256),
-                               chat_type=dict(type='string', enum=['group','contact']),match_mode=dict(type='string',enum=['exact','smart']))),
-         schema(STATUS, 'Check the current owner-issued read window and limit for a named alias.',
-                ['alias'], dict(alias=dict(type='string', pattern='^'+ALIAS+'$')))]
-
-REQUEST = 'request_named_chat_read'
-_read_fields = dict(alias=dict(type='string',pattern='^'+ALIAS+'$'),
-                    since=dict(type='integer'),until=dict(type='integer'),expires_at=dict(type='integer'),
-                    max_messages=dict(type='integer',minimum=1,maximum=read_requests.MAX_MESSAGES))
-TOOLS.append(schema(REQUEST, 'Request HA owner approval for an exact named alias. Unix seconds in UTC. History spans at most 7 days, access expires within one hour, and at most 20 messages may be returned in total. Pending requests confer no access.',list(_read_fields),_read_fields))
 
 
 def result(value, error=False):
@@ -57,63 +37,6 @@ def validate_grants(grants):
                 or not 0 <= grant['since'] <= grant['until'] <= grant['expires_at']
                 or not 1 <= grant['max_messages'] <= read_requests.MAX_MESSAGES):
             raise ValueError('Invalid named read grant')
-
-
-# Fields accepted by the account worker for dashboard-authorized calls. Drive
-# jobs and URL/path media have separate admission and lifetime rules.
-NATIVE_FIELDS = {
-    'send_message': {'text', 'reply_to'},
-    'send_poll': {'question', 'options', 'multiple'},
-    'typing': {'on'},
-    'edit_message': {'message_id', 'text'},
-    'delete_message': {'message_id'},
-    'react': {'message_id', 'emoji'},
-    'send_media': {'kind', 'data', 'mime_type', 'file_name', 'caption'},
-    'group_info': set(),
-    'message_context': {'message_id', 'before', 'after'},
-    'list_messages': {'limit', 'before', 'before_id'},
-}
-NATIVE_READS = {'group_info', 'message_context', 'list_messages'}
-
-
-def validate_native_fields(op, fields):
-    if fields.keys() - NATIVE_FIELDS[op]:
-        raise ValueError('Unexpected chat operation fields')
-    if op == 'send_message' and (not isinstance(fields.get('text'), str)
-            or not fields['text'].strip() or len(fields['text']) > 4096
-            or ('reply_to' in fields and (not isinstance(fields['reply_to'], str)
-                                          or not 1 <= len(fields['reply_to']) <= 128))):
-        raise ValueError('Invalid shared text send')
-    if op == 'send_poll':
-        options = fields.get('options')
-        if (not isinstance(fields.get('question'), str) or not fields['question'].strip()
-                or not isinstance(options, list) or not 2 <= len(options) <= 12
-                or any(not isinstance(item, str) or not item.strip() for item in options)
-                or len(set(options)) != len(options) or type(fields.get('multiple', False)) is not bool):
-            raise ValueError('Invalid poll')
-    if op == 'delete_message' and (not isinstance(fields.get('message_id'), str)
-            or not 1 <= len(fields['message_id'].strip()) <= 128):
-        raise ValueError('An exact outgoing message ID is required')
-    if op == 'react' and (not isinstance(fields.get('message_id'), str)
-            or not 1 <= len(fields['message_id']) <= 128 or not isinstance(fields.get('emoji'), str)
-            or len(fields['emoji']) > 32):
-        raise ValueError('Invalid reaction')
-    if op == 'send_media':
-        data = fields.get('data')
-        if (fields.get('kind') not in ('image', 'audio', 'video', 'document')
-                or not isinstance(data, str) or not 0 < len(data) <= 1024 * 1024
-                or any(not isinstance(value, str) for value in fields.values())):
-            raise ValueError('Invalid inline media')
-        if 'file_name' in fields and (fields['file_name'] in ('', '.', '..')
-                or re.search(r'[/\\\x00-\x1f]', fields['file_name'])):
-            raise ValueError('Invalid inline filename')
-        try:
-            decoded = base64.b64decode(data, validate=True)
-        except ValueError as exc:
-            raise ValueError('Invalid media base64') from exc
-        if fields['kind'] == 'image' and (fields.get('mime_type') not in (None, 'image/jpeg', 'image/png')
-                or not decoded.startswith((b'\xff\xd8\xff', b'\x89PNG\r\n\x1a\n'))):
-            raise ValueError('Expected JPEG or PNG')
 
 
 def bind(endpoint, profile, approvals, workers=None):
@@ -135,13 +58,6 @@ def bind(endpoint, profile, approvals, workers=None):
         return alias_for_chat(profile['token'], ref, generation, jid)
 
     shared = workers is not None and RESOLVE in endpoint.allowed_tools
-    permissions_tool = 'request_chat_permissions'
-    send_tool = 'send_approved_chat_text'
-    shared_tools = []
-    alias_field = dict(type='string', pattern='^'+ALIAS+'$')
-    attachment_tool = 'get_approved_chat_media'
-    picture_tool = 'get_approved_chat_profile_picture'
-    write_tool = 'write_approved_chat'
     # The destination always comes from the approved binding. Other operations
     # (job IDs, account settings, or group administration) have different scopes.
     targets = {op:'recipient' for op in ('send_message','send_poll','send_media','send_contact','send_location','forward_message','drive_begin')}
@@ -149,48 +65,10 @@ def bind(endpoint, profile, approvals, workers=None):
     writes = set(targets).intersection(endpoint.allowed_tools)
     if ref == 'person-a' and 'send_message' in writes:
         writes.update(('react', 'delete_message'))
-    if shared:
-        if 'list_messages' in endpoint.allowed_tools:
-            shared_tools.append(schema('transcribe_message',
-                'Transcribe one archived WhatsApp Ogg/Opus voice note privately on HA. Supply the verified chat JID '
-                'or CHAT_ alias plus its exact message ID. For a quoted recording use the reply_to ID from '
-                'message_context. Language he, en or auto. Returns transcript text under current chat Read or Write.',
-                ['chat_jid','message_id'],dict(chat_jid=dict(type='string',minLength=1,maxLength=256),
-                    message_id=dict(type='string',minLength=1,maxLength=128),language=dict(type='string',enum=['he','en','auto']))))
-            shared_tools[-1]['annotations'] = {'readOnlyHint': True}
-            shared_tools.append(schema(attachment_tool,
-                'Retrieve one incoming attachment by its verified chat alias and exact message ID under standing Read or Write. '
-                'Returns inline audio for a voice note, image or embedded file. For small recordings up to 64 KiB, '
-                'audio_output=base64 supports clients with a separate audio processor. Retrieval does not transcribe.',
-                ['alias','message_id'], dict(alias=alias_field,message_id=dict(type='string',minLength=1,maxLength=128),
-                                            audio_output=dict(type='string',enum=['native','base64']))))
-            shared_tools[-1]['annotations'] = {'readOnlyHint': True}
-        shared_tools.append(schema(picture_tool, 'Retrieve the visible WhatsApp profile picture for a resolved contact or group under current Read or Write permission. Returns image content when available.',
-            ['alias'], dict(alias=alias_field, preview=dict(type='boolean'))))
-        shared_tools[-1]['annotations'] = {'readOnlyHint': True}
-        shared_tools.append(schema(permissions_tool, 'Request standing owner approval for one resolved chat. Existing approvals are reused.',
-            ['alias','operations'], dict(alias=alias_field,operations=dict(type='array',minItems=1,maxItems=2,uniqueItems=True,
-                items=dict(type='string',enum=["read","write"])))))
-        if writes:
-            shared_tools.append(schema(write_tool,'Use one standing Write grant for this chat. Supply operation-specific fields in arguments; HA supplies the destination. Where listed, delete_message takes the exact outgoing message_id and deletes it for everyone. There is no local-only deletion mode.',
-                ['alias','operation','arguments'],dict(alias=alias_field,operation=dict(type='string',enum=sorted(writes)),
-                arguments=dict(type='object', properties={'message_id':dict(type='string'), 'emoji':dict(type='string')}, additionalProperties=True))))
-        if 'send_message' in endpoint.allowed_tools:
-            shared_tools.append(schema(send_tool, 'Send text under a standing shared chat grant. Preserve account quote and signature rules.',
-                ['alias','text'], dict(alias=alias_field,text=dict(type='string',minLength=1,maxLength=4096),
-                                     reply_to=dict(type='string',minLength=1,maxLength=128))))
-
-    reaction_tool = 'message_reactions'
-    dashboard_reactions = shared and 'list_messages' in endpoint.allowed_tools
-    if dashboard_reactions:
-        entry = schema(reaction_tool,
-            'Read observed emoji and counts on one visible message under standing Read or Write. '
-            'Use the exact account-local chat_jid or CHAT_ alias and message_id. Empty observed_only '
-            'results cannot establish historical absence. Named list_messages includes these counts in bulk.',
-            ['chat_jid','message_id'], dict(chat_jid=dict(type='string'),message_id=dict(type='string',minLength=1,maxLength=128),
-                                            limit=dict(type='integer',minimum=1,maximum=500)))
-        entry['annotations'] = {'readOnlyHint': True}
-        shared_tools.append(entry)
+    can_rank = 'list_messages' in endpoint.allowed_tools
+    dashboard_reactions = shared and can_rank
+    shared_tools = catalog.shared_schemas(endpoint.allowed_tools, writes) if shared else []
+    shared_names = frozenset(tool['name'] for tool in shared_tools)
 
     def all_access(db, generation, write=False):
         local_role = chat_permissions.account_role(db,ref,generation) if shared else 'individual'
@@ -230,10 +108,10 @@ def bind(endpoint, profile, approvals, workers=None):
         if not row or chat_alias(generation,row[0]) != alias:
             raise ValueError('Resolve the exact chat first')
         jid,label = row
-        if name in (attachment_tool, picture_tool):
-            if name == attachment_tool:
+        if name in (catalog.CHAT_MEDIA, catalog.PROFILE_PICTURE):
+            if name == catalog.CHAT_MEDIA:
                 mid = args.get('message_id')
-                if (set(args)-{'alias','message_id','audio_output'} or not isinstance(mid,str) or not 1 <= len(mid) <= 128
+                if (set(args)-{'alias','message_id','audio_output'} or not isinstance(mid,str) or not 1 <= len(mid) <= MAX_MESSAGE_ID_LENGTH
                         or args.get('audio_output','native') not in ('native','base64')):
                     raise ValueError('Invalid attachment request')
             elif set(args)-{'alias','preview'} or type(args.get('preview',False)) is not bool:
@@ -245,21 +123,21 @@ def bind(endpoint, profile, approvals, workers=None):
                 if not all_access(db,generation) and not any(chat_permissions.state(db,binding,op)=='approved'
                                                             for op in ('read','write')):
                     return result(dict(error_code='READ_NOT_GRANTED'),True)
-                operation, field = ('get_media','chat_jid') if name == attachment_tool else ('get_profile_picture','jid')
+                operation, field = ('get_media','chat_jid') if name == catalog.CHAT_MEDIA else ('get_profile_picture','jid')
                 if legacy_permissions.blocked(db,ref,generation,operation,field,jid):
                     return result(dict(error_code='READ_NOT_GRANTED'),True)
                 worker = workers.running.get(ref)
                 if worker is None or worker.process.poll() is not None:
                     raise ValueError('Account unavailable')
                 from codex_sends import WorkerTextClient
-                if name == attachment_tool:
+                if name == catalog.CHAT_MEDIA:
                     if not archive(dict(operation='attachment_visible',jid=jid,message_id=mid)):
                         return result(dict(error_code='ATTACHMENT_UNAVAILABLE'),True)
                     client = WorkerTextClient(ref,worker.token).endpoint(ref,{'get_media'})
                     return client.call_tool('get_media',dict(chat_jid=jid,message_id=mid,audio_output=args.get('audio_output','native')))
                 return WorkerTextClient(ref,worker.token).request('tools/call',dict(
                     name='get_profile_picture',arguments=dict(jid=jid,preview=args.get('preview',False))))
-        if name == permissions_tool:
+        if name == catalog.PERMISSION_REQUEST:
             if set(args) != {'alias','operations'}:
                 raise ValueError('Invalid request')
             ops = args['operations']
@@ -279,7 +157,7 @@ def bind(endpoint, profile, approvals, workers=None):
             if any(op in states for op in ('write','send_text')) and jid not in profile.get('send_recipients',[]):
                 response['worker_recipient_status'] = 'NOT_CONFIGURED'
             return result(response)
-        if name == write_tool:
+        if name == catalog.CHAT_WRITE:
             op, fields = args.get('operation'), args.get('arguments')
             if (set(args)!={'alias','operation','arguments'} or not isinstance(op,str) or op not in writes
                     or not isinstance(fields,dict) or any(key != key.lower() for key in fields)
@@ -287,7 +165,7 @@ def bind(endpoint, profile, approvals, workers=None):
                     or ('path' in fields and not (op == 'send_media' and 'data' in fields and fields['path'] == ''))):
                 raise ValueError('Invalid shared write')
             if op == 'send_message':
-                return shared_call(send_tool,dict(fields,alias=alias),generation,('write',))
+                return shared_call(catalog.TEXT_SEND,dict(fields,alias=alias),generation,('write',))
             with workers.lock, closing(accounts.connect()) as db, db:
                 db.execute('BEGIN IMMEDIATE')
                 if (accounts.generation(ref)!=generation or ref in accounts.deleting()
@@ -301,23 +179,19 @@ def bind(endpoint, profile, approvals, workers=None):
                 if op in NATIVE_FIELDS and (op != 'send_media' or 'data' in fields):
                     return standing_worker_call(db, op, jid, generation, fields)
                 return endpoint.call_tool(op,payload)
-        if (set(args)-{'alias','text','reply_to'} or not isinstance(args.get('text'),str)
-                or not args['text'].strip() or len(args['text'])>4096
-                or ('reply_to' in args and (not isinstance(args['reply_to'],str) or not 1<=len(args['reply_to'])<=128))):
-            raise ValueError('Invalid shared text send')
+        fields = {key: value for key, value in args.items() if key != 'alias'}
+        validate_native_fields('send_message', fields)
         with workers.lock, closing(accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
             if (accounts.generation(ref)!=generation or ref in accounts.deleting()
                     or (not all_access(db,generation,True) and not any(chat_permissions.state(db,binding,role)=='approved' for role in text_roles))):
                 raise ValueError('Shared text permission required')
-            fields = {k:v for k,v in args.items() if k!='alias'}
             wide = all_access(db,generation,True)
             if wide or chat_permissions.state(db,binding,'write')=='approved':
                 if ref == 'person-b' and not wide and not (fields.get('reply_to') and fields['text'].startswith('🤖')):
                     raise ValueError('This route requires an AI-identified quoted reply')
                 return standing_worker_call(db, 'send_message', jid, generation, fields)
-            send = {k:v for k,v in args.items() if k!='alias'}
-            send['recipient'] = jid
+            send = {**fields, 'recipient': jid}
             if legacy_permissions.blocked(db, ref, generation, 'send_message', 'recipient', jid):
                 raise ValueError('This account operation was revoked for this chat')
             if jid not in profile.get('send_recipients', []):
@@ -331,13 +205,11 @@ def bind(endpoint, profile, approvals, workers=None):
                 raise ValueError('Account unavailable')
             return WorkerTextClient(ref,worker.token).request('tools/call',dict(name='send_message',arguments=send))
 
-    can_rank = 'list_messages' in endpoint.allowed_tools
-
     def call(name, args):
         if shared and can_rank and name == 'transcribe_message':
             target, mid, language = args.get('chat_jid'), args.get('message_id'), args.get('language','auto')
             if (set(args)-{'chat_jid','message_id','language'} or not isinstance(target,str)
-                    or not isinstance(mid,str) or not 1<=len(mid)<=128 or language not in ('he','en','auto')):
+                    or not isinstance(mid,str) or not 1<=len(mid)<=MAX_MESSAGE_ID_LENGTH or language not in ('he','en','auto')):
                 return result(dict(error_code='INVALID_ARGUMENT'),True)
             with closing(accounts.connect()) as db:
                 if re.fullmatch(ALIAS,target):
@@ -382,20 +254,20 @@ def bind(endpoint, profile, approvals, workers=None):
                 return result(dict(error_code=str(exc)),True)
             error = check_access()
             return result(dict(error_code=error),True) if error else result(dict(value,message_id=mid))
-        if dashboard_reactions and name == reaction_tool:
+        if dashboard_reactions and name == catalog.REACTIONS:
             target, mid, limit = args.get('chat_jid'), args.get('message_id'), args.get('limit',100)
             if (set(args)-{'chat_jid','message_id','limit'} or not isinstance(target,str)
-                    or not isinstance(mid,str) or not 1<=len(mid)<=128 or type(limit) is not int or not 1<=limit<=500):
+                    or not isinstance(mid,str) or not 1<=len(mid)<=MAX_MESSAGE_ID_LENGTH or type(limit) is not int or not 1<=limit<=500):
                 return result(dict(error_code='INVALID_ARGUMENT'),True)
-            if reaction_tool in endpoint.allowed_tools and not re.fullmatch(ALIAS,target):
+            if catalog.REACTIONS in endpoint.allowed_tools and not re.fullmatch(ALIAS,target):
                 # A route can still name an expired pilot that the worker no longer publishes.
                 # Keep canonical calls on a currently published pilot for its configured targets.
                 fixture = profile.get('reaction_fixture', {})
                 pilot_chat = (target in profile.get('reaction_reads', {}).get('chats', [])
                               or (target == fixture.get('chat_jid') and mid == fixture.get('message_id'))
-                              or any(g.get('tool') == reaction_tool and target in g.get('arguments', {}).get('chat_jid', [])
+                              or any(g.get('tool') == catalog.REACTIONS and target in g.get('arguments', {}).get('chat_jid', [])
                                      for g in json.loads(profile['policy']).get('grants', [])))
-                if pilot_chat and any(t['name'] == reaction_tool for t in endpoint.list_tools()):
+                if pilot_chat and any(t['name'] == catalog.REACTIONS for t in endpoint.list_tools()):
                     return endpoint.call_tool(name,args)
             with closing(accounts.connect()) as db, db:
                 db.execute('BEGIN IMMEDIATE')
@@ -411,13 +283,13 @@ def bind(endpoint, profile, approvals, workers=None):
                     alias = chat_alias(bound_generation,jid)
                 binding = (ref,bound_generation,alias)
                 if (not legacy_permissions.CHAT.fullmatch(jid) or alias != chat_alias(bound_generation,jid)
-                        or legacy_permissions.blocked(db,ref,bound_generation,reaction_tool,'chat_jid',jid)
+                        or legacy_permissions.blocked(db,ref,bound_generation,catalog.REACTIONS,'chat_jid',jid)
                         or not (all_access(db,bound_generation) or any(
                             chat_permissions.state(db,binding,op)=='approved' for op in ('read','write')))):
                     return result(dict(error_code='READ_NOT_GRANTED'),True)
-                value = archive(dict(operation=reaction_tool,jid=jid,message_id=mid,limit=limit))
+                value = archive(dict(operation=catalog.REACTIONS,jid=jid,message_id=mid,limit=limit))
                 return result(value,'error_code' in value)
-        if name in {t['name'] for t in shared_tools}:
+        if name in shared_names:
             generation = accounts.generation(ref)
             if not generation or ref in accounts.deleting():
                 raise ValueError('Account unavailable')
@@ -451,7 +323,7 @@ def bind(endpoint, profile, approvals, workers=None):
         if name in (RANK,'list_chats', 'search_contacts'):
             query, limit = args.get('query', ''), args.get('limit', 20)
             if name == RANK:
-                if not can_rank or set(args)!=set(RANK_SCHEMA) or any(type(v) is not int for v in args.values()) or not 0 <= args['since'] < args['until'] <= int(time.time())+1:
+                if not can_rank or set(args)!=set(catalog.RANK_SCHEMA) or any(type(v) is not int for v in args.values()) or not 0 <= args['since'] < args['until'] <= int(time.time())+1:
                     return result(dict(error_code='INVALID_ARGUMENT'),True)
             elif (set(args) - {'query', 'limit'} or not isinstance(query, str) or len(query) > 256
                     or type(limit) is not int or not 1 <= limit <= 50):
@@ -561,8 +433,8 @@ def bind(endpoint, profile, approvals, workers=None):
             return result(dict(error_code='USE_STANDING_PERMISSION',tool='request_chat_permissions',operations=['read']),True)
         if name == REQUEST:
             alias = args.get('alias')
-            if (set(args) != set(_read_fields) or not isinstance(alias,str) or not re.fullmatch(ALIAS,alias)
-                    or any(type(args[k]) is not int for k in _read_fields if k != 'alias')):
+            if (set(args) != set(catalog.READ_FIELDS) or not isinstance(alias,str) or not re.fullmatch(ALIAS,alias)
+                    or any(type(args[k]) is not int for k in catalog.READ_FIELDS if k != 'alias')):
                 return result(dict(error_code='INVALID_ARGUMENT'), True)
             try:
                 return result(read_requests.request(accounts,ref,generation,alias,args))
@@ -583,7 +455,7 @@ def bind(endpoint, profile, approvals, workers=None):
             standing = shared and any(chat_permissions.state(db,(ref,generation,alias),role) == 'approved' for role in ('read','write'))
             broad_read = all_access(db,generation)
             reaction_allowed = bool(dashboard_reactions and row and (standing or broad_read) and not
-                legacy_permissions.blocked(db,ref,generation,reaction_tool,'chat_jid',row[0]))
+                legacy_permissions.blocked(db,ref,generation,catalog.REACTIONS,'chat_jid',row[0]))
         if broad_read or standing:
             standing = standing and not broad_read
             now = int(time.time())
@@ -628,7 +500,7 @@ def bind(endpoint, profile, approvals, workers=None):
                     return result(dict(error_code='READ_NOT_GRANTED'),True)
         if reaction_allowed:
             with closing(accounts.connect()) as db:
-                if legacy_permissions.blocked(db,ref,generation,reaction_tool,'chat_jid',row[0]):
+                if legacy_permissions.blocked(db,ref,generation,catalog.REACTIONS,'chat_jid',row[0]):
                     return result(dict(error_code='READ_NOT_GRANTED'),True)
         if dynamic:
             with closing(accounts.connect()) as db, db:
@@ -640,41 +512,6 @@ def bind(endpoint, profile, approvals, workers=None):
                 read_requests.audit(db,live[0],'read',len(messages))
         return result(dict(alias=alias,messages=messages,since=grant['since'],until=grant['until'],next_cursor=next_cursor))
     def discover():
-        tools = deepcopy(endpoint.list_tools())
-        if dashboard_reactions:
-            tools = [t for t in tools if t['name'] != reaction_tool]
-        for tool in tools:
-            if tool['name'] != 'list_messages':
-                continue
-            tool['description'] = tool.get('description', '') + (
-                ' For a CHAT_ alias use chat_jid and limit; continue a standing read with before_cursor=next_cursor.'
-                ' With standing Read or Write, a CHAT_ alias returns per-message message_id, reactions (emoji and count), reactions_truncated and reaction_coverage. Use the alias path for emoji-marked lists. Empty observed_only is incomplete historical evidence. Named reads return the alias and messages containing Unix timestamp, text, from_me relative to this target account and sender_name when available. since/until bound the observed archive; missing names must not be guessed.')
-            properties = tool.get('inputSchema',{}).get('properties',{})
-            if 'chat_jid' in properties:
-                properties['before_cursor'] = dict(type='string',description='For a standing named-chat read, use the previous next_cursor to fetch older messages.')
-            native = tool.get('outputSchema')
-            if native:
-                named = {'type': 'object', 'additionalProperties': False, 'required': ['alias','messages'],
-                         'properties': {'alias': {'type':'string','pattern':'^'+ALIAS+'$'},
-                                        'since':{'type':'integer'},'until':{'type':'integer'},'next_cursor':{'type':['string','null']},
-                                        'messages': {'type':'array','items': {
-                                            'type':'object','additionalProperties':False,
-                                            'required':['timestamp','text'], 'properties': {
-                                                'from_me':{'type':'boolean'},'sender_name':{'type':'string'},
-                                                'message_id':{'type':'string'}, 'media_type':{'type':'string'}, 'reaction_coverage':{'type':'string','enum':['observed_only','unavailable']},
-                                                'reactions_truncated':{'type':'boolean'},'reactions':{'type':'array','items':{
-                                                    'type':'object','required':['emoji','count'],'properties':{
-                                                        'emoji':{'type':'string'},'count':{'type':'integer','minimum':1}}}},
-                                                'timestamp':{'type':'integer'},'text':{'type':'string'}}}}}}
-                # Keep root-relative native references valid when nesting the original schema.
-                root = {key:native.pop(key) for key in ('$schema','$defs','definitions') if key in native}
-                tool['outputSchema'] = {**root, 'type':'object', 'anyOf':[native,named]}
-        if 'list_chats' in endpoint.allowed_tools:
-            tools = [tool for tool in tools if tool['name'] != 'list_chats']
-            tools.append(schema('list_chats', 'List names and IDs of account-local chats within the active archive read grant.',
-                                [], dict(query=dict(type='string', maxLength=256),
-                                         limit=dict(type='integer', minimum=1, maximum=50))))
-        if can_rank:
-            tools.append(schema(RANK,'Rank outgoing messages among chats in the active archive read scope. UTC Unix seconds [since,until). Counts include automated sends. Rows with limited coverage are lower bounds.',list(RANK_SCHEMA),RANK_SCHEMA))
-        return [*tools, *(tool for tool in TOOLS if not shared or tool['name'] != REQUEST), *shared_tools]
-    return AccountEndpoint(ref, endpoint.allowed_tools | ({RANK} if can_rank else set()) | {t["name"] for t in shared_tools}, discover, call)
+        return catalog.discover(endpoint, shared, shared_tools)
+
+    return AccountEndpoint(ref, endpoint.allowed_tools | ({RANK} if can_rank else set()) | shared_names, discover, call)

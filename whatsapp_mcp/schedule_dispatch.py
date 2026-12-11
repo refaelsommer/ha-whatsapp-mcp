@@ -5,13 +5,14 @@ import json
 import re
 from zoneinfo import ZoneInfo
 
+from chat_payloads import MAX_TEXT_LENGTH
 from automation_library import FENCE, KEY, tool, validate
 from automation_state import digest
 from invocation_provider import InvocationProvider, MESSAGE_ID
 
 NAME = 'scheduled_post_update'
 SCHEMA = tool(NAME, 'Reserve and dispatch one HA-bound scheduled change. Repeated calls return journal status.',
-              {'key':KEY, 'action_key':KEY, **FENCE, 'text':{'type':'string','minLength':1,'maxLength':4096}})
+              {'key':KEY, 'action_key':KEY, **FENCE, 'text':{'type':'string','minLength':1,'maxLength':MAX_TEXT_LENGTH}})
 
 
 def install(db):

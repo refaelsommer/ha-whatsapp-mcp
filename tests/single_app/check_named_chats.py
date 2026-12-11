@@ -17,6 +17,19 @@ from named_chats import bind, RESOLVE, STATUS
 
 
 class NamedChatTest(unittest.TestCase):
+    def test_discovery_returns_independent_schemas(self):
+        with TemporaryDirectory() as directory:
+            accounts = Accounts(Path(directory))
+            ref = accounts.add('Example', 'generation')
+            base = AccountEndpoint(ref, frozenset({RESOLVE, 'list_messages', 'send_message'}), list, None)
+            endpoint = bind(base, {'token':'fixture'}, SimpleNamespace(accounts=accounts), object())
+            first = {tool['name']: tool for tool in endpoint.list_tools()}
+            for name in (RESOLVE, 'write_approved_chat', 'rank_outgoing_chats'):
+                first[name]['inputSchema']['properties'].clear()
+            second = {tool['name']: tool for tool in endpoint.list_tools()}
+            for name, field in [(RESOLVE, 'name'), ('write_approved_chat', 'operation'), ('rank_outgoing_chats', 'since')]:
+                self.assertIn(field, second[name]['inputSchema']['properties'])
+
     def test_archive_process_boundary_for_member_picker(self):
         import subprocess
         from member_picker import archive

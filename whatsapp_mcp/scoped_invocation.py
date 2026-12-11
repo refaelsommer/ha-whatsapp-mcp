@@ -1,4 +1,5 @@
 """Expose compound operations only on explicitly configured native invocation routes."""
+from chat_payloads import MAX_TEXT_LENGTH
 from chat_alias import alias_for_chat
 from invocation_timing import FINISH_STATUS_WAIT_MAX_SECONDS, INVOCATION_WINDOW_SECONDS, ROUTE_ACTIVATION_REWAKE_SECONDS
 from contextlib import closing
@@ -26,7 +27,7 @@ TOOLS = [
     tool(START, 'Verify a fresh owner invocation, reserve its action and begin preparing the reply. A newly accepted owner start returns owner_name, the linked account display name of the invoker. A quote or reaction target may have a different author. Successful starts identify the origin in chat_jid and, when named routing is available, chat_alias. Use them for same-chat requests.',
          {**COMMON, 'epoch': {**FENCE['epoch'], 'description': 'Use 0 when starting without a current lease. HA atomically claims the lease and reserves the source action. An existing executor supplies its current epoch. Use the returned epoch for finish.'}, 'language': {'type':'string','enum':['en','he']}}),
     tool(FINISH, 'Finalize the exact reserved invocation and save its checkpoint. Supply exactly one of text (start with 🤖) or cancel=true.',
-         {**COMMON, 'text': {'type':'string','minLength':2,'maxLength':4096},
+         {**COMMON, 'text': {'type':'string','minLength':2,'maxLength':MAX_TEXT_LENGTH},
           'checkpoint_revision': {**REVISION, 'description':'Use the lane revision from this invocation_start whenever returned. A shared checkpoint revision belongs to a different scope.'}, 'checkpoint': OBJECT}),
 ]
 

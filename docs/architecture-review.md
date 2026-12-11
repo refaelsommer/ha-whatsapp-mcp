@@ -14,6 +14,10 @@ In this Python app, construct shared services once at startup and pass dependenc
 
 The account, bell and responder screens now load member approvals from the same directory repository. One SQLite statement reads a grant and the exact topic, rule and default-policy revisions used to build its row. Previously the approved list reopened the database for each row; a concurrent revoke could remove the grant before its second read and break rendering. Writes still check the current grant and revisions. Fixtures cover both legacy topics and flat rules. Baseline and branch list/popup screenshots were pixel-identical in English and Hebrew at 320 and 1280 px.
 
+## Signal transport and static checks
+
+A static pass over all tracked Python files checked undefined and shadowed names, duplicate keys, illegal control flow and exception-masking returns. Review of a flagged duplicate import in the native signal loop identified two retry-path defects: an empty optional account label produced an invalid marker, and an invalid label could advance a queued wake and stop the publisher. The initial and queued paths now use the same marker formatter; invalid labels skip invocation polling. A disposable-socket regression exercises omitted, invalid and valid labels. Slack HTTP posting is isolated from the durable publisher and account watch registry. This scan supplements the component-by-component review.
+
 ## Review coverage
 
 | Area | Completed in branch | Remaining |

@@ -7,3 +7,6 @@ CHAT_LEASE_SECONDS = 5 * 60
 
 # Expired child bookings move from Queues to bell-only review after one day.
 STALE_QUEUE_DISPLAY_SECONDS = 24 * 60 * 60
+
+# A wake may repeat while the original invocation waits to be claimed.
+QUEUE_REWAKE_SECONDS = 45

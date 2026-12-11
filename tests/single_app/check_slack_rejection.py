@@ -48,6 +48,29 @@ class SlackOutcomeTests(TestCase):
             with self.assertRaises(ValueError):
                 slack_signal.post_signal('', marker, 'xoxb-fixture', 'C123', 'not-an-event-ref')
 
+    def test_queue_wake_obeys_optional_account_label(self):
+        from worker_signals import InvocationSourceSocket
+        for label, expected in [('', 'DOT-WA-INVOKE SELF'), ('invalid label', None),
+                                ('PERSON_A', 'DOT-WA-INVOKE PERSON_A SELF')]:
+            with self.subTest(label=label), TemporaryDirectory() as directory:
+                stop = Event()
+                receiver = Mock(spec=InvocationSourceSocket)
+                receiver.queue_routes = {'chat':'routine'}
+                receiver.accounts = Mock()
+                receiver.ref, receiver.generation = 'person-a', 'fixture'
+                def receive(size):
+                    stop.set()
+                    raise socket.timeout()
+                receiver.recv.side_effect = receive
+                with patch.object(slack_signal, 'post_signal') as post, patch(
+                        'invocation_queue.next_wake', return_value=('1@g.us','a'*32)) as wake:
+                    slack_signal.run('', 'https://hooks.slack.com/services/A/B/C', '', stop,
+                                     extra='{"SELF":"1@g.us"}', event_socket=receiver,
+                                     account_label=label, registry_path=Path(directory)/'registry.json')
+                markers = [call.args[1] for call in post.call_args_list]
+                self.assertEqual(markers, ['DOT-HA-TEST', expected] if expected else ['DOT-HA-TEST'])
+                self.assertEqual(wake.call_count, int(expected is not None))
+
     def test_permanent_rejection(self):
         self.assertIn(([b'INVOKE:1@g.us'], True), self.exercise([slack_signal.SlackRejected()]))
 

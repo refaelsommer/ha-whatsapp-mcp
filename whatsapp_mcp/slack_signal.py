@@ -2,8 +2,6 @@
 import json
 import time
 import urllib.error
-import urllib.parse
-import urllib.request
 import re
 import sqlite3
 import socket
@@ -12,62 +10,26 @@ import secrets
 import tempfile
 from pathlib import Path
 
-class SlackRejected(Exception):
-    """Slack definitively rejected this publisher or destination."""
+from slack_transport import OPENER, SlackRejected, post_signal, valid_webhook
 
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        return None
+MAX_SIGNAL_BATCH = 200
+SOCKET_POLL_SECONDS = 0.5
+QUEUE_POLL_SECONDS = 1
+INVOCATION_POLL_SECONDS = 5
+ACTIVITY_INTERVAL_SECONDS = 60
+ACTIVITY_FAILURE_WAIT_SECONDS = 15
 
-OPENER = urllib.request.build_opener(NoRedirect())
 
-def valid_webhook(url):
-    u = urllib.parse.urlsplit(url)
-    return (u.scheme == "https" and u.netloc == "hooks.slack.com"
-            and re.fullmatch(r"/services/[A-Za-z0-9]+/[A-Za-z0-9]+/[A-Za-z0-9_-]+", u.path)
-            and not u.query and not u.fragment)
+def invocation_marker(account_label, aliases):
+    fields = ['DOT-WA-INVOKE']
+    if account_label:
+        fields.append(account_label)
+    fields.append(','.join(aliases))
+    return ' '.join(fields)
 
-def post_signal(url, text, bot_token="", channel="", event_ref=None, *, assignment_revision=None):
-    if text not in ("DOT-HA-TEST", "DOT-HA-ASSIGNMENTS", "DOT-WA-ACTIVITY","DOT-WA-MEMBER") and not re.fullmatch(r"DOT-WA-(?:ACTIVITY |INVOKE (?:[A-Z][A-Z0-9_-]{0,31} )?)[A-Z][A-Z0-9_-]{0,31}(?:,[A-Z][A-Z0-9_-]{0,31}){0,199}", text):
-        raise ValueError("Signal text not permitted")
-    payload = {"text": text}
-    if assignment_revision is not None:
-        revision = assignment_revision
-        if text != "DOT-HA-ASSIGNMENTS" or type(revision) is not int or revision < 0:
-            raise ValueError("Invalid assignment notice")
-        payload["text"] += f"\nrevision={revision}"
-    if event_ref is not None:
-        if (text != "DOT-WA-MEMBER" and not text.startswith("DOT-WA-INVOKE ")) or not re.fullmatch(r'[a-f0-9]{32}', event_ref):
-            raise ValueError("Invalid invocation reference")
-        payload["text"] = text + "\nevent_ref=" + event_ref
-        payload["blocks"] = [
-            {"type":"section","text":{"type":"plain_text","text":text}},
-            {"type":"context","elements":[{"type":"plain_text","text":"event_ref="+event_ref}]}]
-    if bot_token:
-        if not bot_token.startswith("xoxb-") or not re.fullmatch(r"[CG][A-Z0-9]+", channel):
-            raise ValueError("Invalid bot configuration")
-        req = urllib.request.Request("https://slack.com/api/chat.postMessage",
-            data=json.dumps(dict(payload, channel=channel)).encode(),
-            headers={"Content-Type":"application/json", "Authorization":"Bearer "+bot_token})
-        with OPENER.open(req, timeout=8) as response:
-            result = json.loads(response.read(8192))
-            if result.get("ok") is False and result.get("error") in {
-                    "invalid_auth", "account_inactive", "token_revoked", "channel_not_found",
-                    "not_in_channel", "is_archived", "missing_scope"}:
-                raise SlackRejected()
-            if response.status != 200 or not result.get("ok"):
-                raise RuntimeError("Slack bot rejected signal")
-        return
-    if not valid_webhook(url):
-        raise ValueError("Invalid Slack webhook")
-    req = urllib.request.Request(url, data=json.dumps(payload).encode(),
-                                 headers={"Content-Type": "application/json"})
-    with OPENER.open(req, timeout=8) as response:
-        if response.status != 200 or response.read(32).strip() != b"ok":
-            raise RuntimeError("Slack rejected signal")
 
-def parse_watches(jid, extra, limit=200):
+def parse_watches(jid, extra, limit=MAX_SIGNAL_BATCH):
     watches = {"ORTAL": jid} if jid else {}
     if extra:
         parsed = json.loads(extra)
@@ -218,7 +180,7 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
     last_invocation = -float("inf")
     last_queue_poll = -float("inf")
     last_sent = -float("inf")
-    event_socket.settimeout(0.5)
+    event_socket.settimeout(SOCKET_POLL_SECONDS)
     try:
         signal("DOT-HA-TEST")
         print("Slack signal test accepted", flush=True)
@@ -245,8 +207,8 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
             pass
         except OSError:
             break
-        from worker_signals import InvocationSourceSocket
-        if isinstance(event_socket, InvocationSourceSocket) and time.monotonic() - last_queue_poll >= 1:
+        if (account_label is not None and isinstance(event_socket, InvocationSourceSocket)
+                and time.monotonic() - last_queue_poll >= QUEUE_POLL_SECONDS):
             last_queue_poll = time.monotonic()
             from invocation_queue import next_wake
             for responder in set(event_socket.queue_routes.values()):
@@ -254,21 +216,20 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
                     item = next_wake(event_socket.accounts,responder,event_socket.ref,event_socket.generation)
                     if item:
                         chat, ref = item
-                        publish("DOT-WA-INVOKE " + account_label + " " + registry.register(chat), ref)
+                        publish(invocation_marker(account_label, [registry.register(chat)]), ref)
                 except (ValueError, RuntimeError, OSError, SlackRejected, sqlite3.Error):
                     print("Queued invocation wake pending", flush=True)
-        if dispatcher is not None and time.monotonic() - last_invocation >= 5:
+        if dispatcher is not None and time.monotonic() - last_invocation >= INVOCATION_POLL_SECONDS:
             try:
                 dispatcher.dispatch_once()
             except Exception:
                 print("Durable invocation dispatch pending or requires review", flush=True)
             last_invocation = time.monotonic()
-        if dispatcher is None and invocations and time.monotonic() - last_invocation >= 5:
+        if dispatcher is None and invocations and time.monotonic() - last_invocation >= INVOCATION_POLL_SECONDS:
             try:
-                batch = sorted(invocations)[:200]
+                batch = sorted(invocations)[:MAX_SIGNAL_BATCH]
                 labels = sorted({registry.register(event.decode("ascii")[7:]) for event in batch})
-                marker = "DOT-WA-INVOKE " + ((account_label + " ") if account_label else "") + ",".join(labels)
-                from worker_signals import InvocationSourceSocket
+                marker = invocation_marker(account_label, labels)
                 event_ref = event_socket.reference_for(batch) if isinstance(event_socket, InvocationSourceSocket) else None
                 publish(marker, event_ref)
                 if hasattr(event_socket, 'delivery_result'):
@@ -290,9 +251,9 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
                 uncertain.update(batch)
                 print("Invocation delivery pending: registration or Slack delivery failed", flush=True)
                 last_invocation = time.monotonic()
-        if pending and time.monotonic() - last_sent >= 60:
+        if pending and time.monotonic() - last_sent >= ACTIVITY_INTERVAL_SECONDS:
             try:
-                batch = sorted(pending)[:200]
+                batch = sorted(pending)[:MAX_SIGNAL_BATCH]
                 signal("DOT-WA-ACTIVITY " + ",".join(batch))
                 pending.difference_update(batch)
                 last_sent = time.monotonic()
@@ -302,5 +263,5 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
                     # throttle only this best-effort activity probe.
                     last_sent = time.monotonic()
                 else:
-                    stop.wait(15)
+                    stop.wait(ACTIVITY_FAILURE_WAIT_SECONDS)
     event_socket.close()

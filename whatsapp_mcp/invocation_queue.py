@@ -3,6 +3,8 @@ from contextlib import closing
 import hashlib
 import json
 
+from invocation_timing import QUEUE_REWAKE_SECONDS
+
 
 def install(db):
     db.execute("""CREATE TABLE IF NOT EXISTS invocation_queue (
@@ -228,7 +230,7 @@ def next_wake(accounts, responder, account, generation):
         if use_chat_lanes(db, responder):
             for ref,gen,chat,action,event_ref in chat_heads(db,responder,now):
                 if (ref,gen) == (account,generation):
-                    db.execute('UPDATE invocation_queue SET next_wake=? WHERE action=?',(now+45,action))
+                    db.execute('UPDATE invocation_queue SET next_wake=? WHERE action=?',(now + QUEUE_REWAKE_SECONDS,action))
                     return chat,event_ref
             return None
         row = head(db, responder)
@@ -240,7 +242,7 @@ def next_wake(accounts, responder, account, generation):
             (responder,now,responder)).fetchone():
             return None
         # A crash or lost Slack acknowledgment can repeat a wake, never a reservation.
-        db.execute('UPDATE invocation_queue SET next_wake=? WHERE action=?', (now+45,row[3]))
+        db.execute('UPDATE invocation_queue SET next_wake=? WHERE action=?', (now + QUEUE_REWAKE_SECONDS,row[3]))
         return row[2], row[4]
 
 # Only HA creates hashed sub-action keys inside private per-chat lanes.

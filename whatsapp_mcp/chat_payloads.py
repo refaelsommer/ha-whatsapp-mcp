@@ -1,5 +1,6 @@
 """Field and size contract for account-scoped WhatsApp messages."""
 import base64
+import json
 import re
 
 MAX_TEXT_LENGTH = 4096
@@ -7,6 +8,10 @@ MAX_MESSAGE_ID_LENGTH = 128
 MAX_POLL_OPTIONS = 12
 MAX_REACTION_LENGTH = 32
 MAX_INLINE_BASE64_LENGTH = 1024 * 1024
+
+
+def result(value, error=False):
+    return dict(isError=error, structuredContent=value, content=[dict(type='text', text=json.dumps(value))])
 
 
 # Fields accepted by the account worker for dashboard-authorized calls. Drive

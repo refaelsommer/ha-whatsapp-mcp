@@ -125,7 +125,7 @@ class HostedCatalog(unittest.TestCase):
         library = AutomationLibrary(self.accounts, CHAT)
         with closing(self.accounts.connect()) as db, db:
             db.execute("INSERT INTO responder(id,mode,url,secret) VALUES(1,'grok','','')")
-        workers = SimpleNamespace(lock=RLock(), running=sessions)
+        workers = self.workers = SimpleNamespace(lock=RLock(), running=sessions)
         def archive_call(argv, **kw):
             ref = list(CHAT)[kw['user']-63000]
             return SimpleNamespace(returncode=0,stdout=json.dumps(query(self.archives[ref], json.loads(kw['input']))))
@@ -641,6 +641,50 @@ class HostedCatalog(unittest.TestCase):
                        (ref,ref,'send_poll','recipient',CHAT[ref]))
         with self.assertRaisesRegex(ValueError,'revoked'):
             submit(args)
+
+    def test_media_read_discards_content_if_access_changes_during_worker_read(self):
+        ref = 'person-a'
+        alias = self.invoke('person_a__resolve_chat_by_name', name='Fixture')['alias']
+        chat_permissions.set_account_role(self.accounts, ref, ref, 'read')
+
+        def revoke_during_read(*args):
+            with closing(self.accounts.connect()) as db, db:
+                db.execute('PRAGMA busy_timeout=0')
+                db.execute('BEGIN IMMEDIATE')
+                chat_permissions.store_account_role(db, ref, 'individual')
+            return {'content': [{'type': 'image', 'data': 'fixture-image'}]}
+
+        with patch.object(WorkerTextClient, 'request', side_effect=revoke_during_read) as worker:
+            value = self.runtime.call_tool('person_a__get_approved_chat_profile_picture', {'alias': alias})
+        self.assertEqual(value['structuredContent']['error_code'], 'READ_NOT_GRANTED')
+        self.assertNotIn('fixture-image', str(value))
+        worker.assert_called_once()
+
+    def test_attachment_read_checks_message_and_worker_again_before_returning(self):
+        ref = 'person-a'
+        alias = self.invoke('person_a__resolve_chat_by_name', name='Fixture')['alias']
+        chat_permissions.set_account_role(self.accounts, ref, ref, 'read')
+        args = dict(alias=alias, message_id='source')
+        content = {'content': [{'type': 'image', 'mimeType': 'image/jpeg', 'data': 'fixture-image'}]}
+
+        def delete_source(*_):
+            self.archives[ref].execute('UPDATE messages SET deleted=1 WHERE message_id=?', ('source',))
+            return content
+
+        def replace_worker(*_):
+            self.workers.running[ref] = SimpleNamespace(process=SimpleNamespace(poll=lambda: None), token='new-worker')
+            return content
+
+        with patch.object(WorkerTextClient, 'request', side_effect=delete_source) as worker:
+            value = self.runtime.call_tool('person_a__get_approved_chat_media', args)
+        self.assertEqual(value['structuredContent']['error_code'], 'ATTACHMENT_UNAVAILABLE')
+        self.assertNotIn('fixture-image', str(value))
+        worker.assert_called_once()
+        self.archives[ref].execute('UPDATE messages SET deleted=0 WHERE message_id=?', ('source',))
+        with patch.object(WorkerTextClient, 'request', side_effect=replace_worker) as worker:
+            with self.assertRaisesRegex(ValueError, 'Account unavailable'):
+                self.runtime.call_tool('person_a__get_approved_chat_media', args)
+        worker.assert_called_once()
 
     def test_reaction_read_grants_and_visibility(self):
         from reaction_scope import observation_scope

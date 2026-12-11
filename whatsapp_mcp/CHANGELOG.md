@@ -1,5 +1,7 @@
 ## Unreleased
 
+Chat attachment and profile-picture reads allow permissions to change while the worker responds. An in-flight read verifies the current permission and worker again before returning media.
+
 Account setup rejects conflicting form fields. Chat approval issuance and activation check that the reviewed account is still active when the approval is recorded.
 
 Verify a queued owner reply and its worker lease before dispatch. An unsent job can release its original lease after worker credential rotation. A conflicting receipt or prior dispatch fingerprint keeps the job available for reconciliation.

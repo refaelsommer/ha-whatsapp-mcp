@@ -957,6 +957,8 @@ On the maintenance branch, a receipt request or activation that overlaps account
 
 If the account lacks a provisioned reference or the tool is absent, report the missing prerequisite to the owner once. Do not invent a reference or retry with a different chat.
 
+On the maintenance branch, reading an approved chat attachment or profile picture rechecks access before returning it. A permission change, worker replacement or deleted attachment can make an in-flight read unavailable. Use the reported outcome before sharing media.
+
 An HA administrator can manage invocation names and manually configured watch destinations from the account dashboard. These edits apply on the next app restart. Dot continues to use the alias from the authenticated event and its existing account-specific grants.
 
 When installing a new agent, discover `automation_list` in the shared catalog before creating schedules. Follow the [automation backup, disabled restore and credential recovery procedure](dot-automation-library.md). An existing agent saves each automation it adds or edits. The maintenance branch checks for waiting invocations, active leases and unresolved actions before an operator can delete a backup.

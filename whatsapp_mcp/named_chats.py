@@ -6,6 +6,7 @@ import re
 import subprocess
 import time
 
+from named_chat_media import ApprovedMediaReads
 import named_chat_catalog as catalog
 from named_chat_catalog import RANK, REQUEST, RESOLVE, STATUS
 
@@ -15,16 +16,12 @@ import legacy_permissions
 import read_requests
 import chat_permissions
 
-from chat_payloads import MAX_MESSAGE_ID_LENGTH, NATIVE_FIELDS, NATIVE_READS, validate_native_fields
+from chat_payloads import result, MAX_MESSAGE_ID_LENGTH, NATIVE_FIELDS, NATIVE_READS, validate_native_fields
 from chat_alias import ALIAS, alias_for_chat
 from cloud_catalog import AccountEndpoint, all_chats_binding
 
 STANDING_PAGE_SIZE = 500
 STANDING_READ_WINDOW_SECONDS = 60
-
-
-def result(value, error=False):
-    return dict(isError=error, structuredContent=value, content=[dict(type='text', text=json.dumps(value))])
 
 
 def validate_grants(grants):
@@ -80,6 +77,8 @@ def bind(endpoint, profile, approvals, workers=None):
         row = db.execute("SELECT role FROM account_permissions WHERE source=? AND target=? AND chat_scope='all'",pair[2:]).fetchone()
         return bool(row and (not write or row[0]=='write'))
 
+    media_reads = ApprovedMediaReads(accounts, workers, ref, bound_generation, all_access, archive) if shared else None
+
     def standing_worker_call(db, op, jid, generation, fields):
         field = targets.get(op, 'chat_jid')
         if bound_generation != generation or accounts.generation(ref) != generation or ref in accounts.deleting():
@@ -109,34 +108,7 @@ def bind(endpoint, profile, approvals, workers=None):
             raise ValueError('Resolve the exact chat first')
         jid,label = row
         if name in (catalog.CHAT_MEDIA, catalog.PROFILE_PICTURE):
-            if name == catalog.CHAT_MEDIA:
-                mid = args.get('message_id')
-                if (set(args)-{'alias','message_id','audio_output'} or not isinstance(mid,str) or not 1 <= len(mid) <= MAX_MESSAGE_ID_LENGTH
-                        or args.get('audio_output','native') not in ('native','base64')):
-                    raise ValueError('Invalid attachment request')
-            elif set(args)-{'alias','preview'} or type(args.get('preview',False)) is not bool:
-                raise ValueError('Invalid profile picture request')
-            with workers.lock, closing(accounts.connect()) as db, db:
-                db.execute('BEGIN IMMEDIATE')
-                if bound_generation!=generation or accounts.generation(ref)!=generation or ref in accounts.deleting():
-                    raise ValueError('Account unavailable')
-                if not all_access(db,generation) and not any(chat_permissions.state(db,binding,op)=='approved'
-                                                            for op in ('read','write')):
-                    return result(dict(error_code='READ_NOT_GRANTED'),True)
-                operation, field = ('get_media','chat_jid') if name == catalog.CHAT_MEDIA else ('get_profile_picture','jid')
-                if legacy_permissions.blocked(db,ref,generation,operation,field,jid):
-                    return result(dict(error_code='READ_NOT_GRANTED'),True)
-                worker = workers.running.get(ref)
-                if worker is None or worker.process.poll() is not None:
-                    raise ValueError('Account unavailable')
-                from codex_sends import WorkerTextClient
-                if name == catalog.CHAT_MEDIA:
-                    if not archive(dict(operation='attachment_visible',jid=jid,message_id=mid)):
-                        return result(dict(error_code='ATTACHMENT_UNAVAILABLE'),True)
-                    client = WorkerTextClient(ref,worker.token).endpoint(ref,{'get_media'})
-                    return client.call_tool('get_media',dict(chat_jid=jid,message_id=mid,audio_output=args.get('audio_output','native')))
-                return WorkerTextClient(ref,worker.token).request('tools/call',dict(
-                    name='get_profile_picture',arguments=dict(jid=jid,preview=args.get('preview',False))))
+            return media_reads.read(name, args, binding, jid)
         if name == catalog.PERMISSION_REQUEST:
             if set(args) != {'alias','operations'}:
                 raise ValueError('Invalid request')

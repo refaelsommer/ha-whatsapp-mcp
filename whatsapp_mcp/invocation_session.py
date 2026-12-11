@@ -146,7 +146,7 @@ class InvocationSession:
             with closing(self.library.accounts.connect()) as db, db:
                 if not db.execute("UPDATE invocation_delivery SET state='preparing' WHERE action=? AND state='starting'", (action,)).rowcount:
                     raise ValueError("Invocation was closed during start")
-            source = {field:verified[field] for field in ('source_text','source_group_name','trigger_kind','target_message','reply_to') if field in verified}
+            source = {field:verified[field] for field in ('owner_name','source_text','source_group_name','trigger_kind','target_message','reply_to') if field in verified}
             from cloud_catalog import requesting_only
             if runtime != key or not requesting_only.get():
                 source.update(checkpoint=result['checkpoint'], checkpoint_revision=result['checkpoint_revision'])

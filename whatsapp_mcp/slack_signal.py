@@ -199,7 +199,7 @@ def run(token, url, jid, stop, bot_token="", channel="", extra="", event_socket=
             return post_signal(url, text, bot_token, channel, event_ref)
         if routing:
             import responder
-            return responder.publish(*routing,text,event_ref,slack)
+            return responder.publish(*routing,text,event_ref,slack,generation=getattr(event_socket,'generation',None))
         return slack()
     dispatcher = None
     if invocation_factory is not None:

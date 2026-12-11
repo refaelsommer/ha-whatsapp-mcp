@@ -23,7 +23,7 @@ START, FINISH = 'invocation_start', 'invocation_finish'
 ID = {'type':'string','minLength':1,'maxLength':128}
 COMMON = {'chat_jid': ID, 'message_id': ID, **FENCE}
 TOOLS = [
-    tool(START, 'Verify a fresh owner invocation, reserve its action and begin preparing the reply. Successful starts identify the origin in chat_jid and, when named routing is available, chat_alias. Use them for same-chat requests.',
+    tool(START, 'Verify a fresh owner invocation, reserve its action and begin preparing the reply. A newly accepted owner start returns owner_name, the linked account display name of the invoker. A quote or reaction target may have a different author. Successful starts identify the origin in chat_jid and, when named routing is available, chat_alias. Use them for same-chat requests.',
          {**COMMON, 'epoch': {**FENCE['epoch'], 'description': 'Use 0 when starting without a current lease. HA atomically claims the lease and reserves the source action. An existing executor supplies its current epoch. Use the returned epoch for finish.'}, 'language': {'type':'string','enum':['en','he']}}),
     tool(FINISH, 'Finalize the exact reserved invocation and save its checkpoint. Supply exactly one of text (start with 🤖) or cancel=true.',
          {**COMMON, 'text': {'type':'string','minLength':2,'maxLength':4096},
@@ -119,7 +119,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
 
     def source_verifier(chat, mid, event_ref=None, *, owner_context=False):
         with closing(approvals.accounts.connect()) as db:
-            event = db.execute("SELECT kind,source_time,unixepoch(source_time) FROM invocation_sources "
+            event = db.execute("SELECT kind,source_time,unixepoch(source_time),accounts.name FROM invocation_sources "
                                "JOIN accounts ON accounts.ref=account AND accounts.request_key=generation "
                                "WHERE account=? AND generation=? AND chat=? AND message_id=? "
                                f"AND observed BETWEEN unixepoch()-{INVOCATION_WINDOW_SECONDS} AND unixepoch() "
@@ -147,6 +147,8 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                     with closing(approvals.accounts.connect()) as db:
                         request['include_group_name'] = account_role(db,ref,generation) in ('read','write')
             verified = archive_query(request)
+            if owner_context and verified.get('verified'):
+                verified['owner_name'] = event[3]
             if owner_context and include_trial_source.get() and verified.get('verified') and not response.get('isError'):
                 data = response.get('structuredContent') or {}
                 rows = data.get('messages') or []

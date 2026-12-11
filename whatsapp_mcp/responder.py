@@ -97,13 +97,17 @@ def invocation_payload(account, marker, event_ref, caller_kind):
     return payload
 
 
-def publish(accounts, ref, marker, event_ref, slack):
+def publish(accounts, ref, marker, event_ref, slack, *, generation=None):
     from assignments import effective_owner, RESPONDER
     with closing(accounts.connect()) as db:
         db.execute('BEGIN')
         mode,url,secret = db.execute('SELECT mode,url,secret FROM responder WHERE id=1').fetchone() or ('dot','','')
+        owner = None
         if marker.startswith('DOT-WA-INVOKE '):
             mode = effective_owner(db,RESPONDER,mode)
+            if mode == 'grok' and event_ref and generation:
+                owner = db.execute('SELECT name FROM accounts WHERE ref=? AND request_key=? '
+                                   'AND ref NOT IN (SELECT ref FROM deleting)',(ref,generation)).fetchone()
         elif marker.startswith('DOT-WA-ACTIVITY'):
             mode = effective_owner(db,'whatsapp-live-events',mode)
     if mode == 'dot':
@@ -111,6 +115,8 @@ def publish(accounts, ref, marker, event_ref, slack):
     payload = {'account_ref':ref,'marker':marker,'kind':'whatsapp_signal'}
     if marker.startswith('DOT-WA-INVOKE '):
         payload = invocation_payload(ref,marker,event_ref,'owner')
+        if owner:
+            payload['owner_name'] = owner[0]
     post_webhook(url,secret,payload)
 
 

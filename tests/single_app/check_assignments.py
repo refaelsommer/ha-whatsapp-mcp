@@ -121,6 +121,10 @@ class Ownership(unittest.TestCase):
             select(self.accounts,RESPONDER,'default','2')
             publish(self.accounts,self.ref,'DOT-WA-INVOKE PERSONAL_A SELF','example',slack)
             self.assertEqual(hook.call_args.args[2]['kind'],'whatsapp_invocation')
+            for generation, expected in [('example-generation','Example'),('retired',None)]:
+                publish(self.accounts,self.ref,'DOT-WA-INVOKE PERSONAL_A SELF','example',slack,generation=generation)
+                self.assertEqual(hook.call_args.args[2].get('owner_name'),expected)
+
 
     def test_notice_delivery_retains_failed_destination(self):
         from unittest.mock import Mock, patch

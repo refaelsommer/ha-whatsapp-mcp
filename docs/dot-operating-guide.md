@@ -1440,6 +1440,6 @@ An administrator can request another wake for the oldest waiting invocation from
 
 ### Addressing the invoker in a group
 
-Use the trusted owner invocation and its account to address the requester directly, including when no sender display name is present. Carry the requester’s role and intent into any authorized handoff. A group title describes the destination. A quote or reaction target can have a different author. For a member invocation, use the verified member identity and current member rules.
+In 0.0.186 a newly accepted owner invocation returns `owner_name`, the display name configured for the linked HA account. Grok also receives it on account-bound owner webhooks with an event reference. Dot reads it from `invocation_start` after its Slack wake. Use it to address the owner directly. If it is missing on an older response, use the second person. Treat the name as display text; authorization comes from the verified invocation. Carry the requester’s role and intent into any authorized handoff. A group title describes the destination. A quote or reaction target can have a different author. For a member invocation, use the verified member identity and current member rules.
 
 For a question about an earlier transfer code, check permitted history in the originating group, the relevant replies, and any available authorized usage records. Report the last confirmed status when coverage is incomplete. A saved code can have been used or expired since it was saved. Keep the code out of status replies and logs.

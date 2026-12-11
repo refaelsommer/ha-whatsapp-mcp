@@ -12,6 +12,7 @@ import threading
 import time
 
 from cloud_maintenance_gate import MaintenanceError, MaintenanceGate
+from cloud_maintenance_protocol import CONTROL_SOCKET_NAME
 from cloud_maintenance_rpc import MaintenanceSocket, ParticipantRPC
 
 
@@ -50,7 +51,7 @@ def _configuration(endpoints, *, lifecycle_only=False):
                 tokens.add(token)
                 participants[component + '_' + role] = entry
             directories.add(path)
-            result.append((component, path / 'controller.sock', participants))
+            result.append((component, path / CONTROL_SOCKET_NAME, participants))
         except Exception:
             raise MaintenanceError('Invalid controller endpoint configuration') from None
     return result

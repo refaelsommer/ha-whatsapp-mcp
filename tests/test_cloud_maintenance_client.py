@@ -84,7 +84,8 @@ class MaintenanceClientTests(unittest.TestCase):
         self.assertEqual(self.gate.status()['active'],1)
 
     def test_invalid_configuration_and_arguments(self):
-        for path,token,timeout in [('relative','w'*32,1),(self.path,'short',1),(self.path,'w'*32,3),(self.path,'w'*32,float('nan'))]:
+        for path,token,timeout in [('relative','w'*32,1),(self.path,'short',1),(self.path,'w'*32,3),
+                                   (self.path,'w'*32,float('nan')), (self.path,'w'*32,10**500)]:
             with self.assertRaises(MaintenanceError):MaintenanceClient(path,token,timeout)
         with self.assertRaises(MaintenanceError):self.client.admit('../x','provider')
         with self.assertRaises(MaintenanceError):self.client.finish('x',unknown=1)

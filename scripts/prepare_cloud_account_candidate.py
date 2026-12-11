@@ -15,6 +15,7 @@ OBSERVATION_SCRIPTS = (
     'cloud_consent_callback.py',
     'cloud_consent_policy.py',
     'cloud_maintenance_gate.py',
+    'cloud_maintenance_protocol.py',
     'cloud_maintenance_client.py',
     'cloud_maintenance_config.py',
     'cloud_maintenance_rpc.py',

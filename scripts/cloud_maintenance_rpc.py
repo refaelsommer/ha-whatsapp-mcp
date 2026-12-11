@@ -11,7 +11,6 @@ import http.server
 import json
 import os
 from pathlib import Path
-import re
 import socket
 import socketserver
 import stat
@@ -19,6 +18,9 @@ import threading
 
 from cloud_protocol_json import decode_protocol_json
 from cloud_maintenance_gate import MaintenanceError, MaintenanceGate, _id
+from cloud_maintenance_protocol import (
+    MAX_BODY_BYTES, PARTICIPANT_ROUTE, REQUEST_DEADLINE_SECONDS, valid_participant_token,
+)
 
 
 class ParticipantRPC:
@@ -29,7 +31,7 @@ class ParticipantRPC:
             _id(name)
             if type(entry) is not dict or set(entry)!={'token','kinds'}:raise MaintenanceError('Invalid maintenance participants')
             token,kinds=entry['token'],entry['kinds']
-            if (type(token) is not str or re.fullmatch(r'[\x21-\x7e]{32,256}',token) is None
+            if (not valid_participant_token(token)
                     or token in tokens or type(kinds) not in (tuple,list) or not kinds
                     or any(type(k) is not str or k not in MaintenanceGate.KINDS for k in kinds)
                     or len(set(kinds))!=len(kinds)):
@@ -38,7 +40,8 @@ class ParticipantRPC:
         self._participants=tuple(configured);self.gate=gate
 
     def call(self,token,value):
-        if type(token) is not str or re.fullmatch(r'[\x21-\x7e]{32,256}',token) is None:raise MaintenanceError('Maintenance request denied')
+        if not valid_participant_token(token):
+            raise MaintenanceError('Maintenance request denied')
         matches=[(name,kinds) for name,secret,kinds in self._participants if hmac.compare_digest(secret,token.encode('ascii'))]
         if len(matches)!=1:raise MaintenanceError('Maintenance request denied')
         actor,kinds=matches[0]
@@ -67,11 +70,13 @@ class _Server(socketserver.UnixStreamServer):
 class _Handler(http.server.BaseHTTPRequestHandler):
     protocol_version='HTTP/1.0'
     def __init__(self,request,*args):
-        request.settimeout(2)
+        request.settimeout(REQUEST_DEADLINE_SECONDS)
         def abort():
             try:request.shutdown(socket.SHUT_RDWR)
             except OSError:pass
-        timer=threading.Timer(2,abort);timer.daemon=True;timer.start()
+        timer = threading.Timer(REQUEST_DEADLINE_SECONDS, abort)
+        timer.daemon = True
+        timer.start()
         try:super().__init__(request,*args)
         finally:timer.cancel()
     def log_message(self,*args):pass
@@ -84,9 +89,12 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                     or self.headers.get('Content-Type')!='application/json'):
                 return self.respond(400,{'error':'Maintenance request denied'})
             size=int(lengths[0])
-            if not 0<size<=4096:return self.respond(413,{'error':'Maintenance request denied'})
+            if not 0 < size <= MAX_BODY_BYTES:
+                return self.respond(413, {'error': 'Maintenance request denied'})
             raw=self.rfile.read(size)
-            if len(raw)!=size or self.path!='/participant' or len(auth)!=1 or not auth[0].startswith('Bearer '):raise ValueError()
+            if (len(raw) != size or self.path != PARTICIPANT_ROUTE or len(auth) != 1
+                    or not auth[0].startswith('Bearer ')):
+                raise ValueError()
             value=decode_protocol_json(raw)
             result=self.server.rpc.call(auth[0][7:],value)
             self.respond(200,{'result':result})

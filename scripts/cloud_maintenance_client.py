@@ -5,10 +5,8 @@ success is required before dispatch; an exception can follow a committed ticket.
 """
 import http.client
 import json
-import math
 import os
 from pathlib import Path
-import re
 import socket
 import stat
 import threading
@@ -16,16 +14,20 @@ import time
 
 from cloud_protocol_json import decode_protocol_json
 from cloud_maintenance_gate import MaintenanceError, MaintenanceGate, _id
+from cloud_maintenance_protocol import (
+    CLIENT_TIMEOUT_SECONDS, MAX_BODY_BYTES, PARTICIPANT_ROUTE, REQUEST_DEADLINE_SECONDS,
+    valid_participant_token,
+)
 
 
 class MaintenanceClient:
-    def __init__(self,path,token,timeout=1.5):
+    def __init__(self,path,token,timeout=CLIENT_TIMEOUT_SECONDS):
         if type(path) is not str and not isinstance(path,Path):
             raise MaintenanceError('Invalid maintenance client configuration')
         path=Path(path)
         if (not path.is_absolute() or '..' in path.parts
-                or type(token) is not str or re.fullmatch(r'[\x21-\x7e]{32,256}',token) is None
-                or type(timeout) not in (int,float) or not math.isfinite(timeout) or not 0<timeout<=2):
+                or not valid_participant_token(token)
+                or type(timeout) not in (int,float) or not 0 < timeout <= REQUEST_DEADLINE_SECONDS):
             raise MaintenanceError('Invalid maintenance client configuration')
         self._path,self._token,self._timeout=path,token,timeout
 
@@ -57,16 +59,16 @@ class MaintenanceClient:
             conn=http.client.HTTPConnection('maintenance.invalid',timeout=self._timeout)
             conn.sock=sock  # Only this already-connected Unix socket; no TCP/DNS.
             body=json.dumps(value,separators=(',',':')).encode()
-            conn.request('POST','/participant',body,{'Authorization':'Bearer '+self._token,'Content-Type':'application/json','Accept':'application/json'})
+            conn.request('POST',PARTICIPANT_ROUTE,body,{'Authorization':'Bearer '+self._token,'Content-Type':'application/json','Accept':'application/json'})
             response=conn.getresponse()
             headers=response.getheaders()
             def values(name):return [v for k,v in headers if k.lower()==name]
             lengths=values('content-length')
             if (response.status!=200 or len(lengths)!=1 or not lengths[0].isascii() or not lengths[0].isdecimal()
-                    or not 0<int(lengths[0])<=4096 or values('transfer-encoding')
+                    or not 0 < int(lengths[0]) <= MAX_BODY_BYTES or values('transfer-encoding')
                     or values('content-type')!=['application/json']
                     or values('content-encoding') not in ([],['identity'])):raise ValueError()
-            raw=response.read(4097)
+            raw=response.read(MAX_BODY_BYTES + 1)
             if len(raw)!=int(lengths[0]) or time.monotonic()>=deadline:raise ValueError()
             result=decode_protocol_json(raw)
             if (type(result) is not dict or set(result)!={'result'} or type(result['result']) is not dict

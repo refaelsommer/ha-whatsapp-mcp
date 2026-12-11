@@ -200,6 +200,8 @@ Twelve lifecycle tests passed locally for this change at `0a97184`. The [Linux w
 
 The dashboard's health and pairing reads, Drive cancellation and scoped MCP transport share bounded HTTP body validation. A complete-looking health token or cancellation JSON could previously fit in a truncated body and be reported as success. The ingress and admin listener fixtures check the declared length before reporting success. A short pairing image receives an upstream-error response. Complete replies with or without a declared length remain supported.
 
+The [worker and packaging checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/48815025759) passed at `da70f79`.
+
 Previously, if the media coordinator exited while its native account worker stayed alive, each supervisor poll sent the worker another termination signal. A worker ignoring that signal could keep a broken media pipeline alive indefinitely. The supervisor now gives that process the normal shutdown interval and then kills it if needed. Other accounts continue polling during the interval. A two-account regression verifies one termination signal, escalation, entry into normal restart backoff and continued operation of the healthy peer. Tunnel and media shutdown share the bounded wait/reap helper; the existing media drain and policy reload timeouts are named separately.
 
 The coordinator's ten-second startup deadline now covers delivery of its private configuration and receipt of the complete readiness line. Two child-process fixtures demonstrated that a stalled configuration reader or a partial readiness line could hold the supervisor past that deadline. Startup uses an anonymous socket pair and closes its write direction once the profile has been sent. A timeout kills and reaps the child. Configuration stays on the child's standard input.
@@ -237,6 +239,10 @@ A second consumer can encounter a reply in `processing` while the first is prepa
 The finish repository owns the queued payload, worker lease and receipt transactions. The outbox worker owns the account lock, dispatch and bounded status wait. A queued job carries the SHA-256 of its payload and the digest of its worker lease holder. Recovery verifies both before it calls the account. A pre-dispatch failure releases only that job’s matching holder and epoch. Legacy jobs lack the stored holder digest and verify against the original credential and current lease; if that credential also changed, the old lease expires normally. Offline hosted-tool checks cover credential rotation, a successor lease, changed reply text, a recorded dispatch fingerprint and conflicting worker/journal receipts. An idle worker can poll while another connection owns the registry write lock.
 
 ## Operator consent journal
+
+The Python maintenance client and server use `cloud_maintenance_protocol.py` for the participant route, deadlines, body limit and token format. The configuration loader and controller use the same socket name. The candidate builder includes the module in the isolated account package. Oversized integer timeouts now raise the same configuration error as other invalid timeouts.
+
+Both generated account packages imported the client, controller, loader and RPC server in isolated Python processes. Local discovery ran 90 maintenance tests and 62 operator tests, with 8 and 9 platform skips respectively. All seven provisioning tests passed.
 
 Standby and resume now use one read-only journal adapter for file identity, kernel owner-lock checks, bounded SQLite snapshots and final deadline verification. Each reader still checks its own exact request, approval and permitted rollout steps. A parent handoff verifies that the replacement reader belongs to the same account, approval and private journal. The operator ZIP includes the adapter through its dependency manifest.
 

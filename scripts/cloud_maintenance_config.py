@@ -5,12 +5,12 @@ is always controller.sock in that same directory; JSON cannot select a URL/path.
 """
 import os
 from pathlib import Path
-import re
 import stat
 
 from cloud_protocol_json import decode_protocol_json
 from cloud_maintenance_client import MaintenanceClient
 from cloud_maintenance_gate import MaintenanceError, _id
+from cloud_maintenance_protocol import CONTROL_SOCKET_NAME, valid_participant_token
 
 ROLES = frozenset(('upload', 'provider', 'reconciliation', 'original', 'download', 'invocation'))
 
@@ -43,7 +43,7 @@ def _load_tokens(directory, account, roles):
                 or value['account'] != account or type(value['participants']) is not dict
                 or set(value['participants']) != set(roles)): raise ValueError()
         tokens = list(value['participants'].values())
-        if (any(type(token) is not str or re.fullmatch(r'[\x21-\x7e]{32,256}', token) is None for token in tokens)
+        if (any(not valid_participant_token(token) for token in tokens)
                 or len(set(tokens)) != len(tokens)): raise ValueError()
         return value['participants']
     except (OSError, ValueError, TypeError, KeyError, RecursionError):
@@ -55,4 +55,4 @@ def _load_tokens(directory, account, roles):
 
 def load_participants(directory, account, roles):
     tokens = _load_tokens(directory, account, roles)
-    return {role: MaintenanceClient(Path(directory)/'controller.sock', tokens[role]) for role in roles}
+    return {role: MaintenanceClient(Path(directory) / CONTROL_SOCKET_NAME, tokens[role]) for role in roles}

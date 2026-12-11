@@ -4,6 +4,7 @@ from contextvars import ContextVar
 import json
 
 caller = ContextVar('whatsapp_responder', default='dot')
+RESPONDERS = ('dot', 'grok')
 ASSIGNMENT_POLL_SECONDS = 15
 ASSIGNMENT_REMINDER_SECONDS = 5 * 60
 PREFIX = 'grok-routine-'
@@ -20,7 +21,7 @@ def install(db):
     db.execute('CREATE TABLE IF NOT EXISTS automation_assignments (key TEXT PRIMARY KEY, selection TEXT NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS assignment_wakes (bot TEXT PRIMARY KEY, revision INTEGER NOT NULL, delivered INTEGER NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS assignment_sync(bot TEXT PRIMARY KEY,ack_revision INTEGER DEFAULT -1,next_notice INTEGER DEFAULT 0)')
-    for bot in ('dot','grok'):
+    for bot in RESPONDERS:
         db.execute('INSERT OR IGNORE INTO assignment_sync(bot) VALUES(?)',(bot,))
         db.execute('INSERT OR IGNORE INTO assignment_wakes VALUES (?,0,0)', (bot,))
 
@@ -115,40 +116,37 @@ def select(accounts,key,value,revision):
             changed(db)
 
 
+def _notify_current(accounts, bot, profiles):
+    from assignment_notices import publish
+    with closing(accounts.connect()) as db:
+        db.execute('BEGIN')
+        pending = db.execute("""SELECT revision FROM assignment_wakes JOIN assignment_sync USING(bot)
+            WHERE bot=? AND revision>0 AND ack_revision<revision
+              AND (delivered<revision OR next_notice<=unixepoch())""", (bot,)).fetchone()
+        if not pending:
+            return
+        revision, = pending
+        owner = effective_owner(db, RESPONDER, default_responder(db))
+        webhook = db.execute('SELECT url,secret FROM responder WHERE id=1').fetchone() if bot=='grok' else None
+    assignment = dict(key=RESPONDER, owner=owner, role='active' if bot==owner else 'standby')
+    if publish(bot, revision, assignment, profiles, webhook):
+        with closing(accounts.connect()) as db, db:
+            updated = db.execute("""UPDATE assignment_wakes SET delivered=?
+                WHERE bot=? AND revision=?""", (revision, bot, revision)).rowcount
+            if updated:
+                db.execute('UPDATE assignment_sync SET next_notice=unixepoch()+? WHERE bot=?',
+                           (ASSIGNMENT_REMINDER_SECONDS, bot))
+
+
 def notify(accounts,profiles,stop):
-    """Coalesce revisions and retry wake delivery. The API remains authoritative."""
+    """Re-read each destination before its wake. Never hold SQLite across network I/O."""
     from http.client import HTTPException
-    from responder import settings, post_webhook
-    from slack_signal import SlackRejected, post_signal
+    from slack_signal import SlackRejected
     import sqlite3
     while not stop.is_set():
-        try:
-            with closing(accounts.connect()) as db:
-                db.execute('BEGIN')
-                pending = db.execute('SELECT w.bot,w.revision FROM assignment_wakes w JOIN assignment_sync s USING(bot) WHERE delivered<revision OR (revision>0 AND ack_revision<revision AND next_notice<=unixepoch())').fetchall()
-                mode = default_responder(db)
-                direct_owner = effective_owner(db,RESPONDER,mode)
-            for bot,revision in pending:
-                try:
-                    role = 'active' if bot == direct_owner else 'standby'
-                    assignment = dict(key=RESPONDER,owner=direct_owner,role=role)
-                    if bot=='grok':
-                        _,url,secret = settings(accounts)
-                        if not url:
-                            continue
-                        post_webhook(url,secret,dict(kind='automation_assignments_changed',revision=revision,direct_replies=assignment))
-                    else:
-                        signal = next((p['signal'] for p in profiles.values() if p.get('signal',{}).get('webhook')
-                                       or p.get('signal',{}).get('bot_token')),None)
-                        if not signal:
-                            continue
-                        post_signal(signal.get('webhook',''),'DOT-HA-ASSIGNMENTS',signal.get('bot_token',''),signal.get('channel',''), assignment_revision=revision)
-                    with closing(accounts.connect()) as db, db:
-                        db.execute('UPDATE assignment_sync SET next_notice=unixepoch()+? WHERE bot=?',
-                                   (ASSIGNMENT_REMINDER_SECONDS, bot))
-                        db.execute('UPDATE assignment_wakes SET delivered=? WHERE bot=? AND delivered<?',(revision,bot,revision))
-                except (OSError,HTTPException,ValueError,RuntimeError,SlackRejected):
-                    continue
-        except sqlite3.Error:
-            pass
+        for bot in RESPONDERS:
+            try:
+                _notify_current(accounts, bot, profiles)
+            except (OSError, HTTPException, ValueError, RuntimeError, SlackRejected, sqlite3.Error):
+                continue
         stop.wait(ASSIGNMENT_POLL_SECONDS)

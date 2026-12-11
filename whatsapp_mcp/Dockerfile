@@ -8,7 +8,7 @@ WORKDIR /app/single
 COPY media_rpc.py media_drive.py drive_delivery.py drive_staging.py drive_jobs.py /
 RUN cp /cloud_provision.py /media_*.py ./
 COPY accounts.py account_delegation.py account_detail.py account_overview.py account_settings_views.py action_history.py alias_restore.py archive_client.py \
-     approval_notice_client.py approval_notices.py assignments.py automation_library.py automation_snapshot.py automation_state.py \
+     approval_notice_client.py approval_notices.py assignment_notices.py assignments.py automation_library.py automation_snapshot.py automation_state.py \
      backup_dashboard.py backup_files.py backup_repository.py booking_review.py chat_alias.py chat_payloads.py chat_permissions.py chat_permission_views.py permission_directory.py cloud_catalog.py \
      cloud_listener.py codex_sends.py config.yaml dashboard.css \
      dashboard.py dashboard_confirmations.py dashboard_controls.py dashboard_forms.py dashboard_language.py dashboard_layout.py dashboard_members.py dashboard_permissions.py dashboard_queues.py dashboard_responder.py dashboard_views.py drive_admin.py drive_jobs.py \

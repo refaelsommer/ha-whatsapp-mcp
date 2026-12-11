@@ -123,6 +123,39 @@ class Ownership(unittest.TestCase):
             self.assertEqual(slack.call_args.kwargs['assignment_revision'],2)
             self.assertEqual(grok.call_args.args[2]['direct_replies']['role'],'standby')
 
+    def test_switch_during_slack_notice_uses_current_grok_assignment(self):
+        from assignments import notify
+        from unittest.mock import Mock, patch
+        with patch('responder.post_webhook'):
+            save(self.accounts, 'grok', 'https://grok.com/example', 'fixture')
+        stop = Mock()
+        stop.is_set.side_effect = [False, True]
+        profiles = {'example': {'signal': {'webhook': 'fixture'}}}
+        def switch_back(*args, **kwargs):
+            save(self.accounts, 'dot', '', '')
+        with patch('slack_signal.post_signal', side_effect=switch_back), patch('responder.post_webhook') as wake:
+            notify(self.accounts, profiles, stop)
+        wake.assert_called_once()
+        payload = wake.call_args.args[2]
+        self.assertEqual(payload['revision'], 2)
+        self.assertEqual(payload['direct_replies']['role'], 'standby')
+        with closing(self.accounts.connect()) as db:
+            self.assertEqual(dict(db.execute('SELECT bot,delivered FROM assignment_wakes')), {'dot':0,'grok':2})
+
+    def test_ack_before_first_notice_suppresses_delivery(self):
+        from assignments import notify
+        from unittest.mock import Mock, patch
+        with patch('responder.post_webhook'):
+            save(self.accounts, 'grok', 'https://grok.com/example', 'fixture')
+        for bot in (self.dot,self.grok):
+            self.result(bot,'automation_assignment_ack',{'revision':1})
+        stop = Mock()
+        stop.is_set.side_effect = [False, True]
+        with patch('slack_signal.post_signal') as slack, patch('responder.post_webhook') as wake:
+            notify(self.accounts, {'example': {'signal': {'webhook': 'fixture'}}}, stop)
+        slack.assert_not_called()
+        wake.assert_not_called()
+
     def test_pin_and_drain(self):
         lease=self.result(self.dot,'automation_lease',self.lease)
         select(self.accounts,self.shared,'grok','0')

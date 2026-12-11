@@ -1,5 +1,7 @@
 ## Unreleased
 
+Assignment notices pick up intervening switches before contacting the next responder and skip a revision the responder already acknowledged.
+
 Settings detects a responder or assignment change made in another tab before switching responders or revoking a webhook. Review the refreshed selection and assignments before saving again.
 
 Keep an approval notice uncertain when its account worker returns an incomplete or malformed acknowledgement. Rechecking the notice reads the original outcome.

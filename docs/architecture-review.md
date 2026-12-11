@@ -60,6 +60,8 @@ The settings page reads the configured responder, switch preview and table of pi
 
 The webhook POST is isolated in a transport module that closes the response and connection and owns the eight-second timeout. The assignment notifier names its fifteen-second poll and five-minute reminder intervals. Dashboard presentation, assignment decisions and outbound HTTP no longer share the same module.
 
+The notifier reads each destination's pending revision and effective owner immediately before handing it to the wake transport. A fixture switches the default back to Dot during its Slack wake. Grok now receives the newer standby revision, and the older Slack delivery leaves Dot's newer notice pending. A second fixture acknowledges the current revision before the first poll and verifies that neither transport receives a redundant notice.
+
 ## Dashboard request parsing
 
 The ingress form adapter owns the body-size bounds, content type, field-count limits and per-route blank-value behavior. Fourteen sets of mutation checks now share the exact-field, single-value and token validator. A real loopback HTTP fixture sent a valid account form and closed its write stream before the declared content length. Before the change, the server created an account and redirected. It now returns 400 without applying the partial request. The complete form succeeds and a second submission remains idempotent.

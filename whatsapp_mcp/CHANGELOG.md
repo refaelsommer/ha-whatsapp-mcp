@@ -1,3 +1,7 @@
+## 0.0.189
+
+Reduce the ready-reaction delay from 1,000 ms to 800 ms for phone preview testing.
+
 ## 0.0.188
 
 Separate the ready reaction and final text dispatch by one second on reaction-enabled routes so they carry distinct timestamps.

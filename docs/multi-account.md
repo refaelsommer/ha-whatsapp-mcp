@@ -434,3 +434,5 @@ Both responders confirmed the owner-name configuration on December 11. Dot verif
 On December 11 Supervisor reported release 0.0.187 installed and started after CI passed on both packaged architectures. Owner and member finish tests verify the final text dispatch follows the configured ready reaction. WhatsApp client preview rendering awaits observation on a genuine reply.
 
 Release 0.0.188 was verified installed and started after CI passed. Worker timing under 0.0.187 showed a text send beginning within the same second as the preceding reaction. Owner and member text finish now share a one-second separation on reaction-enabled routes. A genuine phone preview remains the acceptance check. The media transfer retains its separate receipt before final text finish.
+
+The owner confirmed the phone preview passed with 1,000 ms. The next calibration step is 800 ms in 0.0.189. Test using a genuine short text invocation and check the final chat-list preview before reducing the delay again. The final setting will add 50 ms to the lowest passing delay.

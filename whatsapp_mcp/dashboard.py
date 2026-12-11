@@ -29,6 +29,13 @@ import dashboard_layout
 import dashboard_views as views
 
 
+ACCOUNT_DELETE_CONFIRMATION_SECONDS = 10 * 60
+MAX_POLICY_FORM_BYTES = 500_000
+MAX_RESPONDER_FORM_BYTES = 32 * 1024
+MAX_STANDARD_FORM_BYTES = 2 * 1024
+MAX_POLICY_FIELDS = 8
+MAX_STANDARD_FIELDS = 4
+
 THEME = '<meta name="color-scheme" content="light dark"><style>' + Path(__file__).with_name('dashboard.css').read_text() + '</style>'
 
 
@@ -338,7 +345,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             # QR status can follow a logout while the slot still holds an archive.
             # Both confirmation pages explicitly authorize full local removal.
             mode = 'full'
-            ticket = self.delete_ticket(ref, generation, 'review', mode, int(time.time()) + 600)
+            ticket = self.delete_ticket(ref, generation, 'review', mode, int(time.time()) + ACCOUNT_DELETE_CONFIRMATION_SECONDS)
             return self.delete_page(ref, 'review', mode, ticket)
         if path.startswith('/setup/'):
             ref = path.removeprefix('/setup/')
@@ -403,12 +410,23 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         result = self.server.worker_sessions.pairing_qr(ref)
         return self.reply(result.status, result.body, result.content_type)
 
+    def valid_form_token(self, value):
+        return hmac.compare_digest(value.encode(), self.server.form_token.encode())
+
+    def redirect(self, location, *, no_store=False):
+        self.send_response(303)
+        self.send_header('Location', location)
+        if no_store:
+            self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+
     def do_POST(self):
         from_inbox = self.path in {f'/{action}?inbox=1' for action in (
             'confirm-invoker','decline-invoker','chat-access-approve-all','chat-access-approve','chat-access-decline','named-read-decline','named-read-approve-chat','named-read-approve','named-read-standing','named-read-revoke')}
         path, _, query = self.path.partition('?')
-        account_ref = parse_qs(query).get('account',[''])[0]
-        view = parse_qs(query).get('view',['pending'])[0]
+        query = parse_qs(query)
+        account_ref = query.get('account',[''])[0]
+        view = query.get('view',['pending'])[0]
         account_return = None
         if account_ref in SLOTS and view in ('pending','approved') and path.startswith(('/chat-access-','/named-read-')):
             account_return = f'setup/{account_ref}?list=permissions&view={view}'
@@ -416,7 +434,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         if account_ref in SLOTS and path in ('/confirm-invoker','/decline-invoker','/revoke-invoker') and view in ('pending','approved'):
             account_return = f'setup/{account_ref}?list=users&view={view}'
             self.path = path
-        origin = parse_qs(query).get('origin',[''])[0]
+        origin = query.get('origin',[''])[0]
         if origin in ('dot','grok'):
             if path.startswith(('/chat-access-','/named-read-')):
                 account_return = origin+'?tab=reads&'+urlencode({'view':view if view in ('approved','pending') else 'pending'})
@@ -426,8 +444,8 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 self.path = path
             elif path.startswith('/backup-delete/'):
                 self.path = path
-        if account_return and parse_qs(query).get('q'):
-            account_return += '&'+urlencode({'q':parse_qs(query)['q'][0]})
+        if account_return and query.get('q'):
+            account_return += '&'+urlencode({'q':query['q'][0]})
         if from_inbox:
             self.path = self.path.partition('?')[0]
         deleting = self.path.startswith('/delete/')
@@ -440,53 +458,48 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         try:
             size = int(self.headers.get('Content-Length', '0'))
             policy_form = self.path in ('/member-defaults','/member-rules','/confirm-invoker','/add-invoker')
-            limit = 500000 if policy_form else 32768 if self.path in ('/add-invoker','/responder','/responder-revoke') else 2048
+            limit = MAX_STANDARD_FORM_BYTES
+            if policy_form:
+                limit = MAX_POLICY_FORM_BYTES
+            elif self.path in ('/responder', '/responder-revoke'):
+                limit = MAX_RESPONDER_FORM_BYTES
             if not 0 < size <= limit or self.headers.get_content_type() != 'application/x-www-form-urlencoded':
                 return self.reply(400, 'Invalid account form')
-            form = parse_qs(self.rfile.read(size).decode(), strict_parsing=True, keep_blank_values=policy_form, max_num_fields=8 if policy_form else 4)
+            form = parse_qs(self.rfile.read(size).decode(), strict_parsing=True, keep_blank_values=policy_form, max_num_fields=MAX_POLICY_FIELDS if policy_form else MAX_STANDARD_FIELDS)
             if self.path == '/close-booking':
                 if (set(form)!={'lane','action','stamp','token'} or any(len(v)!=1 for v in form.values())
-                        or not hmac.compare_digest(form['token'][0].encode(),self.server.form_token.encode())):
+                        or not self.valid_form_token(form['token'][0])):
                     return self.reply(403,'Invalid booking form')
                 try:
                     booking_review.close_booking(self.server.accounts,form['lane'][0],form['action'][0],form['stamp'][0])
                 except ValueError:
                     return self.reply(409,self.tr("Booking changed. Refresh before continuing."))
-                self.send_response(303)
-                self.send_header('Location','queues')
-                self.end_headers()
-                return
+                return self.redirect('queues')
             if self.path == '/close-uncertain-invocation':
                 if (set(form)!={'account','event_ref','message','token'} or any(len(v)!=1 for v in form.values())
-                        or not hmac.compare_digest(form['token'][0],self.server.form_token)):
+                        or not self.valid_form_token(form['token'][0])):
                     return self.reply(403,'Invalid recovery request')
                 result=invocation_queue.close_uncertain(self.server.accounts,form['account'][0],form['event_ref'][0],form['message'][0],self.server.recoverable,self.server.recovery_reaction)
                 return self.reply(200,json.dumps(result),'application/json')
             from member_policy import decode
             if self.path == '/member-defaults':
-                if set(form)!={'account','generation','default_revision','rules','token'} or any(len(v)!=1 for v in form.values()) or not hmac.compare_digest(form['token'][0],self.server.form_token):
+                if set(form)!={'account','generation','default_revision','rules','token'} or any(len(v)!=1 for v in form.values()) or not self.valid_form_token(form['token'][0]):
                     return self.reply(403,'Invalid defaults request')
                 ref=form['account'][0]
                 self.server.accounts.save_defaults(ref,form['generation'][0],int(form['default_revision'][0]),decode(form))
-                self.send_response(303)
-                self.send_header('Location',f'setup/{ref}?list=users&view=approved')
-                self.end_headers()
-                return
+                return self.redirect(f'setup/{ref}?list=users&view=approved')
             if self.path == '/member-rules':
                 if (set(form) != {'account','grant','revision','rules','token','topics','topic_revision'} or any(len(v)!=1 for v in form.values())
-                        or not hmac.compare_digest(form['token'][0],self.server.form_token)):
+                        or not self.valid_form_token(form['token'][0])):
                     return self.reply(403,'Invalid rules request')
                 ref = form['account'][0]
                 self.server.accounts.save_member_rules(ref,form['grant'][0],int(form['revision'][0]),
                                                       decode(form),
                                                       (form['topics'][0],int(form['topic_revision'][0])))
-                self.send_response(303)
-                self.send_header('Location',account_return or f'setup/{ref}?list=users&view=approved')
-                self.end_headers()
-                return
+                return self.redirect(account_return or f'setup/{ref}?list=users&view=approved')
             if self.path == '/add-invoker':
                 if (set(form) != {'ref','generation','chat','person','revision','token','topics','rules'} or
-                        any(len(v)!=1 for v in form.values()) or not hmac.compare_digest(form['token'][0],self.server.form_token)):
+                        any(len(v)!=1 for v in form.values()) or not self.valid_form_token(form['token'][0])):
                     return self.reply(403,'Invalid approval')
                 ref,gen,chat,person = (form[k][0] for k in ('ref','generation','chat','person'))
                 if ref not in SLOTS or gen != self.server.accounts.generation(ref):
@@ -497,25 +510,19 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 rules = decode(form)
                 self.server.accounts.approve_member(ref,gen,chat,person,label,members[person],
                                                     form['topics'][0],int(form['revision'][0]),rules)
-                self.send_response(303)
-                self.send_header('Location',f'setup/{ref}?list=users&view=approved')
-                self.end_headers()
-                return
+                return self.redirect(f'setup/{ref}?list=users&view=approved')
             if self.path == '/resend-trigger':
                 if (set(form) != {'token','seq','event_ref','version'} or any(len(v)!=1 for v in form.values())
-                        or not hmac.compare_digest(form['token'][0].encode(),self.server.form_token.encode())
+                        or not self.valid_form_token(form['token'][0])
                         or any(not re.fullmatch(r'[0-9]{1,18}',form[k][0]) for k in ('seq','version'))):
                     return self.reply(403,'Invalid queue form')
                 if not invocation_queue.resend_trigger(self.server.accounts,int(form['seq'][0]),
                         form['event_ref'][0],int(form['version'][0])):
                     return self.reply(409,self.tr('This request changed. Refresh the queue.'))
-                self.send_response(303)
-                self.send_header('Location','queues')
-                self.end_headers()
-                return
+                return self.redirect('queues')
             if self.path in ('/empty-queue','/reset-queue'):
                 if (set(form) != {'token','through'} or any(len(v)!=1 for v in form.values())
-                        or not hmac.compare_digest(form['token'][0].encode(),self.server.form_token.encode())
+                        or not self.valid_form_token(form['token'][0])
                         or not form['through'][0].isascii() or not form['through'][0].isdigit()
                         or len(form['through'][0])>18):
                     return self.reply(403,'Invalid queue form')
@@ -526,35 +533,26 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                         return self.reply(409,self.tr('Dispatch in progress. Refresh and try again.') if str(error)=='Dispatch in progress' else self.tr('Queue needs reconciliation.'))
                 else:
                     invocation_queue.empty_queue(self.server.accounts, int(form['through'][0]))
-                self.send_response(303)
-                self.send_header('Location','queues')
-                self.end_headers()
-                return
+                return self.redirect('queues')
             if self.path == '/account-chat-access':
                 if (set(form) != {'token','ref','generation','role'} or any(len(v)!=1 for v in form.values())
-                        or not hmac.compare_digest(form['token'][0],self.server.form_token)):
+                        or not self.valid_form_token(form['token'][0])):
                     return self.reply(403,'Invalid permission change')
                 ref = form['ref'][0]
                 chat_permissions.set_account_role(self.server.accounts,ref,form['generation'][0],form['role'][0])
-                self.send_response(303)
-                self.send_header('Location',f'setup/{ref}?list=permissions')
-                self.end_headers()
-                return
+                return self.redirect(f'setup/{ref}?list=permissions')
             if self.path == '/automation-assignment':
                 if (set(form)!={'key','selection','revision','token'} or any(len(v)!=1 for v in form.values())
-                        or not hmac.compare_digest(form['token'][0].encode(),self.server.form_token.encode())):
+                        or not self.valid_form_token(form['token'][0])):
                     return self.reply(403,'Invalid assignment form')
                 try:
                     assignments.select(self.server.accounts,form['key'][0],form['selection'][0],form['revision'][0])
                 except ValueError as error:
                     return self.reply(409,escape(str(error)))
-                self.send_response(303)
-                self.send_header('Location','settings?assignments=open#assignments')
-                self.end_headers()
-                return
+                return self.redirect('settings?assignments=open#assignments')
             if self.path in ('/responder','/responder-revoke'):
                 if (form.keys() - ({'token','confirm'} if self.path=='/responder-revoke' else {'mode','url','secret','token'}) or any(len(v)!=1 for v in form.values())
-                        or not hmac.compare_digest(form.get('token',[''])[0].encode(),self.server.form_token.encode())):
+                        or not self.valid_form_token(form.get('token',[''])[0])):
                     return self.reply(403,'Invalid settings form')
                 try:
                     if self.path == '/responder-revoke':
@@ -570,14 +568,11 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                     if self.headers.get('X-Responder-Panel') == '1':
                         return self.reply(400,editor)
                     return self.reply(400,f'<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{self.tr("Settings")}</title>{THEME}<main><a class="back-button" href="settings">{self.tr("Settings")}</a>{editor}</main></html>')
-                self.send_response(303)
-                self.send_header('Location','settings?responder=open#responder-settings')
-                self.end_headers()
-                return
+                return self.redirect('settings?responder=open#responder-settings')
             if self.path.startswith('/chat-access-'):
                 from chat_permissions import decide
                 if (set(form) != {'token','grant'} or any(len(v)!=1 for v in form.values())
-                        or not hmac.compare_digest(form['token'][0].encode(),self.server.form_token.encode())):
+                        or not self.valid_form_token(form['token'][0])):
                     return self.reply(403,'Invalid permission request')
                 try:
                     if self.path == '/chat-access-approve-all':
@@ -589,28 +584,22 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                         decide(self.server.accounts,form['grant'][0],self.path.removeprefix('/chat-access-'))
                 except ValueError:
                     return self.reply(409,'Request unavailable')
-                self.send_response(303)
-                self.send_header('Location','./?home=1' if from_inbox else account_return or 'dot?tab=reads')
-                self.end_headers()
-                return
+                return self.redirect('./?home=1' if from_inbox else account_return or 'dot?tab=reads')
             if self.path in ('/named-read-decline','/named-read-approve-chat','/named-read-approve','/named-read-revoke','/named-read-standing','/named-read-stop'):
                 import read_requests
                 if (set(form) != {'token','grant'} or any(len(v)!=1 for v in form.values())
-                        or not hmac.compare_digest(form['token'][0].encode(),self.server.form_token.encode())):
+                        or not self.valid_form_token(form['token'][0])):
                     return self.reply(403,'Invalid approval request')
                 try:
                     read_requests.decide(self.server.accounts,form['grant'][0],
                         {'decline':'decline','chat':'approve_chat','approve':'approved','revoke':'revoked','standing':'standing','stop':'stop'}[self.path.split('-')[-1]])
                 except ValueError:
                     return self.reply(409,'Request unavailable')
-                self.send_response(303)
-                self.send_header('Location','./?home=1' if from_inbox else account_return or 'dot?tab=reads')
-                self.end_headers()
-                return
+                return self.redirect('./?home=1' if from_inbox else account_return or 'dot?tab=reads')
             if self.path in ('/decline-invoker','/revoke-invoker','/confirm-invoker'):
                 with_policy = self.path == '/confirm-invoker' and set(form) == {'token','grant','topics','revision','rules'}
                 if ((not with_policy and set(form) != {'token','grant'}) or any(len(v) != 1 for v in form.values())
-                        or not hmac.compare_digest(form['token'][0].encode(), self.server.form_token.encode())):
+                        or not self.valid_form_token(form['token'][0])):
                     return self.reply(403, 'Invalid revocation request')
                 if self.path == '/confirm-invoker':
                     try:
@@ -624,48 +613,39 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                         db.execute('DELETE FROM invocation_permission_requests WHERE id=?',(form['grant'][0],))
                 else:
                     self.server.accounts.revoke_participant(form['grant'][0])
-                self.send_response(303)
-                self.send_header('Location', './?home=1' if from_inbox else account_return or 'dot?tab=invokers')
-                self.end_headers()
-                return
+                return self.redirect('./?home=1' if from_inbox else account_return or 'dot?tab=invokers')
             if permissions:
                 parts = self.path.split('/')
                 if (len(parts) != 4 or parts[2] not in SLOTS or parts[3] not in SLOTS
                         or set(form) != {'source','target','role','token'} or any(len(v)!=1 for v in form.values())
-                        or not hmac.compare_digest(form['token'][0].encode(), self.server.form_token.encode())):
+                        or not self.valid_form_token(form['token'][0])):
                     return self.reply(403, 'Invalid permission request')
                 try:
                     self.server.accounts.set_permission(parts[2], parts[3], form['source'][0],
                                                         form['target'][0], form['role'][0])
                 except ValueError:
                     return self.reply(409, 'Account or role changed. Reload the dashboard.')
-                self.send_response(303)
-                self.send_header('Location', '../../setup/' + parts[2])
-                self.end_headers()
-                return
+                return self.redirect('../../setup/' + parts[2])
             if backup:
                 return backup_dashboard.deletion(self,self.path.removeprefix('/backup-delete/'),form,THEME,'grok' if origin=='grok' else 'dot')
             if signals:
                 parts = self.path.strip('/').split('/')
                 if (len(parts) != 4 or parts[2] not in ('names', 'reactions', 'chats') or parts[3] not in ('add', 'delete')
                         or set(form) != {'value', 'generation', 'token'} or any(len(v) != 1 for v in form.values())
-                        or not hmac.compare_digest(form['token'][0].encode(), self.server.form_token.encode())):
+                        or not self.valid_form_token(form['token'][0])):
                     return self.reply(403, 'Invalid list request.')
                 _, ref, kind, action = parts
                 try:
                     self.server.signal_lists.edit(ref, form['generation'][0], kind, form['value'][0], action == 'add')
                 except ValueError as error:
                     return self.reply(400, escape(str(error)))
-                self.send_response(303)
-                self.send_header('Location', f'../../../setup/{ref}?list={kind}')
-                self.end_headers()
-                return
+                return self.redirect(f'../../../setup/{ref}?list={kind}')
             if approving:
                 ref = self.path.removeprefix('/approve/')
                 if (ref not in getattr(self.server, 'approval_routes', set())
                         or set(form) != {'token', 'generation', 'alias', 'jid'}
                         or any(len(values) != 1 for values in form.values())
-                        or not hmac.compare_digest(form['token'][0].encode(), self.server.form_token.encode())):
+                        or not self.valid_form_token(form['token'][0])):
                     return self.reply(403, 'Invalid approval request')
                 try:
                     receipt = self.server.workers.approvals.issue(ref, form['generation'][0],
@@ -693,18 +673,11 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                     self.server.workers.remove(ref, generation, False)
                 except (OSError, ValueError, subprocess.TimeoutExpired):
                     return self.reply(409, 'Deletion could not be confirmed. Return to the dashboard to check the account.')
-                self.send_response(303)
-                self.send_header('Location', '../')
-                self.send_header('Cache-Control', 'no-store')
-                self.end_headers()
-                return
-            if not hmac.compare_digest(form['token'][0].encode(), self.server.form_token.encode()):
+                return self.redirect('../', no_store=True)
+            if not self.valid_form_token(form['token'][0]):
                 return self.reply(403, 'Reload the dashboard and try again')
             label = form['display_label'][0] if 'display_label' in form else form['name'][0]
             ref = self.server.accounts.add(' '.join(label.splitlines()), form['request'][0])
         except (KeyError, ValueError):
             return self.reply(400, 'Unable to add account. Reload and check available slots.')
-        self.send_response(303)
-        self.send_header('Location', 'setup/' + ref)
-        self.send_header('Cache-Control', 'no-store')
-        self.end_headers()
+        return self.redirect('setup/' + ref, no_store=True)

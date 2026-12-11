@@ -40,6 +40,8 @@ The shared page layout now renders direction, navigation, filtered revocation li
 
 The account overview view model reads the registry and worker health, filters rows by label, reference or translated status, and computes available slots independently of the search filter. Its view renders the list and add form using the same display-name limit as the registry. The full list, filtered list and empty search had matching baseline captures at both widths in English and Hebrew.
 
+Dashboard forms share token comparison and redirect handling, including the original redirect destinations and cache headers. The permission handler previously raised a type error for a non-ASCII token. The ingress fixture now checks it returns HTTP 403. Posted form sizes and the account deletion confirmation lifetime are named at the HTTP boundary.
+
 ## Account archive reads
 
 The member picker, owner invocation verifier and named chat tools use one subprocess adapter for archive queries. It selects the account's worker directory, UID and GID, runs the reader in isolated Python with a minimal environment, and applies the caller's existing timeout. Each route retains its own authorization and error response. A catalog fixture also reproduced an exact chat-name lookup failure when another archived chat lacked a display name. Unnamed records now produce no match while Unicode-normalized names and ambiguity checks retain their behavior.

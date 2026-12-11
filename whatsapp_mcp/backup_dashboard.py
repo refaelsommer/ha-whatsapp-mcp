@@ -67,10 +67,7 @@ def deletion(handler, key, form, theme, origin='dot'):
                 return handler.reply(409,STALE_CONFIRMATION)
             if stage == 'final':
                 handler.server.backups.delete(key, backup.version, deadline)
-                handler.send_response(303)
-                handler.send_header('Location',f'../{origin}?tab=backups')
-                handler.end_headers()
-                return
+                return handler.redirect(f'../{origin}?tab=backups')
             stage = 'final'
     except BackupUnavailable as exc:
         return handler.reply(404, str(exc))

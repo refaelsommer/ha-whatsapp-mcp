@@ -47,6 +47,8 @@ with tempfile.TemporaryDirectory() as tmp:
             code, headers, _ = request('POST', '/accounts', form)
             assert code == 303 and headers['Location'] == 'setup/person-c'
         assert registry.list() == [('person-c', 'Test & phone')]
+        invalid = urlencode(dict(token='שגוי', ref='person-c', generation=registry.generation('person-c'), role='read'))
+        assert request('POST', '/account-chat-access', invalid)[0] == 403
         for state in ('Worker starting', 'Awaiting QR scan', 'Logged in'):
             with patch.object(server.worker_sessions, 'health', return_value=state):
                 code, headers, page = request('GET', '/setup/person-c?v=1')

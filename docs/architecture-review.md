@@ -104,4 +104,6 @@ The offline candidate workflow at commit `2ea5e1d` passed on Linux amd64 and arm
 
 The repository has six workflows. The release and candidate-image publication workflows are separate from the four test workflows. The single-app workflow runs all 28 scripts under `tests/single_app` and three test files from the parent directory. Its push filter missed changes confined to `test_drive_delivery.py`; it now covers each of the three files it runs. The HA setup UI matrix passed on both architectures at `af0bcae`, including actual HA config entry setup, panel lifecycle and offline provisioning.
 
+At `329d77d`, the tree contained 724 tracked files. All 499 Python files compiled, all six JavaScript modules and tests parsed, and all tracked symlinks resolved. A graph of direct module-level Python imports found no cycles among production app modules. It excludes imports deferred until a handler or fixture runs. The latest full local Python discovery ran 1,285 tests with 88 platform skips. Single-app fixtures run separately from that discovery suite.
+
 Prefer independently testable changes. Preserve names of public tools, HA ingress routes and durable keys. New production Python modules must be included in the add-on image and tested in CI on both packaged architectures.

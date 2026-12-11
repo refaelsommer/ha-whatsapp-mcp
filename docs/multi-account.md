@@ -423,4 +423,4 @@ The owner confirmed Grok answered a genuine SELF invocation after that switch. D
 
 The reverse handoff also passed a genuine SELF test at revision 3. Dot verified all eleven eligible routines active and the pinned relay preserved, then returned a confirmed reply and released its own lease. The hosted Dot acknowledgement was still unavailable.
 
-The 0.0.185 release candidate adds a confirmation to resend the oldest waiting trigger for one queue. A consumed confirmation, expired request, changed reference or journaled action cannot authorize another wake. The normal publisher retains ownership, freshness, FIFO and lease checks. Production installation remains to be verified.
+Release 0.0.185 adds a confirmation to resend the oldest waiting trigger for one queue. A consumed confirmation, expired request, changed reference or journaled action cannot authorize another wake. The normal publisher retains ownership, freshness, FIFO and lease checks. Production verification on December 11: Supervisor reported 0.0.185 started and the authenticated connector listed both linked accounts. Queue visibility and confirmed resends were exercised with local fixtures.

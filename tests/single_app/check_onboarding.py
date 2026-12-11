@@ -80,6 +80,17 @@ with tempfile.TemporaryDirectory() as tmp:
             code, _, body = request('POST', '/add-invoker', member_form)
             assert (code, body) == (503, 'Chat or roster unavailable.')
             assert registry.invocation_participants() == []
+        with patch('member_picker.roster', return_value=('Example room', {'456@lid':'Example member'})):
+            assert request('POST', '/add-invoker', member_form)[0] == 303
+            assert request('POST', '/add-invoker', member_form)[0] == 409
+        grant = registry.invocation_participants()[0][0]
+        decision = urlencode(dict(token=server.form_token, grant=grant))
+        revoke = '/revoke-invoker?account=person-c&view=approved&q=Example'
+        code, headers, _ = request('POST', revoke, decision)
+        assert code == 303 and headers['Location'] == 'setup/person-c?list=users&view=approved&q=Example'
+        assert request('POST', revoke, decision)[0] == 409
+        assert request('POST', '/decline-invoker?inbox=1', decision)[0] == 409
+        assert not registry.invocation_participants()
         # Reusing a slot while the worker is queried must not mix two accounts on one page.
         changing = registry.add('Old label', 'old-generation')
         def replace_slot(ref):

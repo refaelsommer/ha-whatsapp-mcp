@@ -28,7 +28,7 @@ The named-chat endpoint delegates tool discovery to `named_chat_catalog.py` and 
 
 Account and backup removal now share a two-stage confirmation view, signed ticket validation and exact-field checks. The existing ticket formats and deadlines are preserved. The account title and generation come from the same registry read. Browser checks followed both flows through their final review without submitting a deletion, covering both languages at 320 and 1280 px. Offline HTTP tests still exercise actual removal with disposable data. The regression fixtures include ambiguous stage fields, malformed deadlines, and a language query on the review link.
 
-Dashboard permission actions now use one explicit route-to-decision mapping for shared chats, bounded archive reads and legacy grants. Concurrent attempts to revoke the same existing policy return a conflict to the second form. A second check inside the write transaction prevents recording a revocation for an account already being removed. The tests exercise both conditions.
+Dashboard permission actions now use one explicit route-to-decision mapping for shared chats, bounded archive reads and legacy grants. Concurrent attempts to revoke the same existing policy return a conflict to the second form. A second check inside the write transaction prevents recording a revocation for an account already being removed. The tests exercise both conditions. Member approval, grant edits and revocation now use a dedicated HTTP handler. Duplicate or stale decisions return a conflict; the successful revocation returns to the same tab and filter.
 
 ## Responder configuration and assignment views
 

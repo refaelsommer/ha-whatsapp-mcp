@@ -160,9 +160,17 @@ class Accounts:
                 JOIN accounts a ON a.request_key=p.generation WHERE a.ref NOT IN (SELECT ref FROM deleting)
                 ORDER BY a.name,p.group_name,p.participant_name,p.id""").fetchall()
 
+    def decline_participant_request(self, request_id):
+        with closing(self.connect()) as db, db:
+            return db.execute('''DELETE FROM invocation_permission_requests WHERE id=? AND expires>unixepoch()
+                AND generation IN (SELECT request_key FROM accounts WHERE ref NOT IN (SELECT ref FROM deleting))''',
+                              (request_id,)).rowcount == 1
+
     def revoke_participant(self, grant_id):
         with closing(self.connect()) as db, db:
-            db.execute('DELETE FROM invocation_participants WHERE id=?', (grant_id,))
+            return db.execute('''DELETE FROM invocation_participants WHERE id=?
+                AND generation IN (SELECT request_key FROM accounts WHERE ref NOT IN (SELECT ref FROM deleting))''',
+                              (grant_id,)).rowcount == 1
 
     def permission_targets(self, ref, generation=None):
         with closing(self.connect()) as db:

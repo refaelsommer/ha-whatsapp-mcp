@@ -20,7 +20,7 @@ from dashboard_controls import page_heading
 from dashboard_forms import authenticated_fields, read_form, single_fields
 import account_overview
 import account_detail
-import member_picker
+import dashboard_members
 import booking_review
 import queue_views
 import invocation_queue
@@ -38,9 +38,9 @@ import dashboard_views as views
 
 SIMPLE_ACTIONS = {
     '/resend-trigger', '/close-booking', '/reset-queue', '/close-uncertain-invocation',
-    '/member-defaults', '/member-rules', '/add-invoker', '/automation-assignment',
+    '/automation-assignment',
     '/empty-queue', '/account-chat-access', '/responder-revoke', '/responder',
-    '/accounts', '/decline-invoker', '/revoke-invoker', '/confirm-invoker',
+    '/accounts',
 }
 
 THEME = '<meta name="color-scheme" content="light dark"><style>' + Path(__file__).with_name('dashboard.css').read_text() + '</style>'
@@ -293,7 +293,7 @@ class Handler(BaseHTTPRequestHandler):
         if account_ref in SLOTS and view in ('pending','approved') and path.startswith(('/chat-access-','/named-read-')):
             account_return = f'setup/{account_ref}?list=permissions&view={view}'
             self.path = path
-        if account_ref in SLOTS and path in ('/confirm-invoker','/decline-invoker','/revoke-invoker') and view in ('pending','approved'):
+        if account_ref in SLOTS and path in dashboard_members.DECISIONS and view in ('pending','approved'):
             account_return = f'setup/{account_ref}?list=users&view={view}'
             self.path = path
         origin = query.get('origin',[''])[0]
@@ -316,6 +316,7 @@ class Handler(BaseHTTPRequestHandler):
         backup = self.path.startswith("/backup-delete/")
         permissions = self.path.startswith('/permissions/')
         if (self.path not in SIMPLE_ACTIONS and self.path not in dashboard_permissions.DECISION_PATHS
+                and self.path not in dashboard_members.PATHS
                 and not any((permissions, backup, deleting, approving, signals))):
             return self.reply(404, 'Unknown operation')
         try:
@@ -336,39 +337,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(403,'Invalid recovery request')
                 result=invocation_queue.close_uncertain(self.server.accounts,form['account'][0],form['event_ref'][0],form['message'][0],self.server.recoverable,self.server.recovery_reaction)
                 return self.reply(200,json.dumps(result),'application/json')
-            from member_policy import decode
-            if self.path == '/member-defaults':
-                if not self.valid_form(form, 'account', 'generation', 'default_revision', 'rules'):
-                    return self.reply(403,'Invalid defaults request')
-                ref=form['account'][0]
-                self.server.accounts.save_defaults(ref,form['generation'][0],int(form['default_revision'][0]),decode(form))
-                return self.redirect(f'setup/{ref}?list=users&view=approved')
-            if self.path == '/member-rules':
-                if not self.valid_form(form, 'account', 'grant', 'revision', 'rules', 'topics', 'topic_revision'):
-                    return self.reply(403,'Invalid rules request')
-                ref = form['account'][0]
-                self.server.accounts.save_member_rules(ref,form['grant'][0],int(form['revision'][0]),
-                                                      decode(form),
-                                                      (form['topics'][0],int(form['topic_revision'][0])))
-                return self.redirect(account_return or f'setup/{ref}?list=users&view=approved')
-            if self.path == '/add-invoker':
-                if not self.valid_form(form, 'ref', 'generation', 'chat', 'person', 'revision', 'topics', 'rules'):
-                    return self.reply(403,'Invalid approval')
-                ref,gen,chat,person = (form[k][0] for k in ('ref','generation','chat','person'))
-                if ref not in SLOTS or gen != self.server.accounts.generation(ref):
-                    return self.reply(409,'Account changed')
-                try:
-                    label,members = member_picker.roster(self.server,ref,chat)
-                except member_picker.ROSTER_TRANSPORT_ERRORS:
-                    return self.reply(503, self.tr('Chat or roster unavailable.'))
-                except ValueError:
-                    return self.reply(409, self.tr('Chat or roster unavailable.'))
-                if person not in members:
-                    return self.reply(409,'Member unavailable')
-                rules = decode(form)
-                self.server.accounts.approve_member(ref,gen,chat,person,label,members[person],
-                                                    form['topics'][0],int(form['revision'][0]),rules)
-                return self.redirect(f'setup/{ref}?list=users&view=approved')
+            if self.path in dashboard_members.PATHS:
+                return dashboard_members.update(self, form, './?home=1' if from_inbox else account_return)
             if self.path == '/resend-trigger':
                 if (not self.valid_form(form, 'seq', 'event_ref', 'version')
                         or any(not re.fullmatch(r'[0-9]{1,18}',form[k][0]) for k in ('seq','version'))):
@@ -434,24 +404,6 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError:
                     return self.reply(409, 'Request unavailable')
                 return self.redirect('./?home=1' if from_inbox else account_return or 'dot?tab=reads')
-            if self.path in ('/decline-invoker','/revoke-invoker','/confirm-invoker'):
-                with_policy = self.path == '/confirm-invoker' and set(form) == {'token','grant','topics','revision','rules'}
-                if ((not with_policy and set(form) != {'token','grant'}) or any(len(v) != 1 for v in form.values())
-                        or not self.valid_form_token(form['token'][0])):
-                    return self.reply(403, 'Invalid revocation request')
-                if self.path == '/confirm-invoker':
-                    try:
-                        policy = (form['topics'][0],int(form['revision'][0]),
-                                  decode(form)) if with_policy else None
-                        member_picker.confirm_request(self.server,form['grant'][0],policy)
-                    except (ValueError, *member_picker.ROSTER_TRANSPORT_ERRORS):
-                        return self.reply(409, 'Check the current member, request and rules before approving.')
-                elif self.path == '/decline-invoker':
-                    with closing(self.server.accounts.connect()) as db, db:
-                        db.execute('DELETE FROM invocation_permission_requests WHERE id=?',(form['grant'][0],))
-                else:
-                    self.server.accounts.revoke_participant(form['grant'][0])
-                return self.redirect('./?home=1' if from_inbox else account_return or 'dot?tab=invokers')
             if permissions:
                 parts = self.path.split('/')
                 if (len(parts) != 4 or parts[2] not in SLOTS or parts[3] not in SLOTS

@@ -368,3 +368,7 @@ In 0.0.172, **Queues → Reset queue** discards the displayed chat backlog and c
 Owner-rule cache (0.0.173): after a successful hosted Grok owner start on either account, inspect `structuredContent.responder_rules` for the Grok responder backup. If absent, call `automation_revision({"key":"<responder-key>"})` on the normal library connection. It returns key, revision, instructions_sha256 (exact UTF-8), definition_sha256 (same digest as automation_backup), and updated_at (UTC, null for migrated definitions until changed). Compare the key, revision and instruction digest to the cached rules. On a miss, load automation_get once and verify the returned revision and instruction digest before caching. A cached rule set grants no additional permissions. Member runs continue to use their member policy.
 
 0.0.174 adds optional durable queued owner replies with receipt polling, atomic lease release, compact reads and route activation wakes. See the owner invocation round trips section in the Dot and Grok operating guides.
+
+### Responder dashboard in 0.0.175
+
+Open Dot or GrokBot to view the same action history, shared automation backups, authorized users and chat permissions. Edits apply to the shared account policy. Both pages identify the default responder. Dot shows tunnel and shared plugin configuration. GrokBot shows webhook and hosted connector configuration. A configured indicator describes server setup. Verify access with a call from the actual responder.

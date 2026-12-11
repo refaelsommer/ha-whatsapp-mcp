@@ -97,7 +97,7 @@ with tempfile.TemporaryDirectory() as tmp:
         from unittest.mock import Mock
         assert settings(registry) == ('dot','','')
         assert 'href="grok"' in request('GET','/')[2]
-        assert 'Shared automation backups' in request('GET','/grok')[2]
+        assert 'Shared automation backups' in request('GET','/grok?tab=backups')[2]
         def configure(**fields):
             return request('POST','/responder',urlencode(dict(token=server.form_token,**fields)))[0]
         assert configure(mode='grok') == 400
@@ -153,12 +153,18 @@ with tempfile.TemporaryDirectory() as tmp:
         _, headers, page = request('GET','/dot?lang=he')
         assert 'dir="rtl"' in page and 'היסטוריית פעולות' in page
         cookie = headers['Set-Cookie'].split(';')[0]
-        assert 'גיבויי האוטומציות' in request('GET','/dot?tab=backups',cookie=cookie)[2]
+        assert 'גיבויי אוטומציות משותפים' in request('GET','/dot?tab=backups',cookie=cookie)[2]
         for tab in ('history','backups','invokers','connection'):
             status, _, page = request('GET','/dot?tab=' + tab)
             assert status == 200 and 'href="?tab=connection"' not in page
             assert page.index('Shared tunnel') < page.index('href="?tab=history"')
             assert page.index('Automation library') < page.index('href="?tab=backups"')
+        for bot in ('dot','grok'):
+            for tab in ('history','backups','invokers','reads'):
+                status,_,page=request('GET',f'/{bot}?tab={tab}')
+                assert status==200 and f'href="?tab={tab}" aria-current="true"' in page
+                assert all(f'href="?tab={key}"' in page for key in ('history','backups','invokers','reads'))
+                assert ('Hosted responder connector' in page)==(bot=='grok')
         from automation_library import AutomationLibrary
         server.library = AutomationLibrary(registry,['person-c'])
         with registry.connect() as db:

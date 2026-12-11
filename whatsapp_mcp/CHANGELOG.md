@@ -1,3 +1,7 @@
+## 0.0.175
+
+Dot and GrokBot now show the same action history, automation backups, authorized users and chat permissions. Each page shows its own connection indicators.
+
 ## 0.0.174
 
 Owner replies support queued finish, account-scoped finish status, and optional atomic lease release. Starts include checkpoint data and hosted source context. Approved route installation wakes pending work. Added compact message context, conditional definition reads and filtered revision lists.

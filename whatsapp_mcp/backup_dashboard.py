@@ -41,8 +41,8 @@ QUERY = """SELECT d.key, json_extract(d.definition,'$.name'), json_extract(d.def
     FROM dot_automations d LEFT JOIN backup_changes c USING(key) LEFT JOIN automation_runtime r USING(key)"""
 
 
-def panel(server, params=None, tr=str, grok=False):
-    title = "Shared automation backups" if grok else "Dot automation backups"
+def panel(server, params=None, tr=str, origin='dot'):
+    title = "Shared automation backups"
     params = params or {}
     if not getattr(server,'library',None):
         return f'<section class="panel"><h2>{tr(title)}</h2><p>{tr("Library disabled.")}</p></section>'
@@ -73,13 +73,13 @@ def panel(server, params=None, tr=str, grok=False):
         items.append(f'<article class="account"><div><strong>{escape(name)}</strong>{description}'
                      f'<span class="ref">{escape(key)} · {tr("Definition")} v{revision} · {tr("Checkpoint")} v{checkpoint}</span>'
                      f'<span class="ref">{tr("Last change")}: {updated or tr("Date unavailable")}</span></div>'
-                     f'<span class="state">{tr(health)}</span><a href="backup-delete/{key}">{tr("Review deletion")}</a></article>')
+                     f'<span class="state">{tr(health)}</span><a href="backup-delete/{key}?origin={origin}">{tr("Review deletion")}</a></article>')
     return (f'<section class="panel"><h2>{tr(title)}</h2>'
             '<nav class="segments" aria-label="'+tr('Automation categories')+'">'+''.join(tabs)+'</nav>' + views.search('Search automations',params,tr)
             + (''.join(items) or '<p>'+tr('No matches.' if counts[selected] else 'No backups in this category.')+'</p>') + '</section>')
 
 
-def deletion(handler, key, form, theme):
+def deletion(handler, key, form, theme, origin='dot'):
     tr = handler.tr
     if not getattr(handler.server,'library',None) or not re.fullmatch(KEY['pattern'],key):
         return handler.reply(404,'Backup unavailable')
@@ -108,10 +108,10 @@ def deletion(handler, key, form, theme):
                 db.execute('DELETE FROM invocation_lanes WHERE responder=?',(key,))
                 db.commit()
                 handler.send_response(303)
-                handler.send_header('Location','../dot?tab=backups')
+                handler.send_header('Location',f'../{origin}?tab=backups')
                 handler.end_headers()
                 return
             stage = 'final'
         ticket = handler.delete_ticket(key,version,stage,'automation',deadline)
         label = 'Permanently delete backup' if stage=='final' else 'Continue to final confirmation'
-        handler.reply(200,f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{tr("Delete backup")}</title>{theme}<main><a class="back-button" href="../dot?tab=backups">{tr("Cancel and return")}</a><section class="panel danger"><h1>{tr("Danger zone")}</h1><h2>{escape(name)}</h2><p>{tr("Deleting this backup permanently removes its MCP definition, checkpoint and duplicate-send history. The automation in Dot may still run. Stop its scheduler before deletion. Recovery requires an earlier HA backup.")}</p><form method="post"><input type="hidden" name="stage" value="{stage}"><input type="hidden" name="ticket" value="{ticket}"><button>{tr(label)}</button></form></section></main></html>')
+        handler.reply(200,f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{tr("Delete backup")}</title>{theme}<main><a class="back-button" href="../{origin}?tab=backups">{tr("Cancel and return")}</a><section class="panel danger"><h1>{tr("Danger zone")}</h1><h2>{escape(name)}</h2><p>{tr("Deleting this backup permanently removes its MCP definition, checkpoint and duplicate-send history. The native automation may still run. Stop its scheduler before deletion. Recovery requires an earlier HA backup.")}</p><form method="post"><input type="hidden" name="stage" value="{stage}"><input type="hidden" name="ticket" value="{ticket}"><button>{tr(label)}</button></form></section></main></html>')

@@ -203,6 +203,7 @@ def main():
         runtime_verifier = root / 'grok-runtime.sha256'
         if runtime_verifier.exists():
             from grok_trial import GrokRuntime
+            server.grok_runtime_configured = True
             discovery.extra_principal = (runtime_verifier.read_text().strip(), GrokRuntime(catalog,hosted))
         elif verifier.exists():
             from grok_trial import GrokTrial, KEY

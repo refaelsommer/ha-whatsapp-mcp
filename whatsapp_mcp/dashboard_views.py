@@ -61,6 +61,7 @@ HE = {
     'Other Automations':'אוטומציות אחרות','Automation categories':'קטגוריות אוטומציה',
     'No backups in this category.':'אין גיבויים בקטגוריה הזו.',
     'Approve invocation access':'אישור הרשאת הפעלה',
+    'Hosted responder connector':'חיבור העוזר המתארח',
     'Who can invoke Dot':'מי יכול להפעיל את Dot','Search people or groups':'חיפוש אנשים או קבוצות',
     'Revoke access':'ביטול הרשאה','Confirm revocation':'אישור ביטול ההרשאה',
     'No group invocation permissions.':'אין הרשאות להפעלת Dot בקבוצות.',
@@ -102,7 +103,7 @@ HE = {
     'Checkpoint saved':'נקודת המשך נשמרה','Awaiting checkpoint':'ממתין לנקודת המשך','Review deletion':'בדיקת מחיקה','Date unavailable':'תאריך לא זמין',
     'Definition':'הגדרה','Checkpoint':'נקודת המשך','Last change':'שינוי אחרון','saved in the MCP library':'שמורות בספריית MCP',
     'action(s) need reconciliation':'פעולות דורשות בירור','Delete backup':'מחיקת גיבוי','Permanently delete backup':'מחיקת הגיבוי לצמיתות',
-    'Deleting this backup permanently removes its MCP definition, checkpoint and duplicate-send history. The automation in Dot may still run. Stop its scheduler before deletion. Recovery requires an earlier HA backup.':'מחיקת הגיבוי תסיר לצמיתות את ההגדרה, נקודת ההמשך והיסטוריית מניעת הכפילויות. האוטומציה ב־Dot עשויה להמשיך לפעול. יש לעצור את התזמון לפני המחיקה. שחזור דורש גיבוי קודם של Home Assistant.',
+    'Deleting this backup permanently removes its MCP definition, checkpoint and duplicate-send history. The native automation may still run. Stop its scheduler before deletion. Recovery requires an earlier HA backup.':'מחיקת הגיבוי תסיר לצמיתות את ההגדרה, נקודת ההמשך והיסטוריית מניעת הכפילויות. האוטומציה המקורית עשויה להמשיך לפעול. יש לעצור את התזמון לפני המחיקה. שחזור דורש גיבוי קודם של Home Assistant.',
 }
 
 

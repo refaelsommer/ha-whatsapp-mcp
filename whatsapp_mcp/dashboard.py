@@ -2,6 +2,7 @@
 from pathlib import Path
 import hmac
 import json
+import re
 import secrets
 import subprocess
 import time
@@ -257,7 +258,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 return self.reply(503, 'Shared catalog unavailable', 'text/plain')
             return self.reply(200, json.dumps({'tools': names}), 'application/json')
         if path.startswith('/backup-delete/'):
-            return backup_dashboard.deletion(self,path.removeprefix('/backup-delete/'),None,THEME)
+            return backup_dashboard.deletion(self,path.removeprefix('/backup-delete/'),None,THEME,'grok' if parse_qs(self.path.partition('?')[2]).get('origin')==['grok'] else 'dot')
         if path == '/icon.png':
             return self.reply(200, Path(__file__).with_name('icon.png').read_bytes(), 'image/png')
         if path == '/approval-bell':
@@ -301,10 +302,9 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         if path in ('/dot','/grok'):
             grok = path == '/grok'
             name = 'GrokBot' if grok else 'Dot'
-            tab = self.params.get('tab','backups' if grok else 'history')
-            tabs = {'history':'Action history','backups':'Automation backups','invokers':'Who can invoke Dot','reads':'Chat permissions'}
-            if grok:
-                tabs = {k:tabs[k] for k in ('backups','history')}
+            origin = path[1:]
+            tab = self.params.get('tab','history')
+            tabs = {'history':'Action history','backups':'Automation backups','invokers':'Authorized Users','reads':'Chat permissions'}
             if tab not in tabs:
                 tab = 'history'
             navigation = ''.join(f'<a href="?tab={k}" aria-current="{str(k==tab).lower()}">{tr(v)}</a>'
@@ -317,16 +317,21 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
             elif tab == 'history':
                 body = views.history(self.server,self.params,tr)
             else:
-                body = backup_dashboard.panel(self.server,self.params,tr, grok=grok)
-            metrics = [('Shared tunnel', self.server.tunnel.status() if self.server.tunnel else 'Disabled'),
-                       ('Shared plugin', 'Configured' if self.server.catalog else 'Disabled'),
-                       ('Automation library','Configured' if getattr(self.server,'library',None) else 'Disabled')]
+                body = backup_dashboard.panel(self.server,self.params,tr,origin)
+            if tab in ('reads','invokers'):
+                body = re.sub(r'action="((?:chat-access-|named-read-)[a-z-]+|confirm-invoker|decline-invoker|revoke-invoker|member-rules)"',
+                              rf'action="\1?origin={origin}"',body)
+            mode,url,_ = responder.settings(self.server.accounts)
+            metrics = [('Default responder','GrokBot' if mode=='grok' else 'Dot')]
             if grok:
-                mode,url,_ = responder.settings(self.server.accounts)
-                metrics = [('Active responder','GrokBot' if mode=='grok' else 'Dot'),('Webhook','Configured' if url else 'Not configured'),metrics[-1]]
-            connection = '<dl class="metrics">'+''.join(f'<div><dt>{tr(label)}</dt><dd>{tr(value)}</dd></div>'
+                metrics.extend([('Webhook','Configured' if url else 'Not configured'),
+                                ('Hosted responder connector','Configured' if getattr(self.server,'grok_runtime_configured',False) else 'Not configured')])
+            else:
+                metrics.extend([('Shared tunnel',self.server.tunnel.status() if self.server.tunnel else 'Disabled'),
+                                ('Shared plugin','Configured' if self.server.catalog else 'Disabled')])
+            metrics.append(('Automation library','Configured' if getattr(self.server,'library',None) else 'Disabled'))
+            connection = '<dl class="metrics responder-metrics">'+''.join(f'<div><dt>{tr(label)}</dt><dd>{tr(value)}</dd></div>'
                                                    for label,value in metrics)+'</dl>'
-            if not grok: connection += '<p class="note">'+tr('These indicators describe the server configuration. A successful call from Dot verifies cloud access.')+'</p>'
             return self.reply(200, f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                               f'<title>{name} · WhatsApp MCP</title>{THEME}<main class="dot-dashboard"><h1>{name}</h1>'
                               f'{connection}<nav class="segments">{navigation}</nav>{body}</main></html>')
@@ -458,6 +463,16 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
         if account_ref in SLOTS and path in ('/confirm-invoker','/decline-invoker','/revoke-invoker') and view in ('pending','approved'):
             account_return = f'setup/{account_ref}?list=users&view={view}'
             self.path = path
+        origin = parse_qs(query).get('origin',[''])[0]
+        if origin in ('dot','grok'):
+            if path.startswith(('/chat-access-','/named-read-')):
+                account_return = origin+'?tab=reads'
+                self.path = path
+            elif path in ('/member-rules','/confirm-invoker','/decline-invoker','/revoke-invoker'):
+                account_return = origin+'?tab=invokers'
+                self.path = path
+            elif path.startswith('/backup-delete/'):
+                self.path = path
         if from_inbox:
             self.path = self.path.partition('?')[0]
         deleting = self.path.startswith('/delete/')
@@ -499,7 +514,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                                                       decode(form),
                                                       (form['topics'][0],int(form['topic_revision'][0])))
                 self.send_response(303)
-                self.send_header('Location',f'setup/{ref}?list=users&view=approved')
+                self.send_header('Location',account_return or f'setup/{ref}?list=users&view=approved')
                 self.end_headers()
                 return
             if self.path == '/add-invoker':
@@ -650,7 +665,7 @@ name="mode" value="{mode}"><input type="hidden" name="ticket" value="{ticket}">
                 self.end_headers()
                 return
             if backup:
-                return backup_dashboard.deletion(self,self.path.removeprefix('/backup-delete/'),form,THEME)
+                return backup_dashboard.deletion(self,self.path.removeprefix('/backup-delete/'),form,THEME,'grok' if origin=='grok' else 'dot')
             if signals:
                 parts = self.path.strip('/').split('/')
                 if (len(parts) != 4 or parts[2] not in ('names', 'reactions', 'chats') or parts[3] not in ('add', 'delete')

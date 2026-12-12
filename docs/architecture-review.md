@@ -4,7 +4,7 @@
 
 The baseline is release 0.0.194 at commit 7c99539. The initial inventory contains 699 tracked files, including 69 entries in the production app directory, 235 in tests, 154 in candidates, 119 in operator scripts, and 50 across the three legacy app directories. Inventory counts do not imply manual review.
 
-The maintenance branch is prepared for review against the 0.0.196 release. The tree and bug summary below describe branch code. Deployment, physical-device checks and genuine responder acceptance are separate from offline verification.
+The maintenance branch was reviewed against release 0.0.196 and installed as 0.0.197 for owner testing on December 12. The tree and bug summary below describe branch code. Deployment, physical-device checks and genuine responder acceptance are separate from offline verification.
 
 ## Review coverage
 
@@ -34,7 +34,7 @@ The maintenance branch is prepared for review against the 0.0.196 release. The t
 
 **Known open issue.** Both stopped legacy account launchers reuse an expired TLS certificate when the configured IP stays the same. An offline startup fixture supplied each launcher an expired certificate, stubbed the worker and nginx, and verified that neither requested renewal. Before rollback, check the certificate expiry and renew client trust together with the certificate if required. Automatically rotating the pinned identity would change client trust. This finding concerns the optional TLS route on those legacy packages.
 
-**Release acceptance still pending.** Install the maintenance build through the normal release process, check the dashboard on a physical phone and verify a genuine responder invocation on the installed build. The branch was exercised with disposable registries, generated fixtures and packaged CI. Production remains at 0.0.196.
+**Release acceptance.** The installed branch build reported 0.0.197 and both linked accounts logged in. The tunnel and authenticated connector were checked after startup. The physical-phone dashboard and genuine responder invocation still need owner acceptance before merge. See the [in-place test record](multi-account.md#architecture-branch-test).
 
 ## Current project structure
 

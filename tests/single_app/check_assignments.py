@@ -225,9 +225,20 @@ class Ownership(unittest.TestCase):
             select(self.accounts,RESPONDER,'default','2')
             publish(self.accounts,self.ref,'DOT-WA-INVOKE PERSONAL_A SELF','example',slack)
             self.assertEqual(hook.call_args.args[2]['kind'],'whatsapp_invocation')
+            from worker_signals import InvocationSourceSocket
+            InvocationSourceSocket(None,self.accounts,self.ref,'example-generation')
+            with closing(self.accounts.connect()) as db, db:
+                db.execute("INSERT INTO invocation_event_refs VALUES(?,?,?,?,?,?,?,unixepoch())",
+                           ('example',self.ref,'example-generation','fixture-chat','source','reaction','now'))
             for generation, expected in [('example-generation','Example'),('retired',None)]:
                 publish(self.accounts,self.ref,'DOT-WA-INVOKE PERSONAL_A SELF','example',slack,generation=generation)
-                self.assertEqual(hook.call_args.args[2].get('owner_name'),expected)
+                payload = hook.call_args.args[2]
+                self.assertEqual(payload.get('owner_name'),expected)
+                if expected:
+                    self.assertEqual((payload['chat_id'],payload['requester_name']),('fixture-chat',expected))
+                    self.assertRegex(payload['requester_id'],r'^[0-9a-f]{64}$')
+                else:
+                    self.assertNotIn('requester_id',payload)
 
 
     def test_notice_delivery_retains_failed_destination(self):

@@ -518,6 +518,8 @@ class InvocationProviderTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     catalog.call_tool('person_a__invocation_start',dict(fast,epoch=lease['epoch']))
                 start = catalog.call_tool('person_a__invocation_start',fast)['structuredContent']
+                self.assertEqual((start['account_ref'],start['chat_id'],start['caller_kind'],start['requester_name'],start['event_ref']), (ref,chat,'owner','Example',event_ref))
+                self.assertRegex(start['requester_id'],r'^[0-9a-f]{64}$')
                 self.assertEqual(start['owner_name'],'Example')
                 self.assertNotIn('owner_name',duplicate['structuredContent'])
                 args['executor_token'] = start['executor_token']

@@ -5,6 +5,7 @@ from finish_repository import JOB_ID_HEX_LENGTH, enqueue as enqueue_finish
 from invocation_feedback import start_receipt_worker
 from invocation_timing import APPROVAL_RECEIPT_WORKERS, FINISH_STATUS_WAIT_MAX_SECONDS, INVOCATION_WINDOW_SECONDS, ROUTE_ACTIVATION_REWAKE_SECONDS
 from account_delegation import delegations
+from invocation_identity import requester_identity
 from contextlib import closing
 from hashlib import sha256
 import json
@@ -376,6 +377,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                 value['timings']['handler_entered_utc_ms'] = entered
                 if server_issued:
                     value['executor_token'] = token
+                value.update(requester_identity(ref,generation,chat,"owner",None,value.get("owner_name"),args.get("event_ref")))
                 value.update(chat_jid=chat,message_id=mid)
                 if origin_alias:
                     value['chat_alias'] = origin_alias

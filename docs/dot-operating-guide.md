@@ -1481,3 +1481,9 @@ Member wakes use each account’s configured Slack destination. The maintenance 
 On the maintenance branch, the member wake normally follows HA’s initial 👀 attempt. If the worker stops during that attempt, HA can resume the wake after one minute. Use the same member reference and current rules. HA owns the reaction and retry timing.
 
 **Maintenance branch · member wake delivery.** For the hosted webhook that includes the question and rules, HA connects before claiming the event and rechecks the destination and grant after preparation. A connection refusal leaves the event eligible while fresh. After a POST with a lost response, HA retains the original claim. The Slack member marker still carries only the event reference.
+
+### Verified invocation identity (0.0.198)
+
+Use `account_ref` and `chat_id` for the origin. Use `requester_id` for the verified invoker within that chat and `requester_name` for display (nullable). `caller_kind` is `owner` or `member`. `event_ref` identifies the individual trigger and is null for an exact-source start without a reference. Relinking an account or issuing a new member grant starts a new identity scope. Quoted and reacted-to authors are separate from the invoker. Recheck current permissions on each request. These identifiers grant no access.
+
+Read these fields from a newly accepted owner start or current member rules. The verified shared Grok webhook also supplies them when the origin is resolved. Dot Slack wakes and dedicated reference-only wakes keep their reference transport; resolve it through the authenticated call. Existing origin and display fields remain available for older responders. Keep the established responder and member isolation requirements.

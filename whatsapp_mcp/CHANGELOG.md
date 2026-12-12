@@ -1,3 +1,7 @@
+## 0.0.198
+
+Expose consistent chat and requester identity on verified owner and member invocations.
+
 ## 0.0.197
 
 Architecture review candidate for in-place testing. The dashboard uses shared English and Hebrew views. Invocation admission, queue recovery and scheduled-post receipt checks include the maintenance-branch fixes.

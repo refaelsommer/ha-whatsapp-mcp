@@ -435,3 +435,5 @@ Owner responders can check saved rules with the lightweight `automation_revision
 0.0.174 adds optional durable queued owner replies with receipt polling, atomic lease release, compact reads and route activation wakes. See the owner invocation round trips section in the Dot and Grok operating guides.
 
 See the [project structure](docs/architecture-review.md#current-project-structure) for the app and worker layout, and the [maintenance review](docs/architecture-review.md#bug-summary-for-the-handoff) for verified fixes, the legacy TLS issue and release checks.
+
+For a new Grok account or HA installation, see [restore and verify SELF continuity](docs/grok-bot-install.md#restore-owner-self-continuity).

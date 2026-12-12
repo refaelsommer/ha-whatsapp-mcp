@@ -1,4 +1,5 @@
 """HA-owned wake destination. Credentials are confined to the private registry."""
+from invocation_identity import requester_identity
 from contextlib import closing
 from dataclasses import dataclass
 import secrets
@@ -142,11 +143,15 @@ def publish(accounts, ref, marker, event_ref, slack, *, generation=None):
         db.execute('BEGIN')
         mode,url,secret = db.execute('SELECT mode,url,secret FROM responder WHERE id=1').fetchone() or ('dot','','')
         owner = None
+        origin = None
         if marker.startswith('DOT-WA-INVOKE '):
             mode = effective_owner(db,RESPONDER,mode)
             if mode == 'grok' and event_ref and generation:
                 owner = db.execute('SELECT name FROM accounts WHERE ref=? AND request_key=? '
                                    'AND ref NOT IN (SELECT ref FROM deleting)',(ref,generation)).fetchone()
+                if owner:
+                    origin = db.execute("SELECT chat FROM invocation_event_refs WHERE ref=? AND account=? AND generation=?",
+                                        (event_ref,ref,generation)).fetchone()
         elif marker.startswith('DOT-WA-ACTIVITY'):
             mode = effective_owner(db,'whatsapp-live-events',mode)
     if mode == 'dot':
@@ -156,4 +161,6 @@ def publish(accounts, ref, marker, event_ref, slack, *, generation=None):
         payload = invocation_payload(ref,marker,event_ref,'owner')
         if owner:
             payload['owner_name'] = owner[0]
+            if origin:
+                payload.update(requester_identity(ref,generation,origin[0],'owner',None,owner[0],event_ref))
     post_webhook(url,secret,payload)

@@ -197,3 +197,9 @@ Owner-rule cache (0.0.173): after a successful hosted Grok owner start on either
 In 0.0.176, pass optional integer `wait_seconds` (0–15) to the account’s `invocation_finish_status` with the original job ID and executor token. Omit it for an immediate read. A timeout returns the current state. If still queued or processing, check the same job again. Confirm delivery only on `sent` with a receipt.
 
 From 0.0.187, HA attempts the configured ✅ on the invocation source immediately before dispatching an owner or member text reply. The marker means the reply is ready. Use the final receipt to confirm delivery; the responder should not add another reaction after sending. Release 0.0.196 waits 300 ms after the ready reaction attempt before dispatching text. HA owns this delay. Disabled reactions incur no delay.
+
+### Verified invocation identity (0.0.198)
+
+Use `account_ref` and `chat_id` for the origin. Use `requester_id` for the verified invoker within that chat and `requester_name` for display (nullable). `caller_kind` is `owner` or `member`. `event_ref` identifies the individual trigger and is null for an exact-source start without a reference. Relinking an account or issuing a new member grant starts a new identity scope. Quoted and reacted-to authors are separate from the invoker. Recheck current permissions on each request. These identifiers grant no access.
+
+Read these fields from a newly accepted owner start or current member rules. The verified shared Grok webhook also supplies them when the origin is resolved. Dot Slack wakes and dedicated reference-only wakes keep their reference transport; resolve it through the authenticated call. Existing origin and display fields remain available for older responders. Keep the established responder and member isolation requirements.

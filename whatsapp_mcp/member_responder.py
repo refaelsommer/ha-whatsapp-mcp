@@ -1,4 +1,5 @@
 """Restricted MCP surface for a hosted responder dedicated to member invocations."""
+from invocation_identity import requester_identity
 from contextlib import closing
 import json
 import hashlib
@@ -27,7 +28,7 @@ class MemberResponder:
         default = default_responder(db)
         if effective_owner(db,RESPONDER,default) != self.bot:
             raise ValueError('Member invocation unavailable')
-        row = db.execute("""SELECT t.topics,t.revision,coalesce(r.rules,'[]'),coalesce(r.revision,0),i.chat,p.participant_name,p.group_name
+        row = db.execute("""SELECT t.topics,t.revision,coalesce(r.rules,'[]'),coalesce(r.revision,0),i.chat,p.participant_name,p.group_name,a.ref,i.generation,i.grant_id
             FROM member_invocations i JOIN accounts a ON a.request_key=i.generation
             JOIN invocation_participants p ON p.id=i.grant_id AND p.generation=i.generation
                 AND p.chat=i.chat AND p.participant=i.participant
@@ -41,7 +42,8 @@ class MemberResponder:
         from member_policy import defaults, SCOPE
         generation, flat = db.execute('SELECT generation,grant_id IN (SELECT grant_id FROM flat_member_grants) FROM member_invocations WHERE ref=?',(event_ref,)).fetchone()
         _,base = defaults(db,generation)
-        return dict(default_rules=base,allowed_topics=SCOPE if flat else row[0], topic_revision=row[1], member_rules=json.loads(row[2]), rule_revision=row[3],group_ref=row[4],member_name=row[5],group_name=row[6])
+        return dict(**requester_identity(row[7],row[8],row[4],"member",row[9],row[5],event_ref),
+                    default_rules=base,allowed_topics=SCOPE if flat else row[0], topic_revision=row[1], member_rules=json.loads(row[2]), rule_revision=row[3],group_ref=row[4],member_name=row[5],group_name=row[6])
 
     def verify_chat_read(self, db, event, before=0, include_quote=False):
         row = db.execute("""SELECT a.ref,i.chat,i.message,i.participant FROM member_invocations i

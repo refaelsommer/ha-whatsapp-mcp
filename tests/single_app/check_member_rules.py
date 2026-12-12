@@ -575,6 +575,8 @@ class HostedMemberWakeTests(unittest.TestCase):
         body = json.loads(self.conn.request.call_args.kwargs['body'])
         self.assertEqual((body['account_ref'], body['event_ref'], body['source_text']),
                          (self.account, self.event, 'What changed?'))
+        self.assertEqual((body['chat_id'],body['requester_name']), (self.chat,body['member_name']))
+        self.assertRegex(body['requester_id'],r'^[0-9a-f]{64}$')
         self.assertEqual(body['member_rules'], ['Published dates'])
         self.assertRegex(body['policy_token'], r'^[0-9a-f]{64}$')
 

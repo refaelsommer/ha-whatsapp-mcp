@@ -30,3 +30,11 @@ def fenced_action(db, ref, generation, chat, source_id, token, epoch):
     row = db.execute('SELECT action FROM invocation_edit_fences WHERE source=? AND owner=? AND epoch=?',
                      (base,digest(token),epoch)).fetchone()
     return row[0] if row else base
+
+
+def requester_identity(account, generation, chat, kind, subject, name, event_ref):
+    # The account generation separates relinks; the member grant separates reapprovals.
+    scope = json.dumps([account, generation, chat, kind, subject], separators=(',', ':'))
+    return dict(account_ref=account, chat_id=chat, caller_kind=kind,
+                requester_id=digest(scope),
+                requester_name=name or None, event_ref=event_ref)

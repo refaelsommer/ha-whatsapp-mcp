@@ -1,4 +1,6 @@
-## Unreleased
+## 0.0.197-rc.1
+
+Architecture review candidate for in-place testing. The dashboard uses shared English and Hebrew views. Invocation admission, queue recovery and scheduled-post receipt checks include the maintenance-branch fixes.
 
 The local and optional xAI member-policy reviewers require a complete HTTP response and unambiguous JSON fields before accepting a model decision.
 

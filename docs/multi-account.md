@@ -444,3 +444,9 @@ Release 0.0.188 was verified installed and started after CI passed. Worker timin
 The short-text phone preview passed at 1,000, 800, 500, 300 and 100 ms. At 50 ms (0.0.193), the reaction again displaced the reply in the chat list. The owner selected 120 ms for 0.0.194, a 20 ms margin above the lowest observed pass.
 
 On December 11 the owner observed another short-text preview ending with ✅ at 120 ms. Version 0.0.195 raises the HA-managed interval to 200 ms for owner and member text replies. The owner observed the same ordering issue at 200 ms. Version 0.0.196 uses 300 ms. Supervisor reported 0.0.196 started, and the connector listed both accounts. Dot verified compatible instructions against its revision 30 backup. Grok acknowledged the release notice in its durable inbox. Phone preview verification on this release is pending.
+
+### Architecture branch test
+
+Version 0.0.197 on `maintenance/architecture-review` uses the existing combined app and its data. Before installation, record the active repository checkout, retain the installed image and verify an app-only Supervisor backup with the previous version listed. Pause automatic app updates during the test. Check the available version on the installed app before starting its update. Store refresh reads the active Git branch and refreshes cached app metadata when it observes a new revision.
+
+After installation check the installed version, both worker logins, shared tunnel, queue view and authenticated connector discovery. A genuine SELF invocation and phone layout check are separate acceptance steps. Following acceptance, merge through the normal release process, restore the host checkout to main and restore its prior automatic-update setting. For rollback, preserve the post-test state and reconcile pending sends before returning to the verified prior image. Restoring the app-only backup rewinds local records to the backup time and requires separate owner confirmation.

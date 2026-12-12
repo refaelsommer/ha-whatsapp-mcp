@@ -148,6 +148,12 @@ def run_services(root, storage, options, services, lifecycle):
                 library = AutomationLibrary(accounts, [route['ref'] for route in routes],
                     calendar_policy=json.loads(options.get('scheduled_calendar_actions', '{}')),
                     post_policy=json.loads(options.get('scheduled_post_changes', '{}')))
+            pairing = None
+            if options.get('owner_phone_pairing'):
+                from owner_pairing import OwnerPairing
+                pairing = OwnerPairing(services, json.loads(options['owner_phone_pairing']), routes, library)
+                workers.approvals.pairing = pairing
+                lifecycle.callback(pairing.close)
             catalog = configured_catalog(routes, profiles, workers.approvals, library, lists, workers.source_handlers, workers)
             workers.member_providers = catalog.invocation_providers
             server.library = catalog.library = library
@@ -242,6 +248,17 @@ def run_services(root, storage, options, services, lifecycle):
             tunnel.reconcile()
         if codex_tunnel:
             codex_tunnel.reconcile()
+        if cloud and pairing:
+            pairing.expire()
+            ref = pairing.target
+            if not pairing.activated and accounts.generation(ref):
+                route = next(r for r in routes if r['ref'] == ref)
+                profiles[ref]['signal'] = lists.signal(ref)
+                rebuilt = configured_catalog([route], profiles, workers.approvals, library,
+                                             lists, workers.source_handlers, workers)
+                replace_routes(catalog, rebuilt, ref)
+                catalog.local_generations[ref] = rebuilt.local_generations[ref]
+                pairing.activated = True
         workers.reconcile()
         stop.wait(WORKER_POLL_SECONDS)
 

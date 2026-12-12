@@ -437,3 +437,8 @@ Owner responders can check saved rules with the lightweight `automation_revision
 See the [project structure](docs/architecture-review.md#current-project-structure) for the app and worker layout, and the [maintenance review](docs/architecture-review.md#bug-summary-for-the-handoff) for verified fixes, the legacy TLS issue and release checks.
 
 For a new Grok account or HA installation, see [restore and verify SELF continuity](docs/grok-bot-install.md#restore-owner-self-continuity).
+
+
+### Owner phone enrollment (0.0.200)
+
+[Private setup and responder procedure](docs/owner-phone-pairing.md). Only use the discovered account-qualified `pair_owner_phone` for an explicit request in the verified owner’s SELF chat. Enrollment is disabled until privately configured. A linked phone needs a ready worker before the introduction. Live scan and reply acceptance are pending.

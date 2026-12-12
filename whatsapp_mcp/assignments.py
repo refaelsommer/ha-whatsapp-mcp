@@ -87,6 +87,9 @@ def acknowledge(db,revision):
 
 
 def require_owner(db,key):
+    if key.startswith('owner-phone-person-') and len(key) == len('owner-phone-person-a'):
+        if caller.get() != effective_owner(db,RESPONDER,default_responder(db)):
+            raise ValueError('Assigned responder required')
     canonical = key.removeprefix(PREFIX)
     row = next((r for r in inventory(db)['automations'] if r['key']==canonical), None)
     if row and (row['execution_key']!=key or row['owner']!=caller.get() or not row['ready']):

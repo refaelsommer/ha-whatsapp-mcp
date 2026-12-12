@@ -468,3 +468,8 @@ December 12, 0.0.198: Supervisor reported the requester-identity release started
 ### Invocation name refresh · 2026-12-12
 
 On 0.0.198 an app restart reloaded saved dashboard names. Both accounts showed logged in and the tunnel was running afterward. No end-to-end invocation was tested. The deployed 0.0.199 release checks names during policy refresh and reloads the changed account worker and verifier. Local lifecycle tests cover add, removal, unchanged settings and failed rebuild recovery. Live dashboard acceptance on Person A: a temporary Hebrew name was added and removed through the ingress forms. Each edit triggered a publisher restart without an app restart. The temporary entry was absent afterward, both accounts showed logged in and the tunnel was running. No WhatsApp message was sent. End-to-end name matching remains unverified.
+
+
+### Owner phone enrollment (0.0.200)
+
+[Private setup and responder procedure](owner-phone-pairing.md). Only use the discovered account-qualified `pair_owner_phone` for an explicit request in the verified owner’s SELF chat. Enrollment is disabled until privately configured. A linked phone needs a ready worker before the introduction. Live scan and reply acceptance are pending.

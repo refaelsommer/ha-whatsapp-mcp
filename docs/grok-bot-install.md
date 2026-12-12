@@ -410,3 +410,8 @@ Read these fields from a newly accepted owner start or current member rules. The
 For private coordination, install both mailbox helpers together. A Grok report can use `codex-grok-mailbox reply REQUEST_ID` with its text on stdin. Older `submit grok-reply-…` calls are automatically delivered to the Codex inbox. The assignment and WhatsApp responder webhooks serve separate purposes.
 
 For immediate pickup, configure a dedicated Grok coordination routine to accept `{"kind":"codex_coordination","request_id":"…"}`, read the matching durable mailbox entry on the Mac, deduplicate it and return the result to Codex. Store its HTTPS URL and bearer in the owner-only (0600) file `~/.local/share/codex-grok-mailbox/coordination-webhook.json` as JSON with keys `url` and `token`. Provision secrets privately. New submissions commit before POST; the wake contains only an ID. `wake ID` nudges an existing pending entry. Keep scheduled polling for missed wakes. Verify a real round trip by returning the request ID and outcome; an HTTP success or inbox receipt alone only confirms transport.
+
+
+### Owner phone enrollment (0.0.200)
+
+[Private setup and responder procedure](owner-phone-pairing.md). Only use the discovered account-qualified `pair_owner_phone` for an explicit request in the verified owner’s SELF chat. Enrollment is disabled until privately configured. A linked phone needs a ready worker before the introduction. Live scan and reply acceptance are pending.

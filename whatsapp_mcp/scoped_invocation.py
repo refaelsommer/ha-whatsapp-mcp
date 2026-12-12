@@ -203,7 +203,25 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
         value = dict(state='already_handled',reason='approval_requested',instruction='This source was handled by the approval flow. Stop without finish, cancellation or replay.')
         return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value))])
 
+    pairing = getattr(approvals, 'pairing', None)
+    extra = [PARTICIPANT_TOOL, STATUS_TOOL]
+    if pairing and ref == pairing.source:
+        from owner_pairing import schema
+        extra.append(schema(COMMON))
+
     def call(name,args):
+        if name == 'pair_owner_phone' and pairing and ref == pairing.source:
+            validate(args, extra[-1]['inputSchema'], name)
+            fence = {key: args[key] for key in COMMON}
+            def authorize():
+                call(PERMISSIONS, fence)
+            authorize()
+            with closing(approvals.accounts.connect()) as db:
+                action = fenced_action(db,ref,generation,args['chat_jid'],args['message_id'],
+                                       args['executor_token'],args['epoch'])
+            value = pairing.run(endpoint,generation,args['chat_jid'],action,args['operation'],authorize)
+            return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value,ensure_ascii=False))])
+
         if name == PARTICIPANT_TOOL['name']:
             validate(args,PARTICIPANT_TOOL['inputSchema'],'participant permission')
             chat, person = args['chat_jid'], args['participant_jid']
@@ -385,5 +403,5 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             value = session.finish(*target,args['executor_token'],args['epoch'],args['text'],
                                    args['checkpoint_revision'],args['checkpoint'],verify,event=event[:2],release=args.get('release_lease',False))
         return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
-    return AccountEndpoint(ref,endpoint.allowed_tools | {PARTICIPANT_TOOL['name'],STATUS_TOOL['name']},
-                           lambda:[*endpoint.list_tools(),*TOOLS,PERMISSION_TOOL,PARTICIPANT_TOOL,STATUS_TOOL],call)
+    return AccountEndpoint(ref,endpoint.allowed_tools | {item['name'] for item in extra},
+                           lambda:[*endpoint.list_tools(),*TOOLS,PERMISSION_TOOL,*extra],call)

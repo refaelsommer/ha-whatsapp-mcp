@@ -1,3 +1,7 @@
+## 0.0.200
+
+Add opt-in owner SELF enrollment for a separately provisioned second phone. Unused QR sessions stay outside the account list.
+
 ## 0.0.199
 
 Automatically reload the affected account worker and invocation verifier after dashboard name changes.

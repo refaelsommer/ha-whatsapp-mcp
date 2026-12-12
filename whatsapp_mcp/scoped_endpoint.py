@@ -99,7 +99,17 @@ def configured_catalog(routes, profiles=None, approvals=None, library=None, sign
             import drive_admin
             if drive_admin.REQUIRED <= endpoint.allowed_tools:
                 endpoint = drive_admin.bind(endpoint, approvals.accounts)
-        endpoints.append(endpoint)
+        pairing = getattr(approvals, 'pairing', None)
+        if pairing and endpoint.ref == pairing.target and not approvals.accounts.generation(endpoint.ref):
+            # Discovery must not contact an unpaired worker or expose archive tools.
+            from scoped_invocation import TOOLS, STATUS_TOOL
+            def unavailable(name, args):
+                raise ValueError('Phone is not linked')
+            endpoints.append(AccountEndpoint(endpoint.ref,
+                frozenset(item['name'] for item in [*TOOLS, STATUS_TOOL]),
+                lambda: [*TOOLS, STATUS_TOOL], unavailable))
+        else:
+            endpoints.append(endpoint)
     catalog = CloudCatalog(endpoints, approvals.accounts if approvals else None,
                         [r['ref'] for r in routes if 'url' not in r])
     catalog.invocation_providers = providers

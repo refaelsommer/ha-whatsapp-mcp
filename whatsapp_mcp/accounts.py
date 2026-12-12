@@ -254,7 +254,7 @@ class Accounts:
                 return previous[0]
             used = {row[0] for row in db.execute('SELECT ref FROM accounts')}
             available = self.allocatable_slots
-            ref = next((slot for slot in available if slot not in used), None)
+            ref = next((slot for slot in available if slot not in used and slot != getattr(self, 'reserved_pairing_slot', None)), None)
             if ref is None:
                 raise ValueError('All ten account slots are in use')
             db.execute('INSERT INTO accounts VALUES (?, ?, ?)', (ref, name, request_key))

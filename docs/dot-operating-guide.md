@@ -1487,3 +1487,8 @@ On the maintenance branch, the member wake normally follows HA’s initial 👀 
 Use `account_ref` and `chat_id` for the origin. Use `requester_id` for the verified invoker within that chat and `requester_name` for display (nullable). `caller_kind` is `owner` or `member`. `event_ref` identifies the individual trigger and is null for an exact-source start without a reference. Relinking an account or issuing a new member grant starts a new identity scope. Quoted and reacted-to authors are separate from the invoker. Recheck current permissions on each request. These identifiers grant no access.
 
 Read these fields from a newly accepted owner start or current member rules. The verified shared Grok webhook also supplies them when the origin is resolved. Dot Slack wakes and dedicated reference-only wakes keep their reference transport; resolve it through the authenticated call. Existing origin and display fields remain available for older responders. Keep the established responder and member isolation requirements.
+
+
+### Owner phone enrollment (0.0.200)
+
+[Private setup and responder procedure](owner-phone-pairing.md). Only use the discovered account-qualified `pair_owner_phone` for an explicit request in the verified owner’s SELF chat. Enrollment is disabled until privately configured. A linked phone needs a ready worker before the introduction. Live scan and reply acceptance are pending.

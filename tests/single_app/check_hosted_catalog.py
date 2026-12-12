@@ -177,6 +177,7 @@ class HostedCatalog(unittest.TestCase):
                     value = dict(group=dict(jid=jid,name='Fixture',members=[dict(jid='333@lid',name='Member')]))
             return {'structuredContent':value,'content':[{'type':'text','text':json.dumps(value)}]}
         self.enterContext(patch.object(NativeScopedClient,'request',transport))
+        self.policy_fixture = routes, profiles, approvals, library
         catalog = configured_catalog(routes,profiles,approvals,library,workers=workers)
         catalog.library = library
         self.runtime = GrokRuntime(catalog)
@@ -199,7 +200,32 @@ class HostedCatalog(unittest.TestCase):
             return item
         raise AssertionError(f'Unable to continue without successful {name}')
 
-    def enqueue_fixture_reply(self):
+    def test_owner_phone_tool_requires_current_executor(self):
+        routes, profiles, approvals, library = self.policy_fixture
+        name = 'person_a__pair_owner_phone'
+        self.assertNotIn(name,self.schema)
+        pairing = approvals.pairing = SimpleNamespace(source='person-a',target='person-c',
+                                                     run=Mock(return_value={'state':'waiting'}))
+        catalog = configured_catalog(routes,profiles,approvals,library,workers=self.workers)
+        catalog.library = library
+        self.runtime = GrokRuntime(catalog)
+        self.schema = {t['name']:t for t in self.runtime.list_tools()}
+        self.assertIn(name,self.schema)
+        self.assertNotIn('person_b__pair_owner_phone',self.schema)
+        start = self.start_fixture_reply()
+        fields = {k:start[k] for k in ('epoch','chat_jid','message_id','executor_token')}
+        with self.assertRaises(ValueError):
+            self.runtime.call_tool(name,dict(fields,operation='begin',executor_token='x'*48))
+        with self.assertRaises(ValueError):
+            self.runtime.call_tool(name,dict(fields,operation='begin',recipient='elsewhere'))
+        pairing.run.assert_not_called()
+        self.assertEqual(self.invoke(name,operation='begin',**fields),{'state':'waiting'})
+        pairing.run.assert_called_once()
+        self.invoke('person_a__invocation_finish',**start,cancel=True)
+        with self.assertRaises(ValueError):
+            self.runtime.call_tool(name,dict(fields,operation='status'))
+
+    def start_fixture_reply(self):
         call = self.invoke
         ref = 'person-a'
         doc = dict(schema_version=1,name='Fixture',instructions='Test',intended_enabled=True,
@@ -213,6 +239,11 @@ class HostedCatalog(unittest.TestCase):
         chat_permissions.decide(self.accounts,perm,'approve')
         start = call('person_a__invocation_start',event_ref=self.events[ref],epoch=0,language='en')
         fields = {k:start[k] for k in ('epoch','chat_jid','message_id','executor_token','checkpoint_revision','checkpoint')}
+        return fields
+
+    def enqueue_fixture_reply(self):
+        fields = self.start_fixture_reply()
+        call = self.invoke
         args = dict(fields,text='🤖 fixture',queued=True)
         queued = call('person_a__invocation_finish',**args)
         check = dict(job_id=queued['job_id'],executor_token=fields['executor_token'])

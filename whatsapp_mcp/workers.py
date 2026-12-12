@@ -261,6 +261,9 @@ class Workers:
                 if not _registry_busy(exc):
                     raise
             return
+        pairing = getattr(self.approvals, 'pairing', None)
+        if pairing and ref == pairing.target and not pairing.activated:
+            return
         worker = self.running.get(ref)
         if worker and worker.poll_children(now):
             if worker.stop_deadline is not None:

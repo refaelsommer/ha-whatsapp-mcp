@@ -1,4 +1,4 @@
-## 0.0.197-rc.1
+## 0.0.197
 
 Architecture review candidate for in-place testing. The dashboard uses shared English and Hebrew views. Invocation admission, queue recovery and scheduled-post receipt checks include the maintenance-branch fixes.
 

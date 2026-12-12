@@ -85,7 +85,7 @@ with sqlite3.connect(directory / "incoming.sqlite") as db:
             try:
                 subprocess.run([cli,"queue","--thread",thread,"--resume","--message",
                 "Private Grok update "+key+". Read ~/.local/bin/grok-codex-incoming pending and process unhandled IDs."],check=True)
-            except OSError:
+            except (OSError, subprocess.CalledProcessError):
                 # The process could not start; a subsequent submission may wake this batch.
                 db.execute("DELETE FROM wake_notice WHERE entry=?", (key,))
                 db.commit()

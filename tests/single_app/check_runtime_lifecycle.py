@@ -252,6 +252,48 @@ class RuntimeTests(TestCase):
             first_child.terminate.assert_called_once_with()
             self.assertIs(workers.running[peer].process, peer_child)
 
+    def test_name_edits_refresh_only_changed_worker_and_verifier(self):
+        from accounts import Accounts
+        from signal_lists import SignalLists
+        from workers import Workers
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            registry = Accounts(root / 'registry')
+            ref = registry.add('First', 'first')
+            peer = registry.add('Other', 'second')
+            profiles = {key: dict(signal=dict(invocation_names='Assistant', watches={}))
+                        for key in (ref, peer)}
+            lists = SignalLists(registry, profiles)
+            workers = Workers(registry, root / 'workers', profiles=profiles)
+            catalog = SimpleNamespace(endpoints={}, routes={}, invocation_providers={})
+
+            def refresh():
+                run.refresh_invocation_names(workers, [{'ref': ref}], profiles, catalog, None, lists)
+
+            def build(*args):
+                current = workers.profiles[ref]['signal']['invocation_names']
+                return SimpleNamespace(endpoints={ref: current}, routes={}, invocation_providers={})
+
+            with patch.object(workers, 'stop_for_policy_reload') as stop, \
+                 patch.object(run, 'configured_catalog', side_effect=build) as rebuild:
+                refresh()
+                stop.assert_not_called()
+                lists.edit(ref, 'first', 'names', 'עוזר', True)
+                refresh()
+                refresh()
+                stop.assert_called_once_with(ref)
+                self.assertEqual(catalog.endpoints[ref], 'Assistant,עוזר')
+                lists.edit(ref, 'first', 'names', 'עוזר', False)
+                rebuild.side_effect = ValueError('temporary failure')
+                with self.assertRaises(ValueError):
+                    refresh()
+                self.assertEqual(workers.profiles[ref]['signal']['invocation_names'], 'Assistant,עוזר')
+                rebuild.side_effect = build
+                refresh()
+                self.assertEqual(catalog.endpoints[ref], 'Assistant')
+                self.assertEqual([c.args for c in stop.call_args_list], [(ref,)] * 3)
+
     def test_policy_refresh_rechecks_grants_after_a_write_releases_its_slot(self):
         from accounts import Accounts
         from workers import Workers

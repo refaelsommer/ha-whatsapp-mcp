@@ -22,6 +22,37 @@ from runtime_config import (DASHBOARD_PORT, SHARED_MCP_PORT, CODEX_MCP_PORT, GRO
 from tunnel import Tunnel
 
 
+def refresh_invocation_names(workers, routes, profiles, catalog, library, lists):
+    """Refresh the native matcher and its source verifier as one account policy."""
+    native = {route['ref']: route for route in routes if 'url' not in route}
+    for ref in lists.base:
+        profile = profiles[ref]
+        signal = profile['signal']
+        if lists.signal(ref)['invocation_names'] == signal['invocation_names']:
+            continue
+        with workers.account_locks[ref]:
+            names = lists.signal(ref)['invocation_names']
+            if names == signal['invocation_names']:
+                continue
+            workers.stop_for_policy_reload(ref)
+            profile['signal'] = dict(signal, invocation_names=names)
+            if ref not in native:
+                continue
+            try:
+                rebuilt = configured_catalog([native[ref]], profiles, workers.approvals,
+                                             library, lists, workers.source_handlers, workers)
+            except Exception:
+                profile['signal'] = signal
+                raise
+            replace_routes(catalog, rebuilt, ref)
+
+
+def replace_routes(catalog, rebuilt, ref):
+    catalog.endpoints[ref] = rebuilt.endpoints[ref]
+    catalog.routes.update(rebuilt.routes)
+    catalog.invocation_providers.update(rebuilt.invocation_providers)
+
+
 def refresh_write_routes(accounts, workers, routes, profiles, catalog, library, lists):
     from chat_permissions import invocation_write_bindings
     for route in routes:
@@ -46,9 +77,7 @@ def refresh_write_routes(accounts, workers, routes, profiles, catalog, library, 
             except Exception:
                 workers.approvals.write_bindings[ref] = previous
                 raise
-            catalog.endpoints[ref] = rebuilt.endpoints[ref]
-            catalog.routes.update(rebuilt.routes)
-            catalog.invocation_providers.update(rebuilt.invocation_providers)
+            replace_routes(catalog, rebuilt, ref)
             from contextlib import closing
             with closing(accounts.connect()) as db, db:
                 for chat in bindings.keys()-previous.keys():
@@ -198,11 +227,14 @@ def run_services(root, storage, options, services, lifecycle):
     lifecycle.monitor(listen, stop)
     next_policy_check = time.monotonic() + POLICY_REFRESH_SECONDS
     while not stop.is_set():
-        if cloud and time.monotonic() >= next_policy_check:
+        if time.monotonic() >= next_policy_check:
             try:
+                refresh_invocation_names(workers, routes if cloud else (), profiles,
+                                         catalog if cloud else None, library if cloud else None, lists)
                 for ref in workers.reaction_observers:
                     workers.refresh_reaction_scope(ref)
-                refresh_write_routes(accounts, workers, routes, profiles, catalog, library, lists)
+                if cloud:
+                    refresh_write_routes(accounts, workers, routes, profiles, catalog, library, lists)
             except (OSError, sqlite3.Error, ValueError, subprocess.TimeoutExpired):
                 logging.warning("Account policy refresh deferred; retrying")
             next_policy_check = time.monotonic() + POLICY_REFRESH_SECONDS

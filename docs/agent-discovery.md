@@ -109,7 +109,7 @@ These proposed contracts are part of the current goal. Use them only after disco
 
 ### Invocation name discovery candidate
 
-An explicitly bound native route can expose `person_a__list_invocation_names({})` (use the discovered account prefix). The source implementation returns `account_ref`, `names`, `signal_configured` and `changes_pending`. Names reflect startup configuration. Pending dashboard edits take effect at restart. Signal configuration alone cannot confirm publisher health or the agent's Slack subscription. New and deleting slots require a valid current account binding. Deployment and independent cloud discovery are pending.
+An explicitly bound native route can expose `person_a__list_invocation_names({})` (use the discovered account prefix). The source implementation returns `account_ref`, `names`, `signal_configured` and `changes_pending`. Names reflect the loaded policy. Dashboard name edits trigger an automatic account worker reload at the next policy check. A cleared pending flag does not prove reconnection. Signal configuration alone cannot confirm publisher health or the agent's Slack subscription. New and deleting slots require a valid current account binding. Deployment and independent cloud discovery are pending.
 
 ## Keeping a hosted responder current
 

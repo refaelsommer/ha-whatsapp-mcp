@@ -23,7 +23,7 @@ Open **View account → Danger zone → Delete account**, review what will be er
 
 For a new Dot, start with the [operating guide and first-session discovery prompt](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/dot-operating-guide.md#first-connection-from-a-new-dot).
 
-Open **View account** and choose the list in the account navigation. **Invocation Names → Add name** accepts one name. **Invocation reactions → Add emoji** accepts one or more emoji separated by commas and applies changes automatically. **Verified WhatsApp chat IDs → Add chat ID** configures signal routing. Name and chat ID changes apply at the next app restart. **Delete** opens a confirmation showing the entry and account. Chat permissions have their own tab.
+Open **View account** and choose the list in the account navigation. **Invocation Names → Add name** accepts one name. **Invocation reactions → Add emoji** accepts one or more emoji separated by commas and applies changes automatically. **Verified WhatsApp chat IDs → Add chat ID** configures signal routing. Name edits reload only this account’s worker automatically on the next policy check (normally within five seconds). Allow it to reconnect before testing with a new message. Chat ID changes apply at the next app restart. **Delete** opens a confirmation showing the entry and account. Chat permissions have their own tab.
 
 For Slack-triggered automations, follow the [HA publisher and new Dot subscription setup](https://github.com/refaelsommer/ha-whatsapp-mcp/blob/main/docs/dot-slack-trigger-setup.md).
 

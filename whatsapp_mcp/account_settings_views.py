@@ -72,7 +72,7 @@ def signal_panel(ref, name, kind, generation, rows, params, token, tr):
                   f'{submit_button(tr("Confirm delete"), "remove")}</div></form></div>')
         details = f'<small><bdi>{escape(alias)}</bdi></small>' if alias else ''
         items.append(list_cell(value, details_html=details, actions_html=delete))
-    timing = ('Changes apply automatically.' if kind == 'reactions' else
+    timing = ('Changes apply automatically.' if kind in ('names', 'reactions') else
               'Changes take effect at the next app restart.')
     direction = 'ltr' if kind == 'chats' else 'auto'
     empty = tr('No matches.' if rows else 'No entries yet.')

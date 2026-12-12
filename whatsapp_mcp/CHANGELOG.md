@@ -1,3 +1,7 @@
+## 0.0.199
+
+Automatically reload the affected account worker and invocation verifier after dashboard name changes.
+
 ## 0.0.198
 
 Expose consistent chat and requester identity on verified owner and member invocations.

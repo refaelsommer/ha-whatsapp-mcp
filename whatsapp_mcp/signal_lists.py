@@ -71,7 +71,7 @@ class SignalLists:
         generation = self.accounts.generation(ref)
         active = tuple(dict.fromkeys(value.strip() for value in
                        (running_signal or {}).get('invocation_names', '').split(',') if value.strip()))
-        schema = dict(name=name, description='Show invocation names loaded at startup and whether saved changes await restart.',
+        schema = dict(name=name, description='Show invocation names loaded for this account and whether saved changes await automatic refresh.',
                       inputSchema=dict(type='object', properties={}, additionalProperties=False),
                       annotations=dict(readOnlyHint=True))
 

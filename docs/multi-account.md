@@ -464,3 +464,7 @@ On December 12, refreshing tools on Dot’s existing hosted connector exposed `a
 The last revision 4 reminder reached Slack at 18:15:30 Israel time, before Dot acknowledged it. After the 18:20:30 retry deadline and the next publisher poll, HA still showed both acknowledgements at revision 4 and the same retry timestamp. Slack showed no further assignment notice.
 
 December 12, 0.0.198: Supervisor reported the requester-identity release started and the live shared catalog returned 90 tools. The worker CI job and both packaged architectures passed. The owner and member contracts retain legacy fields. Responder configuration readback and field observation on genuine invocations are separate acceptance steps. The earlier successful two-turn owner SELF recall used Grok’s private continuity helper.
+
+### Invocation name refresh · 2026-12-12
+
+On 0.0.198 an app restart reloaded saved dashboard names. Both accounts showed logged in and the tunnel was running afterward. No end-to-end invocation was tested. The 0.0.199 candidate checks names during policy refresh and reloads the changed account worker and verifier. Local lifecycle tests cover add, removal, unchanged settings and failed rebuild recovery. Production automatic refresh is pending deployment.

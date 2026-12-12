@@ -457,4 +457,4 @@ Dot independently verified hosted discovery for both accounts on December 12. It
 
 Dot also observed revision 4 notices recurring roughly every five minutes. Its hosted catalog still lacked `automation_assignment_ack`. At that cadence, assignment notices alone approach the controller’s configured limit of twelve runs per hour. Whether any run was throttled remains unverified.
 
-The owner subsequently confirmed that the installed 0.0.197 build worked and approved merging it to main. Grok acknowledged the release notice in its durable inbox. That receipt confirms receipt of the notice only.
+The owner subsequently confirmed that the installed 0.0.197 build worked and approved merging it to main. Grok acknowledged the release notice in its durable inbox. Grok’s acknowledgement did not include a hosted execution test. After PR #2 merged at `e8189fa`, the Supervisor store checkout returned to main and automatic updates were re-enabled. The running version remained 0.0.197, with both accounts logged in and the tunnel up.

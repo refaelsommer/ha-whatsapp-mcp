@@ -456,3 +456,5 @@ On December 12 the installed app was updated in place from 0.0.196 to the numeri
 Dot independently verified hosted discovery for both accounts on December 12. Its connector exposed `invocation_start` and synchronous `invocation_finish`. The native responder matched MCP backup revision 30 and already checks discovery before using queued finish, status polling or automatic lease release. Grok remained selected at assignment revision 4. All eleven eligible Dot routines were paused and pins were preserved. This check exercised discovery and instruction readback only.
 
 Dot also observed revision 4 notices recurring roughly every five minutes. Its hosted catalog still lacked `automation_assignment_ack`. At that cadence, assignment notices alone approach the controller’s configured limit of twelve runs per hour. Whether any run was throttled remains unverified.
+
+The owner subsequently confirmed that the installed 0.0.197 build worked and approved merging it to main. Grok acknowledged the release notice in its durable inbox. That receipt confirms receipt of the notice only.

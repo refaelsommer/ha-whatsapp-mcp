@@ -15,6 +15,36 @@ from named_chats import bind, RESOLVE, STATUS
 
 
 class SharedPermissions(unittest.TestCase):
+    def test_late_invocation_remembers_the_original_approval_request(self):
+        import invocation_queue
+        from invocation_timing import INVOCATION_WINDOW_SECONDS
+        with TemporaryDirectory() as directory:
+            accounts = Accounts(directory)
+            ref = accounts.add('Example', 'generation')
+            grants.initialize(accounts)
+            with closing(accounts.connect()) as db, db:
+                invocation_queue.install(db)
+                now, = db.execute('SELECT unixepoch()').fetchone()
+            binding = (ref, 'generation', 'CHAT_example')
+            stamp = now - INVOCATION_WINDOW_SECONDS + 60
+            args = (accounts, binding, 'Example', stamp, 'a' * 32)
+            self.assertEqual(grants.request_invocation_write(*args), {'write':'pending'})
+            self.assertEqual(grants.request_invocation_write(*args), {'write':'already_handled'})
+
+    def test_deleting_account_does_not_create_new_permission_requests(self):
+        with TemporaryDirectory() as directory:
+            accounts = Accounts(directory)
+            ref = accounts.add('Example', 'generation')
+            grants.initialize(accounts)
+            accounts.begin_delete(ref, 'generation')
+            binding = (ref, 'generation', 'CHAT_example')
+            with self.assertRaisesRegex(ValueError, 'Account'):
+                grants.request(accounts, binding, 'Example', ['write'])
+            with self.assertRaisesRegex(ValueError, 'Account'):
+                grants.request_invocation_write(accounts, binding, 'Example', 0)
+            with closing(accounts.connect()) as db:
+                self.assertEqual(db.execute('SELECT count(*) FROM shared_chat_permissions').fetchone(), (0,))
+
     def test_only_newer_owner_invocation_reopens_revoked_write(self):
         with TemporaryDirectory() as directory:
             accounts = Accounts(Path(directory))
@@ -100,10 +130,21 @@ class SharedPermissions(unittest.TestCase):
             key = next(k for k,v in entries.items() if v[0][-1]=='1@g.us')
             revoke(server,key)
             self.assertEqual(len(inventory(server)),1)
+            # Another dashboard may have just committed the same decision.
+            with patch('legacy_permissions.inventory', return_value=entries):
+                with self.assertRaisesRegex(ValueError, 'Permission unavailable'):
+                    revoke(server,key)
             with self.assertRaises(ValueError):
                 guard(accounts,ref,'send_message',{'recipient':'1@g.us'})
             guard(accounts,ref,'send_message',{'recipient':'2@g.us'})
             guard(accounts,ref,'list_messages',{'chat_jid':'1@g.us'})
+            remaining = inventory(server)
+            accounts.begin_delete(ref, 'generation')
+            with patch('legacy_permissions.inventory', return_value=remaining):
+                with self.assertRaisesRegex(ValueError, 'Permission unavailable'):
+                    revoke(server, next(iter(remaining)))
+            with closing(accounts.connect()) as db:
+                self.assertEqual(db.execute('SELECT count(*) FROM revoked_legacy_scopes').fetchone(), (1,))
 
     def test_bootstrap_compound_route_from_exact_write_approval(self):
         import json
@@ -153,7 +194,7 @@ class SharedPermissions(unittest.TestCase):
             worker = SimpleNamespace(token='fixture',process=SimpleNamespace(poll=lambda:None))
             profile = dict(token='fixture',send_recipients=[],policy='{"grants":[]}')
             endpoint = bind(AccountEndpoint(b,{RESOLVE,STATUS,'list_messages','send_message'},lambda:[],Mock()),
-                profile,SimpleNamespace(root=root,accounts=accounts),SimpleNamespace(lock=RLock(),running={b:worker}))
+                profile,SimpleNamespace(root=root,accounts=accounts),SimpleNamespace(account_locks={b:RLock()},running={b:worker}))
             catalog = CloudCatalog([AccountEndpoint(a,{'account_permissions'},lambda:[],permissions),endpoint],accounts,[a,b])
             def paired(op,**args):
                 return catalog.call_tool('person_a_on_person_b__'+op,dict(chat_jid='origin',message_id='src',
@@ -183,7 +224,7 @@ class SharedPermissions(unittest.TestCase):
             grants.initialize(accounts)
             native = AccountEndpoint(ref,{RESOLVE,STATUS,'send_message','send_media','list_messages'},lambda:[],Mock())
             worker = SimpleNamespace(token='fixture',process=SimpleNamespace(poll=lambda:None))
-            workers = SimpleNamespace(lock=RLock(),running={ref:worker})
+            workers = SimpleNamespace(account_locks={ref:RLock()},running={ref:worker})
             profile = {'token':'fixture','send_recipients':['1@g.us'],'policy':'{"grants":[]}'}
             endpoint = bind(native,profile,SimpleNamespace(root=root,accounts=accounts),workers)
             def call(tool,**args):

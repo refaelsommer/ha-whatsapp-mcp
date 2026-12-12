@@ -56,6 +56,15 @@ class ConsentTests(unittest.TestCase):
         self.assertEqual(self.executor().advance()['result'],'maintenance_approval_inactive')
         self.assertEqual(self.adapter.calls,[])
 
+    def test_retry_before_recorded_time_does_not_report_consent(self):
+        self.record()
+        self.now[0] -= 1
+        with self.assertRaises(RolloutError):
+            self.record()
+        self.assertFalse(self.consent.is_active(self.approval))
+        recorded, = self.journal.db.execute('SELECT recorded_at FROM maintenance_consents').fetchone()
+        self.assertEqual(recorded, 1000)
+
     def test_changed_actor_scope_and_expiry_do_not_reuse_record(self):
         self.record()
         with self.assertRaises(RolloutError):self.consent.record(self.approval,actor_id='other_admin')

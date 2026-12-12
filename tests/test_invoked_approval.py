@@ -1,7 +1,9 @@
+from contextlib import closing
 import json
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'whatsapp_mcp'))
 from invoked_approval import approved_profile
@@ -29,6 +31,45 @@ class ApprovalTest(unittest.TestCase):
         for args in [dict(account='person-b'), dict(mapped='999@lid'), dict(generation='two')]:
             with self.assertRaises(ValueError):
                 apply(profile, **args)
+
+    def test_retirement_between_worker_alias_check_and_registry_write(self):
+        import tempfile
+        from accounts import Accounts
+        from invoked_approval import InvokedApprovals
+
+        for operation in ('issue', 'activate'):
+            with self.subTest(operation=operation), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                accounts = Accounts(root / 'registry')
+                generation = 'first'
+                ref = accounts.add('Example', generation)
+                alias, jid = 'AUTO_' + 'B' * 24, '123@lid'
+                slot = root / 'account-config' / ref
+                slot.mkdir(parents=True)
+                (slot / 'slack-watch-chats.json').write_text(json.dumps({alias: jid}))
+                grants = [dict(tool=tool, arguments={field: ['456@lid']}) for tool, field in
+                          [('list_messages', 'chat_jid'), ('message_context', 'chat_jid'),
+                           ('send_message', 'recipient')]]
+                profile = dict(policy=json.dumps(dict(account=ref, grants=grants)), send_recipients=['456@lid'])
+                approvals = InvokedApprovals(accounts, root, {ref: profile}, {})
+                if operation == 'activate':
+                    receipt = approvals.issue(ref, generation, alias, jid)
+
+                def retire_after_verification(*args):
+                    updated = approved_profile(*args)
+                    accounts.begin_delete(ref, generation)
+                    return updated
+
+                with patch('invoked_approval.approved_profile', side_effect=retire_after_verification):
+                    with self.assertRaises(ValueError):
+                        if operation == 'issue':
+                            approvals.issue(ref, generation, alias, jid)
+                        else:
+                            approvals.activate(ref, dict(alias=alias, approval_ref=receipt))
+                with closing(accounts.connect()) as db:
+                    self.assertEqual(db.execute('SELECT COUNT(*) FROM owner_chat_receipts').fetchone(),
+                                     (int(operation == 'activate'),))
+                    self.assertEqual(db.execute('SELECT COUNT(*) FROM invoked_approvals').fetchone(), (0,))
 
     def test_activation_survives_restart_and_requires_exact_owner_record(self):
         import tempfile
@@ -70,4 +111,8 @@ class ApprovalTest(unittest.TestCase):
             service().activate(ref, args)
             self.assertEqual(service().profile(ref)['send_recipients'].count(jid), 1)
             registry.write_text(json.dumps({alias: '999@lid'}))
+            self.assertEqual(service().profile(ref), profiles[ref])
+            registry.write_text('[]')
+            with self.assertRaisesRegex(ValueError, 'Invalid alias registry'):
+                dashboard.issue(ref, generation, alias, jid)
             self.assertEqual(service().profile(ref), profiles[ref])

@@ -1,19 +1,15 @@
 """Explicit private resume-consent callback; no listener starts automatically."""
 import hashlib
 import hmac
-import json
-import secrets
 import threading
 import time
 
+from cloud_consent_callback import ConsentCallbackClient, canonical
 from cloud_account_observation import ROLES,_decode,_hex,_token,_time as _clock
 from cloud_parent_resume import FIELDS
 from cloud_standby_request import _identifier
 from cloud_standby_transport import StandbyTransport
 from cloud_observation_server import ObservationServer
-
-
-def canonical(value):return json.dumps(value,sort_keys=True,separators=(',',':'))
 
 
 def _request(value):
@@ -73,26 +69,8 @@ class ResumeAuthorizationServer(ObservationServer):
         self._server.rpc.close();super().close()
 
 
-class ResumeAuthorizationClient:
+class ResumeAuthorizationClient(ConsentCallbackClient):
     def __init__(self,account,profile,token,transport,*,clock=time.time,monotonic=time.monotonic):
         if (account not in ROLES or not _hex(profile,64) or not _token(token)
                 or not all(callable(f) for f in (transport,clock,monotonic))):raise ValueError('Invalid resume callback client')
-        self._account,self._profile,self._token=account,profile,token
-        self._transport,self._clock,self._monotonic=transport,clock,monotonic
-
-    def __call__(self,request):
-        try:
-            encoded=_request(request)
-            if request['account']!=self._account or request['profile_digest']!=self._profile:return False
-            nonce=secrets.token_hex(16);started=_clock(self._monotonic);before=_clock(self._clock)
-            packet=canonical(dict(operation='check',nonce=nonce,request=json.loads(encoded))).encode()
-            reply=_decode(self._transport(self._token,packet));now=_clock(self._clock)
-            if (type(reply) is not dict or set(reply)!={'protocol','nonce','request_digest','allowed','checked_at','expires_at'}
-                    or type(reply['protocol']) is not int or reply['protocol']!=1 or reply['nonce']!=nonce
-                    or reply['request_digest']!=hashlib.sha256(encoded.encode()).hexdigest()
-                    or type(reply['allowed']) is not bool or type(reply['expires_at']) is not int
-                    or not 0<=reply['expires_at']<=253402300799 or type(reply['checked_at']) not in (int,float)
-                    or not 0<=now-reply['checked_at']<=1 or now<before
-                    or not 0<=_clock(self._monotonic)-started<=1.5):return False
-            return reply['allowed'] is True and now<reply['expires_at']
-        except Exception:return False
+        super().__init__(account, profile, token, transport, clock, monotonic, _request)

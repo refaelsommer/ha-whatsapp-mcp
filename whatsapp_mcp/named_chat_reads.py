@@ -1,0 +1,119 @@
+"""Read an approved chat with short authorization checks around external I/O."""
+from contextlib import closing
+import re
+
+from accounts import account_is_current
+from chat_alias import ALIAS
+from chat_payloads import MAX_MESSAGE_ID_LENGTH, result, validate_native_fields
+import chat_permissions
+from codex_sends import WorkerTextClient
+import legacy_permissions
+from named_chat_catalog import CHAT_MEDIA, REACTIONS
+
+
+class ApprovedChatReads:
+    def __init__(self, accounts, workers, ref, generation, all_access, archive, chat_alias):
+        self.accounts = accounts
+        self.workers = workers
+        self.ref = ref
+        self.generation = generation
+        self.all_access = all_access
+        self.archive = archive
+        self.chat_alias = chat_alias
+
+    def _can_read(self, db, binding):
+        return self.all_access(db, self.generation) or any(
+            chat_permissions.state(db, binding, role) == 'approved' for role in ('read', 'write'))
+
+    def _reaction_source(self, target):
+        with closing(self.accounts.connect()) as db:
+            db.execute('BEGIN')
+            if not account_is_current(db, self.ref, self.generation):
+                return None, 'ACCOUNT_UNAVAILABLE'
+            if re.fullmatch(ALIAS, target):
+                alias = target
+                row = db.execute('SELECT jid FROM named_aliases WHERE account=? AND generation=? AND alias=?',
+                                 (self.ref, self.generation, alias)).fetchone()
+                jid = row[0] if row else ''
+            else:
+                jid = target
+                alias = self.chat_alias(self.generation, jid)
+            binding = (self.ref, self.generation, alias)
+            if (not legacy_permissions.CHAT.fullmatch(jid) or alias != self.chat_alias(self.generation, jid)
+                    or legacy_permissions.blocked(db, self.ref, self.generation, REACTIONS, 'chat_jid', jid)
+                    or not self._can_read(db, binding)):
+                return None, 'READ_NOT_GRANTED'
+            return jid, None
+
+    def read_reactions(self, target, mid, limit):
+        jid, error = self._reaction_source(target)
+        if error:
+            return result(dict(error_code=error), True)
+        value = self.archive(dict(operation=REACTIONS, jid=jid, message_id=mid, limit=limit))
+        current_jid, error = self._reaction_source(target)
+        if error or current_jid != jid:
+            return result(dict(error_code=error or 'READ_NOT_GRANTED'), True)
+        return result(value, 'error_code' in value)
+
+    def _authorized_worker(self, binding, jid, operation, field, expected=None, *, native=False):
+        with self.workers.account_locks[self.ref], closing(self.accounts.connect()) as db:
+            db.execute('BEGIN')
+            if binding[:2] != (self.ref, self.generation) or not account_is_current(db, *binding[:2]):
+                raise ValueError('Account unavailable')
+            if not self._can_read(db, binding):
+                return None
+            if legacy_permissions.blocked(db, self.ref, self.generation, operation, field, jid):
+                if native:
+                    raise ValueError('This account operation was revoked for this chat')
+                return None
+            worker = self.workers.running.get(self.ref)
+            if worker is None or (expected is not None and worker is not expected) or worker.process.poll() is not None:
+                raise ValueError('Account unavailable')
+            return worker
+
+    def read_native(self, operation, binding, jid, fields, scoped_call):
+        worker = self._authorized_worker(binding, jid, operation, 'chat_jid', native=True)
+        if worker is None:
+            return scoped_call(operation, {**fields, 'chat_jid': jid})
+        validate_native_fields(operation, fields)
+        response = WorkerTextClient(self.ref, worker.token).request('tools/call', dict(
+            name=operation, arguments={**fields, 'chat_jid': jid}))
+        if self._authorized_worker(binding, jid, operation, 'chat_jid', expected=worker, native=True) is None:
+            return result(dict(error_code='READ_NOT_GRANTED'), True)
+        return response
+
+    def read_media(self, name, args, binding, jid):
+        attachment = name == CHAT_MEDIA
+        if attachment:
+            mid = args.get('message_id')
+            output = args.get('audio_output', 'native')
+            if (set(args) - {'alias', 'message_id', 'audio_output'} or not isinstance(mid, str)
+                    or not 1 <= len(mid) <= MAX_MESSAGE_ID_LENGTH or output not in ('native', 'base64')):
+                raise ValueError('Invalid attachment request')
+            operation, field = 'get_media', 'chat_jid'
+            visibility = dict(operation='attachment_visible', jid=jid, message_id=mid)
+        else:
+            preview = args.get('preview', False)
+            if set(args) - {'alias', 'preview'} or type(preview) is not bool:
+                raise ValueError('Invalid profile picture request')
+            operation, field = 'get_profile_picture', 'jid'
+
+        worker = self._authorized_worker(binding, jid, operation, field)
+        if worker is None:
+            return result(dict(error_code='READ_NOT_GRANTED'), True)
+        client = WorkerTextClient(self.ref, worker.token)
+        if attachment:
+            if not self.archive(visibility):
+                return result(dict(error_code='ATTACHMENT_UNAVAILABLE'), True)
+            if self._authorized_worker(binding, jid, operation, field, expected=worker) is None:
+                return result(dict(error_code='READ_NOT_GRANTED'), True)
+            endpoint = client.endpoint(self.ref, {operation})
+            response = endpoint.call_tool(operation, dict(chat_jid=jid, message_id=mid, audio_output=output))
+            if not self.archive(visibility):
+                return result(dict(error_code='ATTACHMENT_UNAVAILABLE'), True)
+        else:
+            response = client.request('tools/call', dict(name=operation, arguments=dict(jid=jid, preview=preview)))
+
+        if self._authorized_worker(binding, jid, operation, field, expected=worker) is None:
+            return result(dict(error_code='READ_NOT_GRANTED'), True)
+        return response

@@ -3,9 +3,9 @@ import argparse
 import hashlib
 import io
 import json
-import os
 import zipfile
 
+from bundle_archive import archive_bytes, write_new_bundle
 from build_cloud_operator import build as build_operator, PACKAGE
 from build_cloud_admin_panel import frontend_modules
 
@@ -84,20 +84,14 @@ async def async_setup(hass, config):
                 panel_registered=False,panel_registration_available=True,
                 sha256={name:hashlib.sha256(data).hexdigest() for name,data in sorted(files.items())})
     files['integration-candidate.json']=(json.dumps(report,sort_keys=True,indent=2)+'\n').encode()
-    output=io.BytesIO()
-    with zipfile.ZipFile(output,'w') as archive:
-        for name,data in sorted(files.items()):
-            info=zipfile.ZipInfo(name,date_time=(2026,1,1,0,0,0));info.external_attr=0o100644<<16
-            info.compress_type=zipfile.ZIP_DEFLATED;archive.writestr(info,data)
-    return output.getvalue()
+    return archive_bytes(files)
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--output',required=True)
     args=parser.parse_args()
     try:
-        data=build();fd=os.open(args.output,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
-        with os.fdopen(fd,'wb') as stream:stream.write(data)
+        write_new_bundle(args.output, build())
         print('HA integration candidate prepared; not installed or provisioned.')
     except Exception:
         print('Integration candidate unavailable; verify source and a new output path.')

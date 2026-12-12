@@ -18,6 +18,8 @@ from media_ledger import TransferError
 from media_payload import PayloadPool
 
 MAX_BODY = 384 * 1024
+REQUEST_TIMEOUT_SECONDS = 2
+LISTENER_POLL_SECONDS = 0.05
 
 
 def unique_object(pairs):
@@ -102,7 +104,7 @@ class _Server(socketserver.UnixStreamServer):
 
     def get_request(self):
         conn, address = super().get_request()
-        conn.settimeout(2)
+        conn.settimeout(REQUEST_TIMEOUT_SECONDS)
         return conn, address
 
     def handle_error(self, request, client_address):
@@ -170,29 +172,33 @@ class MediaSocket:
                 or stat.S_IMODE(parent.st_mode) != 0o700):
             raise TransferError('Private media socket directory required')
         self.server = _Server(str(self.path), _Handler, bind_and_activate=False)
+        self.inode = None
+        self.thread = None
         try:
             self.server.server_bind()
-            os.chmod(self.path, 0o600)
             self.inode = self.path.lstat().st_ino
+            os.chmod(self.path, 0o600)
             self.server.rpc = rpc_type(controller)
             self.server.server_activate()
         except Exception:
-            self.server.server_close()
+            self.close()
             raise
-        self.thread = None
 
     def start(self):
         if self.thread is not None:
             raise TransferError('Media listener already started')
-        self.thread = threading.Thread(target=self.server.serve_forever,
-                                       kwargs={'poll_interval': 0.05}, daemon=True)
-        self.thread.start()
+        thread = threading.Thread(target=self.server.serve_forever,
+                                  kwargs={'poll_interval': LISTENER_POLL_SECONDS}, daemon=True)
+        thread.start()
+        self.thread = thread
 
     def close(self):
         if self.thread is not None:
             self.server.shutdown()
             self.thread.join()
         self.server.server_close()
+        if self.inode is None:
+            return
         # Only remove our own socket; never a replacement made by another owner.
         try:
             entry = self.path.lstat()
@@ -200,3 +206,4 @@ class MediaSocket:
                 self.path.unlink()
         except FileNotFoundError:
             pass
+        self.inode = None

@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 import sys
 import hashlib
@@ -330,10 +331,10 @@ class MaintenanceGateTests(unittest.TestCase):
     def test_old_schema_is_extended_only_after_account_validation_without_guessing_origin(self):
         self.start();self.gate.admit('legacy_work','upload');self.gate.close()
         database=self.path/'maintenance.sqlite3'
-        with sqlite3.connect(database) as db:
+        with closing(sqlite3.connect(database)) as db, db:
             db.executescript("ALTER TABLE work RENAME TO new_work; CREATE TABLE work (id TEXT PRIMARY KEY,kind TEXT NOT NULL,state TEXT NOT NULL,evidence TEXT); INSERT INTO work SELECT id,kind,state,evidence FROM new_work; DROP TABLE new_work;")
         with self.assertRaises(MaintenanceError):MaintenanceGate(self.path,'person-b')
-        with sqlite3.connect(database) as db:
+        with closing(sqlite3.connect(database)) as db, db:
             self.assertEqual([row[1] for row in db.execute('PRAGMA table_info(work)')],['id','kind','state','evidence'])
             self.assertEqual(db.execute('SELECT state FROM work').fetchone()[0],'active')
         self.gate=MaintenanceGate(self.path,'person-a')

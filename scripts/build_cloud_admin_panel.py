@@ -1,33 +1,24 @@
 """Build an offline HA custom-panel review bundle; never install or contact HA."""
 import argparse
 import hashlib
-import io
 import json
 from pathlib import Path
 import re
 import sys
-import zipfile
+
+from bundle_archive import archive_bytes, write_new_bundle
+from cloud_artifact_check import COMPONENTS as ROLES, unique_pairs
+from cloud_frontend_assets import MODULES, frontend_revision
 
 ROOT = Path(__file__).resolve().parents[1]
-ROLES = ('person-a', 'person-b', 'gateway')
 IDENTIFIER = re.compile(r'[A-Za-z0-9_-]{1,128}\Z')
-
-
-def unique_pairs(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError('Duplicate key')
-        result[key] = value
-    return result
 
 
 def frontend_modules():
     """Return one deterministic frontend revision shared by both package builders."""
     modules = {name: (ROOT / 'candidates/setup-admin' / name).read_bytes()
-               for name in ('panel.mjs', 'supervisor-read.mjs', 'coordinator.mjs', 'maintenance-panel.mjs')}
-    revision = hashlib.sha256(b''.join(name.encode() + b'\0' + data for name, data in sorted(modules.items()))).hexdigest()
-    return revision, modules
+               for name in MODULES}
+    return frontend_revision(modules), modules
 
 
 def build(raw):
@@ -40,7 +31,7 @@ def build(raw):
         if (type(binding) is not dict or set(binding) != {'slug', 'repository'}
                 or any(type(v) is not str or not IDENTIFIER.fullmatch(v) for v in binding.values())):
             raise ValueError('Invalid bindings')
-    if len({b['slug'] for b in bindings.values()}) != 3:
+    if len({b['slug'] for b in bindings.values()}) != len(ROLES):
         raise ValueError('Repeated slug')
     # Share the exact same reviewed modules and revision with the integration.
     revision,modules = frontend_modules()
@@ -57,14 +48,7 @@ def build(raw):
         'execution_authorized': False, 'module_revision': revision,
         'sha256': {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}}
     files['manifest.json'] = (json.dumps(manifest, indent=2, sort_keys=True) + '\n').encode()
-    output = io.BytesIO()
-    with zipfile.ZipFile(output, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
-        for name, data in sorted(files.items()):
-            entry = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
-            entry.external_attr = 0o100644 << 16
-            entry.compress_type = zipfile.ZIP_DEFLATED
-            archive.writestr(entry, data)
-    return output.getvalue()
+    return archive_bytes(files)
 
 
 def main():
@@ -73,11 +57,7 @@ def main():
     args = parser.parse_args()
     try:
         data = build(sys.stdin.buffer.read(4097))
-        # Exclusive creation preserves existing artifacts, including symlinks.
-        import os
-        fd = os.open(args.output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(fd, 'wb') as target:
-            target.write(data)
+        write_new_bundle(args.output, data)
         print('Read-only review bundle prepared; not installed.')
         return 0
     except Exception:

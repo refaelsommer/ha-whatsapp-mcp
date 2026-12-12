@@ -8,6 +8,7 @@ import secrets
 import time
 
 from cloud_account_observation import _time
+from cloud_consent_policy import PARENT_REPLY_TIMEOUT_SECONDS, PREFLIGHT_WINDOW_SECONDS
 from cloud_resume_consent import ResumeApproval,ResumeConsent
 from cloud_resume_intent import ResumeIntents
 
@@ -31,7 +32,8 @@ class ResumeDispatch:
                 or any(report[key]!=value for key,value in binding.items())
                 or report['held_state_verified'] is not True or report['preservation_verified'] is not True
                 or type(report['observed_at']) not in (int,float)
-                or not before<=report['observed_at']<=now or not 0<=now-before<=30 or not 0<=elapsed<=30
+                or not before <= report['observed_at'] <= now
+                or not 0 <= now - before <= PREFLIGHT_WINDOW_SECONDS or not 0 <= elapsed <= PREFLIGHT_WINDOW_SECONDS
                 or not self.consent.is_active(approval)):
             raise ValueError()
         if any(row['state']!='verified' for row in self.journal.status()['components']):raise ValueError()
@@ -46,7 +48,7 @@ class ResumeDispatch:
         if operation=='resume' and not self.consent.is_active(approval):raise ValueError()
         response=self._request(dict(body))
         elapsed=_time(self._monotonic)-tick
-        if (not 0<=elapsed<=5 or type(response) is not dict
+        if (not 0 <= elapsed <= PARENT_REPLY_TIMEOUT_SECONDS or type(response) is not dict
                 or set(response)!=set(expected)|{'protocol','phase','workers_started','cloud_acceptance_verified'}
                 or any(response[key]!=value for key,value in expected.items())
                 or type(response['protocol']) is not int or response['protocol']!=1

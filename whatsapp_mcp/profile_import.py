@@ -3,7 +3,7 @@ import json
 import re
 
 from policy_restore import rebind_policy
-from slack_signal import parse_watches
+from watch_registry import parse_watches
 from worker_policy import parse_profiles
 
 

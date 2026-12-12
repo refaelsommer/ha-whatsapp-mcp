@@ -1,62 +1,14 @@
 """Durable invocation delivery state, owned by the shared app."""
 from contextlib import closing
 from hashlib import sha256
-from threading import BoundedSemaphore, Event, Lock, Thread
+from threading import BoundedSemaphore
 import time
 
+from keyed_locks import KeyedLocks
 from invocation_provider import mark_reply_ready
-from automation_library import fenced_action, invocation_action_key
-
-
-class InvocationTyping:
-    """Refresh only while the exact preparation remains owned and authorized."""
-    def __init__(self, provider, interval=4, lifetime=90):
-        self.provider = provider
-        self.interval = interval
-        self.lifetime = lifetime
-        self.lock = Lock()
-        self.active = {}
-
-    def start(self, chat, action, valid):
-        stop = Event()
-        deadline = time.monotonic() + self.lifetime
-        with self.lock:
-            previous = self.active.get(chat)
-            if previous:
-                previous[1].set()
-            self.active[chat] = (action, stop)
-            try:
-                self.provider.typing(chat, True)
-            except Exception:
-                self.active.pop(chat, None)
-                try:
-                    self.provider.typing(chat, False)
-                finally:
-                    raise
-        def refresh():
-            try:
-                while not stop.wait(min(self.interval, max(0, deadline - time.monotonic()))):
-                    with self.lock:
-                        if self.active.get(chat) != (action, stop) or time.monotonic() >= deadline:
-                            break
-                        status = valid()
-                        if not status or isinstance(status, dict) and not status['verified']:
-                            if isinstance(status, dict) and status.get('deleted'):
-                                del self.active[chat]
-                            break
-                        self.provider.typing(chat, True)
-            finally:
-                self.finish(chat, action)
-        Thread(target=refresh, daemon=True).start()
-
-    def finish(self, chat, action, *, silent=False):
-        with self.lock:
-            current = self.active.get(chat)
-            if current and current[0] == action:
-                current[1].set()
-                del self.active[chat]
-                if not silent:
-                    self.provider.typing(chat, False)
+from invocation_feedback import InvocationTyping, start_receipt_worker
+from invocation_timing import OWNER_RECEIPT_WORKERS
+from invocation_identity import fenced_action, invocation_action_key
 
 
 class InvocationSession:
@@ -65,24 +17,18 @@ class InvocationSession:
         self.provider = provider
         self.ref = provider.endpoint.ref
         self.indicator = InvocationTyping(provider)
-        self.receive_slots = BoundedSemaphore(8)
-        self.reaction_order = Lock()
-        with closing(library.accounts.connect()) as db, db:
-            db.execute("""CREATE TABLE IF NOT EXISTS invocation_delivery (
-                action TEXT PRIMARY KEY, automation TEXT, epoch INTEGER, state TEXT,
-                ack TEXT, quote TEXT, final_hash TEXT, receipt TEXT)""")
+        self.receive_slots = BoundedSemaphore(OWNER_RECEIPT_WORKERS)
+        self.reaction_order = KeyedLocks()
 
     def receive(self, generation, chat, source_id, verify, *, failed=False, event=None):
         """Best-effort receipt indicator. Never hold up the Slack publisher."""
-        if not self.receive_slots.acquire(blocking=False):
-            return
         def mark():
             try:
                 if not verify()['verified']:
                     return
                 self.provider.verify_send_scope(chat, source_id)
                 action = invocation_action_key(self.ref, generation, chat, source_id,event)
-                with self.reaction_order, closing(self.library.accounts.connect()) as db, db:
+                with self.reaction_order.for_key(chat), closing(self.library.accounts.connect()) as db, db:
                     db.execute('CREATE TABLE IF NOT EXISTS invocation_seen (action TEXT PRIMARY KEY, failed INTEGER NOT NULL)')
                     if db.execute('SELECT 1 FROM invocation_delivery WHERE action=?', (action,)).fetchone():
                         return
@@ -95,11 +41,7 @@ class InvocationSession:
                     self.provider.reaction(chat, source_id, "❌" if failed else "👀")
             except Exception:
                 print('Invocation receipt indicator unavailable', flush=True)
-            finally:
-                self.receive_slots.release()
-        thread = Thread(target=mark, daemon=True)
-        thread.start()
-        return thread
+        return start_receipt_worker(self.receive_slots, mark)
 
     def start(self, key, generation, chat, source_id, event, token, epoch, language,
               editable, quote_required, verify):
@@ -119,14 +61,9 @@ class InvocationSession:
         action = result['action_key']
         runtime = result['runtime_key']
         epoch = result['lease']['epoch']
-        with closing(self.library.accounts.connect()) as db, db:
-            inserted = result['may_execute'] and db.execute(
-                "INSERT OR IGNORE INTO invocation_delivery(action,automation,epoch,state) VALUES(?,?,?,'starting')",
-                (action,runtime,epoch)).rowcount
-            if not inserted:
-                row = db.execute('SELECT state,ack FROM invocation_delivery WHERE action=? AND automation=? AND epoch=?',
-                                 (action,runtime,epoch)).fetchone()
-                return dict(action=action,epoch=epoch,state=row[0] if row else 'reconcile',ack=row[1] if row else None)
+        previous = result['previous_delivery']
+        if previous is not None:
+            return dict(action=action, epoch=epoch, state=previous[0], ack=previous[1])
         try:
             def still_owned():
                 with closing(self.library.accounts.connect()) as db:
@@ -142,7 +79,7 @@ class InvocationSession:
             reactions = {}
             self.indicator.start(chat, action, still_owned)
             timings['typing_accepted_utc_ms'] = time.time_ns() // 1_000_000
-            with self.reaction_order:
+            with self.reaction_order.for_key(chat):
                 reactions["🤔"] = self.provider.reaction(chat, source_id, "🤔")
             with closing(self.library.accounts.connect()) as db, db:
                 if not db.execute("UPDATE invocation_delivery SET state='preparing' WHERE action=? AND state='starting'", (action,)).rowcount:
@@ -164,8 +101,8 @@ class InvocationSession:
         fence = dict(executor_token=token, epoch=epoch)
         db.execute("UPDATE invocation_delivery SET state='cancelled' WHERE action=?", (action,))
         self.library.state.call(db,'automation_action',runtime,dict(fence,operation='complete',
-            action_key=action,evidence={'outcome':'cancelled','reason':reason}),None)
-        self.library.state.call(db,'automation_lease',runtime,dict(fence,operation='release'),None)
+            action_key=action,evidence={'outcome':'cancelled','reason':reason}))
+        self.library.state.call(db,'automation_lease',runtime,dict(fence,operation='release'))
         self.indicator.finish(chat,action,silent=True)
         return dict(state='cancelled',reason=reason,action_state='complete',expires=0,lease_released=True)
 
@@ -175,7 +112,7 @@ class InvocationSession:
             db.execute('BEGIN IMMEDIATE')
             action = fenced_action(db,self.ref,generation,chat,source_id,token,epoch)
             runtime = self.library.delivery_key(db,key,action)
-            self.library.state.call(db,'automation_lease',runtime,dict(operation='renew',executor_token=token,epoch=epoch),None)
+            self.library.state.call(db,'automation_lease',runtime,dict(operation='renew',executor_token=token,epoch=epoch))
             if deleted:
                 return self.cancel_obsolete(db,runtime,chat,action,token,epoch)
             row = db.execute('SELECT state FROM invocation_delivery WHERE action=? AND automation=? AND epoch=?',
@@ -204,7 +141,7 @@ class InvocationSession:
             db.execute('BEGIN IMMEDIATE')
             action = fenced_action(db,self.ref,generation,chat,source_id,token,epoch)
             runtime = self.library.delivery_key(db,key,action)
-            self.library.state.call(db,'automation_lease',runtime,dict(operation='renew',executor_token=token,epoch=epoch),None)
+            self.library.state.call(db,'automation_lease',runtime,dict(operation='renew',executor_token=token,epoch=epoch))
             row = db.execute('SELECT state,ack,final_hash,receipt FROM invocation_delivery '
                              'WHERE action=? AND automation=? AND epoch=?',(action,runtime,epoch)).fetchone()
             if verified.get('deleted'):

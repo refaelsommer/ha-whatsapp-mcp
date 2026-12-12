@@ -1,6 +1,7 @@
 import http.client
 import json
 import os
+from contextlib import closing
 from pathlib import Path
 import shutil
 import ssl
@@ -144,7 +145,7 @@ class StandbyTLSTests(unittest.TestCase):
                 consent=RolloutConsent(journal,clock=lambda:1000);consent.record(approval,actor_id='owner')
                 def authorize(value):
                     import sqlite3
-                    with sqlite3.connect(Path(directory)/'journal/rollout.sqlite3') as db:
+                    with closing(sqlite3.connect(Path(directory)/'journal/rollout.sqlite3')) as db, db:
                         row=db.execute('SELECT phase FROM standby_intents WHERE request_id=?',(value['request_id'],)).fetchone()
                     return row==('claimed',)
                 parent,server,url,_=self.server(authorize=authorize);client=self.client(url)

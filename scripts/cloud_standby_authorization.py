@@ -6,11 +6,10 @@ an exact consent reader; parent startup supplies an independent callback token.
 """
 import hashlib
 import hmac
-import json
-import secrets
 import threading
 import time
 
+from cloud_consent_callback import ConsentCallbackClient, canonical
 from cloud_account_observation import ROLES, _decode, _hex, _token, _time as _clock
 from cloud_standby_request import _identifier as identifier
 from cloud_standby_transport import StandbyTransport
@@ -19,9 +18,6 @@ from cloud_observation_server import ObservationServer
 
 class StandbyAuthorizationError(ValueError):
     pass
-
-
-def canonical(value):return json.dumps(value,sort_keys=True,separators=(',',':'))
 
 
 def _request(value):
@@ -59,14 +55,8 @@ class StandbyAuthorizationRPC:
 
     def replace_reader(self, expected_runtime, reader):
         """Trusted handoff within one account, journal and existing approval."""
-        from cloud_standby_consent import StandbyConsentReader
         with self._reader_lock:
-            old=self._reader
-            if (self._closed.is_set() or type(reader) is not StandbyConsentReader
-                    or expected_runtime!=old._runtime or reader._runtime==old._runtime
-                    or reader._account!=old._account or reader._directory!=old._directory
-                    or reader._identity!=old._identity or reader._approval!=old._approval
-                    or reader._owner!=old._owner):
+            if self._closed.is_set() or not self._reader.allows_replacement(expected_runtime, reader):
                 raise StandbyAuthorizationError('Callback handoff binding mismatch')
             self._reader=reader
 
@@ -113,30 +103,10 @@ class StandbyAuthorizationServer(ObservationServer):
         super().close()
 
 
-class StandbyAuthorizationClient:
+class StandbyAuthorizationClient(ConsentCallbackClient):
     """Parent's fail-closed authorize callable; one fresh exchange, never cached."""
     def __init__(self,account,profile_digest,callback_token,transport,*,clock=time.time,monotonic=time.monotonic):
         if (account not in ROLES or not _hex(profile_digest,64) or not _token(callback_token)
                 or not callable(transport) or not callable(clock) or not callable(monotonic)):
             raise StandbyAuthorizationError('Invalid standby callback client')
-        self._account,self._profile,self._token=account,profile_digest,callback_token
-        self._transport,self._clock,self._monotonic=transport,clock,monotonic
-
-    def __call__(self,request):
-        try:
-            encoded=_request(request)
-            if request['account']!=self._account or request['profile_digest']!=self._profile:return False
-            nonce=secrets.token_hex(16);started=_clock(self._monotonic);before=_clock(self._clock)
-            packet=canonical(dict(operation='check',nonce=nonce,request=json.loads(encoded))).encode()
-            reply=_decode(self._transport(self._token,packet));now=_clock(self._clock)
-            if (type(reply) is not dict or set(reply)!={'protocol','nonce','request_digest','allowed','checked_at','expires_at'}
-                    or type(reply['protocol']) is not int or reply['protocol']!=1 or reply['nonce']!=nonce
-                    or reply['request_digest']!=hashlib.sha256(encoded.encode()).hexdigest()
-                    or type(reply['allowed']) is not bool or type(reply['expires_at']) is not int
-                    or not 0 <= reply['expires_at'] <= 253402300799
-                    or type(reply['checked_at']) not in (int,float)
-                    or not 0 <= now-reply['checked_at'] <= 1 or now<before
-                    or not 0 <= _clock(self._monotonic)-started <= 1.5):return False
-            # Evaluate expiry after the response arrives, not just on the server.
-            return reply['allowed'] is True and now < reply['expires_at']
-        except Exception:return False
+        super().__init__(account, profile_digest, callback_token, transport, clock, monotonic, _request)

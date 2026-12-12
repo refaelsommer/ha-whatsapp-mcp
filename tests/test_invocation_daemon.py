@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+from contextlib import closing
 from pathlib import Path
 import select
 import signal
@@ -115,7 +116,7 @@ raise SystemExit(main())
         import sqlite3
         deadline=time.monotonic()+3
         while time.monotonic()<deadline:
-            with sqlite3.connect(state/'invocations'/'invocations.sqlite3') as db:
+            with closing(sqlite3.connect(state/'invocations'/'invocations.sqlite3')) as db, db:
                 count=db.execute('SELECT count(*) FROM chats').fetchone()[0]
             if count:break
             time.sleep(.02)

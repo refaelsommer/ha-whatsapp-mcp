@@ -109,6 +109,8 @@ class NoticesTest(unittest.TestCase):
             tracker.enable('job','en')
             tracker.update('job',dict(job='job',ha_fetch_percent=100))
             provider.send.assert_called_once_with('job','🤖 Sending to WhatsApp…')
+            tracker.update('job',dict(job='job',media_state='succeeded',receipt={'id':'malformed'}))
+            provider.edit.assert_called_once_with('job','progress1','🤖 WhatsApp delivery is unconfirmed')
             tracker.update('job',dict(job='job',media_state='unknown_outcome'))
             provider.edit.assert_called_once_with('job','progress1','🤖 WhatsApp delivery is unconfirmed')
             tracker.update('job',dict(job='job',media_state='succeeded',receipt='reconciled'))

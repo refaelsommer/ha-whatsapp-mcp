@@ -90,3 +90,5 @@ Set up the receiving side of the WhatsApp MCP Slack trigger runbook. Discover th
 ```
 
 For a single verified invocation, version 0.0.79 publishes one Slack message. Match the original marker on the first line. The optional second line is exactly `event_ref=<32 lowercase hex characters>`. The context block carries the same reference. Validate publisher, channel and account before passing it to invocation_start. Keep the marker-only fallback for older publishers and ambiguous batches. Whole-message equality filters must match the first line instead.
+
+On the maintenance branch, an activity delivery failure throttles that activity retry while HA continues listening for invocations. A complete Slack acknowledgement is required to confirm publication. Queue polling continues after a malformed webhook status response.

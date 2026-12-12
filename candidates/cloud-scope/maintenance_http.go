@@ -2,14 +2,10 @@ package mcpserver
 
 import (
 	"bufio"
-	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"net"
 	"net/http"
 	"strconv"
-	"time"
 )
 
 // NewMaintainedMediaHTTPHandler is a trusted dependency for an authenticated
@@ -39,37 +35,25 @@ func maintenanceMediaHTTP(next http.Handler, p maintenanceParticipant) http.Hand
 			deny()
 			return
 		}
-		var nonce [16]byte
-		if _, err := rand.Read(nonce[:]); err != nil {
-			deny()
-			return
-		}
-		id := "http_" + hex.EncodeToString(nonce[:])
-		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-		err := p.Admit(ctx, id, "download")
-		cancel()
+		ticket, err := admitMaintenance(r.Context(), p, "http_", "download")
 		if err != nil {
 			deny()
 			return
 		}
-		unknown := true
-		defer func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			defer cancel()
-			_ = p.Finish(ctx, id, unknown)
-		}()
+		defer ticket.finish()
 		if r.Context().Err() != nil {
-			unknown = false
+			ticket.unknown = false
 			deny()
 			return
 		}
 		tracked := &maintenanceResponse{ResponseWriter: w}
 		next.ServeHTTP(tracked, r)
-		unknown = tracked.failed || r.Context().Err() != nil || tracked.status >= 400
-		if length := tracked.Header().Get("Content-Length"); length != "" {
+		ticket.unknown = tracked.failed || r.Context().Err() != nil || tracked.status >= 400
+		tracked.recordHeader(http.StatusOK) // An empty handler commits on return.
+		if length := tracked.contentLength; length != "" {
 			expected, err := strconv.ParseInt(length, 10, 64)
 			if err != nil || expected < 0 || expected != tracked.written {
-				unknown = true
+				ticket.unknown = true
 			}
 		}
 	})
@@ -77,22 +61,25 @@ func maintenanceMediaHTTP(next http.Handler, p maintenanceParticipant) http.Hand
 
 type maintenanceResponse struct {
 	http.ResponseWriter
-	status  int
-	written int64
-	failed  bool
+	contentLength string
+	status        int
+	written       int64
+	failed        bool
 }
 
 func (w *maintenanceResponse) Unwrap() http.ResponseWriter { return w.ResponseWriter }
-func (w *maintenanceResponse) WriteHeader(status int) {
-	if status >= 200 && w.status == 0 {
+func (w *maintenanceResponse) recordHeader(status int) {
+	if status >= http.StatusOK && w.status == 0 {
 		w.status = status
+		w.contentLength = w.Header().Get("Content-Length")
 	}
+}
+func (w *maintenanceResponse) WriteHeader(status int) {
+	w.recordHeader(status)
 	w.ResponseWriter.WriteHeader(status)
 }
 func (w *maintenanceResponse) Write(data []byte) (int, error) {
-	if w.status == 0 {
-		w.status = http.StatusOK
-	}
+	w.recordHeader(http.StatusOK)
 	n, err := w.ResponseWriter.Write(data)
 	w.written += int64(n)
 	if err != nil || n != len(data) {
@@ -101,9 +88,7 @@ func (w *maintenanceResponse) Write(data []byte) (int, error) {
 	return n, err
 }
 func (w *maintenanceResponse) FlushError() error {
-	if w.status == 0 {
-		w.status = http.StatusOK
-	}
+	w.recordHeader(http.StatusOK)
 	err := http.NewResponseController(w.ResponseWriter).Flush()
 	if err != nil {
 		w.failed = true

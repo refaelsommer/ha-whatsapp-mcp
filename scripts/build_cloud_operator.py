@@ -2,11 +2,10 @@
 import argparse
 import ast
 import hashlib
-import io
 import json
-import os
 from pathlib import Path
-import zipfile
+
+from bundle_archive import archive_bytes, write_new_bundle
 
 ROOT=Path(__file__).resolve().parents[1]
 PACKAGE='whatsapp_cloud_operator'
@@ -63,21 +62,14 @@ def build():
         source_sha256={name:hashlib.sha256(data).hexdigest() for name,data in sorted(raw.items())},
         external_imports=sorted(external),sha256={name:hashlib.sha256(data).hexdigest() for name,data in sorted(files.items())})
     files['operator-bundle.json']=(json.dumps(manifest,sort_keys=True,indent=2)+'\n').encode()
-    output=io.BytesIO()
-    with zipfile.ZipFile(output,'w') as archive:
-        for name,data in sorted(files.items()):
-            entry=zipfile.ZipInfo(name,date_time=(2026,1,1,0,0,0));entry.external_attr=0o100644<<16
-            entry.compress_type=zipfile.ZIP_DEFLATED;archive.writestr(entry,data)
-    return output.getvalue()
+    return archive_bytes(files)
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--output',required=True)
     args=parser.parse_args()
     try:
-        data=build()
-        fd=os.open(args.output,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
-        with os.fdopen(fd,'wb') as target:target.write(data)
+        write_new_bundle(args.output, build())
         print('Operator code bundle prepared; not installed or configured.')
     except Exception:
         print('Operator bundle unavailable; verify source and a new output path.')

@@ -9,6 +9,7 @@ import re
 import time
 
 from cloud_artifact_check import COMPONENTS
+from cloud_collection_clock import CollectionClock
 from cloud_container_exit import observe_container_exit, _timestamp
 from cloud_image_observation import observe_image
 
@@ -43,24 +44,15 @@ def collect_stopped_bundle(transport, bindings, *, platform, expected_bundle,
         if (len({b['container_id'] for b in expected.values()}) != len(COMPONENTS)
                 or len({b['container_name'] for b in expected.values()}) != len(COMPONENTS)):
             raise ValueError()
-        start = monotonic_clock()
-        if type(start) is not int or start < 0: raise ValueError()
-        last_tick, last_wall = start, 0
-        def stamp():
-            nonlocal last_tick, last_wall
-            tick, wall = monotonic_clock(), wall_clock()
-            if (type(tick) is not int or not last_tick <= tick <= start+30_000_000_000
-                    or type(wall) is not int or not 0 < wall <= 253402300799999999999
-                    or wall < last_wall): raise ValueError()
-            last_tick, last_wall = tick, wall
-            return wall
+        clock = CollectionClock(monotonic_clock, wall_clock)
+
         facts = {}
         for role in COMPONENTS:
-            stamp()
+            clock.stamp()
             raw = transport.inspect_container(role)
-            observed = stamp()
+            observed = clock.stamp()
             image_raw = transport.inspect_image(role)
-            now = stamp()
+            now = clock.stamp()
             binding = expected[role]
             image = observe_image(raw, image_raw, component=role, platform=platform,
                                   container_id=binding['container_id'], container_name=binding['container_name'])
@@ -71,16 +63,16 @@ def collect_stopped_bundle(transport, bindings, *, platform, expected_bundle,
         # Revisit early components after the complete first pass. Compare exact
         # run/finish/image identity; later observation timestamps may differ.
         for role in COMPONENTS:
-            stamp()
+            clock.stamp()
             raw = transport.inspect_container(role)
-            now = stamp()
+            now = clock.stamp()
             final = observe_container_exit(raw, component=role, **expected[role],
                                            observed_at_ns=now, now_ns=now)
             first = facts[role]['exit']
             if any(first[key] != final[key] for key in (
                     'container_id', 'image_id', 'started_at', 'finished_at')): raise ValueError()
             facts[role]['exit'] = final
-        finished = stamp()
+        finished = clock.stamp()
         return dict(result='matches_reviewed_stopped_bundle', bundle=expected_bundle,
                     platform=platform, observed_at_ns=finished, components=facts,
                     source_authenticated=False, live_barrier_verified=False,

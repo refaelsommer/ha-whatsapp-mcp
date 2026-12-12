@@ -100,7 +100,7 @@ class StandbyConsentTests(unittest.TestCase):
             self.assertIs(self.reader(self.body),False)
 
     def test_foreign_and_extended_requests_are_rejected_before_sqlite(self):
-        with patch('cloud_standby_consent.sqlite3.connect') as connect:
+        with patch('cloud_consent_journal.sqlite3.connect') as connect:
             for changes in ({'account':'person-b'},{'profile_digest':'f'*64},{'runtime_id':'f'*64},
                             {'approval_id':'other'},{'plan_fingerprint':'f'*64},{'operation':'standby'},{'request_id':None}):
                 self.assertIs(self.reader(dict(self.body,**changes)),False)
@@ -165,7 +165,7 @@ class StandbyConsentTests(unittest.TestCase):
         path=self.directory/'rollout.sqlite3';size=path.stat().st_size
         with path.open('r+b') as stream:stream.truncate(self.reader.MAX_DATABASE+1)
         try:
-            with patch('cloud_standby_consent.sqlite3.connect') as connect:
+            with patch('cloud_consent_journal.sqlite3.connect') as connect:
                 self.assertIs(self.reader(self.body),False);connect.assert_not_called()
         finally:
             with path.open('r+b') as stream:stream.truncate(size)

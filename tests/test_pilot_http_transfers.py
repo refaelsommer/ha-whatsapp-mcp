@@ -100,5 +100,6 @@ class HttpTransferTests(unittest.TestCase):
             for body, code in ((b'x' * 16385, 413), (b'{', 400)):
                 with self.assertRaises(HTTPError) as error:
                     self.post(route, body)
-                self.assertEqual(error.exception.code, code)
+                with error.exception as response:
+                    self.assertEqual(response.code, code)
             self.assertEqual(self.data(route, 'connection_health', nonce='still-alive')['status'], 'ok')

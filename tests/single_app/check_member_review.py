@@ -14,8 +14,10 @@ class Reply(BaseHTTPRequestHandler):
     def do_POST(self):
         self.server.request = self.path,json.loads(self.rfile.read(int(self.headers['Content-Length'])))
         self.send_response(self.server.status)
+        payload = json.dumps(self.server.result).encode()
+        self.send_header('Content-Length', str(len(payload) + getattr(self.server, 'missing_bytes', 0)))
         self.end_headers()
-        self.wfile.write(json.dumps(self.server.result).encode())
+        self.wfile.write(payload)
 
     def log_message(self,*args):
         pass
@@ -49,6 +51,12 @@ class ReviewTests(unittest.TestCase):
                 for value in (dict(private_data_safe=True),dict.fromkeys(FIELDS,1),['allow'],None):
                     reply['content'] = json.dumps(value)
                     self.assertFalse(check())
+                reply['content'] = json.dumps(verdict)
+                server.missing_bytes = 5
+                self.assertFalse(check(), 'an interrupted response cannot approve a reply')
+                server.missing_bytes = 0
+                reply['content'] = json.dumps(verdict).replace('{', '{"private_data_safe": false, ', 1)
+                self.assertFalse(check(), 'a conflicting review field cannot approve a reply')
                 reply['content'] = json.dumps(verdict)
                 server.result['done_reason'] = 'length'
                 self.assertFalse(check())

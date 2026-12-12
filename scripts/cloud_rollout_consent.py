@@ -4,8 +4,9 @@ Only trusted operator code may record actual explicit owner/admin consent. No
 HTTP/CLI/MCP endpoint, identity lookup, approval inference or automatic renewal.
 """
 from dataclasses import asdict
-import math
 import time
+
+from cloud_consent_policy import active_record, valid_clock
 
 from cloud_rollout_journal import canonical, identifier, RolloutError
 
@@ -21,7 +22,7 @@ class RolloutConsent:
 
     def _now(self):
         value = self.clock()
-        if type(value) not in (int,float) or not math.isfinite(value) or not 0 <= value <= 253402300799:
+        if not valid_clock(value):
             raise RolloutError('Invalid consent clock')
         return value
 
@@ -46,7 +47,7 @@ class RolloutConsent:
             old = self.journal.db.execute('SELECT * FROM maintenance_consents WHERE approval_id=?',
                                          (approval.approval_id,)).fetchone()
             if old is not None:
-                if old['approval'] != document or old['actor_id'] != actor_id or old['revoked_at'] is not None:
+                if not active_record(old, document, approval.starts, now) or old['actor_id'] != actor_id:
                     raise RolloutError('Consent identity already used')
             else:
                 self.journal.db.execute('INSERT INTO maintenance_consents VALUES (?,?,?,?,NULL,NULL)',
@@ -72,7 +73,6 @@ class RolloutConsent:
                 row = self.journal.db.execute('SELECT * FROM maintenance_consents WHERE approval_id=?',
                                              (approval.approval_id,)).fetchone()
                 now = self._now()
-                return bool(row is not None and row['approval'] == document and row['revoked_at'] is None
-                    and row['recorded_at'] <= now and approval.enabled and approval.starts <= now < approval.expires)
+                return bool(active_record(row, document, approval.starts, now) and approval.enabled and approval.starts <= now < approval.expires)
         except Exception:
             return False

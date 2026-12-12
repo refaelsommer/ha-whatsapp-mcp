@@ -15,6 +15,14 @@ MODULES=('panel.mjs','supervisor-read.mjs','coordinator.mjs','maintenance-panel.
 MAX_MODULE_BYTES=1024*1024
 
 
+def frontend_revision(modules):
+    digest = hashlib.sha256()
+    for name, data in sorted(modules.items()):
+        digest.update(name.encode() + b"\0")
+        digest.update(data)
+    return digest.hexdigest()
+
+
 def _directory(path):
     info=path.lstat()
     if (path!=path.resolve(strict=True) or not stat.S_ISDIR(info.st_mode)
@@ -62,7 +70,7 @@ def load_frontend_assets(directory):
             data.decode('utf-8')
             if hashlib.sha256(data).hexdigest()!=value['sha256'][name]:raise ValueError()
             modules[name]=data;identities[name]=identity
-        revision=hashlib.sha256(b''.join(name.encode()+b'\0'+data for name,data in sorted(modules.items()))).hexdigest()
+        revision=frontend_revision(modules)
         if revision!=value['revision']:raise ValueError()
         if (_directory(root)!=root_identity or _directory(frontend)!=front_identity
                 or _directory(target)!=target_identity

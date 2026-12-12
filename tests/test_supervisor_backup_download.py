@@ -45,7 +45,7 @@ class BackupDownloadTests(unittest.TestCase):
         def local(host,port,**kwargs):
             self.origins.append((host,port))
             return real('127.0.0.1',self.server.server_port,**kwargs)
-        mocked=patch('supervisor_backup_download.http.client.HTTPConnection',side_effect=local)
+        mocked=patch('supervisor_connection.http.client.HTTPConnection',side_effect=local)
         mocked.start();self.addCleanup(mocked.stop)
     def stop(self):
         self.server.shutdown();self.server.server_close();self.thread.join()

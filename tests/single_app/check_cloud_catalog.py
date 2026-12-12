@@ -1,7 +1,7 @@
 from pathlib import Path
 import base64
 import json
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 import sys
 import unittest
 
@@ -10,6 +10,94 @@ from cloud_catalog import AccountEndpoint, CloudCatalog
 
 
 class Routing(unittest.TestCase):
+    def test_conflicting_worker_outcomes_cannot_confirm_an_operation(self):
+        from http.client import HTTPConnection
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        from threading import Thread
+        from scoped_client import NativeScopedClient
+        class Worker(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_POST(self):
+                request = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                if request['method'] == 'tools/call':
+                    body = self.server.frame
+                    mime = self.server.mime
+                    if mime == 'text/event-stream':
+                        body = b'data: ' + body + b'\n\n'
+                else:
+                    body = json.dumps({'jsonrpc':'2.0', 'id':request.get('id'), 'result':{}}).encode()
+                    mime = 'application/json'
+                self.send_response(200)
+                self.send_header('Content-Type', mime)
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        client = NativeScopedClient('person-a', 'fixture')
+        with HTTPServer(('127.0.0.1', 0), Worker) as server:
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                client.connection = lambda: HTTPConnection(*server.server_address, timeout=2)
+                for server.mime in ('application/json', 'text/event-stream'):
+                    for server.frame in (
+                        b'{"jsonrpc":"2.0","id":2,"error":{"code":1},"result":{"ok":true}}',
+                        b'{"jsonrpc":"2.0","id":2,"result":{"ok":false,"ok":true}}',
+                    ):
+                        with self.subTest(mime=server.mime, frame=server.frame), self.assertRaisesRegex(
+                                RuntimeError, 'Scoped account response unavailable'):
+                            client.request('tools/call', {'name':'fixture'})
+                    server.frame = b'{"jsonrpc":"2.0","id":2,"result":{"ok":true}}'
+                    self.assertEqual(client.request('tools/call', {'name':'fixture'}), {'ok':True})
+            finally:
+                server.shutdown()
+                thread.join()
+
+    def test_native_handoff_only_fires_once_after_complete_matching_post(self):
+        from scoped_client import NativeScopedClient, after_worker_write
+        client = NativeScopedClient('person-a', 'fixture')
+        peer = NativeScopedClient('person-b', 'peer')
+        connection = Mock()
+        client.connection = peer.connection = Mock(return_value=connection)
+        connection.getresponse.side_effect = ConnectionResetError('fixture response lost')
+        callback = Mock()
+        payload = dict(recipient='fixture', text='fixture')
+
+        def post(account, method, operation, args):
+            with self.assertRaises(ConnectionResetError):
+                account._exchange('POST', dict(method=method, params=dict(name=operation, arguments=args)))
+
+        with after_worker_write('person-a', 'send_message', payload, callback):
+            post(peer, 'tools/call', 'send_message', payload)
+            post(client, 'initialize', 'send_message', payload)
+            post(client, 'tools/call', 'get_message', payload)
+            post(client, 'tools/call', 'send_message', dict(payload, recipient='other'))
+            connection.request.side_effect = ConnectionResetError('fixture post incomplete')
+            post(client, 'tools/call', 'send_message', payload)
+            callback.assert_not_called()
+            connection.request.side_effect = None
+            post(client, 'tools/call', 'send_message', payload)
+            callback.assert_called_once_with()
+            post(client, 'tools/call', 'send_message', payload)
+        post(client, 'tools/call', 'send_message', payload)
+        callback.assert_called_once_with()
+
+    def test_rejected_initialize_closes_response_and_connection(self):
+        from scoped_endpoint import NativeScopedClient
+        client = NativeScopedClient('person-a', 'fixture')
+        conn = Mock()
+        client.connection = Mock(return_value=conn)
+        response = MagicMock(status=503)
+        response.__enter__.return_value = response
+        conn.getresponse.return_value = response
+        with self.assertRaisesRegex(RuntimeError, 'endpoint rejected request'):
+            client.endpoint('person-a', {'list_chats'}).list_tools()
+        self.assertEqual(conn.request.call_count, 1)
+        response.__exit__.assert_called_once()
+        conn.close.assert_called_once()
+
     def test_delegated_read_rechecks_current_grant_before_returning(self):
         from tempfile import TemporaryDirectory
         from accounts import Accounts

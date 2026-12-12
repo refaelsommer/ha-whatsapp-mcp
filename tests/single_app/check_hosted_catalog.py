@@ -1,13 +1,13 @@
 """Exercise each published hosted tool through HA with isolated accounts and simulated providers."""
 from contextlib import closing
 from datetime import datetime, timezone
+from io import BytesIO
 import json
 import os
 from pathlib import Path
 import sqlite3
 import sys
 from tempfile import TemporaryDirectory
-from threading import RLock
 import time
 from types import SimpleNamespace
 import unittest
@@ -19,11 +19,12 @@ from accounts import Accounts
 from automation_library import AutomationLibrary
 import chat_permissions
 from codex_sends import WorkerTextClient
-from grok_trial import GrokRuntime
+from grok_runtime import GrokRuntime
 from invoked_approval import InvokedApprovals
 from named_archive import query
 from scoped_endpoint import NativeScopedClient, configured_catalog
 from worker_signals import InvocationSourceSocket
+from workers import Workers
 
 
 CHAT = {'person-a': '101@g.us', 'person-b': '202@g.us'}
@@ -35,6 +36,30 @@ DRIVE = dict(request_key='fixture-document', filename='Meeting notes (final).pdf
              caption='Fixture', size=12, sha256='a'*64)
 NATIVE = set('drive_begin drive_commit drive_status group_info list_messages message_context '
              'send_media send_message send_poll typing'.split())
+
+
+class WhisperResponseTest(unittest.TestCase):
+    def recognize(self, response):
+        from whisper_client import recognize
+        with patch('whisper_client.socket.create_connection') as connect:
+            sock = connect.return_value.__enter__.return_value
+            sock.makefile.return_value = BytesIO(response)
+            return recognize(b'pcm', 'he')
+
+    def test_complete_inline_and_split_replies(self):
+        body = json.dumps({'text': ' שלום '}, ensure_ascii=False).encode('utf-8')
+        header = json.dumps({'type': 'transcript', 'data_length': len(body)}).encode()
+        for frame in (header + b'\n' + body, b'{"type":"transcript","data":' + body + b'}\n'):
+            with self.subTest(frame=frame):
+                self.assertEqual(self.recognize(frame), {'language': 'he', 'transcript': 'שלום'})
+
+    def test_incomplete_reply_cannot_supply_a_transcript(self):
+        from whisper_client import TranscriptionError
+        body = b'{"text":"hello"}'
+        header = json.dumps({'type': 'transcript', 'data_length': len(body) + 1}).encode()
+        for frame in (header + b'\n' + body, b'{"type":"transcript","data":' + body + b'}'):
+            with self.subTest(frame=frame), self.assertRaisesRegex(TranscriptionError, 'WHISPER_RESPONSE_UNAVAILABLE'):
+                self.recognize(frame)
 
 
 class HostedCatalog(unittest.TestCase):
@@ -100,7 +125,8 @@ class HostedCatalog(unittest.TestCase):
         library = AutomationLibrary(self.accounts, CHAT)
         with closing(self.accounts.connect()) as db, db:
             db.execute("INSERT INTO responder(id,mode,url,secret) VALUES(1,'grok','','')")
-        workers = SimpleNamespace(lock=RLock(), running=sessions)
+        workers = self.workers = Workers(self.accounts, root/'workers')
+        workers.running.update(sessions)
         def archive_call(argv, **kw):
             ref = list(CHAT)[kw['user']-63000]
             return SimpleNamespace(returncode=0,stdout=json.dumps(query(self.archives[ref], json.loads(kw['input']))))
@@ -173,9 +199,7 @@ class HostedCatalog(unittest.TestCase):
             return item
         raise AssertionError(f'Unable to continue without successful {name}')
 
-    def test_queue_lost_provider_response_is_never_resent(self):
-        from invocation_provider import InvocationProvider
-        from invocation_outbox import process_one
+    def enqueue_fixture_reply(self):
         call = self.invoke
         ref = 'person-a'
         doc = dict(schema_version=1,name='Fixture',instructions='Test',intended_enabled=True,
@@ -192,6 +216,251 @@ class HostedCatalog(unittest.TestCase):
         args = dict(fields,text='🤖 fixture',queued=True)
         queued = call('person_a__invocation_finish',**args)
         check = dict(job_id=queued['job_id'],executor_token=fields['executor_token'])
+        return args, check
+
+    def test_legacy_trial_discovery_and_source_binding_stay_separate(self):
+        from grok_trial import GrokTrial
+        trial = GrokTrial(self.runtime.catalog, CHAT['person-a'], 'person-a')
+        trial_tools = {tool['name']: tool['inputSchema'] for tool in trial.list_tools()}
+        self.assertEqual(set(trial_tools), {'person_a__invocation_start', 'person_a__invocation_finish',
+                                           'automation_get', 'automation_revision', 'automation_lease', 'checkpoint_get'})
+        self.assertEqual(trial_tools['automation_lease']['properties']['operation']['enum'], ['release'])
+        self.assertNotIn('queued', trial_tools['person_a__invocation_finish']['properties'])
+        self.assertIn('queued', self.schema['person_a__invocation_finish']['inputSchema']['properties'])
+        for event in (self.events['person-b'], {}, []):
+            with self.subTest(event_type=type(event)), self.assertRaises(ValueError):
+                trial.call_tool('person_a__invocation_start', dict(event_ref=event, epoch=0, language='en'))
+        self.assertIsNone(trial.active)
+
+    def test_overlapping_consumers_cannot_retire_an_active_reply(self):
+        from invocation_outbox import process_one
+
+        _, check = self.enqueue_fixture_reply()
+        catalog = self.runtime.catalog
+        finish = catalog.call_tool
+        second = Mock()
+        second.call_tool.side_effect = TimeoutError
+        observed = []
+        def overlap(name, args):
+            # A second consumer wakes after claim but before the provider handoff.
+            process_one(self.accounts, second, 'person-a', '1' * 48)
+            with closing(self.accounts.connect()) as db:
+                observed.append(db.execute("SELECT state FROM invocation_outbox WHERE job=?",
+                                           (check['job_id'],)).fetchone()[0])
+            return finish(name, args)
+
+        with patch.object(catalog, 'call_tool', side_effect=overlap) as dispatch:
+            process_one(self.accounts, catalog, 'person-a', '1' * 48)
+        self.assertEqual(observed, ['processing'])
+        dispatch.assert_called_once()
+        second.call_tool.assert_not_called()
+        self.assertEqual(self.invoke('person_a__invocation_finish_status', **check),
+                         dict(job_id=check['job_id'], state='sent', receipt='receipt'))
+
+    def test_worker_drains_ready_jobs_before_its_next_idle_poll(self):
+        from invocation_outbox import consume
+        _, check = self.enqueue_fixture_reply()
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("""INSERT INTO invocation_outbox(job,account,state,created)
+                VALUES('orphaned-fixture','person-a','processing',0)""")
+        stop = Mock()
+        stop.wait.side_effect = [False, True]
+        stop.is_set.return_value = False
+        consume(self.accounts, self.runtime.catalog, 'person-a', '1' * 48, stop)
+        with closing(self.accounts.connect()) as db:
+            self.assertEqual(db.execute("SELECT state FROM invocation_outbox WHERE job='orphaned-fixture'").fetchone(),
+                             ('needs_reconciliation',))
+        self.assertEqual(self.invoke('person_a__invocation_finish_status', **check),
+                         dict(job_id=check['job_id'], state='sent', receipt='receipt'))
+
+    def test_idle_consumer_needs_only_a_read_connection(self):
+        from invocation_outbox import process_one
+        connect = self.accounts.connect
+        def no_wait():
+            db = connect()
+            db.execute('PRAGMA busy_timeout=0')
+            return db
+        with closing(connect()) as writer, writer, patch.object(self.accounts, 'connect', side_effect=no_wait):
+            writer.execute('BEGIN IMMEDIATE')
+            self.assertFalse(process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48))
+
+    def test_old_job_cannot_release_a_newer_lease(self):
+        from invocation_outbox import process_one
+        _, check = self.enqueue_fixture_reply()
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("""UPDATE automation_runtime SET epoch=epoch+1,owner='successor',expires=unixepoch()+500
+                WHERE key=(SELECT runtime FROM invocation_outbox WHERE job=?)""", (check['job_id'],))
+        with patch.object(self.runtime.catalog, 'call_tool') as dispatch:
+            process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
+            dispatch.assert_not_called()
+        with closing(self.accounts.connect()) as db:
+            self.assertEqual(db.execute("""SELECT r.owner,r.expires>unixepoch() FROM automation_runtime r
+                JOIN invocation_outbox j ON r.key=j.runtime WHERE j.job=?""",
+                (check['job_id'],)).fetchone(), ('successor', 1))
+
+    def test_pre_upgrade_job_can_finish_using_its_original_lease(self):
+        from invocation_outbox import process_one
+        _, check = self.enqueue_fixture_reply()
+        with closing(self.accounts.connect()) as db, db:
+            db.execute('UPDATE invocation_outbox SET worker_owner=NULL WHERE job=?', (check['job_id'],))
+        process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
+        self.assertEqual(self.invoke('person_a__invocation_finish_status', **check),
+                         dict(job_id=check['job_id'], state='sent', receipt='receipt'))
+
+    def test_worker_credential_rotation_releases_only_its_undispatched_job(self):
+        from invocation_outbox import process_one
+        _, check = self.enqueue_fixture_reply()
+        with patch.object(self.runtime.catalog, 'call_tool') as dispatch:
+            process_one(self.accounts, self.runtime.catalog, 'person-a', 'rotated fixture credential')
+            dispatch.assert_not_called()
+        status = self.invoke('person_a__invocation_finish_status', **check)
+        self.assertEqual(status, dict(job_id=check['job_id'], state='failed_before_dispatch', receipt=None))
+        with closing(self.accounts.connect()) as db:
+            self.assertEqual(db.execute("""SELECT r.expires FROM invocation_outbox j JOIN automation_runtime r
+                ON r.key=j.runtime WHERE j.job=?""", (check['job_id'],)).fetchone(), (0,))
+
+    def test_changed_queue_payload_is_never_dispatched(self):
+        from invocation_outbox import process_one
+        _, check = self.enqueue_fixture_reply()
+        with closing(self.accounts.connect()) as db, db:
+            payload = json.loads(db.execute('SELECT payload FROM invocation_outbox WHERE job=?',
+                                            (check['job_id'],)).fetchone()[0])
+            payload['text'] = '🤖 replaced text'
+            db.execute('UPDATE invocation_outbox SET payload=? WHERE job=?',
+                       (json.dumps(payload, sort_keys=True), check['job_id']))
+        with patch.object(self.runtime.catalog, 'call_tool') as dispatch:
+            process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
+            dispatch.assert_not_called()
+        self.assertEqual(self.invoke('person_a__invocation_finish_status', **check)['state'], 'failed_before_dispatch')
+
+    def test_preparing_with_a_final_dispatch_fingerprint_remains_fenced(self):
+        from invocation_outbox import process_one
+        _, check = self.enqueue_fixture_reply()
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("""UPDATE invocation_delivery SET final_hash='recorded-dispatch'
+                WHERE action=(SELECT action FROM invocation_outbox WHERE job=?)""", (check['job_id'],))
+        with patch.object(self.runtime.catalog, 'call_tool') as dispatch:
+            process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
+            dispatch.assert_not_called()
+        self.assertEqual(self.invoke('person_a__invocation_finish_status', **check)['state'], 'needs_reconciliation')
+        with closing(self.accounts.connect()) as db:
+            self.assertEqual(db.execute("""SELECT a.state FROM invocation_outbox j JOIN automation_actions a
+                ON a.action=j.action AND a.key=j.runtime WHERE j.job=?""", (check['job_id'],)).fetchone(),
+                ('reserved',))
+
+    def test_new_consumer_recovers_a_processing_reply_before_dispatch(self):
+        from invocation_outbox import process_one
+
+        _, check = self.enqueue_fixture_reply()
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("UPDATE invocation_outbox SET state='processing' WHERE job=?", (check['job_id'],))
+        process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
+        self.assertEqual(self.invoke('person_a__invocation_finish_status', **check),
+                         dict(job_id=check['job_id'], state='sent', receipt='receipt'))
+
+    def test_legacy_finish_receipts_get_one_retention_window_after_upgrade(self):
+        with closing(self.accounts.connect()) as db, db:
+            db.execute('DROP TABLE invocation_outbox')
+            db.execute("""CREATE TABLE invocation_outbox (
+                job TEXT PRIMARY KEY, account TEXT, generation TEXT, chat TEXT, message TEXT, epoch INTEGER,
+                holder TEXT, action TEXT UNIQUE, runtime TEXT, fingerprint TEXT, payload TEXT,
+                state TEXT NOT NULL, receipt TEXT, created INTEGER DEFAULT (unixepoch()))""")
+            db.executemany('INSERT INTO invocation_outbox(job,state,receipt,created) VALUES(?,?,?,0)',
+                           [('keep','sent','verified'), ('expire','cancelled',None), ('pending','processing',None)])
+        with patch('schedule_dispatch.install', side_effect=RuntimeError('interrupted')):
+            with self.assertRaisesRegex(RuntimeError, 'interrupted'):
+                AutomationLibrary(self.accounts, CHAT)
+        with closing(self.accounts.connect()) as db:
+            columns = {r[1] for r in db.execute('PRAGMA table_info(invocation_outbox)')}
+            self.assertTrue({'finished_at', 'worker_owner'}.isdisjoint(columns))
+        AutomationLibrary(self.accounts, CHAT)
+        with closing(self.accounts.connect()) as db, db:
+            self.assertEqual(dict(db.execute('SELECT job,finished_at IS NULL FROM invocation_outbox')),
+                             {'keep':0, 'expire':0, 'pending':1})
+            db.execute("UPDATE invocation_outbox SET finished_at=1 WHERE job='expire'")
+        AutomationLibrary(self.accounts, CHAT)
+        self.enqueue_fixture_reply()
+        with closing(self.accounts.connect()) as db:
+            self.assertEqual(db.execute("SELECT job,receipt FROM invocation_outbox WHERE created=0 ORDER BY job").fetchall(),
+                             [('keep','verified'), ('pending',None)])
+
+    def test_queue_without_journal_remains_inspectable(self):
+        self.check_missing_finish_evidence('automation_actions')
+
+    def test_queue_without_delivery_record_remains_inspectable(self):
+        self.check_missing_finish_evidence('invocation_delivery')
+
+    def test_queue_keeps_confirmed_worker_receipt_if_journal_is_missing(self):
+        from invocation_outbox import process_one
+        _, check = self.enqueue_fixture_reply()
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("UPDATE invocation_delivery SET state='confirmed', receipt='fixture-receipt' "
+                       "WHERE action IN (SELECT action FROM invocation_outbox)")
+            db.execute("DELETE FROM automation_actions WHERE action IN (SELECT action FROM invocation_outbox)")
+        with patch.object(self.runtime.catalog, 'call_tool') as dispatch:
+            process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
+            dispatch.assert_not_called()
+        self.assertEqual(self.invoke('person_a__invocation_finish_status', **check),
+                         dict(job_id=check['job_id'], state='needs_reconciliation', receipt='fixture-receipt'))
+
+    def test_disagreeing_receipts_remain_available_for_review(self):
+        from invocation_outbox import process_one
+        _, check = self.enqueue_fixture_reply()
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("""UPDATE invocation_delivery SET state='confirmed',receipt='worker-receipt'
+                WHERE action=(SELECT action FROM invocation_outbox WHERE job=?)""", (check['job_id'],))
+            db.execute("""UPDATE automation_actions SET state='complete',evidence=?
+                WHERE action=(SELECT action FROM invocation_outbox WHERE job=?)""",
+                (json.dumps(dict(receipt='different-receipt')), check['job_id']))
+        with patch.object(self.runtime.catalog, 'call_tool') as dispatch:
+            process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
+            dispatch.assert_not_called()
+        self.assertEqual(self.invoke('person_a__invocation_finish_status', **check),
+                         dict(job_id=check['job_id'], state='needs_reconciliation', receipt='worker-receipt'))
+
+    def test_completed_journal_without_terminal_delivery_does_not_prove_cancellation(self):
+        from invocation_outbox import process_one
+        _, check = self.enqueue_fixture_reply()
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("UPDATE automation_actions SET state='complete' "
+                       "WHERE action IN (SELECT action FROM invocation_outbox)")
+        with patch.object(self.runtime.catalog, 'call_tool') as dispatch:
+            process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
+            dispatch.assert_not_called()
+        self.assertEqual(self.invoke('person_a__invocation_finish_status', **check),
+                         dict(job_id=check['job_id'], state='needs_reconciliation', receipt=None))
+
+    def test_preparing_job_with_existing_receipt_is_not_dispatched(self):
+        from invocation_outbox import process_one
+        _, check = self.enqueue_fixture_reply()
+        with closing(self.accounts.connect()) as db, db:
+            db.execute("UPDATE invocation_delivery SET receipt='fixture-receipt' "
+                       "WHERE action IN (SELECT action FROM invocation_outbox)")
+        with patch.object(self.runtime.catalog, 'call_tool') as dispatch:
+            process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
+            dispatch.assert_not_called()
+        self.assertEqual(self.invoke('person_a__invocation_finish_status', **check),
+                         dict(job_id=check['job_id'], state='needs_reconciliation', receipt='fixture-receipt'))
+
+    def check_missing_finish_evidence(self, table):
+        from invocation_outbox import process_one
+
+        _, check = self.enqueue_fixture_reply()
+        with closing(self.accounts.connect()) as db, db:
+            db.execute(f'DELETE FROM {table} WHERE action IN (SELECT action FROM invocation_outbox)')
+        with patch.object(self.runtime.catalog, 'call_tool') as dispatch:
+            process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
+            process_one(self.accounts, self.runtime.catalog, 'person-a', '1' * 48)
+            dispatch.assert_not_called()
+        status = self.invoke('person_a__invocation_finish_status', **check)
+        self.assertEqual(status, dict(job_id=check['job_id'], state='needs_reconciliation', receipt=None))
+
+    def test_queue_lost_provider_response_is_never_resent(self):
+        from invocation_provider import InvocationProvider
+        from invocation_outbox import process_one
+        call = self.invoke
+        ref = 'person-a'
+        args, check = self.enqueue_fixture_reply()
         with self.assertRaises(ValueError):
             self.runtime.call_tool('person_b__invocation_finish_status',check)
         with self.assertRaises(ValueError):
@@ -204,6 +473,58 @@ class HostedCatalog(unittest.TestCase):
             send.assert_called_once()
         with closing(self.accounts.connect()) as db:
             self.assertIsNone(db.execute('SELECT payload FROM invocation_outbox').fetchone()[0])
+
+    def test_failed_recovery_marker_leaves_confirmed_admin_closure_readable(self):
+        from invocation_outbox import process_one
+        from invocation_provider import InvocationProvider
+        from invocation_queue import close_uncertain
+
+        args, _ = self.enqueue_fixture_reply()
+        ref = 'person-a'
+        with patch.object(InvocationProvider, 'send', side_effect=TimeoutError) as dispatch:
+            process_one(self.accounts, self.runtime.catalog, ref, '1' * 48)
+            marker = Mock(side_effect=OSError('marker unavailable'))
+            recovery = (self.accounts, ref, self.events[ref], args['message_id'], frozenset(), marker)
+            closed = close_uncertain(*recovery)
+            self.assertEqual((closed['journal'], closed['delivery'], closed['reaction']),
+                             ('complete', 'unknown', 'unconfirmed'))
+            repeated = close_uncertain(*recovery)
+            self.assertEqual(repeated['lease_expires'], 0)
+            self.assertNotIn('reaction', repeated)
+            marker.assert_called_once()
+            dispatch.assert_called_once()
+
+    def test_reaction_scope_republishes_after_clock_rollback(self):
+        from reaction_scope import publish
+
+        ref = 'person-b'
+        path = self.accounts.root / 'reaction-observation.json'
+        with patch('os.fchown'), patch('reaction_scope.time.time', return_value=1000) as clock:
+            original = publish(self.accounts, ref, path, 63001, None)
+            self.assertTrue(original[0])
+            clock.return_value = 500
+            updated = publish(self.accounts, ref, path, 63001, original)
+        self.assertEqual(updated[2], 500 + (original[2] - 1000))
+        self.assertEqual(json.loads(path.read_text())['expires'], updated[2])
+
+    def test_deleting_account_publishes_empty_invocation_reaction_list(self):
+        from signal_lists import SignalLists
+
+        ref = 'person-a'
+        lists = SignalLists(self.accounts, {ref: {'signal': {}}})
+        path = self.accounts.root / 'invocation-reactions.json'
+        lists.edit(ref, ref, 'reactions', '🔔', True)
+        with patch('os.fchown'):
+            before = lists.publish_reactions(ref, path, 63000, None)
+            self.assertIn('🔔', before)
+            self.accounts.begin_delete(ref, ref)
+            self.assertEqual(lists.publish_reactions(ref, path, 63000, before), {})
+        self.assertEqual(json.loads(path.read_text()), {})
+
+    def test_cross_account_discovery_has_stable_operation_order(self):
+        names = [name for name in self.schema if name.startswith('person_a_on_person_b__')]
+        self.assertGreater(len(names), 1)
+        self.assertEqual(names, sorted(names))
 
     def test_every_qualified_operation(self):
         call = self.invoke
@@ -269,6 +590,7 @@ class HostedCatalog(unittest.TestCase):
         self.check_chat(prefix,target_ref,alias)
         rows = call('person_a__delegated_list_messages',**self.origin,target_account=target_ref,target_chat=alias,limit=1)
         self.assertEqual(len(rows['messages']),1)
+        completed_jobs = {}
         for ref,start in starts.items():
             fields = {k:start[k] for k in ('epoch','chat_jid','message_id','executor_token','checkpoint_revision','checkpoint')}
             prefix = ref.replace('-','_')+'__'
@@ -283,14 +605,20 @@ class HostedCatalog(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.runtime.call_tool(prefix+'invocation_finish_status',dict(check,wait_seconds=invalid))
             self.assertEqual(call(prefix+'invocation_finish_status',**check,wait_seconds=1),queued)
+            with closing(self.accounts.connect()) as db, db:
+                db.execute('UPDATE invocation_outbox SET created=0 WHERE job=?', (queued['job_id'],))
             with ThreadPoolExecutor(max_workers=1) as pool:
                 waiting = pool.submit(self.runtime.call_tool,prefix+'invocation_finish_status',dict(check,wait_seconds=3))
                 process_one(self.accounts,self.runtime.catalog,ref,('1' if ref=='person-a' else '2')*48)
                 end = waiting.result()['structuredContent']
             self.assertEqual(end['state'],'sent')
             self.assertEqual(end['receipt'],'receipt')
+            completed_jobs[prefix] = check
             with closing(self.accounts.connect()) as db:
                 self.assertEqual(db.execute('SELECT expires FROM automation_runtime JOIN invocation_outbox ON runtime=key WHERE job=?',(queued['job_id'],)).fetchone(),(0,))
+        # The second enqueue ran retention cleanup after the first delayed job finished.
+        for prefix, check in completed_jobs.items():
+            self.assertEqual(call(prefix+'invocation_finish_status', **check)['receipt'], 'receipt')
         self.assertEqual(self.exercised,set(self.schema))
         for name,tool in self.schema.items():
             props = tool['inputSchema']['properties']
@@ -333,6 +661,209 @@ class HostedCatalog(unittest.TestCase):
                        (ref,ref,'send_poll','recipient',CHAT[ref]))
         with self.assertRaisesRegex(ValueError,'revoked'):
             submit(args)
+
+    def test_media_read_discards_content_if_access_changes_during_worker_read(self):
+        ref = 'person-a'
+        alias = self.invoke('person_a__resolve_chat_by_name', name='Fixture')['alias']
+        chat_permissions.set_account_role(self.accounts, ref, ref, 'read')
+
+        def revoke_during_read(*args):
+            with closing(self.accounts.connect()) as db, db:
+                db.execute('PRAGMA busy_timeout=0')
+                db.execute('BEGIN IMMEDIATE')
+                chat_permissions.store_account_role(db, ref, 'individual')
+            return {'content': [{'type': 'image', 'data': 'fixture-image'}]}
+
+        with patch.object(WorkerTextClient, 'request', side_effect=revoke_during_read) as worker:
+            value = self.runtime.call_tool('person_a__get_approved_chat_profile_picture', {'alias': alias})
+        self.assertEqual(value['structuredContent']['error_code'], 'READ_NOT_GRANTED')
+        self.assertNotIn('fixture-image', str(value))
+        worker.assert_called_once()
+
+    def test_native_chat_reads_drop_inflight_result_after_revocation(self):
+        ref = 'person-a'
+        for op, fields in [('group_info', {}), ('message_context', {'message_id': 'source'}),
+                           ('list_messages', {'limit': 1})]:
+            with self.subTest(operation=op):
+                chat_permissions.set_account_role(self.accounts, ref, ref, 'read')
+
+                def revoke(*args):
+                    with closing(self.accounts.connect()) as db, db:
+                        db.execute('PRAGMA busy_timeout=0')
+                        db.execute('BEGIN IMMEDIATE')
+                        chat_permissions.store_account_role(db, ref, 'individual')
+                    return {'structuredContent': {'data': 'fixture-private-result'}}
+
+                with patch.object(WorkerTextClient, 'request', side_effect=revoke) as worker:
+                    reply = self.runtime.call_tool('person_a__' + op, dict(fields, chat_jid=CHAT[ref]))
+                self.assertEqual(reply['structuredContent']['error_code'], 'READ_NOT_GRANTED')
+                self.assertNotIn('fixture-private-result', str(reply))
+                worker.assert_called_once()
+
+    def test_replaced_slot_requires_a_fresh_endpoint_for_approved_drive_write(self):
+        from chat_alias import alias_for_chat
+
+        ref, replacement = 'person-a', 'replacement'
+        self.accounts.begin_delete(ref, ref)
+        self.accounts.finish_delete(ref)
+        self.assertEqual(self.accounts.add('Replacement', replacement), ref)
+        alias = alias_for_chat('1' * 48, ref, replacement, CHAT[ref])
+        with closing(self.accounts.connect()) as db, db:
+            db.execute('INSERT INTO named_aliases VALUES(?,?,?,?)', (ref, replacement, alias, CHAT[ref]))
+            db.execute('INSERT INTO named_read_labels VALUES(?,?,?,?)', (ref, replacement, alias, 'Fixture'))
+        chat_permissions.set_account_role(self.accounts, ref, replacement, 'write')
+        with patch.object(NativeScopedClient, 'request') as dispatch:
+            with self.assertRaisesRegex(ValueError, 'Account unavailable'):
+                self.runtime.call_tool('person_a__write_approved_chat',
+                    dict(alias=alias, operation='drive_begin', arguments=DRIVE))
+        dispatch.assert_not_called()
+
+    def test_registry_available_while_worker_returns_a_standing_write_receipt(self):
+        from http.client import HTTPConnection
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from threading import Event, Thread
+        from concurrent.futures import ThreadPoolExecutor
+        from scoped_client import ScopedClient
+
+        ref = 'person-a'
+        alias = self.invoke('person_a__resolve_chat_by_name', name='Fixture')['alias']
+        accounts = self.accounts
+        seen = []
+        peer_alias = self.invoke('person_b__resolve_chat_by_name', name='Fixture')['alias']
+        chat_permissions.set_account_role(accounts, 'person-b', 'person-b', 'write')
+        awaiting_receipt, allow_receipt = Event(), Event()
+
+        class FixtureWorker(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                method = body['method']
+                is_first = self.headers['Authorization'] in ('Bearer ' + ref*8, 'Bearer ' + '1'*48)
+                if is_first:
+                    with closing(accounts.connect()) as db, db:
+                        db.execute('PRAGMA busy_timeout=500' if method == 'tools/call' else 'PRAGMA busy_timeout=0')
+                        try:
+                            db.execute('BEGIN IMMEDIATE')
+                        except sqlite3.OperationalError as exc:
+                            status = str(exc)
+                        else:
+                            status = 'available'
+                            if method == 'tools/call':
+                                chat_permissions.store_account_role(db, ref, 'individual')
+                    seen.append((method, status))
+                    if method == 'tools/call':
+                        awaiting_receipt.set()
+                        allow_receipt.wait(5)
+                data = json.dumps({'jsonrpc': '2.0', 'id': body.get('id'), 'result': {
+                    'structuredContent': {'id': 'fixture-receipt'}}}).encode()
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.send_header('Content-Length', str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+        with ThreadingHTTPServer(('127.0.0.1', 0), FixtureWorker) as server:
+            listener = Thread(target=server.serve_forever)
+            listener.start()
+            try:
+                with patch.object(NativeScopedClient, 'request', ScopedClient.request), patch.object(
+                        NativeScopedClient, 'connection', lambda _: HTTPConnection(*server.server_address, timeout=4)):
+                    for op, fields in [('send_poll', POLL), ('drive_begin', DRIVE)]:
+                        with self.subTest(operation=op):
+                            seen.clear()
+                            chat_permissions.set_account_role(accounts, ref, ref, 'write')
+                            args = dict(alias=alias, operation=op, arguments=fields)
+                            awaiting_receipt.clear()
+                            allow_receipt.clear()
+                            with ThreadPoolExecutor(max_workers=2) as pool:
+                                first = pool.submit(self.runtime.call_tool, 'person_a__write_approved_chat', args)
+                                try:
+                                    self.assertTrue(awaiting_receipt.wait(2))
+                                    peer = pool.submit(self.runtime.call_tool, 'person_b__write_approved_chat',
+                                        dict(alias=peer_alias, operation='send_poll', arguments=POLL))
+                                    self.assertEqual(peer.result(timeout=2)['structuredContent']['id'], 'fixture-receipt')
+                                finally:
+                                    allow_receipt.set()
+                                reply = first.result(timeout=2)
+                            self.assertEqual(reply['structuredContent']['id'], 'fixture-receipt')
+                            self.assertEqual(seen, [('initialize', 'database is locked'),
+                                ('notifications/initialized', 'database is locked'), ('tools/call', 'available')])
+                            next_call = self.runtime.call_tool('person_a__write_approved_chat', args)
+                            self.assertEqual(next_call['structuredContent']['error_code'], 'WRITE_NOT_GRANTED')
+                            self.assertEqual(len(seen), 3)
+            finally:
+                server.shutdown()
+                listener.join()
+
+    def test_inline_image_checks_declared_type_against_bytes_before_dispatch(self):
+        ref = 'person-a'
+        alias = self.invoke('person_a__resolve_chat_by_name', name='Fixture')['alias']
+        chat_permissions.set_account_role(self.accounts, ref, ref, 'write')
+        for raw in (False, True):
+            for encoded, mime in [(IMAGE['data'], 'image/png'), ('iVBORw0KGgo=', 'image/jpeg')]:
+                with self.subTest(raw=raw, mime=mime), patch.object(WorkerTextClient, 'request') as worker:
+                    image = dict(kind='image', data=encoded, mime_type=mime)
+                    if raw:
+                        reply = self.runtime.call_tool('person_a__send_media', dict(image, recipient=CHAT[ref]))
+                    else:
+                        reply = self.runtime.call_tool('person_a__write_approved_chat',
+                            dict(alias=alias, operation='send_media', arguments=image))
+                    worker.assert_not_called()
+                    self.assertEqual(reply['structuredContent']['error_code'], 'INVALID_ARGUMENT')
+        for image in (IMAGE, dict(kind='image', data='iVBORw0KGgo=', mime_type='image/png'),
+                      dict(kind='image', data=IMAGE['data'])):
+            with self.subTest(image=image):
+                reply = self.invoke('person_a__write_approved_chat', alias=alias, operation='send_media', arguments=image)
+                self.assertEqual(reply['id'], 'receipt')
+
+    def test_attachment_read_checks_message_and_worker_again_before_returning(self):
+        ref = 'person-a'
+        alias = self.invoke('person_a__resolve_chat_by_name', name='Fixture')['alias']
+        chat_permissions.set_account_role(self.accounts, ref, ref, 'read')
+        args = dict(alias=alias, message_id='source')
+        content = {'content': [{'type': 'image', 'mimeType': 'image/jpeg', 'data': 'fixture-image'}]}
+
+        def delete_source(*_):
+            self.archives[ref].execute('UPDATE messages SET deleted=1 WHERE message_id=?', ('source',))
+            return content
+
+        def replace_worker(*_):
+            self.workers.running[ref] = SimpleNamespace(process=SimpleNamespace(poll=lambda: None), token='new-worker')
+            return content
+
+        with patch.object(WorkerTextClient, 'request', side_effect=delete_source) as worker:
+            value = self.runtime.call_tool('person_a__get_approved_chat_media', args)
+        self.assertEqual(value['structuredContent']['error_code'], 'ATTACHMENT_UNAVAILABLE')
+        self.assertNotIn('fixture-image', str(value))
+        worker.assert_called_once()
+        self.archives[ref].execute('UPDATE messages SET deleted=0 WHERE message_id=?', ('source',))
+        with patch.object(WorkerTextClient, 'request', side_effect=replace_worker) as worker:
+            with self.assertRaisesRegex(ValueError, 'Account unavailable'):
+                self.runtime.call_tool('person_a__get_approved_chat_media', args)
+        worker.assert_called_once()
+
+    def test_reaction_read_rechecks_permission_after_archive_returns(self):
+        ref = 'person-a'
+        alias = self.invoke('person_a__resolve_chat_by_name', name='Fixture')['alias']
+        for target in (alias, CHAT[ref]):
+            with self.subTest(target=target):
+                chat_permissions.set_account_role(self.accounts, ref, ref, 'read')
+
+                def read(*args):
+                    with closing(self.accounts.connect()) as db, db:
+                        db.execute('PRAGMA busy_timeout=0')
+                        db.execute('BEGIN IMMEDIATE')
+                        chat_permissions.store_account_role(db, ref, 'individual')
+                    return {'reactions': [{'emoji': 'fixture-reaction', 'count': 1}]}
+
+                with patch('archive_client.query', side_effect=read) as archive:
+                    response = self.runtime.call_tool('person_a__message_reactions',
+                        dict(chat_jid=target, message_id='source'))
+                self.assertEqual(response['structuredContent']['error_code'], 'READ_NOT_GRANTED')
+                self.assertNotIn('fixture-reaction', str(response))
+                archive.assert_called_once()
 
     def test_reaction_read_grants_and_visibility(self):
         from reaction_scope import observation_scope
@@ -391,7 +922,12 @@ class HostedCatalog(unittest.TestCase):
             self.assertEqual(call('transcribe_message',chat_jid=jid,message_id='source',language='he')['transcript'],'בדיקה')
             self.assertEqual(call('transcribe_message',chat_jid=alias,message_id='source',language='he')['transcript'],'בדיקה')
             self.assertLessEqual(decoder.call_count,1)
-            with self.accounts.connect() as db:
+            with closing(self.accounts.connect()) as db, db:
+                db.execute("UPDATE voice_transcripts SET result='invalid-json'")
+            previous = decoder.call_count
+            self.assertEqual(call('transcribe_message',chat_jid=alias,message_id='source',language='he')['transcript'],'בדיקה')
+            self.assertEqual(decoder.call_count, previous+1)
+            with closing(self.accounts.connect()) as db, db:
                 db.execute('UPDATE voice_transcripts SET expires=0')
             previous = decoder.call_count
             call('transcribe_message',chat_jid=alias,message_id='source',language='he')

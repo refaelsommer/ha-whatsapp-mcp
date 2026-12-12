@@ -1,3 +1,4 @@
+from contextlib import closing
 import json
 from pathlib import Path
 import sys
@@ -9,6 +10,36 @@ from invocation_provider import InvocationProvider, mark_reply_ready
 
 
 class InvocationProviderTests(unittest.TestCase):
+    def test_fixed_approval_notice_requires_worker_confirmation_once(self):
+        from io import BytesIO
+        import struct
+        from tempfile import TemporaryDirectory
+        from unittest.mock import MagicMock
+        from accounts import Accounts
+        from approval_notices import ApprovalNotices
+
+        with TemporaryDirectory() as root:
+            notices = ApprovalNotices(Accounts(root), Path(root), 501)
+            cases = [
+                ('eyes', b'{"accepted":true,"receipt":""}\n', 'accepted'),
+                ('notice', b'{"accepted":true,"receipt":"example-id"}\n', 'accepted'),
+                ('notice', b'{"accepted":"false","receipt":"example-id"}\n', 'uncertain'),
+                ('notice', b'{"accepted":true,"receipt":17}\n', 'uncertain'),
+                ('notice', b'[]\n', 'uncertain'),
+                ('notice', b'{"accepted":true,"receipt":"example-id"}' + b' ' * 3000 + b'\n', 'uncertain'),
+            ]
+            for index, (phase, reply, expected) in enumerate(cases):
+                with self.subTest(index=index), patch('approval_notice_client.socket.SO_PEERCRED', 17, create=True), \
+                        patch('approval_notice_client.socket.socket') as transport:
+                    client = MagicMock()
+                    transport.return_value.__enter__.return_value = client
+                    client.getsockopt.return_value = struct.pack('3i', 1, 501, 1)
+                    client.makefile.return_value = BytesIO(reply)
+                    args = ('person-a', 'fixture', 'chat', str(index), ('new','stamp',1), phase)
+                    self.assertEqual(notices.mark(*args), expected)
+                    self.assertEqual(notices.mark(*args), expected)
+                    client.sendall.assert_called_once()
+
     def test_ready_reaction_separates_text_dispatch_only_when_reaction_attempted(self):
         for result in ('accepted', 'unconfirmed', 'disabled'):
             with self.subTest(result=result), patch('invocation_provider.time.sleep') as pause:
@@ -52,7 +83,7 @@ class InvocationProviderTests(unittest.TestCase):
                 return gate.recv(256)
             accounts.request_participant(ref,'generation','123@g.us','555@lid','Group','Person','grant')
             self.assertEqual(wake(), b'')
-            with accounts.connect() as db:
+            with closing(accounts.connect()) as db, db:
                 request = db.execute('SELECT id FROM invocation_permission_requests').fetchone()[0]
             with self.assertRaises(ValueError):
                 accounts.confirm_participant(request)
@@ -63,12 +94,105 @@ class InvocationProviderTests(unittest.TestCase):
             self.assertEqual(wake(group='456@g.us'), b'')
             for kind in ('new','edit','reaction'):
                 self.assertEqual(wake(kind=kind), b'')
-            with accounts.connect() as db:
+            with closing(accounts.connect()) as db, db:
                 events = db.execute('SELECT participant,kind,topic_revision FROM member_invocations ORDER BY kind').fetchall()
                 self.assertEqual(events,[('555@lid',k,1) for k in ('edit','new','reaction')])
                 self.assertEqual(db.execute('SELECT count(*) FROM invocation_event_refs').fetchone()[0],0)
             accounts.revoke_participant(accounts.invocation_participants()[0][0])
             self.assertEqual(wake(), b'')
+
+    def test_member_feedback_does_not_hold_registry_writer_or_publish_early(self):
+        from datetime import datetime, timezone
+        from tempfile import TemporaryDirectory
+        from accounts import Accounts
+        from member_wakes import next_wake
+        from worker_signals import InvocationSourceSocket
+
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            ref = accounts.add('First', 'first')
+            other = accounts.add('Second', 'second')
+            grant = accounts.approve_member(ref, 'first', '111@g.us', '22@lid', 'Team',
+                                            'Member', 'Updates', 0, ['Answer briefly'])
+            routes = {'dot': ('fixture', '')}
+            observations = []
+
+            def feedback(chat, message, emoji):
+                with closing(accounts.connect()) as db, db:
+                    db.execute('PRAGMA busy_timeout=0')
+                    db.execute('UPDATE accounts SET name=? WHERE ref=?', ('Updated', other))
+                observations.append(next_wake(accounts, routes))
+                if message == 'revoked':
+                    accounts.revoke_participant(grant)
+                raise TimeoutError('unconfirmed fixture reaction')
+
+            provider, sock = Mock(), Mock()
+            provider.reaction.side_effect = feedback
+            gate = InvocationSourceSocket(sock, accounts, ref, 'first', member_provider=provider)
+
+            def receive(message):
+                stamp = datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
+                sock.recv.return_value = f'SOURCE2 new {stamp} {message} 111@g.us 22@lid'.encode()
+                self.assertEqual(gate.recv(256), b'')
+
+            receive('first')
+            self.assertEqual(observations, [None])
+            wake = next_wake(accounts, routes)
+            self.assertEqual(wake[0], 'dot')
+            receive('first')  # A repeated new envelope may have a different timestamp.
+            self.assertIsNone(next_wake(accounts, routes))
+            provider.reaction.assert_called_once_with('111@g.us', 'first', '👀')
+            receive('revoked')
+            self.assertEqual(observations, [None, None])
+            self.assertIsNone(next_wake(accounts, routes))
+
+    def test_member_feedback_recovers_after_stopped_publisher_and_registry_upgrade(self):
+        from datetime import datetime, timezone
+        from tempfile import TemporaryDirectory
+        from accounts import Accounts
+        from invocation_timing import MEMBER_FEEDBACK_WAIT_SECONDS
+        from member_directory import MemberDirectory
+        from member_responder import MemberResponder
+        from member_wakes import next_wake
+        from worker_signals import InvocationSourceSocket
+
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            ref = accounts.add('First', 'first')
+            grant = accounts.approve_member(ref, 'first', '111@g.us', '22@lid', 'Team',
+                                            'Member', 'Updates', 0, ['Answer briefly'])
+            provider = Mock()
+            provider.reaction.side_effect = SystemExit('simulated stop')
+            sock = Mock()
+            stamp = datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
+            sock.recv.return_value = f'SOURCE2 new {stamp} source 111@g.us 22@lid'.encode()
+            gate = InvocationSourceSocket(sock, accounts, ref, 'first', member_provider=provider)
+            with self.assertRaises(SystemExit):
+                gate.recv(256)
+            accounts = Accounts(root)
+            routes = {'dot': ('fixture', '')}
+            self.assertIsNone(next_wake(accounts, routes))
+            status = MemberDirectory(accounts).invocation_status(ref, grant, 'source')['latest']
+            self.assertFalse(status['wake_selected'])
+            event = status['event_ref']
+            responder = MemberResponder(accounts, 'dot')
+            with closing(accounts.connect()) as db, db:
+                with self.assertRaisesRegex(ValueError, 'unavailable'):
+                    responder.lookup(db, event)
+                delay, = db.execute('SELECT feedback_until-unixepoch() FROM member_invocations').fetchone()
+                self.assertTrue(0 < delay <= MEMBER_FEEDBACK_WAIT_SECONDS)
+                db.execute('UPDATE member_invocations SET feedback_until=unixepoch()-1')
+            self.assertEqual(next_wake(accounts, routes), ('dot', event))
+            with closing(accounts.connect()) as db, db:
+                self.assertEqual(responder.lookup(db, event)['member_name'], 'Member')
+                # Reopen a pre-upgrade registry containing the existing selected event.
+                db.execute('ALTER TABLE member_invocations DROP COLUMN feedback_until')
+            upgraded = Accounts(root)
+            self.assertIsNone(next_wake(upgraded, routes))
+            with closing(upgraded.connect()) as db:
+                self.assertEqual(db.execute('SELECT ref,feedback_until,wake_bot FROM member_invocations').fetchall(),
+                                 [(event, 0, 'dot')])
+            provider.reaction.assert_called_once_with('111@g.us', 'source', '👀')
 
     def test_owner_reaction_is_account_local_fresh_and_deduplicated(self):
         from accounts import Accounts
@@ -84,7 +208,7 @@ class InvocationProviderTests(unittest.TestCase):
             lists.edit(a, 'a', 'reactions', '🔔, 🧑‍💻,🔔', True)
             with self.assertRaises(ValueError):
                 lists.edit(a, 'a', 'reactions', '🚀,🤔', True)
-            with accounts.connect() as db:
+            with closing(accounts.connect()) as db, db:
                 self.assertEqual(set(lists.values(a, 'reactions', db)), {'🔔', '🧑‍💻'})
                 self.assertFalse(lists.values(b, 'reactions', db))
             sock = Mock()
@@ -99,8 +223,28 @@ class InvocationProviderTests(unittest.TestCase):
             self.assertEqual(receive('SOURCE1', stamp-timedelta(minutes=21)), b'INVOKE:123@g.us')
             self.assertEqual(receive('SOURCE1', stamp-timedelta(minutes=21)), b'')
             lists.edit(a, 'a', 'reactions', '🔔', False)
-            with accounts.connect() as db:
+            with closing(accounts.connect()) as db, db:
                 self.assertEqual(set(lists.values(a, 'reactions', db)), {'🧑‍💻'})
+
+    def test_signal_settings_cannot_follow_a_reused_or_deleting_account_slot(self):
+        from tempfile import TemporaryDirectory
+        from accounts import Accounts
+        from signal_lists import SignalLists
+        with TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            ref = accounts.add('Same name', 'first')
+            accounts.add('Peer', 'peer')
+            lists = SignalLists(accounts, {ref: {'signal': {'invocation_names':'Hello', 'watches':{}}}})
+            accounts.begin_delete(ref, 'first')
+            for kind, value in [('names', 'Test'), ('chats', '111@g.us'), ('reactions', '🔔')]:
+                with self.assertRaisesRegex(ValueError, 'Account changed'):
+                    lists.edit(ref, 'first', kind, value, True)
+            accounts.finish_delete(ref)
+            self.assertEqual(accounts.add('Same name', 'second'), ref)
+            self.assertIsNone(lists.saved_values(ref, 'first', 'names'))
+            self.assertEqual(accounts.permission_targets(ref, 'first'), [])
+            self.assertEqual(lists.saved_values(ref, 'second', 'names'), {'Hello':''})
+            self.assertEqual(len(accounts.permission_targets(ref, 'second')), 1)
 
     def setUp(self):
         self.endpoint = Mock(allowed_tools={'send_message', 'typing', 'edit_message'})
@@ -131,9 +275,20 @@ class InvocationProviderTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.provider.edit('chat', 'ack', '🤖 Answer')
 
+    def test_failed_typing_start_preserves_original_error(self):
+        from invocation_feedback import InvocationTyping
+        provider = Mock()
+        provider.typing.side_effect = [ValueError('Start denied'), TimeoutError('Cleanup unavailable')]
+        indicator = InvocationTyping(provider)
+        with self.assertRaisesRegex(ValueError, 'Start denied'):
+            indicator.start('chat', 'action', lambda: True)
+        self.assertEqual(indicator.active, {})
+        self.assertEqual([call.args for call in provider.typing.call_args_list],
+                         [('chat', True), ('chat', False)])
+
     def test_refresh_stops_on_lease_loss_and_deadline(self):
         from threading import Event
-        from invocation_session import InvocationTyping
+        from invocation_feedback import InvocationTyping
         for lifetime, valid in [(1, False), (0.02, True)]:
             stopped = Event()
             provider = Mock()
@@ -145,6 +300,71 @@ class InvocationProviderTests(unittest.TestCase):
             calls = provider.typing.call_count
             indicator.finish('chat','action')
             self.assertEqual(provider.typing.call_count, calls)
+
+    def test_superseded_typing_loop_cannot_stop_the_new_loop_for_the_same_action(self):
+        from unittest.mock import patch
+        from invocation_feedback import InvocationTyping
+        provider = Mock()
+        indicator = InvocationTyping(provider)
+        with patch('invocation_feedback.Thread') as thread:
+            indicator.start('chat', 'action', lambda: True)
+            old_refresh = thread.call_args.kwargs['target']
+            indicator.start('chat', 'action', lambda: True)
+            old_refresh()
+        self.assertIn('chat', indicator.active)
+        indicator.finish('chat', 'action')
+        self.assertEqual([call.args for call in provider.typing.call_args_list],
+                         [('chat', True), ('chat', True), ('chat', False)])
+
+    def test_slow_typing_on_one_chat_does_not_delay_another_chat(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event
+        from invocation_feedback import InvocationTyping
+        waiting, release = Event(), Event()
+        provider = Mock()
+        def typing(chat, active):
+            if chat == 'slow' and active:
+                waiting.set()
+                release.wait(5)
+        provider.typing.side_effect = typing
+        indicator = InvocationTyping(provider)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            slow = pool.submit(indicator.start, 'slow', 'a', lambda: True)
+            try:
+                self.assertTrue(waiting.wait(1))
+                pool.submit(indicator.start, 'fast', 'b', lambda: True).result(timeout=1)
+                indicator.finish('fast', 'b')
+            finally:
+                release.set()
+                slow.result(timeout=1)
+                indicator.finish('slow', 'a')
+                indicator.finish('fast', 'b')
+
+    def test_failed_receipt_thread_start_releases_slot_for_next_marker(self):
+        from threading import BoundedSemaphore
+        from unittest.mock import patch
+        from invocation_feedback import start_receipt_worker
+        slots = BoundedSemaphore(1)
+        mark = Mock()
+        with patch('invocation_feedback.Thread.start', side_effect=RuntimeError('fixture capacity')):
+            self.assertIsNone(start_receipt_worker(slots, mark, 'old'))
+        mark.assert_not_called()
+        thread = start_receipt_worker(slots, mark, 'fresh')
+        thread.join(timeout=1)
+        self.assertFalse(thread.is_alive())
+        mark.assert_called_once_with('fresh')
+
+    def test_unavailable_lease_check_stops_the_presence_loop(self):
+        from unittest.mock import patch
+        from invocation_feedback import InvocationTyping
+        provider = Mock()
+        indicator = InvocationTyping(provider, interval=0)
+        with patch('invocation_feedback.Thread') as thread:
+            indicator.start('chat', 'action', Mock(side_effect=OSError('Fixture store unavailable')))
+            thread.call_args.kwargs['target']()
+        self.assertEqual(indicator.active, {})
+        self.assertEqual([call.args for call in provider.typing.call_args_list],
+                         [('chat', True), ('chat', False)])
 
     def test_preflight_rejects_incomplete_or_foreign_authorization(self):
         value = dict(allow_send=True, recipient_allowed=True, jid='chat', reply_chat_jid='chat', reply_id='source')
@@ -209,6 +429,8 @@ class InvocationProviderTests(unittest.TestCase):
             chat = '111@g.us'
             permitted = {'react','group_info','account_permissions','invocation_start','invocation_finish','message_context','typing','send_message'}
             def dispatch(name,args):
+                if name == 'typing' and args['on'] is False:
+                    raise TimeoutError('Typing cleanup unavailable')
                 if name == 'message_context' and args.get('message_id') == 'owner-request':
                     return {'structuredContent':dict(chat_jid=chat,target_index=0,messages=[
                         dict(id='owner-request',chat_jid=chat,from_me=True,text='Please grant access')])}
@@ -236,7 +458,7 @@ class InvocationProviderTests(unittest.TestCase):
                 proposal = catalog.call_tool(tool,request)['structuredContent']
                 self.assertEqual(proposal['status'],'awaiting_owner')
                 self.assertIn('dashboard bell',proposal['instruction'])
-            with accounts.connect() as db:
+            with closing(accounts.connect()) as db, db:
                 self.assertEqual(db.execute('SELECT count(*) FROM invocation_permission_requests').fetchone(),(1,))
                 self.assertEqual(db.execute('SELECT count(*) FROM invocation_participants').fetchone(),(0,))
             with self.assertRaisesRegex(ValueError, 'unauthorized'):
@@ -287,7 +509,7 @@ class InvocationProviderTests(unittest.TestCase):
                     catalog.call_tool('person_a__invocation_start', dict(fast,event_ref='0'*32))
                 with self.assertRaises(ValueError):
                     catalog.call_tool('person_a__invocation_start', dict(fast,message_id='source'))
-                with accounts.connect() as db:
+                with closing(accounts.connect()) as db, db:
                     db.execute("INSERT INTO invocation_approval_events VALUES(?,?,?,unixepoch()+600)",(ref,'generation','1'*32))
                 duplicate = catalog.call_tool('person_a__invocation_start',dict(fast,event_ref='1'*32))
                 self.assertEqual(duplicate['structuredContent']['reason'],'approval_requested')
@@ -315,15 +537,22 @@ class InvocationProviderTests(unittest.TestCase):
                 read = dict(args,epoch=start['epoch'])
                 def read_roles():
                     return catalog.call_tool('person_a__account_permissions',read)['structuredContent']['accounts']
-                for role in ('none','read','write','none'):
-                    accounts.set_permission(ref,other,'generation','second-generation',role)
-                    self.assertEqual(read_roles(),[dict(account_ref=other,display_name='Second',granted=role!='none',role=role,chat_scope='approved')])
+                for selection, role, scope in [('none','none','approved'),('read','read','approved'),
+                                                ('write','write','approved'),('read_all','read','all'),
+                                                ('write_all','write','all'),('none','none','approved')]:
+                    accounts.set_permission(ref,other,'generation','second-generation',selection)
+                    self.assertEqual(read_roles(),[dict(account_ref=other,display_name='Second',granted=role!='none',role=role,chat_scope=scope)])
+                    self.assertEqual(accounts.permission_targets(ref)[0][-1], selection)
+                accounts.begin_delete(other, 'second-generation')
+                self.assertEqual(read_roles(), [])
+                self.assertEqual(accounts.permission_targets(ref), [])
                 with self.assertRaises(ValueError):
                     catalog.call_tool('person_a__account_permissions',dict(read,executor_token='z'*40))
                 final = dict(args,epoch=start['epoch'],text='🤖 Final',checkpoint_revision=0,checkpoint={'source':'source'})
                 for first_dispatch in (True, False):
                     result = catalog.call_tool('person_a__invocation_finish',final)['structuredContent']
                     self.assertEqual(result['receipt'], 'sent')
+                    self.assertEqual(result['action_state'], 'complete')
                     self.assertEqual(result['reactions'], {'✅':'accepted'} if first_dispatch else {})
                     timings = result['timings']
                     self.assertEqual('final_accepted_utc_ms' in timings, first_dispatch)

@@ -2,10 +2,7 @@ package mcpserver
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
-	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -30,32 +27,18 @@ func maintenanceCalls(participant maintenanceParticipant) (mcp.Middleware, error
 			if !ok || call == nil || call.Params == nil || call.Params.Name == "" || ctx.Err() != nil {
 				return denied()
 			}
-			var nonce [16]byte
-			if _, err := rand.Read(nonce[:]); err != nil {
-				return denied()
-			}
-			id := "call_" + hex.EncodeToString(nonce[:])
-			admission, cancel := context.WithTimeout(ctx, 2*time.Second)
-			err := participant.Admit(admission, id, "original_call")
-			cancel()
+			ticket, err := admitMaintenance(ctx, participant, "call_", "original_call")
 			if err != nil {
 				return denied()
 			}
-			unknown := true
-			// Also runs during a panic. Never use the possibly-cancelled call context
-			// for recording its outcome. Lost confirmation leaves controller work active.
-			defer func() {
-				finish, stop := context.WithTimeout(context.Background(), 2*time.Second)
-				defer stop()
-				_ = participant.Finish(finish, id, unknown)
-			}()
+			defer ticket.finish()
 			if ctx.Err() != nil {
-				unknown = false
+				ticket.unknown = false
 				return denied()
 			} // admitted, never dispatched
 			result, err := next(ctx, method, req)
 			tool, ok := result.(*mcp.CallToolResult)
-			unknown = err != nil || !ok || tool == nil || tool.IsError || ctx.Err() != nil
+			ticket.unknown = err != nil || !ok || tool == nil || tool.IsError || ctx.Err() != nil
 			// Preserve the original response, especially successful write receipts. An
 			// accounting error must not turn a completed write into an apparent retry.
 			return result, err

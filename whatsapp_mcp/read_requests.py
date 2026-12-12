@@ -1,10 +1,14 @@
 """Private operator decisions for account-generation-bound named archive reads."""
 from contextlib import closing
-from datetime import datetime, timezone
-from html import escape
-import dashboard_views as views
 import secrets
 import time
+
+
+MAX_PENDING_REQUESTS = 64
+MAX_MESSAGES = 20
+MAX_HISTORY_SECONDS = 7 * 24 * 60 * 60
+MAX_REQUEST_LIFETIME_SECONDS = 60 * 60
+STANDING_BUDGET_SECONDS = 24 * 60 * 60
 
 
 def tables(db):
@@ -26,7 +30,8 @@ def audit(db, key, event, count=0):
 def request(accounts, ref, generation, alias, bounds):
     now = int(time.time())
     since, until, expiry, quota = (bounds[k] for k in ('since','until','expires_at','max_messages'))
-    if not (0 <= since <= until <= now < expiry <= now+3600 and until-since <= 7*86400 and 1 <= quota <= 20):
+    if not (0 <= since <= until <= now < expiry <= now + MAX_REQUEST_LIFETIME_SECONDS
+            and until - since <= MAX_HISTORY_SECONDS and 1 <= quota <= MAX_MESSAGES):
         raise ValueError('Invalid bounded read request')
     with closing(accounts.connect()) as db, db:
         db.execute('BEGIN IMMEDIATE')
@@ -46,8 +51,11 @@ def request(accounts, ref, generation, alias, bounds):
         standing = db.execute('SELECT lookback,quota FROM named_read_standing WHERE account=? AND generation=? AND alias=?',binding).fetchone()
         recurring = bool(standing and now-since <= standing[0] and quota <= standing[1])
         state = 'approved' if recurring else 'pending'
-        if db.execute("SELECT count(*) FROM named_read_requests WHERE state='pending' AND expires>?",(now,)).fetchone()[0]>=64:
-            raise ValueError('Too many pending requests')
+        if not recurring:
+            pending, = db.execute("SELECT count(*) FROM named_read_requests WHERE state='pending' AND expires>?",
+                                  (now,)).fetchone()
+            if pending >= MAX_PENDING_REQUESTS:
+                raise ValueError('Too many pending requests')
         key=secrets.token_hex(16)
         db.execute('INSERT INTO named_read_requests VALUES (?,?,?,?,?,?,?,?,?,?,?, ?,NULL)',
             (key,*binding,label[0],since,until,expiry,quota,quota,state,now))
@@ -105,48 +113,8 @@ def active(db,ref,generation,alias):
     standing=db.execute('SELECT quota FROM named_read_standing WHERE account=? AND generation=? AND alias=?',binding).fetchone()
     if standing:
         used=db.execute("SELECT coalesce(sum(a.count),0) FROM named_read_audit a JOIN named_read_requests r ON r.id=a.id "
-            "WHERE r.account=? AND r.generation=? AND r.alias=? AND a.event='read' AND a.at>=unixepoch()-86400",binding).fetchone()[0]
+            "WHERE r.account=? AND r.generation=? AND r.alias=? AND a.event='read' AND a.at>=unixepoch()-?",
+            (*binding, STANDING_BUDGET_SECONDS)).fetchone()[0]
         remaining=min(row[4],standing[0]-used)
         return (*row[:4],remaining) if remaining>0 else None
     return row
-
-
-def panel(server, selected=None, query="", tr=str, account_ref=None):
-    with closing(server.accounts.connect()) as db:
-        tables(db)
-        rows=db.execute('SELECT r.id,a.name,r.label,r.alias,r.since,r.until,r.expires,r.quota,r.remaining,r.state,r.created '
-            'FROM named_read_requests r JOIN accounts a ON a.ref=r.account AND a.request_key=r.generation '
-            "WHERE r.state IN ('pending','approved') AND r.expires>unixepoch() AND r.remaining>0 "
-            'AND a.ref NOT IN (SELECT ref FROM deleting) AND (? IS NULL OR a.ref=?) ORDER BY r.created DESC',(account_ref,account_ref)).fetchall()
-        standing=db.execute('SELECT s.source_id,a.name,s.label,s.lookback,s.quota FROM named_read_standing s JOIN accounts a ON a.ref=s.account AND a.request_key=s.generation AND s.account NOT IN (SELECT ref FROM deleting) AND (? IS NULL OR a.ref=?)',(account_ref,account_ref)).fetchall()
-    def utc(v):
-        return datetime.fromtimestamp(v,timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')
-    counts = {state: sum(row[9] == state for row in rows) for state in ("pending","approved")}
-    counts["approved"] += len(standing)
-    blocks=[]
-    for key,account,label,alias,start,end,expiry,quota,remaining,state,created in rows:
-        if not views.matches(query, account,label,alias,'read',tr('Read recent messages')) or (selected and state != selected):
-            continue
-        def button(action,title):
-            return (f'<form method="post" action="named-read-{action}"><input type="hidden" name="grant" value="{escape(key)}">'
-                    f'<input type="hidden" name="token" value="{escape(server.form_token)}"><button>{title}</button></form>')
-        heading = (views.permission_heading(label,account,tr('Read recent messages'),'named-read-revoke',key,server.form_token,tr)
-                   if state=='approved' else f'<h2>{escape(label)}</h2>')
-        from chat_permissions import scope_button
-        wide_button = (scope_button(tr,'grant-wide-'+key,tr('Grant read access to all chats'),account,
-            'Includes current and future chats in this account.','chat-access-approve-all',dict(grant=key,token=server.form_token))
-            if state=='pending' else '')
-        blocks.append(f'<article class="panel">{heading}{views.event_time(created,tr)}<p>{escape(account)} · {escape(alias)}</p>'
-            +(f'<p>History from {utc(start)} through {utc(end)}. Expires {utc(expiry)}.</p>' if state!='pending' else '')
-            +(f'<p>{remaining} of {quota} messages available · {escape(state)}</p>' if state!='pending' else f'<p>{tr("Standing read access")}</p>')
-            +(button('approve-chat',tr('Approve this chat')) + wide_button if state=='pending' else '')
-            +(button('decline',tr('Decline')) if state=='pending' else '')+'</article>')
-    for key,account,label,lookback,quota in standing if selected != 'pending' else []:
-        if not views.matches(query, account,label,'standing read',tr('Read recent messages')):
-            continue
-        heading = views.permission_heading(label,account,tr('Standing read access'),'named-read-stop',key,server.form_token,tr)
-        blocks.append(f'<article class="panel">{heading}<p>{escape(account)} · Standing read access for the shared connection. '
-            f'Lookback {lookback} seconds · {quota} messages per rolling 24 hours</p></article>')
-    if selected:
-        return blocks, counts
-    return ''.join(blocks) or '<p>No pending or active named-chat read requests.</p>'

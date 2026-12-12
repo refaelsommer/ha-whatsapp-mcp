@@ -1,21 +1,33 @@
 """Provision the native worker's account-bound MCP policy from private HA options."""
-from datetime import datetime, timedelta
+from datetime import timedelta
 import json
 import os
 from pathlib import Path
 import re
 
-from accounts import SLOTS
+from config_json import unique_fields
+from runtime_config import MAX_WORKER_POLICY_BYTES, SLOTS
+from worker_archive_policy import MAX_ARCHIVE_TARGETS, add_archive_queries, add_identity_reads, archive_source, aware_timestamp
 from worker_signals import validate_signal
 
 
+MAX_FIXTURE_WINDOW = timedelta(hours=1)
+
+
+def _require_fixture_window(fixture, error, parent=None):
+    try:
+        start = aware_timestamp(fixture['starts_at'])
+        end = aware_timestamp(fixture['expires_at'])
+        within_parent = (parent is None or
+                         aware_timestamp(parent['starts_at']) <= start < end <= aware_timestamp(parent['expires_at']))
+    except (KeyError, ValueError) as exc:
+        raise ValueError(error) from exc
+    if not within_parent or end <= start or end - start > MAX_FIXTURE_WINDOW:
+        raise ValueError(error)
+
+
 def parse_profiles(raw):
-    def unique(pairs):
-        result = dict(pairs)
-        if len(result) != len(pairs):
-            raise ValueError('Duplicate worker policy field')
-        return result
-    profiles = json.loads(raw, object_pairs_hook=unique)
+    profiles = json.loads(raw, object_pairs_hook=unique_fields)
     if not isinstance(profiles, dict) or not profiles.keys() <= set(SLOTS):
         raise ValueError('Invalid worker account references')
     tokens = set()
@@ -28,14 +40,14 @@ def parse_profiles(raw):
         token, policy = profile['token'], profile['policy']
         if (not isinstance(token, str) or not re.fullmatch('[A-Za-z0-9_-]{32,512}', token)
                 or token in tokens or not isinstance(policy, str)
-                or not 0 < len(policy.encode()) <= 65536):
+                or not 0 < len(policy.encode()) <= MAX_WORKER_POLICY_BYTES):
             raise ValueError('Invalid worker policy or credential')
-        manifest = json.loads(policy, object_pairs_hook=unique)
+        manifest = json.loads(policy, object_pairs_hook=unique_fields)
         if not isinstance(manifest, dict) or manifest.get('account') != ref:
             raise ValueError('Worker policy account mismatch')
         for field in ('reaction_chats', 'send_recipients', 'attachment_chats'):
             chats = profile.get(field, [])
-            if (not isinstance(chats, list) or len(chats) > 256
+            if (not isinstance(chats, list) or len(chats) > MAX_ARCHIVE_TARGETS
                     or not all(isinstance(chat, str) and re.fullmatch(
                         r'(?:[0-9]+(?:-[0-9]+)?@g\.us|[0-9]+@(?:s\.whatsapp\.net|lid))', chat)
                                for chat in chats)):
@@ -98,27 +110,17 @@ def attachment_policy(profile):
         return profile['policy']
     manifest = json.loads(profile['policy'])
     grants = manifest['grants']
-    sources = [grant for grant in grants if grant['tool'] == 'list_messages']
-    if (len(sources) != 1 or sources[0].get('argument_scope') != 'constrained'
-            or set(sources[0].get('arguments', {})) != {'chat_jid', 'limit'}
-            or (not self_only and not set(chats) <= set(sources[0]['arguments']['chat_jid']))
+    error = 'Attachment scope conflicts with existing account policy'
+    source = archive_source(grants, error)
+    if ((not self_only and not set(chats) <= set(source['arguments']['chat_jid']))
             or any(grant['tool'] == 'get_media' for grant in grants)):
-        raise ValueError('Attachment scope conflicts with existing account policy')
-    source = sources[0]
+        raise ValueError(error)
     arguments = {'chat_jid': list(chats)}
     start, end = source['starts_at'], source['expires_at']
     if fixture:
-        def parse_time(value):
-            stamp = datetime.fromisoformat(value.replace('Z', '+00:00'))
-            if stamp.utcoffset() is None:
-                raise ValueError('Attachment fixture requires timezone-aware timestamps')
-            return stamp
         if self_only and not re.fullmatch(r'[0-9]+@s\.whatsapp\.net', fixture['chat_jid']):
             raise ValueError('Expected a canonical self-chat identity')
-        begin, finish = map(parse_time, (fixture['starts_at'], fixture['expires_at']))
-        if not (parse_time(start) <= begin < finish <= parse_time(end)
-                and finish - begin <= timedelta(hours=1)):
-            raise ValueError('Attachment fixture exceeds authorized window')
+        _require_fixture_window(fixture, 'Attachment fixture exceeds authorized window', source)
         start, end = fixture['starts_at'], fixture['expires_at']
         arguments['message_id'] = message_ids
     grants.append({'tool': 'get_media', 'starts_at': start, 'expires_at': end,
@@ -207,81 +209,17 @@ def native_policy(profile):
                         raise ValueError('Invalid approved location coordinates')
                 if not isinstance(fixture['address'], str) or len(fixture['address']) > 512:
                     raise ValueError('Invalid approved address')
-            if not all(isinstance(fixture[k], str) for k in ('starts_at','expires_at')):
-                raise ValueError('Expected a bounded send window')
-            start, end = [datetime.fromisoformat(fixture[k].replace('Z','+00:00')) for k in ('starts_at','expires_at')]
-            if start.utcoffset() is None or end.utcoffset() is None or not timedelta(0) < end-start <= timedelta(hours=1):
-                raise ValueError('Expected a bounded send window')
+            _require_fixture_window(fixture, 'Expected a bounded send window')
             manifest['grants'].append(dict(tool=tool, argument_scope='constrained',
                     starts_at=fixture['starts_at'], expires_at=fixture['expires_at'],
                     arguments={field: [fixture[field]] for field in sorted(fields)}))
         raw = json.dumps(manifest, separators=(',', ':'))
-    if 'identity_reads' in profile:
+    if 'identity_reads' in profile or 'archive_queries' in profile:
         manifest = json.loads(raw)
-        selections = profile['identity_reads']
-        supported = {'contact_info', 'get_profile_picture', 'check_number', 'resolve_chat_reference'}
-        if not isinstance(selections, dict) or not selections or selections.keys() - supported:
-            raise ValueError('Expected explicit identity read operations')
-        sources = [g for g in manifest['grants'] if g['tool'] == 'list_messages']
-        if (len(sources) != 1 or sources[0].get('argument_scope') != 'constrained'
-                or set(sources[0].get('arguments', {})) != {'chat_jid', 'limit'}):
-            raise ValueError('Identity reads require a bounded archive source')
-        for tool, jids in selections.items():
-            if (not isinstance(jids, list) or not 1 <= len(jids) <= 256
-                    or not all(isinstance(jid, str) and jid in sources[0]['arguments']['chat_jid'] for jid in jids)
-                    or any(g['tool'] == tool for g in manifest['grants'])):
-                raise ValueError('Invalid identity read targets')
-            if tool == 'check_number':
-                if not all(re.fullmatch(r'[1-9][0-9]{1,14}@s\.whatsapp\.net', jid) for jid in jids):
-                    raise ValueError('Number checks require exact international phone JIDs')
-                arguments = {'phones': [['+' + jid.split('@')[0]] for jid in jids]}
-            elif tool == 'resolve_chat_reference':
-                arguments = {'chat_ref': jids}
-            else:
-                if tool == 'contact_info' and not all(re.fullmatch(r'[0-9]+@(?:lid|s\.whatsapp\.net)', jid) for jid in jids):
-                    raise ValueError('Contact details require exact private JIDs')
-                arguments = {'jid': jids}
-                if tool == 'get_profile_picture':
-                    arguments['preview'] = [True]
-            manifest['grants'].append(dict(sources[0], tool=tool, arguments=arguments))
-        raw = json.dumps(manifest, separators=(',', ':'))
-    if 'archive_queries' in profile:
-        manifest = json.loads(raw)
-        requests = profile['archive_queries']
-        if not isinstance(requests, dict) or not requests or requests.keys() - {'search_messages', 'recent_messages', 'fetch_older_messages'}:
-            raise ValueError('Expected explicit archive query grants')
-        sources = [g for g in manifest['grants'] if g['tool'] == 'list_messages']
-        if len(sources) != 1 or sources[0].get('argument_scope') != 'constrained' or set(sources[0].get('arguments', {})) != {'chat_jid', 'limit'}:
-            raise ValueError('Archive queries require a bounded archive source')
-        scope = sources[0]['arguments']
-        for tool, arguments in requests.items():
-            fields = {
-                'search_messages': {'chat_jid', 'limit', 'query'},
-                'recent_messages': {'chat_jid', 'limit', 'since', 'until', 'include_from_me'},
-                'fetch_older_messages': {'chat_jid', 'count', 'wait_seconds'},
-            }[tool]
-            if not isinstance(arguments, dict) or set(arguments) != fields or any(
-                    not isinstance(values, list) or not 1 <= len(values) <= 256 for values in arguments.values()):
-                raise ValueError('Expected exact archive query arguments')
-            if (not all(isinstance(jid, str) and jid in scope['chat_jid'] for jid in arguments['chat_jid'])
-                    or not all(type(n) is int and n > 0 and n in scope['limit'] for n in arguments['count' if tool == 'fetch_older_messages' else 'limit'])
-                    or any(g['tool'] == tool for g in manifest['grants'])):
-                raise ValueError('Archive query exceeds account scope')
-            if tool == 'fetch_older_messages':
-                if not all(type(n) is int and 1 <= n <= 30 for n in arguments['wait_seconds']):
-                    raise ValueError('Expected a bounded history wait')
-            elif tool == 'search_messages':
-                if not all(isinstance(q, str) and q.strip() and len(q) <= 256 for q in arguments['query']):
-                    raise ValueError('Expected nonempty search terms')
-            else:
-                if any(type(value) is not bool for value in arguments['include_from_me']):
-                    raise ValueError('Expected explicit sender scope')
-                if len(arguments['since']) != 1 or len(arguments['until']) != 1:
-                    raise ValueError('Expected one exact archive window')
-                stamps = [datetime.fromisoformat(arguments[k][0].replace('Z', '+00:00')) for k in ('since', 'until')]
-                if any(t.utcoffset() is None for t in stamps) or stamps[0] >= stamps[1]:
-                    raise ValueError('Invalid archive time window')
-            manifest['grants'].append(dict(sources[0], tool=tool, arguments=arguments))
+        if 'identity_reads' in profile:
+            add_identity_reads(manifest, profile['identity_reads'])
+        if 'archive_queries' in profile:
+            add_archive_queries(manifest, profile['archive_queries'])
         raw = json.dumps(manifest, separators=(',', ':'))
     for field, tool in (('poll_results_fixture', 'poll_results'), ('delete_fixture', 'delete_message')):
         if field not in profile:
@@ -327,11 +265,7 @@ def native_policy(profile):
                 or not all(isinstance(v, str) and v.strip() for v in fixture.values())
                 or fixture['chat_jid'] not in profile.get('send_recipients', [])):
             raise ValueError('Expected an exact approved reaction recipient, message and nonempty emoji')
-        begin, end = (datetime.fromisoformat(fixture[key].replace('Z', '+00:00'))
-                      for key in ('starts_at', 'expires_at'))
-        if (begin.utcoffset() is None or end.utcoffset() is None
-                or not timedelta(0) < end - begin <= timedelta(hours=1)):
-            raise ValueError('Expected a bounded reaction write window')
+        _require_fixture_window(fixture, 'Expected a bounded reaction write window')
         manifest = json.loads(raw)
         if any(g['tool'] == 'react' for g in manifest['grants']):
             raise ValueError('Conflicting reaction write grant')
@@ -381,15 +315,7 @@ def native_policy(profile):
             or fixture['chat_jid'] not in send[0].get('arguments',{}).get('recipient',[])
             or any(g['tool']=='edit_transfer_notice' for g in manifest['grants'])):
         raise ValueError('Notice fixture requires an existing exact send grant')
-    def stamp(text):
-        value = datetime.fromisoformat(text.replace('Z','+00:00'))
-        if value.utcoffset() is None:
-            raise ValueError('Expected timezone-aware notice window')
-        return value
-    start,end = stamp(fixture['starts_at']),stamp(fixture['expires_at'])
-    if not (stamp(send[0]['starts_at'])<=start<end<=stamp(send[0]['expires_at'])
-            and end-start<=timedelta(hours=1)):
-        raise ValueError('Notice test exceeds authorized window')
+    _require_fixture_window(fixture, 'Notice test exceeds authorized window', send[0])
     manifest['grants'].append(dict(tool='edit_transfer_notice',argument_scope='constrained',
                                    starts_at=fixture['starts_at'],expires_at=fixture['expires_at'],
                                    arguments=dict(chat_jid=[fixture['chat_jid']],reply_to=[fixture['reply_to']])))

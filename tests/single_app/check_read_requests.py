@@ -11,6 +11,36 @@ from accounts import Accounts
 import read_requests as rr
 
 class ReadApprovals(unittest.TestCase):
+    def test_full_pending_queue_only_blocks_requests_needing_review(self):
+        with TemporaryDirectory() as tmp:
+            accounts = Accounts(Path(tmp))
+            ref = accounts.add('Example', 'generation')
+            def binding(index):
+                return (ref, 'generation', f'CHAT_{index:032x}')
+            with closing(accounts.connect()) as db, db:
+                rr.tables(db)
+                db.executemany('INSERT INTO named_read_labels VALUES (?,?,?,?)',
+                               [(*binding(i), f'Chat {i}') for i in range(66)])
+            now = int(time.time())
+            bounds = dict(since=now-600, until=now, expires_at=now+300, max_messages=3)
+            original = rr.request(accounts, *binding(0), bounds)
+            rr.decide(accounts, original['request_id'], 'standing')
+            with closing(accounts.connect()) as db, db:
+                rr.audit(db, original['request_id'], 'read', 1)
+                db.execute('UPDATE named_read_requests SET expires=? WHERE id=?',
+                           (now-1, original['request_id']))
+            for index in range(1, 65):
+                self.assertEqual(rr.request(accounts, *binding(index), bounds)['state'], 'pending')
+            with self.assertRaisesRegex(ValueError, 'Too many pending requests'):
+                rr.request(accounts, *binding(65), bounds)
+            narrower = dict(bounds, since=now-300)
+            renewed = rr.request(accounts, *binding(0), narrower)
+            self.assertEqual(renewed['state'], 'approved')
+            self.assertEqual(rr.request(accounts, *binding(0), narrower), renewed)
+            with closing(accounts.connect()) as db:
+                self.assertEqual(rr.active(db, *binding(0))[4], 2)
+                self.assertIsNone(rr.active(db, *binding(65)))
+
     def test_standing_budget_and_revocation(self):
         with TemporaryDirectory() as tmp:
             accounts=Accounts(Path(tmp))

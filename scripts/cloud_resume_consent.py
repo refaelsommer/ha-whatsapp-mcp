@@ -4,8 +4,9 @@ Trusted callers must authenticate the administrator and establish current held
 state/evidence separately. This record alone never releases a parent or gate.
 """
 from dataclasses import asdict, dataclass
-import math
 import time
+
+from cloud_consent_policy import active_record, valid_clock, valid_window
 
 from cloud_account_observation import ROLES, _hex
 from cloud_rollout_journal import canonical, identifier, RolloutError
@@ -28,9 +29,7 @@ class ResumeApproval:
         if (not identifier(self.approval_id) or self.account not in ROLES
                 or not identifier(self.maintenance_id)
                 or any(not _hex(value,64) for value in (self.plan_fingerprint,self.profile_digest,self.runtime_id,self.evidence_digest))
-                or type(self.starts) is not int or type(self.expires) is not int
-                or not 0<=self.starts<self.expires<=253402300799
-                or self.expires-self.starts>3600 or type(self.enabled) is not bool):
+                or not valid_window(self.starts, self.expires) or type(self.enabled) is not bool):
             raise ValueError('Invalid resume approval')
 
 
@@ -45,7 +44,7 @@ class ResumeConsent:
 
     def _now(self):
         value=self.clock()
-        if type(value) not in (int,float) or not math.isfinite(value) or not 0<=value<=253402300799:
+        if not valid_clock(value):
             raise RolloutError('Invalid resume consent clock')
         return value
 
@@ -63,8 +62,7 @@ class ResumeConsent:
                 raise RolloutError('Resume consent window inactive')
             row=self.journal.db.execute('SELECT * FROM resume_consents WHERE approval_id=?',(approval.approval_id,)).fetchone()
             if row is not None:
-                if (row['approval']!=document or row['actor_id']!=actor_id or row['revoked_at'] is not None
-                        or now<row['recorded_at']):raise RolloutError('Resume consent identity already used')
+                if not active_record(row, document, approval.starts, now) or row['actor_id'] != actor_id:raise RolloutError('Resume consent identity already used')
             else:
                 self.journal.db.execute('INSERT INTO resume_consents VALUES (?,?,?,?,NULL,NULL)',
                     (approval.approval_id,document,actor_id,now))
@@ -86,6 +84,5 @@ class ResumeConsent:
             with self.journal.lock:
                 row=self.journal.db.execute('SELECT * FROM resume_consents WHERE approval_id=?',(approval.approval_id,)).fetchone()
                 now=self._now()
-                return bool(row is not None and row['approval']==document and row['revoked_at'] is None
-                    and row['recorded_at']<=now and approval.enabled and approval.starts<=now<approval.expires)
+                return bool(active_record(row, document, approval.starts, now) and approval.enabled and approval.starts<=now<approval.expires)
         except Exception:return False

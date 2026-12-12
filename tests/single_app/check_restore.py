@@ -40,6 +40,42 @@ class SessionRestore(unittest.TestCase):
             with closing(sqlite3.connect(restored)) as db:
                 self.assertEqual(db.execute('SELECT id FROM messages').fetchall(), [(123,)])
 
+    def test_stage_account_cli_publishes_only_a_complete_reviewed_set(self):
+        import json
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / 'legacy'
+            store = source / 'store'
+            store.mkdir(parents=True)
+            (source / 'options.json').write_text(json.dumps({
+                'cloud_endpoint_policy': json.dumps({'account': 'person-a'})}))
+            with closing(sqlite3.connect(store / 'whatsapp.db')) as db, db:
+                for table in ('chats', 'messages', 'receipts', 'poll_votes'):
+                    db.execute(f'CREATE TABLE {table}(id)')
+                db.execute('CREATE TABLE whatsmeow_device(jid)')
+                db.execute("INSERT INTO whatsmeow_device VALUES ('fixture')")
+            aliases = source / 'slack-watch-chats.json'
+            raw = b'{"AUTO_FIXTURE":"123@g.us"}'
+            aliases.write_bytes(raw)
+            staging = root / 'staging'
+            cmd = [sys.executable, str(Path(__file__).resolve().parents[2] / 'whatsapp_mcp/stage_account.py'),
+                   'person-a', str(source), str(staging)]
+
+            wrong_device = subprocess.run(cmd, input='other', capture_output=True, text=True, timeout=10)
+            self.assertNotEqual(wrong_device.returncode, 0)
+            self.assertEqual(list(staging.iterdir()), [])
+            staged = subprocess.run(cmd, input='fixture', capture_output=True, text=True, timeout=10, check=True)
+            target = staging / 'person-a'
+            expected = dict(reference='person-a', aliases_sha256=hashlib.sha256(raw).hexdigest(),
+                            session_sha256=hashlib.sha256((target / 'whatsapp.db').read_bytes()).hexdigest())
+            self.assertEqual(json.loads(staged.stdout), expected)
+            self.assertEqual((target / aliases.name).read_bytes(), raw)
+            repeated = subprocess.run(cmd, input='fixture', capture_output=True, text=True, timeout=10)
+            self.assertNotEqual(repeated.returncode, 0)
+            self.assertEqual(list(staging.iterdir()), [target])
+
     def test_media_ledger_pair(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -83,9 +119,7 @@ class SessionRestore(unittest.TestCase):
                     manifest[key] = hashlib.sha256(path.read_bytes()).hexdigest()
                 import os
                 # Local fixtures use the test runner's UID.
-                with patch('register_restore.SLOTS', wraps=('person-a', 'person-b')) as slots:
-                    slots.__getitem__.return_value = ('person-a', 'person-b')
-                    slots.index.return_value = os.getuid() - 63000
+                with patch('register_restore.worker_uid', return_value=os.getuid()):
                     with self.assertRaises(ValueError):
                         register(root, ref, ref, dict(manifest, aliases_sha256='0'*64))
                     self.assertIsNone(registry.generation(ref))
@@ -115,6 +149,34 @@ class SessionRestore(unittest.TestCase):
             import_profile(options, 'person-b', **evidence)
         with self.assertRaises(ValueError):
             import_profile(dict(options, allowed_recipients='0600000001'), 'person-a', **evidence)
+
+    def test_live_and_staged_aliases_reject_the_same_ambiguous_mapping(self):
+        from watch_registry import WatchRegistry, parse_watches
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / 'aliases.json'
+            for raw, manual in [
+                    (b'{"FIRST":"1@g.us","FIRST":"2@g.us"}', {}),
+                    (b'{"FIRST":"1@g.us"}', {'FIRST': '2@g.us', 'RENAMED': '1@g.us'})]:
+                source.write_bytes(raw)
+                manifest = dict(reference='person-a', watches=manual, sha256=hashlib.sha256(raw).hexdigest())
+                with self.subTest(raw=raw):
+                    with self.assertRaises(ValueError):
+                        stage_aliases(source, root / 'staging', 'person-a', manifest)
+                    with self.assertRaises(ValueError):
+                        WatchRegistry(manual, source)
+                    self.assertEqual(source.read_bytes(), raw)
+            with self.assertRaises(ValueError):
+                parse_watches('', '{"GROUP":"1@g.us","GROUP":"2@g.us"}')
+            source.write_bytes(b'{"FIRST":"1@g.us"}')
+            manual = {'RENAMED': '1@g.us'}
+            registry = WatchRegistry(manual, source)
+            self.assertEqual(registry.register('1@g.us'), 'RENAMED')
+            alias = registry.register('2@g.us')
+            manifest = dict(reference='person-a', watches=manual, sha256=hashlib.sha256(source.read_bytes()).hexdigest())
+            staged = stage_aliases(source, root / 'staging', 'person-a', manifest)
+            self.assertEqual(staged.read_bytes(), source.read_bytes())
+            self.assertEqual(WatchRegistry(manual, staged).register('2@g.us'), alias)
 
     def test_alias_restore(self):
         with tempfile.TemporaryDirectory() as tmp:

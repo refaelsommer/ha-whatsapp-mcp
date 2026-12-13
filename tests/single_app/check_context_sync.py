@@ -733,9 +733,31 @@ class Handoff(unittest.TestCase):
         self.sync.tick({})
         self.assertEqual(deliver('restore')['phase'],'verify')
         self.assertEqual(settings(self.accounts)[0],'dot')
-        reader = rpc('reader')
-        proof = reader('context_db_preflight',dict(switch_id=self.sid))['structuredContent']
-        worker.preflight(self.sid,proof['canary'],responder_call=reader)
+        from context_readiness import ResponderVerifier
+        def readback(path):
+            with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as db:
+                self.assertEqual(db.execute("SELECT count(*) FROM turns").fetchone(),(3,))
+            return sha256(path.read_bytes()).hexdigest()
+        reader = ResponderVerifier(worker.origin,lambda:tokens['reader'],readback)
+        for invalid in (replace(reader,origin='https://unexpected.invalid'),
+                        replace(reader,credential=lambda:tokens['grok']),
+                        replace(reader,readback=lambda path:'0'*64)):
+            with self.assertRaisesRegex(ValueError,'readiness not confirmed') as caught:
+                invalid.verify(worker,self.sid)
+            self.assertNotIn(tokens['reader'],str(caught.exception))
+            self.assertEqual(settings(self.accounts)[0],'dot')
+        for key in ('sha256','switch_id','source_revision'):
+            fake = dict(self.call(self.grok,'status'),canary='a'*64)
+            fake[key] = 'f'*64
+            with patch.object(ResponderVerifier,'_exchange',return_value=fake) as calls:
+                with self.assertRaises(ValueError):
+                    reader.verify(worker,self.sid)
+                self.assertEqual(calls.call_count,1)
+        result = reader.verify(worker,self.sid)
+        self.assertEqual(set(result),{'switch_id','phase','bytes','sha256'})
+        self.assertEqual(result['phase'],'complete')
+        with self.assertRaises(ValueError):
+            reader.verify(worker,self.sid)
         worker.activate(self.sid)
         committed = self.sid
         worker = replace(worker,expected_switch=lambda:committed)

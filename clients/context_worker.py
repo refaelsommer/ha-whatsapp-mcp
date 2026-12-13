@@ -7,7 +7,7 @@ import time
 from tempfile import TemporaryDirectory
 from typing import Callable
 
-from context_handoff import activate, private_root, run_controller, selected_database, verify_stage
+from context_handoff import activate, check_file, private_root, run_controller, selected_database, verify_stage
 from context_merge import merge_v5, scope_validator
 
 MARKER = re.compile(r'DOT-HA-CONTEXT\nphase=(backup|restore|verify)\nswitch_id=([0-9a-f]{64})')
@@ -66,7 +66,7 @@ class Controller:
     def _assignment(self):
         return self._call('automation_list',{})['assignment_snapshot']
 
-    def _verify_ready(self, sid):
+    def verified_stage(self, sid):
         self._check_root()
         if not isinstance(sid,str) or not re.fullmatch('[0-9a-f]{64}',sid):
             raise ValueError('Invalid switch reference')
@@ -76,17 +76,18 @@ class Controller:
                 or {status['source'],status['target']}!={'dot','grok'} or live['caller']!=self.bot
                 or live['default']!=status['source'] or live['revision']!=status['source_revision']):
             raise ValueError('Stale preflight')
-        verify_stage(self.root,sid,status,validate_scope=self._scope)
-        return status
+        return status, verify_stage(self.root,sid,status,validate_scope=self._scope)
 
-    def preflight(self, sid, canary, *, responder_call=None):
+    def preflight(self, sid, canary, *, responder_call=None, expected_digest=None):
         """Only a trusted responder host may supply the canary and readiness channel."""
         if not isinstance(canary,str) or not re.fullmatch('[0-9a-f]{64}',canary):
             raise ValueError('Invalid responder proof')
         ready = responder_call if responder_call is not None else self.responder_call
         if ready is None:
             raise ValueError('Dedicated responder channel required')
-        status = self._verify_ready(sid)
+        status, candidate = self.verified_stage(sid)
+        if expected_digest is not None and check_file(candidate)['sha256']!=expected_digest:
+            raise ValueError('Responder readback changed')
         try:
             ready('context_db_ready',dict(switch_id=sid,sha256=status['sha256'],
                   source_revision=status['source_revision'],canary=canary))
@@ -141,7 +142,7 @@ class Controller:
         if phase == 'verify':
             # No canary or acknowledgment from the standby receiver. A separate
             # target responder must recheck the actual path before promotion.
-            result = self._verify_ready(sid)
+            result, _ = self.verified_stage(sid)
             return {key:result[key] for key in ('switch_id','phase','bytes','sha256')}
         previous = self.database_path()
         if previous is None and phase=='backup':

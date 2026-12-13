@@ -1,5 +1,7 @@
 # SQLite context handoff
 
+The [private Grok readiness client](../clients/README.md#private-grok-readiness-client) verifies a restore on the external responder host. It requires separate host credentials and a real responder readback. Managed Dot does not use it.
+
 **0.0.205.** For external backups, HA reopens the uploaded file and compares the stored byte count and SHA-256 with the transfer record before accepting completion. It rechecks file identity and the current job under the registry lock. Missing or changed bytes fail the job and preserve the previous verified slot. Cancellation during readback wins. On a lost response, check the same switch ID before doing anything else.
 
 Managed `context_db_recall` uses the current lease to distinguish an original message, edit or reaction. It examines at most five owner-lane turns strictly before that event. `turns` contains visible entries in chronological order, each clipped to 400 characters. `answer_previous` identifies the preceding user turn in that window, ignoring assistant replies. Respect deleted, redacted, truncated and missing_text states. A null result means no previous user turn in this window. Never claim complete history from this response. An absent or ambiguous current event fails closed.

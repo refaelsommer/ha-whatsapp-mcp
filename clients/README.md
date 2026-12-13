@@ -6,6 +6,19 @@ For a native SQLite worker install [context_worker.py](context_worker.py) alongs
 
 The standby receiver handles authenticated backup, restore and verification notices. A verification notice checks staged files only. The trusted target responder must independently open the candidate using its real data path before requesting a one-time canary from `context_db_preflight` with its dedicated readiness credential. Compare the returned switch, digest and revision to the staged transfer. Pass the canary and that same dedicated transport to `Controller.preflight(sid, canary, responder_call=...)`. The controller reconciles the current switch after this one attempt. Never supply secrets or a canary in a wake, prompt, log or chat. Keep the target paused until `Controller.activate(sid)` rechecks a completed switch, matching assignment and file integrity, then reopen the selected database before accepting traffic. The modules start no listener and contain no production credentials.
 
+## Private Grok readiness client
+
+Use [context_readiness.py](context_readiness.py) with the matching worker adapter in the trusted external responder process only. The controller has no reader secret. Keep its independent verification wake separate from the responder process that owns the credential. The responder host constructs its own worker from trusted bindings and invokes the verifier only for a validated, current verify notice. Never deserialize a worker object or take a database path, endpoint or credential from the event.
+
+```python
+verifier = ResponderVerifier(configured_origin, read_private_credential, reopen_in_responder)
+receipt = verifier.verify(worker, switch_id)
+```
+
+The first callback returns the dedicated reader secret from private host storage. The second runs the deployed responder’s own read-only open and representative read against the staged candidate with WhatsApp disabled, closes it, and returns the SHA-256 of the file actually read. It must raise on any failure. A simple hash of the supplied path cannot establish application access. The client uses the same fixed HTTPS origin as the worker and sends only preflight and readiness to /mcp. It compares the proof to the current switch, transfer digest and revision, rechecks the local digest before readiness and reconciles status after an uncertain submission. Keep all secrets, proofs and exception details out of model output and logs. On failure, reconcile the existing switch before any further action.
+
+Success establishes committed transfer status only. The separate selection, restart readback and assignment acknowledgment still apply. The included local TLS fixture supplies synthetic callbacks. Installing the files does not create a secret store, verify the host or grant access.
+
 ## All linked chats
 
 For the 0.0.208 all-linked mode supply the external controller with a trusted `allowed(account, chat, scope)` callback that returns exactly True only for valid chats of verified current account generations, including the SELF-only restriction for paired accounts. Derive this from the authenticated directory and local linked identities. Reject stale generations. Do not derive authority from snapshot content. Keep the separate history validator. Rebuild the offline map for scope diagnostics independently. Preserve retained rows, tombstones and dedupe references on import and subsequent writes. The full database moves as a unit, while recall always uses the current account, chat and authorized caller lane.

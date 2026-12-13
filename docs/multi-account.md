@@ -1,5 +1,9 @@
 # Single-app WhatsApp MCP migration
 
+## December 13, 2026 · 0.0.202 cutover and 0.0.203 timing
+
+Supervisor reported 0.0.202 started after worker and both package checks passed. Two account logins and tunnel health were visible. Grok remained selected with three preserved pins. Real enrollment and cold context handoff remain pending. The preview ordering issue recurred at 300 ms. The 0.0.203 build increases the shared delay to 400 ms. A phone preview still needs live verification.
+
 ## December 13, 2026 · 0.0.202
 
 - [x] Synthetic verification. Require the incoming assignment acknowledgment to identify the exact pending handoff. Ordinary changes retain revision-only acknowledgment.

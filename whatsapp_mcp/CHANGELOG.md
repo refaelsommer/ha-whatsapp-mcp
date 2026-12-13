@@ -1,3 +1,7 @@
+## 0.0.203
+
+Increase the shared delay after an accepted or unconfirmed ✅ from 300 to 400 ms before owner and member text replies. Disabled reactions incur no delay. No responder change required.
+
 ## 0.0.202
 
 - Require the incoming assignment acknowledgment to identify the exact pending handoff. Ordinary changes retain revision-only acknowledgment.

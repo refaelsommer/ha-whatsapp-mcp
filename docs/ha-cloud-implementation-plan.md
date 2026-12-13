@@ -1,5 +1,10 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · Backup availability
+
+- [x] [0.0.212](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49081324727) passed worker and package checks. English and Hebrew controls were checked at 390 and 1280 px. On HA, Settings returned a visible disabled **Back up now** control with setup guidance and no submission form. The interval survived restart. Both accounts were logged in, Grok remained active at revision 6 and three pins were preserved.
+- [ ] Verify matching private scope and receiver deployment before making the control actionable. First live use is an owner action. No transfer was initiated during dashboard verification.
+
 ## December 13, 2026 · HA-triggered standalone backup
 
 - [x] [Private reader client](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49080306403) passed synthetic HTTPS checks including failed application readback, rejected credentials, mismatched proofs and replay. No production reader was installed.

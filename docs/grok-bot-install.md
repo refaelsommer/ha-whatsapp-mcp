@@ -330,6 +330,14 @@ A fresh invocation in a per-chat queue can start and finish a text reply after a
 
 For daily schedule edits and replacements with a reviewed occurrence binding, use [scoped scheduled-post dispatch](dot-automation-library.md#configuring-the-scoped-dispatch-00144).
 
+### Managed return dispatch
+
+For [HA-managed returns](context-handoff.md#ha-reader-for-both-responders), handle the authenticated assignment event before ordinary WhatsApp parsing. The event contains a revision and role only. Fetch `automation_assignments({})` on the Grok connector. This result is the snapshot itself. Require the same pending switch in `context_binding` and `pending_context_activation` before following the managed activation procedure. A recipient that only prints a notice or waits for a human to open the main chat cannot perform automatic return. Verify the unattended path to the component that checks native state and owns the acknowledgment.
+
+Dispatch the managed branch before any legacy local record, search or activation command, including for member turns. Never probe availability by trying a local write. Before the first export, the verified external source remains authoritative. After managed selection, a missing or conflicting binding requires reconciliation with history disabled. Never infer permission to resume the old SQLite copy from a missing file, standby snapshot or restart.
+
+On a repeated notice, re-read the current assignment. If it is already active, avoid repeating activation. While pending, reconcile an uncertain acknowledgment against the same job. The dashboard operator can use **Cancel switch** while the managed activation is pending. Follow only the fresh restored revision if cancellation wins.
+
 ### Private coordination from the Mac
 
 Install [the mailbox helper](../scripts/codex-grok-mailbox) as `~/.local/bin/codex-grok-mailbox` with mode 0700. Keep the installation-specific `~/.local/bin/grok-to-whatsapp-codex` bound to the intended Codex thread. Both programs require access to the same Mac account.

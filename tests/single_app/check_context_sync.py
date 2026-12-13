@@ -487,6 +487,61 @@ class Handoff(unittest.TestCase):
         self.sync.schedule_backup()
         self.assertEqual(current(self.db)['sid'],job['sid'])
 
+    def test_return_notice_reconciles_pending_binding_until_ack(self):
+        import json
+        from account_inventory import stamp
+        from assignments import _notify_current, RESPONDER
+        from context_repository import awaiting_activation
+        # Model the directory already published by the logged-in worker before the switch.
+        generation = stamp(self.ref, 'example-generation')
+        route = dict(account_ref=self.ref, generation_stamp=generation, scope='approved_routes')
+        with self.db:
+            self.db.execute('INSERT INTO assignment_accounts VALUES(?,?,?)',
+                            (self.ref, generation, json.dumps(route)))
+        self._managed_stage()
+        self.sync.tick({})
+
+        def assignments():
+            reply = self.grok.call_tool('automation_assignments', {})
+            return json.loads(reply['content'][0]['text'])
+
+        with patch('responder.post_webhook') as webhook:
+            _notify_current(self.accounts, 'grok', {})
+            pending = assignments()
+            revision = pending['revision']
+            self.assertEqual(webhook.call_args.args[2], dict(
+                kind='automation_assignments_changed', revision=revision,
+                direct_replies=dict(key=RESPONDER, owner='grok', role='active')))
+            self.assertEqual(pending['context_binding'], dict(
+                storage='ha_managed', state='pending', switch_id=self.sid))
+            job = pending['pending_context_activation']
+            self.assertEqual(job['source_revision'] + 1, revision)
+            self.assertEqual(job['switch_id'], self.sid)
+            self.assertEqual(job['verification'], 'ha_managed')
+            status = self.call(self.grok, 'status')
+            self.assertEqual(status['phase'], 'complete')
+            self.assertEqual({field: status[field] for field in job}, job)
+            self.assertEqual(pending['accounts'], [route])
+            self.assertEqual(pending['caller'], pending['default'])
+            self.assertEqual(pending['direct_responder'], 'grok')
+            self.assertTrue(awaiting_activation(self.db))
+            _notify_current(self.accounts, 'grok', {})
+            self.assertEqual(webhook.call_count, 1)
+            with self.db:
+                self.db.execute("UPDATE assignment_sync SET next_notice=0 WHERE bot='grok'")
+            _notify_current(self.accounts, 'grok', {})
+            self.assertEqual(webhook.call_count, 2)
+            self.assertEqual(webhook.call_args_list[0], webhook.call_args_list[1])
+            self.assertEqual(assignments(), pending)
+            self.acknowledge_activation()
+            active = assignments()
+            self.assertEqual(active['context_binding'], pending['context_binding'] | dict(state='active'))
+            self.assertNotIn('pending_context_activation', active)
+            with self.db:
+                self.db.execute("UPDATE assignment_sync SET next_notice=0 WHERE bot='grok'")
+            _notify_current(self.accounts, 'grok', {})
+            self.assertEqual(webhook.call_count, 2)
+
     def test_managed_return_restart_and_ack(self):
         from context_repository import awaiting_activation
         from responder import ResponderStatus

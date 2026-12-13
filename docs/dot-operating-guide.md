@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+**0.0.247 Dot voice requests.** For an explicit authorized request, use [the preparation notice](voice-progress.md#early-status-on-dot) before private runtime setup. Keep the original lease, verify synthetic speech before any recording read and reuse the signed receipt for download and recognition.
+
 If discovery fails on startup, check the protected HA catalog diagnostic and wait for the account workers to be available before refreshing hosted tools. See [catalog troubleshooting](invocation-triggers.md#discovery-troubleshooting).
 
 From 0.0.238 HA can [include linked accounts automatically](context-handoff.md#automatic-history-for-linked-accounts). Refresh the directory after enrollment. For a paired phone require its exact current account, generation and SELF route. Use only the active HA binding and accepted owner invocation for recent context and same-chat search. If history is unavailable, answer from verified current evidence and disclose the gap. Never borrow another route or claim coverage before enrollment. Keep personal Dot member execution disabled.

@@ -1,5 +1,7 @@
 # Set up Dot for WhatsApp
 
+**0.0.247 Dot voice requests.** For an explicit authorized request, use [the preparation notice](voice-progress.md#early-status-on-dot) before private runtime setup. Keep the original lease, verify synthetic speech before any recording read and reuse the signed receipt for download and recognition.
+
 From 0.0.241 follow the [MCP owner reply decision](owner-phone-pairing.md#replies-on-an-enrolled-phone). With `owner_reply_policy=self_or_verified_write`, a verified paired owner start can return `owner_reply_scope=approved_chat` for one same-chat reply. Match the generation and event. Base SELF registration still governs pairing and does not grant history elsewhere.
 
 For 0.0.232 automatic pairing with `include_enrolled`, use `paired_phone__pair_owner_phone` only on the verified enrolled owner’s SELF route. Bind the current directory’s `account_ref` and `generation_stamp` to the same accepted invocation. No alternate prefix, media forwarding or retry on uncertainty.

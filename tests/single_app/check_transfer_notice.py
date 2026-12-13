@@ -231,6 +231,26 @@ class VoiceNoticeTests(unittest.TestCase):
                 self.assertIn('Transcribing · part 1 of 20 · 5%',texts[5+total])
                 self.assertIn('Translating',texts[-1])
 
+    def test_preflight_is_idempotent_and_reuses_the_receipt(self):
+        for language in ('he', 'en'):
+            self.operations.clear()
+            notify = make_voice_progress(self.accounts, self.provider, self.ref, 'generation',
+                self.chat, 'source', 'e'*32 if language=='en' else 'a'*32,
+                language, self.access, direct=True)
+            self.assertTrue(notify(stage='preflight'))
+            self.assertFalse(notify(stage='preflight'))
+            self.assertTrue(notify(stage='start'))
+            self.assertFalse(notify(stage='preflight'))
+            self.assertTrue(notify(stage='download', percent=50))
+            self.assertEqual([op for op, _ in self.operations],
+                             ['send_message','edit_transfer_notice','edit_transfer_notice'])
+            first, second, third = [args for _, args in self.operations]
+            self.assertNotIn('%', first['text'])
+            self.assertNotEqual(first['text'], second['text'])
+            self.assertEqual(any('א'<=c<='ת' for c in first['text']), language=='he')
+            self.assertEqual(second['message_id'], third['message_id'])
+            self.assertIn('50%', third['text'])
+
     def test_gap_never_counts_as_recognized(self):
         for lang, label in [('en','gaps 1'),('he','חסרים 1')]:
             self.operations.clear()

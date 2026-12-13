@@ -34,14 +34,14 @@ def _reserve(accounts, ref, generation, job, step):
         row = db.execute('SELECT step,receipt,reserved FROM voice_notices WHERE job=? AND generation=?',
                          (job,generation)).fetchone()
         if row is None:
-            if step >= 100 and step != stages.START:
+            if step >= 100 and step not in (stages.PREFLIGHT, stages.START):
                 # Short clips or early failures only need the final invocation reply.
                 return
             db.execute('INSERT INTO voice_notices VALUES (?,?,NULL,?,1,unixepoch())', (job,generation,step))
             return (None,)
         previous, receipt, reserved = row
         if (reserved or previous >= step or not valid_receipt(receipt)
-                or (previous < stages.START and (previous >= 100 or step >= stages.START))):
+                or (previous < stages.PREFLIGHT and (previous >= 100 or step >= stages.PREFLIGHT))):
             return
         db.execute('UPDATE voice_notices SET reserved=1,step=?,updated=unixepoch() WHERE job=?', (step,job))
         return (receipt,)
@@ -103,11 +103,12 @@ def make_voice_progress(accounts, provider, ref, generation, chat, source_id, ev
                 if not valid_receipt(receipt):
                     trace_notice(outcome)
                     return
-                trace_notice('initial_receipt')
+                trace_notice('preflight_receipt' if step == stages.PREFLIGHT else 'initial_receipt')
             outcome = 'journal_unconfirmed'
             with closing(accounts.connect()) as db, db:
                 db.execute('UPDATE voice_notices SET receipt=?,reserved=0 WHERE job=? AND generation=? AND step=?',
                            (receipt,job,generation,step))
+            return True
         except Exception:
             trace_notice(outcome)
             # Never resend a notice or fail a transcript because the notice was uncertain.

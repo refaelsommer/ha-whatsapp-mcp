@@ -264,6 +264,10 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
     def read():
         verify()
         source = (*key, event_ref)
+        if progress_action == 'preflight':
+            # Only the signed notice. No media job, download, lease extension or report.
+            confirmed = notify(stage='preflight') if notify else False
+            return dict(state='preflight', notice_confirmed=confirmed is True)
         if progress_action == 'verify':
             workers.voice_jobs.verify_part(ref, worker, source, part, part_digest)
             return dict(state='authorized', part=part, part_sha256=part_digest)
@@ -289,7 +293,7 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
         value = (read() if event_ref else
                  voice.cached_transcript(accounts, key, read, authorize=verify))
         verify()
-        if progress_action == 'verify':
+        if progress_action in ('preflight','verify'):
             return value
         if value.get('error_code'):
             return dict(value, lease_expires=renew()) if renew and value.get('state') == 'processing' else value

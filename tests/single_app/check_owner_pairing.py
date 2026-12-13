@@ -369,6 +369,17 @@ class PairingTests(TestCase):
 
                 with patch('voice_audio.prepare',side_effect=prepare_parts) as prepare, \
                      patch('voice_progress.make_voice_progress') as progress:
+                    with self.assertRaises(ValueError):
+                        staged('preflight', part=1)
+                    self.assertEqual(listen(progress_action='preflight', epoch=request['epoch']+1)
+                                     ['structuredContent']['error_code'], 'AUDIO_SOURCE_UNAVAILABLE')
+                    progress.return_value.assert_not_called()
+                    progress.return_value.return_value = True
+                    self.assertEqual(listen(progress_action='preflight')['structuredContent'],
+                                     dict(state='preflight', notice_confirmed=True))
+                    progress.return_value.assert_called_once_with(stage='preflight')
+                    progress.return_value.reset_mock()
+                    prepare.assert_not_called()
                     bad = dict(part_sha256='0'*64)
                     self.assertEqual(staged('recognized',**bad)['error_code'],'AUDIO_REPORT_INVALID')
                     prepare.assert_not_called()

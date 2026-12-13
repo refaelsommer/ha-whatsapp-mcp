@@ -23,6 +23,9 @@ def direct_schema(common):
         'Use the accepted invocation fields including its source message_id. Start at part 0. Only if you can '
         'verify structuredContent.audio_base64 locally, follow next_byte_offset as byte_offset on the same part, '
         'verify chunk_sha256 then part_bytes and part_sha256 before decoding. Reset byte_offset on next_part. '
+        'For an explicit transcription request, call progress_action=preflight once after accepted owner '
+        'start before private runtime checks, without part, offsets or digest. Notice only, no audio or renewal. '
+        'Require state=preflight, then verify the private runtime before reading. '
         'For staged notices use progress_action=read on every read. For the fully released part use verify '
         'with part and part_sha256 to check current access without consuming bytes, renewing or advancing. '
         'Require state=authorized. After locally recognizing each verified '
@@ -35,7 +38,7 @@ def direct_schema(common):
         'Never send audio, encoding or credentials in the answer.',
         {**common, 'event_ref':dict(type='string',pattern='^[0-9a-f]{32}$')})
     entry['inputSchema']['properties'].update(
-        progress_action=dict(type='string',enum=['read','verify','recognized','gap','translating','stopped']),
+        progress_action=dict(type='string',enum=['preflight','read','verify','recognized','gap','translating','stopped']),
         failure_stage=dict(type="string",enum=["transfer","decode","recognition"]),
         part_sha256=dict(type='string',pattern='^[0-9a-f]{64}$'))
     entry['inputSchema']['properties']['byte_limit'] = LIMIT_SCHEMA
@@ -88,6 +91,8 @@ def execute(accounts, workers, ref, generation, args, common, scope, source_veri
     entry = direct_schema(common) if direct else schema(common,native=not enrolled)
     validate(args, entry['inputSchema'], entry['name'])
     progress_action = args.get('progress_action')
+    if progress_action == 'preflight' and any(field in args for field in ('part','byte_offset','byte_limit')):
+        raise ValueError('Unexpected preflight arguments')
     if progress_action == 'gap' and args.get('failure_stage') not in ('decode', 'recognition'):
         raise ValueError('Invalid audio gap')
     if 'failure_stage' in args and progress_action not in ('stopped','gap'):

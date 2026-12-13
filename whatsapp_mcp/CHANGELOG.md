@@ -1,3 +1,7 @@
+## 0.0.247
+
+- Dot can post a scoped preparation notice before private speech setup. The same receipt carries download and recognition progress. Preflight retrieves no recording and does not extend the lease. Grok keeps the existing HA transcription path.
+
 ## 0.0.246
 
 - Add opt-in, request-language recording progress on one signed notice. Separate measured download, preparation, Dot recognition and translation. Preserve restricted Drive settings.

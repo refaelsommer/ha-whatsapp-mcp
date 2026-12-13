@@ -240,11 +240,12 @@ class StagedRecording(unittest.TestCase):
                                      lane.chat, 'source', event, 'he', lane.access, direct=True)
         session = worker.Session('/fixture', {})
         attempts = [0] * 20
+        renew = Mock(side_effect=lambda: time.time()+295)
 
         def call(action, index, offset=0, digest=None):
             return voice_service.transcribe_authorized(
                 lane.accounts, workers, lane.ref, 'generation', lane.chat, 'source', 'en',
-                lambda: None, notify=notify, renew=lambda: time.time()+295, event_ref=event,
+                lambda: None, notify=notify, renew=renew, event_ref=event,
                 alias='test', all_access=lambda *_: True, part=index, byte_offset=offset,
                 progress_action=action, part_digest=digest)
 
@@ -257,6 +258,10 @@ class StagedRecording(unittest.TestCase):
         with patch.object(voice_service.archive_client, 'query', return_value='audio'), \
                 patch('codex_sends.WorkerTextClient', return_value=source(1176)), \
                 patch.object(worker, '_infer', side_effect=recognize):
+            self.assertEqual(call('preflight', 0), dict(state='preflight', notice_confirmed=True))
+            renew.assert_not_called()
+            self.assertFalse(workers.voice_jobs.current)
+            self.assertEqual(len(lane.operations), 1)
             for index in range(20):
                 packets = []
                 offset = 0

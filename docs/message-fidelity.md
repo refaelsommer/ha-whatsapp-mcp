@@ -1,5 +1,7 @@
 # Message fidelity for Dot
 
+**0.0.247 Dot voice requests.** For an explicit authorized request, use [the preparation notice](voice-progress.md#early-status-on-dot) before private runtime setup. Keep the original lease, verify synthetic speech before any recording read and reuse the signed receipt for download and recognition.
+
 Keep account identity attached to every chat/message reference. Text, captions,
 reply references and reactions are different pieces of information and may have
 different read grants. A permitted message does not grant access to every quoted

@@ -6,6 +6,7 @@ from invocation_timing import CHAT_LEASE_SECONDS
 from whisper_client import TranscriptionError
 
 # Disjoint from the deployed 0..101 one-phase journal.
+PREFLIGHT = 199
 START = 200
 DOWNLOAD = START + 1
 PREPARE = DOWNLOAD + 101
@@ -16,6 +17,8 @@ STOP = TRANSLATE + 1
 
 
 def notice(stage, percent, part, total, *, gaps=0):
+    if stage == 'preflight':
+        return PREFLIGHT, 'voice.stage.preflight', None
     if stage in ('split','recognition'):
         if not (type(total) is int and type(part) is int and 0 <= part <= total and total > 0):
             raise ValueError('Invalid part count')

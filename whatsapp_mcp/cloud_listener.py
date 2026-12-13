@@ -241,6 +241,8 @@ class Handler(BaseHTTPRequestHandler):
                             result = dict(isError=False, structuredContent=safe, content=[
                                 dict(type='text', text=json.dumps(safe)),
                                 dict(type='text', text=read_failure_hint(params, safe))])
+                    elif detail.get('state') == 'preflight':
+                        self.trace('voice_result', state='preflight', notice_confirmed=detail.get('notice_confirmed') is True)
                     else:
                         self.trace('voice_result', state='page' if 'next_offset' in detail or 'next_part' in detail or 'next_byte_offset' in detail else 'ready')
                 if result.get('isError') is True:

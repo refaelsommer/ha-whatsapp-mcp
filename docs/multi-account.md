@@ -1,5 +1,10 @@
 # Single-app WhatsApp MCP migration
 
+## December 14, 2026 · Early voice status
+
+- [x] Isolated the silent interval before the first audio read. Added an optional [preparation notice](voice-progress.md#early-status-on-dot) before private initialization, with no recording transfer or lease renewal.
+- [ ] Verify the installed schema and Dot controller, then measure the first visible status on a fresh owner request.
+
 ## December 14, 2026 · Voice progress rollout
 
 - [x] [0.0.246 checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49170745126) passed on main. HA started with the voice-only notice setting on Person A. Verified the existing Drive restrictions, active assignment, absence of a pending switch and three server audio routes. Refreshed hosted tools.

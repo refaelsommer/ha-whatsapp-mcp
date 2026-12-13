@@ -410,6 +410,7 @@
   "transfer.stopped": "🤖 Transfer stopped before delivery",
   "transfer.unknown": "🤖 WhatsApp delivery is unconfirmed",
   "transfer.upload": "🤖 Uploading to Drive… {percent}%",
+  "voice.stage.preflight": "🤖 Preparing transcription…",
   "voice.stage.start": "🤖 Downloading audio…",
   "voice.stage.download": "🤖 Downloading audio… {percent}%",
   "voice.stage.prepare": "🤖 Decoding audio…",

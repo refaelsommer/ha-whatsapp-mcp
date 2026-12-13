@@ -2,6 +2,8 @@
 
 **0.0.202 candidate.** See [SQLite backups and switching](context-handoff.md) for active-bot daily backups, responder-only access and the pre-activation check. See [owner phone enrollment](owner-phone-pairing.md) for QR routing and the account directory. Hosted acceptance is pending.
 
+For a replacement deployment, follow the [fresh bot restore checklist](context-handoff.md#restore-on-a-fresh-bot) before activation.
+
 On a trusted assignment notice, fetch a fresh unfiltered `automation_list({}).assignment_snapshot` and replace the cached directory with `accounts`. Validate the generation and available tools before dispatch. Preserve pins and unlisted routines. Recheck before acknowledging. Do not enable the destination from an upload receipt or use an old phone's permissions.
 
 ## New responder setup

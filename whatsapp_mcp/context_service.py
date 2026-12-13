@@ -27,6 +27,7 @@ READY = tool('context_db_ready','Commit only after successful responder prefligh
              dict(switch_id=ID,sha256=ID,source_revision=dict(type='integer',minimum=0),canary=ID))
 LOCAL = ZoneInfo('Asia/Jerusalem')
 RECALL_LIMIT = 5
+RECALL_TEXT_LIMIT = 400
 SENSITIVE = re.compile(r'(?i)(?:\b(?:pin|password|passcode|otp|token|secret|bearer|bgn|code|api[_ -]?key)\b|קוד|סיסמ|(?:\d[ -]?){4,}|[A-Za-z0-9_-]{32,}|https?://\S+[?&#])')
 
 
@@ -54,13 +55,56 @@ def cutoff():
     return (datetime.now(LOCAL).date()-timedelta(days=DAYS-1)).isoformat()
 
 
-def read_rows(db, account, chat, exclude, names=()):
-    return [dict(role=role,text=text,**({'sender_name':name} if name else {}))
-            for role,text,name in db.execute("""
-        SELECT role,text,requester_name FROM turns WHERE account=? AND chat_id=? AND caller_kind='owner'
-        AND status='ok' AND text IS NOT NULL AND event_ref!=? AND israel_date>=?
-        ORDER BY ts_epoch DESC,accepted_at_ms DESC,id DESC LIMIT ?""",
-        (account,chat,exclude,cutoff(),RECALL_LIMIT)) if not sensitive(text,names if role=='user' else ())][::-1]
+def read_rows(db, account, chat, event, names=()):
+    """Bound recall to the accepted turn, even after delayed or concurrent activity."""
+    scope = (account,chat)
+    if event is None:  # Storage preflight only, before any invocation exists.
+        boundary = (float('inf'),0,'')
+    else:
+        boundary = db.execute("""SELECT ts_epoch,accepted_at_ms,event_ref FROM turns
+            WHERE account=? AND chat_id=? AND event_ref=? AND caller_kind='owner'
+            AND role='user'""",(*scope,event)).fetchone()
+        if not boundary:
+            raise ValueError('Current turn unavailable')
+    rows = db.execute("""SELECT role,text,requester_name,status,truncated FROM turns
+        WHERE account=? AND chat_id=? AND caller_kind='owner' AND israel_date>=?
+        AND (ts_epoch,accepted_at_ms,event_ref)<(?,?,?)
+        ORDER BY ts_epoch DESC,accepted_at_ms DESC,event_ref DESC LIMIT ?""",
+        (*scope,cutoff(),*boundary,RECALL_LIMIT))
+    turns = []
+    previous = None
+    for role,text,name,state,truncated in rows:
+        if state=='ok':
+            if not text:
+                state = 'missing_text'
+            elif sensitive(text,names if role=='user' else ()):
+                state = 'redacted'
+            elif truncated or len(text)>RECALL_TEXT_LIMIT:
+                state = 'truncated'
+        item = dict(role=role,state=state)
+        if state in ('ok','truncated') and text:
+            item['text'] = text[:RECALL_TEXT_LIMIT]
+            if name and not sensitive(name,()):
+                item['sender_name'] = name[:128]
+            turns.append(item)
+        if role=='user' and previous is None:
+            # Never substitute an older visible answer for a withheld previous turn.
+            previous = item
+    return dict(turns=turns[::-1],answer_previous=previous)
+
+
+def accepted_event(db, ref, generation, chat, args):
+    from invocation_identity import fenced_action, invocation_action_key
+    mid = args['message_id']
+    action = fenced_action(db,ref,generation,chat,mid,args['executor_token'],args['epoch'])
+    rows = db.execute("""SELECT ref,kind,source_time FROM invocation_event_refs
+        WHERE account=? AND generation=? AND chat=? AND message_id=?""",
+        (ref,generation,chat,mid))
+    matches = [event for event,kind,ts in rows if kind in ('new','edit','reaction')
+               and invocation_action_key(ref,generation,chat,mid,(kind,ts))==action]
+    if len(matches)!=1:
+        raise ValueError('Missing or ambiguous invocation')
+    return matches[0]
 
 
 class ContextService:
@@ -182,7 +226,7 @@ class ContextService:
                 with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as reader:
                     reader.execute('PRAGMA trusted_schema=OFF')
                     for ref,chat in self.scopes:
-                        read_rows(reader,ref,chat,'')
+                        read_rows(reader,ref,chat,None)
             db.execute('BEGIN IMMEDIATE')
             s = self.sync.check(db,sid,bot)
             self.check(db)
@@ -322,12 +366,9 @@ class Reader:
         with closing(service.accounts.connect()) as db,db:
             db.execute('BEGIN')
             path = service.selected(db,self.bot,ref,chat)
-            row = db.execute("""SELECT ref FROM invocation_event_refs WHERE account=? AND generation=? AND chat=?
-                AND message_id=? ORDER BY observed DESC,rowid DESC LIMIT 1""",(ref,generation,chat,args['message_id'])).fetchone()
-            if not row:
-                raise ValueError('Missing event')
+            event = accepted_event(db,ref,generation,chat,args)
             with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as reader:
                 reader.execute('PRAGMA trusted_schema=OFF')
-                turns = read_rows(reader,ref,chat,row[0],service.invocation_names(db,ref))
+                result = read_rows(reader,ref,chat,event,service.invocation_names(db,ref))
         authorize()
-        return dict(turns=turns)
+        return result

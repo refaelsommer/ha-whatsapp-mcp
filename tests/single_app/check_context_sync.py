@@ -157,6 +157,7 @@ class Handoff(unittest.TestCase):
         record('a','confirmed','receipt')
         record('b','password 8897')
         record('c','what did I write?')
+        record('f','later edit')
         path = service.path(self.db,'dot')
         with closing(sqlite3.connect(path)) as db:
             self.assertEqual(db.execute("SELECT count(*) FROM turns WHERE role='assistant'").fetchone(),(1,))
@@ -165,15 +166,29 @@ class Handoff(unittest.TestCase):
         with self.db:
             self.db.execute("CREATE TABLE IF NOT EXISTS invocation_event_refs(ref,account,generation,chat,message_id,kind,source_time,observed)")
             self.db.execute("INSERT INTO invocation_event_refs VALUES(?,?,?,?,?,'new','now',1)",('c'*32,self.ref,'example-generation',chat,'source'))
+            self.db.execute("INSERT INTO invocation_event_refs VALUES(?,?,?,?,?,'edit','later',2)",('f'*32,self.ref,'example-generation',chat,'source'))
         endpoint = self.dot.endpoints[self.ref] = Mock()
         self.dot.local_generations[self.ref] = "example-generation"
         endpoint.call_tool.return_value = dict(structuredContent=dict(requesting_account=self.ref))
         fence = dict(chat_jid=chat,message_id='source',account_ref=self.ref,epoch=1,executor_token='a'*48)
-        turns = reader.call_tool('context_db_recall',fence)['structuredContent']['turns']
+        result = reader.call_tool('context_db_recall',fence)['structuredContent']
+        self.assertEqual(result['answer_previous'],dict(role='user',state='redacted'))
+        turns = result['turns']
+        self.assertNotIn('later edit',[turn['text'] for turn in turns])
         self.assertNotIn('עוזר בדיקה א ב ג ד ה ו',[r['text'] for r in turns])
         self.assertEqual([r['text'] for r in turns][-3:],['עוזר בדיקה המשפט שלי הוא ענן סגול','purple cloud','confirmed'])
         with self.assertRaises(ValueError):
             reader.call_tool('context_db_recall',dict(fence,chat_jid='other'))
+        from invocation_identity import invocation_action_key
+        from automation_state import digest
+        identity = (self.ref,'example-generation',chat,'source')
+        with self.db:
+            self.db.execute('INSERT INTO invocation_edit_fences VALUES(?,?,?,?)',
+                (invocation_action_key(*identity),digest(fence['executor_token']),2,
+                 invocation_action_key(*identity,('edit','later'))))
+        edit = reader.call_tool('context_db_recall',dict(fence,epoch=2))['structuredContent']
+        self.assertEqual(edit['answer_previous']['text'],'what did I write?')
+        self.assertNotIn('later edit',[turn['text'] for turn in edit['turns']])
         endpoint.call_tool.side_effect=ValueError('revoked')
         with self.assertRaises(ValueError):
             reader.call_tool('context_db_recall',fence)

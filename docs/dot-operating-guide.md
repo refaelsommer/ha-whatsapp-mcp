@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+Managed `context_db_recall` uses the current lease to distinguish an original message, edit or reaction. It examines at most five owner-lane turns strictly before that event. `turns` contains visible entries in chronological order, each clipped to 400 characters. `answer_previous` identifies the preceding user turn in that window, ignoring assistant replies. Respect deleted, redacted, truncated and missing_text states. A null result means no previous user turn in this window. Never claim complete history from this response. An absent or ambiguous current event fails closed.
+
 For approved owner reactions, the managed history service records the exact same-chat target message ID, text, original timestamp and sender label when supplied. A missing label remains unknown. The reacted-to author has no authority over the invocation. Skip missing text, mismatched or deleted targets and expired content. A concurrent recorded turn invalidates a switch in progress but permits a standalone online backup.
 
 **0.0.202 candidate.** See [SQLite backups and switching](context-handoff.md) for active-bot daily backups, responder-only access and the pre-activation check. See [owner phone enrollment](owner-phone-pairing.md) for QR routing and the account directory. Hosted acceptance is pending.

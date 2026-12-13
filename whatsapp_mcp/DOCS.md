@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+**Backup only.** From 0.0.219 Settings disables responder selection when restore verification is unconfigured. Backups and scheduling remain available under their existing conditions. A selectable target still needs a verified hosted receiver, matching scope and a working return path before testing.
+
 **Add a WhatsApp account by QR** (הוספת חשבון וואטסאפ). In [automatic enrollment](../docs/owner-phone-pairing.md#automatic-enrollment), this is the same operation as linking another phone the requester owns. On a fresh explicit owner text request, use the source account’s `pair_owner_phone` after accepted start. HA delivers the QR privately or sends a protected admin link. Never replay an earlier request or forward the image. Only `ready` permits the welcome.
 
 The [private Grok readiness client](../clients/README.md#private-grok-readiness-client) verifies a restore on the external responder host. Default verification uses a separate host credential. With explicit opt-in, [Grok MCP readback](../docs/context-handoff.md#grok-mcp-readback) uses the existing Grok connection for a reported restore check. Only Grok includes `selected_sha256` when acknowledging that return. Dot keeps its managed verification and switch-bound acknowledgment.

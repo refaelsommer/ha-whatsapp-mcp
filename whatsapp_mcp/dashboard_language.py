@@ -31,6 +31,7 @@ HE = {
     'Verifying backup':'אימות הגיבוי',
     'Checking restored database':'בדיקת מסד הנתונים המשוחזר',
     'Switch responder':'החלפת העוזר',
+    'Backup only. Set up restore verification before switching.':'גיבוי בלבד. לפני החלפת העוזר יש להגדיר אימות שחזור.',
     'Enable the shared automation library before switching.':'יש להפעיל את ספריית האוטומציות המשותפת לפני המעבר.',
     'Switch in progress':'המעבר בעיצומו',
     'Cancelled': 'המעבר בוטל',

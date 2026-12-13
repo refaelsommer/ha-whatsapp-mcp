@@ -987,6 +987,26 @@ with sqlite3.connect(Path(sys.argv[1]).as_uri()+'?mode=ro',uri=True) as db:
         self.assertEqual(backup_hours(self.db,service),0)
         self.assertEqual(before,self.result_snapshot(self.grok))
 
+    def test_switch_blocked_without_disabling_backup(self):
+        from responder_settings_views import panels
+        from types import SimpleNamespace
+        cancel(self.accounts,self.sid)
+        server = SimpleNamespace(accounts=self.accounts,form_token='test')
+        self.accounts.require_context_sync = True
+        self.assertIn('Configure private context readers',panels(server,str))
+        self.service(managed=())
+        page = panels(server,str,selected='dot')
+        self.assertIn('fieldset class="bot-choice" disabled',page)
+        self.assertIn('value="grok" checked',page)
+        self.assertIn('disabled aria-describedby="switch-reason">Switch responder',page)
+        self.assertIn('Backup only.',page)
+        self.assertIn('action="context-backup"',page)
+        self.assertIn('data-locked="0"',page)
+        self.service()
+        page = panels(server,str)
+        self.assertNotIn('switch-reason',page)
+        self.assertNotIn('fieldset class="bot-choice" disabled',page)
+
     def test_manual_backup_wakes_once_without_switch(self):
         from responder import ResponderStatus
         from responder_settings_views import panels

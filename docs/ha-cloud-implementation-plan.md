@@ -1,5 +1,11 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · Backup-only operation restored
+
+- [x] After managed discovery was verified, HA returned to standalone backups with the original interval, slot, default and pinned assignments. The hosted Grok worker reported offline cold-open checks. Its own report cannot establish independent verification.
+- [x] The dashboard and server now share the configuration check. English and Hebrew previews at desktop and narrow widths preserve backup access when switching is unavailable.
+- [ ] Require an independently verified return reader before live testing. The opt-in reported-digest path does not meet that requirement. No transfer, assignment change or pairing during setup.
+
 ## December 13, 2026 · Managed test preparation
 
 - [x] HA 0.0.218 started with managed Dot owner context restricted to the reviewed current phone generations and Grok MCP readback enabled. The HA catalog listed owner search and all five pairing and route operations. Both logins, Grok selection, pinned assignments, the existing SQLite slot and 24-hour interval survived restart.

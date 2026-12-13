@@ -1,3 +1,7 @@
+## 0.0.219
+
+Settings now explains why responder switching is disabled in backup-only mode. Manual backups and the interval editor remain available. No change to responder tools or permissions.
+
 ## 0.0.218
 
 The pairing tool now describes adding an owner’s WhatsApp account by QR in English and Hebrew. Fixed enrollment identifies its preconfigured target requirement. Delivery and permissions stay the same.

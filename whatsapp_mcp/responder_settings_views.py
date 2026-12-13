@@ -7,7 +7,7 @@ import context_repository
 import sync_view_model
 import sync_views
 from dashboard_controls import dismiss_button, hidden_inputs, popover_button, submit_button
-from responder import ResponderStatus
+from responder import ResponderStatus, switch_unavailable
 
 
 def panels(server, tr, *, expanded=(), error=None, selected=None, responder_only=False):
@@ -21,17 +21,18 @@ def panels(server, tr, *, expanded=(), error=None, selected=None, responder_only
         hours = context_repository.backup_hours(db,service) if enabled else 0
         external = bool(service and 'grok' not in service.managed)
         state = assignments.inventory(db) if getattr(server, 'library', None) else None
-    responder = responder_panel(status, state, server.form_token, tr, error, selected, 'responder' in expanded, enabled, sync, slot, hours, external)
+    responder = responder_panel(status, state, server.form_token, tr, error, selected, 'responder' in expanded, enabled, sync, slot, hours, external, switch_unavailable(server.accounts))
     if responder_only or state is None:
         return responder
     return responder + assignment_panel(state, server.form_token, tr, 'assignments' in expanded)
 
 
-def responder_panel(status, state, form_token, tr, error, selected, expanded, enabled=False, sync=None, slot=None, hours=0, external=False):
+def responder_panel(status, state, form_token, tr, error, selected, expanded, enabled=False, sync=None, slot=None, hours=0, external=False, unavailable=None):
     mode, configured, accepted = status.mode, status.configured, status.accepted
     model = sync_view_model.SyncViewModel(sync or {})
     locked = model.locked
-    choices = sync_views.selector(model.selection(selected,mode),locked,tr)
+    blocked = unavailable if not locked else None
+    choices = sync_views.selector(mode if blocked else model.selection(selected,mode),locked or bool(blocked),tr)
     stamp = model.dashboard_stamp(form_token) if enabled else ''
     backup = status.review_stamp if external and accepted and mode=='grok' and not locked else None
     card = sync_views.card(model,slot,form_token,tr,hours,external,mode,backup) if enabled else ''
@@ -63,7 +64,12 @@ def responder_panel(status, state, form_token, tr, error, selected, expanded, en
     if enabled:
         opened = ' open'
     button = tr('Switch responder') if enabled else tr('Save')
-    controls = '' if locked else f'<div class="grok-credentials">{fields}</div>{submit_button(button)}'
+    if blocked:
+        reason = 'Backup only. Set up restore verification before switching.' if external else blocked
+        controls = (f'<p id="switch-reason" class="sync-done" role="status">{tr(reason)}</p>'
+                    + submit_button(tr('Switch responder'), disabled_reason_id='switch-reason'))
+    else:
+        controls = '' if locked else f'<div class="grok-credentials">{fields}</div>{submit_button(button)}'
     return (f'<details id="responder-settings" class="panel responder-settings" data-sync="{stamp}" '
             f'data-phase="{model.phase}" data-locked="{int(locked)}"{opened}><summary>{tr("WhatsApp responder")} · {active}</summary>'
             f'<div class="sync-layout"><form action="responder" method="post" class="responder-form">'

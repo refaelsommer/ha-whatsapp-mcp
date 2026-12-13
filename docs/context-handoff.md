@@ -1,5 +1,7 @@
 # SQLite context handoff
 
+**Backup only.** From 0.0.219 Settings disables responder selection when restore verification is unconfigured. Backups and scheduling remain available under their existing conditions. A selectable target still needs a verified hosted receiver, matching scope and a working return path before testing.
+
 ## Grok MCP readback
 
 From 0.0.217, set `grok_mcp_readback: true` only with `managed: ["dot"]`, `dot_start_context: true`, approved history scope and no `reader_tokens`. Refresh Grok discovery. Default and standalone configurations keep their existing behavior. This mode trusts the authenticated Grok caller to report what its responder opened. HA verifies the original transfer and compares two reported digests. It cannot independently observe the remote process. Use separate credentials when independent proof is required.

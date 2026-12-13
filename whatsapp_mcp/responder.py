@@ -78,6 +78,17 @@ def validate(mode, url, secret):
 _settings_lock = Lock()
 
 
+def switch_unavailable(accounts):
+    if not getattr(accounts,'require_context_sync',False):
+        return None
+    sync = getattr(accounts,'context_sync',None)
+    if not sync:
+        return 'Enable the shared automation library before switching.'
+    if not getattr(sync.service,'managed',None):
+        return 'Configure private context readers before switching.'
+    return None
+
+
 def save(accounts, mode, url, secret, *, expected=None):
     url,secret = validate(mode,url,secret)
     with _settings_lock, closing(accounts.connect()) as db, db:
@@ -89,11 +100,8 @@ def save(accounts, mode, url, secret, *, expected=None):
             raise SettingsChanged()
         current,stored_url,stored_key,accepted = db.execute(
             'SELECT mode,url,secret,accepted_id FROM responder WHERE id=1').fetchone() or ('dot','','','')
-        if current!=mode and getattr(accounts,'require_context_sync',False) and not getattr(accounts,'context_sync',None):
-            raise FormError('Enable the shared automation library before switching.')
-        if (current!=mode and getattr(accounts,'require_context_sync',False)
-                and not getattr(getattr(accounts.context_sync,'service',None),'managed',None)):
-            raise FormError('Configure private context readers before switching.')
+        if current!=mode and (reason := switch_unavailable(accounts)):
+            raise FormError(reason)
         if stored_url and url:
             raise FormError('Revoke the saved webhook before replacing it.')
         if mode == 'dot':

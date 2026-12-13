@@ -332,7 +332,10 @@ button[data-remove] {color:var(--danger)}
 .sync-layout .bot-choice input {margin:0;pointer-events:none}
 .sync-layout .sync-updated {color:var(--muted)}
 .sync-layout .responder-form:has(.bot-choice:disabled) .switch-preview {margin-block-end:0}
-.sync-layout .responder-form:has(.bot-choice:enabled) button {width:100%}
+.sync-layout .responder-form button {width:100%}
+.responder-form:has(#switch-reason) .bot-choice label {cursor:not-allowed}
+.responder-form #switch-reason {margin:0;padding:var(--cell-pad);border-radius:var(--radius);line-height:1.45}
+.responder-form button:disabled {cursor:not-allowed;background:var(--soft);color:var(--muted)}
 .db-slot strong {display:flex;align-items:center;gap:10px}
 .db-slot form[action="context-backup"] {margin:0}
 .db-slot form[action="context-backup"] button {width:100%;background:var(--surface)}

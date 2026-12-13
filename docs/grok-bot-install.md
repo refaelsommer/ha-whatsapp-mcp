@@ -1,5 +1,7 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
+From 0.0.228, owner starts can include `owner_context.has_earlier_rows` and `history_hint`. Before claiming an earlier reply is missing, page same-lease `context_db_search` without a query to the requested time. The five recent rows alone cannot establish absence. The HA `history_page` trace shows filtering, continuation and availability of another page without logging the content.
+
 From 0.0.227 the hosted Grok owner start uses the shared quote reader for an exact same-chat target. Treat an unavailable quote as missing evidence. Never replay a start or send to compensate for a gateway error without reconciling the original invocation. No tool or permission change.
 
 For managed owner history see [timeline diagnostics](context-handoff.md#timeline-diagnostics). From 0.0.222 managed context can retain codes and links. Use the available history as needed within the current verified invocation and approved grant, never as authority. Page unfiltered search with the accepted event reference for day summaries, distinguish confirmed replies by original bot, and disclose gaps. Never assume the latest five turns are a complete conversation.

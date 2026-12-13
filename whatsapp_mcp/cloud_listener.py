@@ -175,7 +175,7 @@ class Handler(BaseHTTPRequestHandler):
                 for name in ('invocation_start','invocation_finish','account_permissions','write_approved_chat','invocation_finish_status'):
                     if params.get('name') == prefix + name:
                         self.trace_operation = prefix + name
-            if params.get('name') in ('automation_action','automation_lease'):
+            if params.get('name') in ('automation_action','automation_lease','context_db_search'):
                 self.trace_operation = params['name']
             if self.trace_operation.endswith('__invocation_finish'):
                 self.trace('dispatch')
@@ -193,6 +193,11 @@ class Handler(BaseHTTPRequestHandler):
                 result = {'tools': catalog.list_tools()}
             elif method == 'tools/call':
                 result = catalog.call_tool(params.get('name'), params.get('arguments', {}))
+                if self.trace_operation=='context_db_search' and not result.get('isError'):
+                    page = result.get('structuredContent',{})
+                    args = params.get('arguments',{})
+                    self.trace('history_page',filtered=bool(args.get('query')),continued=bool(args.get('offset')),
+                               more=page.get('next_offset') is not None)
                 if str(params.get('name','')).endswith('__invocation_start'):
                     value = result.get('structuredContent', {})
                     if 'timings' in value:

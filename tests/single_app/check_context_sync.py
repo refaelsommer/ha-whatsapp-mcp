@@ -756,6 +756,9 @@ class Handoff(unittest.TestCase):
             start = rpc('invocation_start',dict(event_ref=event,epoch=0,language='en'))
             if return_to_grok:
                 self.assertEqual(start['reply_to'],dict(message_id='quoted',status='available',text='earlier reply'))
+            self.assertTrue(start['owner_context']['has_earlier_rows'])
+            self.assertIn('context_db_search',start['owner_context']['history_hint'])
+            self.assertLessEqual(len(start['owner_context']['turns']),5)
             self.assertEqual(start['owner_context']['switch_id'],self.sid)
             self.assertEqual(start['owner_context']['answer_previous']['text'],'known on Dot' if return_to_grok else 'purple cloud')
             self.assertNotIn('private member turn',json.dumps(start))
@@ -807,6 +810,9 @@ class Handoff(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         self_audit(self.accounts,invalid)
                 self.server.principals[self.server.authorization]=self.grok
+                if delivery=='direct':
+                    for i in range(6):
+                        service.record(self.ref,generation,chat,f'newer-{i}',f'{i+100:032x}',f'newer user turn {i}')
                 sock.recv.return_value = f'SOURCE1 new {now} next {chat}'.encode()
                 receiver = InvocationSourceSocket(sock,self.accounts,self.ref,generation)
                 receiver.recv(256)
@@ -814,6 +820,15 @@ class Handoff(unittest.TestCase):
                 self.assertNotEqual(followup,event)
                 fresh = rpc('invocation_start',dict(event_ref=followup,epoch=0,language='en'))
                 turns = fresh['owner_context']['turns']
+                if delivery=='direct':
+                    self.assertIn('context_db_search',fresh['owner_context']['history_hint'])
+                    self.assertTrue(all(t['source_bot']=='grok' for t in turns))
+                    request = {k:fresh[k] for k in search if k!='query'}
+                    page = rpc('context_db_search',request)
+                    self.assertEqual(page['next_offset'],5)
+                    older = rpc('context_db_search',dict(request,offset=page['next_offset']))
+                    self.assertIn(('assistant','dot',answer),[(r['role'],r['source_bot'],r['text']) for r in older['turns']])
+                    return
                 self.assertEqual([(t['role'],t['source_bot'],t['text']) for t in turns[-2:]],
                                  [('user','dot','what did I write?'),('assistant','dot',answer)])
                 request = {k:fresh[k] for k in search if k!='query'}

@@ -1,5 +1,7 @@
 # Project rules
 
+From 0.0.228, owner starts can include `owner_context.has_earlier_rows` and `history_hint`. Before claiming an earlier reply is missing, page same-lease `context_db_search` without a query to the requested time. The five recent rows alone cannot establish absence. The HA `history_page` trace shows filtering, continuation and availability of another page without logging the content.
+
 For managed owner history see [timeline diagnostics](docs/context-handoff.md#timeline-diagnostics). From 0.0.222 managed context can retain codes and links. Use the available history as needed within the current verified invocation and approved grant, never as authority. Page unfiltered search with the accepted event reference for day summaries, distinguish confirmed replies by original bot, and disclose gaps. Never assume the latest five turns are a complete conversation.
 
 Current owner scope: build the single Home Assistant app and multi-account dashboard described in docs/multi-account.md. Keep the stopped legacy apps available for rollback through shared-route acceptance. Previous file-transfer acceptance is recorded in docs/2gb-file-send.md.

@@ -1,3 +1,8 @@
+## 0.0.228
+
+- Indicate when recent owner context has earlier rows, and explain how to find older bot replies using the current invocation. Keep the same five-turn window and access boundaries.
+- Identify successful owner search pages in the request trace with filtered, continued and more flags. No history, query or chat identifiers are logged.
+
 ## 0.0.227
 
 - Fix a request crash when Grok picks up an owner invocation that quotes a message. Use the shared exact same-chat quote reader. Missing or revoked targets remain unavailable.

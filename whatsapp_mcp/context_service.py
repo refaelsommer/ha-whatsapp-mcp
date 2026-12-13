@@ -44,6 +44,12 @@ def cutoff():
 
 
 SEARCH_NAME = 'context_db_search'
+OWNER_HISTORY_HINT = (
+    'Recent window only. Before answering about earlier exchanges, another bot’s replies or a day summary, '
+    'call context_db_search using this start’s account_ref, chat_jid, message_id, event_ref, executor_token and epoch. '
+    'For a timeline omit query, start at offset 0 and follow next_offset until the requested period is covered '
+    'or exhausted. Include assistant replies by source_bot and ts_utc. Report gaps if coverage is incomplete.'
+)
 MAX_QUERY_CHARS = 200
 MAX_OFFSET = 2**31-1
 
@@ -82,11 +88,15 @@ def read_rows(db, account, chat, event, *, full=False, search=None, caller_kind=
         AND (ts_epoch,accepted_at_ms,event_ref)<(?,?,?)
         AND (?='' OR instr(lower(text),lower(?))>0)
         ORDER BY ts_epoch DESC,accepted_at_ms DESC,event_ref DESC LIMIT ?""",
-        (*scope,include_members,'' if full else cutoff(),*boundary,needle,needle,RECALL_LIMIT if search is None else -1))
+        (*scope,include_members,'' if full else cutoff(),*boundary,needle,needle,RECALL_LIMIT+1 if search is None else -1))
     visibility = {}
     turns = []
     previous = None
-    for role,text,name,state,truncated,ts,source_bot in rows:
+    for index,(role,text,name,state,truncated,ts,source_bot) in enumerate(rows):
+        if search is None and index==RECALL_LIMIT:
+            if caller_kind=='owner':
+                visibility['has_earlier_rows'] = True
+            break
         if state=='ok':
             if not text:
                 state = 'missing_text'
@@ -462,7 +472,10 @@ class ContextService:
             if accepted.get('requester_id')!=identity['requester_id']:
                 return
             fence = {key:accepted[key] for key in ('account_ref','chat_jid','message_id','executor_token','epoch')}
-            accepted['owner_context'] = Reader(self,caller.get()).recall(fence,expected_event=event)
+            recent = Reader(self,caller.get()).recall(fence,expected_event=event)
+            if recent.get('has_earlier_rows') or any(row['state']=='truncated' for row in recent['turns']):
+                recent['history_hint'] = OWNER_HISTORY_HINT
+            accepted['owner_context'] = recent
         except Exception:
             # A reservation has already succeeded. Never lose its token or retry start.
             print('Owner context unavailable',flush=True)

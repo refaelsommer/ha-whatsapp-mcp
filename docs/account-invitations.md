@@ -29,4 +29,12 @@ Do not put links, recipient names or delivery details into diagnostic logs or ch
 
 ## Verify a deployment
 
-Run `python3 tests/single_app/check_invitations.py`, `check_invocation_provider.py` and `check_owner_pairing.py` from the same test directory as applicable. Check both languages and viewport widths, wrong origin, stale account, replay, revocation and expiry. Check that the public host cannot serve admin pages or MCP. With permission, test one genuine invocation and receipt, then confirm the recipient can respond without creating an account. A production hostname, live hosted delivery and any separate phone enrollment require separate verification.
+From the repository root run the offline checks.
+
+```sh
+python3 tests/single_app/check_invitations.py
+python3 tests/single_app/check_invocation_provider.py
+python3 tests/single_app/check_owner_pairing.py
+```
+
+The invitation fixture exercises the owner invocation, paired route, language choice, same-chat finish, receipt and lease release with a simulated transport and archive verifier. Check both languages and viewport widths, wrong origin, stale account, replay, revocation and expiry. Check that the public host cannot serve admin pages or MCP. With permission, test one genuine invocation and receipt, then confirm the recipient can respond without creating an account. A production hostname, live hosted delivery and any separate phone enrollment require separate verification.

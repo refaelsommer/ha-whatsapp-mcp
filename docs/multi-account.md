@@ -5,6 +5,7 @@
 - [x] Added [Dot invitation preparation](account-invitations.md), English and Hebrew language selection, account-bound expiration, admin list and revocation. Tested with synthetic owners and isolated browser sessions. Checked private pairing layout with a placeholder image.
 - [x] Dot verified native/MCP parity at revision 49 for all eligible linked owners, including paired SELF. The invitation guidance remains inactive. No Grok contact.
 - [x] All three CI jobs passed at 28b4580. The isolated HTTPS browser test opened a generated Hebrew invitation, switched to English, rejected an invalid dashboard request, accepted authenticated revocation and refused the stale decision before and after reload. No live account or login material used.
+- [x] Local owner-path checks exercised fresh event reference → start → consent message → same-chat finish receipt and lease release → decision. A paired SELF name and reactions on both native and paired phones selected the correct language despite an opposite start default. Another author’s text was rejected. The WhatsApp transport and archive verifier were simulated.
 - [ ] Verify the deployed HTTPS endpoint and hosted owner route, recipient delivery and decision with permission. No live invitation sent. Third-party remote QR enrollment is outside this consent page. Grok runtime integration deferred.
 
 ## December 13, 2026 · Installation guides

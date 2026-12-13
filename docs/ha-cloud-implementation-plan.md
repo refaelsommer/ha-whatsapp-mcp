@@ -2,7 +2,10 @@
 
 ## December 13, 2026 · Managed history scope
 
-The 0.0.208 candidate preserves retained history at merge and adds all-linked scope, verified SELF identity and paged search. Synthetic checks recovered old entries and rejected another account, another chat, a different event and a released lease. Member access is unchanged. Synthetic tests cover incorrect identifiers and stale generations. A separate synthetic browser check exercised live progress, backup timestamp refresh, cancellation, selection and acknowledgment locking at 390 and 1280 px in English and Hebrew. No live history or bot changes were used.
+- [x] [CI for e850ea4](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49078653307) passed workers and both packaged architectures. After the 0.0.208 update, Supervisor reported started, two accounts were logged in, the tunnel was running and assignment revision 6 retained Grok as default and direct responder with three pins.
+- [ ] The optional context service remains unconfigured. Verify approved account scope and source retention, private external reader and selector, hosted adoption, and a first verified standalone backup before a real round trip. Catalog visibility alone cannot verify a restore. No live QR scan, transfer or cutover was performed for this release.
+
+Release 0.0.208 preserves retained history at merge and adds all-linked scope, verified SELF identity and paged search. Synthetic checks recovered old entries and rejected another account, another chat, a different event and a released lease. Member access is unchanged. Synthetic tests cover incorrect identifiers and stale generations. A separate synthetic browser check exercised live progress, backup timestamp refresh, cancellation, selection and acknowledgment locking at 390 and 1280 px in English and Hebrew. No live history or bot changes were used.
 
 ## December 13, 2026 · Mixed storage round trip
 

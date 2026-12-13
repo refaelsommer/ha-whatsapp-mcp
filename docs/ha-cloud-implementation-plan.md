@@ -2,7 +2,7 @@
 
 ## December 13, 2026 · 0.0.202 candidate
 
-- [x] Implement [automatic owner pairing and account directory changes](owner-phone-pairing.md), generation-bound paired phone calls and [standalone backup and three-stage handoff](context-handoff.md). Evidence is local and synthetic.
+- [x] Implement [automatic owner pairing and account directory changes](owner-phone-pairing.md), generation-bound paired phone calls and [standalone backup and three-stage handoff](context-handoff.md). The [Linux worker and two packaged builds](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49053567136) passed for the candidate with the active-bot backup timer. The 21 synthetic context tests include active-only scheduling and the assignment acknowledgment gate. Hosted Dot reported no responder-specific credential binding or verification wake while paused. HA remains on 0.0.201.
 - [ ] Verify hosted controller and dedicated responder credentials, approved scope, snapshot readback, cancellation, cold preflight and assignment receipt in both directions. Keep the current default and pins until authorized acceptance.
 - [ ] Verify Person A enrollment, directory refresh and welcome receipt after a real scan. Person B live acceptance waived. No live enrollment or production history transfer is established here.
 

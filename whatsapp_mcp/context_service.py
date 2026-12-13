@@ -27,7 +27,23 @@ READY = tool('context_db_ready','Commit only after successful responder prefligh
              dict(switch_id=ID,sha256=ID,source_revision=dict(type='integer',minimum=0),canary=ID))
 LOCAL = ZoneInfo('Asia/Jerusalem')
 RECALL_LIMIT = 5
-SENSITIVE = re.compile(r'(?i)(?:\b(?:pin|password|passcode|otp|token|secret|bearer|bgn|code|api[_ -]?key)\b|קוד|סיסמ|(?:\d[ -]?){4,}|(?:[א-ת]+\s+){5}[א-ת]+|[A-Za-z0-9_-]{32,}|https?://\S+[?&#])')
+SENSITIVE = re.compile(r'(?i)(?:\b(?:pin|password|passcode|otp|token|secret|bearer|bgn|code|api[_ -]?key)\b|קוד|סיסמ|(?:\d[ -]?){4,}|[A-Za-z0-9_-]{32,}|https?://\S+[?&#])')
+
+
+HEBREW_SEQUENCE = re.compile(r'(?:[א-ת]+\s+){5}[א-ת]+')
+
+
+def sensitive(text, names):
+    # Only a verified account invocation prefix can be excluded from the
+    # six-word heuristic. Check explicit secret indicators on the entire text.
+    if SENSITIVE.search(text):
+        return True
+    body = text.lstrip()
+    for name in names:
+        if body.startswith(name) and body[len(name):len(name)+1].isspace():
+            body = body[len(name):]
+            break
+    return bool(HEBREW_SEQUENCE.search(body))
 
 
 def digest(value):
@@ -38,12 +54,12 @@ def cutoff():
     return (datetime.now(LOCAL).date()-timedelta(days=DAYS-1)).isoformat()
 
 
-def read_rows(db, account, chat, exclude):
+def read_rows(db, account, chat, exclude, names=()):
     return [dict(role=role,text=text) for role,text in db.execute("""
         SELECT role,text FROM turns WHERE account=? AND chat_id=? AND caller_kind='owner'
         AND status='ok' AND text IS NOT NULL AND event_ref!=? AND israel_date>=?
         ORDER BY ts_epoch DESC,accepted_at_ms DESC,id DESC LIMIT ?""",
-        (account,chat,exclude,cutoff(),RECALL_LIMIT)) if not SENSITIVE.search(text)][::-1]
+        (account,chat,exclude,cutoff(),RECALL_LIMIT)) if not sensitive(text,names if role=='user' else ())][::-1]
 
 
 class ContextService:
@@ -188,6 +204,13 @@ class ContextService:
             self.sync.ready(db,s)
             return dict(phase='complete',switch_id=sid)
 
+    def invocation_names(self,db,ref):
+        row = db.execute("SELECT metadata FROM assignment_accounts WHERE ref=? AND stamp=?",
+                         (ref,stamp(ref,self.generations[ref]))).fetchone()
+        if not row or not row[0]:
+            return ()
+        return sorted(json.loads(row[0])['invocation_names'],key=len,reverse=True)
+
     def selected(self,db,bot,ref,chat):
         if ((ref,chat) not in self.scopes or bot not in self.managed or
             bot!=default_responder(db) or effective_owner(db,RESPONDER,bot)!=bot):
@@ -213,7 +236,7 @@ class ContextService:
             ts = now.isoformat()
             role = 'assistant' if receipt else 'user'
             key = digest(f'reply:{bot}:{event}:0')[:32] if receipt else event
-            hidden = bool(SENSITIVE.search(text))
+            hidden = sensitive(text,() if receipt else self.invocation_names(registry,ref))
             with closing(sqlite3.connect(path.as_uri()+'?mode=rw',uri=True)) as db,db:
                 db.execute('PRAGMA secure_delete=ON')
                 if receipt and not db.execute("SELECT 1 FROM turns WHERE account=? AND chat_id=? AND event_ref=? AND role='user' AND caller_kind='owner'",
@@ -280,6 +303,6 @@ class Reader:
                 raise ValueError('Missing event')
             with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as reader:
                 reader.execute('PRAGMA trusted_schema=OFF')
-                turns = read_rows(reader,ref,chat,row[0])
+                turns = read_rows(reader,ref,chat,row[0],service.invocation_names(db,ref))
         authorize()
         return dict(turns=turns)

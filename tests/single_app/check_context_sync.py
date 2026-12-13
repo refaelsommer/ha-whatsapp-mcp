@@ -145,6 +145,13 @@ class Handoff(unittest.TestCase):
         chat='123@s.whatsapp.net'
         def record(event,text,receipt=None):
             service.record(self.ref,'example-generation',chat,'source',event*32,text,receipt)
+        from account_inventory import stamp
+        import json
+        with self.db:
+            self.db.execute('INSERT INTO assignment_accounts VALUES(?,?,?)',(
+                self.ref,stamp(self.ref,'example-generation'),json.dumps(dict(invocation_names=['עוזר בדיקה']))))
+        record('d','עוזר בדיקה המשפט שלי הוא ענן סגול')
+        record('e','עוזר בדיקה א ב ג ד ה ו')
         record('a','purple cloud')
         record('a','confirmed','receipt')
         record('a','confirmed','receipt')
@@ -163,7 +170,8 @@ class Handoff(unittest.TestCase):
         endpoint.call_tool.return_value = dict(structuredContent=dict(requesting_account=self.ref))
         fence = dict(chat_jid=chat,message_id='source',account_ref=self.ref,epoch=1,executor_token='a'*48)
         turns = reader.call_tool('context_db_recall',fence)['structuredContent']['turns']
-        self.assertEqual([r['text'] for r in turns][-2:],['purple cloud','confirmed'])
+        self.assertNotIn('עוזר בדיקה א ב ג ד ה ו',[r['text'] for r in turns])
+        self.assertEqual([r['text'] for r in turns][-3:],['עוזר בדיקה המשפט שלי הוא ענן סגול','purple cloud','confirmed'])
         with self.assertRaises(ValueError):
             reader.call_tool('context_db_recall',dict(fence,chat_jid='other'))
         endpoint.call_tool.side_effect=ValueError('revoked')

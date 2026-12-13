@@ -1,3 +1,7 @@
+## 0.0.230
+
+- Confirm cancellation of a pending switch. The popup identifies the previous responder and explains which history it will use. Keep switching dismisses the popup without a request. Backup-only cancellation is unchanged.
+
 ## 0.0.229
 
 - Confirm a responder switch in English or Hebrew before submitting. Review the destination, history transfer, activation wait, and effect on pinned automations. Cancel or press Escape to close without submitting.

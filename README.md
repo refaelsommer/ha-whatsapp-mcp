@@ -37,6 +37,8 @@ During setup, load the private [shared AGENTS.md memory](docs/agent-discovery.md
 
 **Never assume a permission is missing.** For an authorized request, follow the required checks and try the relevant API. Report a permission denial only when HA explicitly returns one. See [how to interpret the live result](docs/agent-discovery.md#check-permissions-through-the-live-api).
 
+See [switch and rollback confirmations](docs/context-handoff.md#confirming-a-switch) before changing responders.
+
 ## Start here for Dot and other AI agents
 
 For Grok Bot, follow the [separate webhook and MCP installation guide](docs/grok-bot-install.md). It covers a Slack-free setup and identifies the required HA integration.

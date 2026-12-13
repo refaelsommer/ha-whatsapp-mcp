@@ -419,7 +419,12 @@ class Handoff(unittest.TestCase):
         self.sync.tick({})
         self.sync.tick({})
         state = dashboard_state(self.db)
-        self.assertIn('context-cancel',card(SyncViewModel(state),None,'fixture',str))
+        panel = card(SyncViewModel(state),None,'fixture',str)
+        self.assertIn('context-cancel',panel)
+        self.assertIn('Cancel the switch to GrokBot?',panel)
+        self.assertIn('Return to Dot',panel)
+        self.assertIn('Keep switching',panel)
+        self.assertIn('data-popup="cancel-confirm"',panel)
         rev = self.result_snapshot(self.grok)['revision']
         service.path(self.db,'grok').unlink()
         self.sync = self.dot.context_sync = self.accounts.context_sync = Sync(self.accounts)

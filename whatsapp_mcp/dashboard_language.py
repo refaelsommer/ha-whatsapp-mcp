@@ -6,10 +6,13 @@ COOKIE_NAME = 'wa_dashboard_lang'
 COOKIE_LIFETIME_SECONDS = 365 * 24 * 60 * 60
 
 HE = {
-    'Switch to Dot?':'לעבור ל־Dot?',
-    'Switch to GrokBot?':'לעבור ל־GrokBot?',
-    'Switch to Dot':'מעבר ל־Dot',
-    'Switch to GrokBot':'מעבר ל־GrokBot',
+    'Switch to {bot}?':'לעבור ל־{bot}?',
+    'Switch to {bot}':'מעבר ל־{bot}',
+    'Cancel the switch to {bot}?':'לבטל את המעבר ל־{bot}?',
+    'Home Assistant will stop the switch and return to {bot} with its current conversation history.':'המעבר ייעצר ו־Home Assistant יחזור ל־{bot} עם היסטוריית השיחות הנוכחית שלו.',
+    'Pinned automations will stay where they are. If activation has already finished, this cancellation will have no effect.':'אוטומציות מוצמדות יישארו אצל העוזר שהוגדר להן. אם ההפעלה כבר הושלמה, הביטול לא ישפיע.',
+    'Keep switching':'המשך המעבר',
+    'Return to {bot}':'חזרה ל־{bot}',
     'Home Assistant will back up the current conversation history, restore it for the new responder and verify the copy.':'Home Assistant יגבה את היסטוריית השיחות הנוכחית, ישחזר אותה עבור העוזר החדש ויוודא שהעותק תקין.',
     'Replies may pause until the new responder confirms activation. You can cancel while waiting to return to the previous responder.':'ייתכן עיכוב במענה עד שהעוזר החדש יאשר את ההפעלה. בזמן ההמתנה אפשר לבטל ולחזור לעוזר הקודם.',
     'Automations that follow the default will move. Pinned automations stay where they are.':'אוטומציות שמשתמשות בברירת המחדל יעברו לעוזר החדש. אוטומציות מוצמדות יישארו אצל העוזר שהוגדר להן.',

@@ -266,9 +266,10 @@ document.addEventListener('submit', async event => {
   if (!panel) return;
   event.preventDefault();
   if (panel.hasAttribute('aria-busy')) return;
-  const dialog=form.querySelector('#switch-confirm');
+  const dialog=form.querySelector('dialog.switch-confirm');
   if (dialog) {
-    if (!dialog.open || !dialog.contains(event.submitter) || form.elements.mode.value!==dialog.dataset.target) return;
+    if (!dialog.open || !dialog.contains(event.submitter)) return;
+    if (dialog.dataset.target && form.elements.mode.value!==dialog.dataset.target) return;
     dialog.close();
   }
   panel.setAttribute('aria-busy','true');

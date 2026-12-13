@@ -4,7 +4,7 @@ From 0.0.228, owner starts can include `owner_context.has_earlier_rows` and `his
 
 ## Confirming a switch
 
-In 0.0.229, choose the other bot in Settings and select **Switch responder**. Review the direction, history verification, potential pause in replies and pinned assignments. Only the destination-specific confirmation submits the reviewed settings. Cancel or Escape sends no request. During an actual handoff use **Cancel switch** only when offered. A restored database can still be waiting for the incoming listener. Check the current and source revisions against its approved transition before retrying. Never reuse a one-time approval or acknowledge on behalf of the receiver.
+In 0.0.229, choose the other bot in Settings and select **Switch responder**. Review the direction, history verification, potential pause in replies and pinned assignments. Only the destination-specific confirmation submits the reviewed settings. Cancel or Escape sends no request. From 0.0.230, **Cancel switch** opens a second dialog. It names the original responder from the job even when the selector already displays the destination. **Keep switching** or Escape closes the dialog without a request. **Return to GrokBot** or **Return to Dot** cancels only that job and retains the source’s current history. A completed activation cannot be undone with a stale cancellation form. A restored database can still be waiting for the incoming listener. Check the current and source revisions against its approved transition before retrying. Never reuse a one-time approval or acknowledge on behalf of the receiver.
 
 ## Timeline diagnostics
 

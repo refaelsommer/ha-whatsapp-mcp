@@ -366,7 +366,7 @@ button[data-remove] {color:var(--danger)}
 .sync-outcome time {color:var(--muted);font-size:.9rem;font-weight:400}
 
 .switch-confirm[open] {display:grid;gap:1rem;max-width:28rem}
-.switch-confirm :is(h2,p) {margin:0;line-height:1.45}
+.switch-confirm :is(h2,p) {margin:0;padding:0;line-height:1.45}
 .switch-confirm small {justify-self:start;color:var(--accent);background:var(--soft);padding:.35rem .7rem;border-radius:1rem;font-weight:700}
 .switch-confirm .actions {display:flex;flex-wrap:wrap;gap:.75rem;margin-top:.25rem}
-.switch-confirm .actions button {flex:1 0 auto;min-height:44px}
+.switch-confirm .actions button {flex:1 0 auto;min-height:44px;width:100%}

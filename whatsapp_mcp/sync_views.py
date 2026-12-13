@@ -15,19 +15,38 @@ def selector(selected, locked, tr):
             f'<legend>{tr("Default responder")}</legend>{options}</fieldset>')
 
 
+def _confirmation(key, action, heading, badge, paragraphs, dismiss, confirm, *, target=None):
+    choice = f' data-target="{target}"' if target else ''
+    style = ' disabled' if target else ' class="remove"'
+    body = ''.join(f'<p>{escape(message)}</p>' for message in paragraphs)
+    return (f'<button type="button" data-popup="{key}" aria-haspopup="dialog"{style}>{escape(action)}</button>'
+            f'<dialog id="{key}" class="switch-confirm"{choice} aria-labelledby="{key}-title">'
+            f'<small dir="ltr">{escape(badge)}</small><h2 id="{key}-title">{escape(heading)}</h2>{body}'
+            f'<div class="actions"><button class="open" type="button" data-dismiss autofocus>{escape(dismiss)}</button>'
+            f'{submit_button(confirm,"" if target else "remove")}</div></dialog>')
+
+
 def switch_confirmation(mode, tr):
     target = 'dot' if mode=='grok' else 'grok'
-    title = tr('Switch to Dot?') if target=='dot' else tr('Switch to GrokBot?')
-    confirm = tr('Switch to Dot') if target=='dot' else tr('Switch to GrokBot')
-    return (f'<button type="button" data-popup="switch-confirm" aria-haspopup="dialog" disabled>{tr("Switch responder")}</button>'
-            f'<dialog id="switch-confirm" class="switch-confirm" data-target="{target}" aria-labelledby="switch-title">'
-            f'<small dir="ltr">{LABELS[mode]} → {LABELS[target]}</small>'
-            f'<h2 id="switch-title">{title}</h2>'
-            f'<p>{tr("Home Assistant will back up the current conversation history, restore it for the new responder and verify the copy.")}</p>'
-            f'<p>{tr("Replies may pause until the new responder confirms activation. You can cancel while waiting to return to the previous responder.")}</p>'
-            f'<p>{tr("Automations that follow the default will move. Pinned automations stay where they are.")}</p>'
-            f'<div class="actions"><button class="open" type="button" data-dismiss autofocus>{tr("Cancel")}</button>'
-            f'{submit_button(confirm)}</div></dialog>')
+    return _confirmation('switch-confirm', tr('Switch responder'), tr('Switch to {bot}?').format(bot=LABELS[target]),
+        f'{LABELS[mode]} → {LABELS[target]}', [
+            tr("Home Assistant will back up the current conversation history, restore it for the new responder and verify the copy."),
+            tr("Replies may pause until the new responder confirms activation. You can cancel while waiting to return to the previous responder."),
+            tr("Automations that follow the default will move. Pinned automations stay where they are.")],
+        tr("Cancel"), tr('Switch to {bot}').format(bot=LABELS[target]), target=target)
+
+
+def cancel_confirmation(sync, token, tr):
+    fields = dict(token=token,switch_id=sync['sid'])
+    source, target = (LABELS[sync[k]] for k in ('source','target'))
+    if source==target:
+        return post_button('context-cancel',tr('Cancel backup'),fields,css_class='remove')
+    action = _confirmation('cancel-confirm', tr('Cancel switch'), tr('Cancel the switch to {bot}?').format(bot=target),
+        f'{target} → {source}', [
+            tr('Home Assistant will stop the switch and return to {bot} with its current conversation history.').format(bot=source),
+            tr('Pinned automations will stay where they are. If activation has already finished, this cancellation will have no effect.')],
+        tr('Keep switching'), tr('Return to {bot}').format(bot=source))
+    return f'<form action="context-cancel" method="post">{hidden_inputs(fields)}{action}</form>'
 
 
 def timestamp(seconds):
@@ -76,8 +95,7 @@ def card(model, slot, token, tr, hours=0, external=False, mode='grok', backup=No
     if not phase:
         return body
     active = model.transferring
-    cancel = post_button('context-cancel',tr('Cancel backup' if sync['source']==sync['target'] else 'Cancel switch'),
-                         dict(token=token,switch_id=sync['sid']),css_class='remove') if active or sync.get('recoverable') else ''
+    cancel = cancel_confirmation(sync,token,tr) if active or sync.get('recoverable') else ''
     source, target = (LABELS[sync[k]] for k in ('source','target'))
     if source==target:
         if phase=='backed_up':

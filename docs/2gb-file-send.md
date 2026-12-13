@@ -14,7 +14,7 @@ From 0.0.240, use the same reader with the exact alias and video message ID for 
 
 On `VIDEO_PREPARING`, wait `retry_after_seconds` and repeat only the identical authorized read while the lease remains valid. Never start another invocation or request a grant to poll. Prepared results expire 120 seconds after completion. Inspect the chronological JPEG samples. The original accompanies them only up to 1 MiB. Explain gaps between samples and distinguish any separate voice-note transcript from visual evidence. See [incoming video checks](message-fidelity.md#inspect-an-incoming-video).
 
-For voice notes in 0.0.131 use the [transcription API](message-fidelity.md#transcribe-a-voice-note) to receive text directly.
+For current owner voice requests use the [Dot and Grok voice workflows](message-fidelity.md#transcribe-a-voice-note). The generic attachment limits above apply separately.
 
 The requested large reverse transfer through Drive remains open. Acceptance requires a Read-authorized WhatsApp source, a private downloadable Drive object, byte-count and integrity verification, cleanup and a large-file test independent of outbound delivery.
 

@@ -105,9 +105,9 @@ Use the live account prefix from `list_accounts({})`. Verify the designated auto
 
 **Dot.** Dot receives audio and transcribes inside its own runtime. Refresh the hosted connector and verify [direct owner audio](message-fidelity.md#direct-listening-on-dot) with the synthetic clip before relying on it. Dot can use its own private Faster-Whisper. Do not call HA Whisper, a third-party service or an alternate archive route.
 
-**Grok.** For local speech recognition install the multilingual HA Whisper app and check the private service. Both paths require standing media access and a fresh authorized owner invocation.
+**Grok.** [Configure the HA Whisper app](message-fidelity.md#grok-speech-recognition-in-home-assistant) with a multilingual model and verify private Wyoming connectivity. Grok receives text and handles any requested translation. Both paths require standing media access and a fresh authorized owner invocation.
 
-Before relying on transcription, test a harmless quoted English recording longer than five minutes on an approved route. Confirm recognition, any requested Hebrew translation, disclosure of gaps and the actual reply receipt separately. Use offline fixtures for denied access and expired leases.
+After a restore, [verify the definition and reinstall dependencies](message-fidelity.md#back-up-and-verify-a-responder). With explicit approval, test a harmless quoted English recording longer than five minutes on an authorized route. Confirm recognition, any requested Hebrew translation, disclosure of gaps and the actual reply receipt separately. Use offline fixtures for denied access and expired leases.
 
 ## Check history readiness
 

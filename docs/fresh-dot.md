@@ -112,15 +112,19 @@ current owned lease before expiry as needed. Do not extend source freshness.
 Follow the current grant. Do not use owner tools for members.
 
 For owner audio on 0.0.245 use only the current account's get_invocation_audio.
+Verify the private Dot computer and offline model before reading the audio.
+After installation or recovery, prove recognition with check_audio_playback.
 Require a direct audio reaction or quote and standing media access. Copy the
 accepted chat_jid, message_id, event_ref, executor_token and epoch. Include
-account_ref and generation_stamp on paired calls. Begin at part 0. Verify structured audio_base64
+account_ref and generation_stamp on paired calls. Begin at part 0.
+Verify structured audio_base64
 chunks by byte_count and chunk_sha256. Follow next_byte_offset within each
 part. Check part_bytes and part_sha256 before local recognition. Reset
 byte_offset to zero on next_part. Only poll explicit processing after
-retry_after_seconds. Respect lease_expires. Use Dot’s own model or Dot-local Faster-Whisper. Never call HA Whisper. If audio
-is missing or incomplete, explain the limitation. Leave progress to HA and
-use one authorized finish within the 4,096-character limit.
+retry_after_seconds. Respect lease_expires. Use private Dot-local recognition.
+Never call HA Whisper. Explain missing audio or gaps. Leave progress to HA.
+Prioritize the requested language in the one 4,096-character reply and
+label any excerpt. Clean up temporary media even after errors.
 
 For managed history use only a matching active HA binding and this accepted
 owner start. HA records eligible invocations and confirmed replies. Do not run

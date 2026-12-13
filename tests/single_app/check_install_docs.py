@@ -64,6 +64,37 @@ class InstallDocs(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'No active database'):
                 service.stage({'sid': 'a' * 64, 'phase': 'backup'}, 'dot')
 
+    def test_voice_examples_match_responder_schemas(self):
+        from account_inventory import paired_tools
+        from automation_schema import validate
+        from paired_audio import direct_schema, schema
+        from scoped_invocation import COMMON
+        from voice_outcome import allowed
+
+        guide = (ROOT / 'docs/message-fidelity.md').read_text(encoding='utf-8')
+        section = guide.split('### Choose the tool by account and request\n', 1)[1].split('\n### ', 1)[0]
+        common = json.loads(re.search(r'```json\n(.*?)\n```', section, re.S)[1])
+        self.assertEqual(set(common), set(COMMON) | {'event_ref'})
+        common.update(executor_token='x'*48, chat_jid='15550100001@s.whatsapp.net',
+                      message_id='ABCDEF', event_ref='a'*32)
+        examples = [json.loads(value) for value in re.findall(r'`(\{[^\n`]+\})`', section)]
+        self.assertEqual(examples, [{'part':0, 'byte_offset':0}, {'language':'en'}])
+        enrolled = {t['name']:t for t in paired_tools()}
+        for prefix in ('person_a__', 'person_b__', 'paired_phone__'):
+            paired = prefix == 'paired_phone__'
+            for dot, extra in zip((True, False), examples):
+                spec = direct_schema(COMMON) if dot else schema(COMMON, native=not paired)
+                name = prefix + spec['name']
+                with self.subTest(name=name):
+                    self.assertIn(f'`{name}`', section)
+                    self.assertTrue(allowed(name, dot))
+                    self.assertFalse(allowed(name, not dot))
+                    args = {**common, **extra}
+                    if paired:
+                        spec = enrolled[name]
+                        args.update(account_ref='person-c', generation_stamp='b'*64)
+                    validate(args, spec['inputSchema'], name)
+
     def test_dot_templates(self):
         guide = (ROOT / 'docs/fresh-dot.md').read_text(encoding='utf-8')
         shared, listener, responder = re.findall(r'```text\n(.*?)\n```', guide, re.S)

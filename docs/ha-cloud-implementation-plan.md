@@ -11,7 +11,9 @@
 - [ ] Verify live managed Grok group history under those policies after return. Personal hosted Dot member execution stays disabled.
 - [x] The manual backup reached a verified slot. The dashboard shows a 24-hour interval. HA advertises the pairing and stable route operations. Version and tool checks alone do not prove a completed enrollment.
 - [ ] Verify the scheduled backup separately. On an owner-authorized pairing check QR destination, successful-only promotion, both default names, welcome receipt, refreshed directory and a fresh new-phone SELF reply. Person B live acceptance is waived.
-- [ ] Before any switch verify the hosted export, group route and both controllers, including the transition to one HA writer. Check activation, the accepted owner start, search and receipt in each direction, plus restart and recovery. No managed activation or history transfer occurred in production.
+- [x] The operator completed both managed switches. See [live cutover evidence](multi-account.md). Dot confirmed genuine SELF recall, older same-lease search and delivery at revision 7. HA completed the return to Grok at revision 8. Dot independently confirmed pausing the eleven outgoing routines while keeping its listener enabled and all three pins unchanged.
+- [x] After return, the dashboard showed Grok active, a scheduled 24-hour interval and a 140 KiB v5 backup sourced from Dot. The slot labels the last snapshot source. The assignment identifies the active responder.
+- [ ] Verify Grok recall of a Dot-only turn and evidence of HA as sole writer. Live scheduled execution, restart and recovery remain separate checks. Review the revision-specific activation guidance before a subsequent switch.
 
 ## December 13, 2026 · Backup-only operation restored
 

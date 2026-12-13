@@ -5,7 +5,8 @@
 - [x] Identified an expired test profile suppressing native notices. Added an explicit signed voice-only option preserving Drive restrictions. [Controller and rollout](voice-progress.md).
 - [x] Offline 19-minute 36-second synthetic transfer, reassembly, exact decoded duration, staged percentages, localized edits and part-three failure checks. Local helper tests simulate inference.
 - [x] Replaced the short polling cutoff in the offline helper with one lease-bounded result handle. Tested delayed return, scoped local retries and explicit gaps with later content.
-- [ ] Verify sustained recognition in the actual private runtime, packaged rollout, signed notice visibility and final receipt. The earlier enrolled success does not establish native long-recording reliability.
+- [x] Dot reported 20/20 private-cloud synthetic 57-second parts completed offline. The natural-sentence trial measured 0.86% overall word error. Both boundary anchors met the 32% criterion on 19/20 parts. Part five's ending measured 36.4%, so strict acceptance remains open.
+- [ ] Verify the exact packaged candidate and controller against a non-private spoken fixture, signed edits on one receipt, local transient recovery and final delivery. The cloud recognition benchmark alone does not exercise the hosted handoff.
 
 ## December 13, 2026 · Direct Dot audio
 

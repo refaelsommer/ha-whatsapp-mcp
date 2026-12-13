@@ -29,6 +29,10 @@ To back up without switching, configure HA's private `context_service` JSON with
 3. Use the normal status, challenge, private PUT and backup completion steps below. The terminal phase is **backed_up**. Reconcile ambiguous results with status. Do not resubmit an uncertain transfer. No webhook, target restore, assignment change or WhatsApp message occurs. The dashboard shows **Cancel backup** while active. A failed, expired or cancelled upload preserves the previous verified slot.
 4. Keep the original database. The single HA slot is replaced by the next verified backup, including a switch export. It is not an off-site archive. Protect it with encrypted storage and restricted HA backups. A switch always takes a fresh snapshot.
 
+### Detect a stale connector
+
+Check the deployed worker’s discovery for both completion schemas. A `schema_version` fixed to 4 cannot represent a v5 file. Refresh the existing connector and verify that the schema permits 5 before starting a v5 transfer. Never relabel a file. The assignment controller also needs `automation_assignment_ack` with the optional `switch_id` argument for a pending activation. Verify the private reader separately. Refreshing the shared connection cannot provision a private reader.
+
 ## Private service configuration
 
 Set `context_service` in the private app options to a JSON string. Each entry in `scopes` must contain `account`, `generation_stamp` from the authenticated account directory, `chat` (exact approved JID) and `scope` (owner-self, dm or group). All history including tombstones must pass scope validation. Do not publish this configuration. Recheck policy after account replacement. Both hosted listeners and the shared library must be configured.

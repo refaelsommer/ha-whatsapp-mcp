@@ -10,6 +10,12 @@ A fresh verified owner text request reserves a clean internal slot. No target ph
 
 HA verifies the committed account generation and phone identity before registering the worker, invocation handler and receipt monitor. A transient registration failure leaves the phone linked and retries registration without another QR. Verify native tool discovery and a real SELF reply separately. The 0.0.204 server supports authenticated HA app links. A live scan and new-account SELF reply have yet to be verified. The older fixed policy below remains available for installations that require an exact number allowlist.
 
+### Diagnose missing pairing tools before requesting a QR
+
+From authenticated HA app ingress, read `GET /cloud-tools`. Compare its `tools` array with discovery in the actual responder. For an enabled automatic Person A source, look for `person_a__pair_owner_phone`, `paired_phone__route_check` and the three stable `paired_phone__` operations `invocation_start`, `invocation_finish` and `invocation_finish_status`. No enrollment is needed to advertise these names.
+
+If absent in HA, check the installed version, automatic source option and account route. If HA advertises all five but the responder lacks them, refresh the existing connector under the correct account and rediscover there. Do not create another account or issue a QR to test discovery. Compare names and input schemas rather than relying on total counts. The HA list describes the shared catalog. Grok-only backup initiation and private reader operations have separate registration requirements.
+
 ### Routing a newly linked phone
 
 After automatic enrollment, refresh the authenticated assignment snapshot when its revision changes. Match the trusted wake to a current entry in `assignment_snapshot.accounts` marked `scope=self_only` and `stable_tool_prefix=paired_phone__`. Use the entry’s `account_ref` and `generation_stamp` on each of `paired_phone__invocation_start`, `paired_phone__invocation_finish` and `paired_phone__invocation_finish_status`, alongside the usual invocation fields. Preserve the accepted account, source, epoch and receipt checks. Never select an account by its name or reuse another account’s route. If the account, generation, assignment or scope is unclear, stop and reconcile.

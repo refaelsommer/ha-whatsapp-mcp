@@ -1,5 +1,9 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · Hosted catalog comparison
+
+Authenticated app ingress listed 100 shared operations, including all five automatic pairing tools. Hosted Dot reported 95, missing those five, v4-only completion schemas and revision-only assignment acknowledgment. Responder revision 38 and assignment listener revision 2 matched their backups. Recheck [pairing discovery](owner-phone-pairing.md#diagnose-missing-pairing-tools-before-requesting-a-qr) and [handoff schemas](context-handoff.md#detect-a-stale-connector) after refreshing the intended connection. Neither catalog establishes a live enrollment or target readback.
+
 ## December 13, 2026 · 0.0.205 backup readback
 
 An external upload removed before completion previously returned a false success. The server now checks stored bytes and file identity before replacing the verified slot. Synthetic coverage passed for deletion, same-size corruption and cancellation during readback (29 context tests and 7 v5 tests). Worker and both architecture checks passed. Supervisor reported 0.0.205 started, both accounts logged in, tunnel up and unchanged pairing configuration. The first connector read timed out during startup. The next confirmed Grok at revision 6 and three preserved pins. No live backup, pairing or switch was attempted. The context service remains unconfigured pending approved scopes and worker integration.

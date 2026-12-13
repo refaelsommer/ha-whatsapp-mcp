@@ -12,6 +12,7 @@ from chat_alias import alias_for_chat
 import chat_permissions
 import legacy_permissions
 import voice_transcription as voice
+from voice_audio import CHUNK_BYTES, chunk
 
 WAIT_SECONDS = 10
 POLL_SECONDS = 10
@@ -47,13 +48,13 @@ class VoiceJobs:
                     del self.current[slot]
                     return
 
-    def read(self, slot, worker, source, compute, offset=None, renew=None, *, part=None):
+    def read(self, slot, worker, source, compute, offset=None, renew=None, *, part=None, byte_offset=0, byte_limit=CHUNK_BYTES):
         with self.lock:
             job = self.current.get(slot)
             if job and (job['worker'] is not worker or job['source'] != source):
                 raise voice.TranscriptionError('TRANSCRIPTION_BUSY')
             if part is not None and (type(part) is not int or not 0 <= part < voice.PROGRESS_PARTS
-                                     or part and (not job or not job['done'].is_set())):
+                                     or (part or byte_offset) and (not job or not job['done'].is_set())):
                 raise voice.TranscriptionError('AUDIO_PART_UNAVAILABLE')
             if offset is not None and (type(offset) is not int or offset < 0 or offset % PAGE_CHARS):
                 raise voice.TranscriptionError('TRANSCRIPT_OFFSET_INVALID')
@@ -76,9 +77,14 @@ class VoiceJobs:
                 if (self.current.get(slot) is not job or part != job.get('next_part', 0)
                         or part >= len(value)):
                     raise voice.TranscriptionError('AUDIO_PART_UNAVAILABLE')
-                result = dict(part=part, parts=len(value), audio=value[part])
+                if byte_offset != job.get('byte_offset',0):
+                    raise voice.TranscriptionError('AUDIO_PART_UNAVAILABLE')
+                result = dict(chunk(value[part],byte_offset,byte_limit), part=part, parts=len(value))
+                job['idle_deadline'] = monotonic() + CHAT_LEASE_SECONDS
+                job['byte_offset'] = result.get('next_byte_offset',0)
+                if not result['part_complete']:
+                    return result
                 if part + 1 < len(value):
-                    job['idle_deadline'] = monotonic() + CHAT_LEASE_SECONDS
                     job['next_part'] = result['next_part'] = part + 1
                 else:
                     del self.current[slot]
@@ -103,7 +109,7 @@ class VoiceJobs:
 
 
 def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language, check_access,
-                          *, notify=None, renew=None, event_ref=None, offset=0, alias=None, all_access=None, part=None):
+                          *, notify=None, renew=None, event_ref=None, offset=0, alias=None, all_access=None, part=None, byte_offset=0, byte_limit=CHUNK_BYTES):
     """Independently require standing media access, even on an accepted reply lane."""
     if not legacy_permissions.CHAT.fullmatch(jid):
         return dict(error_code='READ_NOT_GRANTED')
@@ -172,7 +178,7 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
         key += ('direct',)
     def read():
         verify()
-        return workers.voice_jobs.read(ref, worker, (*key, event_ref), compute, offset if event_ref and part is None else None, renew, part=part)
+        return workers.voice_jobs.read(ref, worker, (*key, event_ref), compute, offset if event_ref and part is None else None, renew, part=part, byte_offset=byte_offset, byte_limit=byte_limit)
 
     try:
         # Scoped invocation results live only in the in-flight job. Keep the native
@@ -183,7 +189,7 @@ def transcribe_authorized(accounts, workers, ref, generation, jid, mid, language
         if value.get('error_code'):
             return dict(value, lease_expires=renew()) if renew and value.get('state') == 'processing' else value
         if part is not None:
-            if notify:
+            if notify and value["part_complete"]:
                 notify(100 * (part + 1) // value['parts'])
                 verify()
             return dict(value, lease_expires=renew())

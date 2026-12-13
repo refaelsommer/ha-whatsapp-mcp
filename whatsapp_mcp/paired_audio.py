@@ -3,6 +3,7 @@ from contextlib import closing
 from hashlib import sha256
 import json
 import re
+from voice_audio import LIMIT_SCHEMA, CHUNK_BYTES
 
 from assignments import require_owner
 from chat_alias import alias_for_chat
@@ -20,10 +21,14 @@ def direct_schema(common):
     entry = tool(DIRECT_TOOL,
         'Retrieve the exact owner quote or direct reaction audio as playable Ogg/Opus, no speech recognition. '
         'Use the accepted invocation fields including its source message_id. Start at part 0. Only if you can '
-        'listen directly, follow next_part in order. Each part can update one audio transfer notice in chat. '
+        'verify structuredContent.audio_base64 locally, follow next_byte_offset as byte_offset on the same part, '
+        'verify chunk_sha256 then part_bytes and part_sha256 before decoding. Reset byte_offset on next_part. '
+        'Each part can update one audio transfer notice in chat. '
         'On state=processing wait retry_after_seconds and repeat this part. On failed or missing audio stop. '
         'Never send audio, encoding or credentials in the answer.',
         {**common, 'event_ref':dict(type='string',pattern='^[0-9a-f]{32}$')})
+    entry['inputSchema']['properties']['byte_limit'] = LIMIT_SCHEMA
+    entry['inputSchema']['properties']['byte_offset'] = dict(type='integer',minimum=0,default=0)
     entry['inputSchema']['properties']['part'] = dict(type='integer',minimum=0,maximum=19,default=0)
     entry['annotations'] = {'readOnlyHint': False}
     return entry
@@ -130,4 +135,5 @@ def execute(accounts, workers, ref, generation, args, common, scope, source_veri
     notify = None if "notice_fixture" in workers.profiles.get(ref,{}) else make_voice_progress(accounts, provider, ref, generation, chat, source, event_ref, language, check_access, direct=direct)
     return transcribe_authorized(accounts, workers, ref, generation, chat, mid, args.get('language','auto'),
                                  check_access, notify=notify, event_ref=event_ref, renew=extend, offset=args.get("offset",0),
-                                 alias=alias_for_chat(token, ref, generation, chat), part=args.get("part",0) if direct else None)
+                                 alias=alias_for_chat(token, ref, generation, chat), part=args.get("part",0) if direct else None,
+                                 byte_offset=args.get("byte_offset",0), byte_limit=args.get("byte_limit",CHUNK_BYTES))

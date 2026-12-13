@@ -1,3 +1,7 @@
+## 0.0.244
+
+- Transfer audio to Dot as verified, bounded structured chunks. The synthetic playback check now spans multiple chunks. Keep HA recognition separate.
+
 ## 0.0.243
 
 - Give Dot scoped audio blocks and a synthetic playback check. Block server transcription on its connector. Keep Grok recognition separate.

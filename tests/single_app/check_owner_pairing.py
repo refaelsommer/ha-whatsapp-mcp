@@ -323,16 +323,19 @@ class PairingTests(TestCase):
                 direct_args = {k:v for k,v in request.items() if k!='language'}
                 def listen(**extra):
                     return catalog.call_tool('paired_phone__get_invocation_audio',dict(direct_args,**extra))
-                with patch('voice_audio.prepare',return_value=(b'first',b'last')) as prepare, \
+                with patch('voice_audio.prepare',return_value=(b'first'+b'x'*(96*1024),b'last')) as prepare, \
                      patch('voice_progress.make_voice_progress') as progress:
                     self.assertEqual(listen(event_ref='f'*32)['structuredContent']['error_code'],'AUDIO_SOURCE_UNAVAILABLE')
                     prepare.assert_not_called()
                     first = listen()
-                    self.assertEqual(first['structuredContent']['next_part'],1)
-                    self.assertEqual(first['content'][1],dict(type='audio',mimeType='audio/ogg',data='Zmlyc3Q='))
-                    self.assertNotIn('Zmlyc3Q=',str(first['structuredContent']))
+                    self.assertNotIn('audio_base64',str(first['content']))
+                    self.assertNotIn('next_part',first['structuredContent'])
+                    self.assertEqual(first['structuredContent']['next_byte_offset'],96*1024)
+                    self.assertEqual(listen(part=1)['structuredContent']['error_code'],'AUDIO_PART_UNAVAILABLE')
+                    self.assertEqual(listen(byte_offset=1)['structuredContent']['error_code'],'AUDIO_PART_UNAVAILABLE')
+                    self.assertEqual(listen(byte_offset=96*1024)['structuredContent']['next_part'],1)
                     self.assertEqual(listen(part=0)['structuredContent']['error_code'],'AUDIO_PART_UNAVAILABLE')
-                    self.assertEqual(listen(part=1)['content'][1]['data'],'bGFzdA==')
+                    self.assertEqual(listen(part=1)['structuredContent']['audio_base64'],'bGFzdA==')
                     self.assertEqual(listen(part=1)['structuredContent']['error_code'],'AUDIO_PART_UNAVAILABLE')
                     self.assertEqual([c.args[0] for c in progress.return_value.call_args_list],[50,100])
                     prepare.assert_called_once()

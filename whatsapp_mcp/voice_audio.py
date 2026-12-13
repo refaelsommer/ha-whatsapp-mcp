@@ -2,11 +2,16 @@
 import os
 from base64 import b64encode
 from pathlib import Path
+from hashlib import sha256
+import json
 import subprocess
 
 from voice_transcription import PCM, TranscriptionError, decoded_stream, pcm_parts
 
 
+CHUNK_BYTES = 96 * 1024
+LIMITS = (8192, 32768, 65536, CHUNK_BYTES)
+LIMIT_SCHEMA = dict(type='integer',enum=list(LIMITS),default=CHUNK_BYTES)
 MAX_CLIP_BYTES = 500 * 1024
 ENCODE_TIMEOUT_SECONDS = 30
 # 137 s including the pause search at 24 kb/s leaves room for Ogg framing.
@@ -40,15 +45,36 @@ def prepare(client, jid, mid):
 
 CHECK = dict(name='check_audio_playback',
              description='Return a short synthetic speech sample to check direct audio support. No WhatsApp access.',
-             inputSchema=dict(type='object', properties={}, additionalProperties=False),
+             inputSchema=dict(type='object', properties={'byte_offset':dict(type='integer',minimum=0),'byte_limit':LIMIT_SCHEMA}, additionalProperties=False),
              annotations=dict(readOnlyHint=True))
 
 
-def block(clip):
-    return dict(type='audio', mimeType='audio/ogg', data=b64encode(clip).decode('ascii'))
+def chunk(clip, offset, limit=CHUNK_BYTES):
+    """Split a complete container only for transport. Never decode individual fragments."""
+    if type(limit) is not int or limit not in LIMITS or type(offset) is not int or not 0 <= offset < len(clip) or offset % LIMITS[0]:
+        raise TranscriptionError('AUDIO_PART_UNAVAILABLE')
+    data = clip[offset:offset+limit]
+    end = offset + len(data)
+    result = dict(mime_type='audio/ogg', byte_offset=offset, byte_count=len(data),
+                  part_bytes=len(clip), part_sha256=sha256(clip).hexdigest(),
+                  chunk_sha256=sha256(data).hexdigest(), part_complete=end == len(clip),
+                  audio_base64=b64encode(data).decode('ascii'))
+    if end < len(clip):
+        result['next_byte_offset'] = end
+    return result
+
+
+def response(value):
+    # Never put the encoded recording in model-visible text or diagnostic traces.
+    metadata = {k:v for k,v in value.items() if k != 'audio_base64'}
+    return dict(structuredContent=value, content=[dict(type='text', text=json.dumps(metadata))])
 
 
 def sample(arguments):
-    if arguments != {}:
-        raise ValueError('No sample arguments expected')
-    return dict(content=[block(Path(__file__).with_name('audio_check.ogg').read_bytes())])
+    if not isinstance(arguments,dict) or arguments.keys() - {'byte_offset','byte_limit'}:
+        raise ValueError('Invalid sample arguments')
+    try:
+        data = chunk(Path(__file__).with_name('audio_check.ogg').read_bytes(), arguments.get('byte_offset',0), arguments.get('byte_limit',CHUNK_BYTES))
+    except TranscriptionError:
+        raise ValueError('Invalid sample offset') from None
+    return response(dict(data,part=0,parts=1))

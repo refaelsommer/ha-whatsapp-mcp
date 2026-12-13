@@ -242,7 +242,7 @@ class Handler(BaseHTTPRequestHandler):
                                 dict(type='text', text=json.dumps(safe)),
                                 dict(type='text', text=read_failure_hint(params, safe))])
                     else:
-                        self.trace('voice_result', state='page' if 'next_offset' in detail or 'next_part' in detail else 'ready')
+                        self.trace('voice_result', state='page' if 'next_offset' in detail or 'next_part' in detail or 'next_byte_offset' in detail else 'ready')
                 if result.get('isError') is True:
                     hint = read_failure_hint(params, result.get('structuredContent'))
                     if hint:

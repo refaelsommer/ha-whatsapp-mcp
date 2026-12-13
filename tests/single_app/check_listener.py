@@ -52,10 +52,25 @@ class CloudListener(unittest.TestCase):
             from unittest.mock import patch
             import voice_outcome
             server.dot = True
-            sample = call('check_audio_playback')['result']['content']
-            self.assertEqual(len(sample),1)
-            self.assertEqual(sample[0]['type'],'audio')
-            self.assertTrue(sample[0]['data'].startswith('T2dnUw'))
+            import base64, hashlib
+            self.assertEqual(call('check_audio_playback',byte_limit=8192)['result']['structuredContent']['byte_count'],8192)
+            self.assertIn('error',call('check_audio_playback',byte_limit=999999))
+            full = bytearray()
+            while True:
+                result = call('check_audio_playback',byte_offset=len(full))['result']
+                sample = result['structuredContent']
+                self.assertNotIn('audio_base64',str(result['content']))
+                data = base64.b64decode(sample['audio_base64'],validate=True)
+                self.assertEqual(len(data),sample['byte_count'])
+                self.assertEqual(hashlib.sha256(data).hexdigest(),sample['chunk_sha256'])
+                full.extend(data)
+                if sample['part_complete']:
+                    break
+                self.assertEqual(sample['next_byte_offset'],len(full))
+            self.assertGreater(len(full),96*1024)
+            self.assertTrue(full.startswith(b'OggS'))
+            self.assertEqual(len(full),sample['part_bytes'])
+            self.assertEqual(hashlib.sha256(full).hexdigest(),sample['part_sha256'])
             self.assertIn('error',call('check_audio_playback',path='private'))
             for hidden in ('person_a__transcribe_message','person_a_on_person_b__transcribe_message'):
                 self.assertIn('error',call(hidden))

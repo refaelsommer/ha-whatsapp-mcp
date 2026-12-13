@@ -282,12 +282,9 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
         if direct or (name == paired_audio.TOOL and enrolled) or (name == paired_audio.NATIVE_TOOL and native_audio):
             value = paired_audio.execute(approvals.accounts, workers, ref, generation, args, COMMON, scope,
                                          source_verifier, session.provider, enrolled, profile['token'], direct=direct)
-            if direct and 'audio' in value:
-                from voice_audio import block
-                audio = value.pop('audio')
-                return dict(structuredContent=value, content=[
-                    dict(type='text',text=json.dumps(value)),
-                    block(audio)])
+            if direct and 'audio_base64' in value:
+                from voice_audio import response
+                return response(value)
             return dict(structuredContent=value,content=[dict(type='text',text=json.dumps(value,ensure_ascii=False))],
                         isError='error_code' in value and value.get('state')!='processing')
         if name == 'pair_owner_phone' and pairing and ref in pairing.sources:

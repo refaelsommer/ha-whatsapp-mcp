@@ -54,7 +54,7 @@ class ContextV5(unittest.TestCase):
     def test_private_scope_review(self):
         for path in (self.v4, self.v5):
             self.assertEqual(review(path, POLICY), dict(
-                chats={'owner-self': 1, 'dm': 0, 'group': 0},
+                chats={'owner-self': 1, 'dm': 0, 'group': 0, 'member': 0},
                 outside_map=0, unsupported=0, unbound=False))
             with closing(sqlite3.connect(path)) as db:
                 db.execute('PRAGMA journal_mode=WAL')
@@ -64,12 +64,17 @@ class ContextV5(unittest.TestCase):
                     db.execute("""INSERT INTO dedupe_refs VALUES ('person-a','missing','ref','t')""")
                 db.execute("UPDATE chats SET chat_scope='private-label' WHERE chat_id='private-id'")
                 self.assertEqual(review(path, POLICY), dict(
-                    chats={'owner-self': 1, 'dm': 0, 'group': 1},
+                    chats={'owner-self': 1, 'dm': 0, 'group': 1, 'member': 0},
                     outside_map=1, unsupported=0, unbound=True))
                 db.commit()
                 self.assertEqual(review(path), dict(
-                    chats={'owner-self': 1, 'dm': 0, 'group': 0},
+                    chats={'owner-self': 1, 'dm': 0, 'group': 0, 'member': 0},
                     outside_map=1, unsupported=1, unbound=True))
+                with db:
+                    db.execute("UPDATE chats SET chat_scope='member' WHERE chat_id='private-id'")
+                self.assertEqual(review(path, POLICY), dict(
+                    chats={'owner-self': 1, 'dm': 0, 'group': 0, 'member': 1},
+                    outside_map=1, unsupported=0, unbound=True))
         missing = self.root/'missing'
         with self.assertRaises(FileNotFoundError):
             review(missing)

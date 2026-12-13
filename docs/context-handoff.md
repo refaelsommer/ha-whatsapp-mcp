@@ -16,6 +16,8 @@ For targets using external verification, the Slack verification notice can wake 
 
 For a private count of existing and out-of-policy chats, follow the [source-worker review procedure](../clients/README.md#private-backup-scope-review). It reads committed metadata only and grants no permissions.
 
+The offline report counts `member` separately. Unapproved member chats remain outside the map. HA managed scopes remain limited to owner-self, dm and group.
+
 Adding a phone or chatting in a new group never expands history permissions. If the helper rejects a snapshot because a chat falls outside the current policy, it calls `context_db_failed` once with `switch_id` and the optional fixed `reason` value `scope_review`. No free text, identifiers, or chat data belong in the reason. An HA scope rejection also records this category. Read `context_db_status` for the same job to confirm `phase=failed` and `reason=scope_review`. The dashboard shows the review request and retains the last verified backup timestamp. Keep the source selected. Review scope privately before a new attempt. Never widen it automatically, silently drop rows or substitute an empty database.
 
 ## Scheduled Grok backup
@@ -117,6 +119,10 @@ The adapter generates a random 32-byte secret locally and registers SHA-256 of t
 Bind `run_controller` to a verified private control receiver. Supply an authenticated tool adapter returning decoded results (some responses use JSON in content rather than structuredContent), a fresh assignment reader using unfiltered automation_list, a provisioned HTTPS origin and local paths. Use `scope_validator` with the allowed (account, chat ID) to scope map and additional deployment-specific generation, permission, redaction and retention checks. Never take those callbacks or paths from a wake. Configure `merge_v5` with the local standby file or an explicitly verified first install. Stop on ambiguity.
 
 Pass the worker's exchange receipt through stage on the target. The [receiver adapter](../clients/context_worker.py) validates notice syntax and requires verified host metadata. Never pass a self-asserted verification flag from a message. Before native workers start, recheck context status and authenticated assignment revision and use activate to atomically select the staged file under the worker's private root. Close old SQLite connections first. Reopen and verify the selected database before enabling and acknowledging. If activation fails, keep that worker paused and report the failure. Preserve the previous file for rollback. Clean obsolete local staging directories after reconciliation. HA retains one verified backup slot and removes abandoned transfers.
+
+### External worker activation check
+
+The hosted Grok runtime reported a fixed database path while its helper only verified a staged copy. Keep reverse switching disabled until the responder, backup source and restore baseline all use the same selected database. With writers stopped, preserve the original database and WAL as a unit. Select a verified candidate through the adapter, then reopen through the actual responder path in a fresh process. Verify a synthetic marker, persistence on restart, and rollback to the prior selection on failure. Never copy a live SQLite main file over another database or acknowledge from a scratch readback. External readiness still requires a separately authenticated reader.
 
 ## Recovery
 

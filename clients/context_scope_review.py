@@ -5,15 +5,13 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from context_merge import TABLES
-
-CATEGORIES = ('owner-self', 'dm', 'group')
+from context_merge import CHAT_SCOPES, TABLES
 
 
 def review(database: Path, allowed=None):
     """Compare one committed view, including WAL, to the worker's existing map."""
     policy = dict(allowed or {})
-    counts = dict.fromkeys(CATEGORIES, 0)
+    counts = dict.fromkeys(CHAT_SCOPES, 0)
     unmatched = unsupported = 0
     uri = database.resolve(strict=True).as_uri() + '?mode=ro'
     with closing(sqlite3.connect(uri, uri=True)) as db:

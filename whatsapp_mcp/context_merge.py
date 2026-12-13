@@ -11,6 +11,7 @@ SCHEMA = Path(__file__).with_name('context_v5.sql').read_text()
 TURN_LIMIT = 100_000
 TEXT_LIMIT = 2_000
 DAYS = 365
+CHAT_SCOPES = ('owner-self', 'dm', 'group', 'member')
 TABLES = ('chats','turns','dedupe_refs','dropped_counts')
 
 
@@ -22,7 +23,7 @@ def scope_validator(allowed):
             db.execute('PRAGMA trusted_schema=OFF')
             snapshot_version(db)
             for account, chat, scope in db.execute('SELECT account, chat_id, chat_scope FROM chats'):
-                if not account or not chat or scope not in ('owner-self','dm','group','member') or policy.get((account,chat))!=scope:
+                if not account or not chat or scope not in CHAT_SCOPES or policy.get((account,chat))!=scope:
                     raise HistoryScopeError('Unapproved history scope')
             for table in TABLES[1:]:
                 if db.execute(f"""SELECT 1 FROM {table} t LEFT JOIN chats c USING(account,chat_id)

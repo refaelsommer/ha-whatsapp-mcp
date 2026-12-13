@@ -26,9 +26,18 @@ QR_POLL_SECONDS = .5
 NAME = 'pair_owner_phone'
 
 
-def schema(common):
-    return tool(NAME, 'Only for an explicit owner request in an approved chat to link their own second phone. '
-                'Begin once. The server sends the QR to SELF for larger or unverified groups and posts a receipt-based notice there. Private chats and verified two-person groups get the admin link when configured. Never forward QR images. Poll status with the same invocation '
+def schema(common, *, automatic=False):
+    purpose = ('Add a WhatsApp account to MCP by QR (הוספת חשבון וואטסאפ, להוסיף חשבון, שלח QR לסריקה). '
+               'Also handles link/connect WhatsApp, scan a pairing code, add my number, or test adding another account '
+               '(חבר את הוואטסאפ שלי, הוסף מספר, קישור מכשיר, שלח פה קוד לסריקה). '
+               'Use the intent in any language. The requester must own the phone. HA identifies it after scanning. '
+               'Questions about availability alone do not initiate pairing. '
+               if automatic else 'Link the preconfigured additional WhatsApp account owned by the requester by QR. ')
+    return tool(NAME, purpose +
+                'Only on a fresh explicit owner text request in an approved chat. Begin once. '
+                'HA delivers the QR to SELF or an admin link in a private chat or verified two-person group when configured. '
+                'For larger or unverified groups HA sends the QR to SELF and posts a receipt-based notice. '
+                'Never forward QR images. Poll status with the same invocation '
                 'until ready or expired. Finish with the returned introduction only on ready. Never retry an uncertain send.',
                 {**common, 'operation': {'type':'string','enum':['begin','status','cancel']}})
 

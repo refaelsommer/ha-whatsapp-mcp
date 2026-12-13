@@ -1,3 +1,7 @@
+## 0.0.218
+
+The pairing tool now describes adding an owner’s WhatsApp account by QR in English and Hebrew. Fixed enrollment identifies its preconfigured target requirement. Delivery and permissions stay the same.
+
 ## 0.0.217
 
 Opt-in Grok return verification can use the existing authenticated MCP connection. HA checks the transfer, pins the reported merged digest and waits for the matching selected-file acknowledgment before releasing owner traffic. Separate-reader mode remains the default.

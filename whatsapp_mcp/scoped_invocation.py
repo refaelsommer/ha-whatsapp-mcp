@@ -224,7 +224,7 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
     extra = [PARTICIPANT_TOOL, STATUS_TOOL]
     if pairing and ref == pairing.source:
         from owner_pairing import schema
-        extra.append(schema(COMMON))
+        extra.append(schema(COMMON, automatic=pairing.automatic))
 
     def call(name,args):
         history = get_history()

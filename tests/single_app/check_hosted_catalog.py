@@ -204,13 +204,15 @@ class HostedCatalog(unittest.TestCase):
         routes, profiles, approvals, library = self.policy_fixture
         name = 'person_a__pair_owner_phone'
         self.assertNotIn(name,self.schema)
-        pairing = approvals.pairing = SimpleNamespace(source='person-a',target='person-c',
+        pairing = approvals.pairing = SimpleNamespace(automatic=True,source='person-a',target='person-c',
                                                      run=Mock(return_value={'state':'waiting'}))
         catalog = configured_catalog(routes,profiles,approvals,library,workers=self.workers)
         catalog.library = library
         self.runtime = GrokRuntime(catalog)
         self.schema = {t['name']:t for t in self.runtime.list_tools()}
         self.assertIn(name,self.schema)
+        self.assertIn('Add a WhatsApp account',self.schema[name]['description'])
+        self.assertIn('שלח פה קוד לסריקה',self.schema[name]['description'])
         self.assertNotIn('person_b__pair_owner_phone',self.schema)
         start = self.start_fixture_reply()
         fields = {k:start[k] for k in ('epoch','chat_jid','message_id','executor_token')}

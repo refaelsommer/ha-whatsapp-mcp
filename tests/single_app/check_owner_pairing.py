@@ -109,6 +109,15 @@ class PairingTests(TestCase):
         self.publisher()
         return catalog
 
+    def test_automatic_account_discovery(self):
+        from owner_pairing import schema
+        automatic = schema({},automatic=True)
+        fixed = schema({})
+        self.assertEqual(automatic['inputSchema'],fixed['inputSchema'])
+        for phrase in ('Add a WhatsApp account','הוספת חשבון','QR','explicit owner','admin link'):
+            self.assertIn(phrase,automatic['description'])
+        self.assertIn('preconfigured',fixed['description'])
+
     def test_enrolled_route_from_assignment_notice(self):
         import account_inventory
         import json

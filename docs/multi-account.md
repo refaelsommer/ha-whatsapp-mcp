@@ -1,5 +1,11 @@
 # Single-app WhatsApp MCP migration
 
+## December 13, 2026 · Hosted pairing discovery
+
+- [x] Verified 0.0.217 started in backup-only mode with both phone sessions, Grok selected, three pins, the v5 slot and daily schedule intact. The Grok mailbox acknowledged the return contract. Dot confirmed its ack format remains compatible.
+- [x] Clarified automatic add-account requests in both languages for 0.0.218. Fixed-target behavior remains separate.
+- [ ] Confirm hosted recognition and one fresh approved enrollment, then verify the new SELF route. No retry of prior messages.
+
 ## December 13, 2026 · Grok return verification
 
 - [x] External worker reported generation checks and whole-file validation. Local TLS fixtures covered opted-in MCP restore, bad proofs, lost readiness response, cold selection and digest-bound acknowledgment.

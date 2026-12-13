@@ -1,4 +1,6 @@
-# Link a second owner phone from an approved chat
+# Add another owner WhatsApp account by QR
+
+**Add a WhatsApp account by QR** (הוספת חשבון וואטסאפ). In automatic enrollment, this is the same operation as linking another phone the requester owns. On a fresh explicit owner text request, use the source account’s `pair_owner_phone` after accepted start. HA delivers the QR privately or sends a protected admin link. Never replay an earlier request or forward the image. Only `ready` permits the welcome.
 
 **0.0.207.** HA checks the deadline again after authorization before sending the QR or admin link, before serving a preview and inside the enrollment transaction. It checks the persisted phone identity after stopping the temporary worker. Expiration during setup rolls back account and automation creation. Stop on expiry or identity mismatch and wait for a new owner request. An earlier delivery receipt cannot prove enrollment.
 

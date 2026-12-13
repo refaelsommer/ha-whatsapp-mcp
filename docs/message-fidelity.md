@@ -63,11 +63,13 @@ When an operation blocks an accepted request, explain the failed step, verified 
 
 ### Direct listening on Dot
 
-From 0.0.243, check the refreshed Dot connector with `check_audio_playback({})` before requesting private audio. The sample is synthetic English speech generated with eSpeak NG. Confirm the spoken details directly without reading the source or using a recognizer. If the host drops audio, stop and explain. Never switch to Whisper, a public link, another account or a generic archive read.
+From 0.0.243, check the refreshed Dot connector with `check_audio_playback({})` before requesting private audio. The sample is synthetic English speech generated with eSpeak NG. Confirm the spoken details using the model or a recognizer in Dot’s private runtime, without looking up the answer. If the host drops audio, stop and explain. Never switch to HA Whisper, a public link, another account or a generic archive read.
+
+An earlier hosted test succeeded with Dot-local Faster-Whisper 1.2.1 on CPU with int8 and one thread. For that method, pass intact audio bytes to the private runtime, decode to mono 16 kHz PCM with FFmpeg if necessary, and run recognition there. Do not copy encoded audio through a model response. Clean up temporary data on success and failure. The earlier small-file proof does not establish long-file support on a new host.
 
 Use `person_a__get_invocation_audio`, `person_b__get_invocation_audio` or `paired_phone__get_invocation_audio` with the exact invocation fields below. Omit language and offset. Supply `part=0` and follow only `next_part`. The live owner, chat, generation, lease, source, visibility and standing media checks apply on every call. Same 45-minute and 800 MiB limits. Each response includes one independently playable Ogg/Opus audio block and metadata with zero-based part, total parts and renewed lease expiry. Clips expire after five minutes idle or become unavailable on lease or access loss. No transcript cache is used.
 
-For recordings of at least five minutes HA prepares twenty parts. Where permitted one chat notice tracks parts prepared for delivery in 5% increments. It cannot measure what the model has heard. Listen in sequence, report gaps and translate as requested. A single final reply is limited to 4,096 characters. Do not claim completeness for a truncated response.
+For recordings of at least five minutes HA prepares twenty parts. Where permitted one chat notice tracks parts prepared for delivery in 5% increments. It cannot measure what the model has heard. Transcribe within Dot in sequence, report gaps and translate as requested. A single final reply is limited to 4,096 characters. Do not claim completeness for a truncated response.
 
 For either responder only poll `state=processing` after `retry_after_seconds` with unchanged arguments. A terminal `state=failed` contains `failed_stage` and `error_code`. Report the known cause once without guessing or retrying. Transport errors may lack that detail.
 

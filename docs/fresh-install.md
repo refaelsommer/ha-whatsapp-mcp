@@ -103,7 +103,7 @@ Use the live account prefix from `list_accounts({})`. Verify the designated auto
 
 ## Optional local voice transcription
 
-**Dot.** Dot uses direct listening only. Refresh the hosted connector and verify [direct owner audio](message-fidelity.md#direct-listening-on-dot) with the synthetic clip before relying on it. No Whisper service, local recognizer or archive substitute is used for Dot.
+**Dot.** Dot receives audio and transcribes inside its own runtime. Refresh the hosted connector and verify [direct owner audio](message-fidelity.md#direct-listening-on-dot) with the synthetic clip before relying on it. Dot can use its own private Faster-Whisper. Do not call HA Whisper, a third-party service or an alternate archive route.
 
 **Grok.** For local speech recognition install the multilingual HA Whisper app and check the private service. Both paths require standing media access and a fresh authorized owner invocation.
 

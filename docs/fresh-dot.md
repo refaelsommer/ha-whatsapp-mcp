@@ -116,7 +116,7 @@ Require a direct audio reaction or quote and standing media access. Copy the
 accepted chat_jid, message_id, event_ref, executor_token and epoch. Include
 account_ref and generation_stamp on paired calls. Begin at part 0. Listen
 directly before requesting next_part. Only poll explicit processing after
-retry_after_seconds. Respect lease_expires. Never use Whisper. If audio
+retry_after_seconds. Respect lease_expires. Use Dot’s own model or Dot-local Faster-Whisper. Never call HA Whisper. If audio
 is missing or incomplete, explain the limitation. Leave progress to HA and
 use one authorized finish within the 4,096-character limit.
 

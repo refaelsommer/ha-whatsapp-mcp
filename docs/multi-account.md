@@ -4,7 +4,8 @@
 
 - [x] The .242 hosted owner attempt ended with a generic tool error before any confirmed transcript. The underlying reason was unavailable.
 - [x] Added [direct audio](message-fidelity.md#direct-listening-on-dot) with per-part authorization, bounded preparation, stage diagnostics and separate Grok recognition. Generated 5- and 45-minute clips decoded to their original sample counts.
-- [ ] Verify release installation, actual hosted synthetic listening, then authorized speech and transfer edits separately.
+- [x] All four [0.0.243 release checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49154294606) passed including both packaged architectures. Supervisor reported the app started after an update requested with backup. ChatGPT confirmed the tool refresh. Dot’s active instructions and saved copy agree on allowing private Dot-local recognition and excluding HA recognition.
+- [ ] Verify actual hosted synthetic speech, then authorized speech and transfer edits separately.
 
 ## December 13, 2026 · Scoped voice transcription
 

@@ -229,17 +229,26 @@ def private_root(root):
     return root.resolve(strict=True)
 
 
-def selected_database(root, original=None):
+def _switch_record(path):
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise ValueError('Invalid selection record')
+    if not path.exists():
+        return None
+    sid = path.read_text()
+    if not re.fullmatch('[0-9a-f]{64}',sid):
+        raise ValueError('Invalid selection record')
+    return sid
+
+
+def selected_database(root, original=None, *, expected_switch=None):
     """Resolve on every open, including after restart. Never create a missing DB."""
     root = private_root(root)
     active = root/'active.sqlite'
-    marker = root/'active.switch'
-    if marker.is_symlink():
-        raise ValueError('Invalid selection record')
-    if marker.exists():
-        sid = marker.read_text()
-        if not re.fullmatch('[0-9a-f]{64}',sid):
-            raise ValueError('Invalid selection record')
+    sid = _switch_record(root/'active.switch')
+    expected = _switch_record(root/'committed.switch')
+    if sid!=expected or (expected_switch is not None and expected_switch!=sid):
+        raise ValueError('Committed selection mismatch')
+    if sid is not None:
         folder = root/sid
         path = folder/'ready.sqlite'
         if folder.is_symlink() or not active.is_symlink() or os.readlink(active)!=str(path.absolute()):
@@ -267,15 +276,16 @@ def _select(root, target, sid):
             pointer.symlink_to(target)
             os.replace(pointer,root/'active.sqlite')
         os.fsync(directory)
-        if sid is None:
-            (root/'active.switch').unlink(missing_ok=True)
-        else:
-            with marker.open('x') as out:
-                out.write(sid)
-                out.flush()
-                os.fsync(out.fileno())
-            os.replace(marker,root/'active.switch')
-        os.fsync(directory)
+        for record in ('active.switch','committed.switch'):
+            if sid is None:
+                (root/record).unlink(missing_ok=True)
+            else:
+                with marker.open('x') as out:
+                    out.write(sid)
+                    out.flush()
+                    os.fsync(out.fileno())
+                os.replace(marker,root/record)
+            os.fsync(directory)
     finally:
         os.close(directory)
         pointer.unlink(missing_ok=True)
@@ -295,11 +305,8 @@ def activate(root, sid, bot, status, assignment, *, validate_scope):
     if active.exists() and not active.is_symlink():
         raise ValueError('Active database must be a pointer')
     previous = os.readlink(active) if active.is_symlink() else None
-    marker = root/'active.switch'
-    if marker.is_symlink() or (marker.exists() and not marker.is_file()):
-        raise ValueError('Invalid selection record')
-    prior_sid = marker.read_text() if marker.exists() else None
-    if prior_sid is not None:
+    prior_sid = _switch_record(root/'committed.switch')
+    if prior_sid is not None or _switch_record(root/'active.switch') is not None:
         selected_database(root)
     if prior_sid==sid:
         return  # The stage and selection were both reverified.

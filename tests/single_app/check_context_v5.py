@@ -233,6 +233,16 @@ with sqlite3.connect(path.as_uri()+'?mode=ro',uri=True) as db:
         pointer.unlink()
         with self.assertRaises(ValueError):
             selected_database(self.root,self.v5)
+        marker = self.root/'active.switch'
+        marker.unlink()
+        with self.assertRaises(ValueError):
+            selected_database(self.root,self.v5)
+        with self.assertRaises(ValueError):
+            controller.activate(SID)
+        # A trusted host can retain the expected switch outside the entire worker root.
+        with TemporaryDirectory() as replaced, self.assertRaises(ValueError):
+            selected_database(Path(replaced),self.v5,expected_switch=SID)
+        marker.write_text(SID)
         pointer.symlink_to(self.v5)
         with self.assertRaises(ValueError):
             selected_database(self.root,self.v5)

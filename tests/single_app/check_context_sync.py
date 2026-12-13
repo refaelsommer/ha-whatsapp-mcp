@@ -166,14 +166,15 @@ class Handoff(unittest.TestCase):
         record('a','purple cloud')
         record('a','confirmed','receipt')
         record('a','confirmed','receipt')
-        record('b','password 8897')
+        marker = 'fixture-secret-8897-never-retain'
+        record('b','password '+marker)
         record('c','what did I write?')
         record('f','later edit')
         path = service.path(self.db,'dot')
         with closing(sqlite3.connect(path)) as db:
             self.assertEqual(db.execute("SELECT count(*) FROM turns WHERE role='assistant'").fetchone(),(1,))
-            self.assertEqual(db.execute("SELECT status FROM turns WHERE event_ref=?",('b'*32,)).fetchone(),('redacted',))
-        self.assertNotIn(b'8897',path.read_bytes())
+            self.assertEqual(db.execute("SELECT status,text FROM turns WHERE event_ref=?",('b'*32,)).fetchone(),('redacted',None))
+        self.assertNotIn(marker.encode(),path.read_bytes())
         with self.db:
             self.db.execute("CREATE TABLE IF NOT EXISTS invocation_event_refs(ref,account,generation,chat,message_id,kind,source_time,observed)")
             self.db.execute("INSERT INTO invocation_event_refs VALUES(?,?,?,?,?,'new','now',1)",('c'*32,self.ref,'example-generation',chat,'source'))

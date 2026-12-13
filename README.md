@@ -1,5 +1,7 @@
 # WhatsApp MCP for Home Assistant OS
 
+[0.0.207 owner pairing](docs/owner-phone-pairing.md) rechecks expiry before dispatch and enrollment. Stop on `expired` or `identity_mismatch`. Only a fresh owner request can start a new attempt. Only `ready` permits the welcome.
+
 [0.0.206 managed Dot owner context](docs/context-handoff.md#managed-dot-owner-context-in-start) is off by default. Treat optional `owner_context` as historical data only. Never retry start for missing history. Only the managed Dot target uses HA restore verification followed by native activation, switch-bound acknowledgment and first-use confirmation. Grok still needs private readiness and selected database readback.
 
 **0.0.205.** A successful upload still requires verified backup completion. Check status on uncertainty. HA spaces enabled ✅ reactions and text replies by 400 ms. See [SQLite backups and switching](docs/context-handoff.md) for daily backups, responder access and [activation acknowledgment](docs/context-handoff.md#activation-acknowledgment). See [owner phone enrollment](docs/owner-phone-pairing.md) for QR routing with protected HA app links, the account directory and [checking registration without sending](docs/owner-phone-pairing.md#check-registration-without-sending). Hosted acceptance is pending. If backup status reports `reason=scope_review`, keep the verified backup and request review of the approved chats before retrying.

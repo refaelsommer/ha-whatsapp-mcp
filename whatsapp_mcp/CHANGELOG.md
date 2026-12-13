@@ -1,3 +1,7 @@
+## 0.0.207
+
+Recheck pairing deadlines at QR dispatch, preview and enrollment. Verify the final phone identity after the staging worker exits. The optional external worker adapter now checks its committed switch record before opening a selected database. Update the separately installed worker files together.
+
 ## 0.0.206
 
 Add optional HA-managed restore verification and scoped owner history in Dot starts. Keep new Dot reservations pending until the incoming controller acknowledges that switch. Verify the external worker’s selected database and restore the previous pointer on readback failure. Context remains off by default.

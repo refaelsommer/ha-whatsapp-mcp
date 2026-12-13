@@ -33,6 +33,10 @@ def schema(common):
                 {**common, 'operation': {'type':'string','enum':['begin','status','cancel']}})
 
 
+class PairingExpired(Exception):
+    pass
+
+
 class OwnerPairing:
     def __init__(self, services, config, routes, library):
         self.library = library
@@ -260,6 +264,8 @@ class OwnerPairing:
                 authorize()
             except Exception:
                 return None
+            if time.monotonic() >= self.deadline:
+                return None
             return key if ref is None else image
 
     def run(self, endpoint, generation, chat, action, operation, authorize, *, message_id=None):
@@ -331,10 +337,11 @@ class OwnerPairing:
                     return self._end('already_linked')
                 self.expected = jid
                 self.label = paired_label(self.stage.storage,self.target) or 'WhatsApp • ' + jid.split('@')[0][-4:]
-            if paired_identity(self.stage.storage,self.target) != self.expected:
-                return self._end('identity_mismatch')
             self.preview = None
             self.stage._stop_account(self.target, PROCESS_SHUTDOWN_SECONDS)
+            # Check the final persisted identity after the staging writer exits.
+            if paired_identity(self.stage.storage,self.target) != self.expected:
+                return self._end('identity_mismatch')
             try:
                 authorize()
             except Exception:
@@ -349,6 +356,10 @@ class OwnerPairing:
                     prepared = self._profile(self.target,self.expected,row[0])
                     self.library.routes = self.library.routes | {self.target}
                 self._promote(action, generation, row[0])
+            except PairingExpired:
+                if self.automatic:
+                    self.library.routes = self.library.routes - {self.target}
+                return self._end('expired')
             except Exception:
                 if not self.accounts.generation(self.target) and self.destination.exists() and not self.staged.exists():
                     self.destination.rename(self.staged)
@@ -400,12 +411,16 @@ class OwnerPairing:
             provider.verify_send_scope(chat, message_id)
         if chat != owner and self.dashboard_url and self._one_other(endpoint,chat,owner):
             authorize()
+            if time.monotonic() >= self.deadline:
+                return self._end('expired')
             provider.send(chat, '🤖 קישור טלפון נוסף לבעל החשבון בלבד. הקוד זמין בממשק הניהול של Home Assistant לזמן קצר.\n' + self.dashboard_url, message_id)
             self.preview = (secrets.token_hex(16),qr.body,authorize)
         else:
             caption = ('🤖 קישור הטלפון הנוסף שלך לשרת WhatsApp MCP. הקישור מעניק לשרת גישה לחשבון ולהודעות. '
                        'אין להעביר את הקוד. בטלפון הנוסף בחר מכשירים מקושרים ← קישור מכשיר וסרוק כעת.')
             authorize()
+            if time.monotonic() >= self.deadline:
+                return self._end('expired')
             result = endpoint.call_tool('send_media',dict(recipient=owner,kind='image',mime_type='image/png',
                                         data=base64.b64encode(qr.body).decode('ascii'),caption=caption))
             if result.get('isError'):
@@ -445,6 +460,8 @@ class OwnerPairing:
                 dependencies=[], extensions={}, intended_enabled=True)
             self.library.save(db,self.key,dict(revision=0,definition=definition),None,
                               {self.target:generation})
+            if time.monotonic() >= self.deadline:
+                raise PairingExpired
             self.staged.rename(self.destination)
 
     def _ready(self, generation, ref, *, private):

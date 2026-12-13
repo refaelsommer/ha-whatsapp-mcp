@@ -1,5 +1,7 @@
 # Link a second owner phone from an approved chat
 
+**0.0.207.** HA checks the deadline again after authorization before sending the QR or admin link, before serving a preview and inside the enrollment transaction. It checks the persisted phone identity after stopping the temporary worker. Expiration during setup rolls back account and automation creation. Stop on expiry or identity mismatch and wait for a new owner request. An earlier delivery receipt cannot prove enrollment.
+
 Version 0.0.200 adds opt-in enrollment for one privately provisioned second phone. The source account owner must control both phones. Linking a device allows the server to access the linked account and its messages. Keep the QR private. Never forward it, store it in prompts, copy it into logs, or scan one from an unexpected request. Review Linked devices on the phone and unlink any unexpected device, including after an interrupted setup.
 
 ## Automatic enrollment

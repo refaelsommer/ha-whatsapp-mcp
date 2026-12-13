@@ -171,7 +171,10 @@ class PairingTests(TestCase):
         self.assertNotIn(self.chat,profile['policy'])
         self.assertNotEqual(profile['token'],self.live.profiles[self.source]['token'])
         self.p.sessions.health.return_value = 'Logged in'
-        self.assertEqual(self.request('status')['display_name'],'New phone')
+        welcome = self.request('status')
+        self.assertEqual(welcome['display_name'],'New phone')
+        for value in ('New phone', *DEFAULT_NAMES):
+            self.assertIn(value,welcome['introduction'])
         self.assertEqual(self.request('status')['state'],'ready')
         self.automatic()
         self.assertEqual(self.p.managed,{self.target:self.phone})
@@ -216,6 +219,43 @@ class PairingTests(TestCase):
         self.assertEqual(self.accounts.list(),[(self.source,'Owner')])
         self.assertIsNone(self.accounts.reserved_pairing_slot)
         self.assertEqual(self.accounts.add('Other','other'),self.target)
+
+    def test_final_identity_changes_at_worker_shutdown(self):
+        self.automatic()
+        self.request('begin')
+        stop = self.p.stage._stop_account
+        def switched(*args):
+            stop(*args)
+            self.phone = '123456789@s.whatsapp.net'
+        with patch.object(self.p.stage,'_stop_account',side_effect=switched):
+            self.assertEqual(self.request('status')['state'],'identity_mismatch')
+        self.assertEqual(self.accounts.list(),[(self.source,'Owner')])
+        self.assertIsNone(self.accounts.reserved_pairing_slot)
+
+    def test_expired_during_database_promotion(self):
+        self.automatic()
+        self.request('begin')
+        save = self.p.library.save
+        def delayed_save(*args):
+            save(*args)
+            self.p.deadline = 0
+        with patch.object(self.p.library,'save',side_effect=delayed_save):
+            self.assertEqual(self.request('status')['state'],'expired')
+        self.assertEqual(self.accounts.list(),[(self.source,'Owner')])
+        self.assertIsNone(self.accounts.reserved_pairing_slot)
+        self.assertNotIn(self.target,self.p.library.routes)
+        self.assertFalse(self.p.destination.exists())
+        self.assertFalse(self.p.staged.exists())
+
+    def test_expired_during_qr_authorization(self):
+        self.automatic()
+        def delayed_check():
+            if self.p.pending:
+                self.p.deadline = 0
+        self.authorize.side_effect = delayed_check
+        self.assertEqual(self.request('begin')['state'],'expired')
+        self.endpoint.call_tool.assert_not_called()
+        self.assertIsNone(self.accounts.reserved_pairing_slot)
 
     def test_auto_expired(self):
         self.automatic()

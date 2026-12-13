@@ -1,5 +1,9 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · Pairing and restored selection checks
+
+Synthetic tests passed for expiration during authorization and enrollment, identity change at shutdown, both welcome names, and missing active selector files after commit. The external worker needs its own deployment. Verify the hosted runtime and owner scan separately. No live QR or switch was used for these tests.
+
 ## December 13, 2026 · External database selection
 
 - [x] Share selection for the external backup and restore paths. Verify fresh-process SQLite reopening, reject missing and redirected pointers, and check rollback with synthetic data.

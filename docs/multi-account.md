@@ -1,5 +1,9 @@
 # Single-app WhatsApp MCP migration
 
+## December 13, 2026 · Pairing and restored selection checks
+
+Synthetic tests passed for expiration during authorization and enrollment, identity change at shutdown, both welcome names, and missing active selector files after commit. The external worker needs its own deployment. Verify the hosted runtime and owner scan separately. No live QR or switch was used for these tests.
+
 ## December 13, 2026 · 0.0.206 managed Dot verification
 
 HA verifies the staged owner database before committing the assignment. Managed Dot then verifies routes and native activation and acknowledges the same switch. The first accepted owner start confirms actual access. Synthetic tests cover cancellation, damaged staging, matched evidence, bounded owner recall and external pointer rollback. Hosted discovery now includes paired routing, switch-aware acknowledgment and schema v5 completion. Live history scope, external worker provisioning, controller adoption, backup timing and a real two-way trial remain pending. [CI](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49075527933) passed on the worker and both package architectures. Supervisor reported 0.0.206 started. Dashboard readback showed two logged-in accounts and the tunnel running. The authenticated assignment still selected Grok at revision 6 with three pins. Context service remains unconfigured. No live activation, data transfer or QR trial was performed.

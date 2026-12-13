@@ -11,6 +11,8 @@ Release 0.0.208 preserves retained history at merge and adds all-linked scope, v
 
 - [x] Synthetic local TLS test of external Grok → HA-managed Dot → external Grok and a subsequent standalone backup. Preserve the prior message and the new question and receipt-confirmed reply. Reject an empty replacement volume when the external host supplies the committed selection.
 - [x] Hosted Dot reported exact responder revision 40 and assignment listener revision 3 after 0.0.207. Pairing and managed history guidance remain inactive.
+- [x] External worker reported synthetic selector and rollback tests for the staged pre-0.0.208 adapter. A separate [CI run](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49078935843) verified the offline scope review accepts both a fixed map and the linked-chat predicate. No live database is included in the runtime backup.
+- [ ] Verify the external worker preserves older rows through import **and the next write** and pages through earlier owner turns. The previously reviewed worker applies age and count pruning independently of HA. Confirm its private reader and independently stored switch marker before reverse activation.
 - [ ] Verify hosted worker adoption, independently stored selection and real approved backup. No live history access is implied by these checks.
 
 ## December 13, 2026 · Pairing and restored selection checks

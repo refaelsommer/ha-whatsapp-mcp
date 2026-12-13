@@ -3,6 +3,7 @@
 ## December 13, 2026 · Incoming responder activation
 
 - [x] Reproduced an early reservation on return to Grok. The 0.0.216 regression fixture holds wake and reservation until switch-bound acknowledgment and verifies that the same fresh request then wakes and reserves once.
+- [x] [0.0.216](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49084352978) passed the worker and both package checks. After startup, HA reported both phones logged in, tunnel running, original verified slot and schedule retained, assignment and pins unchanged. No live handover exercised.
 - [ ] Verify hosted handover only after shared-connection authorization and external responder readiness. Preserve the existing active responder and pins until the owner tests.
 
 ## December 13, 2026 · Pairing preview freshness

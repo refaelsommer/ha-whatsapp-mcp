@@ -1,3 +1,7 @@
+## 0.0.205
+
+Recheck uploaded SQLite bytes before accepting backup completion. A missing, replaced or corrupt upload leaves the previous verified slot intact. Cancellation remains available during readback.
+
 ## 0.0.204
 
 Accept a protected HTTPS Home Assistant app link for owner pairing. Continue rejecting credential-bearing URLs, queries and fragments. The 400 ms reaction delay is unchanged.

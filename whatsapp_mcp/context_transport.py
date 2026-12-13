@@ -5,13 +5,39 @@ import os
 import re
 import secrets
 import sqlite3
+import stat
 
+from backup_files import open_regular_backup, stream_digest, sync_directory
 from context_handoff import BLOCK, LIMIT, HistoryScopeError
 from context_repository import current, stop
 from runtime_config import CONTEXT_IO_TIMEOUT_SECONDS, CONTEXT_PROGRESS_BYTES
 
 
+def file_stamp(info):
+    return info.st_dev,info.st_ino,info.st_size,info.st_mtime_ns,info.st_ctime_ns
+
+
 class ContextTransport:
+    def upload_stamp(self, sid):
+        """Identify the exact regular file checked before committing the slot."""
+        try:
+            info = (self.sync.root / sid).lstat()
+        except OSError:
+            return None
+        if stat.S_ISREG(info.st_mode):
+            return file_stamp(info)
+
+    def verify_upload(self, snapshot):
+        """Rehash outside the registry write lock so cancellation stays responsive."""
+        sid = snapshot['sid']
+        try:
+            with open_regular_backup(self.sync.root / sid) as stream:
+                info = os.fstat(stream.fileno())
+                if info.st_size==snapshot['bytes'] and stream_digest(stream)==snapshot['digest']:
+                    return file_stamp(info)
+        except (OSError,ValueError):
+            return None
+
     def __init__(self, sync, verify_snapshot, ticket_pattern, scope_review):
         self.sync = sync
         self.verify_snapshot = verify_snapshot
@@ -89,11 +115,7 @@ class ContextTransport:
             version = self.verify_snapshot(path)
             if self.sync.service:
                 self.sync.service.validate(path)
-            directory = os.open(self.sync.root,os.O_RDONLY)
-            try:
-                os.fsync(directory)
-            finally:
-                os.close(directory)
+            sync_directory(self.sync.root)
         with db:
             db.execute('BEGIN IMMEDIATE')
             self.sync.check(db,sid)

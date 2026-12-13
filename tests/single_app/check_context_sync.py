@@ -619,6 +619,42 @@ class Handoff(unittest.TestCase):
         self.assertTrue((self.sync.root/result['switch_id']).is_file())
         self.assertEqual(live,self.result_snapshot(self.grok))
 
+    def test_damaged_upload_before_completion_preserves_last_good(self):
+        self.service(managed=())
+        self.upload()
+        cancel(self.accounts,self.sid)
+        saved = self.db.execute('SELECT * FROM context_slot').fetchone()
+        good = self.sync.root/self.sid
+        for key in ('a','b'):
+            result = self.grok.call_tool('context_db_backup_start',dict(request_id=key*64))
+            self.sid = result['structuredContent']['switch_id']
+            self.request(self.call(self.grok,'transfer'),self.data)
+            path = self.sync.root/self.sid
+            if key=='a':
+                path.unlink()
+            else:
+                path.write_bytes(self.data[:-1]+bytes([self.data[-1]^1]))
+            proof = dict(self.proof,switch_id=self.sid)
+            self.assertEqual(self.call(self.grok,'backup_complete',**proof)['phase'],'failed')
+            self.sync.tick({})
+            self.assertEqual(self.db.execute('SELECT * FROM context_slot').fetchone(),saved)
+            self.assertEqual(good.read_bytes(),self.data)
+            self.assertEqual(settings(self.accounts)[0],'grok')
+
+    def test_cancel_during_backup_readback(self):
+        self.request(self.call(self.grok,'transfer'),self.data)
+        verify = self.sync.transport.verify_upload
+        def interrupt(snapshot):
+            stamp = verify(snapshot)
+            cancel(self.accounts,self.sid)
+            return stamp
+        with patch.object(self.sync.transport,'verify_upload',side_effect=interrupt):
+            with self.assertRaisesRegex(ValueError,'Inactive context transfer'):
+                self.call(self.grok,'backup_complete',**self.proof)
+        self.assertEqual(current(self.db)['phase'],'cancelled')
+        self.assertIsNone(self.db.execute('SELECT sid FROM context_slot').fetchone())
+        self.assertEqual(settings(self.accounts)[0],'grok')
+
     def test_bad_layout_preserves_verified_slot(self):
         self.service()
         self.upload()

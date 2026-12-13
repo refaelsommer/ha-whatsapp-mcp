@@ -167,6 +167,15 @@ class Sync:
                 return dict(**({'reason':'scope_review'} if s['reason']==SCOPE_REVIEW else {}),
                             switch_id=s['sid'],phase=s['phase'],source=s['source'],target=s['target'],expires=s['deadline'],
                             schema_version=s['schema_version'],source_revision=revision,transferred=transferred==1,bytes=s['bytes'],sha256=s['digest'])
+        if name=='context_db_backup_complete':
+            with closing(self.accounts.connect()) as db:
+                db.execute('BEGIN')
+                snapshot = self.check(db,args['switch_id'],caller.get())
+                if snapshot['phase']!='backup':
+                    raise ValueError('Wrong context phase')
+                if db.execute('SELECT transferred FROM context_switch').fetchone()[0]!=1:
+                    raise ValueError('Transfer incomplete')
+            stamp = self.transport.verify_upload(snapshot)
         with closing(self.accounts.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
             s = self.check(db,args['switch_id'],caller.get())
@@ -196,6 +205,8 @@ class Sync:
             elif db.execute('SELECT transferred FROM context_switch').fetchone()[0] != 1:
                 raise ValueError('Transfer incomplete')
             elif (args['sha256'],args['bytes'],args['schema_version']) != (s['digest'],s['bytes'],s['schema_version']):
+                stop(db,'Checksum mismatch')
+            elif phase=='backup' and (not stamp or stamp!=self.transport.upload_stamp(sid)):
                 stop(db,'Checksum mismatch')
             else:
                 if self.service:

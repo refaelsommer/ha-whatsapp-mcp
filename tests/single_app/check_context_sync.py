@@ -480,6 +480,10 @@ class Handoff(unittest.TestCase):
             self.assertEqual(snapshot['context_binding']['switch_id'], self.sid)
             status = self.call(incoming, 'status')
             self.assertEqual(status['phase'], 'complete')
+            # HA stages locally. The external HTTP completion bit stays clear even at ACK.
+            self.assertEqual(status['verification'], 'ha_managed')
+            self.assertIs(status['transferred'], False)
+            self.assertRegex(status['staged_sha256'], r'^[0-9a-f]{64}$')
             self.assertEqual({key: status[key] for key in job}, job)
             if stale is None:
                 stale = dict(revision=snapshot['revision'], switch_id=self.sid)

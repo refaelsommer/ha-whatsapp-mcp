@@ -6,6 +6,8 @@ From 0.0.228, owner starts can include `owner_context.has_earlier_rows` and `his
 
 For every new operator-confirmed managed handoff, read a fresh authenticated assignment and the completed status for its pending switch ID. Require the authenticated notice revision and current assignment revision to equal `pending_context_activation.source_revision + 1`. Never hardcode the revision from an earlier trial or increment a cached last successful revision. Cancellation and other assignment changes advance the revision too.
 
+For `verification=ha_managed`, HA stages the database directly. The `transferred` field tracks external HTTP transport only and may be false at completion. Never use this flag as a managed activation requirement or as proof of readiness. External HTTP completion checks still apply to external workers.
+
 Verify the exact source, destination, effective caller, pending managed binding, digests, approved generations, routes, pins and native readbacks. Recheck the same switch and revision immediately before the incoming controller acknowledges once with `{revision,switch_id}`. A late notice for a cancelled switch must never acknowledge its replacement. A repeated notice after success needs no new acknowledgment. On uncertainty reconcile the same job. A missing or stale binding is never a reason to use a revision-only acknowledgment. Keep the listener enabled while its responder is paused.
 
 ## Confirming a switch

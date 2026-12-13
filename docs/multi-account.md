@@ -1,5 +1,10 @@
 # Single-app WhatsApp MCP migration
 
+## December 13, 2026 · Enrolled owner replies
+
+- [x] Verified [MCP reply scope](owner-phone-pairing.md#replies-on-an-enrolled-phone) with synthetic SELF, new DM and group routes, edits, reaction targets, quotes and revoked Write. Personal data stays out of the tests.
+- [ ] Confirm production rollout, hosted responder alignment and a fresh approved same-chat receipt separately.
+
 ## December 13, 2026 · Stream size and read failures
 
 - [x] Installed 0.0.240 after [packaged and worker checks](https://github.com/refaelsommer/ha-whatsapp-mcp/actions/runs/49137392005) and 371 passing local tests. Confirmed active assignment and managed selection after startup.

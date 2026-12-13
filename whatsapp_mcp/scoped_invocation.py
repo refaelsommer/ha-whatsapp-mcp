@@ -136,6 +136,23 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             # A delivered reply must never be retried due to a history write failure.
             print('Context recording unavailable',flush=True)
 
+    write_bindings = getattr(approvals, 'write_bindings', {}).get(ref, {})
+
+    def paired_reply_scope(chat):
+        owner = getattr(pairing, 'managed', {}).get(ref)
+        if not owner:
+            return None
+        if scope.get(chat, {}).get('automation') != 'owner-phone-' + ref:
+            raise ValueError('Invocation outside approved route')
+        if chat == owner:
+            return 'self'
+        from chat_permissions import require_invocation_write
+        binding = write_bindings.get(chat)
+        if not binding or binding[:2] != (ref, generation):
+            raise ValueError('Shared Write permission required')
+        require_invocation_write(approvals.accounts, binding, chat)
+        return 'approved_chat'
+
     def source_verifier(chat, mid, event_ref=None, *, owner_context=False):
         with closing(approvals.accounts.connect()) as db:
             event = db.execute("SELECT kind,source_time,unixepoch(source_time),accounts.name FROM invocation_sources "
@@ -162,13 +179,11 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             managed_source = (history and owner_context and (caller.get() in history.managed
                               or (caller.get()=='grok' and getattr(history,'managed_return',False)))
                               and (ref,chat) in history.scopes)
-            # A paired SELF route can answer its current owner request even
-            # when this phone is outside the managed history policy.
-            paired_self = (owner_context and event_ref and event[0] in ('new','edit','reaction')
-                           and getattr(pairing,'managed',{}).get(ref)==chat
-                           and scope.get(chat,{}).get('automation')=='owner-phone-'+ref)
-            include_quote = include_verified_source.get() or paired_self
-            if include_verified_source.get() or managed_source or (paired_self and event[0]!='reaction'):
+            # The verified current request is independent of retained history.
+            paired_request = (owner_context and event_ref and event[0] in ('new','edit','reaction')
+                              and paired_reply_scope(chat))
+            include_quote = include_verified_source.get() or paired_request
+            if include_verified_source.get() or managed_source or (paired_request and event[0]!='reaction'):
                 request['include_source_text'] = True
                 if chat.endswith('@g.us'):
                     from chat_permissions import account_role
@@ -177,7 +192,10 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
             verified = archive_query(request)
             if owner_context and verified.get('verified'):
                 verified['owner_name'] = event[3]
-                if paired_self or (event_ref and 'source_text' in verified):
+                if paired_request:
+                    from account_inventory import stamp as generation_stamp
+                    verified.update(owner_reply_scope=paired_request, generation_stamp=generation_stamp(ref, generation))
+                if paired_request or (event_ref and 'source_text' in verified):
                     verified['trigger_kind'] = event[0]
             target_required = event[0]=='reaction' and managed_source
             if owner_context and (include_quote or target_required) and verified.get('verified') and not response.get('isError'):

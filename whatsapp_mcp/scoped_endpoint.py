@@ -44,13 +44,8 @@ def configured_catalog(routes, profiles=None, approvals=None, library=None, sign
                     field = {'send_message':'recipient','check_text_send':'canonical_jid'}.get(name,'chat_jid')
                     target = args.get(field)
                     if isinstance(target,str) and target in bindings:
-                        from chat_permissions import account_role, state
-                        from contextlib import closing
-                        with closing(approvals.accounts.connect()) as db:
-                            binding = bindings[target]
-                            if (approvals.accounts.generation(e.ref)!=binding[1] or e.ref in approvals.accounts.deleting()
-                                    or (account_role(db,*binding[:2])!='write' and state(db,binding,'write')!='approved')):
-                                raise ValueError('Shared Write permission required')
+                        from chat_permissions import require_invocation_write
+                        require_invocation_write(approvals.accounts, bindings[target], target)
                 if name == 'check_text_send':
                     guard(approvals.accounts,e.ref,'send_message',{'recipient':args.get('canonical_jid')})
                 guard(approvals.accounts,e.ref,name,args)

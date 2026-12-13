@@ -43,8 +43,6 @@ def bind(endpoint, profile, approvals, workers=None):
     with closing(accounts.connect()) as db, db:
         read_requests.tables(db)
         legacy_permissions.initialize(db)
-        db.execute('CREATE TABLE IF NOT EXISTS named_aliases '
-                   '(account TEXT,generation TEXT,alias TEXT,jid TEXT,PRIMARY KEY(account,generation,alias))')
 
     def archive(args):
         try:

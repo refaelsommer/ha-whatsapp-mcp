@@ -161,6 +161,18 @@ def decide(accounts, key, action):
             raise ValueError('Request unavailable')
 
 
+def require_invocation_write(accounts, binding, chat):
+    """A worker route is a snapshot. Recheck the exact alias and live grant."""
+    ref, generation, alias = binding
+    with closing(accounts.connect()) as db:
+        db.execute('BEGIN')
+        if (not account_is_current(db, ref, generation)
+                or not db.execute('SELECT 1 FROM named_aliases WHERE account=? AND generation=? AND alias=? AND jid=?',
+                                  (*binding, chat)).fetchone()
+                or (account_role(db, ref, generation) != 'write' and state(db, binding, 'write') != 'approved')):
+            raise ValueError('Shared Write permission required')
+
+
 def invocation_write_bindings(accounts, ref, profile):
     """Snapshot approved Write aliases eligible for the account's existing responder."""
     import hmac

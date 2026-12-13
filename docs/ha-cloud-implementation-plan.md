@@ -1,5 +1,10 @@
 # Goal and implementation plan — Person A and Person B
 
+## December 13, 2026 · Enrolled owner replies
+
+- [x] Verified [MCP reply scope](owner-phone-pairing.md#replies-on-an-enrolled-phone) with synthetic SELF, new DM and group routes, edits, reaction targets, quotes and revoked Write. Personal data stays out of the tests.
+- [ ] Confirm production rollout, hosted responder alignment and a fresh approved same-chat receipt separately.
+
 ## December 13, 2026 · Video transport and responder diagnostics
 
 - [x] Verified [800 MiB video transport and read failure reporting](multi-account.md#december-13-2026--stream-size-and-read-failures) with synthetic media. Preserve the smaller inline output and the same chat permissions.

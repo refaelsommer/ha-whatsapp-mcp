@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+From 0.0.241 an enrolled owner can also invoke the responder in a DM or group with dashboard Write permission. MCP verifies the exact reply chat for each request. History, member and QR permissions remain separate.
+
 **History for new phones** · In 0.0.238, administrators using HA for both bots can [opt in to automatic history enrollment](../docs/context-handoff.md#automatic-history-for-linked-accounts). Keep the existing managed account list. Paired phones use their own self-chat only. Earlier WhatsApp messages are never imported by this setting.
 
 **Paired SELF replies** · Version 0.0.237 includes the verified reaction target and available direct quote. [Reply checks](../docs/owner-phone-pairing.md#replies-on-an-enrolled-phone)

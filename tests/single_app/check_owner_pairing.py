@@ -143,6 +143,7 @@ class PairingTests(TestCase):
         snapshot = json.loads(catalog.call_tool('automation_list',{})['content'][0]['text'])['assignment_snapshot']
         entry, = snapshot['accounts']
         self.assertEqual(entry['account_ref'],self.target)
+        self.assertEqual(entry['owner_reply_policy'],'self_or_verified_write')
         self.assertEqual(entry['invocation_names'],list(DEFAULT_NAMES))
         args = dict(account_ref=self.target,generation_stamp=entry['generation_stamp'],
                     assignment_revision=snapshot['revision'])
@@ -177,6 +178,15 @@ class PairingTests(TestCase):
         self.endpoint.call_tool.assert_not_called()
 
     def test_dot_paired_start_without_history(self):
+        self.exercise_owner_reply(self.phone)
+
+    def test_enrolled_write_dm(self):
+        self.exercise_owner_reply('100000003@s.whatsapp.net')
+
+    def test_enrolled_write_group(self):
+        self.exercise_owner_reply('100000000001@g.us')
+
+    def exercise_owner_reply(self,chat):
         import chat_permissions
         chat_permissions.initialize(self.accounts)
         import sqlite3
@@ -191,10 +201,18 @@ class PairingTests(TestCase):
         catalog = self.activate()
         generation = self.accounts.generation(self.target)
         binding = dict(account_ref=self.target,generation_stamp=stamp(self.target,generation))
+        if chat != self.phone:
+            from scoped_endpoint import configured_catalog
+            from run import replace_routes
+            profile = self.live.profiles[self.target]
+            def role(value):
+                chat_permissions.set_account_role(self.accounts,self.target,generation,value)
+            role('write')
         sock = Mock()
         receiver = InvocationSourceSocket(sock,self.accounts,self.target,generation)
         archive = sqlite3.connect(':memory:',check_same_thread=False)
         self.addCleanup(archive.close)
+        archive.execute('CREATE TABLE chats(jid,name)')
         archive.execute('CREATE TABLE messages(seq,chat_jid,message_id,text,timestamp,edited_at,deleted,expires_at,from_me,sender_jid,forwarded)')
         sent = []
         def native(method, params):
@@ -202,15 +220,15 @@ class PairingTests(TestCase):
             if params['name']=='message_context':
                 self.assertEqual((args['before'],args['after']),(0,0))
                 if args['message_id']=='original':
-                    row = dict(id='original',chat_jid=self.phone,text='Original question',from_me=True)
+                    row = dict(id='original',chat_jid=chat,text='Original question',from_me=True)
                 else:
-                    row = dict(id=mid,chat_jid=self.phone,text=text,from_me=True,reply_to='original')
-                return dict(structuredContent=dict(chat_jid=self.phone,target_index=0,messages=[row]))
+                    row = dict(id=mid,chat_jid=chat,text=text,from_me=True,reply_to='original')
+                return dict(structuredContent=dict(chat_jid=chat,target_index=0,messages=[row]))
             if params['name']=='send_message':
                 sent.append(args)
-                return dict(structuredContent=dict(id='reply',chat_jid=self.phone,from_me=True))
+                return dict(structuredContent=dict(id='reply',chat_jid=chat,from_me=True))
             if params['name']=='check_text_send':
-                return dict(structuredContent=dict(jid=self.phone,reply_chat_jid=self.phone,
+                return dict(structuredContent=dict(jid=chat,reply_chat_jid=chat,
                     reply_id=args['reply_to'],allow_send=True,recipient_allowed=True))
             return dict(structuredContent={})
         self.enterContext(patch('scoped_client.NativeScopedClient.request',side_effect=native))
@@ -222,16 +240,38 @@ class PairingTests(TestCase):
             stamp_utc = now.strftime('%Y-%m-%dT%H:%M:%SZ')
             seconds = int(now.timestamp())
             archive.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,0,0,1,NULL,0)',
-                            (index,self.phone,mid,text,seconds,seconds if kind=='edit' else 0))
-            sock.recv.return_value = f'SOURCE1 {kind} {stamp_utc} {mid} {self.phone}'.encode()
+                            (index,chat,mid,text,seconds,seconds if kind=='edit' else 0))
+            sock.recv.return_value = f'SOURCE1 {kind} {stamp_utc} {mid} {chat}'.encode()
             receiver.recv(256)
-            batch = [('INVOKE:'+self.phone).encode()]
+            batch = [('INVOKE:'+chat).encode()]
             event = receiver.reference_for(batch)
             receiver.delivery_result(batch,False)
             args = dict(binding,event_ref=event,epoch=0,language='he')
+            if chat != self.phone:
+                if index == 0:
+                    # First encounter creates an exact alias and waits for the policy reload.
+                    queued = catalog.call_tool('paired_phone__invocation_start',args)['structuredContent']
+                    self.assertEqual(queued['operations']['write'],'approved')
+                    self.assertNotIn('source_text',queued)
+                    role('read')
+                    self.assertFalse(chat_permissions.invocation_write_bindings(self.accounts,self.target,profile))
+                    role('write')
+                    approvals = self.live.approvals
+                    approvals.write_bindings[self.target] = chat_permissions.invocation_write_bindings(self.accounts,self.target,profile)
+                    route = next(r for r in self.p.routes if r['ref']==self.target)
+                    rebuilt = configured_catalog([route],self.live.profiles,approvals,self.p.library,self.lists,{},self.live)
+                    replace_routes(catalog,rebuilt,self.target)
+                role('individual')
+                denied = catalog.call_tool('paired_phone__invocation_start',args)
+                self.assertTrue(denied['isError'])
+                self.assertNotIn('source_text',denied['structuredContent'])
+                role('write')
             start = catalog.call_tool('paired_phone__invocation_start',args)['structuredContent']
             self.assertEqual(start['state'],'preparing')
             self.assertEqual(start.get('trigger_kind'),kind)
+            self.assertEqual(start['generation_stamp'],binding['generation_stamp'])
+            self.assertEqual(start['chat_jid'],chat)
+            self.assertEqual(start['owner_reply_scope'],'self' if chat==self.phone else 'approved_chat')
             if kind=='reaction':
                 self.assertNotIn('source_text',start)
                 self.assertEqual(start['target_message']['text'],text)
@@ -244,6 +284,18 @@ class PairingTests(TestCase):
             args = dict(binding,operation='add',kind='name',value='רובי',
                         **{k:fields[k] for k in ('epoch','chat_jid','message_id','executor_token')})
             tool = 'paired_phone__manage_invocation_trigger'
+            if chat != self.phone:
+                with self.assertRaisesRegex(ValueError,'Paired owner SELF required'):
+                    catalog.call_tool(tool,args)
+                finish = dict(binding,**fields,text='Answer',release_lease=True)
+                role('read')
+                self.assertTrue(catalog.call_tool('paired_phone__invocation_finish',finish)['isError'])
+                self.assertEqual(len(sent),index)
+                role('write')
+                result = catalog.call_tool('paired_phone__invocation_finish',finish)['structuredContent']
+                self.assertEqual(result['receipt'],'reply')
+                self.assertEqual(sent[-1]['recipient'],chat)
+                continue
             if kind=='new':
                 approved = catalog.call_tool(tool,args)['structuredContent']
                 self.assertEqual(approved['status'],'approved')

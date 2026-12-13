@@ -1,3 +1,7 @@
+## 0.0.241
+
+- Return MCP’s verified owner reply scope and current request on paired phones in approved private chats and groups. Recheck Write on delivery. Preserve SELF pairing and history restrictions.
+
 ## 0.0.240
 
 - Give responders explicit failure reporting guidance on blocked reads, including known attachment limits and uncertain source failures.

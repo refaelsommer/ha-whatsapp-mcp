@@ -42,6 +42,8 @@ def _metadata(db, services, catalog, ref, generation, name):
                 account_role=account_role(db,ref,generation))
     if ref in getattr(catalog,'paired_phones',{}):
         data['stable_tool_prefix'] = 'paired_phone__'
+        # The base enrollment and its history ceiling stay separate from live Write.
+        data['owner_reply_policy'] = 'self_or_verified_write'
     return json.dumps(data,sort_keys=True,ensure_ascii=False)
 
 
@@ -126,7 +128,11 @@ def paired_tools(*, enrollment=False, triggers=False):
     for template in templates:
         entry = deepcopy(template)
         entry['name'] = 'paired_phone__'+entry['name']
-        entry['description'] = ('For an automatically enrolled SELF route only. Use account_ref and generation_stamp '
+        purpose = ('For enrolled owner replies only. A fresh accepted event_ref start returns '
+                   'owner_reply_scope self or approved_chat. Reply only to that exact chat. '
+                   if template['name'] in INVOCATION_TOOLS or template['name']=='invocation_finish_status'
+                   else 'For an automatically enrolled SELF route only. ')
+        entry['description'] = (purpose + 'Use account_ref and generation_stamp '
                                 'from the current assignment snapshot. '+entry['description'])
         schema = entry['inputSchema']
         schema['properties'].update(account_ref=dict(type='string',pattern='^person-[a-j]$'),

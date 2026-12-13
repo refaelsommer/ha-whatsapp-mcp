@@ -12,6 +12,8 @@ STANDING_BUDGET_SECONDS = 24 * 60 * 60
 
 
 def tables(db):
+    db.execute('CREATE TABLE IF NOT EXISTS named_aliases '
+               '(account TEXT,generation TEXT,alias TEXT,jid TEXT,PRIMARY KEY(account,generation,alias))')
     db.execute('''CREATE TABLE IF NOT EXISTS named_read_requests (
         id TEXT PRIMARY KEY, account TEXT, generation TEXT, alias TEXT, label TEXT,
         since INTEGER, until INTEGER, expires INTEGER, quota INTEGER, remaining INTEGER,

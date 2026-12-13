@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+[Account invitations](account-invitations.md) are an optional Dot consent flow for verified owners of linked phones. Public links never grant enrollment or carry device codes. Grok support is deferred.
+
 **Start here** — [New Dot setup, portable tasks and feature checks](fresh-dot.md). For a new server, [install and configure HA](fresh-install.md) first. Use the current templates for event-reference handling and managed activation. Dated pilots, marker-only lookup and sample grants describe prior deployments.
 
 From 0.0.228, owner starts can include `owner_context.has_earlier_rows` and `history_hint`. Before claiming an earlier reply is missing, page same-lease `context_db_search` without a query to the requested time. The five recent rows alone cannot establish absence. The HA `history_page` trace shows filtering, continuation and availability of another page without logging the content.

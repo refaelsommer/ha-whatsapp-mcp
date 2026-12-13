@@ -22,6 +22,7 @@ schema:
   scheduled_calendar_actions: password?
   invocation_approval_records: password?
   owner_phone_pairing: password?
+  account_invitation_origin: str?
   context_service: password?
   worker_cloud_policies: password?
   reserve_existing_accounts: bool

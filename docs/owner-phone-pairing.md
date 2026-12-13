@@ -1,5 +1,7 @@
 # Add another owner WhatsApp account by QR
 
+[Account invitations](account-invitations.md) are an optional Dot consent flow for verified owners of linked phones. Public links never grant enrollment or carry device codes. Grok support is deferred.
+
 **Add a WhatsApp account by QR** (הוספת חשבון וואטסאפ). In automatic enrollment, this is the same operation as linking another phone the requester owns. On a fresh explicit owner text request, use the source account’s `pair_owner_phone` after accepted start. HA delivers the QR privately or sends a protected admin link. Never replay an earlier request or forward the image. Only `ready` permits the welcome.
 
 **0.0.207.** HA checks the deadline again after authorization before sending the QR or admin link, before serving a preview and inside the enrollment transaction. It checks the persisted phone identity after stopping the temporary worker. Expiration during setup rolls back account and automation creation. Stop on expiry or identity mismatch and wait for a new owner request. An earlier delivery receipt cannot prove enrollment.
@@ -38,6 +40,10 @@ A connector may need an initial tool refresh to discover these stable routes. On
 After enrollment or a switch, the effective responder can call `paired_phone__route_check` using three required values from the same unfiltered `automation_list({}).assignment_snapshot`. Pass `account_ref` and `generation_stamp` from the paired entry plus `assignment_revision` from the snapshot's integer `revision`. Use no extra fields. Treat the stamp as opaque.
 
 A successful result echoes those inputs with `status=registered` and `scope=self_only`. HA checks the committed phone generation, active assignment and all three registered invocation tools. This read does not contact the worker, claim a lease, send anything, or prove current connectivity. A transient restart can preserve the directory. On mismatch refresh the directory and stop if the current route is missing or inconsistent. Never substitute another prefix. Test delivery separately with an owner-requested fresh SELF invocation.
+
+### Private pairing language
+
+The candidate uses the verified owner text language with the accepted start language as fallback. HA preserves it for the notice, caption and introduction. Changing language on the authenticated preview keeps the private pairing deadline and leaves the dashboard preference unchanged. Pairing still requires fresh owner text. Reactions can request a separate consent message only.
 
 ### Where the QR is shown
 

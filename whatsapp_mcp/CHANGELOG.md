@@ -1,3 +1,8 @@
+## Unreleased
+
+- Add optional bilingual Dot consent invitations for each eligible account owner with a dedicated listener and admin revocation. No device login on the public page.
+- Localize private owner pairing messages and preview. Avoid loading account list scripts on the preview.
+
 ## 0.0.230
 
 - Confirm cancellation of a pending switch. The popup identifies the previous responder and explains which history it will use. Keep switching dismisses the popup without a request. Backup-only cancellation is unchanged.

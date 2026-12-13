@@ -1,5 +1,7 @@
 # WhatsApp MCP dashboard
 
+[Optional account invitations](../docs/account-invitations.md) let linked owners request English or Hebrew consent messages through Dot. Settings shows recent invitations and revocation. The public page cannot connect an account.
+
 **First installation** — [Link a phone and configure HA](../docs/fresh-install.md) · [Create the two Dot tasks](../docs/fresh-dot.md) · [Prepare Grok](../docs/grok-bot-install.md#start-here-on-a-new-grok-account). A linked phone alone does not enable cloud replies. Check [source database readiness](../docs/fresh-install.md#check-history-readiness) before the first switch.
 
 From 0.0.228, owner starts can include `owner_context.has_earlier_rows` and `history_hint`. Before claiming an earlier reply is missing, page same-lease `context_db_search` without a query to the requested time. The five recent rows alone cannot establish absence. The HA `history_page` trace shows filtering, continuation and availability of another page without logging the content.

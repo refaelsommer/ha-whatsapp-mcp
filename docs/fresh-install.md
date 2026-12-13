@@ -1,5 +1,7 @@
 # Install WhatsApp MCP and connect a responder
 
+[Account invitations](account-invitations.md) are an optional Dot consent flow for verified owners of linked phones. Public links never grant enrollment or carry device codes. Grok support is deferred.
+
 Use this guide for the **single WhatsApp MCP app** on Home Assistant OS. The configuration below targets 0.0.230. Use the files for your installed release. Old gateway and individual account app guides describe earlier deployments.
 
 | Your starting point | First action | Success looks like |

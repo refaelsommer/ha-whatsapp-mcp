@@ -537,6 +537,25 @@ class InvocationProviderTests(unittest.TestCase):
                 self.assertLessEqual(start['timings']['scope_verified_utc_ms'], start['timings']['typing_accepted_utc_ms'])
                 other = accounts.add('Second','second-generation')
                 read = dict(args,epoch=start['epoch'])
+                from invitations import Invitations
+                service = Invitations(accounts,'https://invite.example')
+                owner = SimpleNamespace(accounts=accounts,root=root,invitations=service)
+                def invited(name, arguments):
+                    if name=='message_context':
+                        return {'structuredContent':dict(chat_jid=chat,target_index=0,messages=[
+                            dict(id='source',chat_jid=chat,from_me=True,text='Example שלח הזמנה')])}
+                    return dispatch(name,arguments)
+                invited_endpoint = AccountEndpoint(ref,permitted,lambda:[],invited)
+                invitation_catalog = CloudCatalog([bind(invited_endpoint,profile,owner,library)])
+                invitation_tool = 'person_a__prepare_account_invitation'
+                invitation_args = dict(read,recipient_label='Fixture')
+                with self.assertRaises(ValueError):
+                    invitation_catalog.call_tool(invitation_tool,dict(invitation_args,executor_token='z'*40))
+                invitation = invitation_catalog.call_tool(invitation_tool,invitation_args)['structuredContent']
+                self.assertEqual(invitation['language'],'he')
+                self.assertEqual(invitation['state'],'prepared')
+                self.assertEqual(invitation_catalog.call_tool(invitation_tool,invitation_args)['structuredContent'],
+                                 {'state':'already_prepared'})
                 def read_roles():
                     return catalog.call_tool('person_a__account_permissions',read)['structuredContent']['accounts']
                 for selection, role, scope in [('none','none','approved'),('read','read','approved'),

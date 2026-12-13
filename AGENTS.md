@@ -1,5 +1,7 @@
 # Project rules
 
+Keep [account invitations](docs/account-invitations.md) separate from owner pairing. Test both languages, native and paired owner routes, consent, expiry and revocation without live login materials. Record hosted discovery, delivery and actual registration separately.
+
 For a fresh installation start with [HA provisioning](docs/fresh-install.md) and [Dot templates and feature acceptance](docs/fresh-dot.md). Keep both current with dashboard, listener, route, storage and hosted contract changes. Never copy private deployment bindings into templates. Distinguish an empty first install from restoring existing accounts.
 
 From 0.0.228, owner starts can include `owner_context.has_earlier_rows` and `history_hint`. Before claiming an earlier reply is missing, page same-lease `context_db_search` without a query to the requested time. The five recent rows alone cannot establish absence. The HA `history_page` trace shows filtering, continuation and availability of another page without logging the content.

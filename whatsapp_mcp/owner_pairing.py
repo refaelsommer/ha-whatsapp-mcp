@@ -89,6 +89,8 @@ class OwnerPairing:
                 raise ValueError('Pairing key already in use')
             db.execute('CREATE TABLE IF NOT EXISTS owner_pairing_jobs '
                        '(action TEXT PRIMARY KEY, target TEXT, generation TEXT, state TEXT)')
+            if 'language' not in {row[1] for row in db.execute('PRAGMA table_info(owner_pairing_jobs)')}:
+                db.execute("ALTER TABLE owner_pairing_jobs ADD COLUMN language TEXT DEFAULT 'he'")
             if self.activated and not db.execute("SELECT 1 FROM owner_pairing_jobs WHERE target=? AND generation=? AND state='linked'",
                     (self.target,self.accounts.generation(self.target))).fetchone():
                 raise ValueError('Target belongs to an existing account')
@@ -272,12 +274,12 @@ class OwnerPairing:
             return result.body
         return None
 
-    def admin_preview(self, ref=None):
+    def admin_preview(self, ref=None, *, page=False):
         # Called only by the admin ingress. A stale page cannot read a later job.
         with self.lock:
             if not self.preview or not self.pending or time.monotonic() >= self.deadline:
                 return None
-            key, authorize = self.preview
+            key, authorize, language = self.preview
             if ref is not None and not secrets.compare_digest(ref,key):
                 return None
             try:
@@ -285,7 +287,7 @@ class OwnerPairing:
                 if time.monotonic() >= self.deadline:
                     return None
                 if ref is None:
-                    return key
+                    return (key,language) if page else key
                 # The staging worker can rotate its code while the owner opens HA.
                 image = self._current_qr()
                 if not image:
@@ -295,7 +297,7 @@ class OwnerPairing:
                 return None
             return image if time.monotonic() < self.deadline else None
 
-    def run(self, endpoint, generation, chat, action, operation, authorize, *, message_id=None):
+    def run(self, endpoint, generation, chat, action, operation, authorize, *, message_id=None, language="he"):
         if endpoint.ref != self.source:
             raise ValueError('Wrong source account')
         owner = paired_identity(self.live.storage, self.source)
@@ -307,12 +309,12 @@ class OwnerPairing:
             if self.pending and time.monotonic() >= self.deadline:
                 self._end('expired')
             with closing(self.accounts.connect()) as db:
-                row = db.execute('SELECT generation,state,target FROM owner_pairing_jobs WHERE action=?',
+                row = db.execute('SELECT generation,state,target,language FROM owner_pairing_jobs WHERE action=?',
                                  (action,)).fetchone()
             if row and not self.automatic and row[2] != self.target:
                 raise ValueError('Different pairing target')
             if row and row[1] == 'linked':
-                return self._ready(row[0], row[2], private=chat == owner)
+                return self._ready(row[0], row[2], private=chat == owner,language=row[3])
             if row and action != self.pending:
                 return dict(state=row[1])
             if operation == 'begin' and not row:
@@ -336,8 +338,8 @@ class OwnerPairing:
                         elif (db.execute('SELECT 1 FROM accounts WHERE ref=?',(self.target,)).fetchone()
                               or self.destination.exists() or self.expected == owner or self.target in self.live.running):
                             raise ValueError('No empty pairing slot')
-                        db.execute("INSERT INTO owner_pairing_jobs VALUES(?,?,?,'starting')",
-                                   (action,self.target,secrets.token_hex(24)))
+                        db.execute("INSERT INTO owner_pairing_jobs(action,target,generation,state,language) VALUES(?,?,?,'starting',?)",
+                                   (action,self.target,secrets.token_hex(24),language))
                 except Exception:
                     if self.automatic:
                         self.accounts.reserved_pairing_slot = None
@@ -346,7 +348,7 @@ class OwnerPairing:
                 self.pending = action
                 self.deadline = time.monotonic() + PAIR_SECONDS
                 try:
-                    return self._send(endpoint, chat, authorize, owner, message_id)
+                    return self._send(endpoint, chat, authorize, owner, message_id, language)
                 except Exception:
                     return self._end('unconfirmed')
             if not row:
@@ -422,7 +424,7 @@ class OwnerPairing:
         except (ValueError, TypeError, KeyError, AttributeError, *ROSTER_TRANSPORT_ERRORS):
             return False
 
-    def _send(self, endpoint, chat, authorize, owner, message_id):
+    def _send(self, endpoint, chat, authorize, owner, message_id, language):
         self.stage.running[self.target] = self.stage._start(self.target)
         until = time.monotonic() + QR_START_SECONDS
         while time.monotonic() < until:
@@ -440,10 +442,10 @@ class OwnerPairing:
             authorize()
             if time.monotonic() >= self.deadline:
                 return self._end('expired')
-            provider.send(chat, translate('pairing.admin_link', 'he', url=self.dashboard_url), message_id)
-            self.preview = (secrets.token_hex(16),authorize)
+            provider.send(chat, translate('pairing.admin_link', language, url=self.dashboard_url), message_id)
+            self.preview = (secrets.token_hex(16),authorize,language)
         else:
-            caption = translate('pairing.qr_caption', 'he')
+            caption = translate('pairing.qr_caption', language)
             authorize()
             if time.monotonic() >= self.deadline:
                 return self._end('expired')
@@ -455,7 +457,7 @@ class OwnerPairing:
             if chat != owner:
                 try:
                     authorize()
-                    provider.send(chat, translate('pairing.sent_self', 'he'), message_id)
+                    provider.send(chat, translate('pairing.sent_self', language), message_id)
                 except Exception:
                     # The QR was accepted. A missing notice must never trigger another QR.
                     return self._waiting(notice='unconfirmed')
@@ -490,7 +492,7 @@ class OwnerPairing:
                 raise PairingExpired
             self.staged.rename(self.destination)
 
-    def _ready(self, generation, ref, *, private):
+    def _ready(self, generation, ref, *, private, language):
         expected = self.managed.get(ref) if self.automatic else self.expected
         label = dict(self.accounts.list()).get(ref)
         if (not expected or not label or (ref == self.target and not self.activated) or self.accounts.generation(ref) != generation or ref in self.accounts.deleting()
@@ -510,7 +512,7 @@ class OwnerPairing:
                 return dict(state='linked')
         invocations = dict(first=DEFAULT_NAMES[0], second=DEFAULT_NAMES[1])
         if not private:
-            return dict(state='ready', introduction=translate('pairing.welcome', 'he', **invocations))
+            return dict(state='ready', introduction=translate('pairing.welcome', language, **invocations))
         suffix = expected.split('@')[0][-4:]
         return dict(state='ready', account_ref=ref, display_name=label,
-                    introduction=translate('pairing.welcome_private', 'he', label=label, suffix=suffix, **invocations))
+                    introduction=translate('pairing.welcome_private', language, label=label, suffix=suffix, **invocations))

@@ -37,6 +37,11 @@ class ServicesProvider:
 
     def create_owner_pairing(self, options, routes, library):
         """Prepare optional owner routes before constructing the shared catalog."""
+        if options.get('account_invitation_origin'):
+            from invitations import Invitations
+            if not library:
+                raise ValueError('Invitations require the automation library')
+            self.workers.approvals.invitations = Invitations(self.accounts,options['account_invitation_origin'])
         if not options.get('owner_phone_pairing'):
             return None
         from owner_pairing import OwnerPairing

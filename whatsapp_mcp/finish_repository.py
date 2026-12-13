@@ -20,6 +20,8 @@ def install(db):
     db.execute("""CREATE TABLE IF NOT EXISTS invocation_delivery (
         action TEXT PRIMARY KEY, automation TEXT, epoch INTEGER, state TEXT,
         ack TEXT, quote TEXT, final_hash TEXT, receipt TEXT)""")
+    if 'language' not in {row[1] for row in db.execute('PRAGMA table_info(invocation_delivery)')}:
+        db.execute('ALTER TABLE invocation_delivery ADD COLUMN language TEXT')
     db.execute("""CREATE TABLE IF NOT EXISTS invocation_outbox (
         job TEXT PRIMARY KEY, account TEXT, generation TEXT, chat TEXT, message TEXT, epoch INTEGER,
         holder TEXT, action TEXT UNIQUE, runtime TEXT, fingerprint TEXT, payload TEXT,

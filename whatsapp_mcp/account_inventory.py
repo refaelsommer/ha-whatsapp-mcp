@@ -109,12 +109,17 @@ def route_check_schema():
     return check
 
 
-def paired_tools():
+def paired_tools(*, include_invitation=False):
     """A stable schema for connectors that cache the catalog before enrollment."""
     from scoped_invocation import TOOLS, STATUS_TOOL
     from copy import deepcopy
     yield route_check_schema()
-    for template in (*TOOLS, STATUS_TOOL):
+    templates = [*TOOLS, STATUS_TOOL]
+    if include_invitation:
+        from scoped_invocation import COMMON
+        import invitations
+        templates.append(invitations.schema(COMMON))
+    for template in templates:
         entry = deepcopy(template)
         entry['name'] = 'paired_phone__'+entry['name']
         entry['description'] = ('For an automatically enrolled SELF route only. Use account_ref and generation_stamp '
@@ -138,6 +143,9 @@ def dispatch_paired(catalog, name, arguments):
     if op=='route_check':
         from automation_schema import validate
         validate(arguments,route_check_schema()['inputSchema'],name)
+    elif op=='prepare_account_invitation' and getattr(catalog,'invitations',None) and caller.get()=='dot':
+        if not isinstance(ref,str):
+            raise ValueError('Invalid phone invocation')
     elif not isinstance(ref,str) or op not in (*INVOCATION_TOOLS,'invocation_finish_status'):
         raise ValueError('Unsupported phone route')
     with closing(catalog.accounts.connect()) as db:

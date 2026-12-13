@@ -16,6 +16,7 @@ Link up to ten phones in one Home Assistant app. Start with one phone and one se
 
 | Task | Where to start |
 | --- | --- |
+| Request an invitation in English or Hebrew | [Consent page and dashboard](docs/account-invitations.md) · Optional Dot feature for verified linked owners. Pairing is separate. |
 | Add an account by QR | [Automatic enrollment](docs/owner-phone-pairing.md#automatic-enrollment) covers private delivery, the protected admin link, the two invocation names and the new SELF route. |
 | Update the active or incoming bot | [Account directory refresh](docs/owner-phone-pairing.md#account-directory-refresh) explains how to replace stale routes without changing pins. |
 | Back up Grok without switching | In **Settings → WhatsApp responder → SQLite context backup**, choose **Back up now**. Verify `backed_up` and the new timestamp. [Schedule subsequent backups](docs/context-handoff.md#scheduled-grok-backup) in whole hours. Zero disables the timer. |

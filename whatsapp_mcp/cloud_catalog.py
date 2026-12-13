@@ -261,6 +261,10 @@ class CloudCatalog:
             seen = set()
             for entry in endpoint.list_tools():
                 original = entry['name']
+                if original=='prepare_account_invitation':
+                    from responder_context import caller
+                    if caller.get()!='dot':
+                        continue
                 if original not in endpoint.allowed_tools:
                     continue
                 if original in seen:
@@ -291,7 +295,8 @@ class CloudCatalog:
             result.append(schema)
         if hasattr(self,'paired_phones'):
             from account_inventory import paired_tools
-            result.extend(paired_tools())
+            from responder_context import caller
+            result.extend(paired_tools(include_invitation=bool(getattr(self,'invitations',None)) and caller.get()=='dot'))
         if self.library:
             result.extend(deepcopy(AUTOMATION_TOOLS))
             if hasattr(self,'context_sync'):

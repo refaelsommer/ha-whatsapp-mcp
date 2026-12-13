@@ -82,7 +82,7 @@ class InvocationSession:
             with self.reaction_order.for_key(chat):
                 reactions["🤔"] = self.provider.reaction(chat, source_id, "🤔")
             with closing(self.library.accounts.connect()) as db, db:
-                if not db.execute("UPDATE invocation_delivery SET state='preparing' WHERE action=? AND state='starting'", (action,)).rowcount:
+                if not db.execute("UPDATE invocation_delivery SET state='preparing',language=? WHERE action=? AND state='starting'", (language,action)).rowcount:
                     raise ValueError("Invocation was closed during start")
             source = {field:verified[field] for field in ('owner_name','source_text','source_group_name','trigger_kind','target_message','reply_to') if field in verified}
             from cloud_catalog import requesting_only

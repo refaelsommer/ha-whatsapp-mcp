@@ -1,5 +1,7 @@
 # Connect Grok Bot to WhatsApp MCP without Slack
 
+[Account invitations](account-invitations.md) are an optional Dot consent flow for verified owners of linked phones. Public links never grant enrollment or carry device codes. Grok support is deferred.
+
 **New server?** Start with [HA provisioning](fresh-install.md#provision-the-private-connection) and [check the source database](fresh-install.md#check-history-readiness). The instructions below cover an existing installation as well. Treat trial credentials, reported tool counts and migration keys as historical examples.
 
 **Recurring HA-managed switches.** Apply the [same incoming verification rules](context-handoff.md#repeat-activations) in the reverse direction. Keep the authenticated assignment webhook reachable on standby. For a return, require source Dot, target Grok and the current notice revision equal to the verified pending source revision plus one. Compare both digests separately. Internal staging can finish with `transferred=false`. Recheck the same pending switch and native state before one incoming `{revision,switch_id}` acknowledgment. If a parent session owns activation, verify that the webhook wakes it without operator intervention (for example via `WakeParent` on hosts that support it). Only the designated activation session may acknowledge. Never substitute a backup receipt or a revision-only acknowledgment. After managed return, consult HA binding before any legacy local path and use only HA history. On a lost binding, reconcile without reviving the old writer.

@@ -1,5 +1,11 @@
 # Single-app WhatsApp MCP migration
 
+## December 13, 2026 · Consent invitations
+
+- [x] Added [Dot invitation preparation](account-invitations.md), English and Hebrew language selection, account-bound expiration, admin list and revocation. Tested with synthetic owners and isolated browser sessions. Checked private pairing layout with a placeholder image.
+- [x] Dot confirmed language instructions and inactive consent guidance at responder revision 48. No Grok contact.
+- [ ] Verify the deployed HTTPS endpoint and hosted owner route, recipient delivery and decision with permission. No live invitation sent. Third-party remote QR enrollment is outside this consent page. Grok runtime integration deferred.
+
 ## December 13, 2026 · Installation guides
 
 - [x] Linked [new and replacement installs](fresh-install.md), [Dot templates](fresh-dot.md) and [Grok setup](grok-bot-install.md). Dot checked the operational requirements against listener r8 and responder r47. These are reference revisions, never installation requirements.

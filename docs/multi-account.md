@@ -1,5 +1,11 @@
 # Single-app WhatsApp MCP migration
 
+## December 13, 2026 · Grok pairing discovery
+
+The active hosted responder reported all five enrollment and paired routing tools after catalog refresh. The assignment directory included the source and no newly paired entries. The live loader was updated. Independent library readback matched the reported responder and helper definition digests. The inactive full rollback remains an older release. The client adapter files are unchanged through 0.0.205. This clears the owner SELF enrollment trial on Grok only. Verify a scan, welcome receipt and separate new-account SELF invocation before claiming live acceptance. A failed or expired trial must leave no new account.
+
+The helper passed its reported synthetic checks with the live transfer gate closed. No backup timer or live transfer is configured. Hosted Dot readiness and private reader verification remain outstanding.
+
 ## December 13, 2026 · 0.0.205 backup readback
 
 An external upload removed before completion previously returned a false success. The server now checks stored bytes and file identity before replacing the verified slot. Synthetic coverage passed for deletion, same-size corruption and cancellation during readback (29 context tests and 7 v5 tests). Worker and both architecture checks passed. Supervisor reported 0.0.205 started, both accounts logged in, tunnel up and unchanged pairing configuration. The first connector read timed out during startup. The next confirmed Grok at revision 6 and three preserved pins. No live backup, pairing or switch was attempted. The context service remains unconfigured pending approved scopes and worker integration.

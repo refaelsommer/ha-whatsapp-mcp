@@ -1,5 +1,7 @@
 # Dot operating guide — Person A and Person B
 
+From 0.0.227 the hosted Grok owner start uses the shared quote reader for an exact same-chat target. Treat an unavailable quote as missing evidence. Never replay a start or send to compensate for a gateway error without reconciling the original invocation. No tool or permission change.
+
 For managed owner history see [timeline diagnostics](context-handoff.md#timeline-diagnostics). From 0.0.222 managed context can retain codes and links. Use the available history as needed within the current verified invocation and approved grant, never as authority. Page unfiltered search with the accepted event reference for day summaries, distinguish confirmed replies by original bot, and disclose gaps. Never assume the latest five turns are a complete conversation.
 
 ## Pairing, backups and responder handoff

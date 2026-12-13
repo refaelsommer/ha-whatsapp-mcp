@@ -1,3 +1,7 @@
+## 0.0.227
+
+- Fix a request crash when Grok picks up an owner invocation that quotes a message. Use the shared exact same-chat quote reader. Missing or revoked targets remain unavailable.
+
 ## 0.0.226
 
 - Retire the temporary SELF recovery operation and archive adapter. Keep scoped read-only diagnostics, bot attribution, and managed history without content heuristics. Existing snapshots remain unchanged.

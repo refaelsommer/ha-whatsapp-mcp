@@ -16,6 +16,7 @@ import subprocess
 import time
 
 import archive_client
+import member_context
 from runtime_config import worker_uid
 from worker_policy import invocation_routes
 from responder_context import caller, include_verified_source
@@ -175,15 +176,11 @@ def bind(endpoint, profile, approvals, library, source_handlers=None, providers=
                 rows = data.get('messages') or []
                 if (data.get('chat_jid')==chat and data.get('target_index')==0 and len(rows)==1 and
                         rows[0].get('id')==mid and rows[0].get('chat_jid')==chat and not rows[0].get('deleted')):
-                    from member_responder import MemberResponder
                     from cloud_catalog import compact_message
                     if event[0]=='reaction':
                         verified['target_message'] = compact_message(rows[0])
                     if include_verified_source.get() and rows[0].get('reply_to'):
-                        try:
-                            verified['reply_to'] = MemberResponder.quoted_message(endpoint,chat,rows[0]['reply_to'])
-                        except (RuntimeError,ValueError,OSError):
-                            verified['reply_to'] = {'status':'unavailable'}
+                        verified['reply_to'] = member_context.quoted_message(endpoint,chat,rows[0]['reply_to'])
 
             if event_ref and (verified.get('deleted') or verified.get('superseded')):
                 retire_unreserved_ref(approvals.accounts, ref, generation, event_ref)

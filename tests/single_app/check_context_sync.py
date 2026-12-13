@@ -703,6 +703,15 @@ class Handoff(unittest.TestCase):
             self.acknowledge_activation()
             self.server.principals[self.server.authorization]=self.grok
         def worker(name,args):
+            if name=='message_context' and return_to_grok:
+                self.assertEqual((args['chat_jid'],args['before'],args['after']),(chat,0,0))
+                mid = args['message_id']
+                row = dict(id=mid,chat_jid=chat,reply_to='quoted')
+                if mid=='quoted':
+                    row.update(text='earlier reply',reply_to='nested')
+                else:
+                    self.assertEqual(mid,'source')
+                return dict(structuredContent=dict(chat_jid=chat,target_index=0,messages=[row]))
             if name=='send_message' and deliver_reply:
                 return dict(structuredContent=dict(chat_jid=chat,id='dot-receipt',from_me=True))
             if name=='check_text_send':
@@ -745,6 +754,8 @@ class Handoff(unittest.TestCase):
         with patch('scoped_invocation.archive_client.query',return_value=dict(
                 verified=True,later_message=False,source_text='what did I write?')):
             start = rpc('invocation_start',dict(event_ref=event,epoch=0,language='en'))
+            if return_to_grok:
+                self.assertEqual(start['reply_to'],dict(message_id='quoted',status='available',text='earlier reply'))
             self.assertEqual(start['owner_context']['switch_id'],self.sid)
             self.assertEqual(start['owner_context']['answer_previous']['text'],'known on Dot' if return_to_grok else 'purple cloud')
             self.assertNotIn('private member turn',json.dumps(start))
